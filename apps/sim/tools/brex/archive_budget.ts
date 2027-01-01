@@ -1,7 +1,8 @@
 import type { BrexArchiveBudgetParams, BrexArchiveBudgetResponse } from '@/tools/brex/types'
-import { BREX_API_BASE, buildBrexHeaders, parseBrexJson } from '@/tools/brex/utils'
+import { BREX_API_BASE, buildBrexHeaders, parseBrexOptionalJson } from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const brexArchiveBudgetTool: ToolConfig<BrexArchiveBudgetParams, BrexArchiveBudgetResponse> =
   {
@@ -30,35 +31,18 @@ export const brexArchiveBudgetTool: ToolConfig<BrexArchiveBudgetParams, BrexArch
 
     request: {
       url: (params) =>
-        `${BREX_API_BASE}/v2/budgets/${encodeURIComponent(params.budgetId.trim())}/archive`,
+        `${BREX_API_BASE}/v2/budgets/${safeUrlPathSegment(params.budgetId, 'budgetId')}/archive`,
       method: 'POST',
       headers: (params) => buildBrexHeaders(params.apiKey),
     },
 
     transformResponse: async (response, params) => {
-      if (!response.ok) {
-        // parseBrexJson throws a descriptive error for non-2xx responses; it never
-        // returns in this branch since the body cannot be a successful JSON payload.
-        await parseBrexJson(response)
-      }
-
-      // Brex's archive endpoint does not document a response body schema; fall back
-      // to the request's budget ID and an ARCHIVED status when the body is empty.
-      let data: Record<string, unknown> = {}
-      const text = await response.text()
-      if (text) {
-        try {
-          data = JSON.parse(text)
-        } catch {
-          data = {}
-        }
-      }
-
+      const data = await parseBrexOptionalJson(response)
       return {
         success: true,
         output: {
-          budgetId: (data.budget_id as string) ?? params?.budgetId ?? '',
-          spendBudgetStatus: (data.spend_budget_status as string) ?? 'ARCHIVED',
+          budgetId: (data.budget_id as string | undefined) ?? params?.budgetId ?? '',
+          spendBudgetStatus: (data.spend_budget_status as string | undefined) ?? 'ARCHIVED',
         },
       }
     },

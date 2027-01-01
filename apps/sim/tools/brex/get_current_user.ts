@@ -1,5 +1,6 @@
 import type { BrexApiKeyParams, BrexGetUserResponse } from '@/tools/brex/types'
-import { BREX_API_BASE, buildBrexHeaders, parseBrexJson } from '@/tools/brex/utils'
+import { BREX_USER_OUTPUTS } from '@/tools/brex/types'
+import { BREX_API_BASE, buildBrexHeaders, mapBrexUser, parseBrexJson } from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -28,36 +29,8 @@ export const brexGetCurrentUserTool: ToolConfig<BrexApiKeyParams, BrexGetUserRes
 
   transformResponse: async (response) => {
     const data = await parseBrexJson(response)
-    return {
-      success: true,
-      output: {
-        id: data.id ?? '',
-        firstName: data.first_name ?? '',
-        lastName: data.last_name ?? '',
-        email: data.email ?? '',
-        status: data.status ?? null,
-        managerId: data.manager_id ?? null,
-        departmentId: data.department_id ?? null,
-        locationId: data.location_id ?? null,
-        titleId: data.title_id ?? null,
-      },
-    }
+    return { success: true, output: mapBrexUser(data) }
   },
 
-  outputs: {
-    id: { type: 'string', description: 'Unique user ID' },
-    firstName: { type: 'string', description: 'First name' },
-    lastName: { type: 'string', description: 'Last name' },
-    email: { type: 'string', description: 'Email address' },
-    status: {
-      type: 'string',
-      description:
-        'User status (INVITED, ACTIVE, DISABLED, PENDING_ACTIVATION, INACTIVE, ARCHIVED)',
-      optional: true,
-    },
-    managerId: { type: 'string', description: 'ID of the manager', optional: true },
-    departmentId: { type: 'string', description: 'Department ID', optional: true },
-    locationId: { type: 'string', description: 'Location ID', optional: true },
-    titleId: { type: 'string', description: 'Title ID', optional: true },
-  },
+  outputs: BREX_USER_OUTPUTS,
 }

@@ -1,3 +1,12 @@
+import type { ConversationProtocol } from '@/lib/memory/conversation-types'
+
+/** Grok models xAI documents only on its Responses API; the rest run on Chat Completions. */
+const RESPONSES_MODELS: ReadonlySet<string> = new Set(['grok-5-beta'])
+
+export function getXaiConversationProtocol(model: string): ConversationProtocol {
+  return RESPONSES_MODELS.has(model.toLowerCase()) ? 'responses' : 'chat-completions'
+}
+
 /**
  * Creates a response format payload for xAI requests with JSON schema.
  */

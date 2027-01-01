@@ -4358,15 +4358,15 @@
       "type": "brex_v2",
       "slug": "brex",
       "name": "Brex",
-      "description": "Manage expenses, receipts, transactions, and team data in Brex",
-      "longDescription": "List and update expenses, upload and match receipts, view card and cash transactions, accounts, budgets, spend limits, vendors, transfers, and team data.",
+      "description": "Manage expenses, cards, receipts, transactions, budgets, and team data in Brex",
+      "longDescription": "List and update expenses, upload and match receipts, view card and cash transactions, accounts, and statements, issue, update, lock, and terminate cards, invite and update users, create and update budgets and spend limits, manage vendors and transfers, and look up team data and travel trips.",
       "bgColor": "#171717",
       "iconName": "BrexIcon",
       "docsUrl": "https://docs.sim.ai/integrations/brex",
       "operations": [
         {
           "name": "List Expenses",
-          "description": "List expenses in the Brex account with optional filters for user, status, payment status, and purchase date range"
+          "description": "List expenses in the Brex account with optional filters for user, budget, type, status, payment status, compliance status, and purchase or update date range"
         },
         {
           "name": "Get Expense",
@@ -4414,7 +4414,7 @@
         },
         {
           "name": "List Users",
-          "description": "List users in the Brex account, optionally filtered by email"
+          "description": "List users in the Brex account, optionally filtered by name, status, department, location, or manager, or looked up by exact email"
         },
         {
           "name": "Get User",
@@ -4423,6 +4423,14 @@
         {
           "name": "Get Current User",
           "description": "Get the Brex user associated with the API token"
+        },
+        {
+          "name": "Invite User",
+          "description": "Invite a new user to Brex with an optional role, manager, department, location, and title"
+        },
+        {
+          "name": "Update User",
+          "description": "Update a Brex user's status (suspend, reactivate, archive, or delete), role, manager, department, location, title, or cost center"
         },
         {
           "name": "List Departments",
@@ -4437,12 +4445,44 @@
           "description": "List job titles in the Brex account, optionally filtered by name"
         },
         {
-          "name": "List Cards",
-          "description": "List cards in the Brex account, optionally filtered by card owner"
+          "name": "List Cost Centers",
+          "description": "List cost centers in the Brex account, optionally filtered by name"
+        },
+        {
+          "name": "List Legal Entities",
+          "description": "List the legal entities in the Brex account"
         },
         {
           "name": "Get Company",
           "description": "Get the Brex company associated with the API token"
+        },
+        {
+          "name": "List Cards",
+          "description": "List cards in the Brex account, optionally filtered by card owner"
+        },
+        {
+          "name": "Get Card",
+          "description": "Get a Brex card by its ID, including status, spend controls, and owner"
+        },
+        {
+          "name": "Create Card",
+          "description": "Issue a new virtual or physical Brex card to a user, optionally as a vendor card with its own spend limit"
+        },
+        {
+          "name": "Update Card",
+          "description": "Update a Brex vendor card's spend limit, reset period, lock date, merchant controls, or metadata"
+        },
+        {
+          "name": "Lock Card",
+          "description": "Lock an active Brex card so it cannot be used; the card owner is notified"
+        },
+        {
+          "name": "Unlock Card",
+          "description": "Unlock a locked Brex card"
+        },
+        {
+          "name": "Terminate Card",
+          "description": "Permanently terminate a Brex card; the card owner is notified"
         },
         {
           "name": "List Budgets",
@@ -4455,6 +4495,10 @@
         {
           "name": "Create Budget",
           "description": "Create a new budget in the Brex account"
+        },
+        {
+          "name": "Update Budget",
+          "description": "Update a Brex budget's name, description, amount, period, owners, parent, or dates"
         },
         {
           "name": "Archive Budget",
@@ -4473,6 +4517,14 @@
           "description": "Create a new spend limit (hard-authorization card program) in the Brex account"
         },
         {
+          "name": "Update Spend Limit",
+          "description": "Update a Brex spend limit's name, amount, period, authorization settings, members, owners, or policy"
+        },
+        {
+          "name": "Archive Spend Limit",
+          "description": "Archive a Brex spend limit so it can no longer be used for future expenses and is removed from the UI"
+        },
+        {
           "name": "List Vendors",
           "description": "List vendors in the Brex account, optionally filtered by name"
         },
@@ -4489,6 +4541,10 @@
           "description": "Update an existing vendor in the Brex account"
         },
         {
+          "name": "Delete Vendor",
+          "description": "Delete a vendor from the Brex account"
+        },
+        {
           "name": "List Transfers",
           "description": "List money transfers in the Brex account"
         },
@@ -4499,9 +4555,17 @@
         {
           "name": "Create Transfer",
           "description": "Create a money transfer from a Brex cash account to a vendor"
+        },
+        {
+          "name": "List Trips",
+          "description": "List Brex Travel trips, optionally only those updated after a given time"
+        },
+        {
+          "name": "Get Trip",
+          "description": "Get a Brex Travel trip by its ID, including its traveler, status, and dates"
         }
       ],
-      "operationCount": 34,
+      "operationCount": 50,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -4509,7 +4573,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "brightdata_v2",
@@ -10215,6 +10279,79 @@
       "integrationType": "search",
       "tags": ["web-scraping"],
       "updatedAt": "2026-10-14"
+    },
+    {
+      "type": "expensify",
+      "slug": "expensify",
+      "name": "Expensify",
+      "description": "Create expenses and reports, manage policies and members, and export Expensify data",
+      "longDescription": "Create expenses and expense reports in Expensify, mark approved reports as reimbursed, and export reports or company card reconciliations to CSV, Excel, JSON, text, or XML files you can download. Read and update policies: list them, read their categories, tags, report fields, tax rates, and members, create a policy, add or replace categories, tags, and report fields, and set tag approvers. Provision, update, and remove policy members from an employee list, with a dry run to preview the changes. Connects with an Expensify partner user ID and secret; some calls need admin rights or features Expensify must turn on for your account.",
+      "bgColor": "#0185FF",
+      "iconName": "ExpensifyIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/expensify",
+      "operations": [
+        {
+          "name": "List Policies",
+          "description": "List the Expensify policies (workspaces) the account belongs to, with each one’s type, role, owner, and currency."
+        },
+        {
+          "name": "Get Policy",
+          "description": "Get the categories, tags, report fields, tax rates, and members of one or more Expensify policies."
+        },
+        {
+          "name": "Create Policy",
+          "description": "Create an Expensify policy (workspace) on the team or corporate plan."
+        },
+        {
+          "name": "Update Policy",
+          "description": "Add, update, or replace the categories, tags, and report fields of one or more Expensify policies. Needs policy admin access."
+        },
+        {
+          "name": "Update Tag Approvers",
+          "description": "Set who approves expenses with each tag on an Expensify policy. Only single-level tag lists are supported, and the account must be a policy admin."
+        },
+        {
+          "name": "Update Employees",
+          "description": "Add, update, or remove policy members in Expensify from an employee list (the Advanced Employee Updater): set managers, roles, and extra policies, and remove terminated employees. Use a dry run to preview the changes."
+        },
+        {
+          "name": "Create Expenses",
+          "description": "Create one or more expenses in an Expensify account, optionally on a report and with a category, tag, and tax rate. Creating expenses in another user’s account needs advanced permissions from Expensify."
+        },
+        {
+          "name": "Create Report",
+          "description": "Create an expense report with its expenses in a user’s Expensify account. Expensify must first enable this for your domain (ask concierge@expensify.com), and the account must be a domain and policy admin."
+        },
+        {
+          "name": "Mark Reports Reimbursed",
+          "description": "Mark approved Expensify reports as reimbursed, by report ID or by date range. Reports in any other status are skipped and listed."
+        },
+        {
+          "name": "Export Reports",
+          "description": "Export Expensify reports and their expenses to a CSV, Excel, text, JSON, or XML file, chosen by report ID or by date range, and get the file name to download. Can also mark the reports as exported or email a link to the file."
+        },
+        {
+          "name": "Export Card Reconciliation",
+          "description": "Export a domain’s company card transactions for a date range to a CSV, text, JSON, or XML file, all of them or only unreported ones, and get the file name to download. Needs credentials of a domain admin."
+        },
+        {
+          "name": "Download Export File",
+          "description": "Download a file made by Export Reports or Export Card Reconciliation, by the file name the export returned."
+        },
+        {
+          "name": "List Domain Cards",
+          "description": "List the company cards assigned at the domain level in Expensify, with each card’s holder, bank, and last import."
+        }
+      ],
+      "operationCount": 13,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "expensify",
+      "category": "tools",
+      "integrationType": "commerce",
+      "tags": ["payments", "automation"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "extend_v3",
@@ -24835,6 +24972,207 @@
       "updatedAt": "2026-10-20"
     },
     {
+      "type": "paypal",
+      "slug": "paypal",
+      "name": "PayPal",
+      "description": "Take payments, refunds, invoices, payouts, subscriptions and disputes in PayPal",
+      "longDescription": "Create and capture PayPal Checkout orders, capture, void and refund payments, create, send and track invoices, send payouts, manage catalog products, billing plans and subscriptions, search transactions and balances, and review disputes. Select a saved PayPal credential created from a PayPal REST app client ID and secret, in the Live or Sandbox environment.",
+      "bgColor": "#002991",
+      "iconName": "PayPalIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/paypal",
+      "operations": [
+        {
+          "name": "Create Order",
+          "description": "Create a Checkout order the payer approves on PayPal. Returns the order and the link to send the payer to; capture or authorize it after approval."
+        },
+        {
+          "name": "Get Order",
+          "description": "Read a Checkout order by ID, with its status, purchase units and their authorizations, captures and refunds."
+        },
+        {
+          "name": "Update Order",
+          "description": "Change a Checkout order that is CREATED or APPROVED with JSON Patch operations, such as a new amount, shipping address or invoice ID."
+        },
+        {
+          "name": "Authorize Order",
+          "description": "Hold payment for an order the payer approved, when the order intent is AUTHORIZE. Capture the authorization later; its ID is in purchase_units[0].payments.authorizations[0].id."
+        },
+        {
+          "name": "Capture Order",
+          "description": "Take payment for an order the payer approved, when the order intent is CAPTURE. The capture ID is in purchase_units[0].payments.captures[0].id."
+        },
+        {
+          "name": "Add Order Tracking",
+          "description": "Add a shipment tracking number to a captured order, optionally emailing it to the payer."
+        },
+        {
+          "name": "Get Authorization",
+          "description": "Read an authorized payment by ID, with its status, amount and expiration time."
+        },
+        {
+          "name": "Capture Authorization",
+          "description": "Take payment on an authorized payment, in full or in part. Leave the amount empty to capture the full authorized amount."
+        },
+        {
+          "name": "Reauthorize Authorization",
+          "description": "Reauthorize a PayPal account payment after its three-day honor period, within 29 days of the original authorization. Returns the new authorization."
+        },
+        {
+          "name": "Void Authorization",
+          "description": "Cancel an authorized payment so its funds are released. A fully captured authorization cannot be voided."
+        },
+        {
+          "name": "Get Capture",
+          "description": "Read a captured payment by ID, with its status, amount and the PayPal fee and net amount."
+        },
+        {
+          "name": "Refund Capture",
+          "description": "Refund a captured payment, in full or in part. Leave the amount empty for a full refund."
+        },
+        {
+          "name": "Get Refund",
+          "description": "Read a refund by ID, with its status and amount."
+        },
+        {
+          "name": "List Invoices",
+          "description": "List invoices one page at a time. Use Search Invoices to filter."
+        },
+        {
+          "name": "Search Invoices",
+          "description": "Find invoices by recipient, invoice number, status, currency, amount or date range, one page at a time."
+        },
+        {
+          "name": "Get Invoice",
+          "description": "Read an invoice by ID, with its status, recipients, line items, amounts due and payments."
+        },
+        {
+          "name": "Create Draft Invoice",
+          "description": "Create a draft invoice. Nothing is sent to the recipient until Send Invoice is called on it."
+        },
+        {
+          "name": "Send Invoice",
+          "description": "Send a draft invoice so it can be paid. An invoice dated in the future is scheduled to send on that date. Sending again has no effect."
+        },
+        {
+          "name": "Remind Invoice",
+          "description": "Send a payment reminder for a sent invoice that is not fully paid. PayPal allows 2 reminders a day."
+        },
+        {
+          "name": "Cancel Invoice",
+          "description": "Cancel a sent invoice so it can no longer be paid, and tell the recipient. Delete a draft instead."
+        },
+        {
+          "name": "Record Invoice Payment",
+          "description": "Record a payment against an invoice, such as cash, a check, or a PayPal transaction given by its payment ID. The invoice becomes PAID, or PARTIALLY_PAID while money is still due."
+        },
+        {
+          "name": "Delete Invoice",
+          "description": "Delete a draft or scheduled invoice. A sent invoice cannot be deleted; cancel it instead. Its invoice number can be reused."
+        },
+        {
+          "name": "Generate Invoice Number",
+          "description": "Get the next invoice number: your last invoice number with its number part increased by one, such as INVOICE-1235 after INVOICE-1234."
+        },
+        {
+          "name": "Create Payout",
+          "description": "Send money from your PayPal balance to one or more people by email, phone, PayPal ID or Venmo username. Payouts are processed in the background; check them with Get Payout Batch."
+        },
+        {
+          "name": "Get Payout Batch",
+          "description": "Read a payout batch: its status and totals, and one page of its payout items with each transaction status."
+        },
+        {
+          "name": "Get Payout Item",
+          "description": "Read one payout item by ID, with its transaction status, amount and fee."
+        },
+        {
+          "name": "Cancel Payout Item",
+          "description": "Cancel an UNCLAIMED payout item, returning the money to your balance. Only an unclaimed item can be cancelled."
+        },
+        {
+          "name": "List Transactions",
+          "description": "List account transactions between two dates up to 31 days apart, within the last three years, one page at a time. New transactions take up to three hours to appear."
+        },
+        {
+          "name": "List Balances",
+          "description": "List your PayPal balance in each currency: total, available and withheld, now or at a past time."
+        },
+        {
+          "name": "List Products",
+          "description": "List catalog products used by subscription plans, one page at a time. Each has its ID, name, description and creation time; use Get Product for the rest."
+        },
+        {
+          "name": "Get Product",
+          "description": "Read a catalog product by ID."
+        },
+        {
+          "name": "Create Product",
+          "description": "Create a catalog product, the good or service a subscription plan bills for."
+        },
+        {
+          "name": "List Plans",
+          "description": "List subscription billing plans, optionally for one product, one page at a time."
+        },
+        {
+          "name": "Get Plan",
+          "description": "Read a billing plan by ID, with its billing cycles, pricing and payment preferences."
+        },
+        {
+          "name": "Create Plan",
+          "description": "Create a subscription billing plan for a catalog product, with its trial and regular billing cycles and prices."
+        },
+        {
+          "name": "Activate Plan",
+          "description": "Activate a billing plan so new subscriptions can be created on it."
+        },
+        {
+          "name": "Deactivate Plan",
+          "description": "Deactivate a billing plan so it is no longer offered."
+        },
+        {
+          "name": "Create Subscription",
+          "description": "Create a subscription to an active plan. It starts as APPROVAL_PENDING; send the subscriber to the approve link to start billing."
+        },
+        {
+          "name": "Get Subscription",
+          "description": "Read a subscription by ID, with its status, subscriber, next billing time, outstanding balance and failed payment count."
+        },
+        {
+          "name": "Cancel Subscription",
+          "description": "Cancel a subscription so it is no longer billed."
+        },
+        {
+          "name": "Suspend Subscription",
+          "description": "Pause billing on an active subscription. Reactivate it later with Activate Subscription."
+        },
+        {
+          "name": "Activate Subscription",
+          "description": "Activate a subscription, such as reactivating a suspended one so billing resumes."
+        },
+        {
+          "name": "List Subscription Transactions",
+          "description": "List the payments made on a subscription between two times."
+        },
+        {
+          "name": "List Disputes",
+          "description": "List disputes from the last 180 days, one page at a time. Filter by creation time or a transaction, state and update time."
+        },
+        {
+          "name": "Get Dispute",
+          "description": "Read a dispute by ID, with the disputed transactions, messages, evidence, offers, outcome and the responses open to you."
+        }
+      ],
+      "operationCount": 45,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "paypal",
+      "category": "tools",
+      "integrationType": "commerce",
+      "tags": ["payments", "subscriptions", "automation"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "peopledatalabs",
       "slug": "people-data-labs",
       "name": "People Data Labs",
@@ -27672,7 +28010,7 @@
       "slug": "ramp",
       "name": "Ramp",
       "description": "Read spend, bills, cards, and reimbursements, and add transaction memos in Ramp",
-      "longDescription": "Connect Ramp to your agents to review company balances, employees, card transactions, physical and virtual cards, vendors, bills, and reimbursements. Add transaction memos and paginate through records with up to 100 results per request.",
+      "longDescription": "Connect Ramp to your agents to review company balances, employees, card transactions, physical and virtual cards, vendors and their contacts, bills, draft bills, reimbursements, and transaction memos. Filter by approval, sync, amount, and date, add transaction memos, and paginate through records with up to 100 results per request.",
       "bgColor": "#E4F222",
       "iconName": "RampIcon",
       "docsUrl": "https://docs.sim.ai/integrations/ramp",
@@ -27726,12 +28064,24 @@
           "description": "Fetch a vendor in Ramp"
         },
         {
+          "name": "List Vendor Contacts",
+          "description": "List the contacts of a vendor in one page in Ramp"
+        },
+        {
           "name": "List Bills",
           "description": "List bills in one page in Ramp"
         },
         {
           "name": "Get Bill",
           "description": "Fetch a bill in Ramp"
+        },
+        {
+          "name": "List Draft Bills",
+          "description": "List draft bills in one page in Ramp"
+        },
+        {
+          "name": "Get Draft Bill",
+          "description": "Fetch a draft bill in Ramp"
         },
         {
           "name": "List Reimbursements",
@@ -27742,6 +28092,10 @@
           "description": "Fetch a reimbursement in Ramp"
         },
         {
+          "name": "List Memos",
+          "description": "List transaction memos in one page in Ramp"
+        },
+        {
           "name": "Get Memo",
           "description": "Fetch a transaction memo in Ramp"
         },
@@ -27750,7 +28104,7 @@
           "description": "Upload a new memo for a transaction in Ramp"
         }
       ],
-      "operationCount": 18,
+      "operationCount": 22,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -27758,7 +28112,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "data-analytics", "automation"],
-      "updatedAt": "2026-10-08"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "rb2b_v2",
@@ -29743,14 +30097,14 @@
       "slug": "sap-concur",
       "name": "SAP Concur",
       "description": "Manage expense reports, travel requests, cash advances, and more in SAP Concur",
-      "longDescription": "Connect SAP Concur with an OAuth client ID and secret (client-credentials or password grant) — no account linking required. Manage expense reports and line items, allocations, attendees, comments, exceptions, quick expenses, receipts, travel requests and expected expenses, cash advances, itineraries, user identities, custom lists, budgets, exchange rates, and purchase requests across every Concur datacenter.",
+      "longDescription": "Connect SAP Concur with an OAuth client ID and secret (client-credentials or password grant) — no account linking required. Manage expense reports and line items, allocations, attendees, taxes, comments, exceptions, report cash advances, quick expenses, receipts, travel requests with their expected expenses, allocations, participants and policies, cash advances, itineraries and trips, user identities and spend users, custom lists, budgets and fiscal years, exchange rates, purchase requests, invoices, and vendors across every Concur datacenter.",
       "bgColor": "#FFFFFF",
       "iconName": "SapConcurIcon",
       "docsUrl": "https://docs.sim.ai/integrations/sap_concur",
       "operations": [
         {
           "name": "List Expense Reports",
-          "description": "List expense reports (GET /api/v3.0/expense/reports). Returns a v3 envelope with Items and NextPage."
+          "description": "List expense reports (GET /api/v3.0/expense/reports). Returns a v3 envelope with Items and NextPage. Does not return Central Reconciliation reports."
         },
         {
           "name": "Get Expense Report",
@@ -29758,7 +30112,7 @@
         },
         {
           "name": "Create Expense Report",
-          "description": "Create an expense report (POST /expensereports/v4/users/{userId}/context/{contextType}/reports — supported contexts: TRAVELER, PROXY). Required body fields: name, policyId."
+          "description": "Create an expense report (POST /expensereports/v4/users/{userId}/context/{contextType}/reports — supported contexts: TRAVELER, PROXY)."
         },
         {
           "name": "Update Expense Report",
@@ -29766,7 +30120,7 @@
         },
         {
           "name": "Delete Expense Report",
-          "description": "Delete an expense report (DELETE /expensereports/v4/reports/{reportId})."
+          "description": "Delete an unsubmitted expense report (DELETE /expensereports/v4/reports/{reportId})."
         },
         {
           "name": "Submit Expense Report",
@@ -29778,15 +30132,43 @@
         },
         {
           "name": "Approve Expense Report",
-          "description": "Approve an expense report as a manager (PATCH /expensereports/v4/reports/{reportId}/approve). Optional body fields: comment, expenseRejectedComment (required if the report has rejected expenses), expectedStepCode, expectedStepSequence, statusId (default A_APPR)."
+          "description": "Approve an expense report, advancing it to the next workflow step (PATCH /expensereports/v4/reports/{reportId}/approve with a company token, or /users/{userId}/context/MANAGER/reports/{reportId}/approve when userId is set). Optional body fields: comment, expenseRejectedComment (required if the report has rejected expenses), expectedStepCode, expectedStepSequence, statusId (default A_APPR)."
         },
         {
           "name": "Send Back Expense Report",
-          "description": "Send back an expense report to the employee (PATCH /expensereports/v4/reports/{reportId}/sendBack). Required body field: comment."
+          "description": "Send an expense report back to its owner (PATCH /expensereports/v4/reports/{reportId}/sendBack with a company token, or /users/{userId}/context/MANAGER/reports/{reportId}/sendBack when userId is set). Required body field: comment."
         },
         {
           "name": "List Reports To Approve",
           "description": "List expense reports awaiting approval (GET /expensereports/v4/users/{userId}/context/MANAGER/reportsToApprove)."
+        },
+        {
+          "name": "Update Submitted Expense Report",
+          "description": "Update a limited set of header fields on a submitted (not yet paid) expense report (PATCH /expensereports/v4/reports/{reportId}). Requires a company-level token (client_credentials grant)."
+        },
+        {
+          "name": "Get Report Form Fields",
+          "description": "Get the configured header form fields of an expense report (GET /expensereports/v4/reports/{reportId}/formFields): labels, data and control types, access, and required flags."
+        },
+        {
+          "name": "List Cost Objects For Approver",
+          "description": "List the cost objects on a report that the calling approver or their delegators can approve (GET /expensereports/v4/users/{userId}/reports/{reportId}/costObjectsForApprover)."
+        },
+        {
+          "name": "List Report Cash Advances",
+          "description": "List the IDs of cash advances associated with an expense report (GET /expensereports/v4/reports/{reportId}/cashAdvances)."
+        },
+        {
+          "name": "Associate Report Cash Advances",
+          "description": "Set the cash advances associated with an expense report (POST /expensereports/v4/reports/{reportId}/cashAdvances). Replaces all of the report's existing associations; any invalid ID fails the whole request."
+        },
+        {
+          "name": "Disassociate Report Cash Advances",
+          "description": "Remove cash advances from an expense report (DELETE /expensereports/v4/reports/{reportId}/cashAdvances?cashAdvanceIds=...)."
+        },
+        {
+          "name": "List Report Request Associations",
+          "description": "List the travel requests associated with an expense report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/requestassociations)."
         },
         {
           "name": "List Expenses",
@@ -29798,7 +30180,7 @@
         },
         {
           "name": "Update Expense",
-          "description": "Update an expense (PATCH /expensereports/v4/reports/{reportId}/expenses/{expenseId}). Only Company JWT authentication is allowed on this endpoint — the password grant is rejected. A submitted report cannot be updated once it has reached a Paid workflow status. Although the primary intent of this operation is for submitted report updates, it also works on unsubmitted reports, but with the same limited set of fields."
+          "description": "Update an expense (PATCH /expensereports/v4/reports/{reportId}/expenses/{expenseId}). Only a company-level access token is accepted; a user-level token is rejected. Only businessPurpose, customData, expenseSource, isExpenseRejected and isPaperReceiptReceived can be changed. A submitted report cannot be updated once it has reached a Paid workflow status. It also works on unsubmitted reports, with the same limited set of fields."
         },
         {
           "name": "Delete Expense",
@@ -29807,6 +30189,18 @@
         {
           "name": "Get Itemizations",
           "description": "Get expense itemizations (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/expenses/{expenseId}/itemizations)."
+        },
+        {
+          "name": "Get Expense Form Fields",
+          "description": "Get the configured form fields for an expense on a report (GET /expensereports/v4/reports/{reportId}/expenses/{expenseId}/formFields): labels, control and data types, access, required flags, list ids. Use it to see which fields an expense type expects before updating."
+        },
+        {
+          "name": "Get Expense Taxes",
+          "description": "Get the tax details of an expense on a report (GET /expensereports/v4/reports/{reportId}/expenses/{expenseId}/taxes). Requires a company-level access token."
+        },
+        {
+          "name": "Update Expense Tax",
+          "description": "Update one tax on an expense in a submitted report (PATCH /expensereports/v4/reports/{reportId}/expenses/{expenseId}/tax/{taxAuthorityId}). Requires a company-level access token with the expense.report.tax.readwrite scope."
         },
         {
           "name": "List Allocations",
@@ -29822,7 +30216,7 @@
         },
         {
           "name": "List Attendee Associations",
-          "description": "List attendees associated with an expense (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/expenses/{expenseId}/attendees)."
+          "description": "List attendees associated with an expense (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/expenses/{expenseId}/attendees). Leave userId empty to read as the company (system user) via GET /expensereports/v4/reports/{reportId}/expenses/{expenseId}/attendees."
         },
         {
           "name": "Associate Attendees",
@@ -29833,16 +30227,52 @@
           "description": "Remove all attendees from an expense (DELETE /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/expenses/{expenseId}/attendees)."
         },
         {
+          "name": "List Attendees",
+          "description": "List or look up attendees (GET /v4/attendees). Filter by attendee type, external IDs, owner, or fetch up to 10 attendees by ID. Pages with limit and offset."
+        },
+        {
+          "name": "Get Attendee",
+          "description": "Get an attendee by ID (GET /v4/attendees/{attendeeId}). The response wraps the attendee in an items array."
+        },
+        {
+          "name": "Create Attendee",
+          "description": "Create an attendee (POST /v4/attendees). Concur rejects duplicates matching the attendee type duplicate-search fields, and NOSHOWS or SYSEMP types cannot be created."
+        },
+        {
+          "name": "Update Attendee",
+          "description": "Update an attendee (PUT /v4/attendees/{attendeeId}). Only the fields sent are changed. NOSHOWS and SYSEMP attendees cannot be updated."
+        },
+        {
+          "name": "List Attendee Types",
+          "description": "List every attendee type and its configuration (GET /v4/attendeetypes). Requires a company-level access token with the attendee.admin.read scope."
+        },
+        {
           "name": "List Report Comments",
-          "description": "List comments on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments)."
+          "description": "List comments on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/comments."
         },
         {
           "name": "Create Report Comment",
-          "description": "Create a comment on a report (POST /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments)."
+          "description": "Create a comment on a report (POST /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/comments."
+        },
+        {
+          "name": "Update Report Comment",
+          "description": "Replace the text of the latest comment on a report header (PUT /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments — supported contexts: TRAVELER, PROXY). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/comments."
+        },
+        {
+          "name": "Delete Report Comment",
+          "description": "Delete the latest comment on a report header (DELETE /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments — supported contexts: TRAVELER, PROXY). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/comments."
         },
         {
           "name": "List Exceptions",
-          "description": "List exceptions on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/exceptions)."
+          "description": "List exceptions on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/exceptions). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/exceptions."
+        },
+        {
+          "name": "Add Report Exception",
+          "description": "Add an exception to a report header as a system user (PUT /expensereports/v4/reports/{reportId}/exceptions)."
+        },
+        {
+          "name": "Delete Report Exception",
+          "description": "Remove an exception from a report header by code as a system user (DELETE /expensereports/v4/reports/{reportId}/exceptions/{exceptionCode})."
         },
         {
           "name": "Create Quick Expense",
@@ -29869,12 +30299,48 @@
           "description": "Upload an image-only receipt (POST /receipts/v4/users/{userId}/image-only-receipts)."
         },
         {
+          "name": "Get Spend Document Receipt",
+          "description": "Get a receipt from Spend Documents v4, the successor to Receipts v4 (GET /spend-documents/v4/receipts/{receiptId}, or GET /spend-documents/v4/receipts?imageId=&companyId=). Returns metadata, eReceipt data, and document download links."
+        },
+        {
           "name": "List Travel Requests",
           "description": "List travel requests (GET /travelrequest/v4/requests)."
         },
         {
           "name": "Get Travel Request",
           "description": "Get a single travel request (GET /travelrequest/v4/requests/{requestUuid})."
+        },
+        {
+          "name": "List Travel Request Cash Advances",
+          "description": "List links to the cash advances assigned to a travel request (GET /travelrequest/v4/requests/{requestUuid}/cashadvances)."
+        },
+        {
+          "name": "List Travel Request Exceptions",
+          "description": "List the exceptions raised on a travel request (GET /travelrequest/v4/requests/{requestUuid}/exceptions)."
+        },
+        {
+          "name": "Get Travel Request Allocation",
+          "description": "Get an allocation on a travel request (GET /travelrequest/v4/requests/{requestUuid}/allocations/{allocationUuid})."
+        },
+        {
+          "name": "Update Travel Request Allocation",
+          "description": "Update an allocation on a travel request (PUT /travelrequest/v4/requests/{requestUuid}/allocations/{allocationUuid})."
+        },
+        {
+          "name": "List Travel Request Participants",
+          "description": "List the participants of a budget request and their child requests (GET /travelrequest/v4/requests/{requestUuid}/participants)."
+        },
+        {
+          "name": "Update Travel Request Participants",
+          "description": "Add or remove participants of a budget request (PATCH /travelrequest/v4/requests/{requestUuid}/participants)."
+        },
+        {
+          "name": "List Travel Request Policies",
+          "description": "List the active request policies available to a user (GET /travelrequest/v4/userpolicies)."
+        },
+        {
+          "name": "Get Travel Agency",
+          "description": "Get a travel agency office configured for Concur Request (GET /travelrequest/v4/travelagencies/{agencyUuid})."
         },
         {
           "name": "Create Travel Request",
@@ -29913,6 +30379,10 @@
           "description": "Get an expected expense (GET /travelrequest/v4/expenses/{expenseUuid})."
         },
         {
+          "name": "List Expected Expense Comments",
+          "description": "List comments on an expected expense (GET /travelrequest/v4/expenses/{expenseUuid}/comments)."
+        },
+        {
           "name": "Update Expected Expense",
           "description": "Update an expected expense (PUT /travelrequest/v4/expenses/{expenseUuid})."
         },
@@ -29941,6 +30411,10 @@
           "description": "Get a single trip/itinerary (GET /api/travel/trip/v1.1/{tripID})."
         },
         {
+          "name": "Get Trip (Trips v5)",
+          "description": "Get the full Trips v5 record for a trip UUID, including bookings, traveler, schedule, and pricing (GET /travel/v5/trips/{tripID}). Requires a company-level token; fields are filtered by the granted travel.trip.* scopes."
+        },
+        {
           "name": "List Users",
           "description": "List Concur user identities (GET /profile/identity/v4.1/Users)."
         },
@@ -29965,6 +30439,14 @@
           "description": "Search users via SCIM .search endpoint (POST /profile/identity/v4.1/Users/.search)."
         },
         {
+          "name": "List Spend Users",
+          "description": "List the spend settings (reimbursement, ledger, approvers, roles, preferences) of users in the company (GET /profile/spend/v4.1/Users)."
+        },
+        {
+          "name": "Get Spend User",
+          "description": "Get the spend settings of one user: reimbursement, ledger, approvers, delegates, roles, and preferences (GET /profile/spend/v4.1/Users/{userId})."
+        },
+        {
           "name": "List Lists",
           "description": "List custom lists (GET /list/v4/lists)."
         },
@@ -29974,7 +30456,7 @@
         },
         {
           "name": "List List Items",
-          "description": "List the top-level items (children) for a custom list (GET /list/v4/lists/{listId}/children)."
+          "description": "List the first-level items of a list (GET /list/v4/lists/{listId}/children), or the direct children of one item in that list when parentItemId is set (GET /list/v4/lists/{listId}/items/{itemId}/children)."
         },
         {
           "name": "Get List Item",
@@ -29990,7 +30472,7 @@
         },
         {
           "name": "Delete List Item",
-          "description": "Delete a list item from all lists that contain it (DELETE /list/v4/items/{itemId}). This is not scoped to a single list, and all children of that list item are also deleted."
+          "description": "Delete a list item. Without listId it is removed from every list that contains it, along with its children (DELETE /list/v4/items/{itemId}); with listId it is removed from that one list only (DELETE /list/v4/lists/{listId}/items/{itemId})."
         },
         {
           "name": "List Budgets",
@@ -30005,6 +30487,10 @@
           "description": "List budget categories (GET /budget/v4/budgetCategory)."
         },
         {
+          "name": "List Fiscal Years",
+          "description": "List the fiscal years and their fiscal periods used for budgets and reporting (GET /budget/v4/fiscalYear)."
+        },
+        {
           "name": "Upload Exchange Rates",
           "description": "Bulk upload up to 100 custom exchange rates (POST /exchangerate/v4/rates). Body contains a currency_sets array, each with from_crn_code, to_crn_code, start_date (YYYY-MM-DD), and rate."
         },
@@ -30015,6 +30501,18 @@
         {
           "name": "Get Purchase Request",
           "description": "Get a purchase request by ID (GET /purchaserequest/v4/purchaserequests/{id})."
+        },
+        {
+          "name": "List Invoices (Payment Requests)",
+          "description": "List invoice (payment request) digests matching the search criteria (GET /api/v3.0/invoice/paymentrequestdigests)."
+        },
+        {
+          "name": "Get Invoice (Payment Request)",
+          "description": "Get an invoice (payment request) by ID (GET /api/v3.0/invoice/paymentrequest/{id})."
+        },
+        {
+          "name": "Search Vendors",
+          "description": "Search the Concur Invoice vendor list (GET /api/v3.1/invoice/vendors). With a company token, returns vendors for the whole entity."
         },
         {
           "name": "Get Travel Profile",
@@ -30029,14 +30527,14 @@
           "description": "Search Concur location reference data (GET /localities/v5/locations)."
         }
       ],
-      "operationCount": 70,
+      "operationCount": 106,
       "triggers": [],
       "triggerCount": 0,
       "authType": "api-key",
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["automation", "payments"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sap_s4hana",

@@ -1,10 +1,12 @@
+import { travelRequestCommentOutputProperties } from '@/tools/sap_concur/outputs'
 import type { ListTravelRequestCommentsParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listTravelRequestCommentsTool: InternalToolConfig<
   ListTravelRequestCommentsParams,
@@ -17,48 +19,7 @@ export const listTravelRequestCommentsTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     requestUuid: {
       type: 'string',
       required: true,
@@ -67,46 +28,19 @@ export const listTravelRequestCommentsTool: InternalToolConfig<
     },
   },
   operation: {
-    input: (params) => {
-      const requestUuid = trimRequired(params.requestUuid, 'requestUuid')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/travelrequest/v4/requests/${encodeURIComponent(requestUuid)}/comments`,
-        method: 'GET',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/travelrequest/v4/requests/${safeUrlPathSegment(params.requestUuid, 'requestUuid')}/comments`,
+      method: 'GET',
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
     status: { type: 'number', description: 'HTTP status code returned by Concur' },
     data: {
       type: 'array',
-      description: 'Array of comment entries',
-      items: {
-        type: 'json',
-        properties: {
-          author: {
-            type: 'json',
-            description: 'Comment author',
-            optional: true,
-            properties: {
-              firstName: { type: 'string', description: 'Author first name', optional: true },
-              lastName: { type: 'string', description: 'Author last name', optional: true },
-            },
-          },
-          creationDateTime: {
-            type: 'string',
-            description: 'Comment creation timestamp (ISO 8601)',
-            optional: true,
-          },
-          isLatest: {
-            type: 'boolean',
-            description: 'Whether this is the latest comment',
-            optional: true,
-          },
-          value: { type: 'string', description: 'Comment text', optional: true },
-        },
-      },
+      description: 'Comments on the travel request',
+      items: { type: 'json', properties: travelRequestCommentOutputProperties },
     },
   },
 }

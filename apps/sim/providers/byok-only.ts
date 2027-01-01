@@ -1,3 +1,4 @@
+import { isBYOKOnlyModel } from '@/providers/models'
 import type { BYOKProviderId } from '@/tools/types'
 
 /**
@@ -34,7 +35,7 @@ const WORKSPACE_KEY_PROVIDERS: ReadonlySet<string> = new Set([
 
 /**
  * Providers whose hosted models run on Sim's own keys on hosted Sim, which consults BYOK for those
- * models only: a model of theirs that shows the API Key field there needs a key typed into it.
+ * models and their `byokOnly` ones: any other model of theirs needs a key typed into it there.
  * Self-hosted, every model of theirs runs on the workspace's BYOK key.
  */
 const HOSTED_MODEL_PROVIDERS: ReadonlySet<string> = new Set([
@@ -47,7 +48,10 @@ const HOSTED_MODEL_PROVIDERS: ReadonlySet<string> = new Set([
   'typesafe',
 ])
 
-/** Whether a workspace BYOK key alone runs a model of `provider` that shows the API Key field. */
-export function runsOnWorkspaceKey(provider: string, hosted: boolean): boolean {
-  return WORKSPACE_KEY_PROVIDERS.has(provider) || (!hosted && HOSTED_MODEL_PROVIDERS.has(provider))
+/** Whether a workspace BYOK key alone runs `model` of `provider` where it shows the API Key field. */
+export function runsOnWorkspaceKey(provider: string, model: string, hosted: boolean): boolean {
+  return (
+    WORKSPACE_KEY_PROVIDERS.has(provider) ||
+    (HOSTED_MODEL_PROVIDERS.has(provider) && (!hosted || isBYOKOnlyModel(model)))
+  )
 }

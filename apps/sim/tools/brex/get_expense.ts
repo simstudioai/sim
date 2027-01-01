@@ -3,6 +3,7 @@ import { BREX_MONEY_PROPERTIES } from '@/tools/brex/types'
 import { BREX_API_BASE, buildBrexHeaders, parseBrexJson } from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const EXPAND_FIELDS = [
   'merchant',
@@ -10,6 +11,7 @@ const EXPAND_FIELDS = [
   'budget',
   'department',
   'location',
+  'cost_center',
   'receipts.download_uris',
 ]
 
@@ -42,7 +44,7 @@ export const brexGetExpenseTool: ToolConfig<BrexGetExpenseParams, BrexGetExpense
       for (const field of EXPAND_FIELDS) {
         query.append('expand[]', field)
       }
-      return `${BREX_API_BASE}/v1/expenses/${encodeURIComponent(params.expenseId.trim())}?${query.toString()}`
+      return `${BREX_API_BASE}/v1/expenses/${safeUrlPathSegment(params.expenseId, 'expenseId')}?${query.toString()}`
     },
     method: 'GET',
     headers: (params) => buildBrexHeaders(params.apiKey),
@@ -73,9 +75,20 @@ export const brexGetExpenseTool: ToolConfig<BrexGetExpenseParams, BrexGetExpense
         billingAmount: data.billing_amount ?? null,
         purchasedAmount: data.purchased_amount ?? null,
         usdEquivalentAmount: data.usd_equivalent_amount ?? null,
+        budgetAmount: data.budget_amount ?? null,
+        costCenterId: data.cost_center_id ?? null,
+        costCenter: data.cost_center ?? null,
         purchasedAt: data.purchased_at ?? null,
         updatedAt: data.updated_at ?? '',
         paymentPostedAt: data.payment_posted_at ?? null,
+        approvedAt: data.approved_at ?? null,
+        submittedAt: data.submitted_at ?? null,
+        completionDate: data.completion_date ?? null,
+        exportedAt: data.exported_at ?? null,
+        derivedComplianceStatus: data.derived_compliance_status ?? null,
+        tripId: data.trip_id ?? null,
+        bookingId: data.booking_id ?? null,
+        cardTransactionReferenceId: data.card_transaction_reference_id ?? null,
         receipts: data.receipts ?? [],
         dashboardUrl: data.dashboard_url ?? '',
       },
@@ -184,11 +197,56 @@ export const brexGetExpenseTool: ToolConfig<BrexGetExpenseParams, BrexGetExpense
       optional: true,
       properties: BREX_MONEY_PROPERTIES,
     },
+    budgetAmount: {
+      type: 'json',
+      description: 'Amount counted against the budget',
+      optional: true,
+      properties: BREX_MONEY_PROPERTIES,
+    },
+    costCenterId: { type: 'string', description: 'Cost center ID', optional: true },
+    costCenter: {
+      type: 'json',
+      description: 'Cost center of the expense',
+      optional: true,
+      properties: {
+        id: { type: 'string', description: 'Cost center ID' },
+        name: { type: 'string', description: 'Cost center name' },
+      },
+    },
     purchasedAt: { type: 'string', description: 'Purchase timestamp (ISO 8601)', optional: true },
     updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
     paymentPostedAt: {
       type: 'string',
       description: 'Timestamp the payment was posted (ISO 8601)',
+      optional: true,
+    },
+    approvedAt: { type: 'string', description: 'Approval timestamp (ISO 8601)', optional: true },
+    submittedAt: {
+      type: 'string',
+      description: 'Submission timestamp (ISO 8601)',
+      optional: true,
+    },
+    completionDate: {
+      type: 'string',
+      description: 'When the payment will be or was completed (ISO 8601)',
+      optional: true,
+    },
+    exportedAt: {
+      type: 'string',
+      description: 'When the expense was exported to the accounting system (ISO 8601)',
+      optional: true,
+    },
+    derivedComplianceStatus: {
+      type: 'string',
+      description:
+        'Compliance status combining documentation and review (COMPLETED, DOCUMENTATION_DUE, REVIEW_DUE)',
+      optional: true,
+    },
+    tripId: { type: 'string', description: 'Trip ID for a trip expense', optional: true },
+    bookingId: { type: 'string', description: 'Booking ID for a trip expense', optional: true },
+    cardTransactionReferenceId: {
+      type: 'string',
+      description: 'Reference ID of the underlying card transaction',
       optional: true,
     },
     receipts: {

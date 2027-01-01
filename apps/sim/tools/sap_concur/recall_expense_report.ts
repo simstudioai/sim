@@ -1,10 +1,11 @@
 import type { RecallExpenseReportParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const recallExpenseReportTool: InternalToolConfig<
   RecallExpenseReportParams,
@@ -17,48 +18,11 @@ export const recallExpenseReportTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'write',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
+      ...SAP_CONCUR_AUTH_PARAMS.grantType,
       description:
         'OAuth grant type: client_credentials (default) or password. Recall requires a user-level access token, so set this to "password" and supply username/password — client_credentials produces a company-level token that Concur rejects for this operation.',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
     },
     userId: {
       type: 'string',
@@ -80,16 +44,11 @@ export const recallExpenseReportTool: InternalToolConfig<
     },
   },
   operation: {
-    input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = trimRequired(params.contextType, 'contextType')
-      const reportId = trimRequired(params.reportId, 'reportId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reports/${encodeURIComponent(reportId)}/recall`,
-        method: 'PATCH',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/expensereports/v4/users/${safeUrlPathSegment(params.userId, 'userId')}/context/${safeUrlPathSegment(params.contextType, 'contextType')}/reports/${safeUrlPathSegment(params.reportId, 'reportId')}/recall`,
+      method: 'PATCH',
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {

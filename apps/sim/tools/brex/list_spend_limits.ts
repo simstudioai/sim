@@ -1,5 +1,5 @@
 import type { BrexListSpendLimitsParams, BrexListSpendLimitsResponse } from '@/tools/brex/types'
-import { BREX_SPEND_LIMIT_PERIOD_BALANCE_PROPERTIES } from '@/tools/brex/types'
+import { BREX_SPEND_LIMIT_ITEM_PROPERTIES } from '@/tools/brex/types'
 import {
   appendBrexArrayParam,
   appendBrexPagination,
@@ -77,38 +77,7 @@ export const brexListSpendLimitsTool: ToolConfig<
     items: {
       type: 'array',
       description: 'Spend limits in the Brex account',
-      items: {
-        type: 'json',
-        properties: {
-          id: { type: 'string', description: 'Unique spend limit ID' },
-          account_id: { type: 'string', description: 'Account ID the spend limit belongs to' },
-          name: { type: 'string', description: 'Spend limit name' },
-          description: { type: 'string', description: 'Spend limit description', optional: true },
-          parent_budget_id: { type: 'string', description: 'Parent budget ID', optional: true },
-          status: { type: 'string', description: 'Spend limit status' },
-          period_recurrence_type: {
-            type: 'string',
-            description: 'Period recurrence (PER_WEEK, PER_MONTH, PER_QUARTER, PER_YEAR, ONE_TIME)',
-          },
-          spend_type: { type: 'string', description: 'Spend type of the limit' },
-          start_date: { type: 'string', description: 'Spend limit start date', optional: true },
-          end_date: { type: 'string', description: 'Spend limit end date', optional: true },
-          owner_user_ids: { type: 'array', description: 'User IDs of the spend limit owners' },
-          member_user_ids: { type: 'array', description: 'User IDs of the spend limit members' },
-          current_period_balance: {
-            type: 'json',
-            description: 'Spend and rollover amounts for the current period',
-            optional: true,
-            properties: BREX_SPEND_LIMIT_PERIOD_BALANCE_PROPERTIES,
-          },
-          authorization_settings: {
-            type: 'json',
-            description:
-              'Authorization settings (base limit, authorization type, rollover refresh)',
-            optional: true,
-          },
-        },
-      },
+      items: { type: 'json', properties: BREX_SPEND_LIMIT_ITEM_PROPERTIES },
     },
     nextCursor: {
       type: 'string',

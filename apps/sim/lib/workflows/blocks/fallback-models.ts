@@ -209,14 +209,19 @@ export function isViableFallbackModel(model: string, primaryModel: string): bool
 /**
  * Whether a fallback row must name a workspace variable for its key.
  *
- * A model that needs a key and shares the primary's provider reuses the
- * block's own API Key field, so only a cross-provider fallback asks for one.
+ * A model that needs a key and shares the primary's provider reuses the block's
+ * own API Key field. A cross-provider fallback asks for one, and so does a
+ * same-provider one whose primary needs no key, since the block hides its field.
  */
 export function fallbackRowNeedsApiKey(model: string, primaryModel: string): boolean {
   const trimmed = model.trim()
   if (!trimmed || !shouldRequireApiKeyForModel(trimmed)) return false
   const provider = findProviderFromModel(trimmed)
-  return provider === null || provider !== findProviderFromModel(primaryModel.trim())
+  return (
+    provider === null ||
+    provider !== findProviderFromModel(primaryModel.trim()) ||
+    !shouldRequireApiKeyForModel(primaryModel)
+  )
 }
 
 /**

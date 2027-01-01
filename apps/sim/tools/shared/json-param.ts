@@ -50,3 +50,22 @@ export function parseJsonObjectParam(
   if (!isRecordLike(parsed)) throw new Error(`${label} must be a JSON object`)
   return parsed
 }
+
+/**
+ * A JSON array given as an array or as JSON text. Blank is undefined.
+ * @throws `message` for invalid JSON or anything but an array
+ */
+export function readJsonArray(value: unknown, message: string): unknown[] | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value === 'string' && !value.trim()) return undefined
+  let parsed: unknown = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      throw new Error(message)
+    }
+  }
+  if (!Array.isArray(parsed)) throw new Error(message)
+  return parsed
+}

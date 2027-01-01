@@ -104,4 +104,52 @@ describe('Brex canvas list filters never reach writes', () => {
     })
     expect(sent.memberUserIds).toBeUndefined()
   })
+
+  it('drops saved List Expenses statuses and list name filters from List Users', () => {
+    const sent = runMapper({
+      operation: 'list_users',
+      apiKey: 'token',
+      statuses: 'APPROVED',
+      name: 'Acme',
+    })
+    expect(sent.statuses).toBeUndefined()
+    expect(sent.name).toBeUndefined()
+  })
+
+  it('drops saved list filters from a spend limit or budget update', () => {
+    const spendLimit = runMapper({
+      operation: 'update_spend_limit',
+      apiKey: 'token',
+      spendLimitId: 'sl1',
+      name: 'Acme',
+      memberUserIds: 'u1,u2',
+      periodRecurrenceType: 'MONTHLY',
+    })
+    expect(spendLimit.name).toBeUndefined()
+    expect(spendLimit.memberUserIds).toBeUndefined()
+    expect(spendLimit.periodRecurrenceType).toBeUndefined()
+
+    const budget = runMapper({
+      operation: 'update_budget',
+      apiKey: 'token',
+      budgetId: 'b1',
+      name: 'Acme',
+    })
+    expect(budget.name).toBeUndefined()
+  })
+
+  it('drops hidden spend controls from a USER-limited card', () => {
+    const sent = runMapper({
+      operation: 'create_card',
+      apiKey: 'token',
+      userId: 'u1',
+      cardName: 'Travel',
+      cardType: 'VIRTUAL',
+      cardLimitType: 'USER',
+      lockAfterDate: '2027-01-01',
+      currency: 'EUR',
+    })
+    expect(sent.lockAfterDate).toBeUndefined()
+    expect(sent.currency).toBeUndefined()
+  })
 })

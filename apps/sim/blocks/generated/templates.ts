@@ -100,6 +100,7 @@ import {
   EnrichmentIcon,
   EnrichSoIcon,
   ExaAIIcon,
+  ExpensifyIcon,
   ExtendIcon,
   FathomIcon,
   FigmaIcon,
@@ -218,6 +219,7 @@ import {
   PagerDutyIcon,
   PalantirIcon,
   ParallelIcon,
+  PayPalIcon,
   PeopleDataLabsIcon,
   PerplexityIcon,
   PersonaIcon,
@@ -2143,6 +2145,25 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
         'Build an agent that answers questions about company spend and team structure by looking up Brex users, departments, locations, and their expenses on demand.',
       modules: ['agent'],
       category: 'productivity',
+      tags: ['automation'],
+    },
+    {
+      icon: BrexIcon,
+      title: 'Brex employee offboarding',
+      prompt:
+        'Build a workflow triggered by a webhook from the HR system when an employee leaves: look up their Brex user by email, list their cards, terminate each one, and suspend the user, then post a summary of what was changed to Slack.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: BrexIcon,
+      title: 'Brex vendor card issuance',
+      prompt:
+        'Build a workflow that takes an approved software purchase request (vendor name, requester email, and monthly amount), finds the requester in Brex, and issues them a virtual vendor card limited to that vendor with a monthly spend limit.',
+      modules: ['workflows'],
+      category: 'operations',
       tags: ['automation'],
     },
     {
@@ -5647,6 +5668,83 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['scheduled', 'agent', 'workflows'],
       category: 'marketing',
       tags: ['marketing', 'research', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+  ],
+  expensify: [
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify accounting export',
+      prompt:
+        'Build a scheduled weekly workflow that exports approved Expensify reports not yet marked with the "Sim Export" label to CSV, marks them with that label, downloads the file, and saves it to workspace files for the accounting team.',
+      modules: ['scheduled', 'files', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify payroll reimbursement sync',
+      prompt:
+        'Create a workflow that takes the list of report IDs paid in this payroll run, marks those Expensify reports as reimbursed with the payroll provider as the payment source, and posts skipped or failed reports to the finance Slack channel.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify new hire provisioning',
+      prompt:
+        'Build a workflow that runs when a new hire is added to the HR table, adds them to the right Expensify policy with their manager and employee ID using Update Employees, and reports any skipped employees back to the HR channel.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'automation'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify chart of accounts sync',
+      prompt:
+        'Create a scheduled monthly workflow that reads the expense accounts and GL codes from a finance table and merges them into the categories of each Expensify policy, so employees always code expenses to current accounts.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify receipt to expense agent',
+      prompt:
+        'Build an agent that reads a forwarded receipt, pulls out the merchant, date, amount, and currency, picks a category from the Expensify policy, and creates the expense in the sender’s Expensify account.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['finance', 'automation'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify card reconciliation report',
+      prompt:
+        'Create a scheduled monthly workflow that exports last month’s unreported company card transactions for the company domain, downloads the file, and emails the finance team a summary of who has unreported spend.',
+      modules: ['scheduled', 'files', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify offboarding cleanup',
+      prompt:
+        'Build a workflow that takes a departing employee from the HR system, marks them as terminated with Update Employees after a dry run review, and lists their domain cards so the card team can cancel them.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify spend by category digest',
+      prompt:
+        'Create a scheduled weekly workflow that exports the past week’s approved and reimbursed Expensify reports as JSON, downloads the file, totals spend by category and policy, and posts the digest to Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'reporting'],
       alsoIntegrations: ['slack'],
     },
   ],
@@ -14546,6 +14644,85 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       alsoIntegrations: ['gmail'],
     },
   ],
+  paypal: [
+    {
+      icon: PayPalIcon,
+      title: 'PayPal refund approvals',
+      prompt:
+        'Build a workflow that takes a refund request from a support ticket, reads the PayPal capture, checks the amount and date against our refund policy, and either refunds it in PayPal or posts the case to Slack for a manager to approve.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['payments', 'support'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal invoice follow-up',
+      prompt:
+        'Create a scheduled weekday workflow that searches PayPal for sent and unpaid invoices past their due date, sends a reminder for each, and writes the invoice number, customer and amount due to an overdue invoices table.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal daily sales digest',
+      prompt:
+        'Build a scheduled daily workflow that lists yesterday’s PayPal transactions and current balances, totals sales, fees and refunds by currency, and posts a short finance summary to Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'reporting'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal dispute triage',
+      prompt:
+        'Create a scheduled workflow that lists PayPal disputes needing my response, reads each dispute with its messages and due date, drafts a suggested reply and evidence list, and opens a task for the support team with the seller response deadline.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'support',
+      tags: ['payments', 'support'],
+      alsoIntegrations: ['linear'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal affiliate payouts',
+      prompt:
+        'Build a monthly workflow that reads affiliate commissions from a table, sends one PayPal payout batch to every affiliate by email with a batch ID for the month, then checks the batch and records each item status back in the table.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal invoices from deals',
+      prompt:
+        'Create a workflow that, when a deal is marked won in HubSpot, creates a PayPal draft invoice for the customer with the deal line items and Net 30 terms, sends it, and posts the payer link to the deal.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['finance', 'sales'],
+      alsoIntegrations: ['hubspot'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal failed subscription alerts',
+      prompt:
+        'Build a scheduled workflow that reads each active PayPal subscription from a customer table, flags any with failed payments or an outstanding balance, and emails the account owner with the next billing date and amount owed.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['subscriptions', 'monitoring'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal order fulfillment sync',
+      prompt:
+        'Create a workflow that, when an order ships, adds the carrier tracking number to the matching PayPal order capture and emails the tracking details to the payer.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['commerce', 'automation'],
+    },
+  ],
   peopledatalabs: [
     {
       icon: PeopleDataLabsIcon,
@@ -16210,6 +16387,15 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'operations',
       tags: ['automation'],
     },
+    {
+      icon: RampIcon,
+      title: 'Missing Memo Follow-up',
+      prompt:
+        'Every Monday, list Ramp transactions from the past week that require a memo but have none, group them by cardholder, and draft a reminder for each employee listing merchant, amount, and transaction date.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['automation'],
+    },
   ],
   rb2b: [
     {
@@ -17213,6 +17399,15 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['tables', 'agent', 'workflows'],
       category: 'operations',
       tags: ['finance', 'enterprise'],
+    },
+    {
+      icon: SapConcurIcon,
+      title: 'SAP Concur invoice vendor check',
+      prompt:
+        'Build a scheduled workflow that lists newly submitted SAP Concur invoices, looks up each vendor with Search Vendors to confirm it is approved and matches the invoice address, and writes any mismatches to a table for accounts payable review.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
     },
     {
       icon: SapConcurIcon,

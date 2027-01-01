@@ -79,6 +79,7 @@ vi.mock('@/providers/openrouter/utils', () => ({
 
 vi.mock('@/providers/xai/utils', () => ({
   createResponseFormatPayload: vi.fn(() => ({})),
+  getXaiConversationProtocol: () => 'chat-completions',
 }))
 
 vi.mock('@/tools', () => toolsMock)

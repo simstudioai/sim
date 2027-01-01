@@ -167,6 +167,11 @@ describe('fallbackRowNeedsApiKey', () => {
     mockShouldRequireApiKey.mockReturnValue(true)
     expect(fallbackRowNeedsApiKey('openrouter/x', 'gpt-5')).toBe(true)
   })
+
+  it('is true on the same provider when the primary is hosted, so the block shows no key field', () => {
+    mockShouldRequireApiKey.mockImplementation((model) => model === 'gpt-byok-only')
+    expect(fallbackRowNeedsApiKey('gpt-byok-only', 'gpt-5')).toBe(true)
+  })
 })
 
 describe('getFallbackTuningKnobsToShow', () => {

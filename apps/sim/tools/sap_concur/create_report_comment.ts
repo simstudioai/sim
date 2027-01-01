@@ -1,6 +1,8 @@
 import type { CreateReportCommentParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  reportResourcePath,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
   trimRequired,
 } from '@/tools/sap_concur/utils'
@@ -13,63 +15,23 @@ export const createReportCommentTool: InternalToolConfig<
   id: 'sap_concur_create_report_comment',
   name: 'SAP Concur Create Report Comment',
   description:
-    'Create a comment on a report (POST /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments).',
+    'Create a comment on a report (POST /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/comments.',
   version: '1.0.0',
   effect: 'write',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     userId: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
-      description: 'Concur user UUID',
+      description:
+        'Concur user UUID. Omit to call with a company-level token through the system-user endpoint',
     },
     contextType: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
-      description: 'Access context: TRAVELER, MANAGER, or PROXY',
+      description: 'Access context: TRAVELER, MANAGER, or PROXY. Required when userId is set',
     },
     reportId: {
       type: 'string',
@@ -86,13 +48,10 @@ export const createReportCommentTool: InternalToolConfig<
   },
   operation: {
     input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = trimRequired(params.contextType, 'contextType')
-      const reportId = trimRequired(params.reportId, 'reportId')
       const comment = trimRequired(params.comment, 'comment')
       return {
         ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reports/${encodeURIComponent(reportId)}/comments`,
+        path: reportResourcePath(params, '/comments'),
         method: 'POST',
         body: { comment },
       }

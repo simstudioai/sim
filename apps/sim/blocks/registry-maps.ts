@@ -110,6 +110,7 @@ import { EnrichmentBlock, EnrichmentBlockMeta } from '@/blocks/blocks/enrichment
 import { EnrowBlock, EnrowBlockMeta } from '@/blocks/blocks/enrow'
 import { EvaluatorBlock } from '@/blocks/blocks/evaluator'
 import { ExaBlock, ExaBlockMeta } from '@/blocks/blocks/exa'
+import { ExpensifyBlock, ExpensifyBlockMeta } from '@/blocks/blocks/expensify'
 import { ExtendBlock, ExtendBlockMeta, ExtendV2Block, ExtendV3Block } from '@/blocks/blocks/extend'
 import { FathomBlock, FathomBlockMeta, FathomV2Block } from '@/blocks/blocks/fathom'
 import { FigmaBlock, FigmaBlockMeta } from '@/blocks/blocks/figma'
@@ -343,6 +344,7 @@ import { OutlookBlock, OutlookBlockMeta } from '@/blocks/blocks/outlook'
 import { PagerDutyBlock, PagerDutyBlockMeta, PagerDutyV2Block } from '@/blocks/blocks/pagerduty'
 import { PalantirFoundryBlock, PalantirFoundryBlockMeta } from '@/blocks/blocks/palantir_foundry'
 import { ParallelBlock, ParallelBlockMeta } from '@/blocks/blocks/parallel'
+import { PayPalBlock, PayPalBlockMeta } from '@/blocks/blocks/paypal'
 import { PeopleDataLabsBlock, PeopleDataLabsBlockMeta } from '@/blocks/blocks/peopledatalabs'
 import { PerplexityBlock, PerplexityBlockMeta } from '@/blocks/blocks/perplexity'
 import { PersonaBlock, PersonaBlockMeta, PersonaV2Block } from '@/blocks/blocks/persona'
@@ -647,6 +649,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   enrow: EnrowBlock,
   evaluator: EvaluatorBlock,
   exa: ExaBlock,
+  expensify: ExpensifyBlock,
   extend: ExtendBlock,
   extend_v2: ExtendV2Block,
   extend_v3: ExtendV3Block,
@@ -855,6 +858,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   pagerduty_v2: PagerDutyV2Block,
   palantir_foundry: PalantirFoundryBlock,
   parallel_ai: ParallelBlock,
+  paypal: PayPalBlock,
   peopledatalabs: PeopleDataLabsBlock,
   perplexity: PerplexityBlock,
   persona: PersonaBlock,
@@ -1138,6 +1142,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   enrichment: EnrichmentBlockMeta,
   enrow: EnrowBlockMeta,
   exa: ExaBlockMeta,
+  expensify: ExpensifyBlockMeta,
   extend: ExtendBlockMeta,
   fathom: FathomBlockMeta,
   figma: FigmaBlockMeta,
@@ -1280,6 +1285,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   pagerduty: PagerDutyBlockMeta,
   palantir_foundry: PalantirFoundryBlockMeta,
   parallel_ai: ParallelBlockMeta,
+  paypal: PayPalBlockMeta,
   peopledatalabs: PeopleDataLabsBlockMeta,
   perplexity: PerplexityBlockMeta,
   persona: PersonaBlockMeta,

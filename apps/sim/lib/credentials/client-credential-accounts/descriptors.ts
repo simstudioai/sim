@@ -13,6 +13,7 @@
 import { AUTODESK_REGION_LABELS, AUTODESK_REGIONS } from '@/tools/autodesk/shared'
 import { CROWDSTRIKE_CLOUDS } from '@/tools/crowdstrike/types'
 import { DATADOG_SITE_LABELS, DATADOG_SITES } from '@/tools/datadog/types'
+import { PAYPAL_ENVIRONMENTS } from '@/tools/paypal/environments'
 import { QUALYS_PLATFORMS } from '@/tools/qualys/platforms'
 
 /** Discriminator stored inside every encrypted client-credential secret blob. */
@@ -166,6 +167,7 @@ export const ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'zendesk-service-account' as 
 export const AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID = 'autodesk-service-account' as const
 export const QUALYS_SERVICE_ACCOUNT_PROVIDER_ID = 'qualys-service-account' as const
 export const TABLEAU_SERVICE_ACCOUNT_PROVIDER_ID = 'tableau-service-account' as const
+export const PAYPAL_SERVICE_ACCOUNT_PROVIDER_ID = 'paypal-service-account' as const
 
 /** Qualys's two ways to get a token: a user-level API client, or the user's username and password. */
 export const QUALYS_AUTH_METHODS = {
@@ -246,6 +248,7 @@ export type ClientCredentialAccountProviderId =
   | typeof AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof QUALYS_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof TABLEAU_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof PAYPAL_SERVICE_ACCOUNT_PROVIDER_ID
 
 /**
  * Exact account-specific SuiteTalk origin accepted by NetSuite's OAuth and
@@ -970,6 +973,38 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     defaultAuthMethod: ZENDESK_AUTH_METHODS.clientCredentials,
     docsUrl: 'https://docs.sim.ai/integrations/zendesk',
     helpText: 'Sim connects only to your-company.zendesk.com; host-mapped domains are not used.',
+  },
+  [PAYPAL_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: PAYPAL_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'PayPal',
+    connectNoun: 'REST app',
+    fields: [
+      {
+        id: 'dataCenter',
+        label: 'Environment',
+        placeholder: 'Select an environment',
+        secret: false,
+        options: Object.entries(PAYPAL_ENVIRONMENTS).map(([value, environment]) => ({
+          value,
+          label: `${environment.label} (${environment.host})`,
+        })),
+        hint: 'Live and Sandbox apps have different client IDs and secrets. Use the environment the app was created in.',
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Paste the client ID',
+        secret: false,
+        hint: 'Create a REST app in the PayPal Developer Dashboard under Apps & Credentials, and turn on the features your workflows use, such as Invoicing, Payouts, Subscriptions and Transaction Search.',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Paste the client secret',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/paypal',
   },
   [QUALYS_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: QUALYS_SERVICE_ACCOUNT_PROVIDER_ID,

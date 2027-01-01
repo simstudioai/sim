@@ -12,6 +12,7 @@ import {
 } from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const brexListCashTransactionsTool: ToolConfig<
   BrexListCashTransactionsParams,
@@ -64,7 +65,7 @@ export const brexListCashTransactionsTool: ToolConfig<
         query.append('posted_at_start', toBrexDateTime(params.postedAtStart))
       appendBrexPagination(query, params)
       const queryString = query.toString()
-      const base = `${BREX_API_BASE}/v2/transactions/cash/${encodeURIComponent(params.accountId.trim())}`
+      const base = `${BREX_API_BASE}/v2/transactions/cash/${safeUrlPathSegment(params.accountId, 'accountId')}`
       return queryString ? `${base}?${queryString}` : base
     },
     method: 'GET',

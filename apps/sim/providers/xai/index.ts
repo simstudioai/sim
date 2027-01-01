@@ -23,6 +23,7 @@ import { createOpenAICompatAssistantHistory } from '@/providers/openai-compat/as
 import { getChatCompletionConversationUsage } from '@/providers/openai-compat/conversation-usage'
 import { createOpenAICompatibleAgentEventStream } from '@/providers/openai-compat/stream-events'
 import { createChatCompletionUsageMeter } from '@/providers/openai-compat/usage-meter'
+import { executeResponsesProviderRequest } from '@/providers/openai/core'
 import { executeProviderTool } from '@/providers/runtime-context'
 import { createSettledAgentEventStream } from '@/providers/stream-events'
 import { createStreamingExecution } from '@/providers/streaming-execution'
@@ -49,9 +50,12 @@ import {
   prepareToolsWithUsageControl,
   sumToolCosts,
 } from '@/providers/utils'
-import { createResponseFormatPayload } from '@/providers/xai/utils'
+import { createResponseFormatPayload, getXaiConversationProtocol } from '@/providers/xai/utils'
 
 const logger = createLogger('XAIProvider')
+
+/** The global endpoint xAI documents for Grok 5; its docs no longer list `api.x.ai`. */
+const XAI_RESPONSES_ENDPOINT = 'https://api.grok.com/v1/responses'
 
 /** xAI excludes separately reported reasoning tokens from its completion count. */
 function normalizeXaiUsage(usage: CompletionUsage): CompletionUsage {
@@ -63,7 +67,8 @@ function normalizeXaiUsage(usage: CompletionUsage): CompletionUsage {
 }
 
 /**
- * xAI's Grok models via an OpenAI-compatible chat-completions API
+ * xAI's Grok models. Those {@link getXaiConversationProtocol} names run on the Responses API
+ * through the shared OpenAI core; the rest use an OpenAI-compatible chat-completions API
  * (`api.x.ai/v1`), with these documented deviations:
  * - `reasoning_effort` maps from `request.reasoningEffort`. Sim's `auto`
  *   sentinel means "let the model pick its own default" and is never
@@ -89,6 +94,23 @@ export const xAIProvider: ProviderConfig = {
   ): Promise<ProviderResponse | StreamingExecution> => {
     if (!request.apiKey) {
       throw new UserFailure('API key is required for xAI')
+    }
+
+    if (getXaiConversationProtocol(request.model) === 'responses') {
+      return executeResponsesProviderRequest(request, {
+        providerId: 'xai',
+        providerLabel: 'xAI',
+        modelName: request.model,
+        endpoint: XAI_RESPONSES_ENDPOINT,
+        headers: {
+          Authorization: `Bearer ${request.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        logger,
+        fetch: outboundFetch,
+        // xAI keeps responses for 30 days by default; its Chat Completions API keeps none.
+        stateless: true,
+      })
     }
 
     const xai = new OpenAI({

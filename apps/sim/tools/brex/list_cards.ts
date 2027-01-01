@@ -1,4 +1,5 @@
 import type { BrexListCardsParams, BrexListCardsResponse } from '@/tools/brex/types'
+import { BREX_CARD_ITEM_PROPERTIES } from '@/tools/brex/types'
 import {
   appendBrexPagination,
   BREX_API_BASE,
@@ -70,31 +71,7 @@ export const brexListCardsTool: ToolConfig<BrexListCardsParams, BrexListCardsRes
     items: {
       type: 'array',
       description: 'Cards in the Brex account',
-      items: {
-        type: 'json',
-        properties: {
-          id: { type: 'string', description: 'Unique card ID' },
-          owner: { type: 'json', description: 'Card owner (type, user_id)' },
-          status: { type: 'string', description: 'Card status', optional: true },
-          last_four: { type: 'string', description: 'Last four digits of the card number' },
-          card_name: { type: 'string', description: 'Card name', optional: true },
-          created_at: { type: 'string', description: 'Card creation timestamp' },
-          card_type: {
-            type: 'string',
-            description: 'Card type (VIRTUAL or PHYSICAL)',
-            optional: true,
-          },
-          limit_type: { type: 'string', description: 'Limit type (CARD or USER)' },
-          spend_controls: {
-            type: 'json',
-            description: 'Spend controls on the card',
-            optional: true,
-          },
-          billing_address: { type: 'json', description: 'Billing address of the card' },
-          expiration_date: { type: 'json', description: 'Card expiration date (month, year)' },
-          budget_id: { type: 'string', description: 'Associated budget ID', optional: true },
-        },
-      },
+      items: { type: 'json', properties: BREX_CARD_ITEM_PROPERTIES },
     },
     nextCursor: {
       type: 'string',

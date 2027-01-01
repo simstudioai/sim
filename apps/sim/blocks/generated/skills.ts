@@ -840,7 +840,13 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       name: 'pay-vendor',
       description: 'Pay a vendor from a Brex cash account, creating the vendor first if needed.',
       content:
-        "# Pay a Vendor\n\nSend a payment to a vendor through Brex.\n\n## Steps\n1. List vendors and check if the target vendor already exists by name.\n2. If not, use Create Vendor with the company name (and email/phone if known).\n3. Use the vendor's payment_accounts entry to get the payment_instrument_id, then use Create Transfer with that ID, the cash account to pay from, the amount (in cents), a description, and an external memo.\n4. Confirm the transfer was created and note its status.\n\n## Output\nReturn the vendor used, the transfer ID and status, and the amount sent. Flag anything that requires manual approval (PENDING_APPROVAL status).",
+        "# Pay a Vendor\n\nSend a payment to a vendor through Brex.\n\n## Steps\n1. List vendors and check if the target vendor already exists by name.\n2. If not, use Create Vendor with the company name (and email/phone and bank details as payment accounts if known).\n3. Use the vendor's payment_accounts entry to get the payment_instrument_id, then use Create Transfer with that ID, the cash account to pay from, the amount (in cents), a description, and an external memo.\n4. Confirm the transfer was created and note its status.\n\n## Output\nReturn the vendor used, the transfer ID and status, and the amount sent. Flag anything that requires manual approval (PENDING_APPROVAL status).",
+    },
+    {
+      name: 'offboard-employee',
+      description: "Shut off a departing employee's Brex cards and access.",
+      content:
+        "# Offboard an Employee\n\nRemove a departing employee's ability to spend through Brex.\n\n## Steps\n1. List users with the employee's exact email to get their user ID.\n2. List cards filtered to that user ID.\n3. Terminate each active or locked card with a reason of OTHER and a short description (or lock it instead if the company wants to review spend first).\n4. Update the user's status to DISABLED to suspend them.\n\n## Output\nReturn the user, every card and the action taken on it, and the user's new status. Flag any card that could not be changed.",
     },
   ],
   brightdata: [
@@ -2306,6 +2312,54 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Use the Exa Agent operation for multi-step research, list building, and enrichment.',
       content:
         '# Run Deep Research with Exa\n\nAnswer a question that needs many searches and cross-referencing, using the Exa Agent operation.\n\n## Steps\n1. Use the Agent operation and write the query as a full instruction, not a keyword phrase — say what to find and what to report.\n2. Pick an effort level: minimal or low for quick lookups, medium for normal research, high or xhigh for exhaustive list building. Auto lets Exa choose.\n3. Supply an output schema when you need rows or fields back rather than prose; the result arrives in the structured output alongside field-level citations.\n4. To ask a follow-up against the same research, pass the previous run ID.\n\n## Output\nReturn the agent text answer, the structured result when a schema was used, and the grounding citations. Agent runs take longer than a search — expect seconds to minutes depending on effort.',
+    },
+  ],
+  expensify: [
+    {
+      name: 'export-expenses-for-accounting',
+      description:
+        'Export approved Expensify reports to a file for the accounting system, once each.',
+      content:
+        '# Export Expenses for Accounting\n\nGet approved expense data out of Expensify for the books without exporting a report twice.\n\n## Steps\n1. Run Export Reports with a start date, the report states APPROVED and REIMBURSED, "Skip reports exported with label" set to your label, and "Mark exported with label" set to the same label.\n2. Run Download Export File with the file name the export returned.\n3. Hand the file to the accounting step or save it.\n\n## Output\nThe file, how many reports it covers, and the label used.',
+    },
+    {
+      name: 'mark-reports-reimbursed',
+      description: 'Mark approved Expensify reports as reimbursed after they are paid outside it.',
+      content:
+        '# Mark Reports Reimbursed\n\nKeep Expensify in step with payments made in payroll or another system.\n\n## Steps\n1. Collect the IDs of the reports that were paid.\n2. Run Mark Reports Reimbursed with those IDs and the payment source.\n3. Review skippedReports (not in Approved status) and failedReports.\n\n## Output\nThe reports marked, and each skipped or failed report with its reason.',
+    },
+    {
+      name: 'provision-expensify-employees',
+      description:
+        'Add, update, or remove Expensify policy members from an HR employee list, with a dry run first.',
+      content:
+        '# Provision Expensify Employees\n\nMirror the HR roster in Expensify policies.\n\n## Steps\n1. Build the employee list: employeeEmail, managerEmail, policyID, employeeID, and isTerminated for leavers.\n2. Run Update Employees with Dry run on and review diff, skippedEmployees, and roleAdjustments.\n3. Run it again with Dry run off to apply the changes.\n\n## Output\nWho was invited or removed per policy, and anyone skipped with the reason.',
+    },
+    {
+      name: 'sync-expense-categories',
+      description:
+        'Keep Expensify policy categories and GL codes in step with the chart of accounts.',
+      content:
+        '# Sync Expense Categories\n\nMake expense categories match the accounts finance books to.\n\n## Steps\n1. Run Get Policy with the categories field to see what exists.\n2. Build the category list with name, enabled, and glCode from the chart of accounts.\n3. Run Update Policy with the categories and the merge action; use replace only to remove every category not listed.\n\n## Output\nThe policies updated and the categories added, changed, or disabled.',
+    },
+    {
+      name: 'log-expense-from-receipt',
+      description: 'Create an Expensify expense from the details on a receipt.',
+      content:
+        '# Log Expense from Receipt\n\nTurn a receipt into an expense without typing it in.\n\n## Steps\n1. Read the merchant, date, total, and currency from the receipt.\n2. Run Get Policy with the categories field and pick the best category.\n3. Run Create Expenses for the employee with the amount in cents.\n\n## Output\nThe created expense ID, amount, and category.',
+    },
+    {
+      name: 'reconcile-company-cards',
+      description:
+        'Export company card transactions for a domain to find spend that was never reported.',
+      content:
+        '# Reconcile Company Cards\n\nFind card spend that is missing from expense reports.\n\n## Steps\n1. Run Export Card Reconciliation for the domain and date range with Card transactions set to Unreported only.\n2. Run Download Export File with the returned file name, made by Export Card Reconciliation.\n3. Group the rows by card owner and total them.\n\n## Output\nEach cardholder with unreported spend and the total.',
+    },
+    {
+      name: 'route-approvals-by-tag',
+      description: 'Send expenses with a given tag, such as a department, to that tag’s approver.',
+      content:
+        '# Route Approvals by Tag\n\nHave each department or project lead approve its own expenses.\n\n## Steps\n1. Run Get Policy with the tags field to list the tags.\n2. Match each tag to its owner’s email.\n3. Run Update Tag Approvers with the tag names and approvers; single-level tag lists only.\n\n## Output\nThe policy updated and the approver set for each tag.',
     },
   ],
   extend: [
@@ -6175,6 +6229,55 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Monitor Competitor News\n\nTrack what rivals shipped or announced recently.\n\n## Steps\n1. Use the Search operation with keyword Search Queries naming each competitor, plus an Objective describing the timeframe of interest.\n2. Optionally restrict Include Domains to the competitors official sites and reputable news outlets.\n3. For high-signal hits, follow up with the Extract operation to pull the specific details from each announcement URL.\n\n## Output\nA dated digest grouped by competitor, each item a one-line summary with its source URL and why it matters.',
     },
   ],
+  paypal: [
+    {
+      name: 'refund-paypal-payment',
+      description:
+        'Refund a PayPal payment in full or in part from its capture ID, safely and only once.',
+      content:
+        '# Refund PayPal Payment\n\nRefund a captured PayPal payment.\n\n## Steps\n1. Run Get Capture with the capture ID and check its status is COMPLETED or PARTIALLY_REFUNDED and how much was captured.\n2. Run Refund Capture with the capture ID. Leave the amount empty for a full refund, or give an amount and currency for a partial one. Set an Idempotency Key, such as the support ticket ID, so a retry never refunds twice. Add a note to payer with the reason.\n3. Confirm the refund status with Get Refund if it is PENDING.\n\n## Output\nReturn the refund ID, its status, the amount refunded, and the capture ID it came from.',
+    },
+    {
+      name: 'chase-unpaid-paypal-invoices',
+      description:
+        'Find overdue PayPal invoices and send reminders, respecting the two-reminders-a-day limit.',
+      content:
+        '# Chase Unpaid PayPal Invoices\n\nRemind customers about invoices that are past due.\n\n## Steps\n1. Run Search Invoices with status SENT,UNPAID,PARTIALLY_PAID and a due_date_range ending today in More Filters.\n2. For each invoice, run Remind Invoice once. PayPal allows an API caller only two reminders a day, so stop and report the rest if a reminder is refused.\n3. Use Get Invoice when you need the amount due or the payer link (detail.metadata.recipient_view_url).\n\n## Output\nList each invoice number, recipient, amount due, due date, and whether the reminder was sent.',
+    },
+    {
+      name: 'bill-with-paypal-invoice',
+      description: 'Create and send a PayPal invoice with line items and payment terms.',
+      content:
+        '# Bill With a PayPal Invoice\n\nInvoice a customer through PayPal.\n\n## Steps\n1. Run Create Draft Invoice with the currency, the recipient email, line items (name, quantity, unit_amount), and a payment term such as NET_30.\n2. Check the draft total in the returned invoice.amount.\n3. Run Send Invoice with the new invoice ID. A future invoice date schedules it instead.\n\n## Output\nReturn the invoice ID, invoice number, total, due date, and the recipient view link.',
+    },
+    {
+      name: 'reconcile-paypal-transactions',
+      description:
+        'Pull PayPal transactions for a period and summarize gross, fees and net by type for bookkeeping.',
+      content:
+        '# Reconcile PayPal Transactions\n\nSummarize PayPal activity for a period.\n\n## Steps\n1. Run List Transactions with a start and end date no more than 31 days apart. Page through with the page input until the page equals totalPages.\n2. Group transactions by transaction_info.transaction_event_code and currency, and total transaction_amount and fee_amount.\n3. Run List Balances for the closing balance.\n\n## Output\nReturn totals per event code and currency, total fees, the net movement, and the closing balance per currency.',
+    },
+    {
+      name: 'collect-paypal-payment',
+      description:
+        'Create a PayPal checkout order, send the buyer the approval link, and capture once approved.',
+      content:
+        '# Collect a PayPal Payment\n\nTake a one-off payment with PayPal Checkout.\n\n## Steps\n1. Run Create Order with intent CAPTURE, the amount and currency, and a return URL. Send the buyer the approveUrl.\n2. After the buyer approves, run Get Order and check the status is APPROVED.\n3. Run Capture Order with an Idempotency Key. The capture ID is in purchase_units[0].payments.captures[0].id.\n\n## Output\nReturn the order ID, the capture ID, its status, and the amount captured.',
+    },
+    {
+      name: 'respond-to-paypal-disputes',
+      description:
+        'Review PayPal disputes that need a response and prepare what to send before the deadline.',
+      content:
+        '# Respond to PayPal Disputes\n\nKeep on top of disputes waiting for you.\n\n## Steps\n1. Run List Disputes with dispute state REQUIRED_ACTION.\n2. For each, run Get Dispute and read the reason, disputed_transactions, messages, seller_response_due_date and allowed_response_options.\n3. Draft a response and list the evidence to gather, such as proof of delivery with the tracking number.\n\n## Output\nFor each dispute return its ID, amount, reason, response deadline, and the recommended response with the evidence needed.',
+    },
+    {
+      name: 'pay-out-with-paypal',
+      description: 'Send money to one or many people with a PayPal payout and confirm it landed.',
+      content:
+        '# Pay Out With PayPal\n\nSend payouts from the PayPal balance.\n\n## Steps\n1. Run Create Payout with a receiver, amount and currency, or an items array for many recipients. Set a Batch ID unique to this run so it is never paid twice.\n2. Run Get Payout Batch with the returned payout_batch_id until batch_status is SUCCESS.\n3. Check each item transaction_status. An UNCLAIMED item can be cancelled with Cancel Payout Item.\n\n## Output\nReturn the batch ID, batch status, and each recipient with amount and item status.',
+    },
+  ],
   peopledatalabs: [
     {
       name: 'enrich-person',
@@ -6931,6 +7034,12 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Summarize the business card balance and remaining spending capacity.',
       content:
         '# Inspect Credit Availability\n\nSummarize the business card balance and remaining spending capacity.\n\n## Steps\n1. Fetch the business identity and balance.\n2. Compare card_limit_amount and available_card_limit_amount, respecting currency codes and minor_unit_conversion_rate.\n3. Include statement_balance_amount and next_billing_date in the summary.\n\n## Output\nReturn a dated balance snapshot, retaining null amounts as unavailable.',
+    },
+    {
+      name: 'chase-missing-memos',
+      description: 'Find card transactions that still need a memo and group them by cardholder.',
+      content:
+        '# Chase Missing Memos\n\nFind card transactions that still need a memo and group them by cardholder.\n\n## Steps\n1. Use list_transactions with requires_memo on and the requested from_date and to_date.\n2. Read additional pages only within an explicit page budget, passing nextCursor as start.\n3. Group the results by card_holder.user_id and list merchant_name, entity_amount, and user_transaction_time.\n\n## Output\nReturn one list per cardholder with transaction IDs, and say whether more pages remain. Do not write memos on behalf of employees.',
     },
   ],
   rb2b: [
