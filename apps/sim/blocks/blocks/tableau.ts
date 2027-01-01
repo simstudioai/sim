@@ -46,7 +46,7 @@ export const TableauBlock: BlockConfig = {
 - Every call runs with the permissions of the user who owns the personal access token. List Users, Get User, List Groups, List Group Users, Get Job, List Jobs, and Cancel Job need a site or server administrator.
 - One call returns one page. Read pagination.totalAvailable and raise pageNumber to get the next page; pageSize goes up to 1000.
 - Filters use field:operator:value joined with commas, such as name:eq:Sales or updatedAt:gte:2026-01-01T00:00:00Z. Sorts use field:asc or field:desc.
-- A refresh returns a job right away. Poll Get Job until finishCode is set: 0 succeeded, 1 failed, 2 canceled.
+- A refresh returns a job right away. Poll Get Job until finishCode is set: 0 succeeded, 1 failed, 2 canceled. For a refresh that runs through Tableau Bridge, 0 only means a Bridge client took the job; keep polling until finishCode is 3 (completed).
 - Get View Data returns summary data as CSV, and only the first view's data for a dashboard. View filters take field names exactly as the view shows them.
 - Tableau Cloud allows at most 20 concurrent export requests (data, image, PDF) and answers 429 beyond that.
 - Metadata Query needs the Metadata API, which is always on in Tableau Cloud and must be enabled by an administrator on Tableau Server.
@@ -596,7 +596,7 @@ export const TableauBlockMeta = {
       description:
         'Start an extract refresh of a Tableau data source or workbook and report whether it succeeded.',
       content:
-        '# Refresh Tableau Extract\n\nRefresh a Tableau extract on demand.\n\n## Steps\n1. Find the data source with List Data Sources (or the workbook with List Workbooks) using a name filter.\n2. Run Refresh Data Source or Refresh Workbook and keep the returned job ID.\n3. Run Get Job with that ID until finishCode is set: 0 succeeded, 1 failed, 2 canceled. Read statusNotes when it failed.\n\n## Output\nWhat was refreshed, the job ID, and the result.',
+        '# Refresh Tableau Extract\n\nRefresh a Tableau extract on demand.\n\n## Steps\n1. Find the data source with List Data Sources (or the workbook with List Workbooks) using a name filter.\n2. Run Refresh Data Source or Refresh Workbook and keep the returned job ID.\n3. Run Get Job with that ID until finishCode is set: 0 succeeded, 1 failed, 2 canceled. For a data source refreshed through Tableau Bridge, 0 only means a Bridge client took the job; keep polling until finishCode is 3 (completed). Read statusNotes when it failed.\n\n## Output\nWhat was refreshed, the job ID, and the result.',
     },
     {
       name: 'share-tableau-dashboard-snapshot',

@@ -9,7 +9,7 @@ import {
   readTableauJson,
   TABLEAU_AUTH_PARAMS,
   TABLEAU_OAUTH,
-  TABLEAU_WRITE,
+  TABLEAU_READ_POST,
   tableauMetadataUrl,
 } from '@/tools/tableau/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -46,8 +46,7 @@ export const tableauMetadataQueryTool: ToolConfig<
     },
   },
   request: {
-    ...TABLEAU_WRITE,
-    method: 'POST',
+    ...TABLEAU_READ_POST,
     url: tableauMetadataUrl,
     body: (params) => {
       const query = params.query?.trim()

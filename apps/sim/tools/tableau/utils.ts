@@ -142,6 +142,13 @@ export const TABLEAU_WRITE = {
   redirectPolicy: () => TABLEAU_REDIRECT_POLICY,
 } as const
 
+/** A read-only POST, such as a Metadata API query: it sends JSON and is retried, as it changes nothing. */
+export const TABLEAU_READ_POST = {
+  ...TABLEAU_WRITE,
+  method: 'POST',
+  retry: { ...TABLEAU_RETRY, retryIdempotentOnly: false },
+} as const
+
 type TableauQuery = Record<string, string | number | undefined>
 
 /** Percent-encodes the query, spaces as `%20` as Tableau's view filter examples show. */
@@ -631,7 +638,8 @@ interface TableauListToolSpec<P extends TableauAuthParams> {
     output: string
     collection: string
     item: string
-    map: (raw: Record<string, unknown>) => unknown
+    /** Maps one entry; `params` carries what the URL already identifies, such as the workbook. */
+    map: (raw: Record<string, unknown>, params?: P) => unknown
     description: string
     properties: Record<string, OutputProperty>
   }
@@ -654,9 +662,11 @@ export function tableauListTool<P extends TableauAuthParams, R extends ToolRespo
     oauth: TABLEAU_OAUTH,
     params: { ...TABLEAU_AUTH_PARAMS, ...spec.params },
     request: { ...TABLEAU_READ, url: spec.url },
-    transformResponse: async (response) => {
+    transformResponse: async (response, params) => {
       const data = await readTableauJson(response)
-      const entries = tableauItems(data[results.collection], results.item).map(results.map)
+      const entries = tableauItems(data[results.collection], results.item).map((raw) =>
+        results.map(raw, params)
+      )
       const output: Record<string, unknown> = { [results.output]: entries }
       if (paged) output.pagination = mapPagination(data.pagination)
       return { success: true, output } as R

@@ -18,11 +18,19 @@ describe('normalizeLookerInstanceUrl', () => {
   })
 
   it.each([
-    ['plain http, which would send the client secret in the clear', 'http://acme.looker.com'],
-    ['credentials that move the request to another host', 'https://acme.looker.com@evil.test'],
-    ['a protocol-relative URL', '//evil.test'],
-    ['a non-http scheme', 'javascript:alert(1)'],
-  ])('refuses %s', (_case, value) => {
-    expect(() => normalizeLookerInstanceUrl(value)).toThrow()
+    [
+      'plain http, which would send the client secret in the clear',
+      'http://acme.looker.com',
+      'Enter the HTTPS address of your Looker instance',
+    ],
+    [
+      'credentials that move the request to another host',
+      'https://acme.looker.com@evil.test',
+      'credentials in URL',
+    ],
+    ['a protocol-relative URL', '//evil.test', 'protocol-relative URL'],
+    ['a non-http scheme', 'javascript:alert(1)', 'http(s) only'],
+  ])('refuses %s', (_case, value, message) => {
+    expect(() => normalizeLookerInstanceUrl(value)).toThrow(message)
   })
 })

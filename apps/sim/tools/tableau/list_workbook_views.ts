@@ -42,7 +42,8 @@ export const tableauListWorkbookViewsTool = tableauListTool<
     output: 'views',
     collection: 'views',
     item: 'view',
-    map: mapView,
+    map: (view, params) =>
+      mapView({ ...view, workbook: view.workbook ?? { id: params?.workbookId } }),
     description: 'Views in the workbook',
     properties: VIEW_PROPERTIES,
   },

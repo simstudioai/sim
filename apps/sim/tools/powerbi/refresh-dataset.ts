@@ -21,16 +21,32 @@ const REFRESH_TYPES = ['Full', 'ClearValues', 'Calculate', 'DataOnly', 'Automati
 const COMMIT_MODES = ['Transactional', 'PartialBatch']
 const TIMEOUT_PATTERN = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$/
 
-function refreshObjects(value: PowerBIRefreshDatasetParams['objects']): PowerBIRefreshObject[] {
+/**
+ * Reads the tables and partitions to refresh, or undefined when none were given. An empty list or a
+ * blank partition is refused rather than dropped, since dropping it widens the refresh to the whole
+ * model or table.
+ */
+function refreshObjects(
+  value: PowerBIRefreshDatasetParams['objects']
+): PowerBIRefreshObject[] | undefined {
   const parsed = parseJsonParam(value, 'objects')
-  if (parsed === undefined) return []
+  if (parsed === undefined) return undefined
   if (!Array.isArray(parsed)) throw new Error('objects must be an array of tables and partitions')
+  if (parsed.length === 0) {
+    throw new Error('objects must list at least one table; leave it out to refresh the whole model')
+  }
   return parsed.map((entry: unknown) => {
     const { table, partition } = toRecord(entry)
     const tableName = typeof table === 'string' ? table.trim() : ''
     if (!tableName) throw new Error('Each refresh object needs a table name')
+    if (partition === undefined || partition === null) return { table: tableName }
     const partitionName = typeof partition === 'string' ? partition.trim() : ''
-    return partitionName ? { table: tableName, partition: partitionName } : { table: tableName }
+    if (!partitionName) {
+      throw new Error(
+        'A refresh object partition must be a partition name; leave it out to refresh the whole table'
+      )
+    }
+    return { table: tableName, partition: partitionName }
   })
 }
 
@@ -49,7 +65,7 @@ function refreshBody(params: PowerBIRefreshDatasetParams): Record<string, unknow
     commitMode: powerBIEnum(params.commitMode, COMMIT_MODES, 'commitMode'),
     maxParallelism: powerBIInteger(params.maxParallelism, 'maxParallelism', 1),
     retryCount: powerBIInteger(params.retryCount, 'retryCount', 0),
-    objects: objects.length > 0 ? objects : undefined,
+    objects,
     applyRefreshPolicy:
       typeof params.applyRefreshPolicy === 'boolean' ? params.applyRefreshPolicy : undefined,
     effectiveDate: params.effectiveDate?.trim() || undefined,

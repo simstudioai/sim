@@ -4491,7 +4491,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       name: 'explain-dashboard',
       description: 'Explain what a Looker dashboard shows, tile by tile.',
       content:
-        '# Explain Dashboard\n\nDescribe a Looker dashboard and its current numbers.\n\n## Steps\n1. Run Search Dashboards with the title to find the dashboard ID.\n2. Run Get Dashboard for its tiles and filters.\n3. For each tile with a query ID, run Run Query with the JSON format and a small row limit.\n4. Describe each tile in one or two sentences.\n\n## Output\nThe dashboard title, its filters, and a short explanation of each tile.',
+        '# Explain Dashboard\n\nDescribe a Looker dashboard and its current numbers.\n\n## Steps\n1. Run Search Dashboards with the title to find the dashboard ID.\n2. Run Get Dashboard for its tiles and filters.\n3. For each tile with a query, run Run Inline Query with the JSON format, a small row limit, and the tile query model, view, fields, sorts, and filters. Run Query on a tile query ID applies only the saved query filters, not the dashboard filters, so add each dashboard filter that has a default value and a dimension on the same model and Explore to the filters, keyed by that dimension.\n4. Describe each tile in one or two sentences.\n\n## Output\nThe dashboard title, the dashboard filter values applied, and a short explanation of each tile.',
     },
     {
       name: 'deliver-report-now',
@@ -8153,7 +8153,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description:
         'Start an extract refresh of a Tableau data source or workbook and report whether it succeeded.',
       content:
-        '# Refresh Tableau Extract\n\nRefresh a Tableau extract on demand.\n\n## Steps\n1. Find the data source with List Data Sources (or the workbook with List Workbooks) using a name filter.\n2. Run Refresh Data Source or Refresh Workbook and keep the returned job ID.\n3. Run Get Job with that ID until finishCode is set: 0 succeeded, 1 failed, 2 canceled. Read statusNotes when it failed.\n\n## Output\nWhat was refreshed, the job ID, and the result.',
+        '# Refresh Tableau Extract\n\nRefresh a Tableau extract on demand.\n\n## Steps\n1. Find the data source with List Data Sources (or the workbook with List Workbooks) using a name filter.\n2. Run Refresh Data Source or Refresh Workbook and keep the returned job ID.\n3. Run Get Job with that ID until finishCode is set: 0 succeeded, 1 failed, 2 canceled. For a data source refreshed through Tableau Bridge, 0 only means a Bridge client took the job; keep polling until finishCode is 3 (completed). Read statusNotes when it failed.\n\n## Output\nWhat was refreshed, the job ID, and the result.',
     },
     {
       name: 'share-tableau-dashboard-snapshot',

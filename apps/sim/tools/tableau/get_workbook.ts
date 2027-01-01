@@ -45,7 +45,14 @@ export const tableauGetWorkbookTool: ToolConfig<TableauWorkbookParams, TableauGe
         success: true,
         output: {
           workbook: mapWorkbook(workbook),
-          views: tableauItems(workbook.views, 'view').map(mapView),
+          views: tableauItems(workbook.views, 'view').map((view) =>
+            mapView({
+              ...view,
+              workbook: view.workbook ?? { id: workbook.id },
+              owner: view.owner ?? workbook.owner,
+              project: view.project ?? workbook.project,
+            })
+          ),
         },
       }
     },
