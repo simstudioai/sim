@@ -9,7 +9,10 @@ interface SettingsSectionBase {
   id: string
   cli?: string[]
   userSetup?: string
-  /** How the section's settings behave, for an agent acting on them. */
+  /**
+   * How the section's settings behave, for an agent acting on them; for a section that shares its
+   * page with others, what it holds, since the page name alone can't tell them apart.
+   */
   guidance?: string
 }
 
@@ -24,8 +27,12 @@ export type SettingsSection<UiSection extends string = string> = SettingsSection
 /** Navigation hints are not grants. Each selected operation rechecks its actual role and entitlement. */
 export const settingsSections: Record<MothershipSettingsScope, readonly SettingsSection[]> = {
   account: [
-    { id: 'profile', uiSection: 'general' },
-    { id: 'preferences', uiSection: 'general' },
+    { id: 'profile', uiSection: 'general', guidance: 'Holds the name, email and profile picture.' },
+    {
+      id: 'preferences',
+      uiSection: 'general',
+      guidance: 'Holds the theme and personal preferences.',
+    },
     {
       id: 'billing',
       uiSection: 'billing',
@@ -41,6 +48,7 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
     {
       id: 'security',
       uiSection: 'general',
+      guidance: 'Holds the password, authorized apps and account deletion.',
       userSetup: 'Account security and deletion require the existing authenticated user flow.',
     },
   ],
@@ -115,8 +123,9 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
     {
       id: 'connected-accounts',
       uiSection: 'connected-accounts',
+      guidance: 'Holds the groups of accounts members connect for Search.',
     },
-    { id: 'integrations', uiSection: 'integrations' },
+    { id: 'integrations', uiSection: 'integrations', guidance: 'Holds the sources Search reads.' },
     {
       id: 'search-mcp',
       uiSection: 'search-mcp',
