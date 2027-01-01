@@ -105,7 +105,7 @@ export function OAuthAppAllowlist({
       </div>
       {value !== null && (
         <>
-          <div className='grid gap-0.5 sm:grid-cols-2'>
+          <div className='-mx-2 grid gap-0.5 sm:grid-cols-2'>
             {LISTED_APP_IDS.map((id) => (
               <AppCheckbox
                 key={id}
@@ -217,7 +217,7 @@ function CommandLineApps({ idPrefix, value, disabled, onChange }: CommandLineApp
   const groupState = groupListed ? true : allowed.length > 0 ? 'indeterminate' : false
 
   return (
-    <div className='flex flex-col gap-0.5'>
+    <div className='-mx-2 flex flex-col gap-0.5'>
       <AppCheckbox
         idPrefix={idPrefix}
         app='command-line'

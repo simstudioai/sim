@@ -56,6 +56,7 @@ export function ResourceKindRow({
         expanded={expanded}
         onExpandedChange={setExpanded}
         disabled={disabled}
+        bleed
       />
       {expanded ? (
         <div className='mt-1 flex max-h-44 flex-col gap-0.5 overflow-y-auto border-t border-[var(--border)] bg-[var(--surface-2)] p-1'>
@@ -113,6 +114,7 @@ export function FileKindRow({
         expanded={expanded}
         onExpandedChange={setExpanded}
         disabled={disabled}
+        bleed
       />
 
       {expanded ? (

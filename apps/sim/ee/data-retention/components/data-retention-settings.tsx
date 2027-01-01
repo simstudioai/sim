@@ -339,7 +339,7 @@ function EntityCheckboxGrid({
         {groups.map((group) => (
           <div key={group.label} className='flex flex-col gap-1.5'>
             <span className='text-caption text-[var(--text-muted)]'>{group.label}</span>
-            <div className='grid grid-cols-2 gap-x-2 gap-y-0.5'>
+            <div className='-mx-2 grid grid-cols-2 gap-x-2 gap-y-0.5'>
               {group.entities.map((entity) => {
                 const checkboxId = `pii-${entity.value}`
                 return (

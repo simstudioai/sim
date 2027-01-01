@@ -178,7 +178,7 @@ function EnrichmentDetailsContent({
           <EmptyLine className='mt-4'>No details for this run</EmptyLine>
         )
       ) : activeTab === 'result' ? (
-        <div className='mt-4 min-h-0 flex-1 overflow-y-auto'>
+        <div className='-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto px-2'>
           <div className='flex flex-col gap-2.5 pb-4'>
             <div className='grid grid-cols-2 gap-x-3 pb-0.5'>
               <div className='flex min-w-0 flex-col gap-0.5'>
@@ -215,9 +215,9 @@ function EnrichmentDetailsContent({
           </div>
         </div>
       ) : (
-        <div className='mt-4 min-h-0 flex-1 overflow-y-auto'>
+        <div className='-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto px-2'>
           {/* Summary strip — mirrors the trace header */}
-          <div className='mb-2 flex items-center gap-2 px-0.5'>
+          <div className='mb-2 flex items-center gap-2'>
             <ResultStatusText detail={detail} className='shrink-0 text-caption' />
             <span className='text-caption text-[var(--text-muted)] tabular-nums'>
               {formatDuration(detail.durationMs, { precision: 2 }) || '—'}
@@ -233,7 +233,7 @@ function EnrichmentDetailsContent({
           </div>
 
           {/* Provider waterfall — each row is one cascade attempt on a shared timeline */}
-          <div className='flex flex-col pb-4'>
+          <div className='-mx-2 flex flex-col pb-4'>
             {buildCascadeRows(detail.providers).map(({ outcome, offsetPct, widthPct }) => {
               const ran = didRun(outcome)
               const { icon: ProviderIcon, bgColor: rawBgColor } = getBlockIconAndColor(
@@ -346,7 +346,7 @@ export function EnrichmentDetails({
       {rowId && groupId && (
         <div className='flex h-full flex-col'>
           <DetailsPanelHeader title='Enrichment details' onClose={onClose} escapeCloses />
-          <div className='flex min-h-0 flex-1 flex-col px-3.5'>
+          <div className='flex min-h-0 flex-1 flex-col px-3'>
             <EnrichmentDetailsContent
               tableId={tableId}
               rowId={rowId}

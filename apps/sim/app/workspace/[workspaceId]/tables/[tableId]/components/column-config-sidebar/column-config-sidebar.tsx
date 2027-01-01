@@ -265,7 +265,7 @@ function ColumnConfigBody({
         onClose={onClose}
       />
 
-      <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
+      <div className='flex-1 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-2 [overflow-anchor:none]'>
         {/* `disabled` on the fieldset reaches every native control inside,
             including the comboboxes' trigger buttons; `contents` keeps the
             existing layout. Values stay readable and selectable. */}
@@ -351,7 +351,7 @@ function ColumnConfigBody({
                 <SidebarFieldError>{optionsError}</SidebarFieldError>
               </div>
               <FieldDivider />
-              <div className='flex items-center justify-between pl-0.5'>
+              <div className='flex items-center justify-between'>
                 <Label htmlFor='column-sidebar-multiple'>Multiselect</Label>
                 <Switch
                   id='column-sidebar-multiple'
@@ -367,7 +367,7 @@ function ColumnConfigBody({
             <>
               <FieldDivider />
               <div className='flex flex-col gap-2'>
-                <div className='flex items-center justify-between pl-0.5'>
+                <div className='flex items-center justify-between'>
                   <Label htmlFor='column-sidebar-unique'>Unique</Label>
                   <Switch
                     id='column-sidebar-unique'

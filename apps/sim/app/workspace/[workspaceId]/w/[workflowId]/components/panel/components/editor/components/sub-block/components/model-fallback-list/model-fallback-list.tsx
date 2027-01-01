@@ -184,7 +184,7 @@ const FallbackRow = memo(function FallbackRow({
         />
         {needsApiKey && (
           <div className='flex flex-col gap-2'>
-            <Label className='pl-0.5'>API key</Label>
+            <Label>API key</Label>
             <Combobox
               options={envVarOptions}
               value={apiKeyValue}
@@ -201,7 +201,7 @@ const FallbackRow = memo(function FallbackRow({
         )}
         {tuningFields.map(({ knob, options }) => (
           <div key={knob} className='flex flex-col gap-2'>
-            <Label className='pl-0.5'>{FALLBACK_TUNING_LABELS[knob]}</Label>
+            <Label>{FALLBACK_TUNING_LABELS[knob]}</Label>
             <Combobox
               options={options}
               value={row[knob] ?? options[0]?.value ?? ''}

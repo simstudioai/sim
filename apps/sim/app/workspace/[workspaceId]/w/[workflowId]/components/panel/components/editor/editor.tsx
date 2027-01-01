@@ -514,7 +514,7 @@ export function Editor() {
         </PanelSectionHeader>
 
         {!currentBlockId || !currentBlock ? (
-          <EmptyLine className='px-2.5 pt-3'>No block selected</EmptyLine>
+          <EmptyLine className='px-2 pt-3'>No block selected</EmptyLine>
         ) : isSubflow ? (
           <SubflowEditor
             currentBlock={currentBlock}
@@ -542,7 +542,7 @@ export function Editor() {
                   <ChildWorkflowPreview workspaceId={workspaceId} workflowId={childWorkflowId} />
                 )}
                 {subBlocks.length === 0 && !isWorkflowBlock ? (
-                  <EmptyLine className='pl-0.5'>This block has no settings</EmptyLine>
+                  <EmptyLine>This block has no settings</EmptyLine>
                 ) : (
                   <div className='flex flex-col'>
                     {regularSubBlocks.map((subBlock, index) => {
@@ -654,11 +654,11 @@ export function Editor() {
                         label='Additional fields'
                         expanded={displayAdvancedOptions}
                         onToggle={handleToggleAdditionalFields}
-                        className='mx-0.5 mt-3.5 mb-3'
+                        className='mt-3.5 mb-3'
                       />
                     )}
                     {hasAdditionalFields && !canEditBlock && displayAdvancedOptions && (
-                      <div className='px-0.5 pt-3.5 pb-3 text-control text-[var(--text-muted)]'>
+                      <div className='pt-3.5 pb-3 text-control text-[var(--text-muted)]'>
                         Additional fields
                       </div>
                     )}

@@ -75,7 +75,7 @@ function RetryNumberField({
 
   return (
     <div className='subblock-content flex flex-col gap-2.5'>
-      <div className='flex items-center justify-between gap-1.5 pl-0.5'>
+      <div className='flex items-center justify-between gap-1.5'>
         <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>{config.title}</Label>
       </div>
       <ShortInput

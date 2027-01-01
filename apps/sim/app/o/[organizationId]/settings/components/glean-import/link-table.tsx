@@ -69,6 +69,7 @@ export function LinkTable({ rows, onTick, endLabel, isReadOnly = false }: LinkTa
         <CheckboxRow
           id='glean-links-all'
           size='sm'
+          bleed
           aria-label={query ? 'Add the links shown' : 'Add all links'}
           checked={isAll || (ticked > 0 && 'indeterminate')}
           disabled={isReadOnly}

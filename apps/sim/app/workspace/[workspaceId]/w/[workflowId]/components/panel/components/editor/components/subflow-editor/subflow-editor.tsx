@@ -133,7 +133,7 @@ export function SubflowEditor({
             data-workflow-search-canonical-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.type}
             className='rounded-md'
           >
-            <Label className='mb-2 block pl-0.5'>
+            <Label className='mb-2 block'>
               {currentBlock.type === 'loop' ? 'Loop type' : 'Parallel type'}
             </Label>
             <Combobox
@@ -152,7 +152,7 @@ export function SubflowEditor({
             data-workflow-search-canonical-id={configSearchFieldId}
             className='rounded-md'
           >
-            <Label className='mb-2 block pl-0.5'>
+            <Label className='mb-2 block'>
               {getSubflowConfigLabel(currentBlock.type, currentType)}
             </Label>
 
@@ -221,7 +221,7 @@ export function SubflowEditor({
               data-workflow-search-canonical-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.batchSize}
               className='mt-4 rounded-md'
             >
-              <Label className='mb-2 block pl-0.5'>Parallel batch size</Label>
+              <Label className='mb-2 block'>Parallel batch size</Label>
               <div className='relative'>
                 <Input
                   type='text'
