@@ -123,6 +123,25 @@ describe('reduceEvent — tool lifecycle', () => {
     ])
     expect(tool(m, 'tc-1').status).toBe('cancelled')
   })
+
+  it('counts an approved call as running from its approval, not from the prompt', () => {
+    const m = apply([
+      envelope(1_000, 'tool', {
+        phase: 'call',
+        toolCallId: 'tc-1',
+        toolName: 'run_code',
+        status: 'awaiting_approval',
+      }),
+      envelope(46_000, 'tool', {
+        phase: 'call',
+        toolCallId: 'tc-1',
+        toolName: 'run_code',
+        status: 'executing',
+      }),
+    ])
+    expect(tool(m, 'tc-1').status).toBe('running')
+    expect(tool(m, 'tc-1').startedAtMs).toBe(46_000)
+  })
 })
 
 describe('reduceEvent — subagent lifecycle', () => {
