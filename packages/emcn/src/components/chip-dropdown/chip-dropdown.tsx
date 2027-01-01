@@ -434,6 +434,8 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
                 variant: isGhost ? 'default' : 'filled',
                 shape: iconOnly ? 'round' : 'default',
                 fullWidth,
+                leading: isGhost && !fullWidth && !iconOnly && LeftIcon != null,
+                trailing: isGhost && !fullWidth && !iconOnly,
               }),
               !isGhost && TRIGGER_BORDER_CLASS,
               !fullWidth && !iconOnly && 'max-w-60',

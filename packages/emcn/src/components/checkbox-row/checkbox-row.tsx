@@ -22,6 +22,12 @@ interface CheckboxRowProps extends Pick<
   children: ReactNode
   /** Controls after the label that act on their own, such as a disclosure button. */
   trailing?: ReactNode
+  /**
+   * Pulls the row out by its own 8px padding, so the box sits on the edge of the title or text
+   * above it and the hover fill reaches past it: a row under a field title or a caption. Leave it
+   * off in a list whose other rows keep the padding, or where a parent already bleeds the list.
+   */
+  bleed?: boolean
   /** Layout only, such as an indent. */
   className?: string
 }
@@ -34,11 +40,19 @@ interface CheckboxRowProps extends Pick<
  * The label is the hit area, so the box drops its own enlarged one, which would reach into the
  * next row of a gapless stack.
  */
-export function CheckboxRow({ id, children, trailing, className, ...checkbox }: CheckboxRowProps) {
+export function CheckboxRow({
+  id,
+  children,
+  trailing,
+  bleed = false,
+  className,
+  ...checkbox
+}: CheckboxRowProps) {
   return (
     <div
       className={cn(
         'flex min-h-7.5 min-w-0 items-center gap-2 rounded-lg px-2 transition-colors hover-hover:bg-[var(--surface-hover)]',
+        bleed && '-mx-2',
         className
       )}
     >

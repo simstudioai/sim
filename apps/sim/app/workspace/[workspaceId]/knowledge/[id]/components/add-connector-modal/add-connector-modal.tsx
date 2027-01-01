@@ -1015,6 +1015,7 @@ export function AddConnectorModal({
                       <div className='flex flex-col'>
                         {connectorConfig.tagDefinitions?.map((tagDef) => (
                           <CheckboxRow
+                            bleed
                             key={tagDef.id}
                             id={`${metadataId}-${tagDef.id}`}
                             disabled={isCreating}

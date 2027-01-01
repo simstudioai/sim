@@ -185,6 +185,7 @@ export function SimLinkModal({
           {(aria) => (
             <div className='flex flex-col'>
               <CheckboxRow
+                bleed
                 id={unlistedId}
                 checked={draft.unlisted}
                 aria-describedby={aria['aria-describedby']}
@@ -196,6 +197,7 @@ export function SimLinkModal({
                 </span>
               </CheckboxRow>
               <CheckboxRow
+                bleed
                 id={restrictEditId}
                 checked={draft.restrictEdit}
                 aria-describedby={aria['aria-describedby']}

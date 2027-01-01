@@ -134,6 +134,7 @@ export function DetailsPanelHeader({
     <Button
       variant='ghost'
       size='icon'
+      edge='end'
       onClick={onClose}
       className={HEADER_BUTTON_TOUCH}
       aria-label={closeLabel}
@@ -148,6 +149,7 @@ export function DetailsPanelHeader({
           <Button
             variant='ghost'
             size='icon'
+            edge='start'
             onClick={onBack}
             className={HEADER_BUTTON_TOUCH}
             aria-label='Back'

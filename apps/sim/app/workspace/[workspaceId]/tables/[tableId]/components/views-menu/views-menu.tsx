@@ -55,7 +55,7 @@ export const VIEWS_MENU_PLACEHOLDER = (
     type='button'
     disabled
     aria-label='Views'
-    className={cn(chipVariants({ edge: 'start' }), 'max-w-55')}
+    className={cn(chipVariants({ edge: 'start', trailing: true }), 'max-w-55')}
   >
     <span className={cn('flex-1', chipContentLabelClass)}>{ALL_ROWS_VIEW_LABEL}</span>
     <ChipChevronDown />
@@ -97,7 +97,7 @@ export const ViewsMenu = memo(function ViewsMenu({
         <button
           type='button'
           aria-label='Views'
-          className={cn(chipVariants({ edge: 'start' }), 'max-w-55')}
+          className={cn(chipVariants({ edge: 'start', trailing: true }), 'max-w-55')}
         >
           <OverflowText
             label={label}

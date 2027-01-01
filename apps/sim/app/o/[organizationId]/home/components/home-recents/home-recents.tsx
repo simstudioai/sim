@@ -92,7 +92,7 @@ function RecentSourceLink({ recent, target, onRemove }: RecentSourceLinkProps) {
         rel='noopener noreferrer'
         onClick={navigate}
         onAuxClick={navigate}
-        className={cn(chipVariants(), 'max-w-full')}
+        className={cn(chipVariants({ leading: true }), 'max-w-full')}
       >
         <span
           className={cn(

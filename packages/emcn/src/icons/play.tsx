@@ -1,7 +1,9 @@
 import type { SVGProps } from 'react'
 
 /**
- * Play icon component (filled/solid version)
+ * Play icon component (filled/solid version). The viewBox starts left of the glyph so the
+ * triangle sits a touch right of its box's centre: its mass is near the flat side, so a
+ * geometrically centred triangle reads as off to the left in a round or square button.
  * @param props - SVG properties including className, fill, etc.
  */
 export function Play(props: SVGProps<SVGSVGElement>) {
@@ -9,7 +11,7 @@ export function Play(props: SVGProps<SVGSVGElement>) {
     <svg
       width='10'
       height='10'
-      viewBox='0 0 10 10'
+      viewBox='-0.4 0 10 10'
       fill='none'
       xmlns='http://www.w3.org/2000/svg'
       aria-hidden='true'
@@ -24,7 +26,7 @@ export function Play(props: SVGProps<SVGSVGElement>) {
 }
 
 /**
- * Play icon component (stroke/outline version)
+ * Play icon component (stroke/outline version), nudged right of centre like {@link Play}.
  * @param props - SVG properties including className, stroke, etc.
  */
 export function PlayOutline(props: SVGProps<SVGSVGElement>) {
@@ -32,7 +34,7 @@ export function PlayOutline(props: SVGProps<SVGSVGElement>) {
     <svg
       width='24'
       height='24'
-      viewBox='0 0 24 24'
+      viewBox='-1.5 0 24 24'
       fill='none'
       stroke='currentColor'
       strokeWidth='1.55'

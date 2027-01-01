@@ -89,7 +89,7 @@ const ProgressItem = forwardRef<HTMLDivElement, ProgressItemProps>(function Prog
         <Button
           variant='quiet'
           size='icon-sm'
-          className='-mr-1'
+          edge='end'
           onClick={trailingAction}
           aria-label={trailingLabel}
         >

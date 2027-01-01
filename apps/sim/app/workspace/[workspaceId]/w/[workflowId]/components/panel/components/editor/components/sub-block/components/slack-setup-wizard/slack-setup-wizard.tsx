@@ -451,6 +451,7 @@ function CapabilityRow({ blockId, capability, checked, disabled }: CapabilityRow
 
   return (
     <CheckboxRow
+      bleed
       id={id}
       checked={checked}
       onCheckedChange={(v) => handleChange(v === true)}
