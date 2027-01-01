@@ -1,13 +1,13 @@
 import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cn, Textarea } from '@sim/emcn'
-import { ChevronsUpDown } from '@sim/emcn/icons'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import {
   maskSecretText,
   shouldMaskSecretValue,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/password-mask'
 import { SubBlockInputController } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/sub-block-input-controller'
+import { TextareaResizeGrip } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/textarea-resize-grip'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -105,7 +105,6 @@ export function LongInput({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const isResizing = useRef(false)
 
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
   const workflowSearchHighlight = getActiveWorkflowSearchHighlight({
@@ -174,45 +173,16 @@ export function LongInput({
     }
   }, [value])
 
-  // Handle resize functionality
-  const startResize = (e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    isResizing.current = true
-
-    const startY = e.clientY
-    const startHeight = height
-
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      if (!isResizing.current) return
-
-      const deltaY = moveEvent.clientY - startY
-      const newHeight = Math.max(MIN_HEIGHT_PX, startHeight + deltaY)
-
-      if (textareaRef.current && overlayRef.current) {
-        textareaRef.current.style.height = `${newHeight}px`
-        overlayRef.current.style.height = `${newHeight}px`
-      }
-      if (containerRef.current) {
-        containerRef.current.style.height = `${newHeight}px`
-      }
-      // Keep React state in sync so parent layouts (e.g., Editor) update during drag
-      setHeight(newHeight)
+  const resizeTo = (newHeight: number) => {
+    if (textareaRef.current && overlayRef.current) {
+      textareaRef.current.style.height = `${newHeight}px`
+      overlayRef.current.style.height = `${newHeight}px`
     }
-
-    const handleMouseUp = () => {
-      if (textareaRef.current) {
-        const finalHeight = Number.parseInt(textareaRef.current.style.height, 10) || height
-        setHeight(finalHeight)
-      }
-
-      isResizing.current = false
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
+    if (containerRef.current) {
+      containerRef.current.style.height = `${newHeight}px`
     }
-
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
+    // Keep React state in sync so parent layouts (e.g., Editor) update during drag
+    setHeight(newHeight)
   }
 
   return (
@@ -283,18 +253,11 @@ export function LongInput({
                   })}
             </div>
 
-            {/* Custom resize handle */}
-            <div
-              role='separator'
-              aria-orientation='horizontal'
-              className='absolute right-1 bottom-1 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-5)]'
-              onMouseDown={startResize}
-              onDragStart={(e) => {
-                e.preventDefault()
-              }}
-            >
-              <ChevronsUpDown className='size-3 text-[var(--text-muted)]' />
-            </div>
+            <TextareaResizeGrip
+              getStartHeight={() => height}
+              minHeight={MIN_HEIGHT_PX}
+              onResize={resizeTo}
+            />
           </div>
         )
       }}

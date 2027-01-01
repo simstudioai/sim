@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { calculateGutterWidth, cn, Code, getCodeEditorProps, Textarea } from '@sim/emcn'
-import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
+import { ChevronDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
 import { highlight, languages } from '@sim/emcn/prism'
 import { createLogger } from '@sim/logger'
 import { isElseConditionTitle } from '@sim/workflow-types/workflow'
@@ -28,6 +28,7 @@ import {
   checkTagTrigger,
   TagDropdown,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
+import { TextareaResizeGrip } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/textarea-resize-grip'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
@@ -814,7 +815,6 @@ export function ConditionInput({
 
   // State for tracking individual router textarea heights
   const [routerHeights, setRouterHeights] = useState<{ [key: string]: number }>({})
-  const isResizing = useRef(false)
 
   /**
    * Gets the height for a specific router block, returning default if not set.
@@ -827,48 +827,23 @@ export function ConditionInput({
   }
 
   /**
-   * Handles mouse-based resize for router textareas.
+   * Resizes a router textarea while its grip is dragged.
    *
-   * @param e - Mouse event from the resize handle
    * @param blockId - ID of the block being resized
+   * @param newHeight - The dragged height in pixels
    */
-  const startRouterResize = (e: React.MouseEvent, blockId: string) => {
-    if (isPreview || disabled) return
-    e.preventDefault()
-    e.stopPropagation()
-    isResizing.current = true
-
-    const startY = e.clientY
-    const startHeight = getRouterHeight(blockId)
-
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      if (!isResizing.current) return
-
-      const deltaY = moveEvent.clientY - startY
-      const newHeight = Math.max(ROUTER_MIN_HEIGHT_PX, startHeight + deltaY)
-
-      // Update the textarea height directly for smooth resizing
-      const textarea = inputRefs.get(blockId)
-      const overlay = overlayRefs.get(blockId)
-      if (textarea) {
-        textarea.style.height = `${newHeight}px`
-      }
-      if (overlay) {
-        overlay.style.height = `${newHeight}px`
-      }
-
-      // Update state to keep track
-      setRouterHeights((prev) => ({ ...prev, [blockId]: newHeight }))
+  const resizeRouter = (blockId: string, newHeight: number) => {
+    // Update the textarea height directly for smooth resizing
+    const textarea = inputRefs.get(blockId)
+    const overlay = overlayRefs.get(blockId)
+    if (textarea) {
+      textarea.style.height = `${newHeight}px`
+    }
+    if (overlay) {
+      overlay.style.height = `${newHeight}px`
     }
 
-    const handleMouseUp = () => {
-      isResizing.current = false
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
-    }
-
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
+    setRouterHeights((prev) => ({ ...prev, [blockId]: newHeight }))
   }
 
   // Show loading or empty state if not ready or no blocks
@@ -1045,19 +1020,12 @@ export function ConditionInput({
                   })}
                 </div>
 
-                {/* Custom resize handle */}
                 {!isPreview && !disabled && (
-                  <div
-                    role='separator'
-                    aria-orientation='horizontal'
-                    className='absolute right-1 bottom-1 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-5)]'
-                    onMouseDown={(e) => startRouterResize(e, block.id)}
-                    onDragStart={(e) => {
-                      e.preventDefault()
-                    }}
-                  >
-                    <ChevronsUpDown className='size-3 text-[var(--text-muted)]' />
-                  </div>
+                  <TextareaResizeGrip
+                    getStartHeight={() => getRouterHeight(block.id)}
+                    minHeight={ROUTER_MIN_HEIGHT_PX}
+                    onResize={(height) => resizeRouter(block.id, height)}
+                  />
                 )}
 
                 {block.showEnvVars && (

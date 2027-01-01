@@ -1188,5 +1188,6 @@
   "pending-label": {},
   "row-arrow": {},
   "modal-open-props": {},
-  "button-edge": {}
+  "button-edge": {},
+  "mouse-drag-listener": {}
 }

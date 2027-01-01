@@ -634,24 +634,26 @@ export const TraceView = memo(function TraceView({
   const startWidthRef = useRef(0)
 
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       if (!isResizingRef.current) return
       const delta = e.clientX - startXRef.current
       setTreePaneWidth(
         Math.max(MIN_TREE_PANE_WIDTH, Math.min(MAX_TREE_PANE_WIDTH, startWidthRef.current + delta))
       )
     }
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
       if (!isResizingRef.current) return
       isResizingRef.current = false
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
     }
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
+    document.addEventListener('pointermove', handlePointerMove)
+    document.addEventListener('pointerup', handlePointerUp)
+    document.addEventListener('pointercancel', handlePointerUp)
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
+      document.removeEventListener('pointermove', handlePointerMove)
+      document.removeEventListener('pointerup', handlePointerUp)
+      document.removeEventListener('pointercancel', handlePointerUp)
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
     }
@@ -883,7 +885,8 @@ export const TraceView = memo(function TraceView({
             )
           }
           className='relative w-px shrink-0 bg-[var(--border)] transition-colors hover-hover:bg-[var(--border-control)]'
-          onMouseDown={(e) => {
+          onPointerDown={(e) => {
+            if (e.button !== 0) return
             isResizingRef.current = true
             startXRef.current = e.clientX
             startWidthRef.current = treePaneWidth
