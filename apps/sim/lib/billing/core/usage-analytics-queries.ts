@@ -26,7 +26,8 @@ import type { DbClient } from '@/lib/db/types'
  * and the totals and series summed from the source one, are index-only. `workspace_id`,
  * `workflow_id`, `description`, `metadata`, and `execution_id` are NOT in it, so the remaining
  * reads heap-fetch per row — which is why they are issued only for the dimension actually being
- * viewed. Narrowed to one workspace over a `created_at` window (a range or a reporting period),
+ * viewed. The workflow breakdown over a `created_at` window is the exception: it is index-only on
+ * `usage_log_billing_entity_workflow_created_at_idx`. Narrowed to one workspace over a `created_at` window (a range or a reporting period),
  * the member, source and workflow breakdowns are index-only on
  * `usage_log_workspace_created_at_cost_idx` instead, which also covers `workspace_id` and
  * `workflow_id`; the model breakdowns still heap-fetch, and a Stripe-period drill-down matches

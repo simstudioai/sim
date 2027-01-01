@@ -8021,6 +8021,24 @@ export const usageLog = pgTable(
         table.cost
       )
       .where(sql`${table.billingEntityType} IS NOT NULL`),
+    /**
+     * Serves the organization usage breakdown by workflow over a `created_at` window
+     * index-only. The index above lacks `workflow_id`, so on a large organization that
+     * read fetched every row in the window from the heap and ran past the replica's
+     * statement timeout.
+     *
+     * Only rows with a workflow are kept, as that breakdown reads no others. `workflow_id`
+     * and `cost` are payload, as keys because the ORM cannot declare `INCLUDE` columns.
+     */
+    billingEntityWorkflowCreatedAtIdx: index('usage_log_billing_entity_workflow_created_at_idx')
+      .on(
+        table.billingEntityType,
+        table.billingEntityId,
+        table.createdAt,
+        table.workflowId,
+        table.cost
+      )
+      .where(sql`${table.billingEntityType} IS NOT NULL AND ${table.workflowId} IS NOT NULL`),
     billingScopeAllOrNone: check(
       'usage_log_billing_scope_all_or_none',
       sql`(
