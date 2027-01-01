@@ -41,6 +41,7 @@ export function CurrentWorkspaceBudget({ workspaceId }: CurrentWorkspaceBudgetPr
           <CreditLimitRequestAction
             scope={{ kind: 'workspace', workspaceId }}
             targetKind='workspace_usage_limit'
+            edge='end'
           />
         ) : null
       }

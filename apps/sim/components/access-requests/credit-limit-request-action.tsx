@@ -15,6 +15,8 @@ interface CreditLimitRequestActionProps {
   scope: AccessRequestScope
   /** A member's own credit cap, or the workspace's credit budget. */
   targetKind: CreditLimitTargetKind
+  /** `end` when the action ends a section header (see `RequestAccessAction`). */
+  edge?: 'end'
 }
 
 /**
@@ -22,7 +24,11 @@ interface CreditLimitRequestActionProps {
  * a member under a cap, or a workspace admin under a budget. A transient rate limit never becomes
  * a request.
  */
-export function CreditLimitRequestAction({ scope, targetKind }: CreditLimitRequestActionProps) {
+export function CreditLimitRequestAction({
+  scope,
+  targetKind,
+  edge,
+}: CreditLimitRequestActionProps) {
   const discovery = useDiscoverAccessRequests({ ...scope, targetKind, limit: 1, offset: 0 })
   const entry = discovery.data?.entries.find((candidate) => candidate.state === 'requestable')
   if (!discovery.isSuccess || !discovery.data.enabled || !entry) return null
@@ -33,6 +39,7 @@ export function CreditLimitRequestAction({ scope, targetKind }: CreditLimitReque
       label={entry.label}
       pendingRequestId={entry.pendingRequestId}
       pendingRequestByAnother={entry.pendingRequestByAnother}
+      edge={edge}
     />
   )
 }
