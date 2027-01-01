@@ -59,8 +59,9 @@ export const emcnMockFns = {
 
 /**
  * Mock module for `@sim/emcn` covering ONLY its non-component surface: `toast`, `useToast`,
- * `ToastProvider` (renders `children`), `cn`, and the shared class strings (empty) that modules
- * read at load time, plus `Spinner` as a null shim (a loading indicator no test asserts on).
+ * `ToastProvider` (renders `children`), `cn`, `isImeKeyEvent` (the real check, so key handlers
+ * run), and the shared class strings (empty) that modules read at load time, plus `Spinner` as a
+ * null shim (a loading indicator no test asserts on).
  * Other components are deliberately absent — the local component shims differ per test (what
  * each renders and which props it forwards), so a test that renders emcn components spreads this
  * object and adds its own shims.
@@ -76,6 +77,10 @@ export const emcnMock = {
   useToast: emcnMockFns.mockUseToast,
   ToastProvider: ({ children }: { children?: unknown }): unknown => children ?? null,
   cn: emcnMockFns.mockCn,
+  isImeKeyEvent: (event: KeyboardEvent | { nativeEvent: KeyboardEvent }): boolean => {
+    const native = 'nativeEvent' in event ? event.nativeEvent : event
+    return native.isComposing || native.keyCode === 229
+  },
   focusRingClass: '',
   focusRingOutsetClass: '',
   pageHeadingClassName: '',

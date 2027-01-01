@@ -17,6 +17,7 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  isImeKeyEvent,
   RowActionsMenu,
 } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
@@ -372,6 +373,7 @@ export function DocumentTagsModal({
   }
 
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Enter' && canSaveTag) {
       e.preventDefault()
       saveDocumentTag()

@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { isImeKeyEvent } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 
 const logger = createLogger('useInlineRename')
@@ -105,6 +106,7 @@ export function useInlineRename({ onSave }: UseInlineRenameProps) {
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
+      if (isImeKeyEvent(event)) return
       if (event.key === 'Enter') {
         event.preventDefault()
         void submitRename()

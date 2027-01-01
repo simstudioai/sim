@@ -1,7 +1,7 @@
 'use client'
 
 import { type KeyboardEvent, useState } from 'react'
-import { ChipInput, toast } from '@sim/emcn'
+import { ChipInput, isImeKeyEvent, toast } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -117,6 +117,7 @@ export function UsageLimitField({
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isImeKeyEvent(event)) return
     if (event.key === 'Enter') {
       event.preventDefault()
       event.currentTarget.blur()

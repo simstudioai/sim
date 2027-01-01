@@ -67,6 +67,12 @@
  *   finger or a pen; `pointermove` with `pointerup` and `pointercancel` tracks all three. A lone
  *   `mouseup` that ends a mouse-started interaction (a shift-select lock, a cell drag begun by
  *   `onMouseDown`) tracks no movement and is not counted.
+ * - `ime-key-guard` (`emcn-components.md` "Keyboard"): a read of `.isComposing`, or a `.keyCode`
+ *   compared to `229`, outside `isImeKeyEvent` (`packages/emcn/src/lib/keyboard.ts`), in `apps/sim`
+ *   and emcn's own source. Safari sends the Enter that commits a composition after
+ *   `compositionend`, with `isComposing` false and `keyCode` 229, so a guard on `isComposing`
+ *   alone submits half-typed Japanese, Chinese or Korean text. An `InputEvent` narrowed by
+ *   `instanceof InputEvent` has no key code and is not counted.
  */
 import {
   attributeExpression,
@@ -111,6 +117,8 @@ const FIXES = {
     'Open the find through `useFindShortcut` (`@/app/workspace/[workspaceId]/components/find-bar`; `surfaceRef` for a full-page surface, `containerRef` for a scoped one), which decides which surface owns Cmd/Ctrl+F; never test for the key yourself (.claude/rules/sim-styling.md "Find in view").',
   'mouse-drag-listener':
     'Track the drag with pointer events: start it from `onPointerDown` (skip `e.button !== 0`), follow `pointermove`, and end it on both `pointerup` and `pointercancel`, with `touch-none` on the handle so a finger drags instead of scrolling. `use-details-panel-resize.ts` is the model (.claude/rules/sim-styling.md "The sanctioned forms").',
+  'ime-key-guard':
+    'Test the key with `isImeKeyEvent(event)` from `@sim/emcn` (a React or native event): it reads both `isComposing` and Safari\'s `keyCode` 229, so the Enter or Space that commits an input method\'s text never submits or commits the field (.claude/rules/emcn-components.md "Keyboard").',
   'disabled-reason':
     "Say why the control is disabled: `disabledReason` on the `Chip`/`ChipLink`/`Button`, or the `disabledReason` key (or `...disabledBy(reason)`) on the menu action. A pending label on the same condition (`saving ? 'Saving…' : 'Save'`) already says why (.claude/rules/sim-styling.md \"Read-only\").",
 }
@@ -719,6 +727,63 @@ function findMouseDragListeners(file: string, program: Node): Violation[] {
   return violations
 }
 
+const IME_HELPER_MODULE = 'packages/emcn/src/lib/keyboard.ts'
+
+function isNamedMember(node: Node | undefined, name: string): boolean {
+  const member = unwrap(node)
+  if (!member || !isMemberExpression(member) || member.computed) return false
+  return (member.property as Node).type === 'Identifier' && (member.property as Node).name === name
+}
+
+/** `.isComposing` reads on a name an enclosing `x instanceof InputEvent &&` narrowed. */
+function inputEventReads(program: Node): Set<Node> {
+  const narrowed = new Set<Node>()
+  walk(program, (node) => {
+    if (node.type !== 'LogicalExpression' || node.operator !== '&&') return
+    const test = unwrap(node.left as Node)
+    if (
+      test?.type !== 'BinaryExpression' ||
+      test.operator !== 'instanceof' ||
+      (test.right as Node).type !== 'Identifier' ||
+      (test.right as Node).name !== 'InputEvent' ||
+      (test.left as Node).type !== 'Identifier'
+    ) {
+      return
+    }
+    const name = (test.left as Node).name
+    walk(node.right, (inner) => {
+      if (
+        isNamedMember(inner, 'isComposing') &&
+        (inner.object as Node).type === 'Identifier' &&
+        (inner.object as Node).name === name
+      ) {
+        narrowed.add(inner)
+      }
+    })
+  })
+  return narrowed
+}
+
+function findImeGuards(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  const narrowed = inputEventReads(program)
+  walk(program, (node) => {
+    if (isNamedMember(node, 'isComposing') && !narrowed.has(node)) {
+      violations.push({ rule: 'ime-key-guard', file, line: lineOf(node), detail: '.isComposing' })
+      return
+    }
+    if (node.type !== 'BinaryExpression' || !EQUALITY_OPERATORS.has(node.operator as string)) return
+    const sides = [node.left as Node, node.right as Node]
+    if (
+      sides.some((side) => isNamedMember(side, 'keyCode')) &&
+      sides.some((side) => unwrap(side)?.type === 'NumericLiteral' && unwrap(side)?.value === 229)
+    ) {
+      violations.push({ rule: 'ime-key-guard', file, line: lineOf(node), detail: 'keyCode 229' })
+    }
+  })
+  return violations.sort((a, b) => a.line - b.line)
+}
+
 const CHECKS: Array<Check<ControlsRule>> = [
   {
     wants: (f) => f.inSim && !f.test && /\buseDebounce\b/.test(f.source),
@@ -761,6 +826,14 @@ const CHECKS: Array<Check<ControlsRule>> = [
   {
     wants: (f) => f.chrome && f.source.includes('mousemove'),
     find: (f, program) => findMouseDragListeners(f.path, program),
+  },
+  {
+    wants: (f) =>
+      (f.inSim || f.path.startsWith('packages/emcn/src/')) &&
+      !f.test &&
+      f.path !== IME_HELPER_MODULE &&
+      /\bisComposing\b|\b229\b/.test(f.source),
+    find: (f, program) => findImeGuards(f.path, program),
   },
 ]
 

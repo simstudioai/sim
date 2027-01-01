@@ -6,6 +6,7 @@ import {
   DisclosureToggle,
   EmptyLine,
   FieldDivider,
+  isImeKeyEvent,
   OverflowText,
   smoothScrollBehavior,
   Tooltip,
@@ -442,7 +443,7 @@ export function Editor() {
                 onChange={(e) => setEditedName(e.target.value)}
                 onBlur={handleSaveRename}
                 onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing) return
+                  if (isImeKeyEvent(e)) return
                   if (e.key === 'Enter') {
                     handleSaveRename()
                   } else if (e.key === 'Escape') {

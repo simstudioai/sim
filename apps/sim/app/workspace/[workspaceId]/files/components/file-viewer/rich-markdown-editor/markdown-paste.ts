@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@sim/emcn'
 import { type Editor, Extension } from '@tiptap/core'
 import { Plugin } from '@tiptap/pm/state'
 import { matchesShortcut } from '@/lib/core/utils/keyboard'
@@ -152,9 +153,7 @@ export const MarkdownPaste = Extension.create<Record<string, never>, MarkdownPas
           handleDOMEvents: {
             keydown: (_view, event) => {
               storage.pasteWithoutFormatting =
-                !event.isComposing &&
-                event.keyCode !== 229 &&
-                matchesShortcut(event, 'v', { shift: true })
+                !isImeKeyEvent(event) && matchesShortcut(event, 'v', { shift: true })
               return false
             },
             keyup: () => {

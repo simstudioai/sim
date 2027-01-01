@@ -18,6 +18,7 @@ import {
   ExpandableContent,
   FieldError,
   focusRingOutsetClass,
+  isImeKeyEvent,
   SecretReveal,
   toast,
 } from '@sim/emcn'
@@ -2234,7 +2235,7 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
           event.currentTarget.blur()
           return
         }
-        if (event.key === 'Enter' && canSave) {
+        if (event.key === 'Enter' && canSave && !isImeKeyEvent(event)) {
           event.preventDefault()
           void handleSave()
         }

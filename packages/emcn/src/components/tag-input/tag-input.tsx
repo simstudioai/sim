@@ -27,7 +27,7 @@ import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Plus, X } from '../../icons'
 import { cn } from '../../lib/cn'
-import { handleKeyboardActivation } from '../../lib/keyboard'
+import { handleKeyboardActivation, isImeKeyEvent } from '../../lib/keyboard'
 import { Badge, badgeVariants } from '../badge/badge'
 import { fieldOutlineClass, focusRingOutsetClass } from '../chip/chrome'
 import { Tooltip } from '../tooltip/tooltip'
@@ -187,6 +187,7 @@ function TagInput({
 
   const handleKeyDown = React.useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (isImeKeyEvent(e)) return
       if (triggerKeys.includes(e.key) && inputValue.trim()) {
         e.preventDefault()
         onAdd(inputValue.trim())

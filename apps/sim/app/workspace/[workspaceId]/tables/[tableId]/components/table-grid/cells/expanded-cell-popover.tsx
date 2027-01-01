@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Chip, FieldError, Popover, PopoverAnchor, PopoverContent } from '@sim/emcn'
+import { Chip, FieldError, isImeKeyEvent, Popover, PopoverAnchor, PopoverContent } from '@sim/emcn'
 import type { TableRow as TableRowType } from '@/lib/table'
 import { columnTypeOf } from '@/lib/table/column-types'
 import { useTimezone } from '@/hooks/queries/general-settings'
@@ -227,7 +227,7 @@ function ExpandedCellEditor({
   }
 
   const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !isImeKeyEvent(e)) {
       e.preventDefault()
       handleSave()
     }

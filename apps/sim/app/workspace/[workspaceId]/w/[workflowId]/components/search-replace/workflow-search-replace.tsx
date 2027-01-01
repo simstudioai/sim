@@ -6,6 +6,7 @@ import {
   cn,
   DisclosureChevron,
   Input,
+  isImeKeyEvent,
   scrollFadeAttributes,
   scrollFadeClass,
   toast,
@@ -654,7 +655,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
             value={query}
             placeholder='Search workflow…'
             onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+              if (event.key !== 'Enter' || isImeKeyEvent(event)) return
               event.preventDefault()
               handleMoveActiveMatch(event.shiftKey ? -1 : 1)
             }}

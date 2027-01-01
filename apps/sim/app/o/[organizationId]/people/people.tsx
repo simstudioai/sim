@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { activityListClass, Banner, Button, EmptyLine, Tooltip } from '@sim/emcn'
+import { activityListClass, Banner, Button, EmptyLine, isImeKeyEvent, Tooltip } from '@sim/emcn'
 import { ChevronDown, ChevronUp, RefreshCw, Upload } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
@@ -189,7 +189,7 @@ export function People({ organizationId }: PeopleProps) {
           onChange: setSearch,
           onClearAll: clearSearch,
           onKeyDown: (event) => {
-            if (event.key !== 'Enter') return
+            if (event.key !== 'Enter' || isImeKeyEvent(event)) return
             event.preventDefault()
             stepMatch(event.shiftKey)
           },

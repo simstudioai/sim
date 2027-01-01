@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
-import { Button, Chip, ChipDropdown, ChipInput, cn, focusRingClass } from '@sim/emcn'
+import { Button, Chip, ChipDropdown, ChipInput, cn, focusRingClass, isImeKeyEvent } from '@sim/emcn'
 import { OperatorGlyph, Plus, X } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import type { ColumnDefinition, FilterRule, TablePredicate } from '@/lib/table'
@@ -381,7 +381,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
           value={rule.value}
           onChange={(event) => onUpdate(rule.id, 'value', event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') onApply()
+            if (event.key === 'Enter' && !isImeKeyEvent(event)) onApply()
           }}
           placeholder='Value'
           className='flex-1'
@@ -429,7 +429,7 @@ function FilterValueInput({ value, onCommit }: FilterValueInputProps) {
         if (draft !== value) onCommit(draft)
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' && draft !== value) onCommit(draft)
+        if (e.key === 'Enter' && !isImeKeyEvent(e) && draft !== value) onCommit(draft)
       }}
       placeholder='Value'
       className='flex-1'

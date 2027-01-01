@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, cn } from '@sim/emcn'
+import { Button, cn, isImeKeyEvent } from '@sim/emcn'
 import { Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
@@ -131,7 +131,7 @@ function TableCell({
     handlers.onKeyDown(e)
     if (
       e.key !== 'Enter' ||
-      e.nativeEvent.isComposing ||
+      isImeKeyEvent(e) ||
       e.defaultPrevented ||
       fieldState.showEnvVars ||
       fieldState.showTags

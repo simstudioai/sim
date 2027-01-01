@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
 } from 'react'
+import { isImeKeyEvent } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
@@ -163,7 +164,7 @@ export function GlobalCommandsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return
+      if (isImeKeyEvent(e)) return
 
       for (const [, cmd] of registry) {
         if (!cmd.parsed) continue

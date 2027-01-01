@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Button, ChipInput } from '@sim/emcn'
+import { Button, ChipInput, isImeKeyEvent } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import type { SelectOption } from '@/lib/table'
@@ -65,7 +65,7 @@ export function SelectOptionsEditor({ options, onChange }: SelectOptionsEditorPr
             onChange={(e) => update(option.id, { name: e.target.value })}
             onKeyDown={(e) => {
               // Enter jumps to the trailing row so options can be added in a row.
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' && !isImeKeyEvent(e)) {
                 e.preventDefault()
                 trailingRef.current?.focus()
               }

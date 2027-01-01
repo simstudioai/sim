@@ -10,6 +10,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSearchInput,
   DropdownMenuSeparator,
+  isImeKeyEvent,
   MenuLoadingRow,
   OverflowText,
 } from '@sim/emcn'
@@ -344,6 +345,7 @@ export const PlusMenuDropdown = React.memo(
       ).filter((el) => el.offsetParent !== null)
 
     const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (isImeKeyEvent(e)) return
       if (!filteredItems) {
         if (e.key === 'ArrowDown') {
           e.preventDefault()

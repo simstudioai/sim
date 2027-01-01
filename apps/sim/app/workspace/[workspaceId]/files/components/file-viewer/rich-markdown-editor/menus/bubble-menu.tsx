@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isImeKeyEvent } from '@sim/emcn'
 import {
   Blimp,
   Bold,
@@ -264,7 +265,7 @@ export function EditorBubbleMenu({
     const dom = editor.view.dom
     const openLinkOnShortcut = (event: KeyboardEvent) => {
       if (!editor.isEditable) return
-      if (event.isComposing || event.keyCode === 229 || !matchesShortcut(event, 'k')) return
+      if (isImeKeyEvent(event) || !matchesShortcut(event, 'k')) return
       if (editor.isActive('codeBlock') || editor.isActive('code')) return
       const captured = captureLinkSelection(editor)
       if (!captured) return

@@ -41,6 +41,7 @@
 import * as React from 'react'
 import { Eye, EyeOff, X } from '../../icons'
 import { cn } from '../../lib/cn'
+import { isImeKeyEvent } from '../../lib/keyboard'
 import { Button } from '../button/button'
 import { ChipCopyInput } from '../chip-copy-input/chip-copy-input'
 import { ChipDropdown, type ChipDropdownOption } from '../chip-dropdown/chip-dropdown'
@@ -100,7 +101,7 @@ function isPlainEnter(event: React.KeyboardEvent): boolean {
     event.key === 'Enter' &&
     !event.defaultPrevented &&
     !event.repeat &&
-    !event.nativeEvent.isComposing &&
+    !isImeKeyEvent(event) &&
     !event.altKey &&
     !event.ctrlKey &&
     !event.metaKey &&

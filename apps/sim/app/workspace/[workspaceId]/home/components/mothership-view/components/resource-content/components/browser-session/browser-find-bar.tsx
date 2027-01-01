@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react'
 import type { BrowserFindResult } from '@sim/browser-protocol'
+import { isImeKeyEvent } from '@sim/emcn'
 import {
   findInBrowserPage,
   onBrowserFindResult,
@@ -127,7 +128,7 @@ export function BrowserFindBar({
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     event.stopPropagation()
     // Keys during an IME composition edit the composed text.
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    if (isImeKeyEvent(event)) return
     const stepsFind =
       (event.key === 'F3' &&
         !isMacPlatform() &&

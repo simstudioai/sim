@@ -14,6 +14,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  isImeKeyEvent,
   MenuLoadingRow,
   NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
   TabStripAction,
@@ -323,7 +324,7 @@ function ResourceMenuSearch({
   }, [search, available])
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!filtered) return
+    if (!filtered || isImeKeyEvent(e)) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setActiveIndex((prev) => Math.min(prev + 1, filtered.length - 1))

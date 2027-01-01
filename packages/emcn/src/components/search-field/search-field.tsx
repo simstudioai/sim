@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { Search } from '../../icons'
 import { cn } from '../../lib/cn'
+import { isImeKeyEvent } from '../../lib/keyboard'
 import { ChipInput, type ChipInputProps } from '../chip-input/chip-input'
 
 const SEARCH_FIELD_WIDTH_CLASS = {
@@ -57,7 +58,7 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
         const preventedBefore = event.defaultPrevented
         onKeyDown?.(event)
         const callerPrevented = !preventedBefore && event.defaultPrevented
-        if (callerPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing) {
+        if (callerPrevented || event.key !== 'Escape' || isImeKeyEvent(event)) {
           return
         }
         if (!value) {

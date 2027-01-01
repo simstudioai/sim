@@ -16,6 +16,7 @@ import {
   FieldError,
   getCodeEditorProps,
   Input,
+  isImeKeyEvent,
   Label,
 } from '@sim/emcn'
 import { Plus, Trash, X } from '@sim/emcn/icons'
@@ -419,7 +420,7 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
     e: React.KeyboardEvent<HTMLInputElement>,
     variableId: string
   ) => {
-    if (e.nativeEvent.isComposing) return
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Enter') {
       e.currentTarget.blur()
     } else if (e.key === 'Escape' && localNames[variableId] !== undefined) {

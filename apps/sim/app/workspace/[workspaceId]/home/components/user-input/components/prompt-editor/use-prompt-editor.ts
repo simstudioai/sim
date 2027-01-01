@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { toast } from '@sim/emcn'
+import { isImeKeyEvent, toast } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { assessTextPaste, PASTE_LIMITS, PASTE_RENDER_THRESHOLDS } from '@sim/utils/paste'
 import { escapeRegExp } from '@sim/utils/string'
@@ -1019,7 +1019,7 @@ export function usePromptEditor({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>, policy?: PromptEditorKeyPolicy) => {
-      if (mentionRangeRef.current && !e.nativeEvent.isComposing) {
+      if (mentionRangeRef.current && !isImeKeyEvent(e)) {
         if (e.key === 'ArrowDown') {
           e.preventDefault()
           plusMenuRef.current?.moveActive(1)
@@ -1044,7 +1044,7 @@ export function usePromptEditor({
         }
       }
 
-      if (slashRangeRef.current && !e.nativeEvent.isComposing) {
+      if (slashRangeRef.current && !isImeKeyEvent(e)) {
         if (e.key === 'ArrowDown') {
           e.preventDefault()
           skillsMenuRef.current?.moveActive(1)
@@ -1073,7 +1073,7 @@ export function usePromptEditor({
         !e.metaKey &&
         !e.ctrlKey &&
         !e.altKey &&
-        !e.nativeEvent.isComposing &&
+        !isImeKeyEvent(e) &&
         !e.defaultPrevented &&
         e.currentTarget.selectionStart === e.currentTarget.selectionEnd
       ) {
@@ -1093,7 +1093,7 @@ export function usePromptEditor({
       if (
         e.key === 'Enter' &&
         !e.shiftKey &&
-        !e.nativeEvent.isComposing &&
+        !isImeKeyEvent(e) &&
         !isTouchMobileViewport() &&
         policy?.onSubmit
       ) {
@@ -1138,7 +1138,7 @@ export function usePromptEditor({
         !e.metaKey &&
         !e.altKey &&
         !e.ctrlKey &&
-        !e.nativeEvent.isComposing
+        !isImeKeyEvent(e)
       ) {
         if (textarea) {
           if (e.key === 'ArrowLeft') {
