@@ -1,5 +1,17 @@
-import { useLayoutEffect, useRef } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { useSidebarSectionsStore } from '@/stores/sidebar-sections/store'
+
+/**
+ * The closed sections the server layout read from the `sidebar_sections` cookie
+ * (`parseSidebarSectionsCookie`), so the server render and the first client render draw them
+ * closed before the store hydrates. Provided by `WorkspaceChrome`.
+ */
+export const SidebarSectionsContext = createContext<readonly string[]>([])
+
+const subscribeHydration = (onChange: () => void) =>
+  useSidebarSectionsStore.persist.onFinishHydration(onChange)
+const isHydrated = () => useSidebarSectionsStore.persist.hasHydrated()
+const isServerHydrated = () => false
 
 /** The open item and the title of the section that holds it. */
 interface RevealTarget {
@@ -22,7 +34,10 @@ export function useSidebarSectionCollapse(
   namespace?: 'settings',
   reveal?: RevealTarget | null
 ) {
-  const collapsed = useSidebarSectionsStore((state) => state.collapsed)
+  const initialCollapsed = useContext(SidebarSectionsContext)
+  const hydrated = useSyncExternalStore(subscribeHydration, isHydrated, isServerHydrated)
+  const storeCollapsed = useSidebarSectionsStore((state) => state.collapsed)
+  const collapsed = hydrated ? storeCollapsed : initialCollapsed
   const setCollapsed = useSidebarSectionsStore((state) => state.setCollapsed)
   const revealedIdRef = useRef<string | null>(null)
 

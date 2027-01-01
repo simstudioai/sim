@@ -4,8 +4,13 @@
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { useSidebarSectionCollapse } from '@/hooks/use-sidebar-section-collapse'
+import {
+  SidebarSectionsContext,
+  useSidebarSectionCollapse,
+} from '@/hooks/use-sidebar-section-collapse'
+import { parseSidebarSectionsCookie } from '@/stores/sidebar-sections/cookie'
 import { useSidebarSectionsStore } from '@/stores/sidebar-sections/store'
 
 type Collapse = ReturnType<ReturnType<typeof useSidebarSectionCollapse>>
@@ -49,5 +54,42 @@ describe('useSidebarSectionCollapse reveal', () => {
     act(() => latest?.onOpenChange(false))
     render({ id: 'secrets', title: 'Workspace' })
     expect(latest?.open).toBe(false)
+  })
+})
+
+describe('sidebar sections cookie', () => {
+  const savedSections = () =>
+    parseSidebarSectionsCookie(document.cookie.match(/(?:^|;\s*)sidebar_sections=([^;]*)/)?.[1])
+
+  afterEach(() => localStorage.clear())
+
+  it('draws a section the cookie holds closed on the server, before the store hydrates', () => {
+    let serverOpen: boolean | undefined
+    function ServerProbe() {
+      serverOpen = useSidebarSectionCollapse(false)('Chats').open
+      return null
+    }
+    renderToString(
+      <SidebarSectionsContext.Provider value={['Chats']}>
+        <ServerProbe />
+      </SidebarSectionsContext.Provider>
+    )
+    expect(serverOpen).toBe(false)
+  })
+
+  it('moves a choice saved only on the device into the cookie, and keeps it in step', async () => {
+    localStorage.setItem(
+      'sidebar-sections',
+      JSON.stringify({ state: { collapsed: ['Tables'] }, version: 1 })
+    )
+    await useSidebarSectionsStore.persist.rehydrate()
+    expect(savedSections()).toEqual(['Tables'])
+    act(() => useSidebarSectionsStore.getState().setCollapsed('settings:Workspace', true))
+    expect(savedSections()).toEqual(['Tables', 'settings:Workspace'])
+  })
+
+  it('reads a malformed cookie as every section open', () => {
+    for (const value of ['%E0%A4%A', '{"a":1}', '[1,null]', 'not json'])
+      expect(parseSidebarSectionsCookie(value)).toEqual([])
   })
 })

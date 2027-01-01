@@ -31,6 +31,10 @@ import {
 } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
 import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { GlobalCommandsProvider } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
+import {
+  parseSidebarSectionsCookie,
+  SIDEBAR_SECTIONS_COOKIE,
+} from '@/stores/sidebar-sections/cookie'
 
 const logger = createLogger('OrganizationLayout')
 
@@ -101,6 +105,9 @@ export default async function OrganizationLayout({
     }),
   ])
   const initialSidebarCollapsed = cookieStore.get('sidebar_collapsed')?.value === '1'
+  const initialSidebarSections = parseSidebarSectionsCookie(
+    cookieStore.get(SIDEBAR_SECTIONS_COOKIE)?.value
+  )
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -132,6 +139,7 @@ export default async function OrganizationLayout({
                         />
                       }
                       initialSidebarCollapsed={initialSidebarCollapsed}
+                      initialSidebarSections={initialSidebarSections}
                     >
                       {children}
                     </WorkspaceChrome>
