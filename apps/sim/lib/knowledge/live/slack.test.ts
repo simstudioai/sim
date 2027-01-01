@@ -6,6 +6,7 @@ import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { readSlack, searchSlack } from '@/lib/knowledge/live/slack'
+import type { NativeClient } from '@/lib/knowledge/live/types'
 
 const FILE_URL = 'https://files.slack.com/files-pri/T1-F123/plan'
 
@@ -393,8 +394,11 @@ describe('Slack search rate limits', () => {
   })
 
   it('paces a rate limit Slack reports in the response body the same way', async () => {
-    const api = fileClient({})
-    api.json.mockResolvedValue({ ok: false, error: 'ratelimited' })
+    const api: NativeClient = {
+      json: async () => ({ ok: false, error: 'ratelimited' }),
+      text: async () => '',
+      bytes: async () => Buffer.alloc(0),
+    }
     const refusal = await searchSlack(api, {
       query: 'plan',
       limit: 10,
