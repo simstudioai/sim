@@ -1971,6 +1971,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
         directoryGroupId: null,
       })
     )
+    await openSecondWorkspace()
 
     await detachOrganizationWorkspaces(f.orgId)
 

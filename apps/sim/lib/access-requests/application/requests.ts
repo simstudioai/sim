@@ -29,12 +29,14 @@ import { listAccessRequestTargets, loadAccessRequestCatalog } from '@/lib/access
 import {
   ACCESS_REQUEST_MAX_JOINED,
   ACCESS_REQUEST_MAX_PENDING,
+  ACCESS_REQUEST_REPLACED_REASON,
 } from '@/lib/access-requests/constants'
 import {
   accessRequestFilingColumns,
   accessRequestScopeKey,
   beginAccessRequestFiling,
   decideAccessRequest,
+  decidePendingAccessRequest,
   findLivePendingWorkspaceBudgetRequest,
   findPendingAccessRequest,
   insertAccessRequest,
@@ -575,16 +577,22 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       return { request: await presentAccessRequest(executor, pending), changed: false }
     let closedRequest: AccessRequestRecord | undefined
     if (pending) {
-      const closed = await decideAccessRequest(executor, pending.id, {
+      const closed = await decidePendingAccessRequest(executor, pending.id, {
         status: 'closed',
         decisionReason:
           policy.state === 'allowed'
             ? 'Access is already available.'
-            : 'Membership or the governing policy changed after this request was created.',
+            : ACCESS_REQUEST_REPLACED_REASON,
       })
       if (policy.state === 'allowed')
-        return { request: await presentAccessRequest(executor, closed), changed: true }
-      closedRequest = await presentAccessRequest(executor, closed)
+        return {
+          request: await presentAccessRequest(
+            executor,
+            closed ?? (await loadStoredAccessRequest(executor, organizationId, pending.id))
+          ),
+          changed: Boolean(closed),
+        }
+      if (closed) closedRequest = await presentAccessRequest(executor, closed)
     }
     // Policy reasons speak to the member; someone filing for them gets a neutral refusal.
     const forMember = actingUserId(actor) !== subjectUserId

@@ -2,13 +2,16 @@ import { db } from '@sim/db'
 import { member, outboxEvent, permissionAccessRequest, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
-import { and, asc, eq, gt, gte, inArray, isNull, ne } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import type { PermissionAccessRequestEmailKind } from '@/components/emails/notifications'
 import { renderPermissionAccessRequestEmail } from '@/components/emails/render'
 import { getEmailSubject } from '@/components/emails/subjects'
 import { loadAccessRequestMembership } from '@/lib/access-requests/application/authorization'
-import { ACCESS_REQUEST_MAX_JOINED } from '@/lib/access-requests/constants'
+import {
+  ACCESS_REQUEST_MAX_JOINED,
+  ACCESS_REQUEST_REPLACED_REASON,
+} from '@/lib/access-requests/constants'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
@@ -48,7 +51,7 @@ async function loadRequest(requestId: string) {
       workspaceId: permissionAccessRequest.workspaceId,
       status: permissionAccessRequest.status,
       decidedAt: permissionAccessRequest.decidedAt,
-      createdAt: permissionAccessRequest.createdAt,
+      decisionReason: permissionAccessRequest.decisionReason,
       membershipId: permissionAccessRequest.membershipId,
       targetKey: permissionAccessRequest.targetKey,
       filedByUserId: permissionAccessRequest.filedByUserId,
@@ -63,26 +66,6 @@ async function loadRequest(requestId: string) {
 }
 
 type NotificationRequest = NonNullable<Awaited<ReturnType<typeof loadRequest>>>
-
-/** Whether a closed request's requester has since asked for the same item again. */
-async function wasAskedAgain(request: NotificationRequest): Promise<boolean> {
-  if (request.status !== 'closed') return false
-  const [again] = await db
-    .select({ id: permissionAccessRequest.id })
-    .from(permissionAccessRequest)
-    .where(
-      and(
-        eq(permissionAccessRequest.organizationId, request.organizationId),
-        eq(permissionAccessRequest.requesterId, request.requesterId),
-        eq(permissionAccessRequest.targetKey, request.targetKey),
-        eq(permissionAccessRequest.status, 'pending'),
-        ne(permissionAccessRequest.id, request.id),
-        gte(permissionAccessRequest.createdAt, request.createdAt)
-      )
-    )
-    .limit(1)
-  return Boolean(again)
-}
 
 /**
  * A workspace admin's invitation filed it for someone not yet in the workspace: the inviter hears
@@ -316,7 +299,7 @@ export const permissionAccessRequestOutboxHandlers = {
     if (
       isMembershipRequest(request) ||
       request.decidedBy === request.requesterId ||
-      (await wasAskedAgain(request)) ||
+      request.decisionReason === ACCESS_REQUEST_REPLACED_REASON ||
       !(await requesterHasCurrentAccess(request))
     )
       return

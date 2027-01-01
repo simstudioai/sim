@@ -18,8 +18,8 @@ import {
  * How a group's `invitationApproval` applies to one person in one workspace. `groupRequires` is
  * their group there asking for approval; `isApprover` is them being an owner or admin of the
  * workspace's organization acting as themselves, who approve such requests and are exempt. A Chat
- * turn that stands in for an admin is held to the group, as it is for every other restriction. Approval applies only to an
- * organization's shared workspaces: a member workspace's sharing stays under the group's ordinary
+ * turn that stands in for an admin is held to the group, as it is for every other restriction.
+ * Approval applies only to an organization's shared workspaces: a member workspace's sharing stays under the group's ordinary
  * invitation setting, and a workspace outside an organization has no one to approve.
  */
 export interface InvitationApproval {

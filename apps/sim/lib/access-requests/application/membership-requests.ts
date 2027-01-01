@@ -20,7 +20,7 @@ import {
   accessRequestFilingColumns,
   accessRequestScopeKey,
   beginAccessRequestFiling,
-  decideAccessRequest,
+  decidePendingAccessRequest,
   findPendingAccessRequest,
   insertAccessRequest,
   isAccessRequestExpired,
@@ -167,7 +167,7 @@ export async function fileWorkspaceMembershipRequestTx(
   if (pending) {
     if (!isAccessRequestExpired(pending) && pending.membershipId === membership.membershipId)
       return { outcome: 'requested', requestId: pending.id, alreadyPending: true }
-    closed = await decideAccessRequest(tx, pending.id, {
+    closed = await decidePendingAccessRequest(tx, pending.id, {
       status: 'closed',
       decisionReason: isAccessRequestExpired(pending)
         ? ACCESS_REQUEST_EXPIRED_REASON
