@@ -803,7 +803,7 @@ try {
         )
         // The disabled Connect button carries the same line as its hidden description.
         await expect(
-          page.getByText('Unavailable', { exact: true }).filter({ visible: true })
+          page.getByText('Unavailable', { exact: true }).filter({ visible: true }).first()
         ).toBeVisible()
         await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled()
         await capture('integration-disabled-app-empty')
