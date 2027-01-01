@@ -57,9 +57,7 @@ export function Widget({
               <RowActionsTrigger aria-label={`Actions for ${name}`} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' width='menu' className='max-h-80 overflow-y-auto'>
-              <MenuActionItems
-                actions={[{ label: `Hide ${name.toLowerCase()}`, icon: EyeOff, onSelect: onHide }]}
-              />
+              <MenuActionItems actions={[{ label: 'Hide', icon: EyeOff, onSelect: onHide }]} />
               {menuItems && (
                 <>
                   <DropdownMenuSeparator />

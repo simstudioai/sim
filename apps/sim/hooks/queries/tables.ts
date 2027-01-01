@@ -4,7 +4,9 @@
  * React Query hooks for managing user-defined tables.
  */
 
+import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { formatCount } from '@sim/utils/formatting'
 import { omit } from '@sim/utils/object'
 import {
   type InfiniteData,
@@ -93,6 +95,7 @@ import {
 } from '@/lib/api/contracts/tables'
 import type { V2TableImportSource, V2TableImportTarget } from '@/lib/api/contracts/v2/tables'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type {
   CsvHeaderMapping,
   EnrichmentRunDetail,
@@ -176,7 +179,7 @@ type UpdateTableRowParams = Pick<TableRowParamsInput, 'rowId'> &
 
 type TableRowsDeleteResult = Pick<
   ContractJsonResponse<typeof deleteTableRowsContract>['data'],
-  'deletedRowIds'
+  'deletedRowIds' | 'missingRowIds'
 >
 
 async function fetchTable(
@@ -1313,15 +1316,15 @@ export function useDeleteTableRows({
         missingRowIds.push(...(response.data.missingRowIds || []))
       }
 
-      if (missingRowIds.length > 0) {
-        const failureCount = missingRowIds.length
-        const totalCount = uniqueRowIds.length
-        throw new Error(
-          `Couldn't delete ${failureCount} of ${totalCount} rows. Row not found: ${missingRowIds[0]}`
-        )
-      }
-
-      return { deletedRowIds }
+      return { deletedRowIds, missingRowIds }
+    },
+    onSuccess: ({ missingRowIds }, rowIds) => {
+      if (!missingRowIds?.length) return
+      const requested = new Set(rowIds).size
+      toast.warning(
+        `Couldn't delete ${formatCount(missingRowIds.length)} of ${countLabel(requested, 'row')}`,
+        { duration: 5000 }
+      )
     },
     onError: (error) => {
       if (handleTableLockRejection(error, queryClient, tableId, { silent: suppressErrorToast }))

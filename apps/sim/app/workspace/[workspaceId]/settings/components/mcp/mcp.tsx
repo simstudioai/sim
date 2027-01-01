@@ -138,7 +138,7 @@ function ServerRow({
   // Transport rides on the description rather than beside the name — inside the
   // row's truncating title a long name would clip it away entirely.
   const statusText = server.managedConnectorId
-    ? 'Managed by Connections'
+    ? 'Managed by your organization'
     : isConnecting
       ? 'Waiting for sign-in…'
       : isRefreshing
@@ -369,7 +369,7 @@ export function MCP() {
     return { server, tools: toolsByServer[selectedServerId] ?? [] }
   })()
 
-  /** Managed connections are configured from Connections, never here. */
+  /** Managed connections are configured by the organization, never here. */
   const editableServer =
     canEdit && !selectedServer?.server.managedConnectorId ? (selectedServer?.server ?? null) : null
   const originalDraft = editableServer ? draftFromServer(editableServer) : null
@@ -631,7 +631,7 @@ export function MCP() {
           )}
 
           {server.managedConnectorId && (
-            <SettingsField label='Managed by'>Connections</SettingsField>
+            <SettingsField label='Managed by'>Organization</SettingsField>
           )}
 
           {server.authType === 'oauth' &&

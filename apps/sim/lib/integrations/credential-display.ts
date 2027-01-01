@@ -197,11 +197,12 @@ export interface CredentialDisplay {
   /** Catalog integrations this credential authenticates, in catalog order. */
   coveredIntegrations: readonly IntegrationMetadata[]
   /**
-   * Generated sentence describing the credential's service and reach. Never the
-   * user's own description — list surfaces prefer `credential.description` and
-   * fall back to this.
+   * Generated line naming what the credential is when its title and mark don't
+   * (a service account's kind and reach, a personal token); none for a plain
+   * account. Never the user's own description — list surfaces prefer
+   * `credential.description` and fall back to this.
    */
-  subtitle: string
+  subtitle?: string
   /** Header title for the credential detail page. */
   detailTitle: string
   /**
@@ -244,7 +245,6 @@ export function resolveCredentialDisplay(credential: DisplayableCredential): Cre
       icon: null,
       familyName: null,
       coveredIntegrations: [],
-      subtitle: 'Connected service',
       detailTitle: credential.displayName,
     }
   }
@@ -325,7 +325,7 @@ function buildSubtitle({
   familyName,
   coveredIntegrations,
   isServiceAccount,
-}: SubtitleArgs): string {
+}: SubtitleArgs): string | undefined {
   if (familyName) {
     const scope =
       coveredIntegrations.length > MAX_ENUMERATED_INTEGRATIONS
@@ -333,8 +333,6 @@ function buildSubtitle({
         : formatList(coveredIntegrations.map((i) => i.name))
     return `${familyName} ${getServiceAccountConnectNoun(providerId)} · ${scope}`
   }
-  if (!service) return 'Connected service'
-  return isServiceAccount
-    ? `${service.name} ${getServiceAccountConnectNoun(providerId)}`
-    : `${service.name} integration`
+  if (!service || !isServiceAccount) return undefined
+  return `${service.name} ${getServiceAccountConnectNoun(providerId)}`
 }

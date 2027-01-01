@@ -117,6 +117,8 @@ const VARIANT_ICON: Record<ToastVariant, ComponentType<SVGProps<SVGSVGElement>>>
 interface ToastAction {
   label: string
   onClick: () => void
+  /** The chip's leading mark, such as `RefreshCw` on a `Try again`. */
+  icon?: ComponentType<{ className?: string }>
 }
 
 interface ToastData {
@@ -591,6 +593,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
                 variant='border-shadow'
                 size='sm'
                 mobileCompact
+                leftIcon={t.secondaryAction.icon}
                 onClick={t.secondaryAction.onClick}
               >
                 {t.secondaryAction.label}
@@ -600,6 +603,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
               variant='border-shadow'
               size='sm'
               mobileCompact
+              leftIcon={action.icon}
               onClick={() => {
                 action.onClick()
                 dismiss()

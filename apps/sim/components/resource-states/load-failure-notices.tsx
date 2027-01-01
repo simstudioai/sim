@@ -2,6 +2,7 @@
 
 import { createContext, type ReactNode, useContext, useState } from 'react'
 import { toast } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 
 interface LoadFailureNoticesValue {
   /** Raises the notice for `message`, or joins the one already up; the returned call leaves it. */
@@ -34,6 +35,7 @@ function createLoadFailureNotices(): LoadFailureNoticesValue {
       persistAcrossRoutes: true,
       action: {
         label: 'Try again',
+        icon: RefreshCw,
         onClick: () => {
           notice.showing = false
           for (const { retry } of notice.raisers) retry()

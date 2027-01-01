@@ -401,7 +401,7 @@ function StepConfigure({
         title='Description'
         value={appDescription}
         onChange={onAppDescriptionChange}
-        placeholder={reconnect ? undefined : "Shown on the bot's Slack profile"}
+        hint={reconnect ? undefined : "Shown on the bot's Slack profile"}
         maxLength={140}
         error={descriptionError}
       />
@@ -411,7 +411,7 @@ function StepConfigure({
           title='Additional permissions'
           hint={
             allSelected
-              ? 'The bot can read messages, react, and access files and users. People can authorize it through Connections'
+              ? 'The bot can read messages, react, and access files and users. People authorize it from Connect'
               : undefined
           }
         >

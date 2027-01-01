@@ -178,7 +178,7 @@ export function memberIntegrationEntries(
         availability: !policies
           ? undefined
           : approval?.available === false
-            ? 'Currently unavailable'
+            ? 'Unavailable'
             : ready
               ? 'Search with your own account'
               : 'Disabled by your organization',
@@ -240,13 +240,13 @@ export function memberIntegrationEntries(
         : !policies
           ? undefined
           : approval?.available === false
-            ? 'Currently unavailable'
+            ? 'Unavailable'
             : !approval?.approved
               ? 'Disabled by your organization'
               : group && group.status !== 'active'
-                ? 'Connections are paused by your organization'
+                ? 'Paused by your organization'
                 : !providerAvailable
-                  ? 'Currently unavailable'
+                  ? 'Unavailable'
                   : !ready
                     ? 'Not set up by your organization'
                     : approval.policy?.accessMode === 'service_account'
@@ -313,11 +313,7 @@ export function memberIntegrationEntries(
       accounts,
       ready: readyOptions.length > 0,
       availability:
-        source && !policies
-          ? undefined
-          : readyOptions.length
-            ? undefined
-            : 'Connections unavailable',
+        source && !policies ? undefined : readyOptions.length ? undefined : 'Unavailable',
       connectionTarget: target ? { optionId: target.id } : undefined,
       consent: target ? optionConsent(target) : undefined,
       permissionAccountIds: accounts
