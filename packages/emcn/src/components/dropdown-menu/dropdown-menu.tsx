@@ -31,6 +31,7 @@ import { InsideModalContext } from '../modal/modal'
 import { OverflowText, type OverflowTextProps } from '../overflow-text/overflow-text'
 import { POPOVER_ANIMATION_CLASSES } from '../popover/animation'
 import { RowActions, rowActionsGroupClass } from '../row-actions/row-actions'
+import { isClearingSearchField } from '../search-field/search-field'
 
 /**
  * Rows settle instantly, matching the sidebar (`[&_.group.cursor-pointer]:duration-0`
@@ -289,6 +290,7 @@ const DropdownMenuContent = React.forwardRef<
       collisionPadding = 8,
       width = 'auto',
       onPointerDown,
+      onEscapeKeyDown,
       children,
       ...props
     },
@@ -308,6 +310,10 @@ const DropdownMenuContent = React.forwardRef<
         onPointerDown={(event) => {
           onPointerDown?.(event)
           giveRowMouseFocus(event)
+        }}
+        onEscapeKeyDown={(event) => {
+          if (isClearingSearchField(event.target)) event.preventDefault()
+          onEscapeKeyDown?.(event)
         }}
         {...props}
         data-native-surface-overlay=''

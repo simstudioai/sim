@@ -71,3 +71,16 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
 )
 
 SearchField.displayName = 'SearchField'
+
+/** Whether a key event's target is a `SearchField`, which clears itself on Escape. */
+export function isSearchFieldTarget(target: EventTarget | null): target is HTMLInputElement {
+  return target instanceof HTMLInputElement && target.dataset.clearOnEscape !== undefined
+}
+
+/**
+ * Whether this Escape only clears a filled `SearchField`: a surface around it (dialog, menu,
+ * popover) stays open for it and closes on the next Escape.
+ */
+export function isClearingSearchField(target: EventTarget | null): boolean {
+  return isSearchFieldTarget(target) && target.value !== ''
+}

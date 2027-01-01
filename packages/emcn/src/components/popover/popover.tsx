@@ -56,6 +56,7 @@ import { ChevronRight } from '../../icons'
 import { cn } from '../../lib/cn'
 import { chipActiveSurfaceClass, chipHoverSurfaceClass } from '../chip/chrome'
 import { InsideModalContext } from '../modal/modal'
+import { isClearingSearchField } from '../search-field/search-field'
 import { TOOLTIP_MAX_WIDTH_PX, TOOLTIP_PANEL_SURFACE_CLASS } from '../tooltip/styles'
 
 type PopoverColorScheme = 'default' | 'inverted'
@@ -317,6 +318,7 @@ const PopoverContent = React.forwardRef<
       appearance = 'default',
       onOpenAutoFocus,
       onCloseAutoFocus,
+      onEscapeKeyDown,
       ...restProps
     },
     ref
@@ -477,6 +479,10 @@ const PopoverContent = React.forwardRef<
         onMouseMove={handleMouseMove}
         onOpenAutoFocus={handleOpenAutoFocus}
         onCloseAutoFocus={handleCloseAutoFocus}
+        onEscapeKeyDown={(event) => {
+          if (isClearingSearchField(event.target)) event.preventDefault()
+          onEscapeKeyDown?.(event)
+        }}
         {...restProps}
         data-native-surface-overlay=''
         className={cn(
