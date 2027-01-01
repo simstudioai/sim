@@ -37,6 +37,7 @@ import {
   serializeOrganizationHome,
 } from '@/app/o/[organizationId]/home/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { searchFilterParsers } from '@/app/workspace/[workspaceId]/home/search-params'
 import type { ChatRequestMode } from '@/app/workspace/[workspaceId]/home/types'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 
@@ -84,7 +85,10 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
     : pathname.startsWith(`${routes.root}/chat/`)
       ? 'agent'
       : null
-  const [{ q, mode }, setParams] = useQueryStates(organizationHomeParsers, organizationHomeUrlKeys)
+  const [{ q, mode }, setParams] = useQueryStates(
+    { ...organizationHomeParsers, ...searchFilterParsers },
+    organizationHomeUrlKeys
+  )
   const requested = mode ?? conversationMode ?? (q.trim() ? 'search' : null)
   const activeMode: HomeMode | null =
     requested && available[requested]
@@ -171,7 +175,7 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
     if (next !== 'agent') BrowserStorage.setItem(preferenceKey, next)
     changeMode(next)
   }
-  /** Starts over in `mode`: a fresh conversation, or Search with no query. */
+  /** Starts over in `mode`: a fresh conversation, or Search with no query or filters. */
   const startNew = (mode: HomeMode) => {
     setSummaries([])
     const { clearDraft } = useMothershipDraftsStore.getState()
@@ -186,7 +190,10 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
       if (mode === 'agent' || mode === 'assistant')
         setConversationInstance((current) => ({ ...current, [mode]: current[mode] + 1 }))
       if (pathname === routes.home)
-        void setParams({ q: null, mode }, { history: 'push', scroll: false })
+        void setParams(
+          { q: null, mode, source: null, updated: null, from: null, to: null },
+          { history: 'push', scroll: false }
+        )
       else router.push(serializeOrganizationHome(routes.home, { mode }), { scroll: false })
     })
   }
