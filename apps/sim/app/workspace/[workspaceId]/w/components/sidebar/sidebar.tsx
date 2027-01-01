@@ -997,8 +997,13 @@ export const Sidebar = memo(function Sidebar({
     if (isSidebarBackgroundClick(e)) resetSelection()
   }
 
+  /** Escape clears a multi-selection and spends the key; otherwise it reaches the page as usual. */
   const handleSidebarKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (isSidebarSelectionEscape(e)) resetSelection()
+    if (!isSidebarSelectionEscape(e)) return
+    const { selectedWorkflows, selectedFolders, selectedChats } = useFolderStore.getState()
+    if (selectedWorkflows.size + selectedFolders.size + selectedChats.size < 2) return
+    e.preventDefault()
+    resetSelection()
   }
 
   const chatsCollapsedIcon = <Task className='size-4 shrink-0 text-[var(--text-icon)]' />

@@ -18,7 +18,8 @@ import { useTheme } from 'next-themes'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import '@xterm/xterm/css/xterm.css'
 import type { TerminalTabsState } from '@sim/terminal-protocol'
-import { formatShortcut } from '@/lib/core/utils/platform'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
+import { formatShortcut, hasPrimaryModifier } from '@/lib/core/utils/platform'
 import { terminalPaletteFor } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
 import { addMothershipContext } from '@/lib/mothership/events'
@@ -128,21 +129,13 @@ function attachWebglRenderer(terminal: Terminal): (() => void) | null {
   }
 }
 
-/** Handles terminal-local shortcuts not owned by the application menu. */
+/**
+ * Handles terminal-local shortcuts not owned by the application menu. On macOS only ⌘K clears:
+ * Ctrl+K stays the shell's kill-line.
+ */
 function handleTerminalLocalShortcut(event: KeyboardEvent, clear: () => void): boolean {
-  const mac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform)
-  const primary = event.metaKey || (!mac && event.ctrlKey && !event.altKey)
-  if (
-    event.type !== 'keydown' ||
-    event.repeat ||
-    event.isComposing ||
-    !primary ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return true
-  }
-  if (event.key.toLowerCase() !== 'k') return true
+  if (event.type !== 'keydown' || event.repeat || event.isComposing) return true
+  if (!hasPrimaryModifier(event) || !matchesShortcut(event, 'k')) return true
   clear()
   return false
 }

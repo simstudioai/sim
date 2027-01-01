@@ -600,6 +600,19 @@ const ResourceTable = memo(function ResourceTable({
     const index = rowId ? rowsRef.current.findIndex((row) => row.id === rowId) : -1
     focusedRowRef.current = rowId && index >= 0 ? { id: rowId, index } : null
   }, [])
+  /**
+   * Focus leaving the list for the page (or nowhere) forgets the row, so a later refetch that drops
+   * it cannot pull focus back. A row removed while focused, or focus moving into a menu or dialog
+   * opened from it, still counts as focused.
+   */
+  const handleTableBlur = useCallback((e: React.FocusEvent<HTMLDivElement>) => {
+    const next = e.relatedTarget
+    if (next instanceof Node && e.currentTarget.contains(next)) return
+    const blurred = e.target
+    queueMicrotask(() => {
+      if (blurred.isConnected && !isOverlayOpen()) focusedRowRef.current = null
+    })
+  }, [])
 
   /**
    * When the focused row leaves the list (deleted, moved), focus would drop to the page and a
@@ -608,12 +621,13 @@ const ResourceTable = memo(function ResourceTable({
    * list is waited out: its close hands focus back to the row that is gone. A list that shares no
    * row with the last one (a folder opened, a page turned) is a new list, not a deletion.
    */
-  const previousRowIdsRef = useRef<Set<string>>(new Set())
+  const previousRowIdsRef = useRef<Set<string> | null>(null)
   useEffect(() => {
-    const previousRowIds = previousRowIdsRef.current
-    previousRowIdsRef.current = new Set(rows.map((row) => row.id))
+    const previousRowIds = previousRowIdsRef.current ?? new Set<string>()
+    const rowIds = new Set(rows.map((row) => row.id))
+    previousRowIdsRef.current = rowIds
     const lost = focusedRowRef.current
-    if (!lost || previousRowIdsRef.current.has(lost.id)) return
+    if (!lost || rowIds.has(lost.id)) return
     if (rows.length > 0 && !rows.some((row) => previousRowIds.has(row.id))) {
       focusedRowRef.current = null
       return
@@ -645,6 +659,7 @@ const ResourceTable = memo(function ResourceTable({
         tabIndex={-1}
         className='min-h-0 flex-1 overflow-y-auto overscroll-none outline-hidden'
         onFocus={handleTableFocus}
+        onBlur={handleTableBlur}
         onDragOver={bodyDrop?.onDragOver}
         onDragLeave={bodyDrop?.onDragLeave}
         onDrop={bodyDrop?.onDrop}

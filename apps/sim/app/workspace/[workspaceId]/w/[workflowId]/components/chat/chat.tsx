@@ -284,6 +284,8 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
 
   const [chatMessage, setChatMessage] = useState('')
   const [historyIndex, setHistoryIndex] = useState(-1)
+  /** The prompt ↑/↓ last put in the input; still showing it means the input holds no typed text. */
+  const lastRecalledRef = useRef<string | null>(null)
 
   const inputRef = useRef<HTMLInputElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -752,8 +754,8 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
 
   /**
    * Handles keyboard input for chat: Enter sends, and ArrowUp/Down step through prompt history
-   * while the input is empty or still shows an unedited recalled prompt, so typed text is never
-   * replaced.
+   * while the input is empty or still shows an unedited recalled prompt (even after the history
+   * changed under it), so typed text is never replaced.
    * @param e - Keyboard event from the input field
    */
   const handleKeyPress = useCallback(
@@ -764,13 +766,17 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
         if (!isStreaming && !isExecuting) {
           handleSendMessage()
         }
-      } else if (e.key === 'ArrowUp' && (chatMessage === '' || historyIndex >= 0)) {
+      } else if (
+        e.key === 'ArrowUp' &&
+        (chatMessage === '' || historyIndex >= 0 || chatMessage === lastRecalledRef.current)
+      ) {
         e.preventDefault()
         if (promptHistory.length > 0) {
           const newIndex =
             historyIndex === -1 ? promptHistory.length - 1 : Math.max(0, historyIndex - 1)
           setHistoryIndex(newIndex)
           setChatMessage(promptHistory[newIndex])
+          lastRecalledRef.current = promptHistory[newIndex]
         }
       } else if (e.key === 'ArrowDown' && historyIndex >= 0) {
         e.preventDefault()
@@ -781,6 +787,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
         } else {
           setHistoryIndex(newIndex)
           setChatMessage(promptHistory[newIndex])
+          lastRecalledRef.current = promptHistory[newIndex]
         }
       }
     },

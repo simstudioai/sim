@@ -16,7 +16,7 @@ import {
   stopBrowserFind,
 } from '@/lib/browser-agent/transport'
 import { matchesShortcut } from '@/lib/core/utils/keyboard'
-import { isMacPlatform } from '@/lib/core/utils/platform'
+import { hasPrimaryModifier, isMacPlatform } from '@/lib/core/utils/platform'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 
 interface BrowserFindBarProps {
@@ -134,8 +134,8 @@ export function BrowserFindBar({
         !event.ctrlKey &&
         !event.metaKey &&
         !event.altKey) ||
-      matchesShortcut(event, 'g') ||
-      matchesShortcut(event, 'g', { shift: true })
+      (hasPrimaryModifier(event) &&
+        (matchesShortcut(event, 'g') || matchesShortcut(event, 'g', { shift: true })))
     if (!stepsFind) return
     event.preventDefault()
     step(event.shiftKey ? 'back' : 'forward')

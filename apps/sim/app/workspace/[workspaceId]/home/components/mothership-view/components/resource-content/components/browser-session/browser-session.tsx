@@ -86,7 +86,7 @@ import {
   supportsBrowserPanelAction,
 } from '@/lib/browser-agent/transport'
 import { matchesShortcut } from '@/lib/core/utils/keyboard'
-import { formatShortcut } from '@/lib/core/utils/platform'
+import { formatShortcut, hasPrimaryModifier } from '@/lib/core/utils/platform'
 import { getDesktopBridge } from '@/lib/desktop'
 import { browserThemeFor } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
@@ -801,7 +801,7 @@ export function BrowserSession({
     if (!panel) return
     const handleShortcut = (event: KeyboardEvent) => {
       handleFindShortcut(event)
-      if (canAskAboutPage && matchesShortcut(event, 'e')) {
+      if (canAskAboutPage && hasPrimaryModifier(event) && matchesShortcut(event, 'e')) {
         event.preventDefault()
         askAboutPage()
       }
@@ -1322,7 +1322,11 @@ export function BrowserSession({
                   }}
                   onKeyDown={(event) => {
                     event.stopPropagation()
-                    if (canAskAboutPage && matchesShortcut(event, 'e')) {
+                    if (
+                      canAskAboutPage &&
+                      hasPrimaryModifier(event) &&
+                      matchesShortcut(event, 'e')
+                    ) {
                       event.preventDefault()
                       askAboutPage()
                       return

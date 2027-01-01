@@ -234,6 +234,7 @@ export default function Logs() {
   const shouldScrollIntoViewRef = useRef(false)
   const shouldFocusRowRef = useRef(false)
   const resourceTableRef = useRef<ResourceTableHandle>(null)
+  const logDetailsRef = useRef<HTMLDivElement>(null)
   const logsRefetchRef = useRef<() => Promise<unknown>>(async () => {})
   const activeLogRefetchRef = useRef<() => void>(() => {})
   const activeLogTabRef = useRef<string>('overview')
@@ -440,8 +441,14 @@ export default function Logs() {
     dispatch({ type: 'CLOSE_SIDEBAR' })
     writeExecutionId(null)
     activeLogTabRef.current = 'overview'
-    // The closing panel goes inert and drops focus; the run it showed takes it back.
-    if (selectedLogIdRef.current) resourceTableRef.current?.focusRow(selectedLogIdRef.current)
+    // The closing panel goes inert and drops focus; the run it showed takes it back. Focus
+    // elsewhere (the search field, the sidebar) stays put.
+    const active = document.activeElement
+    const focusInPanel =
+      !active || active === document.body || logDetailsRef.current?.contains(active)
+    if (focusInPanel && selectedLogIdRef.current) {
+      resourceTableRef.current?.focusRow(selectedLogIdRef.current)
+    }
   }, [writeExecutionId])
 
   /**
@@ -674,6 +681,7 @@ export default function Logs() {
         <QueryLoadError query={selectedDetailQuery} fallback="Couldn't load log" />
       )}
       <LogDetails
+        ref={logDetailsRef}
         log={selectedLog}
         isOpen={effectiveSidebarOpen}
         onClose={handleCloseSidebar}

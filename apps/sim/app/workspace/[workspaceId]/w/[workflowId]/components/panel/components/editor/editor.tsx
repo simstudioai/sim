@@ -420,7 +420,7 @@ export function Editor() {
 
   return (
     <ActiveSearchTargetProvider value={activeSearchTargetForCurrentBlock}>
-      <div className='flex h-full flex-col'>
+      <div className='flex h-full flex-col' data-canvas-keys='off'>
         {/* Header */}
         <PanelSectionHeader>
           <div className='flex min-w-0 flex-1 items-center gap-2'>
