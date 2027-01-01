@@ -104,8 +104,8 @@ try {
     )
     if (unowned) throw new Error(`Changed file outside the workspace graph: ${unowned}`)
     tasks = result.data.affectedTasks.items
-    // Guidance edits select nothing on purpose. Any other file that no task reads means some
-    // task's `inputs` leave it out, and skipping every check for it would hide that.
+    // Guidance edits select nothing on purpose. Any other file that no task reads is outside every
+    // task's `inputs`, and running nothing for it would hide that.
     const unread = tasks.length === 0 && files.find((file) => !guidance.test(file))
     if (unread) throw new Error(`No CI task reads the changed file ${unread}`)
     if (

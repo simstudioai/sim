@@ -34,7 +34,8 @@ export const range = (from: number, to: number) =>
 
 /**
  * Starts a fresh meeting and speech server before each test of the calling file, and closes both
- * after it. Its tests wait on the wall clock on purpose, so each file of them runs on its own.
+ * after it. Its tests wait on the wall clock on purpose, so each slow test gets a file of its own
+ * and Vitest runs the files in parallel.
  */
 export function useSpeechMeeting(): SpeechMeeting {
   const meeting = {
