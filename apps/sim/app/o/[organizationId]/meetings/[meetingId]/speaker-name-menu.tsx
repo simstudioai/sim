@@ -56,7 +56,7 @@ export function SpeakerNameMenu({
       <DropdownMenuTrigger asChild>
         <Button
           variant='ghost'
-          className='max-w-full justify-start p-0 text-left text-caption leading-5 break-words focus-visible:underline'
+          className='h-auto max-w-full justify-start p-0 text-left text-caption leading-5 break-words text-[var(--text-muted)] focus-visible:underline'
         >
           {search ? <SearchHighlight text={name} searchQuery={search} /> : name}
         </Button>
