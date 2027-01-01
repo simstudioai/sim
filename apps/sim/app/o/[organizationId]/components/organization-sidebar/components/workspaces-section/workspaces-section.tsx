@@ -54,6 +54,7 @@ export function WorkspacesSection({
             <Button
               variant='quiet'
               size='icon-sm'
+              edge='end'
               aria-label='New workspace'
               disabled={!canCreate || isCreating}
               disabledReason={canCreate ? undefined : createDisabledReason}

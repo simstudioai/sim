@@ -49,6 +49,7 @@ export function AssistantActionReceipt({ receipt }: AssistantActionReceiptProps)
             aria-label={`${expanded ? 'Hide' : 'View'} ${presentation.title} receipt: ${STATE_LABELS[receipt.state]}`}
             aria-expanded={expanded}
             rightAdornment={<DisclosureChevron expanded={expanded} />}
+            edge='end'
             onClick={() => setExpanded(!expanded)}
           >
             {STATE_LABELS[receipt.state]}
