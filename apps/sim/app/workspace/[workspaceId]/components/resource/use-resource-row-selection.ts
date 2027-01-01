@@ -50,8 +50,8 @@ export interface ResourceRowSelection {
 
 /**
  * Checkbox selection for a `Resource.Table` list: click, shift-click ranges, select-all, and the
- * Cmd/Ctrl+A · Escape · Delete shortcuts, shared so Files, Tables, and Knowledge select
- * identically rather than each re-deriving the same state machine.
+ * Cmd/Ctrl+A · Escape · Delete shortcuts, shared so Files, Tables, Knowledge, and Logs
+ * select identically rather than each re-deriving the same state machine.
  *
  * Selection is keyed by *row* id, not resource id, so a foldered list can hold folder rows and
  * resource rows in one selection; consumers split it back out with `parseFolderedRowId`.
@@ -106,13 +106,15 @@ export function useResourceRowSelection({
      * Identity is only a cheap first test — it changes for reasons that are not list changes.
      * Both foldered pages rebuild every row on each inline-rename keystroke (the edit value
      * lives in the row memo), so a rename would otherwise clear the shift anchor mid-edit and
-     * the next shift-click would start a fresh range instead of extending the user's.
+     * the next shift-click would start a fresh range instead of extending the user's. Rows added
+     * after the last one, as loading another page does, leave every selected row and the anchor in
+     * place too.
      */
-    const unchanged =
-      prevVisibleRowIdsRef.current.length === visibleRowIds.length &&
+    const keepsEveryRow =
+      prevVisibleRowIdsRef.current.length <= visibleRowIds.length &&
       prevVisibleRowIdsRef.current.every((rowId, index) => rowId === visibleRowIds[index])
     prevVisibleRowIdsRef.current = visibleRowIds
-    if (unchanged) return
+    if (keepsEveryRow) return
     anchorIndexRef.current = NO_ANCHOR
     const visible = new Set(visibleRowIds)
     setSelectedRowIds((prev) => {

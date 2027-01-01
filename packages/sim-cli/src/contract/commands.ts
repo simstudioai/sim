@@ -673,6 +673,23 @@ export const CLI_CONTRACT: CliContract = {
       { header: 'workflows truncated', path: 'workflowsTruncated', format: 'bool' },
     ],
   },
+  purgeLogs: {
+    command: 'logs purge',
+    describe: 'Permanently delete the logs of chosen runs (organization owners and admins)',
+    flags: {
+      runIds: { list: true, trailing: true, hiddenAliases: ['ids'] },
+    },
+    confirm:
+      'This permanently deletes the logs of the listed runs, with their inputs, outputs, traces, and files. It cannot be undone.',
+    itemsPath: 'results',
+    columns: [
+      { header: 'run', path: 'runId' },
+      { header: 'outcome' },
+      { header: 'custom block runs', path: 'customBlockRunCount' },
+      { header: 'kept values', path: 'keptValueCount' },
+      { header: 'message' },
+    ],
+  },
   readFileText: {
     command: 'files read',
     describe: 'Read a file’s text content as JSON or YAML',

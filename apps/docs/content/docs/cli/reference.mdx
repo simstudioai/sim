@@ -3674,6 +3674,39 @@ sim logs list [options]
 
 API request and response schemas: [listLogs](/api-reference/logs/listLogs).
 
+### sim logs purge
+
+Permanently delete the logs of chosen runs (organization owners and admins)
+
+This permanently deletes the logs of the listed runs, with their inputs, outputs, traces, and files. It cannot be undone.
+
+```bash
+sim logs purge [run-ids...] [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `run-ids...` | No | Runs to purge, by run ID. A repeated ID counts once. Same as --run-ids. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--run-ids <value...>` | No | Runs to purge, by run ID. A repeated ID counts once. (space- or comma-separated, a JSON array, or @path / @- with one value per line; @@value for a literal leading @) (required, or pass the values as arguments). |
+| `-y, --yes` | Yes | Confirm this operation. |
+
+</CommandTable>
+
+API request and response schemas: [purgeLogs](/api-reference/logs/purgeLogs).
+
 ### sim logs follow
 
 Watch runs live as they arrive, printing each new run once

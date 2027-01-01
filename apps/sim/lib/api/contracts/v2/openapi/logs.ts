@@ -1,4 +1,8 @@
-import { v2GetLogContract, v2ListLogsContract } from '@/lib/api/contracts/v2/logs'
+import {
+  v2GetLogContract,
+  v2ListLogsContract,
+  v2PurgeLogsContract,
+} from '@/lib/api/contracts/v2/logs'
 import { v2GetLogStatsContract } from '@/lib/api/contracts/v2/logs-stats'
 import {
   documentedSchema,
@@ -141,6 +145,20 @@ const LOG_STATS_EXAMPLE = {
   },
 } as const
 
+const PURGE_LOGS_EXAMPLE = {
+  data: {
+    results: [
+      {
+        runId: RUN_ID,
+        outcome: 'purged',
+        message: null,
+        customBlockRunCount: 0,
+        keptValueCount: 0,
+      },
+    ],
+  },
+} as const
+
 function logsOperation(
   operation: Omit<OpenApiOperationMetadata, 'tags' | 'success' | 'errors'> & {
     errors: readonly ErrorResponseId[]
@@ -240,9 +258,37 @@ const declaredRoutes = [
       ),
     }
   ),
+  defineOpenApiRoute(
+    v2PurgeLogsContract,
+    logsOperation({
+      applicationOperation: logOperations.purge,
+      operationId: 'purgeLogs',
+      summary: 'Purge logs',
+      description:
+        "Permanently delete the logs of up to 100 runs, with their inputs, outputs, traces, and files. This cannot be undone. Only an owner or admin of the organization that owns the workspace can purge, with a personal API key or an OAuth access token; workspace API keys are rejected. Runs of child workflows and custom blocks that a run started are purged with it. Runs succeed or fail independently, so read each run's `outcome`: a `200` does not mean every run was purged. A run that is running, paused, or ended moments ago is refused. Repeating a request is safe and finishes a run that `failed`. Usage records are kept for billing and hold no run content. A purge does not reach database backups, data already exported or sent by data drains, conversation memory, Chat conversations, workflow test reports, records a run wrote to tables, files, or knowledge bases, or copies held by model providers and other services the run called.",
+      errors: [...RESOURCE_ERRORS],
+      success: { description: 'How the purge ended for each run.' },
+    }),
+    {
+      query: v2PurgeLogsContract.query,
+      body: documentedSchema(
+        v2PurgeLogsContract.body,
+        'PurgeLogsRequest',
+        'Purge logs request',
+        'The workspace, and the runs whose logs to delete permanently.',
+        [{ workspaceId: 'a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64', runIds: [RUN_ID] }]
+      ),
+      response: documentedSchema(
+        v2PurgeLogsContract.response.schema,
+        'V2PurgeLogsResponse',
+        'Purge logs response',
+        'How the purge ended for each run.',
+        [PURGE_LOGS_EXAMPLE]
+      ),
+    }
+  ),
 ] as const
 
-/** A no-op on these bodyless reads; kept so a future body-taking log operation inherits its 413. */
 const routes = declaredRoutes.map(withRequestBodyErrors)
 
 export const logsOpenApiDocument = defineOpenApiDocument({
@@ -250,7 +296,7 @@ export const logsOpenApiDocument = defineOpenApiDocument({
   info: {
     title: 'Sim API v2 — Logs',
     description:
-      'Version 2 of the Sim REST API for workflow execution logs: listing and sorting runs with filters, retrieving complete diagnostic run snapshots, and reading bucketed execution statistics.',
+      'Version 2 of the Sim REST API for workflow execution logs: listing and sorting runs with filters, retrieving complete diagnostic run snapshots, reading bucketed execution statistics, and permanently purging the logs of chosen runs.',
     version: '2.0.0',
     contact: {
       name: 'Sim Support',
@@ -266,7 +312,8 @@ export const logsOpenApiDocument = defineOpenApiDocument({
   tags: [
     {
       name: 'Logs',
-      description: 'Query workflow execution logs and retrieve complete run diagnostics.',
+      description:
+        'Query workflow execution logs, retrieve complete run diagnostics, and purge chosen logs.',
     },
   ],
   security: V2_AUTH_SECURITY,

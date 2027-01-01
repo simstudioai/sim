@@ -6,8 +6,10 @@ import { vi } from 'vitest'
  * Bare `vi.fn()` except:
  * - `mockCollectLargeValueReferenceKeys` returns `[]` and `mockCollectLargeValueReferenceKeysInWorkspace`
  *   resolves `[]` (neutral; NOT a port of the real traversal).
- * - `mockReplaceLargeValueReferenceKeysWithClient`, `mockAddLargeValueReference`,
- *   `mockMarkLargeValuesDeleted` resolve `undefined` (async no-ops).
+ * - `mockReplaceLargeValueReferenceKeysWithClient` and `mockMarkLargeValuesDeleted` resolve
+ *   `undefined` (async no-ops).
+ * - `mockAddLargeValueReference` resolves `true` (the value was not deleted).
+ * - `mockClaimUnusedLargeValues` resolves an empty set (nothing is still in use).
  * - `mockIsLargeValueInWorkspace` resolves `false` (no metadata row names the workspace).
  * - `mockPruneLargeValueMetadata` resolves `{ referencesDeleted: 0, dependenciesDeleted: 0,
  *   tombstonesDeleted: 0 }` (the real empty result).
@@ -27,11 +29,13 @@ export const largeValueMetadataMockFns = {
   mockCollectLargeValueReferenceKeysInWorkspace: vi.fn(
     async (_value: unknown, _workspaceId: string): Promise<string[]> => []
   ),
+  mockParseLargeValueStorageKey: vi.fn(),
   mockRegisterLargeValueOwner: vi.fn(),
   mockReplaceLargeValueReferenceKeysWithClient: vi.fn(
     async (..._args: unknown[]): Promise<void> => {}
   ),
-  mockAddLargeValueReference: vi.fn(async (..._args: unknown[]): Promise<void> => {}),
+  mockAddLargeValueReference: vi.fn(async (..._args: unknown[]): Promise<boolean> => true),
+  mockClaimUnusedLargeValues: vi.fn(async (..._args: unknown[]) => new Set<string>()),
   mockMarkLargeValuesDeleted: vi.fn(async (..._args: unknown[]): Promise<void> => {}),
   mockIsLargeValueInWorkspace: vi.fn(
     async (_key: string, _workspaceId: string): Promise<boolean> => false
@@ -59,10 +63,12 @@ export const largeValueMetadataMock = {
   collectLargeValueReferenceKeys: largeValueMetadataMockFns.mockCollectLargeValueReferenceKeys,
   collectLargeValueReferenceKeysInWorkspace:
     largeValueMetadataMockFns.mockCollectLargeValueReferenceKeysInWorkspace,
+  parseLargeValueStorageKey: largeValueMetadataMockFns.mockParseLargeValueStorageKey,
   registerLargeValueOwner: largeValueMetadataMockFns.mockRegisterLargeValueOwner,
   replaceLargeValueReferenceKeysWithClient:
     largeValueMetadataMockFns.mockReplaceLargeValueReferenceKeysWithClient,
   addLargeValueReference: largeValueMetadataMockFns.mockAddLargeValueReference,
+  claimUnusedLargeValues: largeValueMetadataMockFns.mockClaimUnusedLargeValues,
   markLargeValuesDeleted: largeValueMetadataMockFns.mockMarkLargeValuesDeleted,
   isLargeValueInWorkspace: largeValueMetadataMockFns.mockIsLargeValueInWorkspace,
   pruneLargeValueMetadata: largeValueMetadataMockFns.mockPruneLargeValueMetadata,

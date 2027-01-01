@@ -46,6 +46,7 @@ import {
   type WorkflowData,
 } from '@/lib/logs/search-suggestions'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { LogsEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type { ResourceAction } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
@@ -62,6 +63,7 @@ import {
   Resource,
   type ResourceTableHandle,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
 import { useLogFilters } from '@/app/workspace/[workspaceId]/logs/hooks/use-log-filters'
 import { useSearchState } from '@/app/workspace/[workspaceId]/logs/hooks/use-search-state'
@@ -75,6 +77,7 @@ import {
 } from '@/app/workspace/[workspaceId]/logs/search-params'
 import type { Suggestion } from '@/app/workspace/[workspaceId]/logs/types'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
+import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { getBlockDisplay } from '@/blocks/display'
 import { useFolderMap, useFolders } from '@/hooks/queries/folders'
@@ -95,7 +98,7 @@ import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
 import { useFilterStore } from '@/stores/logs/filters/store'
 import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
-import { Dashboard, LogDetails, LogRowContextMenu, RunPreview } from './components'
+import { Dashboard, LogDetails, LogRowContextMenu, PurgeLogsModal, RunPreview } from './components'
 import {
   formatDate,
   getDisplayStatus,
@@ -287,6 +290,7 @@ export default function Logs() {
   const selectedLogIndexRef = useRef(-1)
   const selectedLogIdRef = useRef<string | null>(null)
   const isSidebarOpenRef = useRef(false)
+  const isPurgeOpenRef = useRef(false)
   const shouldScrollIntoViewRef = useRef(false)
   const resourceTableRef = useRef<ResourceTableHandle>(null)
   const activeViewRefetchRef = useRef<() => Promise<unknown>>(async () => {})
@@ -310,12 +314,15 @@ export default function Logs() {
   const { isCapabilityAllowed } = usePermissionConfig()
   const canExport = isCapabilityAllowed('logs.export')
   const canViewCost = isCapabilityAllowed('logs.cost')
+  const canPurge = useWorkspaceHostContext().viewer.isHostOrganizationAdmin
 
   const [contextMenuOpen, setContextMenuOpen] = useState(false)
   const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
   const [contextMenuLog, setContextMenuLog] = useState<WorkflowLogSummary | null>(null)
 
   const [previewLogId, setPreviewLogId] = useState<string | null>(null)
+  const [isPurgeOpen, setIsPurgeOpen] = useState(false)
+  const [purgeRunIds, setPurgeRunIds] = useState<string[]>([])
 
   const queryClient = useQueryClient()
 
@@ -427,6 +434,7 @@ export default function Logs() {
   selectedLogIndexRef.current = selectedLogIndex
   selectedLogIdRef.current = selectedLogId
   isSidebarOpenRef.current = isSidebarOpen
+  isPurgeOpenRef.current = isPurgeOpen
   activeViewRefetchRef.current = () =>
     Promise.all([
       ...(isDashboardView ? [dashboardStatsQuery.refetch({ throwOnError: true })] : []),
@@ -655,16 +663,20 @@ export default function Logs() {
   const effectiveSidebarOpen =
     isSidebarOpen && (selectedLogIndex !== -1 || !!selectedDetailQuery.data)
 
-  const handleRefresh = useCallback(async () => {
-    if (selectedLogIdRef.current && isSidebarOpenRef.current) {
-      activeLogRefetchRef.current()
-    }
+  const refreshActiveView = useCallback(async () => {
     try {
       await activeViewRefetchRef.current()
     } catch (error) {
       toast.error(getErrorMessage(error, 'Failed to refresh logs'))
     }
   }, [])
+
+  const handleRefresh = useCallback(async () => {
+    if (selectedLogIdRef.current && isSidebarOpenRef.current) {
+      activeLogRefetchRef.current()
+    }
+    await refreshActiveView()
+  }, [refreshActiveView])
 
   const isVisuallyRefreshing = isDashboardView
     ? dashboardStatsQuery.isFetching || (isSidebarOpen && logsQuery.isFetching)
@@ -740,7 +752,7 @@ export default function Logs() {
     const handleKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA') return
-      if (activeLogTabRef.current === 'trace') return
+      if (activeLogTabRef.current === 'trace' || isPurgeOpenRef.current) return
       const currentLogs = logsRef.current
       const currentIndex = selectedLogIndexRef.current
       if (currentLogs.length === 0) return
@@ -823,6 +835,43 @@ export default function Logs() {
       }),
     [logs]
   )
+
+  const visibleRowIds = useMemo(() => rows.map((row) => row.id), [rows])
+
+  const { selectedRowIds, selectable } = useResourceRowSelection({
+    visibleRowIds,
+    isKeyboardBlocked: () =>
+      !canPurge ||
+      isDashboardView ||
+      effectiveSidebarOpen ||
+      contextMenuOpen ||
+      isPurgeOpen ||
+      previewLogId !== null,
+    onDeleteSelected: () => openPurgeForSelection(),
+  })
+  const menuActsOnSelection = contextMenuLog !== null && selectedRowIds.has(contextMenuLog.id)
+
+  const openPurge = useCallback((targets: WorkflowLogSummary[]) => {
+    setPurgeRunIds(targets.flatMap((log) => log.executionId ?? []))
+    setIsPurgeOpen(true)
+  }, [])
+
+  const openPurgeForSelection = useCallback(
+    () => openPurge(logs.filter((log) => selectedRowIds.has(log.id))),
+    [logs, selectedRowIds, openPurge]
+  )
+
+  const handlePurgeFromMenu = useCallback(() => {
+    if (menuActsOnSelection) openPurgeForSelection()
+    else if (contextMenuLog) openPurge([contextMenuLog])
+  }, [contextMenuLog, menuActsOnSelection, openPurge, openPurgeForSelection])
+
+  async function refreshAfterPurge() {
+    if (selectedLog?.executionId && purgeRunIds.includes(selectedLog.executionId)) {
+      handleCloseSidebar()
+    }
+    await refreshActiveView()
+  }
 
   const sidebarOverlay = (
     <LogDetails
@@ -1231,7 +1280,19 @@ export default function Logs() {
             onLoadMore={loadMoreLogs}
             hasMore={logsQuery.hasNextPage ?? false}
             isLoadingMore={logsQuery.isFetchingNextPage}
-            overlay={sidebarOverlay}
+            selectable={canPurge ? selectable : undefined}
+            overlay={
+              <>
+                {sidebarOverlay}
+                {canPurge && (
+                  <ResourceActionBar
+                    selectedCount={selectedRowIds.size}
+                    onDelete={openPurgeForSelection}
+                    deleteLabel='Purge'
+                  />
+                )}
+              </>
+            }
           />
         )}
       </Resource>
@@ -1255,6 +1316,16 @@ export default function Logs() {
         onClearAllFilters={handleClearAllFilters}
         isFilteredByThisWorkflow={isFilteredByThisWorkflow}
         hasActiveFilters={filtersActive}
+        onPurge={canPurge ? handlePurgeFromMenu : undefined}
+        purgeCount={menuActsOnSelection ? selectedRowIds.size : 1}
+      />
+
+      <PurgeLogsModal
+        open={isPurgeOpen}
+        onOpenChange={setIsPurgeOpen}
+        workspaceId={workspaceId}
+        runIds={purgeRunIds}
+        refreshLogs={refreshAfterPurge}
       />
 
       {previewLogId !== null && (

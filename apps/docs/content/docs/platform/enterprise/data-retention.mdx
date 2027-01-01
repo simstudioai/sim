@@ -49,7 +49,7 @@ PII redaction is inherited or overridden as a whole: an override replaces the or
 
 ### Log retention
 
-Deletes workflow execution logs and background job logs (deployed APIs, schedules, and webhooks) by run start time, along with their files, which can be removed later than the logs. A paused run's logs and files are kept until it is no longer paused.
+Deletes workflow execution logs and background job logs (deployed APIs, schedules, and webhooks) by run start time, along with their files, which can be removed later than the logs. A paused run's logs and files are kept until it is no longer paused. To delete the logs of chosen runs right away, [purge them](/logs-debugging/logging#purge-logs).
 
 ### Soft deletion cleanup
 

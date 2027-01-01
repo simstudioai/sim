@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { randomInt } from '@sim/utils/random'
+import type Redis from 'ioredis'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { getRedisBudgetKeys, getRedisBudgetLimits } from '@/lib/core/redis/byte-budget.server'
@@ -417,26 +418,31 @@ export async function flushExecutionStreamReplayBuffer(
   return false
 }
 
+/** Drops a stream's stored events and the bytes they held in the Redis budgets, and starts it empty. */
+async function emptyExecutionStream(redis: Redis, executionId: string): Promise<void> {
+  const currentSequence = Number(await redis.get(getSeqKey(executionId)).catch(() => 0))
+  const replayStartEventId = Number.isFinite(currentSequence) ? currentSequence + 1 : 1
+  const metaKey = getMetaKey(executionId)
+  const meta = (await redis.hgetall(metaKey).catch(() => ({}))) as Record<string, string>
+  const userId = typeof meta.userId === 'string' ? meta.userId : undefined
+  const budgetKeys = getRedisBudgetKeys({ kind: 'execution', id: executionId, userId })
+  await redis.eval(
+    RESET_STREAM_SCRIPT,
+    2 + budgetKeys.length,
+    getEventsKey(executionId),
+    metaKey,
+    ...budgetKeys,
+    String(replayStartEventId),
+    new Date().toISOString(),
+    ACTIVE_TTL_SECONDS,
+    getRedisBudgetLimits('execution').ttlSeconds
+  )
+}
+
 export async function resetExecutionStreamBuffer(executionId: string): Promise<boolean> {
   const redis = getRedisClient()
   try {
-    const currentSequence = Number(await redis.get(getSeqKey(executionId)).catch(() => 0))
-    const replayStartEventId = Number.isFinite(currentSequence) ? currentSequence + 1 : 1
-    const metaKey = getMetaKey(executionId)
-    const meta = (await redis.hgetall(metaKey).catch(() => ({}))) as Record<string, string>
-    const userId = typeof meta.userId === 'string' ? meta.userId : undefined
-    const budgetKeys = getRedisBudgetKeys({ kind: 'execution', id: executionId, userId })
-    await redis.eval(
-      RESET_STREAM_SCRIPT,
-      2 + budgetKeys.length,
-      getEventsKey(executionId),
-      metaKey,
-      ...budgetKeys,
-      String(replayStartEventId),
-      new Date().toISOString(),
-      ACTIVE_TTL_SECONDS,
-      getRedisBudgetLimits('execution').ttlSeconds
-    )
+    await emptyExecutionStream(redis, executionId)
     return true
   } catch (error) {
     logger.warn('Failed to reset execution stream buffer', {
@@ -445,6 +451,13 @@ export async function resetExecutionStreamBuffer(executionId: string): Promise<b
     })
     return false
   }
+}
+
+/** Deletes a finished run's stream entirely, and throws when Redis could not. */
+export async function deleteExecutionStream(executionId: string): Promise<void> {
+  const redis = getRedisClient()
+  await emptyExecutionStream(redis, executionId)
+  await redis.del(getMetaKey(executionId), getSeqKey(executionId))
 }
 
 export async function setExecutionMeta(

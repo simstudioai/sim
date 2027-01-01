@@ -344,6 +344,7 @@ export const AuditAction = {
   WORKFLOW_PUBLIC_API_TOGGLED: 'workflow.public_api_toggled',
   WORKFLOW_EXPORTED: 'workflow.exported',
   WORKFLOW_RUN_LOGS_EXPORTED: 'workflow.run_logs_exported',
+  WORKFLOW_RUN_LOGS_PURGED: 'workflow.run_logs_purged',
   /** Someone answered a step that paused a run for a person's decision. */
   WORKFLOW_RUN_RESUMED: 'workflow.run_resumed',
 

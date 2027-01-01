@@ -3,7 +3,7 @@ import { idempotencyKey } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { toError } from '@sim/utils/errors'
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { taskContext } from '@trigger.dev/core/v3'
 import { ApiError, runs, tasks, type TriggerOptions } from '@trigger.dev/sdk'
 import { eq } from 'drizzle-orm'
@@ -30,6 +30,8 @@ import {
   type WorkspaceJobCancellationResult,
 } from '@/lib/core/async-jobs/types'
 import { recordExecutionCancellationBackendResult } from '@/lib/core/execution-limits/metrics'
+import { isAnyExecutionPurged } from '@/lib/workflows/executor/execution-id-claim'
+import { SCHEDULE_EXECUTION_QUEUE_NAME } from '@/lib/workflows/schedules/execution-limits'
 
 const logger = createLogger('TriggerDevJobQueue')
 const ACTIVE_TRIGGER_RUN_STATUSES = [
@@ -138,23 +140,23 @@ function buildWorkflowTag(workflowId: string): string {
   return tag.length <= 128 ? tag : `workflowIdHash:${sha256Hex(workflowId)}`
 }
 
-function payloadMatchesExecution(payload: unknown, binding: ExecutionJobBinding): boolean {
-  if (typeof payload !== 'object' || payload === null) return false
-  const record = payload as Record<string, unknown>
-  const correlation =
-    typeof record.correlation === 'object' && record.correlation !== null
-      ? (record.correlation as Record<string, unknown>)
-      : undefined
-  const executionIds = [
+/** The runs a job's payload says it carries or resumes. */
+function payloadExecutionIds(payload: unknown): string[] {
+  const record = toRecord(payload)
+  return [
     record.executionId,
     record.parentExecutionId,
     record.resumeExecutionId,
-    correlation?.executionId,
-  ]
-  const workflowIds = [record.workflowId, correlation?.workflowId]
+    toRecord(record.correlation).executionId,
+  ].filter((id) => typeof id === 'string')
+}
+
+function payloadMatchesExecution(payload: unknown, binding: ExecutionJobBinding): boolean {
+  const record = toRecord(payload)
+  const workflowIds = [record.workflowId, toRecord(record.correlation).workflowId]
 
   return (
-    executionIds.some((value) => value === binding.executionId) &&
+    payloadExecutionIds(payload).includes(binding.executionId) &&
     workflowIds.some((value) => value === binding.workflowId)
   )
 }
@@ -530,6 +532,13 @@ export class TriggerDevJobQueue implements JobQueueBackend {
         return null
       }
 
+      /**
+       * Trigger.dev cannot delete a run, so a purged run's job is withheld here. Schedule recovery
+       * still has to see that a schedule's job finished, without what the job produced.
+       */
+      const isPurged = await isAnyExecutionPurged(payloadExecutionIds(run.payload))
+      if (isPurged && run.taskIdentifier !== SCHEDULE_EXECUTION_QUEUE_NAME) return null
+
       const payload = run.payload as Record<string, unknown>
       const metadata: JobMetadata = {
         workflowId: payload?.workflowId as string | undefined,
@@ -557,8 +566,8 @@ export class TriggerDevJobQueue implements JobQueueBackend {
         completedAt: resolveRunCompletedAt(run.finishedAt, run.updatedAt, status),
         attempts: run.attemptCount ?? 1,
         maxAttempts: 3,
-        error: recordedFailure ?? run.error?.message,
-        output: recordedFailure === undefined ? (run.output as unknown) : undefined,
+        error: isPurged ? undefined : (recordedFailure ?? run.error?.message),
+        output: isPurged || recordedFailure !== undefined ? undefined : (run.output as unknown),
         metadata,
       }
     } catch (error) {

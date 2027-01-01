@@ -218,6 +218,11 @@ export async function getProgressMarkers(
   }
 }
 
+/** Deletes the markers for an execution, and throws when Redis could not. */
+export async function deleteProgressMarkers(executionId: string): Promise<void> {
+  await getRedisClient().del(markerKey(executionId))
+}
+
 /**
  * Delete the markers for an execution. Called at every terminal/pause boundary
  * after the durable record has been written, so paused executions (which can
@@ -225,8 +230,7 @@ export async function getProgressMarkers(
  */
 export async function clearProgressMarkers(executionId: string): Promise<void> {
   try {
-    const redis = getRedisClient()
-    await redis.del(markerKey(executionId))
+    await deleteProgressMarkers(executionId)
   } catch (error) {
     logger.error(`Failed to clear progress markers for execution ${executionId}`, {
       error: toError(error).message,

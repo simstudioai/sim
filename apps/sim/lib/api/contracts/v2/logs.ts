@@ -1,7 +1,8 @@
 import { z } from 'zod'
-import { traceSpansSchema } from '@/lib/api/contracts/logs'
+import { purgedRunSchema, purgeLogsBodySchema, traceSpansSchema } from '@/lib/api/contracts/logs'
 import {
   booleanQueryFlagSchema,
+  noInputSchema,
   runIdSchema,
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
@@ -762,4 +763,29 @@ export const v2GetLogContract = defineRouteContract({
     mode: 'json',
     schema: v2DataResponse(v2LogDetailSchema),
   },
+})
+
+const v2PurgeLogsDataSchema = z
+  .object({
+    results: z
+      .array(purgedRunSchema)
+      .describe('One entry for each run in the request, in the order the runs were named.'),
+  })
+  .strict()
+  .meta({
+    id: 'V2PurgeLogsData',
+    title: 'Purge logs data',
+    description: 'How the purge ended for each run.',
+  })
+
+/**
+ * Permanently deletes the logs of chosen runs with everything the runs stored. Best-effort per run:
+ * a run that could not be purged is reported in its own entry and does not hold back the others.
+ */
+export const v2PurgeLogsContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v2/logs/purge',
+  query: noInputSchema,
+  body: purgeLogsBodySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2PurgeLogsDataSchema) },
 })

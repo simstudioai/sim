@@ -1,7 +1,19 @@
 import { db } from '@sim/db'
 import { agentMemoryTurn, memory, memoryItem, memorySecretProvenance } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, asc, desc, eq, gt, inArray, isNull, lt, sql, type SQLWrapper } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+  type SQLWrapper,
+} from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { stringifyBoundedJson } from '@/lib/core/utils/bounded-json'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
@@ -730,4 +742,24 @@ export async function saveAgentMemoryTurn(
     await tx.update(memory).set({ updatedAt: new Date() }).where(eq(memory.id, input.memoryId))
     return written
   })
+}
+
+/**
+ * Clears the working state `runIds` left in a workflow's agent turns. The conversations themselves are
+ * not touched. Every turn of the workflow is read, so callers pass all their runs at once.
+ */
+export async function clearAgentTurnState(
+  workflowId: string,
+  runIds: readonly string[]
+): Promise<void> {
+  await db
+    .update(agentMemoryTurn)
+    .set({ encryptedState: null })
+    .where(
+      and(
+        eq(agentMemoryTurn.workflowId, workflowId),
+        inArray(agentMemoryTurn.executionId, [...runIds]),
+        isNotNull(agentMemoryTurn.encryptedState)
+      )
+    )
 }

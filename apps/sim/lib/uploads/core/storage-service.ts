@@ -9,6 +9,7 @@ import {
   USE_GCS_STORAGE,
   USE_S3_STORAGE,
 } from '@/lib/uploads/config'
+import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
 import { LOCAL_UPLOAD_METADATA_SUFFIX } from '@/lib/uploads/core/storage-key'
 import type { AzureMultipartPart, BlobConfig } from '@/lib/uploads/providers/blob/types'
 import type {
@@ -777,7 +778,8 @@ const PER_FILE_DELETE_CONCURRENCY = 25
  */
 export async function deleteFiles(
   keys: string[],
-  context: StorageContext
+  context: StorageContext,
+  signal?: AbortSignal
 ): Promise<{ deleted: number; failed: Array<{ key: string; error: string }> }> {
   if (keys.length === 0) return { deleted: 0, failed: [] }
 
@@ -785,7 +787,7 @@ export async function deleteFiles(
 
   if (USE_S3_STORAGE) {
     const { deleteManyFromS3 } = await import('@/lib/uploads/providers/s3/client')
-    const { failed } = await deleteManyFromS3(keys, createS3Config(config))
+    const { failed } = await deleteManyFromS3(keys, createS3Config(config), signal)
     return { deleted: keys.length - failed.length, failed }
   }
 
@@ -796,9 +798,9 @@ export async function deleteFiles(
       const idx = cursor++
       const key = keys[idx]
       try {
-        await deleteFile({ key, context })
+        await deleteFile({ key, context, signal })
       } catch (error) {
-        failed.push({ key, error: getErrorMessage(error) })
+        if (!isObjectNotFoundError(error)) failed.push({ key, error: getErrorMessage(error) })
       }
     }
   }

@@ -1,5 +1,5 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import { toRecord } from '@sim/utils/object'
+import { toArray, toRecord } from '@sim/utils/object'
 import type { Command } from 'commander'
 import {
   assertWorkspaceOperationOutcome,
@@ -109,7 +109,7 @@ export function runFailureMessage(operation: V2OperationName, payload: unknown):
  * `sim tables batch-delete --table-ids '["tbl_typo"]'` indistinguishable from a
  * real deletion in a CI step.
  *
- * Most checks fail only a total miss. A partial success still exits `0`: the payload names
+ * Most checks fail only a total miss. A partial success of those exits `0`: the payload names
  * every item that did not make it, and failing the process there would break
  * every caller that legitimately sweeps a list containing already-gone items.
  */
@@ -206,6 +206,25 @@ export const BULK_OUTCOME_CHECKS: Readonly<Partial<Record<V2OperationName, BulkO
     if (failed === 0) return null
     return `Moved nothing: ${failed} of ${failed} ${failed === 1 ? 'workflow' : 'workflows'} could not be moved.`
   },
+  /**
+   * Fails while any run still holds its log, and when no run had one: a caller removing someone's data
+   * must not read either as done. A missing log beside purged ones passes, so a retry can finish.
+   */
+  purgeLogs: (payload) => {
+    const outcomes = purgeOutcomes(payload)
+    const kept = outcomes.filter((outcome) => outcome === 'refused' || outcome === 'failed').length
+    if (kept === 0) {
+      return outcomes.includes('purged')
+        ? null
+        : 'Purged nothing: this workspace has no log for any of these runs.'
+    }
+    return `${kept} of ${outcomes.length} ${outcomes.length === 1 ? 'run was' : 'runs were'} not purged. Each run’s message says why.`
+  },
+}
+
+/** How each run of a `logs purge` ended. */
+function purgeOutcomes(payload: Record<string, unknown>): unknown[] {
+  return toArray(payload.results).map((result) => toRecord(result).outcome)
 }
 
 /** A numeric count field, or `0` when the payload omits it. */
@@ -287,9 +306,10 @@ async function confirmText(
 
 /**
  * Whether a bulk call its check failed still committed part of its batch. Only an invitation
- * batch fails a partial success; every other check fails a total miss alone.
+ * batch and a log purge fail a partial success; every other check fails a total miss alone.
  */
 function committedPart(operation: V2OperationName, payload: unknown): boolean {
+  if (operation === 'purgeLogs') return purgeOutcomes(toRecord(payload)).includes('purged')
   if (operation !== 'createWorkspaceInvitations') return false
   const { successful, added, invitations } = toRecord(payload)
   return lengthOf(successful) + lengthOf(added) + lengthOf(invitations) > 0

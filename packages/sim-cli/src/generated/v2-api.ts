@@ -18518,6 +18518,28 @@ export type PullWorkspaceResponse = {
   data: PullWorkspaceResponseRef0
 }
 
+/** `POST /api/v2/logs/purge` */
+export type PurgeLogsQuery = Record<string, never>
+
+export type PurgeLogsBody = {
+  workspaceId: string
+  runIds: Array<string>
+}
+
+type PurgeLogsResponseRef0 = {
+  results: Array<{
+    runId: string
+    outcome: 'purged' | 'not_found' | 'refused' | 'failed'
+    message: string | null
+    customBlockRunCount: number
+    keptValueCount: number
+  }>
+}
+
+export type PurgeLogsResponse = {
+  data: PurgeLogsResponseRef0
+}
+
 /** `POST /api/v2/workspaces/[workspaceId]/fork/push` */
 export type PushWorkspaceParams = {
   workspaceId: string
@@ -31545,6 +31567,25 @@ export const V2_OPERATIONS = {
         required: true,
         describe:
           'Confirm replacement of mapped target drafts and archival of mapped targets whose sources were deleted or archived.',
+      },
+    },
+  },
+  purgeLogs: {
+    method: 'POST',
+    path: '/api/v2/logs/purge',
+    pathParams: [] as const,
+    responseMode: 'json',
+    summary: 'Purge logs',
+    body: {
+      workspaceId: {
+        kind: 'string',
+        required: true,
+        describe: 'Workspace whose Logs page lists the runs.',
+      },
+      runIds: {
+        kind: 'array',
+        required: true,
+        describe: 'Runs to purge, by run ID. A repeated ID counts once.',
       },
     },
   },

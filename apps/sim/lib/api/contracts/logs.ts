@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { booleanQueryFlagSchema, userFileSchema } from '@/lib/api/contracts/primitives'
+import {
+  booleanQueryFlagSchema,
+  runIdSchema,
+  userFileSchema,
+  workspaceIdSchema,
+} from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const comparisonOperatorSchema = z.enum(['=', '>', '<', '>=', '<=', '!='])
@@ -422,6 +427,43 @@ const executionSnapshotDataSchema = z.object({
   }),
 })
 
+/** Most runs one purge request takes. A caller with more sends them in turn. */
+export const PURGE_LOGS_MAX_RUNS = 100
+
+export const purgeLogsBodySchema = z
+  .object({
+    workspaceId: workspaceIdSchema.describe('Workspace whose Logs page lists the runs.'),
+    runIds: z
+      .array(runIdSchema)
+      .min(1, 'Name at least one run')
+      .max(PURGE_LOGS_MAX_RUNS, `Purge at most ${PURGE_LOGS_MAX_RUNS} runs at a time`)
+      .describe('Runs to purge, by run ID. A repeated ID counts once.'),
+  })
+  .strict()
+
+export const purgedRunSchema = z
+  .object({
+    runId: z.string().describe('The run ID as requested.'),
+    outcome: z
+      .enum(['purged', 'not_found', 'refused', 'failed'])
+      .describe(
+        '`purged`: the log and its content are gone. `not_found`: the workspace has no log for this run, because it was already purged, has expired, or belongs to another workspace. `refused`: nothing was deleted, because the run, or a custom block run it started, has not finished or ended moments ago, or because the ID belongs to a resume of another run. `failed`: some content could not be deleted and the log was kept; purge the run again to finish.'
+      ),
+    message: z.string().nullable().describe('Why the run was not purged. `null` when it was.'),
+    customBlockRunCount: z
+      .number()
+      .int()
+      .describe('Runs of custom blocks that this run started and that were purged with it.'),
+    keptValueCount: z
+      .number()
+      .int()
+      .describe(
+        'Stored values kept because a run outside this request, or a conversation memory, still uses them.'
+      ),
+  })
+  .strict()
+
+export type PurgedRun = z.output<typeof purgedRunSchema>
 export type SegmentStats = z.output<typeof segmentStatsSchema>
 export type WorkflowStats = z.output<typeof workflowStatsSchema>
 export type DashboardStatsResponse = z.output<typeof dashboardStatsResponseSchema>
@@ -488,5 +530,16 @@ export const getExecutionSnapshotContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: executionSnapshotDataSchema,
+  },
+})
+
+/** Permanently deletes the logs of chosen runs, and answers for each run on its own. */
+export const purgeLogsContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/logs/purge',
+  body: purgeLogsBodySchema,
+  response: {
+    mode: 'json',
+    schema: z.object({ results: z.array(purgedRunSchema) }),
   },
 })

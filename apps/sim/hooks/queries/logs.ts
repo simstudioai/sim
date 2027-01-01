@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { getErrorMessage, toError } from '@sim/utils/errors'
-import { sleep } from '@sim/utils/helpers'
+import { chunkArray, sleep } from '@sim/utils/helpers'
 import {
   type InfiniteData,
   keepPreviousData,
@@ -21,6 +21,9 @@ import {
   getLogDetailContract,
   listLogsContract,
   type ListLogsQuery,
+  PURGE_LOGS_MAX_RUNS,
+  type PurgedRun,
+  purgeLogsContract,
   type WorkflowLogDetail,
   type WorkflowLogRow,
   type WorkflowLogSummary,
@@ -734,6 +737,54 @@ export function useCancelExecution(workspaceId: string) {
       }
     },
     onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: logKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: logKeys.details() })
+      queryClient.invalidateQueries({ queryKey: logKeys.byExecutionAll() })
+      queryClient.invalidateQueries({ queryKey: logKeys.stats() })
+    },
+  })
+}
+
+interface UsePurgeLogsOptions {
+  /** Reloads the log list, which invalidation does not. The mutation stays pending until it ends. */
+  refreshLogs: () => Promise<void>
+}
+
+/**
+ * Purges runs in batches of what one request takes. When a later batch fails, its runs are returned
+ * as failed, so the caller still learns which logs the earlier ones deleted. Any cached log read may
+ * hold a purged run, so the ones no view shows are dropped and the ones in view are read again.
+ */
+export function usePurgeLogs(workspaceId: string, { refreshLogs }: UsePurgeLogsOptions) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (runIds: string[]) => {
+      const results: PurgedRun[] = []
+      for (const chunk of chunkArray(runIds, PURGE_LOGS_MAX_RUNS)) {
+        try {
+          const response = await requestJson(purgeLogsContract, {
+            body: { workspaceId, runIds: chunk },
+          })
+          results.push(...response.results)
+        } catch (error) {
+          if (results.length === 0) throw error
+          const message = getErrorMessage(error, 'The request failed.')
+          for (const runId of chunk) {
+            results.push({
+              runId,
+              outcome: 'failed',
+              message,
+              customBlockRunCount: 0,
+              keptValueCount: 0,
+            })
+          }
+        }
+      }
+      return results
+    },
+    onSettled: async () => {
+      await refreshLogs()
+      queryClient.removeQueries({ queryKey: logKeys.all, type: 'inactive' })
       queryClient.invalidateQueries({ queryKey: logKeys.lists() })
       queryClient.invalidateQueries({ queryKey: logKeys.details() })
       queryClient.invalidateQueries({ queryKey: logKeys.byExecutionAll() })
