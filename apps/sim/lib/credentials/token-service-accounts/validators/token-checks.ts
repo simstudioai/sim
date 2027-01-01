@@ -42,6 +42,7 @@ import {
   normalizeFreshsalesDomain,
 } from '@/tools/freshsales/utils'
 import { EXPENSIFY_API_URL, expensifyFormBody } from '@/tools/expensify/utils'
+import { figmaHeaders, figmaUrl } from '@/tools/figma/utils'
 import { isFreshserviceAccessError } from '@/tools/freshservice/errors'
 import {
   freshserviceHeaders,
