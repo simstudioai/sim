@@ -16,9 +16,8 @@ import { decryptSecret, decryptSecretJson, parseSecretJson } from '@/lib/core/se
 import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { mintAtlassianServiceAccountToken } from '@/lib/credentials/atlassian-client-credentials'
 import {
+  getClientCredentialAccountDescriptor,
   isClientCredentialAccountProviderId,
-  QUALYS_SERVICE_ACCOUNT_PROVIDER_ID,
-  VANTA_SERVICE_ACCOUNT_PROVIDER_ID,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
 import {
   getClientCredentialAccountMinter,
@@ -922,8 +921,7 @@ function resolveClientCredentialAccountToken(
       }
     },
     options,
-    providerId === VANTA_SERVICE_ACCOUNT_PROVIDER_ID ||
-      providerId === QUALYS_SERVICE_ACCOUNT_PROVIDER_ID
+    getClientCredentialAccountDescriptor(providerId)?.sharedToken === true
   )
 }
 

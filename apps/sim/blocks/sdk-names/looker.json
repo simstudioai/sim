@@ -1,0 +1,33 @@
+{
+  "namespace": "looker",
+  "methods": {
+    "looker_create_query": "createQuery",
+    "looker_create_sql_query": "createSqlQuery",
+    "looker_get_current_user": "getCurrentUser",
+    "looker_get_dashboard": "getDashboard",
+    "looker_get_explore": "getExplore",
+    "looker_get_folder": "getFolder",
+    "looker_get_look": "getLook",
+    "looker_get_model": "getLookMlModel",
+    "looker_get_query": "getQuery",
+    "looker_get_scheduled_plan": "getScheduledPlan",
+    "looker_list_folder_children": "listFolderChildren",
+    "looker_list_models": "listLookMlModels",
+    "looker_list_scheduled_plans": "listScheduledPlans",
+    "looker_list_users": "listUsers",
+    "looker_run_inline_query": "runInlineQuery",
+    "looker_run_look": "runLook",
+    "looker_run_query": "runQuery",
+    "looker_run_scheduled_plan_once": "runScheduledPlanOnce",
+    "looker_run_sql_query": "runSqlQuery",
+    "looker_search_dashboards": "searchDashboards",
+    "looker_search_folders": "searchFolders",
+    "looker_search_looks": "searchLooks",
+    "looker_search_users": "searchUsers"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

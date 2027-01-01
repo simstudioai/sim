@@ -1,15 +1,73 @@
+import { filterUndefined, toRecord } from '@sim/utils/object'
 import type {
   PowerBIRefreshDatasetParams,
   PowerBIRefreshDatasetResponse,
+  PowerBIRefreshObject,
 } from '@/tools/powerbi/types'
 import {
   POWERBI_ACCESS_TOKEN_PARAM,
   POWERBI_DATASET_ID_PARAM,
   POWERBI_GROUP_ID_PARAM,
+  powerBIEnum,
   powerBIHeaders,
+  powerBIInteger,
   powerBIUrl,
 } from '@/tools/powerbi/utils'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import type { ToolConfig } from '@/tools/types'
+
+const NOTIFY_OPTIONS = ['NoNotification', 'MailOnFailure', 'MailOnCompletion']
+const REFRESH_TYPES = ['Full', 'ClearValues', 'Calculate', 'DataOnly', 'Automatic', 'Defragment']
+const COMMIT_MODES = ['Transactional', 'PartialBatch']
+const TIMEOUT_PATTERN = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$/
+
+function refreshObjects(value: PowerBIRefreshDatasetParams['objects']): PowerBIRefreshObject[] {
+  const parsed = parseJsonParam(value, 'objects')
+  if (parsed === undefined) return []
+  if (!Array.isArray(parsed)) throw new Error('objects must be an array of tables and partitions')
+  return parsed.map((entry: unknown) => {
+    const { table, partition } = toRecord(entry)
+    const tableName = typeof table === 'string' ? table.trim() : ''
+    if (!tableName) throw new Error('Each refresh object needs a table name')
+    const partitionName = typeof partition === 'string' ? partition.trim() : ''
+    return partitionName ? { table: tableName, partition: partitionName } : { table: tableName }
+  })
+}
+
+/**
+ * Builds the refresh body. Any enhanced-refresh option makes it an enhanced refresh, for which
+ * Power BI requires notifyOption to be left out; otherwise it is a standard refresh.
+ */
+function refreshBody(params: PowerBIRefreshDatasetParams): Record<string, unknown> {
+  const objects = refreshObjects(params.objects)
+  const timeout = params.timeout?.trim()
+  if (timeout && !TIMEOUT_PATTERN.test(timeout)) {
+    throw new Error('timeout must be hh:mm:ss, for example 02:00:00')
+  }
+  const enhanced = {
+    type: powerBIEnum(params.type, REFRESH_TYPES, 'type'),
+    commitMode: powerBIEnum(params.commitMode, COMMIT_MODES, 'commitMode'),
+    maxParallelism: powerBIInteger(params.maxParallelism, 'maxParallelism', 1),
+    retryCount: powerBIInteger(params.retryCount, 'retryCount', 0),
+    objects: objects.length > 0 ? objects : undefined,
+    applyRefreshPolicy:
+      typeof params.applyRefreshPolicy === 'boolean' ? params.applyRefreshPolicy : undefined,
+    effectiveDate: params.effectiveDate?.trim() || undefined,
+    timeout: timeout || undefined,
+  }
+  const enhancedBody = filterUndefined(enhanced)
+  const notifyOption = params.notifyOption ?? 'NoNotification'
+  if (!NOTIFY_OPTIONS.includes(notifyOption)) {
+    throw new Error('notifyOption must be NoNotification, MailOnFailure, or MailOnCompletion')
+  }
+  if (Object.keys(enhancedBody).length === 0) return { notifyOption }
+  if (notifyOption !== 'NoNotification') {
+    throw new Error(
+      'Email notifications are not available for an enhanced refresh; set notifications to No Notification or clear the enhanced refresh options'
+    )
+  }
+  return enhancedBody
+}
 
 export const powerbiRefreshDatasetTool: ToolConfig<
   PowerBIRefreshDatasetParams,
@@ -18,7 +76,7 @@ export const powerbiRefreshDatasetTool: ToolConfig<
   id: 'powerbi_refresh_dataset',
   name: 'Power BI Refresh Semantic Model',
   description:
-    'Request a standard asynchronous semantic model refresh and return acceptance immediately. Acceptance does not mean completion; use Get Refresh History separately to inspect status. Shared capacity allows eight refresh requests per day, including scheduled refreshes.',
+    'Request an asynchronous semantic model refresh and return acceptance immediately. Acceptance does not mean completion; use Get Refresh History or, for an enhanced refresh, Get Refresh Details to inspect status. Setting any enhanced option (type, commit mode, tables, parallelism, retries, timeout, refresh policy, effective date) starts an enhanced refresh, which needs Premium, Premium Per User, or Embedded capacity. Shared capacity allows eight refresh requests per day, including scheduled refreshes, and only one refresh can run at a time per model.',
   version: '1.0.0',
   effect: 'write',
   errorExtractor: 'nested-error-object',
@@ -32,7 +90,62 @@ export const powerbiRefreshDatasetTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       default: 'NoNotification',
-      description: 'NoNotification, MailOnFailure, or MailOnCompletion; defaults to NoNotification',
+      description:
+        'NoNotification, MailOnFailure, or MailOnCompletion; defaults to NoNotification. Must be NoNotification for an enhanced refresh or an app credential',
+    },
+    type: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Enhanced refresh processing type: Full, ClearValues, Calculate, DataOnly, Automatic, or Defragment; Power BI defaults to Automatic',
+    },
+    commitMode: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Enhanced refresh commit mode: Transactional (default) or PartialBatch, which commits each command separately',
+    },
+    objects: {
+      type: 'json',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Enhanced refresh tables and partitions to process, e.g. [{"table":"Sales"},{"table":"Orders","partition":"Orders-2024"}]; omit to refresh the whole model',
+    },
+    applyRefreshPolicy: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Whether to apply an incremental refresh policy, when one is defined; Power BI defaults to true. Must be false with PartialBatch',
+    },
+    effectiveDate: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Date that overrides the current date when an incremental refresh policy is applied, e.g. 2024-06-30',
+    },
+    maxParallelism: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Maximum threads that process in parallel; Power BI defaults to 10',
+    },
+    retryCount: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Times to retry before failing; Power BI defaults to 0',
+    },
+    timeout: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Timeout for each refresh attempt as hh:mm:ss; Power BI defaults to 05:00:00, and a refresh including retries cannot exceed 24 hours',
     },
   },
   request: {
@@ -40,17 +153,11 @@ export const powerbiRefreshDatasetTool: ToolConfig<
       powerBIUrl(['groups', params.groupId, 'datasets', params.datasetId, 'refreshes']),
     method: 'POST',
     headers: (params) => powerBIHeaders(params.accessToken),
-    body: (params) => {
-      const notifyOption = params.notifyOption ?? 'NoNotification'
-      if (!['NoNotification', 'MailOnFailure', 'MailOnCompletion'].includes(notifyOption)) {
-        throw new Error('notifyOption must be NoNotification, MailOnFailure, or MailOnCompletion')
-      }
-      return { notifyOption }
-    },
+    body: refreshBody,
     retry: { enabled: false },
   },
   transformResponse: async (response) => {
-    if (response.status !== 202)
+    if (response.status !== 202 && response.status !== 200)
       throw new Error(`Power BI did not accept the refresh request (HTTP ${response.status})`)
     return {
       success: true,
@@ -69,12 +176,13 @@ export const powerbiRefreshDatasetTool: ToolConfig<
     requestId: {
       type: 'string',
       nullable: true,
-      description: 'Provider x-ms-request-id header, when supplied',
+      description:
+        'Provider x-ms-request-id header, when supplied; for an enhanced refresh this is the refresh ID that Get Refresh Details and Cancel Refresh take',
     },
     location: {
       type: 'string',
       nullable: true,
-      description: 'Provider Location header, when supplied',
+      description: 'Provider Location header, when supplied; it ends with the refresh ID',
     },
   },
 }
