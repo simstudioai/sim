@@ -5,12 +5,12 @@ import {
   chipContentIconClass,
   chipVariants,
   cn,
-  disclosureChevronClass,
+  DisclosureChevron,
   OverflowText,
   RowActions,
   rowActionsGroupClass,
 } from '@sim/emcn'
-import { ChevronRight, Folder, FolderOpen, Lock, MoreHorizontal } from '@sim/emcn/icons'
+import { Folder, FolderOpen, Lock, MoreHorizontal } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
@@ -522,10 +522,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <ChevronRight
-          className={cn(disclosureChevronClass, isExpanded && 'rotate-90')}
-          aria-hidden='true'
-        />
+        <DisclosureChevron expanded={isExpanded} />
         {isExpanded ? (
           <FolderOpen className={chipContentIconClass} aria-hidden='true' />
         ) : (

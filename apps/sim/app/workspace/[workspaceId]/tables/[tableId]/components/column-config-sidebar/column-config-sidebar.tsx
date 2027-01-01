@@ -5,6 +5,7 @@ import {
   ChipDropdown,
   ChipInput,
   DetailsPanel,
+  DetailsPanelHeader,
   FieldDivider,
   Label,
   Switch,
@@ -20,7 +21,6 @@ import {
   RequiredLabel,
   SidebarFieldError,
   SidebarFooter,
-  SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { useAddTableColumn, useUpdateColumn } from '@/hooks/queries/tables'
 import { SelectOptionsEditor } from '../select-field'
@@ -260,7 +260,7 @@ function ColumnConfigBody({
 
   return (
     <div className='flex h-full flex-col'>
-      <SidebarHeader
+      <DetailsPanelHeader
         title={config.mode === 'create' ? 'Create column' : 'Edit column'}
         onClose={onClose}
       />

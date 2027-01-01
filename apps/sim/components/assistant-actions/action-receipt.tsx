@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Chip, cn, OverflowText } from '@sim/emcn'
-import { ChevronDown, ChevronRight, ShieldCheck } from '@sim/emcn/icons'
+import { Chip, cn, DisclosureChevron, OverflowText } from '@sim/emcn'
+import { ShieldCheck } from '@sim/emcn/icons'
 import { ActionPreview } from '@/components/assistant-actions/action-preview'
 import { assistantActionPresentation } from '@/components/assistant-actions/presentation'
 import type { AssistantActionReceiptsResponse } from '@/lib/api/contracts/assistant-actions'
@@ -48,7 +48,7 @@ export function AssistantActionReceipt({ receipt }: AssistantActionReceiptProps)
           <Chip
             aria-label={`${expanded ? 'Hide' : 'View'} ${presentation.title} receipt: ${STATE_LABELS[receipt.state]}`}
             aria-expanded={expanded}
-            rightIcon={expanded ? ChevronDown : ChevronRight}
+            rightAdornment={<DisclosureChevron expanded={expanded} />}
             onClick={() => setExpanded(!expanded)}
           >
             {STATE_LABELS[receipt.state]}

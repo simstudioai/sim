@@ -12,7 +12,6 @@ import {
 import {
   ActivityRow,
   Badge,
-  ChevronDown,
   Chip,
   ChipCombobox,
   ChipDropdown,
@@ -20,6 +19,7 @@ import {
   ChipSwitch,
   cn,
   CollapsibleCard,
+  DisclosureChevron,
   EmptyLine,
   FieldDivider,
   focusRingOutsetClass,
@@ -635,12 +635,7 @@ function MappingKindRow({ controller, group, summary }: MappingKindRowProps) {
         <Badge variant={badge.variant} dot>
           {badge.label}
         </Badge>
-        <ChevronDown
-          className={cn(
-            'size-3.5 shrink-0 text-[var(--text-icon)] transition-transform',
-            open && 'rotate-180'
-          )}
-        />
+        <DisclosureChevron expanded={open} />
       </button>
       {open ? (
         <div className='flex flex-col pt-3 pb-1'>

@@ -13,6 +13,7 @@ import {
 import {
   ChipLink,
   cn,
+  DisclosureChevron,
   Expandable,
   ExpandableContent,
   FieldError,
@@ -24,7 +25,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
-  ChevronDown,
   Lock,
   TerminalWindow,
   TriangleAlert,
@@ -1858,12 +1858,7 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           <span className='text-caption leading-4.5 text-[var(--text-muted)]'>
             Suggested follow-ups
           </span>
-          <ChevronDown
-            className={cn(
-              'size-3.5 text-[var(--text-icon)] transition-transform duration-150',
-              !expanded && '-rotate-90'
-            )}
-          />
+          <DisclosureChevron expanded={expanded} />
         </button>
       ) : (
         <span className='block text-caption leading-4.5 text-[var(--text-muted)]'>

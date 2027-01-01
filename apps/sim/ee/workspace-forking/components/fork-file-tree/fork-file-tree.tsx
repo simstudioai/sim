@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Button, CheckboxRow, ChevronDown, cn, OverflowText } from '@sim/emcn'
+import { Button, CheckboxRow, cn, DisclosureChevron, OverflowText } from '@sim/emcn'
 
 export interface ForkFileTreeItem {
   id: string
@@ -191,9 +191,7 @@ export function ForkTreeGroupRow({
             aria-expanded={expanded}
             onClick={() => onExpandedChange(!expanded)}
           >
-            <ChevronDown
-              className={cn('size-3.5 transition-transform', expanded && 'rotate-180')}
-            />
+            <DisclosureChevron expanded={expanded} />
           </Button>
         </>
       }

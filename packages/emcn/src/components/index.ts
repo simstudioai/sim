@@ -6,7 +6,7 @@ export { Banner } from './banner/banner'
 export { Button } from './button/button'
 export { Checkbox, checkboxIconVariants, checkboxVariants } from './checkbox/checkbox'
 export { CheckboxRow } from './checkbox-row/checkbox-row'
-export { ChipChevronDown } from './chip/chevron'
+export { ChipChevronDown, DisclosureChevron } from './chip/chevron'
 export { Chip, ChipLink, type ChipProps, chipVariants } from './chip/chip'
 export {
   cellIconNodeClass,
@@ -70,7 +70,14 @@ export {
   OptionDetail,
 } from './combobox/combobox'
 export { ComposerSubmitButton } from './composer-submit-button/composer-submit-button'
-export { DetailsPanel, type DetailsPanelResize } from './details-panel/details-panel'
+export {
+  DetailsCard,
+  DetailsCardRow,
+  DetailsPanel,
+  DetailsPanelHeader,
+  type DetailsPanelResize,
+} from './details-panel/details-panel'
+export { DisclosureToggle } from './disclosure-toggle/disclosure-toggle'
 export {
   DropdownMenu,
   DropdownMenuCheckboxItem,

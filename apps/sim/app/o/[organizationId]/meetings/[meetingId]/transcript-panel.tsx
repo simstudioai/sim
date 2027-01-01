@@ -1,8 +1,16 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Button, cn, EmptyLine, SearchField, toast, useCopyToClipboard } from '@sim/emcn'
-import { Check, Duplicate, X } from '@sim/emcn/icons'
+import {
+  Button,
+  cn,
+  DetailsPanelHeader,
+  EmptyLine,
+  SearchField,
+  toast,
+  useCopyToClipboard,
+} from '@sim/emcn'
+import { Check, Duplicate } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
@@ -186,13 +194,13 @@ export function TranscriptPanel({
   const copyButton = lines.length > 0 && meeting.transcriptUnavailable === null && (
     <Button
       variant='quiet'
-      size='icon-sm'
+      size='icon'
       aria-label={copyLabel}
       disabled={copying}
       disabledReason='Copying transcript'
       onClick={() => void copy()}
     >
-      {copied ? <Check className='size-3.5' /> : <Duplicate className='size-3.5' />}
+      {copied ? <Check className='size-4' /> : <Duplicate className='size-4' />}
     </Button>
   )
 
@@ -207,13 +215,12 @@ export function TranscriptPanel({
       )}
     >
       {onClose && (
-        <div className='flex h-12 shrink-0 items-center gap-1 px-4'>
-          <h2 className='min-w-0 flex-1 text-sm text-[var(--text-primary)]'>Transcript</h2>
-          {copyButton}
-          <Button variant='quiet' size='icon-sm' aria-label='Close transcript' onClick={onClose}>
-            <X className='size-3.5' />
-          </Button>
-        </div>
+        <DetailsPanelHeader
+          title='Transcript'
+          onClose={onClose}
+          closeLabel='Close transcript'
+          actions={copyButton}
+        />
       )}
       {refetchError && (
         <div className='px-4'>

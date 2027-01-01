@@ -6,9 +6,10 @@ import {
   chipActiveSurfaceClass,
   chipHoverSurfaceClass,
   cn,
+  DisclosureChevron,
   focusRingClass,
 } from '@sim/emcn'
-import { ArrowUp, ChevronDown, ChevronRight, Paperclip, Pencil, Trash, X } from '@sim/emcn/icons'
+import { ArrowUp, Paperclip, Pencil, Trash, X } from '@sim/emcn/icons'
 import { UserMessageContent } from '@/app/workspace/[workspaceId]/home/components/user-message-content'
 import type { QueuedMessage } from '@/app/workspace/[workspaceId]/home/types'
 import type { QueuedMothershipMessage } from '@/stores/mothership-queue/types'
@@ -61,6 +62,7 @@ export function QueuedMessages({
     >
       <button
         type='button'
+        aria-expanded={isExpanded}
         onClick={() => setIsExpanded(!isExpanded)}
         className={cn(
           'flex w-full items-center gap-2 px-3.5 py-1.5 transition-colors',
@@ -68,14 +70,10 @@ export function QueuedMessages({
           focusRingClass
         )}
       >
-        {isExpanded ? (
-          <ChevronDown className='size-3.5 text-[var(--text-icon)]' />
-        ) : (
-          <ChevronRight className='size-3.5 text-[var(--text-icon)]' />
-        )}
         <span className='text-caption leading-4.5 text-[var(--text-muted)]'>
           {messageQueue.length} queued
         </span>
+        <DisclosureChevron expanded={isExpanded} />
       </button>
 
       {isExpanded && (

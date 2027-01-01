@@ -1,8 +1,7 @@
 'use client'
 
 import { useCallback } from 'react'
-import { Badge, cn, handleKeyboardActivation } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
+import { Badge, cn, DisclosureChevron, handleKeyboardActivation } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import type { ConnectedBlock } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/hooks/use-block-connections'
 import { normalizeName } from '@/executor/constants'
@@ -96,15 +95,7 @@ export function FieldItem({
         {field.name}
       </span>
       <Badge className='shrink-0'>{field.type}</Badge>
-      {hasChildren && (
-        <ChevronDown
-          className={cn(
-            'size-3.5 shrink-0 transition-transform duration-100',
-            'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]',
-            isExpanded && 'rotate-180'
-          )}
-        />
-      )}
+      {hasChildren && <DisclosureChevron expanded={isExpanded} />}
     </div>
   )
 }
