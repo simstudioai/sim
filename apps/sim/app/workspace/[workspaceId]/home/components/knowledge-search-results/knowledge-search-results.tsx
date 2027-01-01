@@ -175,7 +175,6 @@ function LiveSearchResults({
         <div className='flex flex-wrap items-center gap-2 py-2 text-sm text-[var(--text-muted)]'>
           <span role='status'>No connected apps for this search</span>
           <ChipLink
-            variant='border-shadow'
             href={
               scope.kind === 'organization'
                 ? organizationRoutes(scope.organizationId).integrations

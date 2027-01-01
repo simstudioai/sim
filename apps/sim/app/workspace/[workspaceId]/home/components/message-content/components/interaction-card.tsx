@@ -1,5 +1,5 @@
 import { forwardRef, type InputHTMLAttributes, type MouseEventHandler, type ReactNode } from 'react'
-import { ArrowRight, cn, focusRingClass, focusRingOutsetClass, Tooltip } from '@sim/emcn'
+import { ArrowRight, Button, ChipInput, cn, focusRingClass } from '@sim/emcn'
 
 export const INTERACTION_CARD_ROW_CLASSES = cn(
   'flex min-h-7.5 items-center gap-2 rounded-lg px-2 py-1.25 text-left transition-colors',
@@ -11,12 +11,6 @@ export const INTERACTION_CARD_BUTTON_CLASSES = cn(
   'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-tint)] px-4 py-2.5 text-left transition-colors',
   focusRingClass
 )
-
-const INTERACTION_CARD_INPUT_ROW_CLASSES =
-  'flex h-7.5 items-center gap-2 rounded-lg border border-[var(--border-control)] bg-[var(--bg)] px-2'
-
-const INTERACTION_CARD_TEXT_INPUT_CLASSES =
-  'min-w-0 flex-1 border-0 bg-transparent p-0 text-[var(--text-primary)] text-sm outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed'
 
 interface InteractionCardRecapItem {
   label: string
@@ -79,65 +73,55 @@ export function InteractionCardRecap({ items }: InteractionCardRecapProps) {
 
 export interface InteractionCardInputRowProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
-  'className'
+  'className' | 'size'
 > {
   divided?: boolean
   leading?: ReactNode
   trailing?: ReactNode
-  inputClassName?: string
 }
 
 /** Shared inline-input row used by question free text and credential secrets. */
 export const InteractionCardInputRow = forwardRef<HTMLInputElement, InteractionCardInputRowProps>(
-  ({ divided = false, leading, trailing, inputClassName, ...inputProps }, ref) => (
-    <div className={cn(INTERACTION_CARD_INPUT_ROW_CLASSES, divided && 'mt-0.5')}>
-      {leading}
-      <input
-        ref={ref}
-        className={cn(INTERACTION_CARD_TEXT_INPUT_CLASSES, inputClassName)}
-        {...inputProps}
-      />
-      {trailing}
-    </div>
+  ({ divided = false, leading, trailing, ...inputProps }, ref) => (
+    <ChipInput
+      ref={ref}
+      className={cn(divided && 'mt-0.5')}
+      startAdornment={leading}
+      // A leading control is not a text prefix, so the value keeps the chip's icon gap.
+      inputClassName={leading ? '-ml-1' : undefined}
+      endAdornment={trailing}
+      {...inputProps}
+    />
   )
 )
 InteractionCardInputRow.displayName = 'InteractionCardInputRow'
 
 interface InteractionCardSubmitButtonProps {
-  /** The button's name, and its tooltip unless `tooltip` says what it is doing. */
   label: string
-  tooltip?: string
   disabled: boolean
+  /** Why it cannot submit right now, such as a save in flight; shown as its tooltip. */
+  disabledReason?: string
   onClick: () => void
 }
 
-/** The arrow that submits an input row, in its `trailing` slot; it brightens once it can submit. */
+/** The arrow that submits an input row, in its `trailing` slot. */
 export function InteractionCardSubmitButton({
   label,
-  tooltip = label,
   disabled,
+  disabledReason,
   onClick,
 }: InteractionCardSubmitButtonProps) {
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <button
-          type='button'
-          aria-label={label}
-          disabled={disabled}
-          onClick={onClick}
-          className={cn('disabled:cursor-default', focusRingOutsetClass)}
-        >
-          <ArrowRight
-            className={cn(
-              'size-4 shrink-0 transition-colors',
-              disabled ? 'text-[var(--text-icon)]' : 'text-[var(--text-primary)]'
-            )}
-          />
-        </button>
-      </Tooltip.Trigger>
-      <Tooltip.Content>{tooltip}</Tooltip.Content>
-    </Tooltip.Root>
+    <Button
+      variant='quiet'
+      size='icon-sm'
+      aria-label={label}
+      disabled={disabled}
+      disabledReason={disabledReason}
+      onClick={onClick}
+    >
+      <ArrowRight className='size-4' />
+    </Button>
   )
 }
 
