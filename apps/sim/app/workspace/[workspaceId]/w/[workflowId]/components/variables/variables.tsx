@@ -257,7 +257,7 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
 
   const actualPosition = getVariablesPosition(position, width, height)
 
-  const { handleMouseDown } = useFloatDrag({
+  const { handlePointerDown: handleDragPointerDown } = useFloatDrag({
     position: actualPosition,
     width,
     height,
@@ -276,7 +276,7 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
     cursor: resizeCursor,
     handleMouseMove: handleResizeMouseMove,
     handleMouseLeave: handleResizeMouseLeave,
-    handleMouseDown: handleResizeMouseDown,
+    handlePointerDown: handleResizePointerDown,
   } = useFloatResize({
     position: actualPosition,
     width,
@@ -452,17 +452,17 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
         if (isFloatingLayout()) handleResizeMouseMove(event)
       }}
       onMouseLeave={handleResizeMouseLeave}
-      onMouseDown={(event) => {
-        if (isFloatingLayout()) handleResizeMouseDown(event)
+      onPointerDown={(event) => {
+        if (isFloatingLayout()) handleResizePointerDown(event)
       }}
       onKeyDown={(event) => closeFloatingPanelOnEscape(event, handleClose)}
     >
       {/* Header (drag handle) */}
       <div
         role='presentation'
-        className='flex h-8 shrink-0 cursor-grab items-center justify-between bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-11 max-md:cursor-default'
-        onMouseDown={(event) => {
-          if (isFloatingLayout()) handleMouseDown(event)
+        className='flex h-8 shrink-0 cursor-grab items-center justify-between bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-11 max-md:cursor-default md:touch-none'
+        onPointerDown={(event) => {
+          if (isFloatingLayout()) handleDragPointerDown(event)
         }}
       >
         <div className='flex items-center'>

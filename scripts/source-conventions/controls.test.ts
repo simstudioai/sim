@@ -348,3 +348,29 @@ describe('find-shortcut-owner', () => {
     expect(hits(COMPONENT, source, 'shortcut-letter')).toEqual([])
   })
 })
+
+describe('mouse-drag-listener', () => {
+  it('flags a mousemove listener on the document, the window or an element', () => {
+    const source = [
+      "document.addEventListener('mousemove', onMove)",
+      'window.addEventListener("mousemove", onMove, { passive: true })',
+      'el.current?.addEventListener(`mousemove`, onMove)',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'mouse-drag-listener')).toEqual([1, 2, 3])
+    expect(
+      hits('packages/emcn/src/components/slider/slider.tsx', source, 'mouse-drag-listener')
+    ).toHaveLength(3)
+  })
+
+  it('leaves pointer listeners, removals, a lone mouseup, and tests and scripts alone', () => {
+    const source = [
+      "document.addEventListener('pointermove', onMove)",
+      "document.removeEventListener('mousemove', onMove)",
+      "window.addEventListener('mouseup', onShiftRelease)",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'mouse-drag-listener')).toEqual([])
+    const move = "document.addEventListener('mousemove', onMove)"
+    expect(hits('apps/sim/app/row.test.tsx', move, 'mouse-drag-listener')).toEqual([])
+    expect(hits('apps/sim/scripts/test-extension-e2e.ts', move, 'mouse-drag-listener')).toEqual([])
+  })
+})

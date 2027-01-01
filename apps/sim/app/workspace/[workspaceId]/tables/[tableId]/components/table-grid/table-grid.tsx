@@ -2624,7 +2624,7 @@ export function TableGrid({
       }
     }
 
-    const handleMove = (e: MouseEvent) => {
+    const handleMove = (e: PointerEvent) => {
       if (!isDraggingRef.current && !isRowDraggingRef.current) return
       pointerX = e.clientX
       pointerY = e.clientY
@@ -2640,11 +2640,13 @@ export function TableGrid({
       }
     }
 
-    document.addEventListener('mousemove', handleMove)
-    document.addEventListener('mouseup', handleStop)
+    document.addEventListener('pointermove', handleMove)
+    document.addEventListener('pointerup', handleStop)
+    document.addEventListener('pointercancel', handleStop)
     return () => {
-      document.removeEventListener('mousemove', handleMove)
-      document.removeEventListener('mouseup', handleStop)
+      document.removeEventListener('pointermove', handleMove)
+      document.removeEventListener('pointerup', handleStop)
+      document.removeEventListener('pointercancel', handleStop)
       handleStop()
     }
   }, [extendRowDragTo])

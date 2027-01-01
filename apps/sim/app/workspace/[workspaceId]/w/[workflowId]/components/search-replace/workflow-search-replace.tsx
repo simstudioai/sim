@@ -320,7 +320,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
     panelHeight
   )
 
-  const { handleMouseDown } = useFloatDrag({
+  const { handlePointerDown: handleDragPointerDown } = useFloatDrag({
     position: actualPosition,
     width: SEARCH_PANEL_WIDTH,
     height: panelHeight,
@@ -609,9 +609,9 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
     >
       <div
         role='presentation'
-        className='flex h-8 shrink-0 cursor-grab items-center justify-between gap-2.5 bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-11 max-md:cursor-default'
-        onMouseDown={(event) => {
-          if (isFloatingLayout()) handleMouseDown(event)
+        className='flex h-8 shrink-0 cursor-grab items-center justify-between gap-2.5 bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-11 max-md:cursor-default md:touch-none'
+        onPointerDown={(event) => {
+          if (isFloatingLayout()) handleDragPointerDown(event)
         }}
       >
         <div className='flex min-w-0 items-center'>
@@ -620,7 +620,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         <div
           role='presentation'
           className='flex shrink-0 items-center gap-2'
-          onMouseDown={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
         >
           <span className='text-caption text-[var(--text-muted)]'>{matchCountLabel}</span>
           <Button

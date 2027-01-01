@@ -378,7 +378,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
 
   const actualPosition = getChatPosition(chatPosition, chatWidth, chatHeight)
 
-  const { handleMouseDown } = useFloatDrag({
+  const { handlePointerDown: handleDragPointerDown } = useFloatDrag({
     position: actualPosition,
     width: chatWidth,
     height: chatHeight,
@@ -397,7 +397,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
     cursor: resizeCursor,
     handleMouseMove: handleResizeMouseMove,
     handleMouseLeave: handleResizeMouseLeave,
-    handleMouseDown: handleResizeMouseDown,
+    handlePointerDown: handleResizePointerDown,
   } = useFloatResize({
     position: actualPosition,
     width: chatWidth,
@@ -905,17 +905,17 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
         if (isFloatingLayout()) handleResizeMouseMove(event)
       }}
       onMouseLeave={handleResizeMouseLeave}
-      onMouseDown={(event) => {
-        if (isFloatingLayout()) handleResizeMouseDown(event)
+      onPointerDown={(event) => {
+        if (isFloatingLayout()) handleResizePointerDown(event)
       }}
       onKeyDown={(event) => closeFloatingPanelOnEscape(event, handleClose)}
     >
       {/* Header with drag handle */}
       <div
         role='presentation'
-        className='flex h-8 shrink-0 cursor-grab items-center justify-between gap-2.5 bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-auto max-md:min-h-11 max-md:cursor-default max-md:flex-wrap'
-        onMouseDown={(event) => {
-          if (isFloatingLayout()) handleMouseDown(event)
+        className='flex h-8 shrink-0 cursor-grab items-center justify-between gap-2.5 bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-auto max-md:min-h-11 max-md:cursor-default max-md:flex-wrap md:touch-none'
+        onPointerDown={(event) => {
+          if (isFloatingLayout()) handleDragPointerDown(event)
         }}
       >
         <span className='shrink-0 pr-0.5 text-sm text-[var(--text-primary)]'>Test chat</span>
@@ -924,7 +924,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
         <div
           role='presentation'
           className='ml-auto flex min-w-0 shrink items-center gap-1.5 max-md:order-3 max-md:w-full max-md:justify-end max-md:pb-2'
-          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
         >
           {/* Shrinks and truncates before the header's buttons lose their gap. */}
           <div className='min-w-0'>

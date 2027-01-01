@@ -62,6 +62,11 @@
  *   outside the builder's registered command (`utils/commands.ts`), or an event key compared to
  *   `'f'` in a function that reads the primary modifier. `useFindShortcut` decides which surface
  *   owns the press; a second listener opens two finds or takes the key from a field.
+ * - `mouse-drag-listener` (`sim-styling.md` "The sanctioned forms", resize handle): an `addEventListener('mousemove', …)` on
+ *   the document, the window or an element. A drag tracked by mouse events never moves under a
+ *   finger or a pen; `pointermove` with `pointerup` and `pointercancel` tracks all three. A lone
+ *   `mouseup` that ends a mouse-started interaction (a shift-select lock, a cell drag begun by
+ *   `onMouseDown`) tracks no movement and is not counted.
  */
 import {
   attributeExpression,
@@ -104,6 +109,8 @@ const FIXES = {
     "Match the key with `matchesShortcut(event, 'a')` (`{ shift: true }` / `{ alt: true }` for a chord) from `@/lib/core/utils/keyboard`: it takes the platform's primary modifier and matches Shift+Z, Caps Lock, non-Latin layouts and macOS Option, which a raw `event.key === 'a'` misses (.claude/rules/sim-styling.md \"One mark per verb\").",
   'find-shortcut-owner':
     'Open the find through `useFindShortcut` (`@/app/workspace/[workspaceId]/components/find-bar`; `surfaceRef` for a full-page surface, `containerRef` for a scoped one), which decides which surface owns Cmd/Ctrl+F; never test for the key yourself (.claude/rules/sim-styling.md "Find in view").',
+  'mouse-drag-listener':
+    'Track the drag with pointer events: start it from `onPointerDown` (skip `e.button !== 0`), follow `pointermove`, and end it on both `pointerup` and `pointercancel`, with `touch-none` on the handle so a finger drags instead of scrolling. `use-details-panel-resize.ts` is the model (.claude/rules/sim-styling.md "The sanctioned forms").',
   'disabled-reason':
     "Say why the control is disabled: `disabledReason` on the `Chip`/`ChipLink`/`Button`, or the `disabledReason` key (or `...disabledBy(reason)`) on the menu action. A pending label on the same condition (`saving ? 'Saving…' : 'Save'`) already says why (.claude/rules/sim-styling.md \"Read-only\").",
 }
@@ -693,6 +700,25 @@ function findFindShortcuts(file: string, program: Node): Violation[] {
   return violations.sort((a, b) => a.line - b.line)
 }
 
+/** Each `addEventListener('mousemove', …)`, however its target is reached. */
+function findMouseDragListeners(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    const callee = unwrap(node.callee as Node)
+    if (!callee || !isMemberExpression(callee) || callee.computed) return
+    if ((callee.property as Node).name !== 'addEventListener') return
+    if (stringValue((node.arguments as Node[])[0]) !== 'mousemove') return
+    violations.push({
+      rule: 'mouse-drag-listener',
+      file,
+      line: lineOf(node),
+      detail: "addEventListener('mousemove')",
+    })
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<ControlsRule>> = [
   {
     wants: (f) => f.inSim && !f.test && /\buseDebounce\b/.test(f.source),
@@ -731,6 +757,10 @@ const CHECKS: Array<Check<ControlsRule>> = [
       f.ui &&
       /\b(?:metaKey|ctrlKey|hasPrimaryModifier|matchesShortcut)\b|mod\s*\+\s*f/i.test(f.source),
     find: (f, program) => findFindShortcuts(f.path, program),
+  },
+  {
+    wants: (f) => f.chrome && f.source.includes('mousemove'),
+    find: (f, program) => findMouseDragListeners(f.path, program),
   },
 ]
 
