@@ -1,6 +1,6 @@
 'use client'
 
-import { type MouseEvent, useEffect, useState } from 'react'
+import { type MouseEvent, useEffect, useState, useSyncExternalStore } from 'react'
 import {
   type AppToExtensionMessage,
   extensionToAppMessageSchema,
@@ -127,9 +127,13 @@ interface ChromeMostVisitedProps {
  * arrive, so the widgets below never move. A tile replaces the new tab, as Chrome's do.
  */
 export function ChromeMostVisited({ origins }: ChromeMostVisitedProps) {
-  const [sites, setSites] = useState<Site[] | null>(() =>
-    new URLSearchParams(window.location.hash.slice(1)).has('most-visited') ? null : []
+  const reserved = useSyncExternalStore(
+    subscribeToNothing,
+    () => new URLSearchParams(window.location.hash.slice(1)).has('most-visited'),
+    // The hash never reaches the server, which renders no row; hydration then reads the frame's.
+    () => false
   )
+  const [sites, setSites] = useState<Site[] | null>(null)
   useEffect(() => {
     if (window.parent === window) return
     const onMessage = (event: MessageEvent) => {
@@ -154,5 +158,10 @@ export function ChromeMostVisited({ origins }: ChromeMostVisitedProps) {
       post('top-sites-release')
     }
   }, [origins])
-  return <SiteTiles label='Most visited' target='_top' sites={sites} />
+  return <SiteTiles label='Most visited' target='_top' sites={sites ?? (reserved ? null : [])} />
+}
+
+/** The frame's hash is set once, before Home loads, so there is nothing to subscribe to. */
+function subscribeToNothing(): () => void {
+  return () => {}
 }
