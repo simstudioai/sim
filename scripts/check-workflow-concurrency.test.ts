@@ -39,6 +39,8 @@ describe('concurrencyProblems', () => {
       `ci-${expr('github.event.pull_request.numbers || github.ref')}`,
       `ci-${expr('github.event.pull_request.number.id || github.ref')}`,
       `ci-${expr('inputs.github.event.pull_request.number || github.ref')}`,
+      `ci-${expr('github.ref[github.event.pull_request.number] || github.ref')}`,
+      `ci-${expr("format('pr-{0}', github.event.pull_request.number) && 'pr' || github.ref")}`,
       `ci-${expr('github.ref == github.event.pull_request.number || github.ref')}`,
     ]) {
       expect(
