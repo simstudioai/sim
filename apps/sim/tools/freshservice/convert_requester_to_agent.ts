@@ -28,7 +28,7 @@ export const freshserviceConvertRequesterToAgentTool: ToolConfig<
   id: 'freshservice_convert_requester_to_agent',
   name: 'Freshservice Convert Requester to Agent',
   description:
-    'Turn a requester into an occasional agent with the SD Agent role and no group memberships, keeping the same user ID.',
+    'Turn a requester into an occasional agent with no group memberships, keeping the same user ID; the roles they get are in the result. The requester needs a primary email, and their secondary emails are removed.',
   version: '1.0.0',
   effect: 'write',
   oauth: FRESHSERVICE_OAUTH,

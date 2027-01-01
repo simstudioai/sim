@@ -40,7 +40,7 @@ export const freshserviceGetTicketTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Extra details to include, comma-separated: tags, requester, requested_for, stats, conversations, department, assets, impacted_services, problem, change, changes, related_tickets, feedback, onboarding_context, offboarding_context. Each one costs extra API calls',
+        'Extra details to include, comma-separated: tags, requester, requested_for, stats, conversations, department, assets, impacted_services, problem, change, changes, related_tickets, feedback, onboarding_context, offboarding_context, skill, skillset, journey_requests, journey_data. Each one costs extra API calls',
     },
   },
   request: {

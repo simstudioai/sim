@@ -37,7 +37,7 @@ export const freshserviceListTicketsTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Ready-made filter: new_and_my_open, watching, spam or deleted',
+      description: 'Ready-made filter: new_and_my_open, watching, spam, deleted or archived',
     },
     email: {
       type: 'string',
@@ -75,7 +75,7 @@ export const freshserviceListTicketsTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Extra details to include, comma-separated: requester, requested_for, stats, department, tags, onboarding_context, offboarding_context. Each one costs extra API calls',
+        'Extra details to include, comma-separated: requester, requested_for, stats, department, tags, created_by, onboarding_context, offboarding_context, skill, skillset. Each one costs extra API calls',
     },
     workspaceId: {
       type: 'number',

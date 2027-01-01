@@ -11,6 +11,7 @@ import {
   FRESHSERVICE_WRITE,
   freshserviceBody,
   freshserviceId,
+  freshserviceNumber,
   freshserviceObject,
   freshserviceUrl,
   mapFreshservice,
@@ -48,6 +49,12 @@ export const freshserviceAddRequestedItemTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Request form values by field name',
     },
+    quantity: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'How many (default 1); accepted only when the item allows a quantity',
+    },
   },
   request: {
     ...FRESHSERVICE_WRITE,
@@ -61,6 +68,7 @@ export const freshserviceAddRequestedItemTool: ToolConfig<
       freshserviceBody({
         item_id: Number(freshserviceId(params.serviceItemId, 'serviceItemId')),
         custom_fields: freshserviceObject(params.customFields, 'customFields'),
+        quantity: freshserviceNumber(params.quantity, 'quantity'),
       }),
   },
   transformResponse: async (response) => {

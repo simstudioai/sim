@@ -125,6 +125,8 @@ import {
 import { FivetranBlock, FivetranBlockMeta } from '@/blocks/blocks/fivetran'
 import { FlintBlock, FlintBlockMeta, FlintV2Block } from '@/blocks/blocks/flint'
 import { FlowBlock, FlowBlockMeta } from '@/blocks/blocks/flow'
+import { FreshdeskBlock, FreshdeskBlockMeta } from '@/blocks/blocks/freshdesk'
+import { FreshsalesBlock, FreshsalesBlockMeta } from '@/blocks/blocks/freshsales'
 import { FreshserviceBlock, FreshserviceBlockMeta } from '@/blocks/blocks/freshservice'
 import { FunctionBlock } from '@/blocks/blocks/function'
 import { GammaBlock, GammaBlockMeta, GammaV2Block } from '@/blocks/blocks/gamma'
@@ -663,6 +665,8 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   flint: FlintBlock,
   flint_v2: FlintV2Block,
   flow: FlowBlock,
+  freshdesk: FreshdeskBlock,
+  freshsales: FreshsalesBlock,
   freshservice: FreshserviceBlock,
   function: FunctionBlock,
   gamma: GammaBlock,
@@ -1141,6 +1145,8 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   fivetran: FivetranBlockMeta,
   flint: FlintBlockMeta,
   flow: FlowBlockMeta,
+  freshdesk: FreshdeskBlockMeta,
+  freshsales: FreshsalesBlockMeta,
   freshservice: FreshserviceBlockMeta,
   gamma: GammaBlockMeta,
   gauge: GaugeBlockMeta,

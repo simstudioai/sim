@@ -25,7 +25,7 @@ export const freshserviceCreateArticleTool: ToolConfig<
 > = {
   id: 'freshservice_create_article',
   name: 'Freshservice Create Article',
-  description: 'Write a solution article.',
+  description: 'Write a solution article, as a draft unless a status is given.',
   version: '1.0.0',
   effect: 'write',
   oauth: FRESHSERVICE_OAUTH,
@@ -45,7 +45,7 @@ export const freshserviceCreateArticleTool: ToolConfig<
         folder_id: params.folderId
           ? Number(freshserviceId(params.folderId, 'folderId'))
           : undefined,
-        status: freshserviceNumber(params.status, 'status'),
+        status: freshserviceNumber(params.status, 'status') ?? 1,
         article_type: freshserviceNumber(params.articleType, 'articleType'),
         tags: freshserviceList(params.tags, 'tags'),
         keywords: freshserviceList(params.keywords, 'keywords'),

@@ -98,6 +98,8 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   fivetran: 'Fivetran',
   flint_v2: 'Flint',
   flow: 'Flow Engineering',
+  freshdesk: 'Freshdesk',
+  freshsales: 'Freshsales',
   freshservice: 'Freshservice',
   function: 'Function',
   gamma_v2: 'Gamma',

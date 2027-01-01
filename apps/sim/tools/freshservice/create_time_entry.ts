@@ -1,9 +1,6 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_TIME_ENTRY_PROPERTIES } from '@/tools/freshservice/outputs'
-import {
-  FRESHSERVICE_TIME_ENTRY_PARAMS,
-  requireFreshserviceParams,
-} from '@/tools/freshservice/params'
+import { FRESHSERVICE_TIME_ENTRY_PARAMS } from '@/tools/freshservice/params'
 import type {
   FreshserviceCreateTimeEntryParams,
   FreshserviceTimeEntryResponse,
@@ -16,7 +13,7 @@ import {
   freshserviceBody,
   freshserviceId,
   freshserviceNumber,
-  freshserviceTimeSpent,
+  freshserviceTimerTimeSpent,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
@@ -28,7 +25,7 @@ export const freshserviceCreateTimeEntryTool: ToolConfig<
 > = {
   id: 'freshservice_create_time_entry',
   name: 'Freshservice Create Time Entry',
-  description: 'Log time an agent spent on a ticket.',
+  description: 'Log time an agent spent on a ticket, or start a timer for it.',
   version: '1.0.0',
   effect: 'write',
   oauth: FRESHSERVICE_OAUTH,
@@ -41,7 +38,7 @@ export const freshserviceCreateTimeEntryTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Ticket ID, such as 12 or INC-12',
     },
-    ...requireFreshserviceParams(FRESHSERVICE_TIME_ENTRY_PARAMS, ['timeSpent']),
+    ...FRESHSERVICE_TIME_ENTRY_PARAMS,
     billable: {
       ...FRESHSERVICE_TIME_ENTRY_PARAMS.billable,
       description: 'Whether the time is billable (default true)',
@@ -62,7 +59,8 @@ export const freshserviceCreateTimeEntryTool: ToolConfig<
     body: (params) => ({
       time_entry: freshserviceBody({
         agent_id: freshserviceNumber(params.agentId, 'agentId'),
-        time_spent: freshserviceTimeSpent(params.timeSpent),
+        timer_running: params.timerRunning,
+        time_spent: freshserviceTimerTimeSpent(params.timeSpent, params.timerRunning, true),
         note: params.note,
         billable: params.billable,
         executed_at: params.executedAt,

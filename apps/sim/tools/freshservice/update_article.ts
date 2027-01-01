@@ -63,6 +63,9 @@ export const freshserviceUpdateArticleTool: ToolConfig<
       }),
   },
   transformResponse: async (response) => {
+    if (response.status === 206) {
+      throw new Error('The article is waiting for approval, so nothing was changed')
+    }
     const data = toRecord(await response.json())
     return {
       success: true,

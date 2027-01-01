@@ -58,6 +58,8 @@ import {
   FivetranIcon,
   FlintIcon,
   FlowIcon,
+  FreshdeskIcon,
+  FreshsalesIcon,
   FreshserviceIcon,
   GammaIcon,
   GaugeIcon,
@@ -2290,6 +2292,41 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'figma',
+  },
+  freshdesk: {
+    name: 'Freshdesk',
+    icon: FreshdeskIcon,
+    services: {
+      freshdesk: {
+        name: 'Freshdesk',
+        description:
+          'Manage tickets, contacts, companies and knowledge base articles in Freshdesk.',
+        providerId: 'freshdesk',
+        serviceAccountProviderId: 'freshdesk-service-account',
+        icon: FreshdeskIcon,
+        baseProviderIcon: FreshdeskIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'freshdesk',
+  },
+  freshsales: {
+    name: 'Freshsales',
+    icon: FreshsalesIcon,
+    services: {
+      freshsales: {
+        name: 'Freshsales',
+        description: 'Manage contacts, accounts, deals and sales activities in Freshsales.',
+        providerId: 'freshsales',
+        serviceAccountProviderId: 'freshsales-service-account',
+        icon: FreshsalesIcon,
+        baseProviderIcon: FreshsalesIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'freshsales',
   },
   freshservice: {
     name: 'Freshservice',

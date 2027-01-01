@@ -192,6 +192,8 @@ export const PIPEDRIVE_SERVICE_ACCOUNT_PROVIDER_ID = 'pipedrive-service-account'
 export const CLAUDE_PLATFORM_SERVICE_ACCOUNT_PROVIDER_ID =
   'claude-platform-service-account' as const
 export const SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID = 'snowflake-service-account' as const
+export const FRESHSALES_SERVICE_ACCOUNT_PROVIDER_ID = 'freshsales-service-account' as const
+export const FRESHDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'freshdesk-service-account' as const
 export const FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID = 'freshservice-service-account' as const
 export const FIGMA_SERVICE_ACCOUNT_PROVIDER_ID = 'figma-service-account' as const
 export const BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID = 'bamboohr-service-account' as const
@@ -406,6 +408,8 @@ export type TokenServiceAccountProviderId =
   | typeof PULSE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof INTERCOM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FIREFLIES_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof FRESHSALES_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof FRESHDESK_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FIGMA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID
@@ -835,6 +839,56 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'In Figma, open Settings, then Security, and generate a personal access token with the read and write scopes your workflows need, such as file_content:read to read and export files, file_comments:write for comments, folders:read, webhooks:write and current_user:read. The variables and library analytics scopes need an Enterprise plan. Note when the token expires.',
     invalidCredentialsHelp:
       'Figma rejected this token. Check that it was copied in full and has not expired or been revoked.',
+  },
+  [FRESHSALES_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: FRESHSALES_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Freshsales',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your Freshsales API key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'Bundle alias',
+        placeholder: 'acme.myfreshworks.com/crm/sales',
+        secret: false,
+      },
+    ],
+    docsUrl: 'https://developers.freshworks.com/crm/api/#authentication',
+    helpText:
+      'In Freshsales, open your profile picture, then Profile Settings, then API Settings. Copy Your API key and the Bundle alias shown below it. The key acts as the user it belongs to and sees only what they can.',
+    invalidCredentialsHelp:
+      'Freshsales rejected this connection. Check the API key, and that the bundle alias is your account, such as acme.myfreshworks.com/crm/sales.',
+  },
+  [FRESHDESK_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: FRESHDESK_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Freshdesk',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your Freshdesk API key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'Freshdesk domain',
+        placeholder: 'acme.freshdesk.com',
+        secret: false,
+      },
+    ],
+    docsUrl: 'https://support.freshdesk.com/support/solutions/articles/215517',
+    helpText:
+      'In Freshdesk, open your profile picture, then Profile settings, and copy the API key under View API key. The key acts with the role of the agent it belongs to, so use a dedicated agent; listing agents, groups, products and canned responses needs an admin. Custom domains do not work.',
+    invalidCredentialsHelp:
+      'Freshdesk rejected this connection. Check the API key, and that the domain is your account at freshdesk.com, such as acme.freshdesk.com.',
   },
   [FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID,

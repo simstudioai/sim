@@ -168,6 +168,8 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/fivetran.mdx',
   'integrations/flint.mdx',
   'integrations/flow.mdx',
+  'integrations/freshdesk.mdx',
+  'integrations/freshsales.mdx',
   'integrations/freshservice.mdx',
   'integrations/gamma.mdx',
   'integrations/gauge.mdx',

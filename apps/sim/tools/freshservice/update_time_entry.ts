@@ -13,7 +13,7 @@ import {
   freshserviceBody,
   freshserviceId,
   freshserviceNumber,
-  freshserviceTimeSpent,
+  freshserviceTimerTimeSpent,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
@@ -58,7 +58,8 @@ export const freshserviceUpdateTimeEntryTool: ToolConfig<
     body: (params) => ({
       time_entry: freshserviceBody({
         agent_id: freshserviceNumber(params.agentId, 'agentId'),
-        time_spent: params.timeSpent ? freshserviceTimeSpent(params.timeSpent) : undefined,
+        timer_running: params.timerRunning,
+        time_spent: freshserviceTimerTimeSpent(params.timeSpent, params.timerRunning, false),
         note: params.note,
         billable: params.billable,
         executed_at: params.executedAt,
