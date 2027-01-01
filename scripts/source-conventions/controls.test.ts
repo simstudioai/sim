@@ -256,13 +256,24 @@ describe('shortcut-letter', () => {
     expect(lines(COMPONENT, source, 'shortcut-letter')).toEqual([1, 2, 3, 3, 4])
   })
 
+  it('flags a modifier read into a local and a letter tested on a later line', () => {
+    const source = [
+      'function onKey(event) {',
+      '  const primary = event.metaKey || (!mac && event.ctrlKey)',
+      '  if (!primary) return true',
+      "  if (event.key.toLowerCase() !== 'k') return true",
+      '}',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'shortcut-letter')).toEqual([4])
+  })
+
   it('leaves the shared matcher, a modifier that is only ruled out, non-letters and tests alone', () => {
     const source = [
-      "const a = matchesShortcut(e, 'z', { shift: true })",
-      "const b = e.shiftKey && e.key === 'L' && !e.ctrlKey && !e.metaKey",
-      "const c = (e.metaKey || e.ctrlKey) && e.key === ' '",
-      "const d = (e.metaKey || e.ctrlKey) && e.key === 'Enter'",
-      "const e2 = e.key === 'a' || e.key === 'b'",
+      "const a = (e) => matchesShortcut(e, 'z', { shift: true })",
+      "const b = (e) => e.shiftKey && e.key === 'L' && !e.ctrlKey && !e.metaKey",
+      "const c = (e) => (e.metaKey || e.ctrlKey) && e.key === ' '",
+      "const d = (e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter'",
+      "const e2 = (e) => e.key === 'a' || e.key === 'b'",
     ].join('\n')
     expect(hits(COMPONENT, source, 'shortcut-letter')).toEqual([])
     expect(
@@ -306,5 +317,16 @@ describe('find-shortcut-owner', () => {
       "function onKey(event) { if (event.key === 'f') toggleFullscreen() }",
     ].join('\n')
     expect(hits(COMPONENT, source, 'find-shortcut-owner')).toEqual([])
+  })
+
+  it('keeps each handler to its own scope', () => {
+    const source = [
+      'function Viewer() {',
+      '  const onSave = (e) => { if (e.metaKey && e.key === "Enter") save() }',
+      "  const onKey = (e) => { if (e.key === 'f') toggleFullscreen() }",
+      '}',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'find-shortcut-owner')).toEqual([])
+    expect(hits(COMPONENT, source, 'shortcut-letter')).toEqual([])
   })
 })

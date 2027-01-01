@@ -107,11 +107,13 @@ function isEditableElement(element: Element | null): boolean {
 
 /**
  * Whether focus is somewhere a command with `allowInEditable: false` must not fire: an editable
- * region, or anywhere inside an open dialog, where a key would otherwise act on the page behind it.
+ * region, or anywhere inside an open modal dialog, where a key would otherwise act on the page
+ * behind it. Non-modal floating panels (Test chat, Variables) keep the page's commands.
  */
 function isEditableOrInDialog(element: Element | null): boolean {
   return (
-    isEditableElement(element) || element?.closest('[role="dialog"], [role="alertdialog"]') != null
+    isEditableElement(element) ||
+    element?.closest('[role="dialog"][aria-modal="true"], [role="alertdialog"]') != null
   )
 }
 

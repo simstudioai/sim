@@ -171,8 +171,13 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
     if (isSidebarBackgroundClick(event)) useFolderStore.getState().clearChatSelection()
   }
 
+  /** Escape clears a multi-selection and spends the key; otherwise it reaches the page as usual. */
   const handleSidebarKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (isSidebarSelectionEscape(event)) useFolderStore.getState().clearChatSelection()
+    if (!isSidebarSelectionEscape(event)) return
+    const { selectedChats, clearChatSelection } = useFolderStore.getState()
+    if (selectedChats.size < 2) return
+    event.preventDefault()
+    clearChatSelection()
   }
 
   useRegisterGlobalCommands(() =>

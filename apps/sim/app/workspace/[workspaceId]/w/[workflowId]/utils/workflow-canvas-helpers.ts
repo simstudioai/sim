@@ -141,38 +141,43 @@ export function getDescendantBlockIds(
   return added
 }
 
-/** Focus targets that give these keys their own meaning: text entry, editors, and keyboard-driven widgets. */
-const KEY_OWNING_TARGETS = [
+/**
+ * Focus targets that keep these keys from the canvas: modal dialogs, text entry, widgets that
+ * use the keys themselves, and regions that opt out with `data-canvas-keys="off"`.
+ */
+const NON_CANVAS_KEY_TARGETS = [
+  '[role="dialog"][aria-modal="true"]',
+  '[role="alertdialog"]',
   'input',
   'textarea',
   'select',
   '[contenteditable]:not([contenteditable="false"])',
   '.cm-editor',
+  '[role="textbox"]',
   '[role="combobox"]',
-  '[role="listbox"]',
-  '[role="menu"]',
-  '[role="radiogroup"]',
   '[role="slider"]',
   '[role="spinbutton"]',
   '[role="tablist"]',
-  '[role="textbox"]',
+  '[role="tab"]',
+  '[role="radiogroup"]',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '[role="menuitem"]',
+  '[role="grid"]',
+  '[role="treegrid"]',
+  '[data-canvas-keys="off"]',
 ].join(', ')
 
 /**
- * Whether a keydown belongs to the workflow canvas, so the canvas's window-level handlers
- * (arrow navigation, delete, clipboard, undo/redo, auto layout) may act on it.
- *
- * True only with focus on the page body or inside the canvas area (`data-workflow-canvas`:
- * the React Flow pane, its blocks and edges, and the canvas controls). Focus in a panel, the
- * Logs panel, a dialog, or a field or widget that uses the key itself keeps the key there.
+ * Whether a keydown may reach the workflow canvas's window-level handlers (arrow navigation,
+ * delete, clipboard, undo/redo, auto layout): true unless focus is in a
+ * {@link NON_CANVAS_KEY_TARGETS} target, so focus left on a toolbar item, sidebar link, or
+ * button still drives the canvas.
  */
 export function isCanvasKeyTarget(event: KeyboardEvent): boolean {
   const target = event.target
   if (!(target instanceof Element)) return true
-  if (target === document.body || target === document.documentElement) return true
-  if (target.closest('[role="dialog"], [role="alertdialog"]')) return false
-  if (!target.closest('[data-workflow-canvas]')) return false
-  return !target.closest(KEY_OWNING_TARGETS)
+  return !target.closest(NON_CANVAS_KEY_TARGETS)
 }
 
 interface TriggerValidationResult {

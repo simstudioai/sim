@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, type ReactNode, type Ref, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   Button,
   Chip,
@@ -501,6 +501,7 @@ interface LogDetailsProps {
   onRetryExecution?: () => void
   isRetryPending?: boolean
   onActiveTabChange?: (tab: LogDetailsTab) => void
+  ref?: Ref<HTMLDivElement>
 }
 
 export const LogDetails = memo(function LogDetails({
@@ -514,6 +515,7 @@ export const LogDetails = memo(function LogDetails({
   onRetryExecution,
   isRetryPending = false,
   onActiveTabChange,
+  ref,
 }: LogDetailsProps) {
   const { width, resize } = useDetailsPanelResize()
 
@@ -533,6 +535,7 @@ export const LogDetails = memo(function LogDetails({
 
   return (
     <DetailsPanel
+      ref={ref}
       open={isOpen}
       width={width}
       resize={{ ...resize, label: 'Resize log details panel' }}
