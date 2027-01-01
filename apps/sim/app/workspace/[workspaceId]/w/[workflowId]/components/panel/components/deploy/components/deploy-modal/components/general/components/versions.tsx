@@ -158,7 +158,8 @@ export function Versions({
   return (
     <div>
       {heading}
-      <div className='overflow-hidden rounded-sm border border-[var(--border)]'>
+      {/* Pulled out by its line and cell inset, so its text sits on the heading's line. */}
+      <div className='-mx-4.25 overflow-hidden rounded-sm border border-[var(--border)]'>
         <div className='flex h-7.5 items-center bg-[var(--surface-1)] px-4'>
           <div className={cn(COLUMN_WIDTHS.VERSION, SHRINKING_COLUMN_CLASS)}>
             <span className={HEADER_TEXT_CLASS}>Version</span>
@@ -252,6 +253,7 @@ export function Versions({
                 >
                   <RowActionsMenu
                     label={`Actions for ${formatVersionLabel(v.version, v.name)}`}
+                    edge='end'
                     // Rename starts once the menu has handed focus back, so the field keeps it.
                     onCloseAutoFocus={(event) => {
                       const pending = renameOnClose.current

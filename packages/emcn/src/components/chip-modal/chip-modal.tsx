@@ -1418,12 +1418,18 @@ function ChipModalFooterShell({
 /**
  * Renders a left-cluster footer slot: a declarative
  * {@link ChipModalFooterAction} as the canonical {@link Chip}, or a
- * {@link ChipModalFooterCustomAction}'s control verbatim.
+ * {@link ChipModalFooterCustomAction}'s control verbatim. `leadsFooter` marks the
+ * footer's first control: a bare chip there puts its label on the dialog's 24px
+ * inset with the header and fields (`edge='start'`); a filled one keeps its box there.
  */
-function renderFooterSlotAction(action: ChipModalFooterSlotAction): React.ReactNode {
+function renderFooterSlotAction(
+  action: ChipModalFooterSlotAction,
+  leadsFooter = false
+): React.ReactNode {
   if ('custom' in action) return action.custom
   return (
     <Chip
+      edge={leadsFooter && action.variant === undefined ? 'start' : undefined}
       type={action.type ?? 'button'}
       form={action.type === 'submit' ? action.form : undefined}
       variant={action.variant}
@@ -1493,7 +1499,9 @@ function ChipModalFooter({
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
             {leadingContent}
             {secondaryActions?.map((action, index) => (
-              <React.Fragment key={index}>{renderFooterSlotAction(action)}</React.Fragment>
+              <React.Fragment key={index}>
+                {renderFooterSlotAction(action, leadingContent == null && index === 0)}
+              </React.Fragment>
             ))}
           </div>
         ) : undefined
