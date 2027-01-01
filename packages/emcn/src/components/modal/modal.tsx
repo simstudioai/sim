@@ -640,8 +640,10 @@ const ModalContent = React.forwardRef<
             }}
             onEscapeKeyDown={(e) => {
               // Radix reads `defaultPrevented`; stopPropagation alone would not block it.
-              if (dismissDisabled || isClearingSearch(e.target)) e.preventDefault()
-              e.stopPropagation()
+              const clearingSearch = isClearingSearch(e.target)
+              if (dismissDisabled || clearingSearch) e.preventDefault()
+              // A clearing Escape still has to reach the search field, which empties its query.
+              if (!clearingSearch) e.stopPropagation()
               onEscapeKeyDown?.(e)
             }}
             onInteractOutside={(e) => {
