@@ -15,7 +15,7 @@ import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { describeInvitationAcceptance } from '@/lib/invitations/acceptance-notice'
 import {
-  getInvitationErrorMessage,
+  getPublicInvitationErrorMessage,
   type InvitationErrorCode,
   isInvitationErrorCode,
 } from '@/lib/invitations/error-messages'
@@ -164,11 +164,6 @@ const INVITE_ERROR_BEHAVIOUR: Record<InvitationErrorCode, InviteErrorBehaviour> 
   'network-error': { canRetry: true },
 }
 
-/** A public page writes its lines as sentences. */
-function asSentence(line: string): string {
-  return `${line}.`
-}
-
 function getInviteError(code: string): InviteError {
   if (!isInvitationErrorCode(code)) {
     return {
@@ -179,7 +174,7 @@ function getInviteError(code: string): InviteError {
   }
   return {
     code,
-    message: asSentence(getInvitationErrorMessage(code, '')),
+    message: getPublicInvitationErrorMessage(code),
     ...INVITE_ERROR_BEHAVIOUR[code],
   }
 }

@@ -92,7 +92,7 @@ function RestorableConnectorRow({
       />
       {connector.restorableUntil && (
         <p className='text-caption text-[var(--text-muted)]'>
-          {`Documents hidden until ${formatDate(new Date(connector.restorableUntil))}, then deleted. Restore brings them back and resumes syncing`}
+          {`Hidden until ${formatDate(new Date(connector.restorableUntil))}, then deleted. Restore to resume syncing`}
         </p>
       )}
     </div>

@@ -55,6 +55,11 @@ export function getInvitationErrorMessage(code: string, fallback: string): strin
   return isInvitationErrorCode(code) ? INVITATION_ERROR_MESSAGES[code] : fallback
 }
 
+/** The same copy as a sentence, for the public `/invite` page, which ends its lines with a period. */
+export function getPublicInvitationErrorMessage(code: InvitationErrorCode): string {
+  return `${INVITATION_ERROR_MESSAGES[code]}.`
+}
+
 /** Whether `code` is an invitation failure code with its own copy. */
 export function isInvitationErrorCode(code: string): code is InvitationErrorCode {
   return Object.hasOwn(INVITATION_ERROR_MESSAGES, code)
