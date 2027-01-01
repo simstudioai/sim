@@ -8,8 +8,22 @@ import {
   workflow,
   workflowExecutionLogs,
   workspace,
+  workspaceFiles,
 } from '@sim/db/schema'
-import { and, eq, gte, inArray, isNull, lte, notExists, notInArray, or, sql } from 'drizzle-orm'
+import {
+  and,
+  type AnyColumn,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  notExists,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import { JOB_RUN_ID_FIELDS, jobNamesRuns } from '@/lib/core/async-jobs/run-references'
 import { JOB_STATUS, TERMINAL_JOB_STATUSES } from '@/lib/core/async-jobs/types'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
@@ -47,16 +61,29 @@ const CHILD_REFUSAL =
 export interface PurgeTarget {
   runId: string
   /**
-   * Where the run is logged. An `unlogged` run has lost its log to retention, and left stored values
-   * or the record of a pause behind.
+   * Where the run is logged. An `unlogged` run has lost its log to retention, and left stored values,
+   * files or the record of a pause behind.
    */
   kind: 'workflow' | 'job' | 'unlogged'
   workspaceId: string
   /** Finished background jobs that carried the run, which repeat its input and output. */
   jobIds: string[]
+  /** Files an `unlogged` run left, which no log lists. */
+  fileKeys: string[]
+  /**
+   * The workflow the run paused in and the ids it was resumed under, one entry for each. A resume logs
+   * under the run's own id, but it streams, and stores values too large for its stream, under its own.
+   */
+  pauses: { workflowId: string; resumedAs: string | null }[]
 }
 
-interface LoadedRun extends Omit<PurgeTarget, 'jobIds'> {
+/** Every id the content of `target` is stored under: its own and those of its resumes. */
+export const contentIdsOf = ({ runId, pauses }: PurgeTarget): string[] => [
+  ...new Set([runId, ...pauses.flatMap(({ resumedAs }) => resumedAs ?? [])]),
+]
+
+interface LoadedRun extends Pick<PurgeTarget, 'runId' | 'kind' | 'workspaceId'> {
+  fileKeys?: string[]
   /** Null for an unlogged run, whose times are the widest that fit what it left. */
   status: string | null
   startedAt: Date
@@ -81,6 +108,18 @@ const workflowRunColumns = {
   endedAt: workflowExecutionLogs.endedAt,
 }
 
+/** Excludes what a resume stored. It goes with the run it resumed, which may still have its log. */
+const notStoredByResume = (executionId: AnyColumn | SQL) =>
+  notExists(
+    db
+      .select({ one: sql`1` })
+      .from(resumeQueue)
+      .where(eq(resumeQueue.newExecutionId, executionId))
+  )
+
+/** The run an execution file belongs to, which its key names. Older keys have no `execution/` first. */
+const fileRunId = sql<string>`split_part(${workspaceFiles.key}, '/', CASE WHEN ${workspaceFiles.key} LIKE 'execution/%' THEN 4 ELSE 3 END)`
+
 /**
  * The runs among `runIds`, none of which has a log, that still have something in the workspace. For
  * those in `purgedIds` that is a value the purge kept, not the records of the values it deleted.
@@ -91,7 +130,7 @@ async function loadUnloggedRuns(
   purgedIds: string[]
 ): Promise<LoadedRun[]> {
   if (runIds.length === 0) return []
-  const [stored, pauses] = await Promise.all([
+  const [stored, pauses, files] = await Promise.all([
     db
       .select({
         runId: executionLargeValues.ownerExecutionId,
@@ -107,13 +146,7 @@ async function loadUnloggedRuns(
             isNull(executionLargeValues.deletedAt),
             notInArray(executionLargeValues.ownerExecutionId, purgedIds)
           ),
-          /** What a resume stored goes with the run it resumed, which may still have its log. */
-          notExists(
-            db
-              .select({ one: sql`1` })
-              .from(resumeQueue)
-              .where(eq(resumeQueue.newExecutionId, executionLargeValues.ownerExecutionId))
-          )
+          notStoredByResume(executionLargeValues.ownerExecutionId)
         )
       )
       .groupBy(executionLargeValues.ownerExecutionId),
@@ -128,15 +161,34 @@ async function loadUnloggedRuns(
       .where(
         and(inArray(pausedExecutions.executionId, runIds), eq(workflow.workspaceId, workspaceId))
       ),
+    /** Retention can expire a run and leave its files, whose records then stay too. */
+    db
+      .select({
+        runId: fileRunId,
+        fileKey: workspaceFiles.key,
+        first: workspaceFiles.uploadedAt,
+        last: workspaceFiles.uploadedAt,
+      })
+      .from(workspaceFiles)
+      .where(
+        and(
+          eq(workspaceFiles.workspaceId, workspaceId),
+          eq(workspaceFiles.context, 'execution'),
+          isNull(workspaceFiles.deletedAt),
+          inArray(fileRunId, runIds),
+          notStoredByResume(fileRunId)
+        )
+      ),
   ])
-  const traces = new Map<string, { first: Date; last: Date }[]>()
-  for (const { runId, ...trace } of [...stored, ...pauses])
+  const traces = new Map<string, { first: Date; last: Date; fileKey?: string }[]>()
+  for (const { runId, ...trace } of [...stored, ...pauses, ...files])
     traces.set(runId, [...(traces.get(runId) ?? []), trace])
   const longestRunMs = getMaxExecutionTimeout()
   return [...traces].map(([runId, left]) => ({
     runId,
     kind: 'unlogged',
     workspaceId,
+    fileKeys: left.flatMap(({ fileKey }) => fileKey ?? []),
     status: null,
     startedAt: new Date(Math.min(...left.map(({ first }) => first.getTime())) - longestRunMs),
     endedAt: new Date(Math.max(...left.map(({ last }) => last.getTime())) + longestRunMs),
@@ -246,6 +298,19 @@ async function loadCustomBlockRuns(
   return rows.map((row) => ({ ...row, kind: 'workflow' as const }))
 }
 
+/** Whether a run with this log status has still to finish. */
+export const isRunInProgress = (kind: PurgeTarget['kind'], status: string | null): boolean =>
+  kind === 'job'
+    ? status === 'queued' || status === 'running'
+    : status !== null && !isTerminalWorkflowExecutionStatus(status)
+
+/** Those of `runIds` that wait at a pause and can be resumed. */
+export const livePausesOf = (runIds: readonly string[]) =>
+  and(
+    inArray(pausedExecutions.executionId, [...runIds]),
+    inArray(pausedExecutions.status, LIVE_PAUSED_REFERENCE_STATUSES)
+  )
+
 /** The ids a job names, as an array with a null for each place that holds none. */
 const jobRunIds = sql<
   (string | null)[]
@@ -259,12 +324,7 @@ async function loadRefusals(runs: readonly LoadedRun[]): Promise<Map<string, str
     db
       .select({ runId: pausedExecutions.executionId })
       .from(pausedExecutions)
-      .where(
-        and(
-          inArray(pausedExecutions.executionId, runIds),
-          inArray(pausedExecutions.status, LIVE_PAUSED_REFERENCE_STATUSES)
-        )
-      ),
+      .where(livePausesOf(runIds)),
     /** A background job stores the run's output after the log says the run ended. */
     db
       .select({ runIds: jobRunIds })
@@ -281,15 +341,11 @@ async function loadRefusals(runs: readonly LoadedRun[]): Promise<Map<string, str
 
   const refusals = new Map<string, string>()
   for (const run of runs) {
-    const active =
-      run.kind === 'job'
-        ? run.status === 'queued' || run.status === 'running'
-        : run.status !== null && !isTerminalWorkflowExecutionStatus(run.status)
     const settleMs = run.status === 'cancelled' ? CANCELLED_RUN_SETTLE_MS : ENDED_RUN_SETTLE_MS
     const endedJustNow =
       run.status !== null && (run.endedAt ?? run.startedAt).getTime() > Date.now() - settleMs
     if (paused.has(run.runId)) refusals.set(run.runId, REFUSALS.paused)
-    else if (active) refusals.set(run.runId, REFUSALS.active)
+    else if (isRunInProgress(run.kind, run.status)) refusals.set(run.runId, REFUSALS.active)
     else if (endedJustNow || unsettledJobs.has(run.runId))
       refusals.set(run.runId, REFUSALS.settling)
   }
@@ -321,6 +377,21 @@ async function loadFinishedJobs(runs: readonly LoadedRun[]): Promise<Map<string,
     for (const runId of new Set(runIds))
       if (runId) jobsByRun.set(runId, [...(jobsByRun.get(runId) ?? []), id])
   return jobsByRun
+}
+
+async function loadPauses(runIds: readonly string[]): Promise<Map<string, PurgeTarget['pauses']>> {
+  const rows = await db
+    .selectDistinct({
+      runId: pausedExecutions.executionId,
+      workflowId: pausedExecutions.workflowId,
+      resumedAs: resumeQueue.newExecutionId,
+    })
+    .from(pausedExecutions)
+    .leftJoin(resumeQueue, eq(resumeQueue.pausedExecutionId, pausedExecutions.id))
+    .where(inArray(pausedExecutions.executionId, [...runIds]))
+  const pauses = new Map<string, PurgeTarget['pauses']>()
+  for (const { runId, ...pause } of rows) pauses.set(runId, [...(pauses.get(runId) ?? []), pause])
+  return pauses
 }
 
 /**
@@ -361,13 +432,21 @@ export async function planRunPurge({
   }
 
   const refusals = await loadRefusals([...runs.values()])
-  const jobIds = await loadFinishedJobs(
-    [...runs.values()].filter((run) => !refusals.has(run.runId))
-  )
+  const [jobIds, pauses] = await Promise.all([
+    loadFinishedJobs([...runs.values()].filter((run) => !refusals.has(run.runId))),
+    loadPauses([...runs.keys()]),
+  ])
   const targets = new Map(
-    [...runs.values()].map(({ runId, kind, workspaceId }): [string, PurgeTarget] => [
+    [...runs.values()].map(({ runId, kind, workspaceId, fileKeys = [] }): [string, PurgeTarget] => [
       runId,
-      { runId, kind, workspaceId, jobIds: jobIds.get(runId) ?? [] },
+      {
+        runId,
+        kind,
+        workspaceId,
+        fileKeys,
+        jobIds: jobIds.get(runId) ?? [],
+        pauses: pauses.get(runId) ?? [],
+      },
     ])
   )
   const resumed = await loadResumedRuns(

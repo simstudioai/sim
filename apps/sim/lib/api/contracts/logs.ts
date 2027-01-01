@@ -437,7 +437,9 @@ export const purgeLogsBodySchema = z
       .array(runIdSchema)
       .min(1, 'Name at least one run')
       .max(PURGE_LOGS_MAX_RUNS, `Purge at most ${PURGE_LOGS_MAX_RUNS} runs at a time`)
-      .describe('Runs to purge, by run ID. A repeated ID counts once.'),
+      .describe(
+        'Runs to purge, by run ID, up to 100 entries. A repeated ID is purged and reported once.'
+      ),
   })
   .strict()
 

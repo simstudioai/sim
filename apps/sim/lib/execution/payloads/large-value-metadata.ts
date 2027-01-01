@@ -489,6 +489,10 @@ async function pruneStaleReferences(
   return getCount(rows)
 }
 
+/**
+ * Drops what links deleted values to those they were built from. The links of one that a run still owns
+ * or references stay: a purge of that run that failed on an object finds the rest through them.
+ */
 async function pruneDeletedParentDependencies(
   workspaceIds: string[],
   batchSize: number,
@@ -510,6 +514,16 @@ async function pruneDeletedParentDependencies(
               FROM ${executionLargeValues} AS parent_value
               WHERE parent_value.key = dependency.parent_key
                 AND parent_value.deleted_at IS NOT NULL
+                AND NOT EXISTS (
+                  SELECT 1
+                  FROM ${workflowExecutionLogs} AS owner_wel
+                  WHERE owner_wel.execution_id = parent_value.owner_execution_id
+                )
+                AND NOT EXISTS (
+                  SELECT 1
+                  FROM ${executionLargeValueReferences} AS ref
+                  WHERE ref.key = parent_value.key
+                )
             )
             OR NOT EXISTS (
               SELECT 1
@@ -527,8 +541,8 @@ async function pruneDeletedParentDependencies(
 }
 
 /**
- * Drops the records of values deleted before `deletedBefore`. One a run still references stays: a purge
- * of that run that failed on the object finds it again through the record.
+ * Drops the records of values deleted before `deletedBefore`. One that a run still references, or that
+ * another value is still linked to, stays: a purge that failed on the object finds it again through it.
  */
 async function pruneDeletedLargeValueTombstones(
   workspaceIds: string[],
@@ -552,6 +566,12 @@ async function pruneDeletedLargeValueTombstones(
             SELECT 1
             FROM ${executionLargeValueDependencies} AS dependency
             WHERE dependency.parent_key = value.key
+          )
+          AND NOT EXISTS (
+            SELECT 1
+            FROM ${executionLargeValueDependencies} AS dependency
+            WHERE dependency.workspace_id = value.workspace_id
+              AND dependency.child_key = value.key
           )
           AND NOT EXISTS (
             SELECT 1
@@ -744,14 +764,39 @@ export function unreferencedLargeValuePredicate(exceptRunIds: readonly string[] 
 /**
  * Marks the values at `keys` that nothing outside `exceptRunIds` uses as deleted, before their objects
  * are, and returns the ones still in use. A value that is already marked, or has no record, is in
- * neither answer. `keys` must fit in one statement.
+ * neither answer. `keys` must fit in one statement, and `exceptRunIds` must not be empty.
+ *
+ * The values those runs built from one at `keys` are marked with it. Otherwise another run could take
+ * one of them up later, and keep a value whose parts are gone.
  */
 export async function claimUnusedLargeValues(
   keys: readonly string[],
   exceptRunIds: readonly string[]
 ): Promise<Set<string>> {
+  if (keys.length === 0) return new Set()
   const unmarked = and(
-    inArray(executionLargeValues.key, [...keys]),
+    sql`${executionLargeValues.key} IN (
+      SELECT value.key
+      FROM ${executionLargeValues} AS value
+      WHERE value.key IN ${keys}
+      UNION
+      SELECT built.key
+      FROM ${executionLargeValues} AS part
+      INNER JOIN ${executionLargeValueDependencies} AS dependency
+        ON dependency.workspace_id = part.workspace_id
+       AND dependency.child_key = part.key
+      INNER JOIN ${executionLargeValues} AS built ON built.key = dependency.parent_key
+      WHERE part.key IN ${keys}
+        AND (
+          built.owner_execution_id IN ${exceptRunIds}
+          OR EXISTS (
+            SELECT 1
+            FROM ${executionLargeValueReferences} AS ref
+            WHERE ref.key = built.key
+              AND ref.execution_id IN ${exceptRunIds}
+          )
+        )
+    )`,
     isNull(executionLargeValues.deletedAt)
   )
   return db.transaction(async (tx) => {
@@ -762,15 +807,16 @@ export async function claimUnusedLargeValues(
       .orderBy(executionLargeValues.key)
       .for('update')
     /** A statement of its own, so that it sees every use recorded before the lock was granted. */
-    const used = await tx
-      .select({ key: executionLargeValues.key })
-      .from(executionLargeValues)
-      .where(and(unmarked, sql`NOT (${unreferencedLargeValuePredicate(exceptRunIds)})`))
-    const usedKeys = used.map((value) => value.key)
     await tx
       .update(executionLargeValues)
       .set({ deletedAt: new Date() })
-      .where(and(unmarked, notInArray(executionLargeValues.key, usedKeys)))
-    return new Set(usedKeys)
+      .where(and(unmarked, unreferencedLargeValuePredicate(exceptRunIds)))
+    const used = await tx
+      .select({ key: executionLargeValues.key })
+      .from(executionLargeValues)
+      .where(
+        and(inArray(executionLargeValues.key, [...keys]), isNull(executionLargeValues.deletedAt))
+      )
+    return new Set(used.map(({ key }) => key))
   })
 }

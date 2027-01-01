@@ -31585,7 +31585,8 @@ export const V2_OPERATIONS = {
       runIds: {
         kind: 'array',
         required: true,
-        describe: 'Runs to purge, by run ID. A repeated ID counts once.',
+        describe:
+          'Runs to purge, by run ID, up to 100 entries. A repeated ID is purged and reported once.',
       },
     },
   },

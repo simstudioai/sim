@@ -1,9 +1,11 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
+import { workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { describeError } from '@sim/utils/errors'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { PurgedRun } from '@/lib/api/contracts/logs'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import {
@@ -13,10 +15,11 @@ import {
 import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import type { DbTransaction } from '@/lib/db/types'
 import { logOperations } from '@/lib/logs/application/operations'
-import { purgeRunContent } from '@/lib/logs/purge/content'
-import { planRunPurge, type PurgeTarget, type PurgeTree } from '@/lib/logs/purge/plan'
+import { type PurgedContent, purgeRunContent } from '@/lib/logs/purge/content'
+import { contentIdsOf, planRunPurge, type PurgeTarget, type PurgeTree } from '@/lib/logs/purge/plan'
 import { deleteRunRecords } from '@/lib/logs/purge/records'
 import { clearAgentTurnState } from '@/lib/memory/conversation-store'
+import { findUnfinishedExecutionUploads } from '@/lib/uploads/upload-session/service'
 import { markExecutionsPurged } from '@/lib/workflows/executor/execution-id-claim'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
@@ -76,11 +79,28 @@ async function recordPurge(
   }
 }
 
+/** Those of `workspaceIds` the organization owns, none of which can move until the transaction ends. */
+async function holdWorkspacesOf(
+  tx: DbTransaction,
+  organizationId: string,
+  workspaceIds: readonly string[]
+): Promise<Set<string>> {
+  const owned = await tx
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(
+      and(inArray(workspace.id, [...workspaceIds]), eq(workspace.organizationId, organizationId))
+    )
+    .orderBy(workspace.id)
+    .for('share')
+  return new Set(owned.map(({ id }) => id))
+}
+
 /** Deletes the content of every run in `targets`, each on its own, and says how each one ended. */
 async function purgeContent(
   targets: readonly PurgeTarget[]
-): Promise<{ keptValueCounts: Map<string, number>; failures: Map<string, string> }> {
-  const purging = targets.map((target) => target.runId)
+): Promise<{ purgedContent: Map<string, PurgedContent>; failures: Map<string, string> }> {
+  const purging = targets.flatMap(contentIdsOf)
   const signal = AbortSignal.timeout(CONTENT_BUDGET_MS)
   /** Many of these runs can share a workflow, whose turns are then cleared for all of them at once. */
   const clearedTurns = new Map<string, Promise<void>>()
@@ -94,14 +114,24 @@ async function purgeContent(
     )
   }
 
-  const keptValueCounts = new Map<string, number>()
+  /** No index narrows this read to the runs, so it is made once for all of them. */
+  let unfinishedUploads: ReturnType<typeof findUnfinishedExecutionUploads> | undefined
+  const loadUnfinishedUploads = () =>
+    (unfinishedUploads ??= findUnfinishedExecutionUploads(purging))
+
+  const purgedContent = new Map<string, PurgedContent>()
   const failures = new Map<string, string>()
   await mapWithConcurrency(targets, RUN_CONCURRENCY, async (target) => {
     try {
       signal.throwIfAborted()
-      keptValueCounts.set(
+      purgedContent.set(
         target.runId,
-        await purgeRunContent(target, { purging, clearAgentTurns, signal })
+        await purgeRunContent(target, {
+          purging,
+          clearAgentTurns,
+          unfinishedUploads: await loadUnfinishedUploads(),
+          signal,
+        })
       )
     } catch (error) {
       logger.error('Run content could not be purged completely', {
@@ -111,7 +141,7 @@ async function purgeContent(
       failures.set(target.runId, signal.aborted ? OUT_OF_TIME : INCOMPLETE)
     }
   })
-  return { keptValueCounts, failures }
+  return { purgedContent, failures }
 }
 
 /**
@@ -120,8 +150,9 @@ async function purgeContent(
  *
  * Each run ends on its own. Content goes first and the rows that name it last, so a run whose
  * content could not all be deleted keeps its log, is reported as failed, and is finished by purging
- * it again. The rows, the check that the caller is still an administrator, and the audit entry
- * commit together, so no log disappears without a record of who purged it.
+ * it again. The rows, the check that the caller still administers the organization that owns the
+ * workspace, and the audit entry commit together, so no log disappears without a record of who
+ * purged it.
  */
 export const purgeRunLogs = defineAuthorizedWorkspaceUseCase({
   operation: logOperations.purge,
@@ -145,12 +176,8 @@ export const purgeRunLogs = defineAuthorizedWorkspaceUseCase({
     const targets = [...new Set(ready.flatMap((tree) => tree.targets))]
 
     /** First, so that an interrupted purge never leaves a copy served that no retry would find. */
-    await markExecutionsPurged(
-      db,
-      targets.map((target) => target.runId),
-      'purging'
-    )
-    const { keptValueCounts, failures } = await purgeContent(targets)
+    await markExecutionsPurged(db, targets.flatMap(contentIdsOf), 'purging')
+    const { purgedContent, failures } = await purgeContent(targets)
     const failureOf = (tree: PurgeTree) =>
       tree.targets.map((target) => failures.get(target.runId)).find(Boolean)
 
@@ -158,9 +185,20 @@ export const purgeRunLogs = defineAuthorizedWorkspaceUseCase({
     const source = { operation: logOperations.purge, organizationId, principal, request }
     const { purged, authorized } = await db
       .transaction(async (tx) => {
-        const authorized = await isOrganizationAdminOrOwner(userId, organizationId, tx, 'share')
-        const emptied = authorized ? ready.filter((tree) => !failureOf(tree)) : []
-        const purged = await deleteRunRecords(tx, emptied)
+        /** Membership is locked before workspaces, as every writer of workspace access does. */
+        const administers = await isOrganizationAdminOrOwner(userId, organizationId, tx, 'share')
+        const owned = await holdWorkspacesOf(tx, organizationId, [
+          context.workspaceId,
+          ...targets.map((target) => target.workspaceId),
+        ])
+        const authorized = administers && owned.has(context.workspaceId)
+        const emptied = authorized
+          ? ready.filter(
+              (tree) =>
+                !failureOf(tree) && tree.targets.every((target) => owned.has(target.workspaceId))
+            )
+          : []
+        const purged = await deleteRunRecords(tx, emptied, purgedContent)
         await recordPurge(tx, source, targets, purged)
         return { purged, authorized }
       })
@@ -189,7 +227,7 @@ export const purgeRunLogs = defineAuthorizedWorkspaceUseCase({
         outcome: 'purged',
         customBlockRunCount: tree.targets.length - 1,
         keptValueCount: tree.targets.reduce(
-          (total, target) => total + (keptValueCounts.get(target.runId) ?? 0),
+          (total, target) => total + (purgedContent.get(target.runId)?.keptValueCount ?? 0),
           0
         ),
       }

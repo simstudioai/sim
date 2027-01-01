@@ -1,6 +1,5 @@
 import { db } from '@sim/db'
 import { project, uploadSession } from '@sim/db/schema'
-import { describeError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import {
@@ -15,7 +14,6 @@ import {
   PROJECT_FILE_PREFIX_CLEANUP_EVENT,
   PROJECT_STORAGE_RECONCILE_EVENT,
 } from '@/lib/projects/files/outbox-events'
-import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
 import {
   outboxDeadlineNear,
   storageCleanupAvailableAt,
@@ -209,24 +207,14 @@ const cleanupPrefix: OutboxHandler<unknown> = async (raw, context) => {
   for (let index = payload.uploadCursor ?? 0; index < uploads.length; index++) {
     const upload = uploads[index]
     context.signal.throwIfAborted()
-    try {
-      await abortProviderUpload({
-        provider: upload.storageProvider,
-        method: upload.method,
-        providerUploadId: upload.providerUploadId,
-        uploadId: upload.id,
-        key: upload.finalKey,
-        context: 'project',
-      })
-    } catch (error) {
-      const details = describeError(error)
-      if (
-        details.code !== 'NoSuchUpload' &&
-        details.name !== 'NoSuchUpload' &&
-        !isObjectNotFoundError(error)
-      )
-        throw error
-    }
+    await abortProviderUpload({
+      provider: upload.storageProvider,
+      method: upload.method,
+      providerUploadId: upload.providerUploadId,
+      uploadId: upload.id,
+      key: upload.finalKey,
+      context: 'project',
+    })
     if ((index + 1) % 20 === 0 || index === uploads.length - 1)
       await context.checkpointPayload({ uploadCursor: index + 1 })
     if (outboxDeadlineNear(context)) {

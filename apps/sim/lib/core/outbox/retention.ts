@@ -20,6 +20,7 @@ import {
 import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-recovery-event'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
 import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
+import { UPLOAD_SWEEP_EVENT } from '@/lib/logs/purge/upload-sweep-event'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
@@ -86,6 +87,7 @@ const PRUNABLE_OUTBOX_EVENT_TYPES = [
   UNUSED_DOCUMENT_DIGEST_EVENT,
   RETIRED_WORKSPACE_NOTICE_EVENT,
   SCIM_DEFERRED_PROJECTION_EVENT,
+  UPLOAD_SWEEP_EVENT,
 ] as const
 
 /**

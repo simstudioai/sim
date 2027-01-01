@@ -11,10 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  */
 vi.mock('node:fs/promises', { spy: true })
 
-const { testUploadDirectory, mockS3Presign, mockS3PartUrls } = vi.hoisted(() => ({
+const { testUploadDirectory, mockS3Presign, mockS3PartUrls, mockS3Abort } = vi.hoisted(() => ({
   testUploadDirectory: `/tmp/sim-upload-session-provider-${process.pid}`,
   mockS3Presign: vi.fn(),
   mockS3PartUrls: vi.fn(),
+  mockS3Abort: vi.fn(),
 }))
 
 vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
@@ -24,10 +25,12 @@ vi.mock('@/lib/uploads/config', () => uploadsConfigMock)
 vi.mock('@/lib/uploads/providers/s3/client', () => ({
   getS3PresignedUploadUrl: mockS3Presign,
   getS3MultipartPartUrls: mockS3PartUrls,
+  abortS3MultipartUpload: mockS3Abort,
 }))
 
 import { buildStorageKeySegment } from '@/lib/uploads/core/storage-key'
 import {
+  abortProviderUpload,
   createPutProviderTransfer,
   getMultipartProviderPartUrls,
   headProviderObject,
@@ -369,3 +372,27 @@ async function temporaryFiles(relativeDirectory: string): Promise<string[]> {
   )
   return entries.filter((entry) => entry.startsWith('.'))
 }
+
+describe('aborting a multipart upload', () => {
+  const abort = () =>
+    abortProviderUpload({
+      provider: 's3',
+      method: 'multipart',
+      providerUploadId: 'provider-upload-1',
+      uploadId: 'upload-1',
+      key: 'workspace/workspace-1/file.bin',
+      context: CONTEXT,
+    })
+
+  it('can be repeated once the provider no longer has the upload, and reports other failures', async () => {
+    mockS3Abort.mockRejectedValueOnce(
+      Object.assign(new Error('The specified upload does not exist.'), { name: 'NoSuchUpload' })
+    )
+    await expect(abort()).resolves.toBeUndefined()
+
+    for (const name of ['NoSuchBucket', 'AccessDenied']) {
+      mockS3Abort.mockRejectedValueOnce(Object.assign(new Error(name), { name }))
+      await expect(abort()).rejects.toMatchObject({ name })
+    }
+  })
+})

@@ -1,3 +1,4 @@
+import { addAbortSignal } from 'node:stream'
 import { db } from '@sim/db'
 import {
   asyncJobs,
@@ -5,8 +6,6 @@ import {
   executionLargeValueReferences,
   executionLargeValues,
   jobExecutionLogs,
-  pausedExecutions,
-  resumeQueue,
   uploadSession,
   workflow,
   workflowExecutionLogs,
@@ -17,7 +16,7 @@ import { toStringOrNull } from '@sim/utils/coerce'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { chunkArray } from '@sim/utils/helpers'
 import { toArray, toRecord } from '@sim/utils/object'
-import { and, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm'
+import { and, type AnyColumn, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
 import { deleteExecutionStream } from '@/lib/execution/event-buffer'
 import { getExecutionKeyParts } from '@/lib/execution/payloads/access-keys'
@@ -29,12 +28,20 @@ import {
 import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import { deleteProgressMarkers } from '@/lib/logs/execution/progress-markers'
 import { TRACE_STORE_REF_KEY } from '@/lib/logs/execution/trace-store'
-import type { PurgeTarget } from '@/lib/logs/purge/plan'
+import { contentIdsOf, type PurgeTarget } from '@/lib/logs/purge/plan'
 import { UPLOAD_SWEEP_EVENT } from '@/lib/logs/purge/upload-sweep-event'
+import { isUsingCloudStorage } from '@/lib/uploads/config'
 import { executionFolder } from '@/lib/uploads/contexts/execution/utils'
 import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
 import { listStorageKeyPage, storageCleanupAvailableAt } from '@/lib/uploads/core/prefix-sweep'
+import { LOCAL_UPLOAD_METADATA_SUFFIX } from '@/lib/uploads/core/storage-key'
 import { deleteFiles, downloadFileStream } from '@/lib/uploads/core/storage-service'
+import {
+  abortUnfinishedUploads,
+  UPLOAD_SESSION_TTL_MS,
+  type UploadSessionRecord,
+} from '@/lib/uploads/upload-session/service'
+import { hasDotSegment, sanitizeFileKey } from '@/lib/uploads/utils/file'
 import { deleteExecutionBase64Cache } from '@/lib/uploads/utils/user-file-base64.server'
 import { SCHEDULE_EXECUTION_QUEUE_NAME } from '@/lib/workflows/schedules/execution-limits'
 
@@ -74,48 +81,82 @@ async function readRecordedRun({ runId, kind }: PurgeTarget): Promise<RecordedRu
   return {
     workflowId: run?.workflowId ?? null,
     executionData: toRecord(run?.executionData),
-    fileKeys: toArray(run?.files).flatMap((file) => toStringOrNull(toRecord(file).key) ?? []),
+    /** A key with a dot segment names no object, and storage refuses to delete it. */
+    fileKeys: toArray(run?.files)
+      .flatMap((file) => toStringOrNull(toRecord(file).key) ?? [])
+      .filter((key) => !hasDotSegment(key)),
   }
 }
 
-/**
- * The workflow a run paused in and the ids it was resumed under, one row for each. A resume logs under
- * the run's own id, but it streams, and stores values too large for its stream, under its own.
- */
-function loadPauses(runId: string) {
-  return db
-    .selectDistinct({
-      workflowId: pausedExecutions.workflowId,
-      resumedAs: resumeQueue.newExecutionId,
-    })
-    .from(pausedExecutions)
-    .leftJoin(resumeQueue, eq(resumeQueue.pausedExecutionId, pausedExecutions.id))
-    .where(eq(pausedExecutions.executionId, runId))
-}
+type ExecutionFolder = Parameters<typeof executionFolder>[0]
 
 /** A path segment that stays inside its folder, which a run id or a recorded key may not. */
 function isFolderName(segment: string): boolean {
   return /^[A-Za-z0-9._:-]+$/.test(segment) && segment !== '.' && segment !== '..'
 }
 
-/** The workspace and workflow `key` is stored under, when it is an object of one of `runIds`. */
-function runFolderOf(
-  key: string,
-  runIds: ReadonlySet<string>
-): { workspaceId: string; workflowId: string } | null {
-  const parts = getExecutionKeyParts(key)
-  return parts &&
-    runIds.has(parts.executionId) &&
-    isFolderName(parts.workspaceId) &&
-    isFolderName(parts.workflowId)
-    ? parts
+/**
+ * The folder `key` is stored in, when it names one of `runIds`. Keys once had no `execution/` first. A
+ * caller can have made the key up, so it does not say whose object it is.
+ */
+function runFolderOf(key: string, runIds: ReadonlySet<string>): ExecutionFolder | null {
+  const older = key.split('/')
+  const folder =
+    getExecutionKeyParts(key) ??
+    (older.length === 4 && older[0] !== 'execution'
+      ? { workspaceId: older[0], workflowId: older[1], executionId: older[2] }
+      : null)
+  return folder &&
+    runIds.has(folder.executionId) &&
+    isFolderName(folder.workspaceId) &&
+    isFolderName(folder.workflowId)
+    ? folder
     : null
 }
 
-async function* archiveText(keys: readonly string[]): AsyncGenerator<string> {
+/** Those of `workflowIds` that are in the workspace now. What they stored before a move came along. */
+async function findWorkflowsIn(
+  workspaceId: string,
+  workflowIds: ReadonlySet<string>
+): Promise<Set<string>> {
+  const found = new Set<string>()
+  for (const chunk of chunkArray([...workflowIds], KEY_CHUNK_SIZE)) {
+    const workflows = await db
+      .select({ id: workflow.id })
+      .from(workflow)
+      .where(and(inArray(workflow.id, chunk), eq(workflow.workspaceId, workspaceId)))
+    for (const { id } of workflows) found.add(id)
+  }
+  return found
+}
+
+/** Those of `keys` that are recorded as files of the workspace. */
+async function findFilesRecordedIn(
+  workspaceId: string,
+  keys: readonly string[]
+): Promise<Set<string>> {
+  const found = new Set<string>()
+  for (const chunk of chunkArray([...keys], KEY_CHUNK_SIZE)) {
+    const files = await db
+      .select({ key: workspaceFiles.key })
+      .from(workspaceFiles)
+      .where(
+        and(
+          inArray(workspaceFiles.key, chunk),
+          eq(workspaceFiles.workspaceId, workspaceId),
+          eq(workspaceFiles.context, 'execution')
+        )
+      )
+    for (const { key } of files) found.add(key)
+  }
+  return found
+}
+
+async function* archiveText(keys: readonly string[], signal: AbortSignal): AsyncGenerator<string> {
   for (const key of keys) {
     try {
-      for await (const chunk of await downloadFileStream({ key, context: 'execution' }))
+      const archive = await downloadFileStream({ key, context: 'execution' })
+      for await (const chunk of addAbortSignal(signal, archive))
         yield Buffer.from(chunk).toString('latin1')
     } catch (error) {
       /** An archive that is already gone names nothing; one that cannot be read fails the purge. */
@@ -269,6 +310,98 @@ async function listFolder(folder: string, signal: AbortSignal): Promise<string[]
   }
 }
 
+/** Where `folder` is stored. A local disk has `_` for most punctuation in the names of folders. */
+const storedFolder = (folder: string): string =>
+  isUsingCloudStorage() ? folder : sanitizeFileKey(folder)
+
+/** The run id in an execution key, as {@link storedFolder} names its folder. */
+const storedRunName = (key: AnyColumn) => sql`translate(split_part(${key}, '/', 4), '.:', '__')`
+
+interface RunFolders {
+  folders: readonly string[]
+  runIds: ReadonlySet<string>
+  /** Whose records say which run stored an object. A move brings the records along. */
+  workspaceId: string
+  signal: AbortSignal
+}
+
+/**
+ * Lists the objects in a run's folders, and the recorded files among them whose path is not their key.
+ *
+ * On a local disk the folder of `run_1` is also that of `run.1`, so there the objects of such a run are
+ * matched to recorded keys and those of other runs are left out. Throws when an object has no record
+ * and another run may have stored it.
+ */
+async function listRunObjects({
+  folders,
+  runIds,
+  workspaceId,
+  signal,
+}: RunFolders): Promise<{ keys: string[]; renamedFileKeys: string[] }> {
+  const listed = (
+    await mapWithConcurrency(
+      [...new Set(folders.map(storedFolder))],
+      STORAGE_CONCURRENCY,
+      (folder) => listFolder(folder, signal)
+    )
+  ).flat()
+  const names = [...runIds].filter((id) => /[._:]/.test(id)).map((id) => id.replace(/[.:]/g, '_'))
+  if (isUsingCloudStorage() || names.length === 0) return { keys: listed, renamedFileKeys: [] }
+
+  const [files, values, uploads, runs] = await Promise.all([
+    db
+      .select({ key: workspaceFiles.key })
+      .from(workspaceFiles)
+      .where(
+        and(
+          eq(workspaceFiles.workspaceId, workspaceId),
+          eq(workspaceFiles.context, 'execution'),
+          inArray(storedRunName(workspaceFiles.key), names)
+        )
+      ),
+    db
+      .select({ key: executionLargeValues.key })
+      .from(executionLargeValues)
+      .where(
+        and(
+          eq(executionLargeValues.workspaceId, workspaceId),
+          inArray(storedRunName(executionLargeValues.key), names)
+        )
+      ),
+    db
+      .select({ key: uploadSession.finalKey })
+      .from(uploadSession)
+      .where(
+        and(
+          eq(uploadSession.workspaceId, workspaceId),
+          inArray(storedRunName(uploadSession.finalKey), names)
+        )
+      ),
+    db
+      .select({ id: workflowExecutionLogs.executionId })
+      .from(workflowExecutionLogs)
+      .where(
+        and(
+          eq(workflowExecutionLogs.workspaceId, workspaceId),
+          inArray(sql`translate(${workflowExecutionLogs.executionId}, '.:', '__')`, names)
+        )
+      ),
+  ])
+  const keyAt = new Map(
+    [...files, ...values, ...uploads].map(({ key }) => [sanitizeFileKey(key), key])
+  )
+  const isOwn = (key: string) => Boolean(runFolderOf(key, runIds))
+  const shared = runs.some(({ id }) => !runIds.has(id)) || ![...keyAt.values()].every(isOwn)
+  const keys = listed.flatMap((path) => {
+    const sidecar = path.endsWith(LOCAL_UPLOAD_METADATA_SUFFIX) ? LOCAL_UPLOAD_METADATA_SUFFIX : ''
+    const key = keyAt.get(path.slice(0, path.length - sidecar.length))
+    if (key) return isOwn(key) ? `${key}${sidecar}` : []
+    if (shared) throw new Error('A stored object could belong to another run')
+    return path
+  })
+  return { keys, renamedFileKeys: files.map(({ key }) => key).filter(isOwn) }
+}
+
 const deleteFileRows = (keys: readonly string[]) =>
   db
     .delete(workspaceFiles)
@@ -276,7 +409,8 @@ const deleteFileRows = (keys: readonly string[]) =>
 
 /**
  * Deletes the upload records of the files at `keys`. A link signed for an upload outlives its record
- * and could write the file again, so the upload's own folder is swept once the link has expired.
+ * and could write the file again, so the upload's own folder is swept once the link has expired. A
+ * transfer that began before then may still be running, so it is swept again a day later.
  */
 async function deleteUploadRows(keys: readonly string[]): Promise<void> {
   await db.transaction(async (tx) => {
@@ -284,15 +418,23 @@ async function deleteUploadRows(keys: readonly string[]): Promise<void> {
       .delete(uploadSession)
       .where(inArray(uploadSession.finalKey, [...keys]))
       .returning({ key: uploadSession.finalKey, createdAt: uploadSession.createdAt })
-    await enqueueOutboxEvents(
-      tx,
-      UPLOAD_SWEEP_EVENT,
-      uploads
-        .filter(({ createdAt }) => storageCleanupAvailableAt(createdAt).getTime() > Date.now())
-        .map(({ key }) => ({ folder: key.slice(0, key.lastIndexOf('/') + 1) })),
-      { availableAt: storageCleanupAvailableAt() }
-    )
+    const unsettledSince = Date.now() - UPLOAD_SESSION_TTL_MS
+    const sweeps = uploads
+      .filter(({ createdAt }) => createdAt.getTime() > unsettledSince)
+      .map(({ key }) => ({ folder: storedFolder(key.slice(0, key.lastIndexOf('/') + 1)) }))
+    for (const availableAt of [
+      storageCleanupAvailableAt(),
+      new Date(Date.now() + UPLOAD_SESSION_TTL_MS),
+    ])
+      await enqueueOutboxEvents(tx, UPLOAD_SWEEP_EVENT, sweeps, { availableAt })
   })
+}
+
+interface DeleteObjectsOptions {
+  purging: readonly string[]
+  /** Files whose rows are kept, for a retry that could not find the file or its run without them. */
+  keepRowsOf: ReadonlySet<string>
+  signal: AbortSignal
 }
 
 /**
@@ -304,21 +446,21 @@ async function deleteUploadRows(keys: readonly string[]): Promise<void> {
  */
 async function deleteStoredObjects(
   keys: readonly string[],
-  purging: readonly string[],
-  signal: AbortSignal
+  { purging, keepRowsOf, signal }: DeleteObjectsOptions
 ): Promise<number> {
   let kept = 0
   for (const chunk of chunkArray([...keys], KEY_CHUNK_SIZE)) {
     const used = await claimUnusedLargeValues(chunk, purging)
     kept += used.size
     const doomed = chunk.filter((key) => !used.has(key))
-    await deleteFileRows(doomed.filter((key) => !parseLargeValueStorageKey(key)))
+    const spentRows = doomed.filter((key) => !keepRowsOf.has(key))
+    await deleteFileRows(spentRows.filter((key) => !parseLargeValueStorageKey(key)))
     await deleteUploadRows(doomed)
     const { failed } = await deleteFiles(doomed, 'execution', signal)
     signal.throwIfAborted()
     if (failed.length > 0)
       throw new Error(`Could not delete ${failed.length} stored objects: ${failed[0].error}`)
-    await deleteFileRows(doomed)
+    await deleteFileRows(spentRows)
   }
   return kept
 }
@@ -344,31 +486,39 @@ async function deleteRunJobs({ jobIds }: PurgeTarget): Promise<void> {
 }
 
 interface PurgeContentOptions {
-  /** Every run being purged together, so that values only they share can go. */
+  /** Every run being purged together, and its resumes, so that values only they share can go. */
   purging: readonly string[]
   /** Clears what the purged runs left in the agent turns of these workflows. */
   clearAgentTurns: (workflowIds: Iterable<string>) => Promise<void>
+  /** The uploads for any run in `purging` that never completed. */
+  unfinishedUploads: readonly UploadSessionRecord[]
   signal: AbortSignal
+}
+
+export interface PurgedContent {
+  /** How many stored values stay because something else uses them. */
+  keptValueCount: number
+  /** Deleted files whose rows still have to go, with the run's own. */
+  fileKeys: string[]
 }
 
 /**
  * Deletes what a run stored beyond its own rows: its files, stored values and trace, with the rows
  * that name them, its copies in Redis, and what background jobs and agents kept of it. Throws when
  * any of it could not be deleted. The run's own rows must outlive this call, because they and the
- * trace, which goes last, are how a retry finds the rest. Returns how many stored values it kept
- * because something else uses them.
+ * trace, which goes last, are how a retry finds the rest.
  */
 export async function purgeRunContent(
   target: PurgeTarget,
-  { purging, clearAgentTurns, signal }: PurgeContentOptions
-): Promise<number> {
+  { purging, clearAgentTurns, unfinishedUploads, signal }: PurgeContentOptions
+): Promise<PurgedContent> {
   const { runId } = target
   if (!isFolderName(runId)) throw new Error('Run id cannot name a storage folder')
-  const [run, pauses] = await Promise.all([readRecordedRun(target), loadPauses(runId)])
-  const resumes = pauses.flatMap(({ workflowId, resumedAs }) =>
+  const run = await readRecordedRun(target)
+  const resumes = target.pauses.flatMap(({ workflowId, resumedAs }) =>
     resumedAs ? { workflowId, executionId: resumedAs } : []
   )
-  const runIds = new Set([runId, ...resumes.map((resume) => resume.executionId)])
+  const runIds = new Set(contentIdsOf(target))
   const values = await loadStoredValues(runIds, target.workspaceId)
 
   const traceRef = run.executionData[TRACE_STORE_REF_KEY]
@@ -377,32 +527,71 @@ export async function purgeRunContent(
   /** Which stored value is the trace was lost with the log, so each of the run's own may be it. */
   if (target.kind === 'unlogged') traceKeys = [...values].filter((key) => runFolderOf(key, runIds))
 
-  const workspaceIds = new Set([target.workspaceId])
   const workflowIds = new Set(
     await findChildWorkflowIds(
-      traceKeys.length > 0 ? archiveText(traceKeys) : [JSON.stringify(run.executionData)],
+      traceKeys.length > 0 ? archiveText(traceKeys, signal) : [JSON.stringify(run.executionData)],
       signal
     )
   )
   if (run.workflowId) workflowIds.add(run.workflowId)
-  for (const pause of pauses) workflowIds.add(pause.workflowId)
-  /** A moved workflow's earlier runs stay stored under the workspace it left. */
-  for (const key of [...traceKeys, ...values, ...run.fileKeys]) {
-    const folder = runFolderOf(key, runIds)
-    if (!folder) continue
-    workspaceIds.add(folder.workspaceId)
-    workflowIds.add(folder.workflowId)
-  }
-  const folders = [...workspaceIds].flatMap((workspaceId) =>
-    [...[...workflowIds].map((workflowId) => ({ workflowId, executionId: runId })), ...resumes].map(
-      (part) => executionFolder({ workspaceId, ...part })
-    )
-  )
-  const stored = (
-    await mapWithConcurrency(folders, STORAGE_CONCURRENCY, (folder) => listFolder(folder, signal))
-  ).flat()
+  for (const pause of target.pauses) workflowIds.add(pause.workflowId)
 
-  const files = new Set([...stored, ...run.fileKeys.filter((key) => runFolderOf(key, runIds))])
+  /** The log lists every file a caller named in the run's input, whoever stored it. */
+  const listed = [...traceKeys, ...run.fileKeys].flatMap((key) => {
+    const folder = runFolderOf(key, runIds)
+    return folder ? { key, folder } : []
+  })
+  const [ownWorkflowIds, recordedKeys] = await Promise.all([
+    findWorkflowsIn(
+      target.workspaceId,
+      new Set([...workflowIds, ...listed.map(({ folder }) => folder.workflowId)])
+    ),
+    findFilesRecordedIn(
+      target.workspaceId,
+      listed.map(({ key }) => key)
+    ),
+  ])
+  /** What a workflow stored before it moved here stays under the workspace it left. */
+  const isOwnFolder = (folder: Pick<ExecutionFolder, 'workspaceId' | 'workflowId'>) =>
+    folder.workspaceId === target.workspaceId || ownWorkflowIds.has(folder.workflowId)
+  const ownListedKeys = listed
+    .filter(({ key, folder }) => recordedKeys.has(key) || isOwnFolder(folder))
+    .map(({ key }) => key)
+  const keyFolders = [...values, ...target.fileKeys, ...ownListedKeys].flatMap(
+    (key) => runFolderOf(key, runIds) ?? []
+  )
+  for (const { workflowId } of keyFolders) workflowIds.add(workflowId)
+
+  const uploadKeys = await abortUnfinishedUploads(
+    unfinishedUploads.filter(({ finalKey }) => {
+      const folder = runFolderOf(finalKey, runIds)
+      return folder !== null && isOwnFolder(folder)
+    })
+  )
+  const workspaceIds = new Set([
+    target.workspaceId,
+    ...keyFolders.map(({ workspaceId }) => workspaceId),
+  ])
+  const folders = [...workspaceIds].flatMap((workspaceId) =>
+    [...[...workflowIds].map((workflowId) => ({ workflowId, executionId: runId })), ...resumes]
+      .map((part) => ({ workspaceId, ...part }))
+      .filter(isOwnFolder)
+  )
+  const stored = await listRunObjects({
+    folders: [...folders, ...keyFolders].map(executionFolder),
+    runIds,
+    workspaceId: target.workspaceId,
+    signal,
+  })
+  const rowsToKeep = new Set([...target.fileKeys, ...stored.renamedFileKeys])
+
+  const files = new Set([
+    ...stored.keys,
+    ...stored.renamedFileKeys,
+    ...uploadKeys,
+    ...target.fileKeys,
+    ...ownListedKeys,
+  ])
   const usedElsewhere = await findKeysUsedElsewhere(
     [...files].filter((key) => !values.has(key)),
     target.workspaceId,
@@ -411,7 +600,16 @@ export async function purgeRunContent(
   const doomed = new Set([...files, ...values].filter((key) => !usedElsewhere.has(key)))
   const doomedTraces = traceKeys.filter((key) => doomed.delete(key))
 
-  const kept = await deleteStoredObjects([...doomed], purging, signal)
-  await Promise.all([deleteLiveCopies(runIds), clearAgentTurns(workflowIds), deleteRunJobs(target)])
-  return usedElsewhere.size + kept + (await deleteStoredObjects(doomedTraces, purging, signal))
+  const options = { purging, keepRowsOf: rowsToKeep, signal }
+  const kept = await deleteStoredObjects([...doomed], options)
+  await Promise.all([
+    deleteLiveCopies(runIds),
+    clearAgentTurns(ownWorkflowIds),
+    deleteRunJobs(target),
+  ])
+  const keptTraces = await deleteStoredObjects(doomedTraces, options)
+  return {
+    keptValueCount: usedElsewhere.size + kept + keptTraces,
+    fileKeys: [...rowsToKeep].filter((key) => !usedElsewhere.has(key)),
+  }
 }

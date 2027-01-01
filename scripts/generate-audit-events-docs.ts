@@ -224,7 +224,8 @@ const EVENTS: Readonly<Record<string, Partial<Record<Action, string>>>> = {
     WORKFLOW_FORK_SYNC_INCLUDED: 'A workflow was included in fork sync.',
     WORKFLOW_RUN_RESUMED: 'A person or API caller answered a step that had paused a run.',
     WORKFLOW_RUN_LOGS_EXPORTED: 'Workflow run logs were exported.',
-    WORKFLOW_RUN_LOGS_PURGED: 'Workflow run logs were permanently purged.',
+    WORKFLOW_RUN_LOGS_PURGED:
+      'Workflow run logs were permanently purged, or a purge of them started and could not finish.',
     SCHEDULE_UPDATED: "A workflow's schedule was turned on or off, by a person or by Sim.",
     WEBHOOK_UPDATED:
       "A workflow's webhook trigger was turned on or off, by a person or by Sim, or could not be removed from its provider.",

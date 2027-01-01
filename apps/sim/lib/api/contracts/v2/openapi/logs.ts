@@ -265,7 +265,7 @@ const declaredRoutes = [
       operationId: 'purgeLogs',
       summary: 'Purge logs',
       description:
-        "Permanently delete the logs of up to 100 runs, with their inputs, outputs, traces, and files. This cannot be undone. Only an owner or admin of the organization that owns the workspace can purge, with a personal API key or an OAuth access token; workspace API keys are rejected. Runs of child workflows and custom blocks that a run started are purged with it. Runs succeed or fail independently, so read each run's `outcome`: a `200` does not mean every run was purged. A run that is running, paused, or ended moments ago is refused. Repeating a request is safe and finishes a run that `failed`. Usage records are kept for billing and hold no run content. A purge does not reach database backups, data already exported or sent by data drains, conversation memory, Chat conversations, workflow test reports, records a run wrote to tables, files, or knowledge bases, or copies held by model providers and other services the run called.",
+        "Permanently delete the logs of up to 100 runs, with their inputs, outputs, traces, and files, and the custom block runs they started. Only an owner or admin of the workspace's organization can purge; workspace API keys are rejected. Read each run's `outcome`: a `200` does not mean every run was purged. Runs in progress, paused, or just ended are refused. Purging a `failed` run again finishes it. Backups, exports, conversation memory, and Chat are not reached.",
       errors: [...RESOURCE_ERRORS],
       success: { description: 'How the purge ended for each run.' },
     }),

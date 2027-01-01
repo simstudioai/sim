@@ -785,6 +785,7 @@ export function usePurgeLogs(workspaceId: string, { refreshLogs }: UsePurgeLogsO
     onSettled: async () => {
       await refreshLogs()
       queryClient.removeQueries({ queryKey: logKeys.all, type: 'inactive' })
+      queryClient.invalidateQueries({ queryKey: logKeys.executionSnapshots() })
       queryClient.invalidateQueries({ queryKey: logKeys.lists() })
       queryClient.invalidateQueries({ queryKey: logKeys.details() })
       queryClient.invalidateQueries({ queryKey: logKeys.byExecutionAll() })

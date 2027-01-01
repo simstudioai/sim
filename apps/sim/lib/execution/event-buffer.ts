@@ -418,19 +418,22 @@ export async function flushExecutionStreamReplayBuffer(
   return false
 }
 
-/** Drops a stream's stored events and the bytes they held in the Redis budgets, and starts it empty. */
-async function emptyExecutionStream(redis: Redis, executionId: string): Promise<void> {
-  const currentSequence = Number(await redis.get(getSeqKey(executionId)).catch(() => 0))
-  const replayStartEventId = Number.isFinite(currentSequence) ? currentSequence + 1 : 1
-  const metaKey = getMetaKey(executionId)
-  const meta = (await redis.hgetall(metaKey).catch(() => ({}))) as Record<string, string>
+/**
+ * Drops a stream's stored events and starts it empty at `replayStartEventId`. The bytes the events
+ * held are released from the run's Redis budget, and from the budget of the user `meta` names.
+ */
+async function emptyExecutionStream(
+  redis: Redis,
+  executionId: string,
+  { meta, replayStartEventId }: { meta: Record<string, string>; replayStartEventId: number }
+): Promise<void> {
   const userId = typeof meta.userId === 'string' ? meta.userId : undefined
   const budgetKeys = getRedisBudgetKeys({ kind: 'execution', id: executionId, userId })
   await redis.eval(
     RESET_STREAM_SCRIPT,
     2 + budgetKeys.length,
     getEventsKey(executionId),
-    metaKey,
+    getMetaKey(executionId),
     ...budgetKeys,
     String(replayStartEventId),
     new Date().toISOString(),
@@ -442,7 +445,10 @@ async function emptyExecutionStream(redis: Redis, executionId: string): Promise<
 export async function resetExecutionStreamBuffer(executionId: string): Promise<boolean> {
   const redis = getRedisClient()
   try {
-    await emptyExecutionStream(redis, executionId)
+    const currentSequence = Number(await redis.get(getSeqKey(executionId)).catch(() => 0))
+    const replayStartEventId = Number.isFinite(currentSequence) ? currentSequence + 1 : 1
+    const meta = await redis.hgetall(getMetaKey(executionId)).catch(() => ({}))
+    await emptyExecutionStream(redis, executionId, { meta, replayStartEventId })
     return true
   } catch (error) {
     logger.warn('Failed to reset execution stream buffer', {
@@ -456,7 +462,8 @@ export async function resetExecutionStreamBuffer(executionId: string): Promise<b
 /** Deletes a finished run's stream entirely, and throws when Redis could not. */
 export async function deleteExecutionStream(executionId: string): Promise<void> {
   const redis = getRedisClient()
-  await emptyExecutionStream(redis, executionId)
+  const meta = await redis.hgetall(getMetaKey(executionId))
+  await emptyExecutionStream(redis, executionId, { meta, replayStartEventId: 1 })
   await redis.del(getMetaKey(executionId), getSeqKey(executionId))
 }
 

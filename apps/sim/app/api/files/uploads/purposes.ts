@@ -8,7 +8,9 @@ import type { WorkspaceOperation } from '@/lib/core/application'
 import type { ExecutionContext } from '@/lib/uploads/contexts/execution/utils'
 import { assertWorkspaceFileFolderTarget } from '@/lib/uploads/contexts/workspace'
 import {
+  abortUploadSession,
   assertUploadSessionAuthBinding,
+  type CreatedUploadSession,
   createUploadSession,
   UploadSessionError,
   type UploadSessionRecord,
@@ -101,19 +103,35 @@ export async function createPurposeUploadSession(
         localOrigin,
       })
     case 'execution_attachment':
-      await requireExecutionPermission(userId, body)
-      return createUploadSession({
-        purpose: body.purpose,
-        workspaceId: body.workspaceId,
-        workflowId: body.workflowId,
-        executionId: body.executionId,
-        userId,
-        fileName: body.name,
-        contentType: body.contentType,
-        fileSize: body.size,
-        localOrigin,
-      })
+      return createExecutionUploadSession(userId, body, localOrigin)
   }
+}
+
+async function createExecutionUploadSession(
+  userId: string,
+  body: Extract<CreateInternalFileUploadBody, { purpose: 'execution_attachment' }>,
+  localOrigin: string
+): Promise<CreatedUploadSession> {
+  await requireExecutionPermission(userId, body)
+  const session = await createUploadSession({
+    purpose: body.purpose,
+    workspaceId: body.workspaceId,
+    workflowId: body.workflowId,
+    executionId: body.executionId,
+    userId,
+    fileName: body.name,
+    contentType: body.contentType,
+    fileSize: body.size,
+    localOrigin,
+  })
+  try {
+    /** A purge that began since the check above may not have seen this session. */
+    await requireUnpurgedExecution(body.executionId)
+  } catch (error) {
+    await abortUploadSession(session)
+    throw error
+  }
+  return session
 }
 
 /**
@@ -240,7 +258,11 @@ async function requireExecutionPermission(
   if (authorization.workflow.workspaceId !== workspaceId) {
     throw new UploadSessionError('forbidden', 'Workflow does not belong to the upload workspace')
   }
-  /** An upload still open when its run was purged would bring content back. */
+  await requireUnpurgedExecution(executionId)
+}
+
+/** An upload still open when its run was purged would bring content back. */
+async function requireUnpurgedExecution(executionId: string): Promise<void> {
   if (await isAnyExecutionPurged([executionId]))
     throw new UploadSessionError('conflict', 'The logs of this run were purged')
 }

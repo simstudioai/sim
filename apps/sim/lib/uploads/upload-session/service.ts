@@ -90,7 +90,7 @@ export const UPLOAD_SESSION_PART_SIZE = 8 * 1024 * 1024
  */
 const UPLOAD_SESSION_LOCAL_PUT_MAX_BYTES = UPLOAD_SESSION_PART_SIZE
 const UPLOAD_SESSION_MAX_PART_URLS = 100
-const UPLOAD_SESSION_TTL_MS = 24 * 60 * 60 * 1000
+export const UPLOAD_SESSION_TTL_MS = 24 * 60 * 60 * 1000
 const UPLOAD_SESSION_ASSET_MAX_BYTES = 5 * 1024 * 1024
 
 const PROCESSING_LEASE_MS = 5 * 60 * 1000
@@ -1069,7 +1069,8 @@ async function markUploadSessionCompleted(
 }
 
 export async function abortUploadSession(
-  session: UploadSessionRecord
+  session: UploadSessionRecord,
+  discardStored: (claimed: UploadSessionRecord) => Promise<void> = discardIncompleteProviderState
 ): Promise<UploadSessionRecord> {
   if (session.status === 'aborted' || session.status === 'expired') return session
   if (session.status === 'completed') {
@@ -1100,7 +1101,7 @@ export async function abortUploadSession(
     uploadToken: session.uploadToken,
   }
   try {
-    await discardIncompleteProviderState(claimed)
+    await discardStored(claimed)
     const completedAt = new Date()
     const [row] = await db
       .update(uploadSession)
@@ -1128,6 +1129,45 @@ export async function abortUploadSession(
       .where(and(eq(uploadSession.id, claimed.id), eq(uploadSession.processingLeaseId, leaseId)))
     throw error
   }
+}
+
+/** The uploads of these runs that never completed, in any workspace. */
+export async function findUnfinishedExecutionUploads(
+  executionIds: readonly string[]
+): Promise<UploadSessionRecord[]> {
+  const uploads = await db
+    .select()
+    .from(uploadSession)
+    .where(
+      and(
+        inArray(uploadSession.status, [
+          'uploading',
+          'completing',
+          'finalizing',
+          'aborting',
+          'aborted',
+          'expired',
+        ]),
+        inArray(uploadSession.executionId, [...executionIds])
+      )
+    )
+  return uploads.map((upload) => sessionFromRow(upload, ''))
+}
+
+/**
+ * Aborts unfinished uploads and deletes the parts they stored. Throws while a request is still
+ * completing one. Returns the keys of their objects, which the caller deletes whatever they hold: a
+ * signed link can store something other than what was declared, and can do so after the abort.
+ */
+export async function abortUnfinishedUploads(
+  uploads: readonly UploadSessionRecord[]
+): Promise<string[]> {
+  for (const upload of uploads) {
+    /** Its object is a registered file by now, which is deleted as one. */
+    if (upload.status === 'finalizing' && upload.completedFileId) continue
+    await abortUploadSession(upload, discardStoredParts)
+  }
+  return uploads.map((upload) => upload.finalKey)
 }
 
 export async function cleanupExpiredUploadSessions(): Promise<{
@@ -1563,6 +1603,10 @@ async function discardIncompleteProviderState(session: UploadSessionRecord): Pro
     })
     return
   }
+  await discardStoredParts(session)
+}
+
+async function discardStoredParts(session: UploadSessionRecord): Promise<void> {
   await abortProviderUpload({
     provider: session.storageProvider,
     method: session.method,

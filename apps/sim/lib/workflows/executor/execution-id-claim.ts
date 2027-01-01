@@ -113,7 +113,7 @@ export async function markExecutionsPurged(
   await client
     .insert(idempotencyKey)
     .values(
-      [...executionIds].sort().map((executionId) => ({
+      [...new Set(executionIds)].sort().map((executionId) => ({
         key: claimKey(executionId),
         result: { status, executionId } satisfies PurgedExecutionRecord,
       }))
@@ -126,9 +126,10 @@ export async function markExecutionsPurged(
 
 async function findExecutionsMarked(
   executionIds: readonly string[],
-  statuses: readonly PurgedExecutionRecord['status'][]
+  statuses: readonly PurgedExecutionRecord['status'][],
+  client: DbOrTx = db
 ): Promise<string[]> {
-  const marked = await db
+  const marked = await client
     .select({ executionId: sql<string>`${idempotencyKey.result} ->> 'executionId'` })
     .from(idempotencyKey)
     .where(
@@ -146,6 +147,9 @@ export async function isAnyExecutionPurged(executionIds: readonly string[]): Pro
 }
 
 /** Those of `executionIds` whose purge has finished. */
-export async function findPurgedExecutions(executionIds: readonly string[]): Promise<string[]> {
-  return findExecutionsMarked(executionIds, ['purged'])
+export async function findPurgedExecutions(
+  executionIds: readonly string[],
+  client?: DbOrTx
+): Promise<string[]> {
+  return findExecutionsMarked(executionIds, ['purged'], client)
 }
