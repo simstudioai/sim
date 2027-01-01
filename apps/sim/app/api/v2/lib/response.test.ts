@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { InsufficientScopeError } from '@/lib/core/application'
+import { InsufficientScopeError, NoWorkspaceAccessError } from '@/lib/core/application'
+import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
+import { readResponseError } from '@/lib/core/utils/response-error'
 import {
   v2CaughtOrchestrationError,
   v2Error,
@@ -24,6 +27,38 @@ describe('v2 403 insufficient_scope challenge', () => {
     await expect(response?.json()).resolves.toMatchObject({
       error: { code: 'FORBIDDEN', details: { code: 'INSUFFICIENT_SCOPE' } },
     })
+  })
+})
+
+/**
+ * A refusal whose body names no cause must still log one, or a 403/404 from a cross-tenant check
+ * is indistinguishable in logs from any other; and the logged cause must never reach the body,
+ * where it would confirm the target exists.
+ */
+describe('v2 refusal reason in logs', () => {
+  it.each([
+    ['no reach into the workspace', new NoWorkspaceAccessError(), 403, 'NO_ACCESS'],
+    [
+      'no membership in the organization',
+      new OrganizationMembershipNotFoundError(),
+      404,
+      'NO_ACCESS',
+    ],
+    ['a refusal naming no cause', new OrchestrationError('forbidden', 'Nope'), 403, 'FORBIDDEN'],
+  ])('logs %s without putting it in the body', async (_case, error, status, reason) => {
+    const response = v2CaughtOrchestrationError(error)
+
+    expect(response?.status).toBe(status)
+    expect(response && readResponseError(response)?.errorReason).toBe(reason)
+    await expect(response?.json()).resolves.toEqual({
+      error: { code: status === 404 ? 'NOT_FOUND' : 'FORBIDDEN', message: error.message },
+    })
+  })
+
+  it('logs no reason for a failure that is not a refusal', () => {
+    const response = v2CaughtOrchestrationError(new OrchestrationError('not_found', 'Gone'))
+
+    expect(response && readResponseError(response)?.errorReason).toBeUndefined()
   })
 })
 

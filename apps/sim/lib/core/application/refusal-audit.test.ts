@@ -152,7 +152,7 @@ describe('refusal audit', () => {
     expect(JSON.stringify(mockRecordAccessDenied.mock.calls[0])).not.toContain('stranger')
   })
 
-  it('records nothing for a probe, a missing resource, or a plan limit', async () => {
+  it('records nothing for a probe, a missing resource, a plan limit, or a hidden block type', async () => {
     mockPermission.mockResolvedValue(null)
     const principal = createSessionPrincipal({ userId: 'member-2' })
     await expect(renameWidget.authorize({ principal, input: {} })).rejects.toThrow()
@@ -162,6 +162,10 @@ describe('refusal audit', () => {
     await refuse(principal)
     execute.mockRejectedValue(
       new ForbiddenOperationError('WORKSPACE_PLAN_CAPABILITY_REQUIRED', 'Upgrade')
+    )
+    await refuse(principal)
+    execute.mockRejectedValue(
+      new ForbiddenOperationError('BLOCK_TYPE_NOT_AVAILABLE', 'Block type "api" is not available')
     )
     await refuse(principal)
     expect(mockRecordAccessDenied).not.toHaveBeenCalled()
