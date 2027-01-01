@@ -25,7 +25,7 @@ import { escapeLikePattern } from '@sim/utils/string'
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { OrganizationSettingsSection } from '@/components/settings/navigation'
-import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
+import { removeWorkspacesFromAccessGrants } from '@/lib/access-grants/repository'
 import { isSubscriptionBackedEntitlement } from '@/lib/billing/core/subscription'
 import {
   isOrganizationOwner,
@@ -732,7 +732,7 @@ export async function cleanupSourceOrganizationArtifactsTx(
     .delete(permissionGroupWorkspace)
     .where(eq(permissionGroupWorkspace.workspaceId, params.workspaceId))
     .returning({ permissionGroupId: permissionGroupWorkspace.permissionGroupId })
-  await removeWorkspaceFromAccessGrants(tx, params.sourceOrganizationId, params.workspaceId)
+  await removeWorkspacesFromAccessGrants(tx, params.sourceOrganizationId, [params.workspaceId])
 
   const [sourceOrg] = await tx
     .select({ dataRetentionSettings: organization.dataRetentionSettings })

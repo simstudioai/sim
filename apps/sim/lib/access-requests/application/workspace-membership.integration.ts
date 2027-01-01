@@ -2,6 +2,7 @@ import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
 import {
+  accessGrantScope,
   apiKey,
   auditLog,
   invitation,
@@ -32,6 +33,7 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { insertAccessGrantRecord } from '@/lib/access-grants/repository'
 import {
   cancelAccessRequest,
   createAccessRequest,
@@ -1905,6 +1907,32 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       { status: 'cancelled', decisionReason: 'The workspace left the organization.' },
     ])
     expect(await decidedEvents(requestId)).toHaveLength(1)
+  })
+
+  it('drops workspaces that leave the organization from its groups and grants', async () => {
+    const grantId = await db.transaction((tx) =>
+      insertAccessGrantRecord(tx, f.orgId, null, {
+        audience: 'people',
+        name: 'Left workspace',
+        reason: 'Fixture',
+        endsAt: null,
+        items: [{ key: 'feature:hideTablesTab', includedForKey: null, parentKeys: [] }],
+        workspaceIds: [f.workspaceIds.second],
+        directoryGroupId: null,
+      })
+    )
+
+    await detachOrganizationWorkspaces(f.orgId)
+
+    expect(
+      await db
+        .select()
+        .from(permissionGroupWorkspace)
+        .where(eq(permissionGroupWorkspace.workspaceId, f.workspaceIds.second))
+    ).toEqual([])
+    expect(
+      await db.select().from(accessGrantScope).where(eq(accessGrantScope.grantId, grantId))
+    ).toEqual([])
   })
 
   it('tells a workspace admin their invitations cannot work while requests are turned off', async () => {
