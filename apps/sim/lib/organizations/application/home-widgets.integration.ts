@@ -705,18 +705,13 @@ describe('merging several mailboxes', () => {
       if (url.includes('/me/mailFolders/inbox/messages')) {
         const page = new URL(url)
         graphUrls.push(page)
-        const top = Number(page.searchParams.get('$top'))
-        const skip = Number(page.searchParams.get('$skip') ?? 0)
-        const next = new URL(page)
-        next.searchParams.set('$skip', String(skip + top))
         return providerResponse({
-          value: outlook.slice(skip, skip + top).map((value) => ({
+          value: outlook.slice(0, Number(page.searchParams.get('$top'))).map((value) => ({
             id: `outlook-${value}`,
             subject: 'Budget',
             from: { emailAddress: { name: 'Grace', address: 'grace@example.com' } },
             receivedDateTime: minute(value),
           })),
-          ...(skip + top < outlook.length ? { '@odata.nextLink': next.toString() } : {}),
         })
       }
       if (url.includes('/users/me/profile'))
@@ -748,7 +743,8 @@ describe('merging several mailboxes', () => {
     expect(email.threads.map((thread) => thread.receivedAt)).toEqual(
       outlook.slice(0, HOME_EMAIL_THREAD_LIMIT).map(minute)
     )
-    for (const url of graphUrls) expect(url.searchParams.getAll('$select')).toHaveLength(1)
+    expect(graphUrls).toHaveLength(1)
+    expect(graphUrls[0].searchParams.getAll('$select')).toHaveLength(1)
   })
 })
 
