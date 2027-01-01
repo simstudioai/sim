@@ -116,7 +116,7 @@ const FIXES = {
   'find-shortcut-owner':
     'Open the find through `useFindShortcut` (`@/app/workspace/[workspaceId]/components/find-bar`; `surfaceRef` for a full-page surface, `containerRef` for a scoped one), which decides which surface owns Cmd/Ctrl+F; never test for the key yourself (.claude/rules/sim-styling.md "Find in view").',
   'mouse-drag-listener':
-    'Track the drag with pointer events: start it from `onPointerDown` (skip `e.button !== 0`), follow `pointermove`, and end it on both `pointerup` and `pointercancel`, with `touch-none` on the handle so a finger drags instead of scrolling. `use-details-panel-resize.ts` is the model (.claude/rules/sim-styling.md "The sanctioned forms").',
+    'A pane\'s resize handle is emcn `PanelResizer`; any other drag tracks pointer events: start it from `onPointerDown` (skip `e.button !== 0`), follow `pointermove`, and end it on both `pointerup` and `pointercancel`, with `touch-none` on the handle so a finger drags instead of scrolling. `use-details-panel-resize.ts` is the model (.claude/rules/sim-styling.md "The sanctioned forms").',
   'ime-key-guard':
     'Test the key with `isImeKeyEvent(event)` from `@sim/emcn` (a React or native event): it reads both `isComposing` and Safari\'s `keyCode` 229, so the Enter or Space that commits an input method\'s text never submits or commits the field (.claude/rules/emcn-components.md "Keyboard").',
   'disabled-reason':

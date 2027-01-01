@@ -62,6 +62,17 @@ Write the tokens in `sim-styling.md` (colour, type, spacing, radii, shadows, z-i
 
 Header and action chrome is `Chip`/`ChipLink` (variants `primary`, `destructive`, `border-shadow`; omit `variant` for the bare chip; `filled` is reserved for chip fields and triggers). Selection and toggles use the `active` prop. Delete from a record's header is `deleteAction(onSelect)` (destructive, ranked last) behind `ChipConfirmModal` (`.claude/rules/sim-settings-pages.md` → "Header actions"). A bare chip at the content edge takes `edge='start'`, and a borderless `Button` leading or ending a row takes `edge='start'`/`'end'`, never a negative margin. `Button` is only for icon-only toolbar controls, sized by `size`, never by `className`.
 
+## Alignment and motion
+
+Check alignment against `sim-styling.md` → "Optical alignment" and motion against its "Tailwind" 4 and 5. Flag:
+
+- a hand-written pull-out (`-ml-2`, `-mx-2`, `md:-mx-5`) on a container, row, chip or button that an owned bleed (`activityListClass`, `Section` or `CheckboxRow` `bleed`, the settings card) or `edge` already covers
+- a raw `chipVariants` button whose content starts or ends with a glyph beside a label but lacks `leading`/`trailing`
+- `edge` on a filled or bordered button, a badge or a field: its shape sits on the line, not its text
+- an entering or exiting surface on a curve other than `ease-out`, a literal `cubic-bezier(…)`, a framer `ease` array or name, or `ease-in`
+- `transition-all`, a hand-written `active:scale-`, or `behavior: 'smooth'`
+- a drag tracked by mouse events, or an Enter guard that tests `isComposing` instead of `isImeKeyEvent`
+
 ## Delete/Remove confirmations
 
 Use `ChipConfirmModal` (title `Delete {name}` or `Delete N {nouns}` per `sim-ui-copy.md`, `confirm={{ label, onClick }}`, destructive by default). Keep its fail-safe `defaultAction='dismiss'` per `.claude/rules/emcn-components.md` "Modal keyboard defaults". `text` is the consequence or nothing, in one ink: segments take only `bold`, and the destructive button carries the warning.

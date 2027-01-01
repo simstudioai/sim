@@ -50,9 +50,10 @@
  * - `native-control` (`sim-styling.md` "The sanctioned forms"): a JSX `<select>`, or an `<input>`
  *   whose literal `type` is one emcn draws (`checkbox`, `radio`, `date`, `time`, `range`, `color`, …).
  *   emcn's own source implements them and is not in scope.
- * - `chip-chrome` (`emcn-components.md` "Component catalogue"): a `Chip`/`ChipLink` (by its imported name)
- *   whose `className` sets a font weight or an outer margin; `m*-auto` aligns it in its row and
- *   is not counted.
+ * - `chip-chrome` (`emcn-components.md` "Component catalogue"): a `Chip`/`ChipLink` or the
+ *   `RowActionsTrigger` built on it (by its imported name) whose `className` sets a font weight or
+ *   an outer margin; `m*-auto` aligns it in its row and is not counted. A pull onto a content edge
+ *   is `edge`.
  * - `alert-owner` (`sim-styling.md` "The sanctioned forms"): a JSX element with a literal
  *   `role='alert'`. The parts that announce a failure own the role: `ChipModalError` in a dialog,
  *   `FieldError` (or a field's `error`) beside a field, `ResourceLoadError` for a failed read. Not
@@ -164,7 +165,7 @@ const FIXES = {
   'native-control':
     'Use the emcn control: `Checkbox`/`CheckboxRow` for a checkbox, `ChipSwitch` for a choice of a few values, `ChipDropdown` for a select, `ChipDatePicker`/`ChipTimePicker` for a date or time, `Slider` for a range (.claude/rules/sim-styling.md "The sanctioned forms").',
   'chip-chrome':
-    "A chip owns its type and spacing: drop the font weight, and space chips with the parent's `gap` (or `edge='start'` to line a bare chip up with the content edge), never a margin on the chip (.claude/rules/emcn-components.md \"Component catalogue\").",
+    "A chip owns its type and spacing: drop the font weight, and space chips with the parent's `gap` (or `edge='start' | 'end'` to line a bare chip's first or last mark up with the content edge), never a margin on the chip (.claude/rules/emcn-components.md \"Component catalogue\").",
   'alert-owner':
     "Announce the failure through the part that owns `role='alert'`: `ChipModalError` in a dialog (or return the rejected promise from `confirm.onClick` / `primaryAction.onClick`), emcn `FieldError` or the field's `error` beside a field, `ResourceLoadError` (`inline` to paint it in place) for a failed read, a toast for a failed action. A note that is not a failure takes `role='status'` (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'hand-rolled-progress':
@@ -591,14 +592,14 @@ function findHandProgress(file: string, program: Node): Violation[] {
   return violations
 }
 
-const CHIP_COMPONENTS = new Set(['Chip', 'ChipLink'])
+const CHIP_COMPONENTS = new Set(['Chip', 'ChipLink', 'RowActionsTrigger'])
 
 const CHIP_WEIGHT = /^font-(?:medium|semibold|bold)$/
 
 /** An outer margin; `auto` margins align a chip in its row and are layout, not spacing. */
 const CHIP_MARGIN = /^-?m[trblxyse]?-(?!auto$)/
 
-/** A `Chip`/`ChipLink` whose `className` sets a font weight or an outer margin. */
+/** A `Chip`/`ChipLink`/`RowActionsTrigger` whose `className` sets a font weight or an outer margin. */
 function findChipChrome(file: string, program: Node): Violation[] {
   const imports = importBindings(program)
   const violations: Violation[] = []
@@ -1317,7 +1318,7 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     find: (f, program) => findNativeControls(f.path, program),
   },
   {
-    wants: (f) => f.ui && f.tsx && /\bChip(?:Link)?\b/.test(f.source),
+    wants: (f) => f.ui && f.tsx && /\b(?:Chip(?:Link)?|RowActionsTrigger)\b/.test(f.source),
     find: (f, program) => findChipChrome(f.path, program),
   },
   {
