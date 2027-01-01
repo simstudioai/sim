@@ -412,13 +412,14 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     })
   }
 
-  /** The roster's order: the name it shows, then email, both by byte. */
+  /** The roster's order: the name it shows, then email, both by UTF-8 byte like `COLLATE "C"`. */
+  const byBytes = (left: string, right: string) =>
+    Buffer.compare(Buffer.from(left), Buffer.from(right))
   const byNameThenEmail = (
     left: { name: string; email: string },
     right: { name: string; email: string }
   ) =>
-    compareStrings(left.name || left.email, right.name || right.email) ||
-    compareStrings(left.email, right.email)
+    byBytes(left.name || left.email, right.name || right.email) || byBytes(left.email, right.email)
 
   /** Every page of the roster, following its cursor, plus whatever `between` does between pages. */
   async function walkRoster(
@@ -493,6 +494,34 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
         )
       )
     )
+  })
+
+  it('pages names outside the basic plane in the same order the database does', async () => {
+    const seeded = await seedPagedOrganization(3)
+    // UTF-16 puts the emoji before the full-width letter; UTF-8 bytes, and so the database, do not.
+    const wideIds = await seedUsers(['\uFF21lice', '\u{1F600} Alex'])
+    await rt.db.insert(rt.schema.member).values(
+      wideIds.map((userId) => ({
+        id: generateId(),
+        organizationId: seeded.organizationId,
+        userId,
+        role: 'member',
+      }))
+    )
+    const everyone = [
+      seeded.ownerId,
+      seeded.adminId,
+      ...seeded.memberIds,
+      ...seeded.externalIds,
+      ...wideIds,
+    ]
+    for (const limit of [1, 2, 3, 4, 5]) {
+      const listed = (await walkRoster(seeded.organizationId, seeded.ownerId, limit)).flatMap(
+        (page) => page.members
+      )
+      expect(listed.map((row) => row.userId).sort()).toEqual([...everyone].sort())
+      expect(listed).toEqual([...listed].sort(byNameThenEmail))
+    }
   })
 
   it('keeps its order stable while people join between pages', async () => {

@@ -102,11 +102,19 @@ interface RosterCursor {
   email: string
 }
 
+/**
+ * `COLLATE "C"` compares UTF-8 bytes. JavaScript's `<` compares UTF-16 units, which disagrees once a
+ * name has a character beyond the basic plane (an emoji) and the page slice would drop someone.
+ */
+function compareBytes(left: string, right: string): number {
+  return Buffer.compare(Buffer.from(left), Buffer.from(right))
+}
+
 /** The roster's order, matching {@link nameOrder} then {@link emailOrder}. */
 function comparePeople(left: { name: string; email: string }, right: typeof left): number {
   return (
-    compareStrings(left.name || left.email, right.name || right.email) ||
-    compareStrings(left.email, right.email)
+    compareBytes(left.name || left.email, right.name || right.email) ||
+    compareBytes(left.email, right.email)
   )
 }
 
