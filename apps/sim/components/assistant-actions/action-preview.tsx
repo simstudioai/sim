@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
-import { Chip, cn } from '@sim/emcn'
-import { ChevronDown, ChevronRight } from '@sim/emcn/icons'
+import { Chip, cn, DisclosureChevron } from '@sim/emcn'
 import {
   assistantActionFieldPresentation,
   assistantActionPresentation,
@@ -55,7 +54,7 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
               <Chip
                 aria-expanded={expanded}
                 aria-controls={detailsId}
-                leftIcon={expanded ? ChevronDown : ChevronRight}
+                rightAdornment={<DisclosureChevron expanded={expanded} />}
                 onClick={() => setExpanded(!expanded)}
               >
                 Details

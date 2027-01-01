@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cn, focusRingOutsetClass } from '@sim/emcn'
-import { Check, ChevronDown, Circle, Square, X } from '@sim/emcn/icons'
+import { cn, DisclosureChevron, focusRingOutsetClass } from '@sim/emcn'
+import { Check, Circle, Square, X } from '@sim/emcn/icons'
 import type {
   AgentStreamToolCall,
   AgentStreamToolStatus,
@@ -127,12 +127,6 @@ export function AgentStreamThinkingChrome({
         aria-expanded={open}
         data-testid='agent-stream-thinking-toggle'
       >
-        <ChevronDown
-          className={cn(
-            'size-3.5 transition-transform duration-150',
-            open ? 'rotate-0' : '-rotate-90'
-          )}
-        />
         {isStreaming ? (
           <ShimmerText
             className='text-sm [--shimmer-rest:var(--text-muted)]'
@@ -143,6 +137,7 @@ export function AgentStreamThinkingChrome({
         ) : (
           <span data-testid='agent-stream-thinking-label'>{label}</span>
         )}
+        <DisclosureChevron expanded={open} />
       </button>
 
       <div
@@ -227,10 +222,8 @@ export function AgentStreamToolCallsChrome({
         aria-expanded={open}
         data-testid='agent-stream-tools-toggle'
       >
-        <ChevronDown
-          className={cn('size-3.5 transition-transform', open ? 'rotate-0' : '-rotate-90')}
-        />
         <span>{isStreaming ? 'Using tools…' : 'Tools'}</span>
+        <DisclosureChevron expanded={open} />
       </button>
       {open && (
         <ul className='mt-2 space-y-1.5 text-sm text-[var(--text-muted)]'>

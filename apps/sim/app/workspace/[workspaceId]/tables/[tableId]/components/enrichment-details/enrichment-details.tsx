@@ -1,7 +1,15 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Button, ChipSwitch, cn, DetailsPanel, EmptyLine, X } from '@sim/emcn'
+import {
+  ChipSwitch,
+  cn,
+  DetailsCard,
+  DetailsCardRow,
+  DetailsPanel,
+  DetailsPanelHeader,
+  EmptyLine,
+} from '@sim/emcn'
 import { formatDuration } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
@@ -108,22 +116,6 @@ function ResultStatusText({ detail, className }: ResultStatusTextProps) {
   )
 }
 
-interface DetailRowProps {
-  label: string
-  children: React.ReactNode
-}
-
-function DetailRow({ label, children }: DetailRowProps) {
-  return (
-    <div className='flex h-10 items-center justify-between gap-4 px-3 transition-colors hover-hover:bg-[var(--surface-hover)]'>
-      <span className='shrink-0 text-caption text-[var(--text-muted)]'>{label}</span>
-      <span className='min-w-0 truncate text-right text-caption text-[var(--text-muted)] tabular-nums'>
-        {children}
-      </span>
-    </div>
-  )
-}
-
 interface EnrichmentDetailsContentProps {
   tableId: string
   rowId: string
@@ -203,23 +195,22 @@ function EnrichmentDetailsContent({
               </div>
             </div>
 
-            <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)]'>
-              <DetailRow label='Status'>
+            <DetailsCard>
+              <DetailsCardRow label='Status'>
                 <ResultStatusText detail={detail} />
-              </DetailRow>
-              <DetailRow label='Duration'>
-                {formatDuration(detail.durationMs, { precision: 2 }) || '—'}
-              </DetailRow>
-              <DetailRow label='Total cost'>{formatCost(detail.totalCost)}</DetailRow>
-              <DetailRow label='Matched provider'>{matchedLabel || '—'}</DetailRow>
-              <DetailRow label='Providers ran'>{ranCount}</DetailRow>
-            </div>
+              </DetailsCardRow>
+              <DetailsCardRow label='Duration'>
+                {formatDuration(detail.durationMs, { precision: 2 })}
+              </DetailsCardRow>
+              <DetailsCardRow label='Total cost'>{formatCost(detail.totalCost)}</DetailsCardRow>
+              <DetailsCardRow label='Matched provider'>{matchedLabel}</DetailsCardRow>
+              <DetailsCardRow label='Providers ran'>{ranCount}</DetailsCardRow>
+            </DetailsCard>
 
             {lastError && (
-              <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
-                <span className='text-caption text-[var(--text-error)]'>Error</span>
+              <DetailsCard layout='block' label='Error' error>
                 <p className='text-caption break-words text-[var(--text-muted)]'>{lastError}</p>
-              </div>
+              </DetailsCard>
             )}
           </div>
         </div>
@@ -353,21 +344,17 @@ export function EnrichmentDetails({
       aria-label='Enrichment details sidebar'
     >
       {rowId && groupId && (
-        <div className='flex h-full flex-col px-3.5 pt-3'>
-          <div className='flex items-center justify-between'>
-            <h2 className='text-sm text-[var(--text-primary)]'>Enrichment details</h2>
-            <Button variant='ghost' size='icon-sm' onClick={onClose} aria-label='Close'>
-              <X className='size-3.5' />
-            </Button>
+        <div className='flex h-full flex-col'>
+          <DetailsPanelHeader title='Enrichment details' onClose={onClose} escapeCloses />
+          <div className='flex min-h-0 flex-1 flex-col px-3.5'>
+            <EnrichmentDetailsContent
+              tableId={tableId}
+              rowId={rowId}
+              groupId={groupId}
+              groupName={groupName}
+              isOpen={isOpen}
+            />
           </div>
-
-          <EnrichmentDetailsContent
-            tableId={tableId}
-            rowId={rowId}
-            groupId={groupId}
-            groupName={groupName}
-            isOpen={isOpen}
-          />
         </div>
       )}
     </DetailsPanel>

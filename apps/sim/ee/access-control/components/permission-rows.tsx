@@ -4,6 +4,7 @@ import { type ReactNode, useId, useMemo, useState } from 'react'
 import {
   ActivityRow,
   cn,
+  DisclosureChevron,
   EmptyLine,
   focusRingClass,
   Info,
@@ -13,7 +14,6 @@ import {
   SearchField,
   useScrollEdges,
 } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
 import { CohereIcon, FalIcon } from '@/components/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import type { AccessRequestTarget, PermissionGroupAccessState } from '@/lib/access-requests/targets'
@@ -110,14 +110,7 @@ function PermissionRow({
     <>
       <OverflowText label={label} focusTarget={children ? 'nearest-interactive' : undefined} />
       {badge}
-      {children && (
-        <ChevronDown
-          className={cn(
-            'size-3.5 shrink-0 text-[var(--text-icon)] transition-transform motion-reduce:transition-none',
-            expanded && 'rotate-180'
-          )}
-        />
-      )}
+      {children && <DisclosureChevron expanded={expanded} />}
     </>
   )
   return (

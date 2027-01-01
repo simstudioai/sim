@@ -2,8 +2,17 @@
 
 import type React from 'react'
 import { memo, useRef, useState } from 'react'
-import { Button, Chip, ChipInput, cn, MENU_STYLES, Spinner, Tooltip } from '@sim/emcn'
-import { ChevronDown, ChevronRight, ChevronUp, Search, X } from '@sim/emcn/icons'
+import {
+  Button,
+  Chip,
+  ChipInput,
+  cn,
+  DisclosureChevron,
+  MENU_STYLES,
+  Spinner,
+  Tooltip,
+} from '@sim/emcn'
+import { ChevronDown, ChevronUp, Search, X } from '@sim/emcn/icons'
 import { formatShortcut } from '@/lib/core/utils/platform'
 
 const NO_MATCHES_REASON = 'No matches'
@@ -162,7 +171,7 @@ export const FindBar = memo(function FindBar({
             aria-expanded={showReplace}
             onClick={() => setShowReplace((visible) => !visible)}
           >
-            <ChevronRight className={showReplace ? 'size-3.5 rotate-90' : 'size-3.5'} />
+            <DisclosureChevron expanded={showReplace} />
           </Button>
         )}
         <ChipInput

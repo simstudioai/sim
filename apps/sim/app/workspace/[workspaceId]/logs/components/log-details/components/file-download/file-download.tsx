@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip } from '@sim/emcn'
+import { Chip, DetailsCard } from '@sim/emcn'
 import { Download } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { contractUrl } from '@/lib/api/client/request'
@@ -103,11 +103,10 @@ export function FileCards({ files, run }: FileCardsProps) {
   }
 
   return (
-    <div className='mt-1 flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
-      <span className='text-caption text-[var(--text-muted)]'>Files ({files.length})</span>
+    <DetailsCard layout='block' label={`Files (${files.length})`} className='mt-1'>
       {files.map((file, index) => (
         <FileCard key={file.id || `file-${index}`} file={file} run={run} />
       ))}
-    </div>
+    </DetailsCard>
   )
 }

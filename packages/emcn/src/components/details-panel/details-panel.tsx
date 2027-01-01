@@ -1,6 +1,12 @@
-import { type CSSProperties, forwardRef, type HTMLAttributes } from 'react'
+'use client'
+
+import { type CSSProperties, forwardRef, type HTMLAttributes, type ReactNode } from 'react'
+import { ArrowLeft, X } from '../../icons'
 import { cn } from '../../lib/cn'
+import { Button } from '../button/button'
+import { OverflowText } from '../overflow-text/overflow-text'
 import { PanelResizer, type PanelResizerProps } from '../panel-resizer/panel-resizer'
+import { Tooltip } from '../tooltip/tooltip'
 
 /** The panel's resize handle: its name, width and bounds, keyboard steps and drag start. */
 export interface DetailsPanelResize extends Pick<
@@ -91,3 +97,167 @@ export const DetailsPanel = forwardRef<HTMLDivElement, DetailsPanelProps>(
 )
 
 DetailsPanel.displayName = 'DetailsPanel'
+
+/** The header buttons' touch floor on a phone. */
+const HEADER_BUTTON_TOUCH = 'flex-none max-md:pointer-coarse:size-11'
+
+interface DetailsPanelHeaderProps {
+  title: string
+  onClose: () => void
+  /** Close's accessible name and tooltip; name the panel when a page shows more than one. */
+  closeLabel?: string
+  /** The panel also closes on Escape, so Close's tooltip shows the key. */
+  escapeCloses?: boolean
+  /** Shows a back button before the title. */
+  onBack?: () => void
+  /** Icon buttons before Close (`size='icon'`), such as previous and next. */
+  actions?: ReactNode
+}
+
+/**
+ * The one header of a side panel (a {@link DetailsPanel}, a table's sidebar, a meeting's
+ * transcript): a 48px bar over a rule with an optional back button, the title, any `actions`, and
+ * the 28px Close.
+ *
+ * @example
+ * <DetailsPanelHeader title='Log details' onClose={onClose} escapeCloses actions={navigation} />
+ */
+export function DetailsPanelHeader({
+  title,
+  onClose,
+  closeLabel = 'Close',
+  escapeCloses = false,
+  onBack,
+  actions,
+}: DetailsPanelHeaderProps) {
+  const close = (
+    <Button
+      variant='ghost'
+      size='icon'
+      onClick={onClose}
+      className={HEADER_BUTTON_TOUCH}
+      aria-label={closeLabel}
+    >
+      <X className='size-4' />
+    </Button>
+  )
+  return (
+    <div className='flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2 max-md:pointer-coarse:py-0.5'>
+      <div className='flex min-w-0 items-center gap-0.5'>
+        {onBack && (
+          <Button
+            variant='ghost'
+            size='icon'
+            onClick={onBack}
+            className={HEADER_BUTTON_TOUCH}
+            aria-label='Back'
+          >
+            <ArrowLeft className='size-4' />
+          </Button>
+        )}
+        <h2 className='flex min-w-0'>
+          <OverflowText label={title} className='text-sm text-[var(--text-primary)]' />
+        </h2>
+      </div>
+      <div className='flex flex-none items-center gap-0.5'>
+        {actions}
+        {escapeCloses ? (
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>{close}</Tooltip.Trigger>
+            <Tooltip.Content>
+              <Tooltip.Shortcut keys='Esc'>{closeLabel}</Tooltip.Shortcut>
+            </Tooltip.Content>
+          </Tooltip.Root>
+        ) : (
+          close
+        )}
+      </div>
+    </div>
+  )
+}
+
+const DETAILS_CARD_CLASS =
+  'rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)]'
+
+type DetailsCardProps = {
+  children: ReactNode
+  /** Layout only. */
+  className?: string
+} & (
+  | { layout?: 'rows'; label?: never; error?: never }
+  | {
+      layout: 'block'
+      /** The caption over the block's content. */
+      label?: string
+      /** The caption in the error ink, for a failure. */
+      error?: boolean
+    }
+)
+
+/**
+ * The one bordered card on a details panel. `rows` (the default) stacks {@link DetailsCardRow}s
+ * between rules; `block` holds free content (code, files, a message) under an optional caption.
+ *
+ * @example
+ * <DetailsCard>
+ *   <DetailsCardRow label='Status'>{status}</DetailsCardRow>
+ *   <DetailsCardRow label='Duration'>{duration}</DetailsCardRow>
+ * </DetailsCard>
+ * <DetailsCard layout='block' label='Workflow input'>{code}</DetailsCard>
+ */
+export function DetailsCard({ children, className, layout, label, error }: DetailsCardProps) {
+  if (layout !== 'block') {
+    return (
+      <div
+        className={cn(
+          'divide-y divide-[var(--border)] overflow-hidden',
+          DETAILS_CARD_CLASS,
+          className
+        )}
+      >
+        {children}
+      </div>
+    )
+  }
+  return (
+    <div className={cn('flex flex-col gap-1.5 px-2.5 py-2', DETAILS_CARD_CLASS, className)}>
+      {label !== undefined && (
+        <span
+          className={cn(
+            'text-caption',
+            error ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
+          )}
+        >
+          {label}
+        </span>
+      )}
+      {children}
+    </div>
+  )
+}
+
+interface DetailsCardRowProps {
+  label: string
+  /** The value; nothing (`null`, `undefined`, `''`, `false`) shows the one missing-value mark, `—`. */
+  children?: ReactNode
+}
+
+/**
+ * A read-only label and value on one 40px line of a {@link DetailsCard}: caption text in the muted
+ * ink, the label capped at half the row and the value truncating at the end. It takes no hover,
+ * because it does nothing when pressed.
+ */
+export function DetailsCardRow({ label, children }: DetailsCardRowProps) {
+  const missing =
+    children === null || children === undefined || children === '' || children === false
+  return (
+    <div className='flex h-10 min-w-0 items-center justify-between gap-4 px-3'>
+      <span className='max-w-1/2 shrink-0 truncate text-caption text-[var(--text-muted)]'>
+        {label}
+      </span>
+      <span className='min-w-0 truncate text-right text-caption text-[var(--text-muted)] tabular-nums'>
+        {missing ? '—' : children}
+      </span>
+    </div>
+  )
+}

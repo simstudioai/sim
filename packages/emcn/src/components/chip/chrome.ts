@@ -177,15 +177,15 @@ export const chipActiveSurfaceClass = `bg-[var(--surface-active)] ${forcedColors
  */
 export const chipDropTargetSurfaceClass = `${chipActiveSurfaceClass} outline outline-1 outline-[var(--text-subtle)] outline-offset-[-1px]`
 /**
- * The disclosure chevron that rotates to expand or collapse a sidebar section or a
- * tree row: 14px at `--text-icon`, animating on the same 150ms curve the section
- * body expands on so the chevron and what it reveals read as one gesture. Opacity
- * is in the property list for the consumers that also fade the chevron in.
+ * The disclosure chevron's chrome: 14px at `--text-icon`, animating on the same 150ms curve the
+ * section body expands on so the chevron and what it reveals read as one gesture, and still under
+ * reduced motion. Opacity is in the property list for the consumers that also fade the chevron in.
  *
- * Single source for the sidebar section headers and the two sidebar trees.
+ * A disclosure renders `DisclosureChevron`, which owns the one motion (right while collapsed, down
+ * while expanded). The class alone is for a chevron that is not a disclosure but sits beside one.
  */
 export const disclosureChevronClass =
-  'size-3.5 shrink-0 text-[var(--text-icon)] transition-[opacity,transform] duration-150'
+  'size-3.5 shrink-0 text-[var(--text-icon)] transition-[opacity,transform] duration-150 motion-reduce:transition-none'
 /** The 16px square a chip-row icon or chevron centers in, so every row's label starts on the same baseline. */
 export const chipIconSlotClass = 'inline-flex size-4 shrink-0 items-center justify-center'
 /**

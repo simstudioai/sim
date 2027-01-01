@@ -5,12 +5,12 @@ import {
   Checkbox,
   ChipLink,
   cn,
+  DisclosureChevron,
   Expandable,
   ExpandableContent,
   focusRingOutsetClass,
   Switch,
 } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -197,12 +197,7 @@ function SectionRow({
             className={cn('mt-0.75 shrink-0', !canChoose && 'invisible')}
             onClick={() => setOpen(!open)}
           >
-            <ChevronDown
-              className={cn(
-                'size-3.5 text-[var(--text-icon)] transition-transform',
-                open && canChoose && 'rotate-180'
-              )}
-            />
+            <DisclosureChevron expanded={open && canChoose} />
           </button>
         </div>
         {canOpen && (

@@ -15,13 +15,12 @@ import {
   ChipModalField,
   cn,
   CollapsibleCard,
-  disclosureChevronClass,
+  DisclosureChevron,
   EmptyLine,
   InfoCard,
   Label,
   OverflowText,
 } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
 import { humanizeBlockName } from '@sim/workflow-renderer'
 import { WORKFLOW_SOURCE_HANDLE_ID, WORKFLOW_TARGET_HANDLE_ID } from '@sim/workflow-types/workflow'
 import { getCanvasPorts } from '@/lib/workflows/blocks/canvas-ports'
@@ -269,9 +268,7 @@ const BlockCard = memo(function BlockCard({
         badge={
           <>
             <Badge>{DIFF_LABEL[entry.status]}</Badge>
-            {hasBody && (
-              <ChevronDown className={cn(disclosureChevronClass, collapsed && '-rotate-90')} />
-            )}
+            {hasBody && <DisclosureChevron expanded={!collapsed} />}
           </>
         }
       >

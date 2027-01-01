@@ -6,6 +6,7 @@ import {
   ChipCombobox,
   ChipInput,
   CollapsibleCard,
+  DetailsPanelHeader,
   EmptyLine,
   FieldDivider,
   Label,
@@ -21,7 +22,6 @@ import { deriveOutputColumnName } from '@/lib/table/column-naming'
 import {
   SidebarFieldError,
   SidebarFooter,
-  SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import type { EnrichmentConfig as EnrichmentDef } from '@/enrichments/types'
 import {
@@ -226,7 +226,7 @@ export function EnrichmentConfig({
 
   return (
     <div className='flex h-full flex-col'>
-      <SidebarHeader title={enrichment.name} onBack={onBack} onClose={onClose} />
+      <DetailsPanelHeader title={enrichment.name} onBack={onBack} onClose={onClose} />
 
       <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
         <div className='flex flex-col gap-2'>

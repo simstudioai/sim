@@ -465,3 +465,54 @@ describe('styling rules in the extension and desktop shells', () => {
     ).not.toContain('loading-state')
   })
 })
+
+describe('disclosure-chevron', () => {
+  const FILE = 'apps/sim/app/workspace/row.tsx'
+  const jsx = (...elements: string[]) => `const view = (\n<>\n${elements.join('\n')}\n</>\n)`
+
+  it('flags a chevron turned by hand, however the turn is written', () => {
+    const source = jsx(
+      "<ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} />",
+      "<ChevronRight className={open ? 'size-3.5 rotate-90' : 'size-3.5'} />",
+      "<ChevronDown className={cn(disclosureChevronClass, open && 'rotate-180')} />",
+      "<ChevronUp className='rotate-180' />"
+    )
+    expect(hits(FILE, source, 'disclosure-chevron')).toEqual([
+      'ChevronDown -rotate-90',
+      'ChevronRight rotate-90',
+      'ChevronDown rotate-180',
+      'ChevronUp rotate-180',
+    ])
+  })
+
+  it('flags a swap between two chevrons on an open state, as a component or as an element', () => {
+    const source = jsx(
+      '<Chip leftIcon={open ? ChevronDown : ChevronRight}>Details</Chip>',
+      '{open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}'
+    )
+    expect(hits(FILE, source, 'disclosure-chevron')).toEqual([
+      'ChevronDown / ChevronRight',
+      'ChevronDown / ChevronRight',
+    ])
+  })
+
+  it("allows DisclosureChevron, a still chevron, a menu trigger turning with its menu's open state and other rotated icons", () => {
+    const source = jsx(
+      '<DisclosureChevron expanded={open} />',
+      "<ChevronRight className='size-3.5 text-[var(--text-icon)]' />",
+      "<ChevronDown className='size-3.5 group-data-[state=open]:rotate-180' />",
+      "<PanelLeft className='rotate-180' />",
+      '<Chip leftIcon={open ? ChevronDown : Plus}>Add</Chip>',
+      '{sorted ? <ChevronUp /> : null}'
+    )
+    expect(hits(FILE, source, 'disclosure-chevron')).toEqual([])
+  })
+
+  it("reads UI modules only: emcn's own components and tests are not read", () => {
+    const source = "const a = <ChevronDown className={cn(open && 'rotate-180')} />"
+    expect(
+      hits('packages/emcn/src/components/combobox/combobox.tsx', source, 'disclosure-chevron')
+    ).toEqual([])
+    expect(hits('apps/sim/app/workspace/row.test.tsx', source, 'disclosure-chevron')).toEqual([])
+  })
+})

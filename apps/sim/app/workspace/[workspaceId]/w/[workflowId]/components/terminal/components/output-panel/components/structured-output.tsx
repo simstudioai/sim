@@ -11,14 +11,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  Badge,
-  ChevronDown,
-  chipGeometryClass,
-  chipHoverSurfaceClass,
-  cn,
-  disclosureChevronClass,
-} from '@sim/emcn'
+import { Badge, chipGeometryClass, chipHoverSurfaceClass, cn, DisclosureChevron } from '@sim/emcn'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { isUserFileDisplayMetadata } from '@/lib/core/utils/user-file'
@@ -73,7 +66,6 @@ const STYLES = {
     '-mx-2 h-auto min-h-7.5',
     chipHoverSurfaceClass
   ),
-  chevron: disclosureChevronClass,
   keyName: 'text-sm text-[var(--text-primary)]',
   summary: 'text-sm text-[var(--text-muted)]',
   indent: ROW_STYLES.nested,
@@ -421,7 +413,7 @@ const StructuredNode = memo(function StructuredNode({
         {!isExpanded && collapsedSummary && (
           <span className={STYLES.summary}>{collapsedSummary}</span>
         )}
-        <ChevronDown className={cn(STYLES.chevron, !isExpanded && '-rotate-90')} />
+        <DisclosureChevron expanded={isExpanded} />
       </div>
 
       {isExpanded && (
@@ -679,7 +671,7 @@ function VirtualizedRow({
           {!row.isExpanded && row.collapsedSummary && (
             <span className={STYLES.summary}>{row.collapsedSummary}</span>
           )}
-          <ChevronDown className={cn(STYLES.chevron, !row.isExpanded && '-rotate-90')} />
+          <DisclosureChevron expanded={row.isExpanded} />
         </div>
       </div>
     )

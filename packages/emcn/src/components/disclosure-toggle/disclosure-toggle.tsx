@@ -1,5 +1,6 @@
-import { cn, disclosureChevronClass, focusRingOutsetClass } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
+import { cn } from '../../lib/cn'
+import { DisclosureChevron } from '../chip/chevron'
+import { focusRingOutsetClass } from '../chip/chrome'
 
 interface DisclosureToggleProps {
   label: string
@@ -11,8 +12,12 @@ interface DisclosureToggleProps {
 }
 
 /**
- * The panel's one show/hide heading: a muted label with the disclosure chevron, turned
- * down while open. The editor's "Additional fields" and the toolbar's block sections.
+ * A show/hide heading: a muted label with the trailing {@link DisclosureChevron}, turning down
+ * while open. For a block of optional fields or a group under a label; a row that opens its own
+ * details puts the chevron at its end instead.
+ *
+ * @example
+ * <DisclosureToggle label='Additional fields' expanded={open} onToggle={() => setOpen(!open)} />
  */
 export function DisclosureToggle({
   label,
@@ -34,7 +39,7 @@ export function DisclosureToggle({
       )}
     >
       {label}
-      <ChevronDown className={cn(disclosureChevronClass, !expanded && '-rotate-90')} />
+      <DisclosureChevron expanded={expanded} />
     </button>
   )
 }

@@ -3,10 +3,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
-  ChevronDown,
   Chip,
   cn,
   CopyButton,
+  DetailsCard,
+  DisclosureChevron,
   EmptyLine,
   PanelResizer,
   SearchField,
@@ -325,12 +326,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
             aria-label={isExpanded ? 'Collapse' : 'Expand'}
             aria-expanded={isExpanded}
           >
-            <ChevronDown
-              className={cn(
-                'size-3.5 transition-transform duration-100',
-                !isExpanded && '-rotate-90'
-              )}
-            />
+            <DisclosureChevron expanded={isExpanded} />
           </Button>
         ) : (
           <div className='w-6 shrink-0' />
@@ -441,12 +437,7 @@ function DetailCodeSection({
         >
           {label}
         </span>
-        <ChevronDown
-          className={cn(
-            'size-3.5 text-[var(--text-muted)] transition-colors transition-transform duration-100 group-hover:text-[var(--text-primary)]',
-            !isOpen && '-rotate-90'
-          )}
-        />
+        <DisclosureChevron expanded={isOpen} />
       </div>
       {isOpen && <SearchableCodeViewer code={jsonString} />}
     </div>
@@ -570,11 +561,11 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
       </div>
 
       {metaEntries.length > 0 && (
-        <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
+        <DetailsCard layout='block'>
           {metaEntries.map((m) => (
             <MetaRow key={m.label} label={m.label} value={m.value} />
           ))}
-        </div>
+        </DetailsCard>
       )}
 
       {/* Keys by label: without them, React reused a single DetailCodeSection

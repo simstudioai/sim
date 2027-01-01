@@ -3,9 +3,9 @@
 import { useCallback, useMemo, useState } from 'react'
 import {
   Button,
-  cn,
   Code,
   Combobox,
+  DisclosureChevron,
   EmptyLine,
   FieldDivider,
   handleKeyboardActivation,
@@ -14,7 +14,7 @@ import {
   OverflowText,
   type PanelResizerKey,
 } from '@sim/emcn'
-import { ChevronDown, Key, X } from '@sim/emcn/icons'
+import { Key, X } from '@sim/emcn/icons'
 import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import { ReactFlowProvider } from '@xyflow/react'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -214,13 +214,7 @@ function ResolvedVariablesSection({
                 className='flex-1 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
                 focusTarget='nearest-interactive'
               />
-              <ChevronDown
-                className={cn(
-                  'size-3.5 shrink-0 transition-transform duration-100',
-                  'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]',
-                  expandedVariables && 'rotate-180'
-                )}
-              />
+              <DisclosureChevron expanded={expandedVariables} />
             </div>
             {expandedVariables && (
               <div className='relative mt-0.5 ml-3 space-y-0.5 pl-2.5'>
@@ -261,13 +255,7 @@ function ResolvedVariablesSection({
                 className='flex-1 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
                 focusTarget='nearest-interactive'
               />
-              <ChevronDown
-                className={cn(
-                  'size-3.5 shrink-0 transition-transform duration-100',
-                  'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]',
-                  expandedEnvVars && 'rotate-180'
-                )}
-              />
+              <DisclosureChevron expanded={expandedEnvVars} />
             </div>
             {expandedEnvVars && (
               <div className='relative mt-0.5 ml-3 space-y-0.5 pl-2.5'>

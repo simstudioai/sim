@@ -6,6 +6,7 @@ import {
   ChipCombobox,
   ChipInput,
   type ComboboxOptionGroup,
+  DetailsPanelHeader,
   FieldDivider,
   Label,
   Spinner,
@@ -42,7 +43,6 @@ import {
   RequiredLabel,
   SidebarFieldError,
   SidebarFooter,
-  SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { InputMappingSection } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar/input-mapping-section'
 import { RunSettingsSection } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar/run-settings-section'
@@ -536,7 +536,11 @@ export function WorkflowSidebarBody({
 
   return (
     <div className='flex h-full flex-col'>
-      <SidebarHeader title={title} onBack={showBackButton ? onBack : undefined} onClose={onClose} />
+      <DetailsPanelHeader
+        title={title}
+        onBack={showBackButton ? onBack : undefined}
+        onClose={onClose}
+      />
 
       <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
         {/* Single-output mode renames this column directly. */}

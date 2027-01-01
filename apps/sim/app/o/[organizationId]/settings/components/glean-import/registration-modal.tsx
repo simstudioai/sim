@@ -9,9 +9,9 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  DisclosureChevron,
   toast,
 } from '@sim/emcn'
-import { ChevronDown, ChevronRight } from '@sim/emcn/icons'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { mcpOauthCallbackContract } from '@/lib/api/contracts/mcp'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -102,7 +102,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
           required
         />
         <Chip
-          leftIcon={usesOwnClient ? ChevronDown : ChevronRight}
+          rightAdornment={<DisclosureChevron expanded={usesOwnClient} />}
           aria-expanded={usesOwnClient}
           disabled={pending}
           disabledReason='Setting up Glean'
