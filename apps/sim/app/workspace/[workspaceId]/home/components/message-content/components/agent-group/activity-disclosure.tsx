@@ -1,7 +1,13 @@
 'use client'
 
 import { type ReactNode, useId } from 'react'
-import { cn, DisclosureChevron, Expandable, ExpandableContent } from '@sim/emcn'
+import {
+  cn,
+  DisclosureChevron,
+  Expandable,
+  ExpandableContent,
+  focusRingOutsetClass,
+} from '@sim/emcn'
 import { ActivityViewport } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/activity-viewport'
 
 export interface ActivityDisclosureProps {
@@ -36,7 +42,10 @@ export function ActivityDisclosure({
           aria-controls={contentId}
           aria-labelledby={headerId}
           onClick={onToggle}
-          className='group/agent flex w-full min-w-0 cursor-pointer items-center gap-2 text-left'
+          className={cn(
+            'group/agent flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm text-left',
+            focusRingOutsetClass
+          )}
         >
           <span id={headerId} className='flex min-w-0'>
             {header}

@@ -54,7 +54,7 @@ import { MENU_STYLES } from '#menu-styles'
 import { OverlayPresence } from '../../hooks/use-overlay-presence'
 import { ChevronRight } from '../../icons'
 import { cn } from '../../lib/cn'
-import { chipActiveSurfaceClass, chipHoverSurfaceClass } from '../chip/chrome'
+import { chipHoverSurfaceClass, forcedColorsCursorClass } from '../chip/chrome'
 import { InsideModalContext } from '../modal/modal'
 import { isClearingSearchField } from '../search-field/search-field'
 import { TOOLTIP_MAX_WIDTH_PX, TOOLTIP_PANEL_SURFACE_CLASS } from '../tooltip/styles'
@@ -101,11 +101,13 @@ const STYLES = {
   states: {
     default: {
       /**
-       * The shared row-state pair — see {@link chipHoverSurfaceClass}.
-       * `getItemStateClasses` returns active OR hover and never both, which is
-       * what holds a checked item's surface through hover.
+       * The keyboard cursor paints the hover surface, never `--surface-active` (the
+       * selected surface), so the arrowed row and the hovered row read the same and a
+       * list never shows two selections; forced colours outline it in `Highlight`,
+       * like `DropdownMenu` rows and `Combobox` options. A checked item marks itself
+       * with its check glyph.
        */
-      active: chipActiveSurfaceClass,
+      active: `bg-[var(--surface-hover)] ${forcedColorsCursorClass}`,
       hover: chipHoverSurfaceClass,
     },
     inverted: {
@@ -609,8 +611,9 @@ PopoverScrollArea.displayName = 'PopoverScrollArea'
 
 interface PopoverItemProps extends React.HTMLAttributes<HTMLDivElement> {
   /**
-   * Whether this item has active/highlighted background styling.
-   * Use for keyboard navigation focus or persistent highlight states.
+   * Whether this item is the list's keyboard cursor. Omit it to let the popover's own
+   * arrow-key cursor decide; pass it when the caller drives the cursor (a combobox-style
+   * suggestion list). Painted as the hover surface, not as a selection.
    */
   active?: boolean
   /** Only show when not inside any folder */
@@ -751,7 +754,7 @@ interface PopoverFolderProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 
   onOpen?: () => void | Promise<void>
   /** Folder contents */
   children?: React.ReactNode
-  /** Whether currently active/selected */
+  /** Whether this folder row is the keyboard cursor; see `PopoverItem`'s `active`. */
   active?: boolean
 }
 

@@ -45,7 +45,7 @@ import { useControlTooltip } from '../tooltip/tooltip'
  * @example <Button variant='quiet' size='icon-sm' aria-label='Dismiss'><X className='size-4' /></Button>
  */
 const buttonVariants = cva(
-  `inline-flex items-center justify-center rounded-lg ${focusRingClass} ${controlTransitionClass} disabled:pointer-events-none disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`,
+  `inline-flex items-center justify-center rounded-lg ${focusRingClass} ${controlTransitionClass} disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`,
   {
     variants: {
       variant: {

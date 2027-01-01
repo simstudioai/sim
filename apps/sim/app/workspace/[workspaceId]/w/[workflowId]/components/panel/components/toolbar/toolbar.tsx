@@ -149,7 +149,7 @@ const ToolbarItem = memo(function ToolbarItem({
       onContextMenu={item.restricted ? undefined : handleContextMenu}
       className={cn(
         chipVariants({ fullWidth: true }),
-        'focus-visible:bg-[var(--surface-active)] focus-visible:outline-hidden',
+        'focus-visible:bg-[var(--surface-hover)]',
         paused
           ? 'cursor-not-allowed opacity-40'
           : draggable

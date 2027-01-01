@@ -2,7 +2,7 @@ import { forwardRef } from 'react'
 import { ArrowUp, StopFilled } from '../../icons'
 import { cn } from '../../lib/cn'
 import { Button, type ButtonProps } from '../button/button'
-import { focusRingOnFillClass, forcedColorsEdgeClass } from '../chip/chrome'
+import { controlTransitionClass, focusRingOnFillClass, forcedColorsEdgeClass } from '../chip/chrome'
 
 interface ComposerSubmitButtonProps extends Omit<
   ButtonProps,
@@ -27,7 +27,9 @@ interface ComposerSubmitButtonProps extends Omit<
  * composer keeps its look while a run elsewhere holds submission. The circle keeps its size
  * when touch enlarges the target. As Paper's send does, the circle rests in the solid ink
  * (`--surface-primary-hover`) and lifts to the primary fill on hover: the reverse of a primary
- * `Button`.
+ * `Button`. The circle, not the touch-sized button, takes the hover and the press sink: the
+ * `hover-hover` gating (a fine pointer, not while disabled) and `pressScaleClass`, spelled as
+ * `group-*` variants since `hover-hover` cannot compound.
  *
  * @example <ComposerSubmitButton canSubmit={canSubmit} onSubmit={send} running={streaming} onStop={stop} />
  */
@@ -65,9 +67,12 @@ export const ComposerSubmitButton = forwardRef<HTMLButtonElement, ComposerSubmit
       >
         <span
           className={cn(
-            'flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-primary-hover)] text-[var(--text-inverse)] transition-colors',
+            'flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-primary-hover)] text-[var(--text-inverse)] motion-safe:group-active/composer-submit:group-enabled/composer-submit:scale-97',
+            controlTransitionClass,
             forcedColorsEdgeClass,
-            active ? 'group-hover/composer-submit:bg-[var(--surface-primary)]' : 'opacity-40'
+            active
+              ? '[@media(hover:hover)_and_(pointer:fine)]:group-hover/composer-submit:group-enabled/composer-submit:bg-[var(--surface-primary)]'
+              : 'opacity-40'
           )}
         >
           {running ? (

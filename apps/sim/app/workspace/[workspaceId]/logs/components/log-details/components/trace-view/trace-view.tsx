@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
   Chip,
+  chipActiveSurfaceClass,
   cn,
   CopyButton,
   DetailsCard,
@@ -294,7 +295,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
     <div
       className={cn(
         'group relative flex min-w-0 cursor-pointer flex-col transition-colors',
-        isSelected ? 'bg-[var(--surface-active)]' : 'hover-hover:bg-[var(--surface-hover)]'
+        isSelected ? chipActiveSurfaceClass : 'hover-hover:bg-[var(--surface-hover)]'
       )}
       onClick={() => onSelect(id)}
       onKeyDown={(e) => {

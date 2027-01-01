@@ -1,7 +1,15 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Avatar, cn, EmptyLine, Label, OverflowText, RowActionsMenu } from '@sim/emcn'
+import {
+  Avatar,
+  chipActiveSurfaceClass,
+  cn,
+  EmptyLine,
+  Label,
+  OverflowText,
+  RowActionsMenu,
+} from '@sim/emcn'
 import { Columns2, Pencil, RefreshCw, SendToBack } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -180,9 +188,7 @@ export function Versions({
                 aria-pressed={isSelected}
                 className={cn(
                   'flex h-9 cursor-pointer items-center px-4 transition-colors duration-100',
-                  isSelected
-                    ? 'bg-[var(--surface-active)]'
-                    : 'hover-hover:bg-[var(--surface-hover)]'
+                  isSelected ? chipActiveSurfaceClass : 'hover-hover:bg-[var(--surface-hover)]'
                 )}
                 onClick={() => handleRowClick(v.version)}
                 onKeyDown={(e) => {

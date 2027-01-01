@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject, useEffect, useId } from 'react'
-import { cn, MENU_STYLES, MenuLoadingRow } from '@sim/emcn'
+import { cn, forcedColorsCursorClass, MENU_STYLES, MenuLoadingRow } from '@sim/emcn'
 import type { Editor } from '@tiptap/core'
 import {
   SUGGESTION_GROUP_LABEL_CLASS,
@@ -129,7 +129,7 @@ export function SuggestionList<T>({
               data-index={index}
               className={cn(
                 SUGGESTION_ITEM_CLASS,
-                index === activeIndex && 'bg-[var(--surface-active)]'
+                index === activeIndex && `bg-[var(--surface-hover)] ${forcedColorsCursorClass}`
               )}
               onMouseEnter={() => setActiveIndex(index)}
               onMouseDown={(event) => event.preventDefault()}

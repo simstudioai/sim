@@ -26,6 +26,7 @@ export {
   disclosureChevronClass,
   focusRingClass,
   focusRingOutsetClass,
+  forcedColorsCursorClass,
   pressScaleClass,
   textLinkClass,
   titleLinkClass,

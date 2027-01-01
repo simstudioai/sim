@@ -51,14 +51,18 @@ export function CheckboxRow({
   return (
     <div
       className={cn(
-        'flex min-h-7.5 min-w-0 items-center gap-2 rounded-lg px-2 transition-colors hover-hover:bg-[var(--surface-hover)]',
+        'flex min-h-7.5 min-w-0 items-center gap-2 rounded-lg px-2 transition-colors',
+        !checkbox.disabled && 'hover-hover:bg-[var(--surface-hover)]',
         bleed && '-mx-2',
         className
       )}
     >
       <label
         htmlFor={id}
-        className='flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch py-1.25'
+        className={cn(
+          'flex min-w-0 flex-1 items-center gap-2 self-stretch py-1.25',
+          checkbox.disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+        )}
       >
         <span className='flex h-5 shrink-0 items-center self-start'>
           <Checkbox id={id} className='before:hidden' {...checkbox} />
