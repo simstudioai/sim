@@ -51,6 +51,8 @@ import {
 export interface FileWorkspaceMembershipRequestInput {
   /** The workspace admin inviting, already authorized for the workspace by the invitation. */
   inviterId: string
+  /** Whether the inviter acts as themselves, so their approver standing counts. */
+  inviterHoldsGrants: boolean
   inviterName: string
   workspaceId: string
   organizationId: string
@@ -145,7 +147,12 @@ export async function fileWorkspaceMembershipRequestTx(
   /** The permission-group lock comes after the rows above, as every invitation write takes it. */
   await beginAccessRequestFiling(tx, organizationId)
   if (
-    !needsInvitationApproval(await readInvitationApproval(inviterId, workspaceId, { executor: tx }))
+    !needsInvitationApproval(
+      await readInvitationApproval(inviterId, workspaceId, {
+        holdsGrants: input.inviterHoldsGrants,
+        executor: tx,
+      })
+    )
   )
     throw new InvitationApprovalChangedError()
 

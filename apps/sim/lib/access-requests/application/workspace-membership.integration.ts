@@ -51,8 +51,12 @@ import {
   transferUserBetweenOrganizations,
 } from '@/lib/billing/organizations/membership'
 import { resendInvitation } from '@/lib/invitations/application/manage-invitation'
-import { sendInvitationBatch } from '@/lib/invitations/application/send-invitation-batch'
+import {
+  sendInvitationBatch,
+  sendWorkspaceInvitationBatch,
+} from '@/lib/invitations/application/send-invitation-batch'
 import { acceptInvitation, revokeInvitationAsAdmin, updateInvitation } from '@/lib/invitations/core'
+import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { setWorkspaceMember } from '@/lib/workspaces/application/set-member'
@@ -667,6 +671,32 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await requestsFor('target')).toHaveLength(0)
   })
 
+  it('files a request when a Chat turn that stands in for an organization admin adds a member', async () => {
+    const standIn = await sendWorkspaceInvitationBatch.execute({
+      principal: createCopilotChatPrincipal(
+        {
+          userId: f.users.orgAdmin,
+          userIsActing: false,
+          workspaceId: f.workspaceIds.main,
+          chatId: generateId(),
+        },
+        'sim:settings'
+      ),
+      input: {
+        workspaceIds: [f.workspaceIds.main],
+        emails: [emailOf('target')],
+        permission: 'write',
+      },
+    })
+
+    expect(standIn).toMatchObject({
+      added: [],
+      requested: [{ email: emailOf('target'), workspaceId: f.workspaceIds.main }],
+    })
+    expect(await roleOf('target')).toBeNull()
+    expect(await requestsFor('target')).toMatchObject([{ status: 'pending' }])
+  })
+
   it('answers an organization admin inviting someone who already has that access as unchanged', async () => {
     await grantRole('target', 'admin')
 
@@ -944,9 +974,12 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     let roleChange: ReturnType<typeof updateWorkspacePermissionRecords> | undefined
     try {
       const filingPid = await waitForBlockedBy(gate.pid)
-      roleChange = updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.orgAdmin, [
-        { userId: f.users.target, permissions: 'admin' },
-      ])
+      roleChange = updateWorkspacePermissionRecords(
+        f.workspaceIds.main,
+        f.users.orgAdmin,
+        [{ userId: f.users.target, permissions: 'admin' }],
+        { actorHoldsGrants: true }
+      )
       await vi.waitFor(async () => expect(await blockedBy([gate.pid, filingPid])).toHaveLength(2), {
         timeout: 5_000,
         interval: 25,
@@ -1668,19 +1701,28 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     await grantRole('target', 'write')
 
     await expect(
-      updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.wsAdmin, [
-        { userId: f.users.target, permissions: 'admin' },
-      ])
+      updateWorkspacePermissionRecords(
+        f.workspaceIds.main,
+        f.users.wsAdmin,
+        [{ userId: f.users.target, permissions: 'admin' }],
+        { actorHoldsGrants: true }
+      )
     ).rejects.toThrow("needs an organization admin to approve raising a member's access")
     expect(await roleOf('target')).toBe('write')
 
-    await updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.wsAdmin, [
-      { userId: f.users.target, permissions: 'read' },
-    ])
+    await updateWorkspacePermissionRecords(
+      f.workspaceIds.main,
+      f.users.wsAdmin,
+      [{ userId: f.users.target, permissions: 'read' }],
+      { actorHoldsGrants: true }
+    )
     expect(await roleOf('target')).toBe('read')
-    await updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.orgAdmin, [
-      { userId: f.users.target, permissions: 'admin' },
-    ])
+    await updateWorkspacePermissionRecords(
+      f.workspaceIds.main,
+      f.users.orgAdmin,
+      [{ userId: f.users.target, permissions: 'admin' }],
+      { actorHoldsGrants: true }
+    )
     expect(await roleOf('target')).toBe('admin')
   })
 
@@ -1730,9 +1772,12 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     })
     await held
 
-    const roleChange = updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.wsAdmin, [
-      { userId: f.users.target, permissions: 'write' },
-    ])
+    const roleChange = updateWorkspacePermissionRecords(
+      f.workspaceIds.main,
+      f.users.wsAdmin,
+      [{ userId: f.users.target, permissions: 'write' }],
+      { actorHoldsGrants: true }
+    )
     let sending: ReturnType<typeof invite> | undefined
     try {
       await vi.waitFor(async () => expect(await blocked()).toBe(1), {
@@ -1768,9 +1813,12 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       .where(eq(workspace.id, f.workspaceIds.main))
 
     await expect(
-      updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.orgAdmin, [
-        { userId: f.users.target, permissions: 'write' },
-      ])
+      updateWorkspacePermissionRecords(
+        f.workspaceIds.main,
+        f.users.orgAdmin,
+        [{ userId: f.users.target, permissions: 'write' }],
+        { actorHoldsGrants: true }
+      )
     ).rejects.toMatchObject({ detailCode: 'WORKSPACE_RETIRED' })
     expect(await roleOf('target')).toBe('read')
   })
@@ -1804,9 +1852,12 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     await subscribeToAccessRequestEvents()
     const requestId = await fileForTarget()
 
-    await updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.orgAdmin, [
-      { userId: f.users.target, permissions: 'write' },
-    ])
+    await updateWorkspacePermissionRecords(
+      f.workspaceIds.main,
+      f.users.orgAdmin,
+      [{ userId: f.users.target, permissions: 'write' }],
+      { actorHoldsGrants: true }
+    )
 
     await expectClosedBy(requestId, 'orgAdmin')
   })

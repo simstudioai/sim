@@ -254,7 +254,8 @@ export class WorkspacePermissionError extends HttpError {
 export async function updateWorkspacePermissionRecords(
   workspaceId: string,
   actorId: string,
-  updates: WorkspacePermissionUpdate[]
+  updates: WorkspacePermissionUpdate[],
+  { actorHoldsGrants }: { actorHoldsGrants: boolean }
 ) {
   const workspaceRow = await db
     .select({
@@ -511,7 +512,10 @@ export async function updateWorkspacePermissionRecords(
       if (
         raisesAccess &&
         needsInvitationApproval(
-          await readInvitationApproval(actorId, workspaceId, { executor: tx })
+          await readInvitationApproval(actorId, workspaceId, {
+            holdsGrants: actorHoldsGrants,
+            executor: tx,
+          })
         )
       ) {
         throw new WorkspacePermissionError(

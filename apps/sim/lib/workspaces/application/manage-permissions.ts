@@ -5,6 +5,7 @@ import { findCause } from '@sim/utils/errors'
 import { defineAuthorizedWorkspaceUseCase, ForbiddenOperationError } from '@/lib/core/application'
 import { OrchestrationError, type OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { workspacePermissionOperations } from '@/lib/workspaces/application/operations'
 import {
@@ -95,11 +96,10 @@ async function applyPermissionUpdates(
 ) {
   const parsed = workspacePermissionUpdatesSchema.safeParse({ updates })
   if (!parsed.success) throw new OrchestrationError('validation', parsed.error.issues[0].message)
-  return updateWorkspacePermissionRecords(
-    workspaceId,
-    actorUserId(principal),
-    parsed.data.updates
-  ).catch((error: unknown) => {
+  const actorId = actorUserId(principal)
+  return updateWorkspacePermissionRecords(workspaceId, actorId, parsed.data.updates, {
+    actorHoldsGrants: principalHoldsGrants(principal, actorId),
+  }).catch((error: unknown) => {
     throw callerSafeStoreFailure(error)
   })
 }

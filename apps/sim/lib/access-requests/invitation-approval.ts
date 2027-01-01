@@ -17,7 +17,8 @@ import {
 /**
  * How a group's `invitationApproval` applies to one person in one workspace. `groupRequires` is
  * their group there asking for approval; `isApprover` is them being an owner or admin of the
- * workspace's organization, who approve such requests and are exempt. Approval applies only to an
+ * workspace's organization acting as themselves, who approve such requests and are exempt. A Chat
+ * turn that stands in for an admin is held to the group, as it is for every other restriction. Approval applies only to an
  * organization's shared workspaces: a member workspace's sharing stays under the group's ordinary
  * invitation setting, and a workspace outside an organization has no one to approve.
  */
@@ -33,13 +34,14 @@ export function needsInvitationApproval(approval: InvitationApproval): boolean {
 }
 
 /**
- * Reads {@link InvitationApproval} for `userId` in `workspaceId`. Pass the transaction's executor
- * to read it under the locks the caller holds.
+ * Reads {@link InvitationApproval} for `userId` in `workspaceId`. `holdsGrants` says whether they
+ * act as themselves (`principalHoldsGrants`); only then can they be an approver. Pass the
+ * transaction's executor to read it under the locks the caller holds.
  */
 export async function readInvitationApproval(
   userId: string,
   workspaceId: string,
-  options: { executor?: DbOrTx } = {}
+  options: { holdsGrants: boolean; executor?: DbOrTx }
 ): Promise<InvitationApproval> {
   const executor = options.executor ?? db
   const [row] = await executor
@@ -49,9 +51,9 @@ export async function readInvitationApproval(
     .limit(1)
   const organizationId = row?.organizationId ?? null
   if (!organizationId) return { organizationId, groupRequires: false, isApprover: false }
-  const isApprover = isOrgAdminRole(
-    await readOrganizationRole(userId, organizationId, { executor })
-  )
+  const isApprover =
+    options.holdsGrants &&
+    isOrgAdminRole(await readOrganizationRole(userId, organizationId, { executor }))
   if (row?.memberUserId) return { organizationId, groupRequires: false, isApprover }
   const { config } = await resolveVerifiedUserAccessControlContext(
     userId,
@@ -78,7 +80,8 @@ export async function invitationNeedsApproval(
   executor: DbOrTx = db,
   approval?: InvitationApproval
 ): Promise<boolean> {
-  approval ??= await readInvitationApproval(inviterId, workspaceId, { executor })
+  /** Sending held an inviter who was not acting as themselves to approval, so an admin's stands. */
+  approval ??= await readInvitationApproval(inviterId, workspaceId, { holdsGrants: true, executor })
   if (needsInvitationApproval(approval)) return true
   const { organizationId } = approval
   if (!organizationId || approval.isApprover) return false
