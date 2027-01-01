@@ -19,17 +19,18 @@ export const SETTINGS_FRAME_ATTRIBUTE = { 'data-settings-frame': '' } as const
 /**
  * The section around a settings card or list. Flat: the emcn `Section` geometry (14px medium
  * header 8px above its rows, rows bleeding 8px past the column). In the frame: the title 12px
- * above the card, both on the column's edge.
+ * above the card, the card on the column's edge.
  */
 export const SETTINGS_SECTION_CLASS =
   '@container/section -mx-2 flex min-w-0 flex-col gap-2 in-data-[settings-frame]:mx-0 in-data-[settings-frame]:gap-3'
 
 /**
  * The section's header line: the title, then any quiet actions on its right. In the frame it is
- * a fixed 24px line and a 32px action overhangs it, so every title stands 12px above its card.
+ * a fixed 24px line and a 32px action overhangs it, so every title stands 12px above its card,
+ * indented 21px (the card's 1px line and 20px inset) so it sits on the text inside the card.
  */
 export const SETTINGS_SECTION_HEADER_CLASS =
-  'flex h-5 items-center gap-0.5 pl-2 text-[var(--text-primary)] text-sm in-data-[settings-frame]:h-6 in-data-[settings-frame]:gap-2 in-data-[settings-frame]:pl-0'
+  'flex h-5 items-center gap-0.5 pl-2 text-[var(--text-primary)] text-sm in-data-[settings-frame]:h-6 in-data-[settings-frame]:gap-2 in-data-[settings-frame]:pl-5.25'
 
 /** The header's action cluster. */
 export const SETTINGS_SECTION_ACTIONS_CLASS =
