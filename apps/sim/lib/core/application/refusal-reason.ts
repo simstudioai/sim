@@ -19,15 +19,15 @@ export function hasNoReach(error: OrchestrationError): boolean {
   )
 }
 
+/** A refusal's cause in the closed vocabulary logs and audit rows use. */
+export type RefusalReason = ForbiddenDetailCode | 'NO_ACCESS' | 'FORBIDDEN'
+
 /**
  * Why authorization refused a caller, in a closed vocabulary safe for logs and audit rows: its
  * detail code when it names one, `NO_ACCESS` when the caller has no reach into the target, and
  * `FORBIDDEN` for any other refusal. `NO_ACCESS` never goes on the wire, where it would confirm
  * to an outsider that the target exists.
  */
-/** A refusal's cause in the closed vocabulary logs and audit rows use. */
-export type RefusalReason = ForbiddenDetailCode | 'NO_ACCESS' | 'FORBIDDEN'
-
 export function refusalReason(error: OrchestrationError): RefusalReason {
   if (error instanceof ForbiddenOperationError) return error.detailCode
   return hasNoReach(error) ? 'NO_ACCESS' : 'FORBIDDEN'
