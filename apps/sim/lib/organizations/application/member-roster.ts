@@ -123,16 +123,17 @@ const isTeamWorkspace = sql<boolean>`(${workspace.memberUserId} is null and ${wo
 
 async function readAfter(
   organizationId: string,
-  cursorKeys: CursorKey[] | undefined
+  cursorKeys: CursorKey[] | undefined,
+  listsOutsideCollaborators: boolean
 ): Promise<RosterCursor | undefined> {
   if (!cursorKeys) return undefined
   const [legacyEmail] = cursorKeys
   /**
    * A cursor from a tab opened when the roster was ordered by email alone: it resumes after that
    * person's place in the name-then-email order instead of failing. The cursor is unsigned, so the
-   * name is read only for someone this roster lists (a member, or a holder of a grant on one of
-   * the organization's live workspaces); anyone else resumes at the email. Remove after the next
-   * release.
+   * name is read only for someone this caller's roster lists (a member, or for an admin also a
+   * holder of a grant on one of the organization's live workspaces); anyone else resumes at the
+   * email, so a cursor can't place a person the caller isn't shown. Remove after the next release.
    */
   if (cursorKeys.length === 1 && typeof legacyEmail === 'string') {
     const [person] = await db
@@ -148,15 +149,17 @@ async function readAfter(
                 .from(member)
                 .where(and(eq(member.userId, user.id), eq(member.organizationId, organizationId)))
             ),
-            exists(
-              db
-                .select({ id: permissions.id })
-                .from(permissions)
-                .innerJoin(workspace, liveOrganizationWorkspace(organizationId))
-                .where(
-                  and(eq(permissions.userId, user.id), eq(permissions.entityType, 'workspace'))
+            listsOutsideCollaborators
+              ? exists(
+                  db
+                    .select({ id: permissions.id })
+                    .from(permissions)
+                    .innerJoin(workspace, liveOrganizationWorkspace(organizationId))
+                    .where(
+                      and(eq(permissions.userId, user.id), eq(permissions.entityType, 'workspace'))
+                    )
                 )
-            )
+              : undefined
           )
         )
       )
@@ -569,7 +572,7 @@ async function readRoster(
 
   const window: PageWindow = {
     limit: input.limit,
-    after: await readAfter(organizationId, input.cursorKeys),
+    after: await readAfter(organizationId, input.cursorKeys, isAdmin),
     search: input.search,
     userId: input.userId,
     workspace: scopedWorkspace,
