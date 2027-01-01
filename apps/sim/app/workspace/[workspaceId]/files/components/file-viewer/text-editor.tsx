@@ -233,7 +233,7 @@ export const TextEditor = memo(function TextEditor({
   )
 
   const handleSourceKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!matchesShortcut(event, 's')) return
+    if (!matchesShortcut(event, 's') && !matchesShortcut(event, 's', { shift: true })) return
     event.preventDefault()
     saveImmediately()
   }

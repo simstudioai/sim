@@ -355,6 +355,8 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
           search.onKeyDown?.(event)
           const callerPrevented = !preventedBefore && event.defaultPrevented
           if (callerPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing) return
+          // The key is spent here, so page-level Escape handlers (closing a details panel) skip it.
+          event.preventDefault()
           if (!search.value) {
             event.currentTarget.blur()
             return

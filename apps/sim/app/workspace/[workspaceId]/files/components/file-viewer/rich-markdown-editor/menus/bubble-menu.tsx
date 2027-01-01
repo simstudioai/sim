@@ -30,6 +30,7 @@ import {
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import { BUBBLE_MENU_CLASS } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/menus/bubble-menu-chrome'
 import {
@@ -263,15 +264,7 @@ export function EditorBubbleMenu({
     const dom = editor.view.dom
     const openLinkOnShortcut = (event: KeyboardEvent) => {
       if (!editor.isEditable) return
-      if (
-        !(event.metaKey || event.ctrlKey) ||
-        event.isComposing ||
-        event.keyCode === 229 ||
-        event.altKey ||
-        event.shiftKey
-      )
-        return
-      if (event.key?.toLowerCase() !== 'k') return
+      if (event.isComposing || event.keyCode === 229 || !matchesShortcut(event, 'k')) return
       if (editor.isActive('codeBlock') || editor.isActive('code')) return
       const captured = captureLinkSelection(editor)
       if (!captured) return

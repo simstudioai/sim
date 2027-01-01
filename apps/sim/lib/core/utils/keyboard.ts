@@ -1,9 +1,9 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { hasPrimaryModifier } from '@/lib/core/utils/platform'
 
 /**
- * Whether a key event is the primary-modifier shortcut for `key` (`⌘` on macOS, `Ctrl`
- * elsewhere), with exactly the Shift and Alt state `options` asks for.
+ * Whether a key event is the `Mod` shortcut for `key` (`⌘` or `Ctrl`, on every platform), with
+ * exactly the Shift and Alt state `options` asks for. Where Control must keep its macOS text
+ * meaning (Ctrl+E ends the line), also require `hasPrimaryModifier`.
  *
  * The key matches as {@link matchesKey} does, so `⌘⇧Z` (which reports `Z`) matches `'z'`
  * with `shift: true`, and `⌘Я` on a Cyrillic layout matches `'z'`.
@@ -14,7 +14,7 @@ export function matchesShortcut(
   options: { shift?: boolean; alt?: boolean } = {}
 ): boolean {
   return (
-    hasPrimaryModifier(event) &&
+    (event.metaKey || event.ctrlKey) &&
     event.shiftKey === (options.shift ?? false) &&
     event.altKey === (options.alt ?? false) &&
     matchesKey(event, key)

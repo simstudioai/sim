@@ -1111,6 +1111,7 @@ export const Terminal = memo(function Terminal() {
       onBlur={handleTerminalBlur}
       tabIndex={-1}
       aria-label='Logs'
+      data-canvas-keys='off'
     >
       <TerminalHeightResizer />
 

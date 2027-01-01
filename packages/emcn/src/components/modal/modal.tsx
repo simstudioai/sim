@@ -623,6 +623,7 @@ const ModalContent = React.forwardRef<
         >
           <DialogPrimitive.Content
             ref={setContentRef}
+            aria-modal='true'
             className={cn(
               'pointer-events-auto flex max-h-[84vh] flex-col text-control max-md:max-h-[calc(var(--modal-viewport-height,100dvh)_-_2rem)]',
               ANIMATION_CLASSES,

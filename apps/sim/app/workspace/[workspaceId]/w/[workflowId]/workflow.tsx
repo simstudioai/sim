@@ -4526,8 +4526,8 @@ const WorkflowContent = React.memo(
      * Arrow-key navigation: with a single block selected, Right/Down moves to
      * the next block in canvas reading order (left-to-right, top-to-bottom)
      * and Left/Up to the previous, wrapping at the ends. Selection, the
-     * editor panel, and the camera focus all follow. Only with focus on the
-     * canvas ({@link isCanvasKeyTarget}), and never in embedded mode.
+     * editor panel, and the camera focus all follow. Skipped when focus keeps
+     * the key ({@link isCanvasKeyTarget}), and in embedded mode.
      */
     useEffect(() => {
       if (embedded) return
@@ -5042,7 +5042,6 @@ const WorkflowContent = React.memo(
           <div className='relative flex min-w-0 flex-1 flex-col'>
             <div
               ref={setCanvasContainer}
-              data-workflow-canvas
               onPointerDownCapture={handleCanvasPointerDownCapture}
               /* The in-flight line reads `--text-secondary`, not the `--workflow-edge`
                grey a resting edge uses: it has to stay legible over a subflow body

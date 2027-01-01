@@ -567,12 +567,22 @@ function isModifierRead(node: Node): boolean {
   return false
 }
 
+interface ModifierScope {
+  /** Reads the primary modifier other than to rule it out (`!e.metaKey`). */
+  readsModifier: boolean
+  /** Reads it at all, a guard such as `if (!hasPrimaryModifier(e)) return` included. */
+  mentionsModifier: boolean
+  letters: Node[]
+}
+
 /**
- * Whether a subtree reads the primary modifier other than to rule it out (`!e.metaKey`), and the
- * letter comparisons it holds. Nested functions are their own conditions and are not entered.
+ * How one function (or the module's top level) reads the primary modifier, and the letter
+ * comparisons it holds. Nested functions are their own scope and are not entered, so a handler
+ * that reads `metaKey` does not taint a sibling that tests an unmodified key.
  */
-function scanCondition(root: Node): { readsModifier: boolean; letters: Node[] } {
+function scanScope(root: Node): ModifierScope {
   let readsModifier = false
+  let mentionsModifier = false
   const letters: Node[] = []
   const visit = (node: unknown, negated: boolean) => {
     if (!node || typeof node !== 'object') return
@@ -583,8 +593,11 @@ function scanCondition(root: Node): { readsModifier: boolean; letters: Node[] } 
     const current = node as Node
     if (typeof current.type !== 'string') return
     if (current !== root && FUNCTION_NODES.has(current.type)) return
-    if (!negated && isModifierRead(current)) readsModifier = true
-    if (comparedLetter(current, false)) letters.push(current)
+    if (isModifierRead(current)) {
+      mentionsModifier = true
+      if (!negated) readsModifier = true
+    }
+    if (comparedLetter(current, true)) letters.push(current)
     const negates = current.type === 'UnaryExpression' && current.operator === '!'
     for (const [key, value] of Object.entries(current)) {
       if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
@@ -592,37 +605,38 @@ function scanCondition(root: Node): { readsModifier: boolean; letters: Node[] } 
     }
   }
   visit(root, false)
-  return { readsModifier, letters }
+  return { readsModifier, mentionsModifier, letters }
+}
+
+/** The module's top level, then each function, as {@link scanScope} sees them. */
+function modifierScopes(program: Node): ModifierScope[] {
+  const scopes = [scanScope(program)]
+  walk(program, (node) => {
+    if (FUNCTION_NODES.has(node.type)) scopes.push(scanScope(node))
+  })
+  return scopes
 }
 
 function findRawLetterShortcuts(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
-  const counted = new Set<Node>()
-  walk(program, (node) => {
-    if (node.type !== 'LogicalExpression') return
-    const { readsModifier, letters } = scanCondition(node)
-    if (!readsModifier) return
+  for (const { readsModifier, letters } of modifierScopes(program)) {
+    if (!readsModifier) continue
     for (const comparison of letters) {
-      if (counted.has(comparison)) continue
-      counted.add(comparison)
       violations.push({
         rule: 'shortcut-letter',
         file,
         line: lineOf(comparison),
-        detail: `key === '${comparedLetter(comparison, false)}'`,
+        detail: `key === '${comparedLetter(comparison, true)}'`,
       })
     }
-  })
+  }
   return violations
 }
 
 function findFindShortcuts(file: string, program: Node): Violation[] {
   if (FIND_SHORTCUT_OWNER.test(file)) return []
   const violations: Violation[] = []
-  const counted = new Set<Node>()
   const report = (node: Node, detail: string) => {
-    if (counted.has(node)) return
-    counted.add(node)
     violations.push({ rule: 'find-shortcut-owner', file, line: lineOf(node), detail })
   }
   walk(program, (node) => {
@@ -641,16 +655,14 @@ function findFindShortcuts(file: string, program: Node): Violation[] {
     ) {
       report(node, `'${text}'`)
     }
-    if (!FUNCTION_NODES.has(node.type)) return
-    let readsModifier = false
-    const keyTests: Node[] = []
-    walk(node.body, (inner) => {
-      if (isModifierRead(inner)) readsModifier = true
-      if (comparedLetter(inner, true)?.toLowerCase() === 'f') keyTests.push(inner)
-    })
-    if (readsModifier) for (const test of keyTests) report(test, "key === 'f'")
   })
-  return violations
+  for (const { mentionsModifier, letters } of modifierScopes(program)) {
+    if (!mentionsModifier) continue
+    for (const test of letters) {
+      if (comparedLetter(test, true)?.toLowerCase() === 'f') report(test, "key === 'f'")
+    }
+  }
+  return violations.sort((a, b) => a.line - b.line)
 }
 
 const CHECKS: Array<Check<ControlsRule>> = [

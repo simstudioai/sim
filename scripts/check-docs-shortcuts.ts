@@ -38,6 +38,8 @@ const LOCAL_SECTIONS = [
   'Lists',
   'Logs',
   'Files',
+  'Knowledge',
+  'Settings',
   'Tables',
 ]
 
