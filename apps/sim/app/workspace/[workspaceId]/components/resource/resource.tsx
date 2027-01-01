@@ -561,6 +561,17 @@ const ResourceTable = memo(function ResourceTable({
   const rowsRef = useRef(rows)
   rowsRef.current = rows
 
+  /** Scrolls a row into the window; false when the row isn't in the list. */
+  const scrollToRow = useCallback(
+    (rowId: string) => {
+      const index = rowsRef.current.findIndex((row) => row.id === rowId)
+      if (index < 0) return false
+      rowVirtualizer.scrollToIndex(index, { align: 'auto' })
+      return true
+    },
+    [rowVirtualizer]
+  )
+
   /** Focuses a row, first scrolling a windowed-out one into the DOM. */
   const focusRow = useCallback(
     (rowId: string) => {
@@ -573,25 +584,12 @@ const ResourceTable = memo(function ResourceTable({
         row.focus()
         return
       }
-      const index = rowsRef.current.findIndex((candidate) => candidate.id === rowId)
-      if (index < 0) return
-      rowVirtualizer.scrollToIndex(index, { align: 'auto' })
-      requestAnimationFrame(() => findRow()?.focus())
+      if (scrollToRow(rowId)) requestAnimationFrame(() => findRow()?.focus())
     },
-    [rowVirtualizer]
+    [scrollToRow]
   )
 
-  useImperativeHandle(
-    apiRef,
-    () => ({
-      scrollToRow: (rowId: string) => {
-        const index = rows.findIndex((row) => row.id === rowId)
-        if (index >= 0) rowVirtualizer.scrollToIndex(index, { align: 'auto' })
-      },
-      focusRow,
-    }),
-    [rows, rowVirtualizer, focusRow]
-  )
+  useImperativeHandle(apiRef, () => ({ scrollToRow, focusRow }), [scrollToRow, focusRow])
 
   /** The row that last held focus, so focus can move on when that row is deleted. */
   const focusedRowRef = useRef<{ id: string; index: number } | null>(null)

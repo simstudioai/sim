@@ -1,6 +1,7 @@
 import { type PanelResizerKey, stepPanelSize } from '@sim/emcn'
 import { TERMINAL_CONFIG } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/utils'
 import { useDragResize } from '@/hooks/use-drag-resize'
+import { useHydrated } from '@/hooks/use-hydrated'
 import { CONTENT_WINDOW_GAP, TERMINAL_HEIGHT } from '@/stores/constants'
 import { useTerminalStore } from '@/stores/terminal'
 
@@ -69,11 +70,14 @@ export function useTerminalResize() {
     )
   }
 
+  /** Defaults until hydrated: the server has neither the persisted height nor the viewport. */
+  const hydrated = useHydrated()
+
   return {
     handlePointerDown,
     handleStep,
-    height: terminalHeight,
+    height: hydrated ? terminalHeight : TERMINAL_HEIGHT.DEFAULT,
     minHeight: TERMINAL_HEIGHT.MIN,
-    maxHeight: typeof window === 'undefined' ? terminalHeight : getMaxTerminalHeight(),
+    maxHeight: hydrated ? getMaxTerminalHeight() : TERMINAL_HEIGHT.DEFAULT,
   }
 }

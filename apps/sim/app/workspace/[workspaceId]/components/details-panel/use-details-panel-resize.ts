@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { type DetailsPanelResize, type PanelResizerKey, stepPanelSize } from '@sim/emcn'
+import { useHydrated } from '@/hooks/use-hydrated'
 import { useLogDetailsUIStore } from '@/stores/logs/store'
-import { MAX_LOG_DETAILS_WIDTH_RATIO, MIN_LOG_DETAILS_WIDTH } from '@/stores/logs/utils'
+import {
+  DEFAULT_LOG_DETAILS_WIDTH,
+  MAX_LOG_DETAILS_WIDTH_RATIO,
+  MIN_LOG_DETAILS_WIDTH,
+} from '@/stores/logs/utils'
 
 const MAX_VW = `${MAX_LOG_DETAILS_WIDTH_RATIO * 100}vw`
 
@@ -21,8 +26,9 @@ export function useDetailsPanelResize() {
     setIsResizing(true)
   }, [])
 
-  const max =
-    typeof window === 'undefined' ? panelWidth : window.innerWidth * MAX_LOG_DETAILS_WIDTH_RATIO
+  /** Defaults until hydrated: the server has neither the persisted width nor the viewport. */
+  const hydrated = useHydrated()
+  const max = hydrated ? window.innerWidth * MAX_LOG_DETAILS_WIDTH_RATIO : DEFAULT_LOG_DETAILS_WIDTH
   const min = Math.min(MIN_LOG_DETAILS_WIDTH, max)
 
   /** The handle sits on the panel's left edge, so moving it left widens the panel. */
@@ -61,7 +67,7 @@ export function useDetailsPanelResize() {
   }, [isResizing, setPanelWidth])
 
   const resize: Omit<DetailsPanelResize, 'label'> = {
-    value: Math.max(min, Math.min(panelWidth, max)),
+    value: hydrated ? Math.max(min, Math.min(panelWidth, max)) : DEFAULT_LOG_DETAILS_WIDTH,
     min,
     max,
     onStep: handleStep,

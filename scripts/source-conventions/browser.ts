@@ -1,8 +1,9 @@
 /**
  * Browser APIs that a shared helper owns: the page-blocking dialogs, the clipboard, saving a blob
  * as a file, and find's CSS highlights. The helper handles what a direct call gets wrong (theme,
- * Safari's deferred clipboard path, revoking the object URL, a newer find's highlights). Tests are
- * not read.
+ * Safari's deferred clipboard path, revoking the object URL, a newer find's highlights). Also
+ * browser globals read while rendering, which the server render does not have. Tests are not
+ * read.
  *
  * - `native-dialog` (`sim-styling.md` "The sanctioned forms"): `window.confirm/alert/prompt(…)`
  *   (also through `globalThis` or `self`), or a bare `confirm(…)`/`alert(…)`/`prompt(…)` in a file
@@ -18,9 +19,18 @@
  *   becomes a saved file: it attaches the anchor and revokes the URL after the download starts. A
  *   module that only previews an object URL sets no download and is not counted.
  * - `find-highlight`: an `apps/sim` module outside the find bar
- *   (`app/workspace/[workspaceId]/components/find-bar/`) registers a CSS highlight with
- *   `CSS.highlights.set(…)`. `registerFindHighlights` registers a find's pair and removes it only
- *   while it is still the registered one, so a newer search's highlights survive an older cleanup.
+ *   (`app/workspace/[workspaceId]/components/find-bar/`) registers a find's CSS highlight with
+ *   `CSS.highlights.set(…)`: one named `<surface>-find` or `<surface>-find-active`, written as a
+ *   string, a template or a same-file `const`. `registerFindHighlights` registers a find's pair and
+ *   removes it only while it is still the registered one, so a newer search's highlights survive
+ *   an older cleanup. Other highlights (syntax, mentions) are not counted.
+ * - `render-browser-global`: a `useState`, `useRef`, `useMemo` or `useReducer` initializer in
+ *   `apps/sim` (outside `scripts/`) or emcn that reads `window`, `document`, `navigator`,
+ *   `localStorage`, `sessionStorage`, `matchMedia` or `location` in its own body. The initializer
+ *   runs during the server render, where those names do not exist, so the page throws. Reads
+ *   inside a nested function (a handler the initializer returns), an initializer that also tests
+ *   `typeof window` (or another of those names), and a file that binds the name itself are not
+ *   counted.
  */
 import {
   type Check,
@@ -31,6 +41,7 @@ import {
   lineOf,
   type Node,
   type RuleSet,
+  stringValue,
   unwrap,
   type Violation as SourceViolation,
   walk,
@@ -45,6 +56,8 @@ const FIXES = {
     'Save the blob with `saveBlob(blob, fileName)` from `@/lib/uploads/client/download`, which attaches the anchor and revokes the object URL after the download starts; never build the anchor by hand (.claude/rules/sim-components.md).',
   'find-highlight':
     'Register find highlights with `registerFindHighlights(name)` from `@/app/workspace/[workspaceId]/components/find-bar`, and call its `dispose` in the effect cleanup.',
+  'render-browser-global':
+    'Start from a value the server can render too and read the browser in an effect (`useEffect(() => setValue(read()), [])`), or subscribe with `useSyncExternalStore(subscribe, read, () => serverValue)`, whose server snapshot keeps the server render and hydration in step. A hook initializer runs during the server render, where `window` and `document` do not exist, so the page throws.',
 }
 
 type BrowserRule = keyof typeof FIXES
@@ -180,7 +193,38 @@ function findBlobDownloads(file: string, program: Node): Violation[] {
 /** The folder that owns find's CSS highlights. */
 const FIND_BAR = 'apps/sim/app/workspace/[workspaceId]/components/find-bar/'
 
-/** `CSS.highlights.set(…)`: registering a highlight, which only the find bar does. */
+/**
+ * A find highlight's name: `registerFindHighlights(name)` registers `name` and `${name}-active`,
+ * and every find names its pair `<surface>-find` (`document-find`, `chat-find`).
+ */
+const FIND_HIGHLIGHT_NAME = /(?:^|-)find(?:-active)?$/
+
+/**
+ * The static text of a highlight name: a string, a template's literal chunks (`${surface}-find`),
+ * or a same-file `const` holding either. Undefined when the name comes from elsewhere.
+ */
+function highlightName(node: Node | undefined, program: Node): string | undefined {
+  const current = unwrap(node)
+  if (current?.type === 'TemplateLiteral') {
+    return (current.quasis as Node[])
+      .map((quasi) => (quasi.value as { cooked: string }).cooked)
+      .join('')
+  }
+  if (current?.type !== 'Identifier') return stringValue(current)
+  let init: Node | undefined
+  walk(program, (declarator) => {
+    if (
+      declarator.type === 'VariableDeclarator' &&
+      (declarator.id as Node).type === 'Identifier' &&
+      (declarator.id as Node).name === current.name
+    ) {
+      init = declarator.init as Node
+    }
+  })
+  return init?.type === 'Identifier' ? undefined : highlightName(init, program)
+}
+
+/** `CSS.highlights.set('<surface>-find', …)`: registering a find's highlight by hand. */
 function findHighlightRegistrations(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
@@ -189,18 +233,132 @@ function findHighlightRegistrations(file: string, program: Node): Violation[] {
     if (!callee || !isMemberExpression(callee) || (callee.property as Node).name !== 'set') return
     const registry = unwrap(callee.object as Node)
     if (
-      registry &&
-      isMemberExpression(registry) &&
-      (registry.object as Node).type === 'Identifier' &&
-      (registry.object as Node).name === 'CSS' &&
-      (registry.property as Node).name === 'highlights'
+      !registry ||
+      !isMemberExpression(registry) ||
+      (registry.object as Node).type !== 'Identifier' ||
+      (registry.object as Node).name !== 'CSS' ||
+      (registry.property as Node).name !== 'highlights'
     ) {
-      violations.push({
-        rule: 'find-highlight',
-        file,
-        line: lineOf(node),
-        detail: 'CSS.highlights.set',
-      })
+      return
+    }
+    const name = highlightName((node.arguments as Node[])[0], program)
+    if (name === undefined || !FIND_HIGHLIGHT_NAME.test(name)) return
+    violations.push({
+      rule: 'find-highlight',
+      file,
+      line: lineOf(node),
+      detail: `CSS.highlights.set('${name}')`,
+    })
+  })
+  return violations
+}
+
+const RENDER_HOOKS = new Set(['useState', 'useRef', 'useMemo', 'useReducer'])
+
+const BROWSER_GLOBALS = new Set([
+  'window',
+  'document',
+  'navigator',
+  'localStorage',
+  'sessionStorage',
+  'matchMedia',
+  'location',
+])
+
+/** `useState`, or `React.useState`: the hook a call names, when it is one of {@link RENDER_HOOKS}. */
+function renderHookName(callee: Node | undefined): string | undefined {
+  const current = unwrap(callee)
+  const name =
+    current?.type === 'Identifier'
+      ? current.name
+      : current && isMemberExpression(current) && !current.computed
+        ? (current.property as Node).name
+        : undefined
+  return typeof name === 'string' && RENDER_HOOKS.has(name) ? name : undefined
+}
+
+/**
+ * What a hook call runs while rendering: `useState`'s and `useMemo`'s first argument (the body of
+ * a function one), `useRef`'s value, and `useReducer`'s initial argument and `init` body.
+ */
+function renderTimeInitializers(hook: string, args: Node[]): Node[] {
+  const bodyOf = (arg: Node | undefined) =>
+    arg && FUNCTION_NODES.has(arg.type) ? (arg.body as Node) : arg
+  if (hook === 'useRef') return args[0] ? [args[0]] : []
+  if (hook === 'useReducer') return [args[1], bodyOf(args[2])].filter((arg): arg is Node => !!arg)
+  const body = bodyOf(args[0])
+  return body ? [body] : []
+}
+
+const TYPE_ONLY_KEYS = new Set(['typeAnnotation', 'typeParameters', 'typeArguments', 'returnType'])
+
+/**
+ * The browser globals an initializer reads as values in its own body (nested functions run later
+ * and are not entered), or none when it also tests one with `typeof`.
+ */
+function browserGlobalReads(initializer: Node): Node[] {
+  const reads: Node[] = []
+  let guarded = false
+  const visit = (node: unknown, parent: Node | undefined, key: string | undefined) => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const child of node) visit(child, parent, key)
+      return
+    }
+    const current = node as Node
+    if (typeof current.type !== 'string') return
+    if (FUNCTION_NODES.has(current.type)) return
+    if (current.type === 'TSTypeQuery') return
+    if (current.type === 'UnaryExpression' && current.operator === 'typeof') {
+      const operand = unwrap(current.argument as Node)
+      if (operand?.type === 'Identifier' && BROWSER_GLOBALS.has(operand.name as string)) {
+        guarded = true
+      }
+    }
+    if (
+      current.type === 'Identifier' &&
+      BROWSER_GLOBALS.has(current.name as string) &&
+      !(key === 'property' && parent && isMemberExpression(parent) && !parent.computed) &&
+      !(key === 'key' && parent?.type === 'ObjectProperty' && !parent.computed)
+    ) {
+      reads.push(current)
+    }
+    for (const [childKey, value] of Object.entries(current)) {
+      if (
+        childKey === 'loc' ||
+        childKey === 'start' ||
+        childKey === 'end' ||
+        childKey === 'extra' ||
+        TYPE_ONLY_KEYS.has(childKey)
+      ) {
+        continue
+      }
+      visit(value, current, childKey)
+    }
+  }
+  visit(initializer, undefined, undefined)
+  return guarded ? [] : reads
+}
+
+/** A hook initializer that reads a browser global during the render, the server's included. */
+function findRenderBrowserGlobals(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  let bound: Set<string> | undefined
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    const hook = renderHookName(node.callee as Node)
+    if (!hook) return
+    for (const initializer of renderTimeInitializers(hook, node.arguments as Node[])) {
+      for (const read of browserGlobalReads(initializer)) {
+        bound ??= boundNames(program)
+        if (bound.has(read.name as string)) continue
+        violations.push({
+          rule: 'render-browser-global',
+          file,
+          line: lineOf(read),
+          detail: `${hook} reads ${read.name}`,
+        })
+      }
     }
   })
   return violations
@@ -235,6 +393,16 @@ const CHECKS: Array<Check<BrowserRule>> = [
     wants: (f) =>
       f.inSim && !f.test && !f.path.startsWith(FIND_BAR) && f.source.includes('CSS.highlights'),
     find: (f, program) => findHighlightRegistrations(f.path, program),
+  },
+  {
+    wants: (f) =>
+      ((f.inSim && !f.path.startsWith('apps/sim/scripts/')) || f.chrome) &&
+      !f.test &&
+      /\buse(?:State|Ref|Memo|Reducer)\b/.test(f.source) &&
+      /\b(?:window|document|navigator|localStorage|sessionStorage|matchMedia|location)\b/.test(
+        f.source
+      ),
+    find: (f, program) => findRenderBrowserGlobals(f.path, program),
   },
 ]
 
