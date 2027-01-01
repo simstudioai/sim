@@ -367,6 +367,8 @@ const DETACHED_CHAT_RETRY_MAX_MS = 30_000
 
 // Stable empty array — sharing one reference keeps the selector from
 // re-rendering on unrelated store writes.
+/** Bounds the transcript read an applied steer's shown copy waits on before it goes. */
+const TRANSCRIPT_READ_TIMEOUT_MS = 10_000
 const EMPTY_MESSAGE_QUEUE: QueuedMothershipMessage[] = []
 
 const UNAVAILABLE_QUEUED_CONTEXT_ERROR =
@@ -4596,9 +4598,9 @@ export function useChat(
       // queued while the previous turn streamed must go out first, so a fresh
       // send lands behind them instead of jumping the line in the drain gap
       // after a turn ends.
-      /** A steer still waiting on its run's answer keeps its place ahead of a new message. */
+      /** A steer whose fate is still unknown keeps its place ahead of a new message. */
       const queuedAheadCount = (queueStore.queues[activeChatKey] ?? EMPTY_MESSAGE_QUEUE).filter(
-        (queued) => holdsPlace(queued) || queued.steeredInto
+        (queued) => holdsPlace(queued) || (queued.steeredInto && !queued.steerApplied)
       ).length
       if (
         shouldQueueOutgoingMessage(
@@ -5386,6 +5388,7 @@ export function useChat(
           .some(
             (entry) =>
               entry.steeredInto &&
+              !entry.steerApplied &&
               !queuedMessageDispatchIds.has(entry.id) &&
               !(sendingRef.current && streamIdRef.current === entry.steeredInto)
           )
@@ -5518,15 +5521,24 @@ export function useChat(
         steerRetryTimers.set(entry.id, timer)
       }
       const sendAsTurn = () => settle(steeredEntry(entry, steeringId))
-      /* Its run stored its row. It stays shown until a read of the transcript started now has it,
-         so it never drops out of view before the row is there to take its place. */
+      /* Its run stored its row, so it no longer holds the queue (`steerApplied`). Only its shown
+         copy waits: it goes once a read of the transcript started now is in, so it never drops out
+         of view before the row is there to take its place. A read that fails or hangs past
+         TRANSCRIPT_READ_TIMEOUT_MS is tried again, and the copy goes when the tries run out. */
       const dropOnceRead = async () => {
-        const readTranscript = () =>
-          queryClient.fetchQuery({ ...mothershipChatHistoryQueryOptions(chatKey), staleTime: 0 })
-        const read = await readTranscript().then(
-          () => true,
-          () => false
-        )
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const read = await Promise.race([
+          queryClient
+            .fetchQuery({ ...mothershipChatHistoryQueryOptions(chatKey), staleTime: 0 })
+            .then(
+              () => true,
+              () => false
+            ),
+          new Promise<false>((resolve) => {
+            timer = setTimeout(() => resolve(false), TRANSCRIPT_READ_TIMEOUT_MS)
+          }),
+        ])
+        clearTimeout(timer)
         if (read) settle(null)
         else retryLater(() => settle(null))
       }
@@ -5535,8 +5547,11 @@ export function useChat(
         return
       }
       const disposition = await readSteerDisposition(chatKey, steeredInto, steeringId)
-      if (disposition === 'applied') await dropOnceRead()
-      else if (disposition === 'not_applied' || disposition === 'gone') sendAsTurn()
+      if (disposition === 'applied') {
+        replaceQueued(chatKey, entry.id, (current) => ({ ...current, steerApplied: true }))
+        kickQueueDispatch()
+        await dropOnceRead()
+      } else if (disposition === 'not_applied' || disposition === 'gone') sendAsTurn()
       else retryLater(sendAsTurn)
     },
     [replaceQueued, kickQueueDispatch, queryClient]

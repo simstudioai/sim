@@ -1,4 +1,3 @@
-import { createMockRequest } from '@sim/testing'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import {
   mothershipAgentUrlMock,
@@ -16,6 +15,7 @@ import {
   mothershipWorkerFetchMock,
   mothershipWorkerFetchMockFns,
 } from '@sim/testing/mocks/mothership-worker-fetch.mock'
+import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import {
   workspaceAuthorizationMock,
   workspaceAuthorizationMockFns,

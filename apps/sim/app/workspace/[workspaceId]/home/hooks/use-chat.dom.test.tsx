@@ -1822,6 +1822,37 @@ describe('useChat remount send recovery', () => {
       expect(state.postBodies).toHaveLength(1)
     })
 
+    it.each([
+      ['its answer', 'applied', 'not_applied'],
+      ['its disposition after the run', 'queued', 'applied'],
+    ] as const)(
+      'sends the message queued after a steer applied per %s, even if the transcript read hangs',
+      async (_, answer, disposition) => {
+        steerAnswers(answer)
+        mockSteerDisposition.mockImplementation(async (body: { steeringId: string }) => ({
+          steeringId: body.steeringId,
+          status: disposition,
+        }))
+        const { getResult, queued } = await queueDuringLiveTurn()
+        await act(async () => {
+          await getResult().sendNow(queued.id)
+          await getResult().sendMessage('And then chart it')
+        })
+        mockRequestJson.mockImplementation(() => new Promise(() => {}))
+        state.postBehavior = 'accept'
+
+        await act(async () => {
+          await getResult().stopGeneration()
+        })
+
+        await waitFor(() => state.postBodies.length === 2)
+        expect(state.postBodies[1].message).toBe('And then chart it')
+        expect(getResult().messages.map(({ content }) => content)).toContain(
+          'Use the latest report'
+        )
+      }
+    )
+
     it('holds a new message behind a steer whose run ended before its fate is known', async () => {
       steerAnswers('queued')
       let answerDisposition: () => void = () => {}
