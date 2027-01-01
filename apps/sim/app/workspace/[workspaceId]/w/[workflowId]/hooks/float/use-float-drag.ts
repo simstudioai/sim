@@ -26,7 +26,6 @@ export function useFloatDrag({ position, width, height, onPositionChange }: UseF
       if (e.button !== 0 || pressStartsOnControl(e)) return
 
       e.preventDefault()
-      e.stopPropagation()
 
       isDraggingRef.current = true
       dragStartRef.current = { x: e.clientX, y: e.clientY }

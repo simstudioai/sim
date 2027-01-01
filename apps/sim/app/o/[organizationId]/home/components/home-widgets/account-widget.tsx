@@ -80,7 +80,10 @@ export function useAccountWidgetConnections(
   const inventory = useOrganizationAccounts(eligible ? organization.id : undefined)
   const policies = useSearchIntegrations(organization.id, { enabled: eligible })
   if (!eligible) return null
-  if (inventory.isPending || policies.isPending) return undefined
+  // A failed first read counts as settled, so a retrying read never keeps the other widgets hidden.
+  const settling = (query: { isPending: boolean; failureCount: number }) =>
+    query.isPending && query.failureCount === 0
+  if (settling(inventory) || settling(policies)) return undefined
   if (!inventory.data) return null
   const data = inventory.data
   const optionProviders = new Map(

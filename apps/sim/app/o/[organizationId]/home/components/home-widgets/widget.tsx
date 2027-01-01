@@ -54,7 +54,7 @@ export function Widget({
           {action}
           <DropdownMenu onOpenChange={onMenuOpenChange}>
             <DropdownMenuTrigger asChild>
-              <RowActionsTrigger aria-label={`Actions for ${name}`} />
+              <RowActionsTrigger aria-label={`Actions for ${name}`} edge='end' />
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' width='menu' className='max-h-80 overflow-y-auto'>
               <MenuActionItems actions={[{ label: 'Hide', icon: EyeOff, onSelect: onHide }]} />

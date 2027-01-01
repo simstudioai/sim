@@ -45,7 +45,6 @@ export function TextareaResizeGrip({
       onPointerDown={(e) => {
         if (e.button !== 0) return
         e.preventDefault()
-        e.stopPropagation()
         e.currentTarget.setPointerCapture(e.pointerId)
         dragRef.current = {
           pointerId: e.pointerId,
