@@ -529,9 +529,11 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     // Sorts between members' names, so resuming at this name would differ from resuming at the email.
     const [hiddenId] = await seedUsers(['Person 45'])
     await grant(hiddenId, seeded.teamId, 'write')
-    const [hidden] = await rt.db
-      .select({ email: rt.schema.user.email })
-      .from(rt.schema.user)
+    // A digit sorts before every member's name, so resuming at the email lists every member.
+    const hidden = { email: `0-${hiddenId}@member-roster.test` }
+    await rt.db
+      .update(rt.schema.user)
+      .set({ email: hidden.email })
       .where(rt.eq(rt.schema.user.id, hiddenId))
     const memberId = seeded.memberIds[0]
     const legacy = await rosterPage(seeded.organizationId, memberId, {
@@ -542,6 +544,7 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
       limit: 50,
       cursorKeys: [hidden.email, hidden.email],
     })
+    expect(atEmail.members.length).toBeGreaterThan(0)
     expect(legacy.members.map((row) => row.userId)).toEqual(
       atEmail.members.map((row) => row.userId)
     )
