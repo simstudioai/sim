@@ -156,7 +156,7 @@ async function folderIndex(workspaceId: string) {
 async function reload(ctx: SourceContext, tableId: string): Promise<StoredTableState> {
   const table = await getTableById(tableId)
   if (!table || table.workspaceId !== ctx.workspace.workspaceId || table.archivedAt) {
-    throw new OrchestrationError('not_found', 'Table not found.')
+    throw new OrchestrationError('not_found', 'Table not found')
   }
   const folders = await folderIndex(ctx.workspace.workspaceId)
   return { table, folderPath: tableFolderPathForId(folders, table.folderId) }
