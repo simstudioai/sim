@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
-import { cn, MENU_STYLES, OverflowText, textLinkClass, useCopyToClipboard } from '@sim/emcn'
+import { cn, MENU_STYLES, OverflowText, textLinkClass, toast, useCopyToClipboard } from '@sim/emcn'
 import { Check, Link, Pencil, Unlink } from '@sim/emcn/icons'
 import { getMarkRange } from '@tiptap/core'
 import { type Editor, useEditorState } from '@tiptap/react'
@@ -251,7 +251,9 @@ export function LinkHoverCard({ editor, onOpenLink }: LinkHoverCardProps) {
             icon={copied ? Check : Link}
             label={copied ? 'Copied' : 'Copy link'}
             onClick={() => {
-              void copy(rawHref)
+              void copy(rawHref).then((copiedLink) => {
+                if (!copiedLink) toast.error("Couldn't copy link")
+              })
             }}
           />
           {canEdit && <ToolbarButton icon={Pencil} label='Edit link' onClick={startEdit} />}

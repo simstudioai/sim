@@ -92,6 +92,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
   if (prevOpen !== open) {
     setPrevOpen(open)
     if (open) {
+      savedRef.current = false
       const seededDescription =
         getMeaningfulWorkflowDescription(workflowMetadata?.description, workflowMetadata?.name) ??
         ''
@@ -191,7 +192,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
         onOpenChange={(openState) => !openState && handleCloseAttempt()}
         srTitle='Edit API info'
       >
-        <ChipModalHeader onClose={() => onOpenChange(false)}>Edit API info</ChipModalHeader>
+        <ChipModalHeader onClose={handleCloseAttempt}>Edit API info</ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
             type='textarea'
