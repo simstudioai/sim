@@ -265,6 +265,8 @@ type SearchProviderSignal =
   | 'slack.channel_lookup_failed'
   /** A Slack file read returned the preview instead of the file's text. */
   | 'slack.file_preview'
+  /** Confluence did not render a page in time, so it was read from its stored body without macro output. */
+  | 'confluence.view_unrendered'
   /** The collection a GitLab search named, or `default` for the source's usual collections. */
   | `gitlab.kind.${GitLabSearchKind | 'default'}`
   /** A GitLab search named one project. */

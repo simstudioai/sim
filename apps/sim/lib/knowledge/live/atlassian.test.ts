@@ -1,5 +1,5 @@
 import { createDeferred, type Deferred, flushMacrotask } from '@sim/testing'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { previewConfluence, readAtlassian, searchAtlassian } from '@/lib/knowledge/live/atlassian'
 import { NATIVE_SEARCH_REQUEST_BUDGET, NativeSearchError } from '@/lib/knowledge/live/http'
 import { createPolicyVerifier } from '@/lib/knowledge/live/policy'
@@ -593,6 +593,135 @@ describe('Jira date order', () => {
   it('does not mark pages of several sites, which interleave by rank', async () => {
     const page = await searchAtlassian(sorted([SITE, OTHER], inOrder), 'jira', newest)
     expect(page.dateOrdered).toBeUndefined()
+  })
+})
+
+describe('Confluence pages slow to render', () => {
+  const NOTICE = 'Coverage incomplete: Confluence was too slow to render this page'
+  const STORED = {
+    id: '123',
+    title: 'Runbook',
+    body: {
+      storage: {
+        value:
+          '<p>Restart the worker.</p><ac:structured-macro ac:name="jira"><ac:parameter ac:name="jqlQuery">project = OPS</ac:parameter></ac:structured-macro>',
+      },
+    },
+    version: { createdAt: '2026-09-18T04:50:29.778Z' },
+    _links: { webui: '/spaces/ENG/pages/123/Runbook' },
+  }
+
+  /**
+   * Serves each path by body format: `hang` holds the request until its signal aborts, as a page
+   * Confluence is still rendering does, `late` fails it after six seconds whatever its signal, and
+   * an Error is thrown as the request's failure.
+   */
+  function confluence(routes: Record<string, unknown>) {
+    const json = vi.fn(
+      (path: string, options?: { query?: Record<string, string>; signal?: AbortSignal }) => {
+        if (path === '/oauth/token/accessible-resources') return Promise.resolve([SITE])
+        const route = routes[`${path}?${options?.query?.['body-format']}`]
+        // A transport can settle a stopped request late, after the render wait also ran out.
+        if (route === 'late')
+          return new Promise((_, reject) =>
+            setTimeout(() => reject(new DOMException('Timed out', 'TimeoutError')), 6_000)
+          )
+        if (route === 'hang')
+          return new Promise((_, reject) => {
+            options?.signal?.addEventListener('abort', () => reject(options.signal?.reason))
+          })
+        if (route instanceof Error) return Promise.reject(route)
+        if (route === undefined) return Promise.reject(new Error(`Unexpected request: ${path}`))
+        return Promise.resolve(route)
+      }
+    )
+    const api: NativeClient = { json: json as NativeClient['json'], text: vi.fn(), bytes: vi.fn() }
+    const formats = () =>
+      json.mock.calls
+        .filter(([path]) => path !== '/oauth/token/accessible-resources')
+        .map(([path, options]) => `${path}?${options?.query?.['body-format']}`)
+    return { api, formats }
+  }
+  const notFound = () =>
+    new NativeSearchError('unavailable', 'Provider request failed (404).', undefined, 404)
+
+  afterEach(() => vi.useRealTimers())
+
+  it('reads the stored body with a notice when the page outlasts its render wait', async () => {
+    vi.useFakeTimers()
+    const { api, formats } = confluence({
+      [`${v2}/pages/123?view`]: 'hang',
+      [`${v2}/pages/123?storage`]: STORED,
+    })
+    const read = readAtlassian(api, 'confluence', '123', 'cloud', 'page')
+    await vi.advanceTimersByTimeAsync(3_999)
+    expect(formats()).toEqual([`${v2}/pages/123?view`])
+    await vi.advanceTimersByTimeAsync(1)
+    const document = await read
+    expect(document).toMatchObject({
+      title: 'Runbook',
+      content: expect.stringMatching(new RegExp(`^${NOTICE}.*\\n\\nRestart the worker\\.$`, 's')),
+      modifiedAt: '2026-09-18T04:50:29.778Z',
+      url: 'https://acme.atlassian.net/wiki/spaces/ENG/pages/123/Runbook',
+    })
+    expect(document.content).not.toContain('project = OPS')
+  })
+
+  it('adds no notice when a legacy reference turns out to be a blog post that renders', async () => {
+    vi.useFakeTimers()
+    const { api, formats } = confluence({
+      [`${v2}/pages/9?view`]: 'hang',
+      [`${v2}/pages/9?storage`]: notFound(),
+      [`${v2}/blogposts/9?view`]: {
+        id: '9',
+        title: 'Release notes',
+        body: { view: { value: '<p>Shipped.</p>' } },
+      },
+    })
+    const read = readAtlassian(api, 'confluence', '9', 'cloud')
+    await vi.advanceTimersByTimeAsync(4_000)
+    await expect(read).resolves.toMatchObject({ kind: 'blogpost', content: 'Shipped.' })
+    expect(formats()).toEqual([
+      `${v2}/pages/9?view`,
+      `${v2}/pages/9?storage`,
+      `${v2}/blogposts/9?view`,
+    ])
+  })
+
+  it('keeps a page read failure that came before the render wait ran out', async () => {
+    const failure = new NativeSearchError(
+      'unavailable',
+      'Provider request failed (500).',
+      undefined,
+      500
+    )
+    const { api, formats } = confluence({
+      [`${v2}/pages/123?view`]: failure,
+      [`${v2}/pages/123?storage`]: STORED,
+    })
+    await expect(readAtlassian(api, 'confluence', '123', 'cloud', 'page')).rejects.toBe(failure)
+    expect(formats()).toEqual([`${v2}/pages/123?view`])
+  })
+
+  it('does not read the stored body once the caller stopped the read', async () => {
+    vi.useFakeTimers()
+    const { api, formats } = confluence({
+      [`${v2}/pages/123?view`]: 'late',
+      [`${v2}/pages/123?storage`]: STORED,
+    })
+    const siteLost: NativeClient = {
+      ...api,
+      json: vi.fn((path: string, options?: { signal?: AbortSignal }) =>
+        path === '/oauth/token/accessible-resources'
+          ? new Promise((resolve) => setTimeout(() => resolve([]), 1_000))
+          : api.json(path, options)
+      ) as NativeClient['json'],
+    }
+    const read = readAtlassian(siteLost, 'confluence', '123', 'cloud', 'page')
+    read.catch(() => {})
+    await vi.advanceTimersByTimeAsync(10_000)
+    await expect(read).rejects.toMatchObject({ diagnosticCode: 'no_accessible_site' })
+    expect(formats()).toEqual([`${v2}/pages/123?view`])
   })
 })
 
