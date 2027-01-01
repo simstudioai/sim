@@ -84,8 +84,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-e2e-${{ github.ref }}
-  cancel-in-progress: true
+  group: desktop-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   native-cache:
