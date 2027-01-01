@@ -2538,7 +2538,7 @@ describe('authorized live retrieval', () => {
     it("refuses another member's personal account through the reader's own account list", async () => {
       mocks.resolveAccount.mockImplementation(async (_owner, _userId, accountId: string) => {
         if (accountId !== 'account')
-          throw new NativeSearchError('reconnect', 'This search connection is unavailable')
+          throw new NativeSearchError('reconnect', 'This search connection is unavailable.')
         return { account, accessToken: 'secret' }
       })
       const theirs = encodeLiveReference({ ...fields, account: 'their-account' }, readerOwner)
