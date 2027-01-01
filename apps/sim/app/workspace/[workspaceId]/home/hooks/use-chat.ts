@@ -12,9 +12,11 @@ import { isPendingDesktopScopeId } from '@sim/desktop-bridge'
 import { useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { isTerminalToolName } from '@sim/terminal-protocol'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId, generateShortId } from '@sim/utils/id'
+import { toRecordOrNull } from '@sim/utils/object'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
@@ -4184,7 +4186,10 @@ export function useChat(
           const errorData = await response.json().catch(() => ({}))
           /* Admission refused a turn under a steer a run already applied: the message is in that
              run's turn, so the send is done. Its transcript shows it there once reread. */
-          if (response.status === 409 && errorData.code === INPUT_APPLIED_CODE) {
+          if (
+            response.status === 409 &&
+            toStringOrNull(toRecordOrNull(errorData)?.code) === INPUT_APPLIED_CODE
+          ) {
             rollbackOptimisticSend()
             if (queuedSendHandoff) clearQueuedSendHandoffState(queuedSendHandoff.id)
             if (streamGenRef.current === gen) {
