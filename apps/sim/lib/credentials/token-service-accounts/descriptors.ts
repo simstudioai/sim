@@ -193,6 +193,7 @@ export const CLAUDE_PLATFORM_SERVICE_ACCOUNT_PROVIDER_ID =
   'claude-platform-service-account' as const
 export const SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID = 'snowflake-service-account' as const
 export const FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID = 'freshservice-service-account' as const
+export const FIGMA_SERVICE_ACCOUNT_PROVIDER_ID = 'figma-service-account' as const
 export const BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID = 'bamboohr-service-account' as const
 export const FLOW_SERVICE_ACCOUNT_PROVIDER_ID = 'flow-service-account' as const
 export const CODA_SERVICE_ACCOUNT_PROVIDER_ID = 'coda-service-account' as const
@@ -319,6 +320,7 @@ export const CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID = 'cbinsights-service-accoun
 export const RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID = 'railway-service-account' as const
 export const QDRANT_SERVICE_ACCOUNT_PROVIDER_ID = 'qdrant-service-account' as const
 export const IRU_SERVICE_ACCOUNT_PROVIDER_ID = 'iru-service-account' as const
+export const MIRO_SERVICE_ACCOUNT_PROVIDER_ID = 'miro-service-account' as const
 
 const SHOPIFY_DOMAIN_HINT_REGEX = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i
 
@@ -403,6 +405,7 @@ export type TokenServiceAccountProviderId =
   | typeof INTERCOM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FIREFLIES_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof FIGMA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof EXTEND_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DUB_SERVICE_ACCOUNT_PROVIDER_ID
@@ -466,6 +469,7 @@ export type TokenServiceAccountProviderId =
   | typeof QDRANT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FLOW_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof IRU_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof MIRO_SERVICE_ACCOUNT_PROVIDER_ID
 
 export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
   TokenServiceAccountProviderId,
@@ -808,6 +812,25 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.sim.ai/integrations/flow',
     helpText:
       'Copy your API key, API host, and workspace identifier from Settings → API & MCP in Flow.',
+  },
+  [FIGMA_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: FIGMA_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Figma',
+    tokenNoun: 'access token',
+    connectNoun: 'access token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'Access token',
+        placeholder: 'Paste your Figma personal access token',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/figma',
+    helpText:
+      'In Figma, open Settings, then Security, and generate a personal access token with the read and write scopes your workflows need, such as file_content:read to read and export files, file_comments:write for comments, folders:read, webhooks:write and current_user:read. The variables and library analytics scopes need an Enterprise plan. Note when the token expires.',
+    invalidCredentialsHelp:
+      'Figma rejected this token. Check that it was copied in full and has not expired or been revoked.',
   },
   [FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -3082,6 +3105,25 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'In Iru (formerly Kandji), open Access > API tokens, create a token, and tick the endpoints this workflow needs, including Device list. Enter the API URL shown on the same page, such as https://yourcompany.api.kandji.io, https://yourcompany.api.eu.kandji.io, or https://yourcompany.api.iru.com.',
     invalidCredentialsHelp:
       'Iru rejected this token. Check that the token is active and that the API URL is the one shown with it under Access > API tokens: a wrong subdomain is refused the same way as a wrong token.',
+  },
+  [MIRO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: MIRO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Miro',
+    tokenNoun: 'access token',
+    connectNoun: 'access token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'Access token',
+        placeholder: 'Paste your Miro access token',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/miro',
+    helpText:
+      'In Miro, open Settings > Your apps and create an app in your Developer team with Expire user authorization token left unticked. Give it the boards:read and boards:write scopes, click Install app and get OAuth token, choose the team whose boards your workflows use, and paste the token shown.',
+    invalidCredentialsHelp:
+      'Miro rejected this token. Copy the access token shown after Install app and get OAuth token, not the app’s client ID or secret, and use an app created without expiring tokens: an expiring token stops working after an hour.',
   },
 }
 

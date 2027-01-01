@@ -65,8 +65,10 @@ export const MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID = 'microsoft-app-service-
 
 export type OAuthProvider =
   | 'todoist'
+  | 'figma'
   | 'qdrant'
   | 'iru'
+  | 'miro'
   | 'railway'
   | 'cbinsights'
   | 'splunk'
@@ -272,8 +274,10 @@ export type OAuthProvider =
 
 export type OAuthService =
   | 'todoist'
+  | 'figma'
   | 'qdrant'
   | 'iru'
+  | 'miro'
   | 'railway'
   | 'cbinsights'
   | 'splunk'

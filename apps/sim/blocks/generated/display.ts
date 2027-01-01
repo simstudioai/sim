@@ -104,6 +104,7 @@ import {
   ExtendIcon,
   EyeIcon,
   FathomIcon,
+  FigmaIcon,
   FindymailIcon,
   FirecrawlIcon,
   FirefliesIcon,
@@ -203,6 +204,7 @@ import {
   MicrosoftWordIcon,
   MillionVerifierIcon,
   MintlifyIcon,
+  MiroIcon,
   MistralIcon,
   ModalIcon,
   MonacoIcon,
@@ -1398,6 +1400,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     icon: FathomIcon,
     hideFromToolbar: false,
   },
+  figma: { type: 'figma', name: 'Figma', category: 'tools', bgColor: '#1E1E1E', icon: FigmaIcon },
   file: {
     type: 'file',
     name: 'File (Legacy)',
@@ -2578,6 +2581,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#000000',
     icon: MintlifyIcon,
   },
+  miro: { type: 'miro', name: 'Miro', category: 'tools', bgColor: '#FDE050', icon: MiroIcon },
   mistral_parse: {
     type: 'mistral_parse',
     name: 'Mistral Parser (Legacy)',

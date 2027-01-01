@@ -852,6 +852,24 @@ export function SlackMonoIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function FigmaIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 200 300' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M50 300c27.6 0 50-22.4 50-50v-50H50c-27.6 0-50 22.4-50 50s22.4 50 50 50z'
+        fill='#0ACF83'
+      />
+      <path d='M0 150c0-27.6 22.4-50 50-50h50v100H50c-27.6 0-50-22.4-50-50z' fill='#A259FF' />
+      <path d='M0 50C0 22.4 22.4 0 50 0h50v100H50C22.4 100 0 77.6 0 50z' fill='#F24E1E' />
+      <path d='M100 0h50c27.6 0 50 22.4 50 50s-22.4 50-50 50h-50V0z' fill='#FF7262' />
+      <path
+        d='M200 150c0 27.6-22.4 50-50 50s-50-22.4-50-50 22.4-50 50-50 50 22.4 50 50z'
+        fill='#1ABCFE'
+      />
+    </svg>
+  )
+}
+
 export function FreshserviceIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='20 264 603 114' fill='none' xmlns='http://www.w3.org/2000/svg'>
@@ -2644,6 +2662,19 @@ export function WindchillIcon(props: SVGProps<SVGSVGElement>) {
       <polygon
         fill='#40AA1D'
         points='137.2,109.5 122.8,117.8 108.4,109.5 108.4,92.9 122.8,84.6 137.2,92.9'
+      />
+    </svg>
+  )
+}
+
+export function MiroIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='62 55 210 210' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        fillRule='evenodd'
+        clipRule='evenodd'
+        d='M212.744 61H183.695L207.902 103.532L154.646 61H125.598L152.226 112.985L96.549 61H67.5L96.549 127.171L67.5 259.5H96.549L152.226 117.718L125.598 259.5H154.646L207.902 108.265L183.695 259.5H212.744L266 94.079L212.744 61Z'
+        fill='currentColor'
       />
     </svg>
   )
