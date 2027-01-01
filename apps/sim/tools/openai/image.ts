@@ -13,6 +13,8 @@ const RETIRED_IMAGE_MODELS: readonly string[] = [
   'gpt-image-1',
   'gpt-image-1-mini',
   'gpt-image-1.5',
+  'gpt-image-1.5-2025-12-16',
+  'chatgpt-image-latest',
 ]
 
 const IMAGE_SIZES: readonly string[] = [
@@ -67,7 +69,8 @@ export const imageTool: ToolConfig = {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Quality: auto, low, medium, or high',
+      description:
+        'Quality: auto, low, medium, or high. GPT Image 2.6 models also accept xhigh and max.',
     },
     background: {
       type: 'string',
