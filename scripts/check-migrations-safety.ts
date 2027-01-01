@@ -35,6 +35,8 @@
  * Scope is new migration files only (git diff vs base); the existing corpus is
  * grandfathered. Usage:
  *   bun run scripts/check-migrations-safety.ts [baseRef]   # base defaults to origin/staging
+ *   bun run scripts/check-migrations-safety.ts <baseRef> --base-may-have-moved
+ *     # a pull request's merge commit, which a re-run checks out again after the base moved on
  *   bun run scripts/check-migrations-safety.ts --all          # whole corpus
  *   bun run scripts/check-migrations-safety.ts --dir <path>   # a directory
  */
@@ -1090,10 +1092,45 @@ function editedAppliedMigrations(
   return findings
 }
 
-/** The journal and applied-migration checks against `mergeBase`, or none when there is no journal. */
-async function historyFindings(baseRef: string, mergeBase: string): Promise<HistoryFinding[]> {
+/**
+ * The base's trailing entries that neither this branch nor `HEAD`'s parent has. Compared with the
+ * base's tip because no merge-base is at hand (a CI job re-run after its base moved on has only the
+ * tip, fetched shallow), those are migrations the base merged after this commit was made. The parent
+ * is the base a pull request's merge commit was built on, or the previous merge-queue entry, so an
+ * entry it has and this commit lacks was deleted here and stays checked.
+ */
+function entriesBehindBase(
+  baseEntries: JournalEntry[],
+  entries: JournalEntry[],
+  sqlFiles: string[]
+): JournalEntry[] {
+  const parentRaw = git(['show', `HEAD^1:${JOURNAL}`])
+  const tags = new Set(
+    [...entries, ...(parentRaw === null ? [] : parseJournal(parentRaw))].map((entry) => entry.tag)
+  )
+  let start = baseEntries.length
+  while (start > 0) {
+    const { tag } = baseEntries[start - 1]
+    if (tags.has(tag) || sqlFiles.includes(`${tag}.sql`)) break
+    start--
+  }
+  return baseEntries.slice(start)
+}
+
+/**
+ * The journal and applied-migration checks against `mergeBase`, or none when there is no journal.
+ * With no merge-base (`null`) they compare with the tip of `baseRef`. When `baseMayHaveMoved`, that
+ * tip can be ahead of this commit, so the migrations it merged after this commit are left out.
+ * Elsewhere (a push, the merge queue) the base is behind this commit, and every entry stays checked.
+ */
+async function historyFindings(
+  baseRef: string,
+  mergeBase: string | null,
+  baseMayHaveMoved: boolean
+): Promise<HistoryFinding[]> {
   const journalPath = path.join(ROOT, JOURNAL)
-  const baseRaw = git(['show', `${mergeBase}:${JOURNAL}`])
+  const base = mergeBase ?? baseRef
+  const baseRaw = git(['show', `${base}:${JOURNAL}`])
   if (!existsSync(journalPath)) {
     return baseRaw === null
       ? []
@@ -1106,13 +1143,22 @@ async function historyFindings(baseRef: string, mergeBase: string): Promise<Hist
         ]
   }
   const entries = parseJournal(await readFile(journalPath, 'utf8'))
-  const baseEntries = baseRaw === null ? null : parseJournal(baseRaw)
   const sqlFiles = (await readdir(path.join(ROOT, MIGRATIONS_DIR))).filter((f) =>
     f.endsWith('.sql')
   )
+  let baseEntries = baseRaw === null ? null : parseJournal(baseRaw)
+  if (baseEntries && mergeBase === null && baseMayHaveMoved) {
+    const behind = entriesBehindBase(baseEntries, entries, sqlFiles)
+    if (behind.length > 0) {
+      console.warn(
+        `⚠ No merge-base with '${baseRef}', so comparing with its tip. Skipping ${behind.length} migration(s) it journals after this branch: ${behind.map((entry) => entry.tag).join(', ')}.`
+      )
+      baseEntries = baseEntries.slice(0, baseEntries.length - behind.length)
+    }
+  }
   return [
     ...journalFindings(entries, baseEntries, sqlFiles),
-    ...(baseEntries ? editedAppliedMigrations(baseRef, mergeBase, baseEntries) : []),
+    ...(baseEntries ? editedAppliedMigrations(baseRef, base, baseEntries) : []),
   ]
 }
 
@@ -1151,10 +1197,10 @@ async function resolveFiles(argv: string[]): Promise<Resolved | null> {
     console.warn('⚠ git unavailable — skipping migration safety check.')
     return null
   }
-  const mergeBase = git(['merge-base', baseRef, 'HEAD']) ?? baseRef
+  const mergeBase = git(['merge-base', baseRef, 'HEAD'])
   return {
-    files: changedMigrationFiles(baseRef, mergeBase),
-    history: await historyFindings(baseRef, mergeBase),
+    files: changedMigrationFiles(baseRef, mergeBase ?? baseRef),
+    history: await historyFindings(baseRef, mergeBase, argv.includes('--base-may-have-moved')),
   }
 }
 

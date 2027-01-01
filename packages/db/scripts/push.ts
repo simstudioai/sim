@@ -65,7 +65,11 @@ async function withMigrationFence(
   try {
     const url = new URL(rawUrl)
     const allowHost = process.env[ALLOW_HOST_ENV]?.trim().toLowerCase()
-    const remoteHost = remotePushHosts(url).find((host) => host !== allowHost)
+    // Project reconciliation and the script migrations connect to MIGRATION_DATABASE_URL when set.
+    const migrationUrl = process.env.MIGRATION_DATABASE_URL
+    const remoteHost = [url, ...(migrationUrl ? [new URL(migrationUrl)] : [])]
+      .flatMap(remotePushHosts)
+      .find((host) => host !== allowHost)
     if (remoteHost) {
       logger.error('Refusing to push schema to a non-local database', {
         host: remoteHost,

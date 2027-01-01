@@ -267,10 +267,17 @@ describe('Orphan knowledge-base binding sweep', () => {
       analyze: true,
     })
 
-    const rowsRead = nodes.map(
+    // Only the workspace_files side: the document probe reads whatever documents other suites left.
+    const bindingNodes = nodes.filter(
+      (node) =>
+        node['Relation Name'] === 'workspace_files' ||
+        node['Index Name']?.startsWith('workspace_files_')
+    )
+    const rowsRead = bindingNodes.map(
       (node) => (node['Actual Rows'] ?? 0) + (node['Rows Removed by Filter'] ?? 0)
     )
     const plan = nodes.map((node) => [node['Node Type'], node['Index Name'], node['Index Cond']])
+    expect(rowsRead.length, JSON.stringify(plan)).toBeGreaterThan(0)
     expect(Math.max(...rowsRead), JSON.stringify(plan)).toBeLessThanOrEqual(2)
   })
 })
