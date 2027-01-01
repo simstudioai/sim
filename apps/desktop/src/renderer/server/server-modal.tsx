@@ -38,9 +38,7 @@ export function ServerModal({ server, configuration }: ServerModalProps) {
   const requestInFlight = useRef(false)
   const [origin, setOrigin] = useState(configuration?.origin ?? '')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(
-    configuration ? undefined : "Couldn't read the current server."
-  )
+  const [error, setError] = useState(configuration ? undefined : "Couldn't read the current server")
   const [message, setMessage] = useState(
     configuration && configuration.origin !== configuration.defaultOrigin
       ? `This build defaults to ${configuration.defaultOrigin}`
