@@ -86,12 +86,13 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext } from '@/stores/panel'
 
+const loadHomeSections = () => import('@/app/o/[organizationId]/home/components/home-sections')
 /** What Home shows under the composer, loaded with the landing of the conversation on screen. */
-const HomeSections = dynamic(
-  () =>
-    import('@/app/o/[organizationId]/home/components/home-sections').then((m) => m.HomeSections),
-  { loading: () => null }
-)
+const HomeSections = dynamic(() => loadHomeSections().then((m) => m.HomeSections), {
+  loading: () => null,
+})
+// The landing renders only after hydration, so Next never preloads this chunk: start it now.
+if (typeof window !== 'undefined') loadHomeSections().catch(() => {})
 /** The cited-sources view, which only the extension's modal opens, after a reply cites sources. */
 const SourcesResourceContent = dynamic(
   () =>

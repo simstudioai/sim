@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { type KeyboardEvent, useEffect, useState } from 'react'
 import {
   bindHorizontalWheelScroll,
   Button,
@@ -20,6 +20,7 @@ import { QueryLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isRefusedReadError, readableData } from '@/lib/api/client/errors'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
+import { matchesKey } from '@/lib/core/utils/keyboard'
 import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { canUseOrganizationChats } from '@/app/o/[organizationId]/home/home-redirect'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -37,6 +38,8 @@ import { useRemoveSearchHistorySources, useSearchHistory } from '@/hooks/queries
 
 const RECENTS_LIMIT = 10
 const RECENT_CLASS = 'max-w-60 shrink-0'
+/** Marks each chip's one focus target, in row order, for the row's arrow keys. */
+const RECENT_CHIP_SELECTOR = '[data-recent-chip]'
 
 /** A source as the history returns it: when it was last opened. */
 type VisitedSource = ViewedSearchSource & { viewedAt: string }
@@ -85,6 +88,7 @@ function RecentSourceLink({ recent, target, onRemove }: RecentSourceLinkProps) {
       <a
         href={recent.source.url}
         target={target}
+        data-recent-chip
         rel='noopener noreferrer'
         onClick={navigate}
         onAuxClick={navigate}
@@ -104,6 +108,7 @@ function RecentSourceLink({ recent, target, onRemove }: RecentSourceLinkProps) {
         variant='quiet'
         size='icon-sm'
         aria-label={`Remove ${recent.label} from Recents`}
+        tabIndex={-1}
         onClick={onRemove}
         className='absolute top-1/2 left-1 -translate-y-1/2 opacity-0 group-focus-within/recent:opacity-100 group-hover/recent:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
       >
@@ -188,6 +193,32 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
       return `/workspace/${encodeURIComponent(workspaceId)}/chat/${encodeURIComponent(chat.id)}`
     return organizationChatHref(organizationId ?? '', chat)
   }
+  const removeRecent = (recent: RecentSource) =>
+    remove.mutate(recent.urls, {
+      onError: (error) => toastError("Couldn't remove from Recents", error),
+    })
+  // The row is one Tab stop per chip: arrows move along it, and Delete takes a document off.
+  const handleRowKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const chips = [...event.currentTarget.querySelectorAll<HTMLElement>(RECENT_CHIP_SELECTOR)]
+    const index = chips.findIndex((chip) => chip === event.target)
+    if (index === -1) return
+    if (matchesKey(event, 'ArrowLeft') || matchesKey(event, 'ArrowRight')) {
+      event.preventDefault()
+      chips[matchesKey(event, 'ArrowRight') ? index + 1 : index - 1]?.focus()
+      return
+    }
+    const focused = recents[index]
+    if (
+      focused?.kind === 'source' &&
+      (matchesKey(event, 'Delete') || matchesKey(event, 'Backspace'))
+    ) {
+      event.preventDefault()
+      const neighbor = chips[index + 1] ?? chips[index - 1]
+      neighbor?.focus()
+      removeRecent(focused.recent)
+    }
+  }
   return (
     <Section label='Recents' empty='No recents yet'>
       {failed && <QueryLoadError query={failed} fallback="Couldn't load recents" />}
@@ -195,6 +226,7 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
         <div
           ref={setRow}
           className={cn('flex gap-0.5 overflow-x-auto', scrollFadeXClass)}
+          onKeyDown={handleRowKeyDown}
           {...scrollFadeAttributes(edges)}
         >
           {recents.map((recent) =>
@@ -203,17 +235,14 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
                 key={`source:${recent.recent.source.url}`}
                 recent={recent.recent}
                 target={newTab ? '_top' : '_blank'}
-                onRemove={() =>
-                  remove.mutate(recent.recent.urls, {
-                    onError: (error) => toastError("Couldn't remove from Recents", error),
-                  })
-                }
+                onRemove={() => removeRecent(recent.recent)}
               />
             ) : newTab ? (
               <Chip
                 key={`chat:${recent.chat.id}`}
                 leftIcon={MessageSquareText}
                 className={RECENT_CLASS}
+                data-recent-chip
                 onClick={() => newTab.onOpenChat(recent.chat.id)}
               >
                 {recent.chat.name}
@@ -224,6 +253,7 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
                 href={chatHref(recent.chat)}
                 leftIcon={MessageSquareText}
                 className={RECENT_CLASS}
+                data-recent-chip
               >
                 {recent.chat.name}
               </ChipLink>
