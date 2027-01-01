@@ -6,7 +6,8 @@
  * - the builder's run output panel is **Logs**, not a console or terminal;
  * - a block's hidden fields sit under **Additional fields** (or behind **Switch to manual ID**),
  *   not an "advanced mode";
- * - every row menu is `⋯`, never `⋮`.
+ * - every row menu is `⋯`, never `⋮`;
+ * - the builder's canvas modes are **Mover** and **Pointer**, not Hand or Select mode.
  *
  * Generated pages are not read: `integrations/**` and `models/**` come from the block and model
  * registries, and `cli/**` documents a real terminal. Fix the page to the name the app shows.
@@ -30,6 +31,7 @@ const RETIRED: { pattern: RegExp; use: string }[] = [
   },
   { pattern: /\badvanced mode\b/i, use: '**Additional fields** or **Switch to manual ID**' },
   { pattern: /\*\*⋮\*\*/, use: '**⋯**' },
+  { pattern: /\b(?:hand|select) mode\b/i, use: '**Mover** or **Pointer** mode' },
 ]
 
 export interface RetiredTermFinding {
