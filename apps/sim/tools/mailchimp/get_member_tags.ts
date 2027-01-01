@@ -3,6 +3,7 @@ import {
   MAILCHIMP_ERROR_EXTRACTOR,
   mailchimpMemberSegment,
   type MailchimpTag,
+  withQuery,
 } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -12,6 +13,8 @@ export interface MailchimpGetMemberTagsParams {
   apiKey: string
   listId: string
   subscriberEmail: string
+  count?: string
+  offset?: string
 }
 
 export interface MailchimpGetMemberTagsResponse {
@@ -54,13 +57,28 @@ export const mailchimpGetMemberTagsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Member email address or MD5 hash of the lowercase email',
     },
+    count: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Number of results to return (default: 10, max: 1000)',
+    },
+    offset: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Number of results to skip for pagination',
+    },
   },
 
   request: {
     url: (params) =>
-      buildMailchimpUrl(
-        params.apiKey,
-        `/lists/${safeUrlPathSegment(params.listId, 'listId')}/members/${mailchimpMemberSegment(params.subscriberEmail)}/tags`
+      withQuery(
+        buildMailchimpUrl(
+          params.apiKey,
+          `/lists/${safeUrlPathSegment(params.listId, 'listId')}/members/${mailchimpMemberSegment(params.subscriberEmail)}/tags`
+        ),
+        { count: params.count, offset: params.offset }
       ),
     method: 'GET',
     headers: (params) => ({

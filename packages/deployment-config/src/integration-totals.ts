@@ -5,7 +5,7 @@
  */
 export const INTEGRATION_TOTALS = {
   integrations: 301,
-  actions: 7167,
+  actions: 7175,
   triggers: 591,
   integrationsWithTriggers: 73,
 } as const

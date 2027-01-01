@@ -22,7 +22,7 @@ export const freshsalesCreateContactTool: ToolConfig<
   id: 'freshsales_create_contact',
   name: 'Freshsales Create Contact',
   description:
-    'Create a contact. Freshsales needs an email, an emails list, a mobile number or an external ID to identify them.',
+    'Create a contact. Freshsales needs an email, an emails list, a mobile number, a Twitter username or an external ID to identify them.',
   version: '1.0.0',
   effect: 'write',
   oauth: FRESHSALES_OAUTH,
@@ -39,8 +39,16 @@ export const freshsalesCreateContactTool: ToolConfig<
       const contact = freshsalesContactBody(params)
       const emails = contact.emails
       const hasEmails = Array.isArray(emails) && emails.length > 0
-      if (!contact.email && !hasEmails && !contact.mobile_number && !contact.external_id) {
-        throw new Error('Provide an email, emails, a mobile number or an external ID')
+      if (
+        !contact.email &&
+        !hasEmails &&
+        !contact.mobile_number &&
+        !contact.twitter &&
+        !contact.external_id
+      ) {
+        throw new Error(
+          'Provide an email, emails, a mobile number, a Twitter username or an external ID'
+        )
       }
       return { contact }
     },

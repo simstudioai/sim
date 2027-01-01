@@ -54,11 +54,16 @@ export const brevoUpdateContactTool: ToolConfig<
       }),
     method: 'PUT',
     headers: brevoJsonHeaders,
-    body: (params) =>
-      brevoBody({
+    body: (params) => {
+      const body = brevoBody({
         ...contactFieldsBody(params),
         unlinkListIds: brevoIdList(params.unlinkListIds, 'unlinkListIds'),
-      }),
+      })
+      if (Object.keys(body).every((field) => field === 'forceMerge')) {
+        throw new Error('Give at least one field to update')
+      }
+      return body
+    },
   },
   transformResponse: async (_response, params) => ({
     success: true,

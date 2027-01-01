@@ -77,6 +77,19 @@ const TOTALS_OPERATIONS = [
 ]
 const FIELDS_OPERATIONS = ['get_order', 'get_payout_batch', 'list_transactions', 'get_subscription']
 const NOTE_OPERATIONS = ['create_draft_invoice', 'record_invoice_payment', 'create_payout']
+const DISPUTE_ACTION_OPERATIONS = [
+  'accept_dispute_claim',
+  'make_dispute_offer',
+  'send_dispute_message',
+  'escalate_dispute',
+  'acknowledge_dispute_return',
+  'provide_dispute_evidence',
+  'appeal_dispute',
+  'provide_dispute_supporting_info',
+]
+const DISPUTE_ACTION_WARNING_OPERATIONS = DISPUTE_ACTION_OPERATIONS.filter(
+  (operation) => operation !== 'escalate_dispute'
+)
 
 const ORDER_OUTPUT_OPERATIONS = [
   'create_order',
@@ -93,6 +106,23 @@ const TIMESTAMP_WAND = {
   generationType: 'timestamp',
 } as const
 
+const RETURN_ADDRESS_PLACEHOLDER =
+  '{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"}'
+
+const RETURN_ADDRESS_WAND = {
+  enabled: true,
+  prompt:
+    'Generate a PayPal portable address JSON object from the user description, with address_line_1, optional address_line_2, admin_area_2 (city), admin_area_1 (state or province code), postal_code and country_code (two-letter ISO code, required). Return ONLY the JSON object.',
+  generationType: 'json-object',
+} as const
+
+const EVIDENCE_WAND = {
+  enabled: true,
+  prompt:
+    'Generate a PayPal dispute evidences JSON array from the user description. Each entry has evidence_type (such as PROOF_OF_FULFILLMENT, PROOF_OF_REFUND, PROOF_OF_DELIVERY_SIGNATURE, RETURN_POLICY, ITEM_DESCRIPTION or OTHER), optional evidence_info with tracking_info [{carrier_name such as UPS, USPS, FEDEX or DHL, tracking_number, optional tracking_url}] or refund_ids [refund IDs], optional notes (up to 2000 characters) and optional item_id. Return ONLY the JSON array.',
+  generationType: 'json-array',
+} as const
+
 const DATE_WAND = {
   enabled: true,
   prompt:
@@ -106,7 +136,7 @@ export const PayPalBlock: BlockConfig = {
   description: 'Take payments, refunds, invoices, payouts, subscriptions and disputes in PayPal',
   authMode: AuthMode.OAuth,
   longDescription:
-    'Create and capture PayPal Checkout orders, capture, void and refund payments, create, send and track invoices, send payouts, manage catalog products, billing plans and subscriptions, search transactions and balances, and review disputes. Select a saved PayPal credential created from a PayPal REST app client ID and secret, in the Live or Sandbox environment.',
+    'Create and capture PayPal Checkout orders, capture, void and refund payments, create, send and track invoices, send payouts, manage catalog products, billing plans and subscriptions, search transactions and balances, and review and respond to disputes. Select a saved PayPal credential created from a PayPal REST app client ID and secret, in the Live or Sandbox environment.',
   category: 'tools',
   integrationType: IntegrationType.Commerce,
   docsLink: 'https://docs.sim.ai/integrations/paypal',
@@ -118,8 +148,10 @@ export const PayPalBlock: BlockConfig = {
 - The capture ID needed to refund a payment is in order.purchase_units[0].payments.captures[0].id after Capture Order, and the authorization ID is in order.purchase_units[0].payments.authorizations[0].id after Authorize Order.
 - Set an Idempotency Key on money-moving calls. Repeating a call with the same key returns the first result instead of charging, refunding or paying out twice.
 - List Transactions covers at most 31 days per call and new transactions take up to three hours to appear. List Disputes covers the last 180 days.
-- Lists return one page. Pass the next page number, or the nextPageToken for disputes, to continue.
+- Lists return one page. Pass the next page number to continue (List Disputes also still accepts a nextPageToken, and reports hasMore).
 - A draft invoice is not sent until Send Invoice. Delete works on drafts and scheduled invoices; cancel a sent one instead.
+- Read a dispute before acting on it. Its links name the actions open to you now (send-message, make-offer, accept-claim, provide-evidence, appeal, provide-supporting-info), and allowed_response_options lists the accept, offer and acknowledgement types. Messages, offers and escalation work only in the INQUIRY stage; supporting info only in CHARGEBACK, PRE_ARBITRATION or ARBITRATION.
+- Dispute actions send notes and evidence details only; documents such as shipping labels or receipts are not attached.
 `,
   canvasPresentation: {
     defaultTitle: 'PayPal',
@@ -195,6 +227,25 @@ export const PayPalBlock: BlockConfig = {
         ],
         list_disputes: ['List disputes', { text: 'in state', field: 'disputeState' }],
         get_dispute: [{ text: 'Read dispute', field: 'disputeId', core: true }],
+        accept_dispute_claim: [{ text: 'Accept claim on dispute', field: 'disputeId', core: true }],
+        make_dispute_offer: [
+          { text: 'Offer', field: 'offerType', core: true },
+          { text: 'on dispute', field: 'disputeId', core: true },
+        ],
+        send_dispute_message: [
+          { text: 'Message buyer on dispute', field: 'disputeId', core: true },
+        ],
+        escalate_dispute: [{ text: 'Escalate dispute', field: 'disputeId', core: true }],
+        acknowledge_dispute_return: [
+          { text: 'Acknowledge return on dispute', field: 'disputeId', core: true },
+        ],
+        provide_dispute_evidence: [
+          { text: 'Send evidence on dispute', field: 'disputeId', core: true },
+        ],
+        appeal_dispute: [{ text: 'Appeal dispute', field: 'disputeId', core: true }],
+        provide_dispute_supporting_info: [
+          { text: 'Send supporting info on dispute', field: 'disputeId', core: true },
+        ],
       },
     },
   },
@@ -261,6 +312,22 @@ export const PayPalBlock: BlockConfig = {
         },
         { label: 'List Disputes', id: 'list_disputes', group: 'Disputes' },
         { label: 'Get Dispute', id: 'get_dispute', group: 'Disputes' },
+        { label: 'Accept Dispute Claim', id: 'accept_dispute_claim', group: 'Disputes' },
+        { label: 'Make Dispute Offer', id: 'make_dispute_offer', group: 'Disputes' },
+        { label: 'Send Dispute Message', id: 'send_dispute_message', group: 'Disputes' },
+        { label: 'Escalate Dispute', id: 'escalate_dispute', group: 'Disputes' },
+        {
+          label: 'Acknowledge Returned Item',
+          id: 'acknowledge_dispute_return',
+          group: 'Disputes',
+        },
+        { label: 'Provide Dispute Evidence', id: 'provide_dispute_evidence', group: 'Disputes' },
+        { label: 'Appeal Dispute', id: 'appeal_dispute', group: 'Disputes' },
+        {
+          label: 'Provide Dispute Supporting Info',
+          id: 'provide_dispute_supporting_info',
+          group: 'Disputes',
+        },
       ],
       value: () => 'create_order',
     },
@@ -381,8 +448,219 @@ export const PayPalBlock: BlockConfig = {
       title: 'Dispute ID',
       type: 'short-input',
       placeholder: 'Enter dispute ID, such as PP-D-27803',
-      condition: { field: 'operation', value: 'get_dispute' },
-      required: { field: 'operation', value: 'get_dispute' },
+      condition: { field: 'operation', value: ['get_dispute', ...DISPUTE_ACTION_OPERATIONS] },
+      required: { field: 'operation', value: ['get_dispute', ...DISPUTE_ACTION_OPERATIONS] },
+    },
+    {
+      id: 'claimNote',
+      title: 'Note to PayPal',
+      type: 'long-input',
+      placeholder: 'Why you accept the claim. PayPal sees this; the buyer does not',
+      condition: { field: 'operation', value: 'accept_dispute_claim' },
+      required: { field: 'operation', value: 'accept_dispute_claim' },
+    },
+    {
+      id: 'acceptClaimType',
+      title: 'Settlement',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'Refund', id: 'REFUND' },
+        { label: 'Refund after the item is returned', id: 'REFUND_WITH_RETURN' },
+        { label: 'Partial refund', id: 'PARTIAL_REFUND' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'accept_dispute_claim' },
+    },
+    {
+      id: 'refundAmount',
+      title: 'Refund Amount',
+      type: 'short-input',
+      placeholder: 'Decimal amount, such as 25.00',
+      condition: { field: 'operation', value: 'accept_dispute_claim' },
+    },
+    {
+      id: 'claimCurrencyCode',
+      title: 'Currency',
+      type: 'short-input',
+      placeholder: 'Three-letter code, such as USD',
+      condition: { field: 'operation', value: 'accept_dispute_claim' },
+    },
+    {
+      id: 'acceptClaimReason',
+      title: 'Reason',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'Did not ship the item', id: 'DID_NOT_SHIP_ITEM' },
+        { label: 'Too time consuming', id: 'TOO_TIME_CONSUMING' },
+        { label: 'Lost in the mail', id: 'LOST_IN_MAIL' },
+        { label: 'Not able to win', id: 'NOT_ABLE_TO_WIN' },
+        { label: 'Company policy', id: 'COMPANY_POLICY' },
+        { label: 'No reason given', id: 'REASON_NOT_SET' },
+      ],
+      value: () => '',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'accept_dispute_claim' },
+    },
+    {
+      id: 'claimInvoiceId',
+      title: 'Your Invoice ID',
+      type: 'short-input',
+      placeholder: 'Your own invoice ID for the refund',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'accept_dispute_claim' },
+    },
+    {
+      id: 'claimReturnAddress',
+      title: 'Return Address',
+      type: 'code',
+      language: 'json',
+      placeholder: RETURN_ADDRESS_PLACEHOLDER,
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'accept_dispute_claim' },
+      wandConfig: RETURN_ADDRESS_WAND,
+    },
+    {
+      id: 'offerType',
+      title: 'Offer',
+      type: 'dropdown',
+      options: [
+        { label: 'Refund', id: 'REFUND' },
+        { label: 'Refund after the item is returned', id: 'REFUND_WITH_RETURN' },
+        { label: 'Refund and send a replacement', id: 'REFUND_WITH_REPLACEMENT' },
+        { label: 'Replacement without refund', id: 'REPLACEMENT_WITHOUT_REFUND' },
+      ],
+      value: () => 'REFUND',
+      condition: { field: 'operation', value: 'make_dispute_offer' },
+      required: { field: 'operation', value: 'make_dispute_offer' },
+    },
+    {
+      id: 'offerNote',
+      title: 'Note',
+      type: 'long-input',
+      placeholder: 'Describe the offer',
+      condition: { field: 'operation', value: 'make_dispute_offer' },
+      required: { field: 'operation', value: 'make_dispute_offer' },
+    },
+    {
+      id: 'offerAmount',
+      title: 'Offer Amount',
+      type: 'short-input',
+      placeholder: 'Decimal amount, such as 25.00',
+      condition: { field: 'operation', value: 'make_dispute_offer' },
+    },
+    {
+      id: 'offerCurrencyCode',
+      title: 'Currency',
+      type: 'short-input',
+      placeholder: 'Three-letter code, such as USD',
+      condition: { field: 'operation', value: 'make_dispute_offer' },
+    },
+    {
+      id: 'offerInvoiceId',
+      title: 'Your Invoice ID',
+      type: 'short-input',
+      placeholder: 'Your own invoice ID for the refund',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'make_dispute_offer' },
+    },
+    {
+      id: 'offerReturnAddress',
+      title: 'Return Address',
+      type: 'code',
+      language: 'json',
+      placeholder: RETURN_ADDRESS_PLACEHOLDER,
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'make_dispute_offer' },
+      wandConfig: RETURN_ADDRESS_WAND,
+    },
+    {
+      id: 'message',
+      title: 'Message',
+      type: 'long-input',
+      placeholder: 'Message to the buyer',
+      condition: { field: 'operation', value: 'send_dispute_message' },
+      required: { field: 'operation', value: 'send_dispute_message' },
+    },
+    {
+      id: 'escalateNote',
+      title: 'Note',
+      type: 'long-input',
+      placeholder: 'Why you escalate the dispute to PayPal',
+      condition: { field: 'operation', value: 'escalate_dispute' },
+    },
+    {
+      id: 'acknowledgementType',
+      title: 'Return Outcome',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'Item received', id: 'ITEM_RECEIVED' },
+        { label: 'Item not received', id: 'ITEM_NOT_RECEIVED' },
+        { label: 'Item damaged', id: 'DAMAGED' },
+        { label: 'Empty package or different item', id: 'EMPTY_PACKAGE_OR_DIFFERENT' },
+        { label: 'Items missing', id: 'MISSING_ITEMS' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'acknowledge_dispute_return' },
+    },
+    {
+      id: 'acknowledgeNote',
+      title: 'Note to PayPal',
+      type: 'long-input',
+      placeholder: 'Notes on the returned item. PayPal sees this; the buyer does not',
+      condition: { field: 'operation', value: 'acknowledge_dispute_return' },
+    },
+    {
+      id: 'evidenceItems',
+      title: 'Evidence',
+      type: 'code',
+      language: 'json',
+      placeholder:
+        '[{"evidence_type": "PROOF_OF_FULFILLMENT", "evidence_info": {"tracking_info": [{"carrier_name": "UPS", "tracking_number": "1Z999AA10123456784"}]}, "notes": "Delivered on 2025-01-03"}]',
+      condition: { field: 'operation', value: 'provide_dispute_evidence' },
+      required: { field: 'operation', value: 'provide_dispute_evidence' },
+      wandConfig: EVIDENCE_WAND,
+    },
+    {
+      id: 'evidenceReturnAddress',
+      title: 'Return Address',
+      type: 'code',
+      language: 'json',
+      placeholder: RETURN_ADDRESS_PLACEHOLDER,
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'provide_dispute_evidence' },
+      wandConfig: RETURN_ADDRESS_WAND,
+    },
+    {
+      id: 'appealEvidence',
+      title: 'New Evidence',
+      type: 'code',
+      language: 'json',
+      placeholder:
+        '[{"evidence_type": "PROOF_OF_DELIVERY_SIGNATURE", "notes": "Signed for by the buyer on 2025-01-03"}]',
+      condition: { field: 'operation', value: 'appeal_dispute' },
+      required: { field: 'operation', value: 'appeal_dispute' },
+      wandConfig: EVIDENCE_WAND,
+    },
+    {
+      id: 'appealReturnAddress',
+      title: 'Return Address',
+      type: 'code',
+      language: 'json',
+      placeholder: RETURN_ADDRESS_PLACEHOLDER,
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'appeal_dispute' },
+      wandConfig: RETURN_ADDRESS_WAND,
+    },
+    {
+      id: 'notes',
+      title: 'Notes',
+      type: 'long-input',
+      placeholder: 'Describe your side of the dispute',
+      condition: { field: 'operation', value: 'provide_dispute_supporting_info' },
+      required: { field: 'operation', value: 'provide_dispute_supporting_info' },
     },
     {
       id: 'receiver',
@@ -871,6 +1149,7 @@ export const PayPalBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Comma-separated fields to return',
       mode: 'advanced',
+      dependsOn: ['operation'],
       condition: { field: 'operation', value: FIELDS_OPERATIONS },
     },
     {
@@ -1102,6 +1381,32 @@ export const PayPalBlock: BlockConfig = {
       wandConfig: TIMESTAMP_WAND,
     },
     {
+      id: 'createTimeAfter',
+      title: 'Created After',
+      type: 'short-input',
+      placeholder: '2025-01-01T00:00:00.000Z',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_disputes' },
+      wandConfig: TIMESTAMP_WAND,
+    },
+    {
+      id: 'createTimeBefore',
+      title: 'Created Before',
+      type: 'short-input',
+      placeholder: '2025-01-31T23:59:59.000Z',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_disputes' },
+      wandConfig: TIMESTAMP_WAND,
+    },
+    {
+      id: 'disputePage',
+      title: 'Page',
+      type: 'short-input',
+      placeholder: 'Page number from 1 to 50, defaults to 1',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_disputes' },
+    },
+    {
       id: 'nextPageToken',
       title: 'Next Page Token',
       type: 'short-input',
@@ -1231,6 +1536,7 @@ export const PayPalBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Unique key so a retry never acts twice',
       mode: 'advanced',
+      dependsOn: ['operation'],
       condition: { field: 'operation', value: REQUEST_ID_OPERATIONS },
     },
   ],
@@ -1281,6 +1587,14 @@ export const PayPalBlock: BlockConfig = {
       'paypal_list_subscription_transactions',
       'paypal_list_disputes',
       'paypal_get_dispute',
+      'paypal_accept_dispute_claim',
+      'paypal_make_dispute_offer',
+      'paypal_send_dispute_message',
+      'paypal_escalate_dispute',
+      'paypal_acknowledge_dispute_return',
+      'paypal_provide_dispute_evidence',
+      'paypal_appeal_dispute',
+      'paypal_provide_dispute_supporting_info',
     ],
     config: {
       tool: (params) => `paypal_${params.operation}`,
@@ -1338,6 +1652,59 @@ export const PayPalBlock: BlockConfig = {
           case 'list_disputes':
             return {
               startTime: blockFieldOrToolArg(context, params.disputeStartTime, params.startTime),
+              page: blockFieldOrToolArg(context, params.disputePage, params.page),
+            }
+          case 'accept_dispute_claim':
+            return {
+              note: blockFieldOrToolArg(context, params.claimNote, params.note),
+              currencyCode: blockFieldOrToolArg(
+                context,
+                params.claimCurrencyCode,
+                params.currencyCode
+              ),
+              invoiceId: blockFieldOrToolArg(context, params.claimInvoiceId, params.invoiceId),
+              returnShippingAddress: blockFieldOrToolArg(
+                context,
+                params.claimReturnAddress,
+                params.returnShippingAddress
+              ),
+            }
+          case 'make_dispute_offer':
+            return {
+              note: blockFieldOrToolArg(context, params.offerNote, params.note),
+              currencyCode: blockFieldOrToolArg(
+                context,
+                params.offerCurrencyCode,
+                params.currencyCode
+              ),
+              invoiceId: blockFieldOrToolArg(context, params.offerInvoiceId, params.invoiceId),
+              returnShippingAddress: blockFieldOrToolArg(
+                context,
+                params.offerReturnAddress,
+                params.returnShippingAddress
+              ),
+            }
+          case 'escalate_dispute':
+            return { note: blockFieldOrToolArg(context, params.escalateNote, params.note) }
+          case 'acknowledge_dispute_return':
+            return { note: blockFieldOrToolArg(context, params.acknowledgeNote, params.note) }
+          case 'provide_dispute_evidence':
+            return {
+              evidences: blockFieldOrToolArg(context, params.evidenceItems, params.evidences),
+              returnShippingAddress: blockFieldOrToolArg(
+                context,
+                params.evidenceReturnAddress,
+                params.returnShippingAddress
+              ),
+            }
+          case 'appeal_dispute':
+            return {
+              evidences: blockFieldOrToolArg(context, params.appealEvidence, params.evidences),
+              returnShippingAddress: blockFieldOrToolArg(
+                context,
+                params.appealReturnAddress,
+                params.returnShippingAddress
+              ),
             }
           default:
             return {}
@@ -1436,6 +1803,31 @@ export const PayPalBlock: BlockConfig = {
     updateTimeAfter: { type: 'string', description: 'Disputes updated after' },
     updateTimeBefore: { type: 'string', description: 'Disputes updated before' },
     nextPageToken: { type: 'string', description: 'Dispute page token' },
+    createTimeAfter: { type: 'string', description: 'Disputes created after' },
+    createTimeBefore: { type: 'string', description: 'Disputes created before' },
+    disputePage: { type: 'number', description: 'Dispute page number' },
+    claimNote: { type: 'string', description: 'Note to PayPal on accepting a claim' },
+    acceptClaimType: { type: 'string', description: 'How an accepted claim is settled' },
+    refundAmount: { type: 'string', description: 'Refund amount for an accepted claim' },
+    claimCurrencyCode: { type: 'string', description: 'Currency of the claim refund' },
+    acceptClaimReason: { type: 'string', description: 'Why the claim is accepted' },
+    claimInvoiceId: { type: 'string', description: 'Your invoice ID for the claim refund' },
+    claimReturnAddress: { type: 'json', description: 'Return address for an accepted claim' },
+    offerType: { type: 'string', description: 'Dispute offer type' },
+    offerNote: { type: 'string', description: 'Note about a dispute offer' },
+    offerAmount: { type: 'string', description: 'Dispute offer amount' },
+    offerCurrencyCode: { type: 'string', description: 'Currency of the dispute offer' },
+    offerInvoiceId: { type: 'string', description: 'Your invoice ID for the offer refund' },
+    offerReturnAddress: { type: 'json', description: 'Return address for a dispute offer' },
+    message: { type: 'string', description: 'Message to the buyer on a dispute' },
+    escalateNote: { type: 'string', description: 'Note on escalating a dispute' },
+    acknowledgementType: { type: 'string', description: 'Outcome of a returned item' },
+    acknowledgeNote: { type: 'string', description: 'Note on a returned item' },
+    evidenceItems: { type: 'json', description: 'Evidence for a dispute' },
+    evidenceReturnAddress: { type: 'json', description: 'Return address sent with evidence' },
+    appealEvidence: { type: 'json', description: 'New evidence for an appeal' },
+    appealReturnAddress: { type: 'json', description: 'Return address sent with an appeal' },
+    notes: { type: 'string', description: 'Supporting notes on a dispute' },
     referenceId: { type: 'string', description: 'Purchase unit reference ID' },
     referenceInvoiceId: { type: 'string', description: 'Your invoice number' },
     customId: { type: 'string', description: 'Your reconciliation ID' },
@@ -1671,11 +2063,31 @@ export const PayPalBlock: BlockConfig = {
       description: 'Token for the next page of disputes',
       condition: { field: 'operation', value: 'list_disputes' },
     },
+    hasMore: {
+      type: 'boolean',
+      description: 'Whether another page of disputes follows',
+      condition: { field: 'operation', value: 'list_disputes' },
+    },
     dispute: {
       type: 'json',
       description:
         'Dispute: dispute_id, reason, status, dispute_amount, disputed_transactions, messages, offer, allowed_response_options',
       condition: { field: 'operation', value: 'get_dispute' },
+    },
+    disputeId: {
+      type: 'string',
+      description: 'ID of the dispute acted on',
+      condition: { field: 'operation', value: DISPUTE_ACTION_OPERATIONS },
+    },
+    links: {
+      type: 'array',
+      description: 'HATEOAS links to the dispute: [{href, rel, method}]',
+      condition: { field: 'operation', value: DISPUTE_ACTION_OPERATIONS },
+    },
+    warnings: {
+      type: 'array',
+      description: 'Non-blocking warnings: [{issue, description, field, value, location}]',
+      condition: { field: 'operation', value: DISPUTE_ACTION_WARNING_OPERATIONS },
     },
     totalItems: {
       type: 'number',
@@ -1816,9 +2228,9 @@ export const PayPalBlockMeta = {
     {
       name: 'respond-to-paypal-disputes',
       description:
-        'Review PayPal disputes that need a response and prepare what to send before the deadline.',
+        'Review PayPal disputes that need a response and answer them with evidence, a message or an offer before the deadline.',
       content:
-        '# Respond to PayPal Disputes\n\nKeep on top of disputes waiting for you.\n\n## Steps\n1. Run List Disputes with dispute state REQUIRED_ACTION.\n2. For each, run Get Dispute and read the reason, disputed_transactions, messages, seller_response_due_date and allowed_response_options.\n3. Draft a response and list the evidence to gather, such as proof of delivery with the tracking number.\n\n## Output\nFor each dispute return its ID, amount, reason, response deadline, and the recommended response with the evidence needed.',
+        '# Respond to PayPal Disputes\n\nKeep on top of disputes waiting for you.\n\n## Steps\n1. Run List Disputes with dispute state REQUIRED_ACTION.\n2. For each, run Get Dispute and read the reason, disputed_transactions, messages, seller_response_due_date and allowed_response_options.\n3. Pick the response the dispute allows now, from its links and allowed_response_options: Send Dispute Message or Make Dispute Offer while it is an INQUIRY, Provide Dispute Evidence (such as PROOF_OF_FULFILLMENT with the carrier and tracking number) when it waits for you, or Accept Dispute Claim when the buyer is right.\n4. Before any action that refunds money (Accept Dispute Claim, or an offer the buyer accepts), get a person to approve it.\n\n## Output\nFor each dispute return its ID, amount, reason, response deadline, the action taken or recommended, and the evidence sent or still needed.',
     },
     {
       name: 'pay-out-with-paypal',

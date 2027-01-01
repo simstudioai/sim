@@ -177,7 +177,7 @@ describe('Mailchimp block params', () => {
     ).not.toHaveProperty('status')
   })
 
-  it('never sends a status, tags, or audience left in a shared field by another operation', () => {
+  it('never sends a value left in a shared field by another operation', () => {
     const upsert = buildParams({
       operation: 'add_or_update_member',
       apiKey,
@@ -192,6 +192,12 @@ describe('Mailchimp block params', () => {
     expect(
       buildParams({ operation: 'add_member', apiKey, memberTags: 'VIP', listId: 'l' })
     ).toMatchObject({ tags: 'VIP', listId: 'l' })
+    expect(
+      buildParams({ operation: 'get_member_tags', apiKey, count: '5', offset: '100' })
+    ).not.toHaveProperty('offset')
+    expect(
+      buildParams({ operation: 'get_member_tags', apiKey, offset: '100', memberTagsOffset: '10' })
+    ).toMatchObject({ offset: '10' })
   })
 })
 
