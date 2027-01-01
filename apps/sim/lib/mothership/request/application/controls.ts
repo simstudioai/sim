@@ -1,7 +1,10 @@
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import type { CopilotChatSteerBody } from '@/lib/api/contracts/copilot'
+import type {
+  CopilotChatSteerBody,
+  CopilotChatSteerDispositionBody,
+} from '@/lib/api/contracts/copilot'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import { defineWorkspaceOperation } from '@/lib/core/application'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
@@ -16,12 +19,16 @@ import {
   type OwnedChatContextOptions,
   resolveOwnedChatContext,
 } from '@/lib/mothership/chat/application/context'
-import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
+import { stashSteer } from '@/lib/mothership/chat/steered-messages'
 import {
   deliverRunStop,
   readStoppedRunWork,
 } from '@/lib/mothership/request/application/stop-delivery'
-import { requestStreamSteering } from '@/lib/mothership/request/session/steer'
+import {
+  requestSteerDisposition,
+  requestStreamSteering,
+  type StreamSteeringResult,
+} from '@/lib/mothership/request/session/steer'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 const logger = createLogger('MothershipRunControls')
@@ -177,48 +184,88 @@ export const abortRun = defineAuthorizedChatUseCase({
   },
 })
 
-export class SteeringNotQueuedError extends Error {
-  constructor(readonly workerStatus: number) {
-    super('Steering was not queued')
+/** Worker refusals a client acts on; any other failure answers `steering_unavailable` (502). */
+const FORWARDED_STEER_REFUSALS = new Set([404, 409, 422, 429])
+
+/**
+ * A steer that did not reach the run, or whose fate is unknown, with the status and code the route
+ * answers. 502 `steering_unavailable` may have reached the worker; 503 `steering_not_sent` never did.
+ */
+export class SteeringRefusedError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string
+  ) {
+    super('Steering was refused')
   }
 }
 
+async function askWorker<T>(
+  streamId: string,
+  request: () => Promise<StreamSteeringResult<T>>
+): Promise<T> {
+  let result: StreamSteeringResult<T>
+  try {
+    result = await request()
+  } catch (error) {
+    logger.warn('Steering could not reach worker', { streamId, error: getErrorMessage(error) })
+    throw new SteeringRefusedError(502, 'steering_unavailable')
+  }
+  if (result.ok) return result.disposition
+  logger.info('Steering refused', { streamId, status: result.status, code: result.code })
+  throw result.code && FORWARDED_STEER_REFUSALS.has(result.status)
+    ? new SteeringRefusedError(result.status, result.code)
+    : new SteeringRefusedError(502, 'steering_unavailable')
+}
+
+const steerOrganizationOperation = defineOrganizationOperation({
+  id: runControlOperations.steer.id,
+  minimumRole: 'member',
+  capability: runControlOperations.steer.capability,
+  principalKinds: ['session'],
+})
+
+/**
+ * Steers the live run with one text input and answers the worker's disposition. Nothing is written
+ * to the transcript here: the text is stashed, and the stream that persists the run stores it as a
+ * user message of that turn when the run reports applying it (`persistAppliedSteer`).
+ */
 export const steerRun = defineAuthorizedChatUseCase({
   operation: runControlOperations.steer,
-  organizationOperation: defineOrganizationOperation({
-    id: runControlOperations.steer.id,
-    minimumRole: 'member',
-    capability: runControlOperations.steer.capability,
-    principalKinds: ['session'],
-  }),
+  organizationOperation: steerOrganizationOperation,
   resolveContext: (args: { principal: SessionPrincipal; input: CopilotChatSteerBody }) =>
     resolveRunContext(args),
   authorizationOptions: {},
   async execute({ input, context }) {
     const { streamId, steeringId, content } = input
     const { userId, chatId } = context
-    let queued = false
-    let workerStatus = 0
     try {
-      const result = await requestStreamSteering({ streamId, userId, chatId, steeringId, content })
-      queued = result.queued
-      workerStatus = result.status
+      await stashSteer({ chatId, streamId, steeringId, content })
     } catch (error) {
-      logger.warn('Steering could not reach worker', { streamId, error: getErrorMessage(error) })
+      logger.warn('Steer text could not be stashed', { streamId, error: getErrorMessage(error) })
+      throw new SteeringRefusedError(503, 'steering_not_sent')
     }
-    if (!queued) throw new SteeringNotQueuedError(workerStatus)
-    try {
-      await appendCopilotChatMessages(
-        chatId,
-        [{ id: steeringId, role: 'user', content, timestamp: new Date().toISOString() }],
-        { streamId }
-      )
-    } catch (error) {
-      logger.warn('Queued steering could not be saved to display history', {
-        streamId,
-        error: getErrorMessage(error),
-      })
-    }
-    return { ok: true, queued: true }
+    return askWorker(streamId, () =>
+      requestStreamSteering({ streamId, userId, chatId, steeringId, content })
+    )
+  },
+})
+
+/**
+ * What became of a steer, read without sending it: `unknown` while its run is live and holds no
+ * input under the id, final (`applied` or `not_applied`) once the run has ended.
+ */
+export const readSteerDisposition = defineAuthorizedChatUseCase({
+  operation: runControlOperations.steer,
+  organizationOperation: steerOrganizationOperation,
+  resolveContext: (args: { principal: SessionPrincipal; input: CopilotChatSteerDispositionBody }) =>
+    resolveRunContext(args),
+  authorizationOptions: {},
+  async execute({ input, context }) {
+    const { streamId, steeringId } = input
+    const { userId, chatId } = context
+    return askWorker(streamId, () =>
+      requestSteerDisposition({ streamId, userId, chatId, steeringId })
+    )
   },
 })

@@ -85,6 +85,11 @@ interface StreamLoopState {
   sawCompleteEvent: boolean
   /** The terminal complete frame's status — the SERVER's verdict on the turn. */
   completionStatus: 'complete' | 'error' | 'cancelled' | null
+  /**
+   * Turn admission refused this turn because its id names a steer a run already applied: the
+   * message is in that run's turn, so the refusal is no failure.
+   */
+  inputApplied: boolean
   browserAgentRunIds: Set<string>
   scheduledTextFlushFrame: number | null
   /** Trailing timer for the min-interval text-flush gate (see flushText). */
@@ -138,6 +143,8 @@ export interface StreamLoopDeps {
     args: Record<string, unknown>,
     ts?: string
   ) => void
+  /** The run applied a Send-now steer (`run`/`steering_applied`). */
+  onSteeringApplied: (steeringId: string) => void
   startBrowserAgentRun: (runId: string) => void
   endBrowserAgentRun: (runId: string) => void
   clearBrowserAgentRuns: () => void
@@ -239,6 +246,7 @@ export function createStreamLoopContext(deps: StreamLoopDeps): StreamLoopContext
     sawStreamError: false,
     sawCompleteEvent: false,
     completionStatus: null,
+    inputApplied: false,
     browserAgentRunIds: new Set(),
     scheduledTextFlushFrame: null,
     scheduledTextFlushTimer: null,

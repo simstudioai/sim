@@ -10,7 +10,7 @@ import {
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import {
   runControlOperations,
-  SteeringNotQueuedError,
+  SteeringRefusedError,
   steerRun,
 } from '@/lib/mothership/request/application/controls'
 import { withIncomingWorkerSpan } from '@/lib/mothership/request/otel'
@@ -25,8 +25,8 @@ const handler = defineInternalJsonRoute({
   }),
   errorPolicy: {
     project: (error) =>
-      error instanceof SteeringNotQueuedError
-        ? internalErrorResponse(409, { ok: false, queued: false, workerStatus: error.workerStatus })
+      error instanceof SteeringRefusedError
+        ? internalErrorResponse(error.status, { error: error.message, code: error.code })
         : internalOrchestrationErrorPolicy.project(error),
   },
   mapInput: ({ body }) => body,
