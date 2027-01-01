@@ -37,8 +37,8 @@ import { describeMailchimpError } from '@/tools/mailchimp/errors'
 import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
-import { describeTableauError } from '@/tools/tableau/errors'
 import { describeFreshworksError } from '@/tools/shared/freshworks-errors'
+import { describeTableauError } from '@/tools/tableau/errors'
 
 export interface ErrorInfo {
   status?: number
