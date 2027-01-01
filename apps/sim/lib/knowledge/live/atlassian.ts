@@ -1278,9 +1278,9 @@ async function readConfluence(
     } finally {
       clearTimeout(wait)
     }
-    recordSearchProviderSignal('confluence.view_unrendered')
     // The conversion drops include and app macros, which can show each reader different content.
     const row = object(await client.json(path, { query: { 'body-format': 'storage' }, signal }))
+    recordSearchProviderSignal('confluence.view_unrendered')
     return {
       row,
       text: confluenceStorageToPlainText(string(object(object(row.body).storage).value)),
@@ -1306,7 +1306,7 @@ async function readConfluence(
     container: cloudId,
     title: title || pageTitle,
     url: `${site}/wiki${string(object(row._links).webui) || `/pages/${segment(contentId)}`}`,
-    content: [notice, body].filter(Boolean).join('\n\n'),
+    content: notice ? `${notice}\n\n${body}` : body,
     modifiedAt: string(object(row.version).createdAt) || string(row.createdAt),
   })
 }
