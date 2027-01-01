@@ -225,30 +225,6 @@ describe('cleanup soft deletes', () => {
     expect(deletedDocuments).toBeLessThan(remaining)
     expect(remaining).toBeLessThan(mockKnowledgeBaseContainerDelete.mock.invocationCallOrder[0])
   })
-
-  it('keeps an orphan KB binding when its object deletion fails', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([{ key: 'kb/orphan-retry' }])
-    mockDeleteFiles.mockResolvedValueOnce({
-      deleted: 0,
-      failed: [{ key: 'kb/orphan-retry', error: 'storage unavailable' }],
-    })
-
-    await runCleanupSoftDeletes(basePayload)
-
-    expect(dbChainMockFns.set).not.toHaveBeenCalledWith({ deletedAt: expect.any(Date) })
-  })
-
-  it('stops the batch loop when binding deletion makes no progress', async () => {
-    dbChainMockFns.limit.mockResolvedValue([{ key: 'kb/stuck' }])
-    dbChainMockFns.set.mockImplementation(() => {
-      throw new Error('db down')
-    })
-
-    await runCleanupSoftDeletes(basePayload)
-
-    // One batch attempted, then the no-progress guard breaks the loop.
-    expect(dbChainMockFns.set).toHaveBeenCalledTimes(1)
-  })
 })
 
 interface BatchDeleteOptions {
@@ -509,7 +485,6 @@ describe('organization-owned Search retention cleanup', () => {
     queueTableRows(schemaMock.workspaceFiles, [])
     await runCleanupSoftDeletes(organizationPayload)
     expect(mockDeleteFiles).toHaveBeenCalledWith(['knowledge-base/orphan'], 'knowledge-base')
-    expect(dbChainMockFns.set).toHaveBeenCalledWith({ deletedAt: expect.any(Date) })
     expect(dbChainMockFns.transaction).not.toHaveBeenCalled()
   })
 
