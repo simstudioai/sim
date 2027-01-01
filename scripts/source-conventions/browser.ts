@@ -31,6 +31,10 @@
  *   inside a nested function (a handler the initializer returns), an initializer that also tests
  *   `typeof window` (or another of those names), and a file that binds the name itself are not
  *   counted.
+ * - `static-external-store`: an `apps/sim` or emcn `useSyncExternalStore` whose subscribe
+ *   subscribes to nothing (`() => () => {}`, inline or a same-file function). That is a browser
+ *   value read once hydrated, which `useHydrated() && read()` (`@/hooks/use-hydrated`) already
+ *   says; `use-hydrated.ts` itself is not counted.
  */
 import {
   type Check,
@@ -56,8 +60,10 @@ const FIXES = {
     'Save the blob with `saveBlob(blob, fileName)` from `@/lib/uploads/client/download`, which attaches the anchor and revokes the object URL after the download starts; never build the anchor by hand (.claude/rules/sim-components.md).',
   'find-highlight':
     'Register find highlights with `registerFindHighlights(name)` from `@/app/workspace/[workspaceId]/components/find-bar`, and call its `dispose` in the effect cleanup.',
+  'static-external-store':
+    'Read a browser value that never changes after load as `useHydrated() && read()` (`@/hooks/use-hydrated`), not a `useSyncExternalStore` with a subscribe that subscribes to nothing.',
   'render-browser-global':
-    'Start from a value the server can render too and read the browser in an effect (`useEffect(() => setValue(read()), [])`), or subscribe with `useSyncExternalStore(subscribe, read, () => serverValue)`, whose server snapshot keeps the server render and hydration in step. A hook initializer runs during the server render, where `window` and `document` do not exist, so the page throws.',
+    'For a browser value that never changes after load, read it as `useHydrated() && read()` (`@/hooks/use-hydrated`): false on the server and during hydration, the browser value after. For one that changes, subscribe with `useSyncExternalStore(subscribe, read, () => serverValue)`, whose server snapshot keeps the server render and hydration in step. A hook initializer runs during the server render, where `window` and `document` do not exist, so the page throws.',
 }
 
 type BrowserRule = keyof typeof FIXES
@@ -364,6 +370,71 @@ function findRenderBrowserGlobals(file: string, program: Node): Violation[] {
   return violations
 }
 
+const USE_HYDRATED = 'apps/sim/hooks/use-hydrated.ts'
+
+/** `() => () => {}` or `function () { return () => {} }`: a subscribe that subscribes to nothing. */
+function subscribesToNothing(fn: Node | undefined): boolean {
+  if (!fn || !FUNCTION_NODES.has(fn.type)) return false
+  let returned = fn.body as Node | undefined
+  if (returned?.type === 'BlockStatement') {
+    const statements = returned.body as Node[]
+    returned =
+      statements.length === 1 && statements[0].type === 'ReturnStatement'
+        ? (statements[0].argument as Node | undefined)
+        : undefined
+  }
+  returned = unwrap(returned)
+  if (!returned || !FUNCTION_NODES.has(returned.type)) return false
+  const body = returned.body as Node
+  return body.type === 'BlockStatement' && (body.body as Node[]).length === 0
+}
+
+/** Same-file functions (declared or `const`-bound) that subscribe to nothing, by name. */
+function emptySubscribes(program: Node): Set<string> {
+  const names = new Set<string>()
+  walk(program, (node) => {
+    if (node.type === 'FunctionDeclaration' && subscribesToNothing(node)) {
+      const id = node.id as Node | undefined
+      if (typeof id?.name === 'string') names.add(id.name)
+    }
+    if (node.type === 'VariableDeclarator' && subscribesToNothing(unwrap(node.init as Node))) {
+      const id = node.id as Node
+      if (id.type === 'Identifier') names.add(id.name as string)
+    }
+  })
+  return names
+}
+
+/** A `useSyncExternalStore` whose subscribe subscribes to nothing: `useHydrated` in disguise. */
+function findStaticExternalStores(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  let empty: Set<string> | undefined
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    const callee = unwrap(node.callee as Node)
+    const name =
+      callee?.type === 'Identifier'
+        ? callee.name
+        : callee && isMemberExpression(callee) && !callee.computed
+          ? (callee.property as Node).name
+          : undefined
+    if (name !== 'useSyncExternalStore') return
+    const subscribe = unwrap((node.arguments as Node[])[0])
+    empty ??= emptySubscribes(program)
+    const static_ =
+      subscribesToNothing(subscribe) ||
+      (subscribe?.type === 'Identifier' && empty.has(subscribe.name as string))
+    if (!static_) return
+    violations.push({
+      rule: 'static-external-store',
+      file,
+      line: lineOf(node),
+      detail: 'useSyncExternalStore subscribes to nothing',
+    })
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<BrowserRule>> = [
   {
     wants: (f) =>
@@ -403,6 +474,14 @@ const CHECKS: Array<Check<BrowserRule>> = [
         f.source
       ),
     find: (f, program) => findRenderBrowserGlobals(f.path, program),
+  },
+  {
+    wants: (f) =>
+      ((f.inSim && !f.path.startsWith('apps/sim/scripts/')) || f.chrome) &&
+      !f.test &&
+      f.path !== USE_HYDRATED &&
+      f.source.includes('useSyncExternalStore'),
+    find: (f, program) => findStaticExternalStores(f.path, program),
   },
 ]
 
