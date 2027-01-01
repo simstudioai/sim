@@ -43,6 +43,7 @@ import {
   useWorkflowSearchReferenceHydration,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/search-replace/hooks/use-workflow-search-reference-hydration'
 import {
+  closeFloatingPanelOnEscape,
   FLOATING_PANEL_CLASS,
   useFloatBoundarySync,
   useFloatDrag,
@@ -593,6 +594,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
       role='dialog'
       aria-label='Search and replace'
       ref={panelRef}
+      onKeyDown={(event) => closeFloatingPanelOnEscape(event, close)}
       className={cn(
         FLOATING_PANEL_CLASS,
         'max-md:relative max-md:top-auto! max-md:left-auto! max-md:max-h-[50%] max-md:min-h-0! max-md:w-full! max-md:shrink-0 max-md:rounded-none'
@@ -660,7 +662,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
             value={query}
             placeholder='Search workflow…'
             onKeyDown={(event) => {
-              if (event.key !== 'Enter') return
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
               event.preventDefault()
               handleMoveActiveMatch(event.shiftKey ? -1 : 1)
             }}

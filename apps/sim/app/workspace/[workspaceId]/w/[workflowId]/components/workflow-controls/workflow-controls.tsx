@@ -100,6 +100,16 @@ export const WorkflowControls = memo(function WorkflowControls({
       id: 'fit-to-view',
       handler: handleFitToView,
     }),
+    createCommand({
+      id: 'add-agent',
+      handler: () => {
+        window.dispatchEvent(
+          new CustomEvent('add-block-from-toolbar', {
+            detail: { type: 'agent', enableTriggerMode: false },
+          })
+        )
+      },
+    }),
   ])
 
   const [isCanvasModeOpen, setIsCanvasModeOpen] = useState(false)

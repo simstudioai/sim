@@ -207,15 +207,27 @@
   @apply flex flex-col;
   gap: var(--auth-group-gap);
 }
+/* A grid, so a field's action sits beside its label while following the input in tab order. */
 .root .field {
-  @apply flex w-full flex-col;
-  gap: var(--auth-label-gap);
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: var(--auth-label-gap);
 }
-.root .labelRow {
-  @apply flex items-center justify-between;
-  gap: 8px;
+.root .field > * {
+  grid-column: 1 / -1;
 }
-.root .labelRow .textLink {
+.root .field > .label {
+  grid-row: 1;
+  grid-column: 1;
+}
+.root .field > .fieldAction {
+  grid-row: 1;
+  grid-column: 2;
+}
+.root .fieldAction .textLink {
   font-size: var(--auth-caption-size);
   line-height: var(--auth-control-leading);
 }
@@ -833,7 +845,7 @@
     display: inline-flex;
     align-items: center;
   }
-  .root .labelRow .textLink {
+  .root .fieldAction .textLink {
     min-height: 18px;
     font-size: var(--auth-control-size);
   }

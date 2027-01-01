@@ -45,6 +45,7 @@ import {
   useScrollManagement,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks'
 import {
+  closeFloatingPanelOnEscape,
   FLOATING_PANEL_CLASS,
   FLOATING_PANEL_SHEET_CLASS,
   useFloatBoundarySync,
@@ -750,18 +751,20 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
   ])
 
   /**
-   * Handles keyboard input for chat
-   * Supports Enter to send, ArrowUp/Down to navigate prompt history
+   * Handles keyboard input for chat: Enter sends, and ArrowUp/Down step through prompt history
+   * while the input is empty or still shows an unedited recalled prompt, so typed text is never
+   * replaced.
    * @param e - Keyboard event from the input field
    */
   const handleKeyPress = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.nativeEvent.isComposing) return
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
         if (!isStreaming && !isExecuting) {
           handleSendMessage()
         }
-      } else if (e.key === 'ArrowUp') {
+      } else if (e.key === 'ArrowUp' && (chatMessage === '' || historyIndex >= 0)) {
         e.preventDefault()
         if (promptHistory.length > 0) {
           const newIndex =
@@ -769,21 +772,19 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
           setHistoryIndex(newIndex)
           setChatMessage(promptHistory[newIndex])
         }
-      } else if (e.key === 'ArrowDown') {
+      } else if (e.key === 'ArrowDown' && historyIndex >= 0) {
         e.preventDefault()
-        if (historyIndex >= 0) {
-          const newIndex = historyIndex + 1
-          if (newIndex >= promptHistory.length) {
-            setHistoryIndex(-1)
-            setChatMessage('')
-          } else {
-            setHistoryIndex(newIndex)
-            setChatMessage(promptHistory[newIndex])
-          }
+        const newIndex = historyIndex + 1
+        if (newIndex >= promptHistory.length) {
+          setHistoryIndex(-1)
+          setChatMessage('')
+        } else {
+          setHistoryIndex(newIndex)
+          setChatMessage(promptHistory[newIndex])
         }
       }
     },
-    [handleSendMessage, promptHistory, historyIndex, isStreaming, isExecuting]
+    [handleSendMessage, chatMessage, promptHistory, historyIndex, isStreaming, isExecuting]
   )
 
   /**
@@ -900,6 +901,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
       onMouseDown={(event) => {
         if (isFloatingLayout()) handleResizeMouseDown(event)
       }}
+      onKeyDown={(event) => closeFloatingPanelOnEscape(event, handleClose)}
     >
       {/* Header with drag handle */}
       <div
