@@ -107,6 +107,7 @@ export function CustomizeHomeMenu({ choices }: CustomizeHomeMenuProps) {
   return (
     <RowActionsMenu
       label='Customize Home'
+      edge='end'
       actions={choices.available.map((widget) => ({
         id: widget,
         label: WIDGET_LABELS[widget],

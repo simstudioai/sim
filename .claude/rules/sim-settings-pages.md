@@ -63,11 +63,11 @@ Paper's settings design (Platform: Core "Settings / Preferences", "Settings Sect
 
 - **Controls** are 32px: the column sets `--chip-height`, so never size a chip, dropdown or input by hand.
 - **Column**: 700px; no page widens it. A wide table or chart scrolls inside its card (`overflow-x-auto`); a grid drops to two columns or stacks.
-- **Section**: a 16px medium title 12px above one card (1px `--border`, 12px corners, `--surface-2`). Sections stand 24px apart. No count in the title, no divider under it.
+- **Section**: a 16px medium title 12px above one card (1px `--border`, 12px corners, `--surface-2`). Sections stand 24px apart. No count in the title, no divider under it. From `md` the card pulls out past the column by its line and side inset (`md:-mx-5.25`), so its text sits on the title's line; on a phone, with no room to pull out, the card stays on the column and the title indents by the same 21px (`sim-styling.md` → "Optical alignment").
 - **`SettingsSection` card**: 16px top and bottom, 20px sides; each direct child is one row, 24px from the next, with no dividers. A field group (label, control, hint) is one child: wrap it in a `div`.
 - **`SettingsList` card**: 8px top and bottom, 12px sides, so row text lands 20px in, level with a settings row's label.
 - **One card per section**: never a border, tinted box or second card inside a card, and never a `SettingsList` inside a `SettingsSection` (make them siblings).
-- **No bleed offsets** (`-mx-2`, `px-2`, `pl-2`) in a card. A list of rows inside a card beside other content is a `<ul className={activityListClass}>` (emcn), the one sanctioned bleed.
+- **No bleed offsets** (`-mx-2`, `px-2`, `pl-2`) in a card, except the sanctioned ones, each pulling rows out by their own padding so their text sits on the card's text edge: a list of rows beside other content is a `<ul className={activityListClass}>` (emcn), a `CheckboxRow` under a field title takes `bleed`, and a grid of `CheckboxRow`s takes `-mx-2` on the grid, never on each row.
 - **Flat outside the frame**: the card is CSS keyed on the frame attribute, so a portalled dialog or menu, a side panel, or a non-settings page renders `SettingsSection`/`SettingsList` flat. The classes live only in `settings-frame.ts`.
 - **Page-level content** sits on the column, outside any card: `ChipTabs` (the panel's `tabs`, under the title), the search, a page-wide `EmptyLine`, and `SettingsListPagination` under its list's card.
 

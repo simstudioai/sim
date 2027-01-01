@@ -131,7 +131,7 @@ type ActionId = 'run' | 'enabled' | 'lock' | 'duplicate' | 'remove' | 'delete' |
 function RunningActionIcon() {
   return (
     <span
-      className='relative grid size-3.5 translate-x-2 translate-y-px place-items-center'
+      className='relative grid size-3.5 translate-x-1.5 translate-y-px place-items-center'
       role='status'
     >
       <span className='sr-only'>Block running</span>
@@ -317,9 +317,8 @@ export const ActionBar = memo(
      * diagonal pushed out so the glyph has room before the cut; inner side
      * stays tight against neighboring actions. The row is right-6 to
      * match the swell anchor inset (right-aligned on the card). Glyphs shift
-     * away from the outer cut (+6 / -6). Play gets an extra +2px because the
-     * triangle’s optical center sits left of its viewBox center; the Note
-     * palette uses the same inset so its first-action padding matches.
+     * away from the outer cut (+6 / -6); the play triangle's optical nudge
+     * lives in `PlayOutline`'s viewBox, so it takes the same shift.
      */
     const getActionButtonStyles = (actionId: ActionId) => {
       const runningSweepIndex = runningSweepActionIds.indexOf(actionId)
@@ -340,11 +339,7 @@ export const ActionBar = memo(
             'dark:focus-visible:bg-[var(--surface-4)]! dark:focus-visible:text-[var(--text-primary)]!',
           ],
         actionId === firstActionId &&
-          "w-10! [clip-path:path('M23.75_0A8_8_0_0_0_17.6_2.88L3.41_19.9A2.5_2.5_0_0_0_5.34_24L36_24A4_4_0_0_0_40_20L40_4A4_4_0_0_0_36_0Z')] [&>svg]:translate-y-px",
-        actionId === firstActionId &&
-          (actionId === 'run' || actionId === 'color'
-            ? '[&>svg]:translate-x-2'
-            : '[&>svg]:translate-x-1.5'),
+          "w-10! [clip-path:path('M23.75_0A8_8_0_0_0_17.6_2.88L3.41_19.9A2.5_2.5_0_0_0_5.34_24L36_24A4_4_0_0_0_40_20L40_4A4_4_0_0_0_36_0Z')] [&>svg]:translate-x-1.5 [&>svg]:translate-y-px",
         actionId === 'delete' &&
           "w-10! [clip-path:path('M16.25_0A8_8_0_0_1_22.4_2.88L36.59_19.9A2.5_2.5_0_0_1_34.66_24L4_24A4_4_0_0_1_0_20L0_4A4_4_0_0_1_4_0Z')] [&_svg]:-translate-x-1.5 [&_svg]:translate-y-px",
         /*

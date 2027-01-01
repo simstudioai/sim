@@ -269,6 +269,8 @@ interface RowActionsMenuProps {
   onCloseAutoFocus?: (event: Event) => void
   /** Runs as the menu opens and closes, for a row that loads a command only while it is open. */
   onOpenChange?: (open: boolean) => void
+  /** `end` when the `⋯` ends a row or header, as on {@link RowActionsTrigger}. */
+  edge?: 'start' | 'end'
 }
 
 /** The one trailing `⋯` menu: {@link RowActionsTrigger} over {@link MenuActionItems}, end-aligned. */
@@ -277,11 +279,12 @@ export function RowActionsMenu({
   actions,
   onCloseAutoFocus,
   onOpenChange,
+  edge,
 }: RowActionsMenuProps) {
   return (
     <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
-        <RowActionsTrigger aria-label={label} />
+        <RowActionsTrigger aria-label={label} edge={edge} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' width='menu' onCloseAutoFocus={onCloseAutoFocus}>
         <MenuActionItems actions={actions} />

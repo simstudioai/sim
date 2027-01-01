@@ -67,8 +67,9 @@ import {
  * A glyph beside a label (`leftIcon`, `rightIcon`) takes 2px less padding on its side than text does,
  * because a glyph's box carries its own side bearing: 6px instead of 8 on the chip, 8px instead of 10
  * on `md`, 4px instead of 6 on `sm`. `Chip` and `ChipLink` set it themselves; a raw `chipVariants`
- * consumer passes `leading`/`trailing` when its content starts or ends with a glyph beside a label.
- * A `fullWidth` row keeps its padding, so its icons stay in the list's column.
+ * button passes `leading`/`trailing` when its content starts or ends with a glyph beside a label.
+ * A `fullWidth` row, a sidebar row and a filled field trigger keep their padding, so their icons
+ * stay in the list's column.
  *
  * `edge='start'` aligns a bare chip's first mark (its icon, else its label) with the content edge it
  * sits on: it pulls the chip out by exactly its own start padding, so an action under a list or menu

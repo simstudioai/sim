@@ -29,9 +29,8 @@ export function HomeHeader({ heading, firstName, action }: HomeHeaderProps) {
   return (
     <header className='mb-7 flex items-start justify-between gap-2'>
       <h1 className={cn(pageHeadingClassName, 'min-h-8 min-w-0')}>{title}</h1>
-      {/* The `⋯` overhangs the content edge by its glyph's 5px inset, so the glyph sits on the edge
-          the rows below end on, and centres on the greeting's first line whatever its own height. */}
-      {action && <div className='-mr-1.25 flex h-8 shrink-0 items-center'>{action}</div>}
+      {/* Centres the action on the greeting's first line whatever its own height. */}
+      {action && <div className='flex h-8 shrink-0 items-center'>{action}</div>}
     </header>
   )
 }

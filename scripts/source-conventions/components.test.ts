@@ -405,6 +405,14 @@ describe('chip-chrome', () => {
     ])
   })
 
+  it('flags a hand-written pull-out on the row actions trigger', () => {
+    const source = [
+      "import { RowActionsTrigger } from '@sim/emcn'",
+      "const a = <RowActionsTrigger aria-label='Actions for Key' className='-mr-1.25' />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'chip-chrome')).toEqual(['<RowActionsTrigger> -mr-1.25'])
+  })
+
   it('leaves auto margins, padding, other components and an unimported Chip alone', () => {
     const source = [
       "const a = <Chip className='ml-auto justify-center'>Save</Chip>",
