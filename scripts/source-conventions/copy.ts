@@ -26,7 +26,10 @@
  *   modules, hooks and stores;
  *   and `will be` in a `ChipConfirmModal`'s `text` (a confirm body is present tense). Product copy
  *   (UI modules outside the email templates) also never ends in `!`, says `successfully`, opens
- *   `Are you sure`, reads `Go back` or `Create new …`/`Add new …` (a create command is `New …`), labels a command `See …` (a copy prop, or the text of a chip, button, link or menu row; it is `View …`), or titles a
+ *   `Are you sure`, reads `Go back` or `Create new …`/`Add new …` (a create command is `New …`),
+ *   opens `Back to ` outside a public page (a way back reads `Back`; `Back to Sim`, `Back to chat`
+ *   and `Back to organization` leave the app, the covering panel or the workspace and keep their
+ *   destination), labels a command `See …` (a copy prop, or the text of a chip, button, link or menu row; it is `View …`), or titles a
  *   confirm `Delete selected` (it names the item or the count), in a copy prop, JSX text or a
  *   toast title. A missing item is `<Noun> not found` or `This <noun> is unavailable`: product copy
  *   never says `no longer available` (in any string) or `no longer exists` (in a copy prop, JSX
@@ -65,6 +68,12 @@
  *   run into a name or a bracket (`...rest`, `[...a]`) are spread or rest syntax, and dots inside a
  *   sample's quotes, brackets, path or token (`"..."`, `{ ... }`, `https://...`) are placeholders;
  *   neither is counted.
+ * - `curly-apostrophe` (`sim-ui-copy.md` "Wording"): a string, template or JSX text literal, in the
+ *   modules `ascii-ellipsis` reads, holding a curly quote mark (`‘` or `’`). Copy writes the
+ *   straight apostrophe (`Couldn't`, `Sim's`); comments are not read.
+ * - `pending-label` (`sim-ui-copy.md` "Wording"): in the same modules, a `pendingLabel` (a JSX
+ *   attribute or object key) whose literal text, or a conditional's literal outcome, is not one
+ *   `-ing` verb with at most one lowercase word after it and `…` (`Deleting…`, `Signing out…`).
  * - `locale-format` (`sim-ui-copy.md` "Wording"): `.toLocaleString(`, `.toLocaleDateString(`,
  *   `.toLocaleTimeString(`, `new Intl.DateTimeFormat(` or a `date-fns` import in a UI module. Dates,
  *   times and counts go through the shared formatters (`formatDate`, `formatDay`,
@@ -177,6 +186,10 @@ const FIXES = {
     'Show `getUserFacingErrorMessage(error, "Couldn\'t <verb> <noun>")` from `@/lib/api/client/errors` (or `toastError(title, error)`, or `<QueryLoadError>` for a failed read), never raw error text (.claude/rules/sim-ui-copy.md "Inline error").',
   'ascii-ellipsis':
     'Write the ellipsis character `…` in UI copy, never three dots (.claude/rules/sim-ui-copy.md).',
+  'curly-apostrophe':
+    'Write the straight apostrophe `\'` in UI copy, never a curly `‘` or `’` (.claude/rules/sim-ui-copy.md "Wording").',
+  'pending-label':
+    'Word the pending label as the verb in flight with an ellipsis: `Deleting…`, `Signing out…` (.claude/rules/sim-ui-copy.md "Wording").',
   'copy-period':
     'Drop the trailing period: one-line copy (a description, hint, label, placeholder, fallback, inline error, empty line or toast) is not a sentence. Only auth and public page descriptions end in one (.claude/rules/sim-ui-copy.md "Wording").',
   'copy-voice':
@@ -225,6 +238,59 @@ function findAsciiEllipses(file: string, program: Node): Violation[] {
     }
   }
   return violations.sort((a, b) => a.line - b.line)
+}
+
+/** A curly single quote mark; `\u` escapes and HTML entities are read decoded. */
+const CURLY_APOSTROPHE = /[\u2018\u2019]/
+
+function findCurlyApostrophes(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  const texts = stringChunks(program)
+  walk(program, (node) => {
+    if (node.type === 'JSXText') texts.push({ text: node.value as string, line: lineOf(node) })
+  })
+  for (const { text, line } of texts) {
+    text.split('\n').forEach((row, offset) => {
+      if (CURLY_APOSTROPHE.test(row)) {
+        violations.push({ rule: 'curly-apostrophe', file, line: line + offset, detail: row.trim() })
+      }
+    })
+  }
+  return violations.sort((a, b) => a.line - b.line)
+}
+
+/** One `-ing` verb, at most one lowercase word after it, and the ellipsis. */
+const PENDING_LABEL = /^[A-Z][a-z]+ing(?: [a-z]+)?…$/
+
+/** The literal text each outcome of a value can take; a computed outcome is skipped. */
+function literalOutcomes(node: Node | undefined): string[] {
+  const current = unwrap(node)
+  if (current?.type === 'ConditionalExpression') {
+    return [
+      ...literalOutcomes(current.consequent as Node),
+      ...literalOutcomes(current.alternate as Node),
+    ]
+  }
+  const text = stringValue(current)
+  return text === undefined ? [] : [text]
+}
+
+function findPendingLabels(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    const value =
+      node.type === 'JSXAttribute' && jsxAttributeName(node) === 'pendingLabel'
+        ? attributeExpression(node)
+        : node.type === 'ObjectProperty' && propertyKeyName(node) === 'pendingLabel'
+          ? (node.value as Node)
+          : undefined
+    for (const text of literalOutcomes(value)) {
+      if (!PENDING_LABEL.test(text)) {
+        violations.push({ rule: 'pending-label', file, line: lineOf(node), detail: text })
+      }
+    }
+  })
+  return violations
 }
 
 /** The one module that may build an error toast from `getUserFacingErrorMessage` by hand. */
@@ -785,7 +851,15 @@ function titleEnds(node: Node | undefined): string[] {
 /** A missing item worded as copy never words it (`<Noun> not found`, `This <noun> is unavailable`). */
 const MISSING_ITEM_WORDING = /\bno longer (?:available|exists)\b/i
 
-function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[] {
+/** A way back that leaves the app, the panel covering the chat, or the workspace names where it goes. */
+const DESTINATION_BACK_LABELS = new Set(['Back to Sim', 'Back to chat', 'Back to organization'])
+
+function findUiCopy(
+  file: string,
+  program: Node,
+  uiModule: boolean,
+  publicPage: boolean
+): Violation[] {
   const violations: Violation[] = []
   const productCopy = uiModule && !file.startsWith(EMAIL_TEMPLATES)
   const flag = (node: Node, detail: string) =>
@@ -823,6 +897,9 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
     if (/\bsuccessfully\b/i.test(text)) flag(node, `'${text}' → <Noun> <past participle>`)
     if (/^Are you sure\b/.test(text)) flag(node, `'${text}' → state the consequence`)
     if (/^Go back$/.test(text)) flag(node, `'${text}' → Back`)
+    if (!publicPage && /^Back to /.test(text) && !DESTINATION_BACK_LABELS.has(text)) {
+      flag(node, `'${text}' → Back`)
+    }
     if (/^(?:Create|Add) new\b/.test(text)) flag(node, `'${text}' → New {noun}`)
     if (/\bno longer exists\b/i.test(text)) {
       flag(node, `'${text}' → <Noun> not found / This <noun> is unavailable`)
@@ -2008,11 +2085,11 @@ const CHECKS: Array<Check<CopyRule>> = [
     wants: (f) =>
       (f.inSim && !f.test && !f.api && /\btoast(?:Error)?\b/.test(f.source)) ||
       (f.ui &&
-        (/Failed to |Could not |Unable to |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|Are you sure|\bSee [a-z]|Go back|(?:Create|Add) new/.test(
+        (/Failed to |Could not |Unable to |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|Are you sure|\bSee [a-z]|Go back|Back to |(?:Create|Add) new/.test(
           f.source
         ) ||
           /successfully|no longer (?:available|exists)/i.test(f.source))),
-    find: (f, program) => findUiCopy(f.path, program, f.ui),
+    find: (f, program) => findUiCopy(f.path, program, f.ui, isPublicPage(f.path, f.source)),
   },
   {
     wants: (f) => (f.ui || isClientState(f.path, f.test)) && /No .+ found/.test(f.source),
@@ -2057,6 +2134,16 @@ const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) => (f.chrome || f.styled) && f.source.includes('...'),
     find: (f, program) => findAsciiEllipses(f.path, program),
+  },
+  {
+    wants: (f) =>
+      (f.chrome || f.styled) &&
+      /[\u2018\u2019]|\\u201[89]|&[lr]squo;|&#(?:821[67]|x201[89]);/i.test(f.source),
+    find: (f, program) => findCurlyApostrophes(f.path, program),
+  },
+  {
+    wants: (f) => (f.chrome || f.styled) && f.source.includes('pendingLabel'),
+    find: (f, program) => findPendingLabels(f.path, program),
   },
   {
     wants: (f) => !f.test && COLUMNS_FILE.test(f.path),

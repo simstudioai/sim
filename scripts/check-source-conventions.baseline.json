@@ -1182,5 +1182,8 @@
   "render-browser-global": {},
   "icon-button-resize": {},
   "empty-line-action": {},
-  "static-external-store": {}
+  "static-external-store": {},
+  "tooltip-repeats-label": {},
+  "curly-apostrophe": {},
+  "pending-label": {}
 }
