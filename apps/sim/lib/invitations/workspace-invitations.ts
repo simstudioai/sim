@@ -518,6 +518,7 @@ async function validateLockedWorkspaceInvitationContext({
  */
 export async function createWorkspaceInvitation({
   context,
+  senderHoldsGrants,
   email,
   permission = 'read',
   membership = 'member',
@@ -530,6 +531,11 @@ export async function createWorkspaceInvitation({
   coveredIsUnchanged = false,
 }: {
   context: WorkspaceInvitationContext
+  /**
+   * Stored on each grant the invitation carries: false when a Chat turn standing in for the
+   * inviter sends it, so later approval checks give it no organization admin's exemption.
+   */
+  senderHoldsGrants: boolean
   email: string
   permission?: string
   /**
@@ -829,6 +835,7 @@ export async function createWorkspaceInvitation({
       kind: 'workspace',
       email: normalizedEmail,
       inviterId: context.inviterId,
+      senderHoldsGrants,
       organizationId,
       membershipIntent,
       role,

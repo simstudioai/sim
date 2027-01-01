@@ -3900,6 +3900,13 @@
       "when": 1798833422251,
       "tag": "0557_usage_log_keep_deleted_actor",
       "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1798844722382,
+      "tag": "0558_invitation_grant_sender_holds_grants",
+      "breakpoints": true
     }
   ]
 }

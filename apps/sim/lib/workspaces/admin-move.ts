@@ -2458,6 +2458,7 @@ async function migratePendingInvitations(
         id: invitationWorkspaceGrant.id,
         workspaceId: invitationWorkspaceGrant.workspaceId,
         permission: invitationWorkspaceGrant.permission,
+        senderHoldsGrants: invitationWorkspaceGrant.senderHoldsGrants,
         organizationId: workspace.organizationId,
       })
       .from(invitationWorkspaceGrant)
@@ -2687,7 +2688,11 @@ async function createSiblingInvitation(
 async function mergeGrant(
   tx: DbOrTx,
   invitationId: string,
-  grant: { workspaceId: string; permission: 'admin' | 'write' | 'read' },
+  grant: {
+    workspaceId: string
+    permission: 'admin' | 'write' | 'read'
+    senderHoldsGrants: boolean
+  },
   now: Date
 ): Promise<void> {
   // A surviving merge target may have an invitation email in flight. Touch the
@@ -2716,7 +2721,11 @@ async function mergeGrant(
     ) {
       await tx
         .update(invitationWorkspaceGrant)
-        .set({ permission: grant.permission, updatedAt: now })
+        .set({
+          permission: grant.permission,
+          senderHoldsGrants: grant.senderHoldsGrants,
+          updatedAt: now,
+        })
         .where(eq(invitationWorkspaceGrant.id, existing.id))
     }
     return
@@ -2727,6 +2736,7 @@ async function mergeGrant(
     invitationId,
     workspaceId: grant.workspaceId,
     permission: grant.permission,
+    senderHoldsGrants: grant.senderHoldsGrants,
     createdAt: now,
     updatedAt: now,
   })

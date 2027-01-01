@@ -1383,8 +1383,7 @@
     "TS2322": 1
   },
   "apps/sim/lib/invitations/resend-policy.test.ts": {
-    "TS2345": 4,
-    "TS2741": 1
+    "TS2345": 4
   },
   "apps/sim/lib/invitations/workspace-invitations.test.ts": {
     "TS2322": 3,

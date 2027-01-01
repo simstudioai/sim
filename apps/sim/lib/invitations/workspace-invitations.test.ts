@@ -203,6 +203,7 @@ describe('createWorkspaceInvitation', () => {
     await expect(
       createWorkspaceInvitation({
         context: makeContext(),
+        senderHoldsGrants: true,
         email: 'member@example.com',
         permission: 'admin',
         request,
@@ -231,6 +232,7 @@ describe('createWorkspaceInvitation', () => {
       await expect(
         createWorkspaceInvitation({
           context: makeContext(['ws-1', 'ws-2']),
+          senderHoldsGrants: true,
           email: 'member@example.com',
           permission: 'write',
           request,
@@ -262,6 +264,7 @@ describe('createWorkspaceInvitation', () => {
 
       const result = await createWorkspaceInvitation({
         context: makeContext(),
+        senderHoldsGrants: true,
         email: 'member@example.com',
         permission: 'write',
         membership,
@@ -295,6 +298,7 @@ describe('createWorkspaceInvitation', () => {
 
     const result = await createWorkspaceInvitation({
       context: makeContext(),
+      senderHoldsGrants: true,
       email: 'member@example.com',
       membership: 'member',
       permission: 'write',
@@ -336,6 +340,7 @@ describe('createWorkspaceInvitation', () => {
 
       const result = await createWorkspaceInvitation({
         context: makeContext(),
+        senderHoldsGrants: true,
         email: 'ext@example.com',
         permission: 'read',
         request,
@@ -359,6 +364,7 @@ describe('createWorkspaceInvitation', () => {
 
     const result = await createWorkspaceInvitation({
       context: makeContext(),
+      senderHoldsGrants: true,
       email: 'ext@example.com',
       permission: 'read',
       request,
@@ -391,6 +397,7 @@ describe('createWorkspaceInvitation', () => {
     await expect(
       createWorkspaceInvitation({
         context: makeContext(),
+        senderHoldsGrants: true,
         email: 'noorg@example.com',
         permission: 'write',
         request,
@@ -434,6 +441,7 @@ describe('createWorkspaceInvitation', () => {
     await expect(
       createWorkspaceInvitation({
         context: makeContext(),
+        senderHoldsGrants: true,
         email: 'new@example.com',
         validateLockedWorkspace,
       })
@@ -468,6 +476,7 @@ describe('createWorkspaceInvitation', () => {
     await expect(
       createWorkspaceInvitation({
         context: makeContext(),
+        senderHoldsGrants: true,
         email: 'new@example.com',
         permission: 'write',
         membership: 'admin',
@@ -486,6 +495,7 @@ describe('createWorkspaceInvitation', () => {
     await expect(
       createWorkspaceInvitation({
         context: makeContext(),
+        senderHoldsGrants: true,
         email: 'free@example.com',
         permission: 'write',
         membership: 'external',
@@ -502,6 +512,7 @@ describe('createWorkspaceInvitation', () => {
     await expect(
       createWorkspaceInvitation({
         context: makeContext(['ws-personal'], null),
+        senderHoldsGrants: true,
         email: 'pro@example.com',
         permission: 'write',
         membership: 'external',
@@ -540,6 +551,7 @@ describe('createWorkspaceInvitation', () => {
 
     await createWorkspaceInvitation({
       context,
+      senderHoldsGrants: true,
       email: 'new@example.com',
       permission: 'write',
       request,
@@ -571,6 +583,7 @@ describe('createWorkspaceInvitation', () => {
     await expect(
       createWorkspaceInvitation({
         context,
+        senderHoldsGrants: true,
         email: 'new@example.com',
         permission: 'write',
         request,
@@ -620,6 +633,7 @@ describe('createWorkspaceInvitation', () => {
       )
       const result = createWorkspaceInvitation({
         context,
+        senderHoldsGrants: true,
         email: 'new@example.com',
         validateLockedWorkspace,
       })
@@ -657,6 +671,7 @@ describe('createWorkspaceInvitation', () => {
     await expect(
       createWorkspaceInvitation({
         context: makeContext(['ws-2']),
+        senderHoldsGrants: true,
         email: 'new@example.com',
         permission: 'write',
         request,

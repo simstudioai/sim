@@ -117,6 +117,7 @@ export async function createOrganizationInvitation({
     kind: 'organization',
     organizationId,
     inviterId: context.inviterId,
+    senderHoldsGrants: context.inviterHoldsGrants,
     email: normalizedEmail,
     membershipIntent: 'internal',
     role,

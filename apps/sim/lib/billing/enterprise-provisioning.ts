@@ -2705,6 +2705,8 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
   } else {
     const invitationResult = await createWorkspaceInvitation({
       context: contextForInvitation,
+      /** Sim provisions for the owner under no approval rule, so acceptance keeps their exemption. */
+      senderHoldsGrants: true,
       email: normalizedEmail,
       permission: payload.permission,
       membership: payload.role,

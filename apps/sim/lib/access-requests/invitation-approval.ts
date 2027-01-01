@@ -67,21 +67,26 @@ export async function readInvitationApproval(
 }
 
 /**
- * Whether an invitation `inviterId` sent can add someone to the workspace only with an organization
+ * Whether an invitation from `inviterId` can add someone to the workspace only with an organization
  * admin's approval: their group there requires it and they do not approve, or they have since left
  * the organization, hold no Admin standing in the workspace, and a group governing the workspace
- * requires it. Acceptance honours an
- * invitation by this rule, and resending it checks the same one. Pass the inviter's
- * {@link InvitationApproval} when already read in the same transaction.
+ * requires it. Acceptance honours an invitation by this rule, and resending it checks the same one.
+ * `holdsGrants` is whether whoever added the grant, or is adding it, acted as themselves (its
+ * `senderHoldsGrants`); pass `approval` instead when it is already read in the same transaction.
  */
 export async function invitationNeedsApproval(
   inviterId: string,
   workspaceId: string,
-  executor: DbOrTx = db,
-  approval?: InvitationApproval
+  options: { executor?: DbOrTx } & ({ holdsGrants: boolean } | { approval: InvitationApproval })
 ): Promise<boolean> {
-  /** Sending held an inviter who was not acting as themselves to approval, so an admin's stands. */
-  approval ??= await readInvitationApproval(inviterId, workspaceId, { holdsGrants: true, executor })
+  const executor = options.executor ?? db
+  const approval =
+    'approval' in options
+      ? options.approval
+      : await readInvitationApproval(inviterId, workspaceId, {
+          holdsGrants: options.holdsGrants,
+          executor,
+        })
   if (needsInvitationApproval(approval)) return true
   const { organizationId } = approval
   if (!organizationId || approval.isApprover) return false

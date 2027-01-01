@@ -3,6 +3,7 @@ import { db } from '@sim/db'
 import {
   auditLog,
   customBlock,
+  invitationWorkspaceGrant,
   member,
   organization,
   organizationMemberUsageLimit,
@@ -29,6 +30,7 @@ import { NextRequest } from 'next/server'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { type AuditLogFilterParams, queryAuditLogs } from '@/lib/audit-logs/query'
 import { recordUsage } from '@/lib/billing/core/usage-log'
+import { createPendingInvitation } from '@/lib/invitations/send'
 import { ORGANIZATION_WEBHOOK_FANOUT_EVENT } from '@/lib/organization-webhooks/events'
 import {
   getWorkspaceMoveOperation,
@@ -523,6 +525,60 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
         .from(permissionAccessRequest)
         .where(eq(permissionAccessRequest.id, requested.id))
     ).toEqual([{ status: 'cancelled', decisionReason: 'The workspace left the organization.' }])
+  })
+
+  it("keeps a Chat stand-in's grant held to approval when a move merges it into an admin's invitation", async () => {
+    const ownerId = await createUser()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({ ownerId })
+    const destinationWorkspaceId = await createWorkspace({
+      ownerId: destination.ownerId,
+      organization: destination,
+    })
+    const email = `${generateId()}@invitee.test`
+    await createPendingInvitation({
+      kind: 'workspace',
+      email,
+      inviterId: ownerId,
+      senderHoldsGrants: false,
+      organizationId: null,
+      role: 'member',
+      grants: [{ workspaceId, permission: 'write' }],
+    })
+    const { invitationId: admins } = await createPendingInvitation({
+      kind: 'workspace',
+      email,
+      inviterId: destination.ownerId,
+      senderHoldsGrants: true,
+      organizationId: destination.id,
+      role: 'member',
+      grants: [{ workspaceId: destinationWorkspaceId, permission: 'write' }],
+    })
+
+    const operationId = newOperationId()
+    await moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: destination.id,
+      adminEmail: 'admin@example.test',
+      auditOperationId: operationId,
+      operationCorrelationId: operationId,
+      durableOperationId: operationId,
+    })
+
+    const grants = await db
+      .select({
+        workspaceId: invitationWorkspaceGrant.workspaceId,
+        senderHoldsGrants: invitationWorkspaceGrant.senderHoldsGrants,
+      })
+      .from(invitationWorkspaceGrant)
+      .where(eq(invitationWorkspaceGrant.invitationId, admins))
+    expect(grants).toEqual(
+      expect.arrayContaining([
+        { workspaceId, senderHoldsGrants: false },
+        { workspaceId: destinationWorkspaceId, senderHoldsGrants: true },
+      ])
+    )
+    expect(grants).toHaveLength(2)
   })
 
   it('refuses a move that would split a fork lineage across organizations', async () => {
