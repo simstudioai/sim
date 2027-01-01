@@ -98,7 +98,12 @@ export const DetailsPanel = forwardRef<HTMLDivElement, DetailsPanelProps>(
 
 DetailsPanel.displayName = 'DetailsPanel'
 
-/** The header buttons' touch floor on a phone. */
+/**
+ * The header buttons' touch floor on a phone. A 44px button draws its 16px glyph 14px in, not the
+ * 28px button's 6px, so `edge` alone would leave the glyph 8px inside the title's line. On touch the
+ * header pads 14px and Back and Close pull out by that 14px instead: each glyph sits on the title's
+ * line and each box ends flush with the panel, whose `overflow-hidden` would clip a deeper pull.
+ */
 const HEADER_BUTTON_TOUCH = 'flex-none max-md:pointer-coarse:size-11'
 
 interface DetailsPanelHeaderProps {
@@ -136,14 +141,14 @@ export function DetailsPanelHeader({
       size='icon'
       edge='end'
       onClick={onClose}
-      className={HEADER_BUTTON_TOUCH}
+      className={cn(HEADER_BUTTON_TOUCH, 'max-md:pointer-coarse:-mr-3.5')}
       aria-label={closeLabel}
     >
       <X className='size-4' />
     </Button>
   )
   return (
-    <div className='flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2 max-md:pointer-coarse:py-0.5'>
+    <div className='flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2 max-md:pointer-coarse:px-3.5 max-md:pointer-coarse:py-0.5'>
       <div className='flex min-w-0 items-center gap-0.5'>
         {onBack && (
           <Button
@@ -151,7 +156,7 @@ export function DetailsPanelHeader({
             size='icon'
             edge='start'
             onClick={onBack}
-            className={HEADER_BUTTON_TOUCH}
+            className={cn(HEADER_BUTTON_TOUCH, 'max-md:pointer-coarse:-ml-3.5')}
             aria-label='Back'
           >
             <ArrowLeft className='size-4' />

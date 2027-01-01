@@ -217,7 +217,7 @@ export function Browser() {
         <SettingsSection
           label='Browsing data'
           actions={
-            <Chip destructiveHover leftIcon={Trash} onClick={() => setConfirming('all')}>
+            <Chip destructiveHover leftIcon={Trash} edge='end' onClick={() => setConfirming('all')}>
               Delete all
             </Chip>
           }

@@ -79,7 +79,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
   if (isSetUp && adoption.isPending) return null
   if (!data || (!data.enabled && data.connected + data.imported === 0)) return null
 
-  const left = data.members - data.imported
+  const canRemind = data.members > data.imported && data.enabled && data.registered
   const metrics = [
     { label: 'Imported', value: data.imported },
     { label: 'Started, not imported', value: Math.max(0, data.connected - data.imported) },
@@ -94,11 +94,15 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
       label='Glean import'
       actions={
         <div className='flex flex-wrap items-center justify-end gap-1'>
-          <ChipLink href={organizationRoutes(organizationId).gleanImportSetup}>
+          <ChipLink
+            href={organizationRoutes(organizationId).gleanImportSetup}
+            edge={canRemind ? undefined : 'end'}
+          >
             Import settings
           </ChipLink>
-          {left > 0 && data.enabled && data.registered && (
+          {canRemind && (
             <Chip
+              edge='end'
               disabled={data.remindable === 0}
               onClick={() => {
                 setToRemind(data.remindable)

@@ -416,6 +416,7 @@ export function Admin() {
           actions={
             <Chip
               leftIcon={Upload}
+              edge='end'
               onClick={handleImport}
               disabled={
                 importWorkflow.isPending ||

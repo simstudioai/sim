@@ -191,6 +191,7 @@ export function ReportView({
   /** Retries everything, so it sits on a section whose rows it retries, and on one only. */
   const retryAll = onRetry && retryable > 1 && (
     <Chip
+      edge='end'
       onClick={() => onRetry()}
       disabled={Boolean(retryBlockedReason)}
       disabledReason={retryBlockedReason}

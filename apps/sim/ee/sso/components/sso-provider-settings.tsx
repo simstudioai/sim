@@ -660,7 +660,9 @@ export function SsoProviderSettings({
           label='Identity provider'
           actions={
             !isEditing && onBack && onOpenDomains ? (
-              <Chip onClick={onOpenDomains}>Manage domains</Chip>
+              <Chip edge='end' onClick={onOpenDomains}>
+                Manage domains
+              </Chip>
             ) : undefined
           }
         >

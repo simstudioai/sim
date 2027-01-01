@@ -44,9 +44,10 @@ interface SectionProps {
   labelClassName?: string
   /**
    * Quiet buttons on the header's right that act on the whole list, sized with the header:
-   * small buttons in an `sm` header, default buttons in a default one. The last one takes
-   * `edge='end'`, so its glyph or label sits on the rows' end edge, as the title sits on their
-   * start edge.
+   * small buttons in an `sm` header, default buttons in a default one. In a page header the last
+   * one takes `edge='end'`, so its glyph or label sits on the rows' end edge, as the title sits on
+   * their start edge. A `collapse` header already places its action (`pr-4` puts it in the rows'
+   * trailing-action column, the sidebar's `SidebarRowAction`), so it takes no edge.
    */
   actions?: ReactNode
   /** `list` stacks items; `columns` lays them in two once the section is wide enough. */

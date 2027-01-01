@@ -61,7 +61,7 @@ export const SidebarNavChip = forwardRef<HTMLElement, SidebarNavChipProps>(funct
         leftIcon={item.icon}
         rightAdornment={
           item.restricted ? (
-            <Lock aria-hidden className={cn(chipContentIconClass, 'mr-1')} />
+            <Lock aria-hidden className={cn('sidebar-collapse-hide mr-1', chipContentIconClass)} />
           ) : undefined
         }
         aria-label={item.restricted ? `${item.label}: access required` : undefined}

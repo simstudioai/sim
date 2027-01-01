@@ -18,7 +18,7 @@ export function DisconnectGlean({ organizationId, credentialId }: DisconnectGlea
 
   return (
     <>
-      <Chip destructiveHover leftIcon={Unlink} onClick={() => setIsOpen(true)}>
+      <Chip destructiveHover leftIcon={Unlink} edge='end' onClick={() => setIsOpen(true)}>
         Disconnect Glean
       </Chip>
       <DisconnectConfirmModal

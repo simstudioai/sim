@@ -661,6 +661,7 @@ function PolicyDetail({
             actions={
               showPiiGrid ? (
                 <Chip
+                  edge='end'
                   onClick={() =>
                     onChange({
                       ...draft,

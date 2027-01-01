@@ -108,6 +108,7 @@ export function InboxSettingsTab() {
           label="Sim's email"
           actions={
             <Chip
+              edge='end'
               onClick={() => {
                 setNewUsername('')
                 setEditAddressError(null)
@@ -139,6 +140,7 @@ export function InboxSettingsTab() {
           actions={
             <Chip
               leftIcon={Plus}
+              edge='end'
               onClick={() => {
                 setNewSenderEmail('')
                 setNewSenderLabel('')

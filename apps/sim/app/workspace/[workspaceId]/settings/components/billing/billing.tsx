@@ -710,6 +710,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           actions={
             invoicesData?.hasMore && !showsStripePortalRow && canManageBilling ? (
               <Chip
+                edge='end'
                 onClick={handleOpenBillingPortal}
                 disabled={openBillingPortal.isPending}
                 aria-label='View all invoices'

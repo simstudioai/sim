@@ -29,10 +29,17 @@ export const SETTINGS_SECTION_CLASS =
  * a fixed 24px line and a 32px action overhangs it, so every title stands 12px above its card.
  * From `md` the card is pulled out by its 21px (1px line, 20px inset) into the page gutter, so its
  * text sits on the column's edge with the title; a phone's 16px gutter has no room for that, so
- * there the title is indented 21px instead.
+ * there the header is inset 21px on both sides instead.
+ *
+ * Either way the header's inner edges are the rows' text lines: flat, 8px inside the section's
+ * 8px bleed (the column's edges); in the frame from `md`, the column's edges, where the pulled
+ * card's text sits; below `md`, 21px in, on the unpulled card's text. So an action's shape ends on
+ * the rows' end line, and a bare chip (the last action) takes `edge='end'` to put its label there
+ * with its hover pill reaching past; a bordered chip, a dropdown, a field or a badge keeps its box
+ * on the line.
  */
 export const SETTINGS_SECTION_HEADER_CLASS =
-  'flex h-5 items-center gap-0.5 pl-2 text-[var(--text-primary)] text-sm in-data-[settings-frame]:h-6 in-data-[settings-frame]:gap-2 in-data-[settings-frame]:pl-0 max-md:in-data-[settings-frame]:pl-5.25'
+  'flex h-5 items-center gap-0.5 px-2 text-[var(--text-primary)] text-sm in-data-[settings-frame]:h-6 in-data-[settings-frame]:gap-2 in-data-[settings-frame]:px-0 max-md:in-data-[settings-frame]:px-5.25'
 
 /** The header's action cluster. */
 export const SETTINGS_SECTION_ACTIONS_CLASS =
