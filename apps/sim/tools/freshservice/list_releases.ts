@@ -31,6 +31,12 @@ export const freshserviceListReleasesTool: ToolConfig<
   errorExtractor: FRESHSERVICE_ERROR_EXTRACTOR,
   params: {
     ...FRESHSERVICE_AUTH_PARAMS,
+    filterName: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Ready-made filter: all, my_open, unassigned, completed, incompleted or deleted',
+    },
     workspaceId: {
       type: 'number',
       required: false,
@@ -43,6 +49,7 @@ export const freshserviceListReleasesTool: ToolConfig<
     ...FRESHSERVICE_READ,
     url: (params) =>
       freshserviceUrl(params.domain, '/releases', {
+        filter_name: params.filterName?.trim() || undefined,
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
         ...freshservicePage(params),
       }),

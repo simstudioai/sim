@@ -211,11 +211,7 @@ export function generateToolUseId(toolName: string): string {
  * IDs and caller-supplied inference profile IDs/ARNs must pass through unchanged.
  */
 const GEO_PROFILE_MODEL_IDS = new Set([
-  'anthropic.claude-opus-4-5-20251101-v1:0',
-  'anthropic.claude-sonnet-4-5-20250929-v1:0',
-  'anthropic.claude-haiku-4-5-20251001-v1:0',
   'anthropic.claude-opus-4-1-20250805-v1:0',
-  'amazon.nova-2-lite-v1:0',
   'amazon.nova-premier-v1:0',
   'amazon.nova-pro-v1:0',
   'amazon.nova-lite-v1:0',
@@ -233,8 +229,12 @@ const GEO_PROFILE_MODEL_IDS = new Set([
   'mistral.pixtral-large-2502-v1:0',
 ])
 
-/** Current Claude profiles use AU rather than the older APAC geography. */
-const CLAUDE_GEO_PROFILE_MODEL_IDS = new Set([
+/**
+ * Models with a US and an EU profile but no APAC one: elsewhere they run only under
+ * {@link REGIONAL_GEO_PROFILES}.
+ */
+const US_EU_GEO_PROFILE_MODEL_IDS = new Set([
+  'anthropic.claude-fable-5-2',
   'anthropic.claude-opus-5-5',
   'anthropic.claude-sonnet-5-5',
   'anthropic.claude-haiku-5-5',
@@ -244,28 +244,84 @@ const CLAUDE_GEO_PROFILE_MODEL_IDS = new Set([
   'anthropic.claude-opus-4-7',
   'anthropic.claude-opus-4-6-v1',
   'anthropic.claude-sonnet-4-6',
+  'anthropic.claude-opus-4-5-20251101-v1:0',
+  'anthropic.claude-sonnet-4-5-20250929-v1:0',
+  'anthropic.claude-haiku-4-5-20251001-v1:0',
+  'amazon.nova-2-lite-v1:0',
 ])
 
 /**
- * Models with a Canada geographic inference profile. The US profile can route a request made in a
- * Canadian region to the US, so these stay in Canada instead.
+ * Inference profiles that keep a request in one country or region group, by the source regions the
+ * model's card on AWS lists for it. They win over the wider US and EU profiles.
+ *
+ * Source: https://docs.aws.amazon.com/bedrock/latest/userguide/model-cards.html
  */
-const CA_GEO_PROFILE_MODEL_IDS = new Set([
-  'anthropic.claude-sonnet-5-5',
-  'anthropic.claude-haiku-5-5',
-  'amazon.nova-lite-v1:0',
-])
-
-/** Models with an India geographic inference profile, which keeps requests in AWS's India regions. */
-const IN_GEO_PROFILE_MODEL_IDS = new Set([
-  'anthropic.claude-sonnet-5-6',
-  'anthropic.claude-haiku-5-5',
-  'anthropic.claude-opus-5',
-  'anthropic.claude-sonnet-5',
-  'anthropic.claude-haiku-4-5-20251001-v1:0',
-  'openai.gpt-5.6-terra',
-  'openai.gpt-5.6-luna',
-])
+const REGIONAL_GEO_PROFILES: ReadonlyArray<{
+  prefix: string
+  regions: readonly string[]
+  modelIds: readonly string[]
+}> = [
+  {
+    prefix: 'ca',
+    regions: ['ca-central-1', 'ca-west-1'],
+    modelIds: [
+      'anthropic.claude-sonnet-5-5',
+      'anthropic.claude-haiku-5-5',
+      'amazon.nova-lite-v1:0',
+    ],
+  },
+  {
+    prefix: 'in',
+    regions: ['ap-south-1', 'ap-south-2'],
+    modelIds: [
+      'anthropic.claude-sonnet-5-6',
+      'anthropic.claude-haiku-5-5',
+      'anthropic.claude-opus-5',
+      'anthropic.claude-sonnet-5',
+      'anthropic.claude-haiku-4-5-20251001-v1:0',
+      'openai.gpt-5.6-terra',
+      'openai.gpt-5.6-luna',
+    ],
+  },
+  {
+    prefix: 'jp',
+    regions: ['ap-northeast-1', 'ap-northeast-3'],
+    modelIds: [
+      'anthropic.claude-opus-5-5',
+      'anthropic.claude-sonnet-5-5',
+      'anthropic.claude-haiku-5-5',
+      'anthropic.claude-opus-4-8',
+      'anthropic.claude-opus-4-7',
+      'anthropic.claude-sonnet-4-6',
+      'anthropic.claude-sonnet-4-5-20250929-v1:0',
+      'anthropic.claude-haiku-4-5-20251001-v1:0',
+    ],
+  },
+  { prefix: 'jp', regions: ['ap-northeast-1'], modelIds: ['amazon.nova-2-lite-v1:0'] },
+  {
+    prefix: 'au',
+    regions: ['ap-southeast-2', 'ap-southeast-4'],
+    modelIds: [
+      'anthropic.claude-opus-5-5',
+      'anthropic.claude-sonnet-5-5',
+      'anthropic.claude-haiku-5-5',
+      'anthropic.claude-opus-5',
+      'anthropic.claude-sonnet-5',
+      'anthropic.claude-opus-4-8',
+      'anthropic.claude-opus-4-7',
+    ],
+  },
+  {
+    prefix: 'au',
+    regions: ['ap-southeast-2', 'ap-southeast-4', 'ap-southeast-6'],
+    modelIds: [
+      'anthropic.claude-opus-4-6-v1',
+      'anthropic.claude-sonnet-4-6',
+      'anthropic.claude-sonnet-4-5-20250929-v1:0',
+      'anthropic.claude-haiku-4-5-20251001-v1:0',
+    ],
+  },
+]
 
 /**
  * Models AWS GovCloud (US) serves through its US-GOV geographic inference profile, the only
@@ -302,13 +358,16 @@ const US_GEO_PROFILE_MODEL_IDS = new Set([
   'amazon.ergo-1.0',
   'zai.glm-5.4',
   'openai.gpt-6.1-sol',
-  'anthropic.claude-fable-5-2',
   'anthropic.claude-fable-5-1',
   'anthropic.claude-fable-5',
   'openai.gpt-6-astra',
   'openai.gpt-5.6-sol',
   'openai.gpt-5.6-terra',
   'openai.gpt-5.6-luna',
+  'openai.gpt-6.1-terra',
+  'openai.gpt-6-sol',
+  'openai.gpt-6-luna',
+  'xai.grok-4.7',
 ])
 
 /** US-profile models whose US geographic inference profile AWS also accepts from Canadian regions. */
@@ -318,6 +377,17 @@ const CANADA_SOURCED_US_PROFILE_MODEL_IDS = new Set([
   'openai.gpt-6.2-sol',
   'anthropic.claude-opus-5-6',
   'anthropic.claude-sonnet-5-6',
+  'openai.gpt-6.1-sol',
+  'anthropic.claude-fable-5-1',
+  'anthropic.claude-fable-5',
+  'openai.gpt-6-astra',
+  'openai.gpt-5.6-sol',
+  'openai.gpt-5.6-terra',
+  'openai.gpt-5.6-luna',
+  'openai.gpt-6.1-terra',
+  'openai.gpt-6-sol',
+  'openai.gpt-6-luna',
+  'xai.grok-4.7',
 ])
 
 /**
@@ -355,20 +425,16 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
     return GOVCLOUD_GEO_PROFILE_MODEL_IDS.has(baseModelId) ? `us-gov.${baseModelId}` : baseModelId
   }
 
-  if (region.startsWith('ca-') && CA_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
-    return `ca.${baseModelId}`
-  }
+  const regionalProfile = REGIONAL_GEO_PROFILES.find(
+    (profile) => profile.regions.includes(region) && profile.modelIds.includes(baseModelId)
+  )
+  if (regionalProfile) return `${regionalProfile.prefix}.${baseModelId}`
 
-  if (region.startsWith('ap-south-') && IN_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
-    return `in.${baseModelId}`
-  }
-
-  if (CLAUDE_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
+  if (US_EU_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
     if (region.startsWith('us-') || region.startsWith('ca-')) {
       return `us.${baseModelId}`
     }
     if (region.startsWith('eu-')) return `eu.${baseModelId}`
-    if (region === 'ap-southeast-2' || region === 'ap-southeast-4') return `au.${baseModelId}`
     throw new Error(
       `No geographic inference profile is configured for ${baseModelId} in ${region}. ` +
         'Supply an explicit bedrock/global. model ID or an inference profile ARN.'

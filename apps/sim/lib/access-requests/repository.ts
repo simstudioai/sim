@@ -76,21 +76,17 @@ export function readAccessRequestTarget(row: Pick<StoredAccessRequest, 'id' | 't
   return target.data
 }
 
-/**
- * The open requests decided together with one for this item: everyone asking for the workspace.
- * An item only a workspace can use counts requests stored before they could say so.
- */
-export function pendingEntryCondition(
-  entry: { organizationId: string; workspaceId: string; targetKey: string },
-  workspaceOnly: boolean
-): SQL | undefined {
+/** The open requests decided together with one for this item: everyone asking for the workspace. */
+export function pendingEntryCondition(entry: {
+  organizationId: string
+  workspaceId: string
+  targetKey: string
+}): SQL | undefined {
   return and(
     eq(permissionAccessRequest.organizationId, entry.organizationId),
     eq(permissionAccessRequest.status, 'pending'),
     eq(permissionAccessRequest.targetKey, entry.targetKey),
-    workspaceOnly
-      ? eq(permissionAccessRequest.workspaceId, entry.workspaceId)
-      : eq(permissionAccessRequest.scopeKey, workspaceEntryScopeKey(entry.workspaceId))
+    eq(permissionAccessRequest.scopeKey, workspaceEntryScopeKey(entry.workspaceId))
   )
 }
 
@@ -98,13 +94,12 @@ export function pendingEntryCondition(
 export async function loadPendingEntry(
   executor: DbOrTx,
   entry: { organizationId: string; workspaceId: string; targetKey: string },
-  workspaceOnly: boolean,
   forUpdate: boolean
 ): Promise<StoredAccessRequest[]> {
   const query = executor
     .select()
     .from(permissionAccessRequest)
-    .where(pendingEntryCondition(entry, workspaceOnly))
+    .where(pendingEntryCondition(entry))
     .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))
   return forUpdate ? query.for('update') : query
 }

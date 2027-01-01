@@ -1,14 +1,51 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { RampIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
-import type { BlockConfig, BlockMeta } from '@/blocks/types'
+import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
+import {
+  isToolCall,
+  mapperOperation,
+  parseOptionalBooleanInput,
+  parseOptionalNumberInput,
+} from '@/blocks/utils'
+
+const CARD_FILTER_OPERATIONS = ['list_transactions', 'list_memos']
+const ENTITY_FILTER_OPERATIONS = [
+  'list_transactions',
+  'list_bills',
+  'list_draft_bills',
+  'list_reimbursements',
+]
+
+/**
+ * Reads a list filter from its own subBlock. A value stored under the shared tool param id was
+ * saved for another operation, so it never becomes a filter; only a model argument does.
+ */
+function readFilter(
+  params: Record<string, unknown>,
+  context: BlockToolParamsContext | undefined,
+  filterId: string,
+  toolParamId: string
+): unknown {
+  const chosen = params[filterId]
+  if (typeof chosen === 'string' ? chosen.trim() : chosen != null) return chosen
+  return isToolCall(context) && !context?.pinnedParams?.has(toolParamId)
+    ? params[toolParamId]
+    : undefined
+}
+
+/** Filters Ramp only applies when true; an off switch sends nothing. */
+function trueOrUndefined(value: unknown): true | undefined {
+  return toBooleanFromInput(value) || undefined
+}
 
 export const RampBlock: BlockConfig = {
   type: 'ramp',
   name: 'Ramp',
   description: 'Read spend, bills, cards, and reimbursements, and add transaction memos in Ramp',
   longDescription:
-    'Connect Ramp to your agents to review company balances, employees, card transactions, physical and virtual cards, vendors, bills, and reimbursements. Add transaction memos and paginate through records with up to 100 results per request.',
+    'Connect Ramp to your agents to review company balances, employees, card transactions, physical and virtual cards, vendors and their contacts, bills, draft bills, reimbursements, and transaction memos. Filter by approval, sync, amount, and date, add transaction memos, and paginate through records with up to 100 results per request.',
   docsLink: 'https://docs.sim.ai/integrations/ramp',
   category: 'tools',
   integrationType: IntegrationType.Commerce,
@@ -31,10 +68,16 @@ export const RampBlock: BlockConfig = {
         get_virtual_card: [{ text: 'Read virtual card', field: 'card_id', core: true }],
         list_vendors: ['List vendors'],
         get_vendor: [{ text: 'Read vendor', field: 'vendor_id', core: true }],
+        list_vendor_contacts: [
+          { text: 'List contacts for vendor', field: 'vendor_id', core: true },
+        ],
         list_bills: ['List bills'],
         get_bill: [{ text: 'Read bill', field: 'bill_id', core: true }],
+        list_draft_bills: ['List draft bills'],
+        get_draft_bill: [{ text: 'Read draft bill', field: 'draft_bill_id', core: true }],
         list_reimbursements: ['List reimbursements'],
         get_reimbursement: [{ text: 'Read reimbursement', field: 'reimbursement_id', core: true }],
+        list_memos: ['List memos'],
         get_memo: [{ text: 'Read memo for transaction', field: 'transaction_id', core: true }],
         create_memo: [
           { text: 'Add memo', field: 'memo', core: true },
@@ -62,10 +105,14 @@ export const RampBlock: BlockConfig = {
         { label: 'Get Virtual Card', id: 'get_virtual_card' },
         { label: 'List Vendors', id: 'list_vendors' },
         { label: 'Get Vendor', id: 'get_vendor' },
+        { label: 'List Vendor Contacts', id: 'list_vendor_contacts' },
         { label: 'List Bills', id: 'list_bills' },
         { label: 'Get Bill', id: 'get_bill' },
+        { label: 'List Draft Bills', id: 'list_draft_bills' },
+        { label: 'Get Draft Bill', id: 'get_draft_bill' },
         { label: 'List Reimbursements', id: 'list_reimbursements' },
         { label: 'Get Reimbursement', id: 'get_reimbursement' },
+        { label: 'List Memos', id: 'list_memos' },
         { label: 'Get Memo', id: 'get_memo' },
         { label: 'Create Memo', id: 'create_memo' },
       ],
@@ -109,7 +156,10 @@ export const RampBlock: BlockConfig = {
       id: 'department_id',
       title: 'Department ID',
       type: 'short-input',
-      condition: { field: 'operation', value: ['list_users', 'list_transactions'] },
+      condition: {
+        field: 'operation',
+        value: ['list_users', 'list_transactions', 'list_memos'],
+      },
       required: false,
       mode: 'advanced',
       placeholder: 'Enter department id',
@@ -119,6 +169,18 @@ export const RampBlock: BlockConfig = {
       title: 'Entity ID',
       type: 'short-input',
       condition: { field: 'operation', value: ['list_users', 'list_virtual_cards'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter entity id',
+    },
+    {
+      id: 'filter_entity_id',
+      title: 'Entity ID',
+      type: 'short-input',
+      condition: {
+        field: 'operation',
+        value: ['list_transactions', 'list_bills', 'list_draft_bills', 'list_reimbursements'],
+      },
       required: false,
       mode: 'advanced',
       placeholder: 'Enter entity id',
@@ -135,8 +197,11 @@ export const RampBlock: BlockConfig = {
           'list_physical_cards',
           'list_virtual_cards',
           'list_vendors',
+          'list_vendor_contacts',
           'list_bills',
+          'list_draft_bills',
           'list_reimbursements',
+          'list_memos',
         ],
       },
       required: false,
@@ -155,8 +220,11 @@ export const RampBlock: BlockConfig = {
           'list_physical_cards',
           'list_virtual_cards',
           'list_vendors',
+          'list_vendor_contacts',
           'list_bills',
+          'list_draft_bills',
           'list_reimbursements',
+          'list_memos',
         ],
       },
       required: false,
@@ -175,6 +243,7 @@ export const RampBlock: BlockConfig = {
           'list_physical_cards',
           'list_virtual_cards',
           'list_reimbursements',
+          'list_memos',
         ],
       },
       required: { field: 'operation', value: ['get_user'] },
@@ -184,7 +253,10 @@ export const RampBlock: BlockConfig = {
       id: 'from_date',
       title: 'From date',
       type: 'short-input',
-      condition: { field: 'operation', value: ['list_transactions', 'list_reimbursements'] },
+      condition: {
+        field: 'operation',
+        value: ['list_transactions', 'list_reimbursements', 'list_memos'],
+      },
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
@@ -199,7 +271,10 @@ export const RampBlock: BlockConfig = {
       id: 'to_date',
       title: 'To date',
       type: 'short-input',
-      condition: { field: 'operation', value: ['list_transactions', 'list_reimbursements'] },
+      condition: {
+        field: 'operation',
+        value: ['list_transactions', 'list_reimbursements', 'list_memos'],
+      },
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
@@ -308,6 +383,15 @@ export const RampBlock: BlockConfig = {
       placeholder: 'Enter card id',
     },
     {
+      id: 'filter_card_id',
+      title: 'Card ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_transactions', 'list_memos'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter card id',
+    },
+    {
       id: 'name',
       title: 'Name',
       type: 'short-input',
@@ -337,8 +421,11 @@ export const RampBlock: BlockConfig = {
       id: 'vendor_id',
       title: 'Vendor ID',
       type: 'short-input',
-      condition: { field: 'operation', value: ['get_vendor', 'list_bills'] },
-      required: { field: 'operation', value: ['get_vendor'] },
+      condition: {
+        field: 'operation',
+        value: ['get_vendor', 'list_vendor_contacts', 'list_bills', 'list_draft_bills'],
+      },
+      required: { field: 'operation', value: ['get_vendor', 'list_vendor_contacts'] },
       placeholder: 'Enter vendor id',
     },
     {
@@ -376,7 +463,7 @@ export const RampBlock: BlockConfig = {
       id: 'from_due_date',
       title: 'From due date',
       type: 'short-input',
-      condition: { field: 'operation', value: ['list_bills'] },
+      condition: { field: 'operation', value: ['list_bills', 'list_draft_bills'] },
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
@@ -391,7 +478,7 @@ export const RampBlock: BlockConfig = {
       id: 'to_due_date',
       title: 'To due date',
       type: 'short-input',
-      condition: { field: 'operation', value: ['list_bills'] },
+      condition: { field: 'operation', value: ['list_bills', 'list_draft_bills'] },
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
@@ -401,6 +488,14 @@ export const RampBlock: BlockConfig = {
         prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
         placeholder: 'Describe the date and time',
       },
+    },
+    {
+      id: 'draft_bill_id',
+      title: 'Draft bill ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['get_draft_bill'] },
+      required: true,
+      placeholder: 'Enter draft bill id',
     },
     {
       id: 'bill_id',
@@ -417,6 +512,539 @@ export const RampBlock: BlockConfig = {
       condition: { field: 'operation', value: ['get_reimbursement'] },
       required: true,
       placeholder: 'Enter reimbursement id',
+    },
+    {
+      id: 'employee_id',
+      title: 'Employee ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_users'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter employee id',
+    },
+    {
+      id: 'role',
+      title: 'Role',
+      type: 'dropdown',
+      condition: { field: 'operation', value: ['list_users'] },
+      required: false,
+      mode: 'advanced',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Auditor', id: 'AUDITOR' },
+        { label: 'Business Admin', id: 'BUSINESS_ADMIN' },
+        { label: 'Business Bookkeeper', id: 'BUSINESS_BOOKKEEPER' },
+        { label: 'Business Owner', id: 'BUSINESS_OWNER' },
+        { label: 'Business User', id: 'BUSINESS_USER' },
+        { label: 'Guest User', id: 'GUEST_USER' },
+        { label: 'IT Admin', id: 'IT_ADMIN' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'location_id',
+      title: 'Location ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_users', 'list_transactions', 'list_memos'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter location id',
+    },
+    {
+      id: 'merchant_id',
+      title: 'Merchant ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_transactions', 'list_vendors', 'list_memos'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter merchant id',
+    },
+    {
+      id: 'manager_id',
+      title: 'Manager ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_memos'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter manager id',
+    },
+    {
+      id: 'spend_program_id',
+      title: 'Spend program ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_transactions'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter spend program id',
+    },
+    {
+      id: 'statement_id',
+      title: 'Statement ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_transactions'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter statement id',
+    },
+    {
+      id: 'trip_id',
+      title: 'Trip ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_transactions', 'list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter trip id',
+    },
+    {
+      id: 'transaction_approval_status',
+      title: 'Approval status',
+      type: 'dropdown',
+      condition: { field: 'operation', value: ['list_transactions'] },
+      required: false,
+      mode: 'advanced',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Awaiting Employee', id: 'AWAITING_EMPLOYEE' },
+        {
+          label: 'Awaiting Employee (Changes Requested)',
+          id: 'AWAITING_EMPLOYEE_CHANGES_REQUESTED',
+        },
+        { label: 'Awaiting Employee (Missing Items)', id: 'AWAITING_EMPLOYEE_MISSING_ITEMS' },
+        { label: 'Awaiting Employee (Repayment Failed)', id: 'AWAITING_EMPLOYEE_REPAYMENT_FAILED' },
+        {
+          label: 'Awaiting Employee (Repayment Requested)',
+          id: 'AWAITING_EMPLOYEE_REPAYMENT_REQUESTED',
+        },
+        { label: 'Awaiting Reviewer', id: 'AWAITING_REVIEWER' },
+        { label: 'Fully Approved', id: 'FULLY_APPROVED' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'awaiting_approval_by_user_id',
+      title: 'Awaiting approval by user ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_transactions', 'list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter approver user id',
+    },
+    {
+      id: 'has_been_approved',
+      title: 'Approved',
+      type: 'dropdown',
+      condition: { field: 'operation', value: ['list_transactions', 'list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'all_requirements_met_and_approved',
+      title: 'All requirements met and approved',
+      type: 'dropdown',
+      condition: { field: 'operation', value: ['list_transactions'] },
+      required: false,
+      mode: 'advanced',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'requires_memo',
+      title: 'Only transactions missing a required memo',
+      type: 'switch',
+      condition: { field: 'operation', value: ['list_transactions'] },
+      required: false,
+      mode: 'advanced',
+    },
+    {
+      id: 'has_no_sync_commits',
+      title: 'Only transactions not yet synced',
+      type: 'switch',
+      condition: { field: 'operation', value: ['list_transactions'] },
+      required: false,
+      mode: 'advanced',
+    },
+    {
+      id: 'synced_after',
+      title: 'Synced after',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_transactions', 'list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'min_amount',
+      title: 'Minimum amount',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_transactions', 'list_bills'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'e.g. 100.00',
+    },
+    {
+      id: 'max_amount',
+      title: 'Maximum amount',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_transactions', 'list_bills'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'e.g. 5000.00',
+    },
+    {
+      id: 'order_by',
+      title: 'Sort by',
+      type: 'dropdown',
+      condition: { field: 'operation', value: ['list_transactions'] },
+      required: false,
+      mode: 'advanced',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'Date (oldest first)', id: 'date_asc' },
+        { label: 'Date (newest first)', id: 'date_desc' },
+        { label: 'Amount (smallest first)', id: 'amount_asc' },
+        { label: 'Amount (largest first)', id: 'amount_desc' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'include_count',
+      title: 'Include total count',
+      type: 'switch',
+      condition: { field: 'operation', value: ['list_transactions'] },
+      required: false,
+      mode: 'advanced',
+    },
+    {
+      id: 'include_activated_only',
+      title: 'Activated cards only',
+      type: 'dropdown',
+      condition: { field: 'operation', value: ['list_physical_cards'] },
+      required: false,
+      mode: 'advanced',
+      options: [
+        { label: 'Default (activated only)', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'include_terminated_only',
+      title: 'Terminated cards only',
+      type: 'switch',
+      condition: { field: 'operation', value: ['list_physical_cards'] },
+      required: false,
+      mode: 'advanced',
+    },
+    {
+      id: 'is_terminated',
+      title: 'Terminated cards only',
+      type: 'switch',
+      condition: { field: 'operation', value: ['list_virtual_cards'] },
+      required: false,
+      mode: 'advanced',
+    },
+    {
+      id: 'is_active',
+      title: 'Active',
+      type: 'dropdown',
+      condition: { field: 'operation', value: ['list_vendors'] },
+      required: false,
+      mode: 'advanced',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'from_created_at',
+      title: 'Created from',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_vendors', 'list_bills', 'list_draft_bills'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'to_created_at',
+      title: 'Created to',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_vendors', 'list_bills', 'list_draft_bills'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'from_updated_at',
+      title: 'Updated from',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_vendors'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'to_updated_at',
+      title: 'Updated to',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_vendors'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'invoice_number',
+      title: 'Invoice number',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_bills', 'list_draft_bills'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter invoice number',
+    },
+    {
+      id: 'remote_id',
+      title: 'Remote ID',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_bills', 'list_draft_bills'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: 'Enter ERP bill id',
+    },
+    {
+      id: 'bill_sync_status',
+      title: 'Sync status',
+      type: 'dropdown',
+      condition: { field: 'operation', value: ['list_bills'] },
+      required: false,
+      mode: 'advanced',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Bill and Payment Synced', id: 'BILL_AND_PAYMENT_SYNCED' },
+        { label: 'Bill Synced', id: 'BILL_SYNCED' },
+        { label: 'Not Synced', id: 'NOT_SYNCED' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'sync_ready',
+      title: 'Only bills ready to sync',
+      type: 'switch',
+      condition: { field: 'operation', value: ['list_bills'] },
+      required: false,
+      mode: 'advanced',
+    },
+    {
+      id: 'is_archived',
+      title: 'Archived bills',
+      type: 'switch',
+      condition: { field: 'operation', value: ['list_bills'] },
+      required: false,
+      mode: 'advanced',
+    },
+    {
+      id: 'from_issued_date',
+      title: 'Issued from',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_bills', 'list_draft_bills'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'to_issued_date',
+      title: 'Issued to',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_bills', 'list_draft_bills'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'from_paid_at',
+      title: 'Paid from',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_bills'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'to_paid_at',
+      title: 'Paid to',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_bills'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'direction',
+      title: 'Direction',
+      type: 'dropdown',
+      condition: { field: 'operation', value: ['list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Business to User', id: 'BUSINESS_TO_USER' },
+        { label: 'User to Business (repayment)', id: 'USER_TO_BUSINESS' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'is_draft',
+      title: 'Draft',
+      type: 'dropdown',
+      condition: { field: 'operation', value: ['list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'from_transaction_date',
+      title: 'Transaction date from',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'to_transaction_date',
+      title: 'Transaction date to',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'from_submitted_at',
+      title: 'Submitted from',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'to_submitted_at',
+      title: 'Submitted to',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
+    },
+    {
+      id: 'updated_after',
+      title: 'Updated after',
+      type: 'short-input',
+      condition: { field: 'operation', value: ['list_reimbursements'] },
+      required: false,
+      mode: 'advanced',
+      placeholder: '2026-01-01T00:00:00Z',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+      },
     },
     {
       id: 'memo',
@@ -449,29 +1077,52 @@ export const RampBlock: BlockConfig = {
       'ramp_get_virtual_card',
       'ramp_list_vendors',
       'ramp_get_vendor',
+      'ramp_list_vendor_contacts',
       'ramp_list_bills',
       'ramp_get_bill',
+      'ramp_list_draft_bills',
+      'ramp_get_draft_bill',
       'ramp_list_reimbursements',
       'ramp_get_reimbursement',
+      'ramp_list_memos',
       'ramp_get_memo',
       'ramp_create_memo',
     ],
     config: {
       tool: (params) => `ramp_${params.operation || 'list_transactions'}`,
-      params: (params) => ({
-        page_size:
-          params.page_size === '' || params.page_size == null
-            ? undefined
-            : Number(params.page_size),
-        is_memo_recurring:
-          params.is_memo_recurring === '' || params.is_memo_recurring == null
-            ? undefined
-            : params.is_memo_recurring === true || params.is_memo_recurring === 'true',
-        status: params.status === '' ? undefined : params.status,
-        sync_status: params.sync_status === '' ? undefined : params.sync_status,
-        approval_status: params.approval_status === '' ? undefined : params.approval_status,
-        payment_status: params.payment_status === '' ? undefined : params.payment_status,
-      }),
+      params: (params, context) => {
+        const operation = mapperOperation(params, context)
+        return {
+          card_id: CARD_FILTER_OPERATIONS.includes(operation)
+            ? readFilter(params, context, 'filter_card_id', 'card_id')
+            : params.card_id,
+          entity_id: ENTITY_FILTER_OPERATIONS.includes(operation)
+            ? readFilter(params, context, 'filter_entity_id', 'entity_id')
+            : params.entity_id,
+          page_size: parseOptionalNumberInput(params.page_size, 'Page size'),
+          is_memo_recurring: parseOptionalBooleanInput(params.is_memo_recurring),
+          status: params.status === '' ? undefined : params.status,
+          sync_status: params.sync_status === '' ? undefined : params.sync_status,
+          approval_status: params.approval_status === '' ? undefined : params.approval_status,
+          payment_status: params.payment_status === '' ? undefined : params.payment_status,
+          min_amount: parseOptionalNumberInput(params.min_amount, 'Min amount'),
+          max_amount: parseOptionalNumberInput(params.max_amount, 'Max amount'),
+          has_been_approved: parseOptionalBooleanInput(params.has_been_approved),
+          all_requirements_met_and_approved: parseOptionalBooleanInput(
+            params.all_requirements_met_and_approved
+          ),
+          include_activated_only: parseOptionalBooleanInput(params.include_activated_only),
+          is_active: parseOptionalBooleanInput(params.is_active),
+          is_draft: parseOptionalBooleanInput(params.is_draft),
+          requires_memo: trueOrUndefined(params.requires_memo),
+          has_no_sync_commits: trueOrUndefined(params.has_no_sync_commits),
+          include_count: trueOrUndefined(params.include_count),
+          include_terminated_only: trueOrUndefined(params.include_terminated_only),
+          is_terminated: trueOrUndefined(params.is_terminated),
+          sync_ready: trueOrUndefined(params.sync_ready),
+          is_archived: trueOrUndefined(params.is_archived),
+        }
+      },
     },
   },
   inputs: {
@@ -484,19 +1135,23 @@ export const RampBlock: BlockConfig = {
         'Filter only for users with the given status. Defaults to returning all active and inactive users, but not suspended users',
     },
     department_id: { type: 'string', description: 'filter by department' },
-    entity_id: { type: 'string', description: 'filter by business entity' },
+    entity_id: { type: 'string', description: 'Filter users or virtual cards by business entity' },
+    filter_entity_id: {
+      type: 'string',
+      description: 'Filter transactions, bills, draft bills, or reimbursements by business entity',
+    },
     start: { type: 'string', description: 'Next cursor from the previous response' },
     page_size: { type: 'number', description: 'Results per page, from 2 to 100 (default 20)' },
     user_id: { type: 'string', description: 'User id' },
     from_date: {
       type: 'string',
       description:
-        'Filter by transaction time or reimbursement creation time after this ISO 8601 timestamp.',
+        'Only transactions or memos after this transaction time, or reimbursements created after it (ISO 8601)',
     },
     to_date: {
       type: 'string',
       description:
-        'Filter by transaction time or reimbursement creation time before this ISO 8601 timestamp.',
+        'Only transactions or memos before this transaction time, or reimbursements created before it (ISO 8601)',
     },
     transaction_state: {
       type: 'string',
@@ -507,11 +1162,12 @@ export const RampBlock: BlockConfig = {
     sync_status: {
       type: 'string',
       description:
-        'Filter for transactions by sync status. If set, it supersedes sync_ready and has_no_sync_commits',
+        'Filter transactions or reimbursements by sync status: NOT_SYNC_READY, SYNC_READY, or SYNCED',
     },
     transaction_id: { type: 'string', description: 'Transaction id' },
     display_name: { type: 'string', description: 'Filter by display name.' },
     card_id: { type: 'string', description: 'Card id' },
+    filter_card_id: { type: 'string', description: 'Filter transactions or memos by card' },
     name: { type: 'string', description: 'Filter by name' },
     external_vendor_id: {
       type: 'string',
@@ -531,13 +1187,11 @@ export const RampBlock: BlockConfig = {
     },
     from_due_date: {
       type: 'string',
-      description:
-        'Shows only bills with a due_at on or after this date. This parameter should be provided as a datetime string that conforms to ISO 8601',
+      description: 'Only bills or draft bills due on or after this ISO 8601 date',
     },
     to_due_date: {
       type: 'string',
-      description:
-        'Shows only bills with a due_at on or before this date. This parameter should be provided as a datetime string that conforms to ISO 8601',
+      description: 'Only bills or draft bills due on or before this ISO 8601 date',
     },
     bill_id: { type: 'string', description: 'Bill id' },
     reimbursement_id: { type: 'string', description: 'Reimbursement id' },
@@ -546,47 +1200,151 @@ export const RampBlock: BlockConfig = {
       type: 'boolean',
       description: 'Apply the memo to similar future transactions (deprecated by Ramp)',
     },
+    draft_bill_id: { type: 'string', description: 'Draft bill id' },
+    employee_id: { type: 'string', description: 'Filter users by employee id' },
+    role: { type: 'string', description: 'Filter users by role' },
+    location_id: { type: 'string', description: 'Filter by location' },
+    merchant_id: { type: 'string', description: 'Filter by merchant' },
+    manager_id: { type: 'string', description: 'Filter memos by manager' },
+    spend_program_id: { type: 'string', description: 'Filter transactions by spend program' },
+    statement_id: { type: 'string', description: 'Filter transactions by statement' },
+    trip_id: { type: 'string', description: 'Filter by trip' },
+    transaction_approval_status: {
+      type: 'string',
+      description: 'Filter transactions by approval status',
+    },
+    awaiting_approval_by_user_id: {
+      type: 'string',
+      description: 'Only records awaiting approval by this user',
+    },
+    has_been_approved: { type: 'boolean', description: 'Only approved or unapproved records' },
+    all_requirements_met_and_approved: {
+      type: 'boolean',
+      description: 'Only transactions fully approved with all requirements met, or not',
+    },
+    requires_memo: {
+      type: 'boolean',
+      description: 'Only transactions that require a memo but have none',
+    },
+    has_no_sync_commits: {
+      type: 'boolean',
+      description: 'Only transactions not yet synced to the ERP',
+    },
+    synced_after: { type: 'string', description: 'Only records synced after this ISO 8601 date' },
+    min_amount: { type: 'number', description: 'Minimum amount filter' },
+    max_amount: { type: 'number', description: 'Maximum amount filter' },
+    order_by: {
+      type: 'string',
+      description: 'Transaction sort order: date_asc, date_desc, amount_asc, or amount_desc',
+    },
+    include_count: {
+      type: 'boolean',
+      description: 'Return the total count of matching transactions',
+    },
+    include_activated_only: { type: 'boolean', description: 'Only activated physical cards' },
+    include_terminated_only: { type: 'boolean', description: 'Only terminated physical cards' },
+    is_terminated: { type: 'boolean', description: 'Only terminated virtual cards' },
+    is_active: { type: 'boolean', description: 'Only active or inactive vendors' },
+    from_created_at: {
+      type: 'string',
+      description: 'Only records created on or after this ISO 8601 date',
+    },
+    to_created_at: {
+      type: 'string',
+      description: 'Only records created on or before this ISO 8601 date',
+    },
+    from_updated_at: {
+      type: 'string',
+      description: 'Only vendors updated after this ISO 8601 date',
+    },
+    to_updated_at: {
+      type: 'string',
+      description: 'Only vendors updated on or before this ISO 8601 date',
+    },
+    invoice_number: {
+      type: 'string',
+      description: 'Filter bills or draft bills by exact invoice number',
+    },
+    remote_id: { type: 'string', description: 'Filter bills or draft bills by exact ERP id' },
+    bill_sync_status: { type: 'string', description: 'Filter bills by sync status' },
+    sync_ready: { type: 'boolean', description: 'Only bills ready to sync to the ERP' },
+    is_archived: { type: 'boolean', description: 'Return archived bills instead of active bills' },
+    from_issued_date: {
+      type: 'string',
+      description: 'Only bills issued on or after this ISO 8601 date',
+    },
+    to_issued_date: {
+      type: 'string',
+      description: 'Only bills issued on or before this ISO 8601 date',
+    },
+    from_paid_at: { type: 'string', description: 'Only bills paid on or after this ISO 8601 date' },
+    to_paid_at: { type: 'string', description: 'Only bills paid on or before this ISO 8601 date' },
+    direction: {
+      type: 'string',
+      description: 'Reimbursement direction: BUSINESS_TO_USER or USER_TO_BUSINESS',
+    },
+    is_draft: { type: 'boolean', description: 'Only draft or non-draft reimbursements' },
+    from_transaction_date: {
+      type: 'string',
+      description: 'Only reimbursements with a transaction after this ISO 8601 date',
+    },
+    to_transaction_date: {
+      type: 'string',
+      description: 'Only reimbursements with a transaction before this ISO 8601 date',
+    },
+    from_submitted_at: {
+      type: 'string',
+      description: 'Only reimbursements submitted after this ISO 8601 date',
+    },
+    to_submitted_at: {
+      type: 'string',
+      description: 'Only reimbursements submitted before this ISO 8601 date',
+    },
+    updated_after: {
+      type: 'string',
+      description: 'Only reimbursements updated after this ISO 8601 date',
+    },
   },
   outputs: {
     business: {
       type: 'json',
       description:
-        'business (id, business_name_legal, business_name_on_card, active, created_time, website, is_reimbursements_enabled, initial_approved_limit_amount)',
+        'business (id, business_name_legal, business_name_on_card, active, created_time, website, phone, enforce_sso, limit_locked, is_integrated_with_slack, is_reimbursements_enabled, initial_approved_limit_amount)',
     },
     balance: {
       type: 'json',
       description:
-        'balance (card_limit_amount, available_card_limit_amount, card_balance_including_pending_amount, card_balance_excluding_pending_amount, statement_balance_amount, next_billing_date, prev_billing_date)',
+        'balance (card_limit_amount, available_card_limit_amount, card_balance_including_pending_amount, card_balance_excluding_pending_amount, statement_balance_amount, balance_including_pending_amount, flex_limit_amount, available_flex_limit_amount, flex_balance_amount, float_balance_excluding_pending_amount, global_limit_amount, max_balance_amount, next_billing_date, prev_billing_date)',
     },
     users: {
       type: 'json',
       description:
-        'List of users (id, first_name, last_name, email, role, status, employee_id, department_id, location_id, manager_id, entity_id, is_manager)',
+        'List of users (id, first_name, last_name, email, phone, role, status, employee_id, department_id, location_id, manager_id, entity_id, business_id, is_manager, custom_fields, managed_by_integration, scheduled_invitation_date, scheduled_deactivation_date)',
     },
     user: {
       type: 'json',
       description:
-        'user (id, first_name, last_name, email, role, status, employee_id, department_id, location_id, manager_id, entity_id, is_manager)',
+        'user (id, first_name, last_name, email, phone, role, status, employee_id, department_id, location_id, manager_id, entity_id, business_id, is_manager, custom_fields, managed_by_integration, scheduled_invitation_date, scheduled_deactivation_date)',
     },
     transactions: {
       type: 'json',
       description:
-        'List of transactions (id, entity_amount, merchant_amount, merchant_name, merchant_descriptor, merchant_category_code, memo, state, card_id, card_holder, user_transaction_time, settlement_date, all_requirements_met_and_approved, sync_status, entity_id, updated_at)',
+        'List of transactions (id, entity_amount, merchant_amount, original_transaction_amount, merchant_name, merchant_id, merchant_descriptor, merchant_category_code, merchant_category_code_description, merchant_location, sk_category_id, sk_category_name, memo, state, decline_details, card_id, card_present, card_holder, fund_id, spend_program_id, statement_id, trip_id, trip_name, receipts, accounting_field_selections, accounting_date, user_transaction_time, settlement_date, all_requirements_met_and_approved, sync_status, synced_at, original_transaction_id, entity_id, updated_at)',
     },
     transaction: {
       type: 'json',
       description:
-        'transaction (id, entity_amount, merchant_amount, merchant_name, merchant_descriptor, merchant_category_code, memo, state, card_id, card_holder, user_transaction_time, settlement_date, all_requirements_met_and_approved, sync_status, entity_id, updated_at)',
+        'transaction (id, entity_amount, merchant_amount, original_transaction_amount, merchant_name, merchant_id, merchant_descriptor, merchant_category_code, merchant_category_code_description, merchant_location, sk_category_id, sk_category_name, memo, state, decline_details, card_id, card_present, card_holder, fund_id, spend_program_id, statement_id, trip_id, trip_name, receipts, accounting_field_selections, accounting_date, user_transaction_time, settlement_date, all_requirements_met_and_approved, sync_status, synced_at, original_transaction_id, entity_id, updated_at)',
     },
     physicalCards: {
       type: 'json',
       description:
-        'List of physicalCards (id, cardholder_id, cardholder_name, display_name, last_four, state, is_suspended, fund_id, created_at)',
+        'List of physicalCards (id, cardholder_id, cardholder_name, display_name, last_four, expiration, state, is_suspended, is_physical, is_primary, has_program_overridden, automatic_routing_enabled, fulfillment, fund_id, created_at)',
     },
     physicalCard: {
       type: 'json',
       description:
-        'physicalCard (id, cardholder_id, cardholder_name, display_name, last_four, state, is_suspended, fund_id, created_at)',
+        'physicalCard (id, cardholder_id, cardholder_name, display_name, last_four, expiration, state, is_suspended, is_physical, is_primary, has_program_overridden, automatic_routing_enabled, fulfillment, fund_id, created_at)',
     },
     virtualCards: {
       type: 'json',
@@ -599,36 +1357,58 @@ export const RampBlock: BlockConfig = {
     vendors: {
       type: 'json',
       description:
-        'List of vendors (id, name, name_legal, description, is_active, external_vendor_id, accounting_vendor_remote_id, vendor_owner_id, country, created_at, total_spend_all_time, total_spend_last_30_days, total_spend_ytd)',
+        'List of vendors (id, name, display_name, name_legal, description, is_active, state, vendor_type, external_vendor_id, accounting_vendor_remote_id, merchant_id, parent_vendor_id, vendor_owner_id, default_entity_id, net_payment_terms, billing_frequency, federal_tax_classification, sk_category_id, sk_category_name, country, address, contacts, is_deletable, created_at, updated_at, total_spend_all_time, total_spend_last_30_days, total_spend_last_365_days, total_spend_ytd)',
     },
     vendor: {
       type: 'json',
       description:
-        'vendor (id, name, name_legal, description, is_active, external_vendor_id, accounting_vendor_remote_id, vendor_owner_id, country, created_at, total_spend_all_time, total_spend_last_30_days, total_spend_ytd)',
+        'vendor (id, approval_status, name, display_name, name_legal, description, is_active, state, vendor_type, external_vendor_id, accounting_vendor_remote_id, merchant_id, parent_vendor_id, vendor_owner_id, default_entity_id, net_payment_terms, billing_frequency, federal_tax_classification, sk_category_id, sk_category_name, country, address, contacts, is_deletable, created_at, updated_at, total_spend_all_time, total_spend_last_30_days, total_spend_last_365_days, total_spend_ytd)',
+    },
+    vendorContacts: {
+      type: 'json',
+      description: 'List of vendor contacts (id, first_name, last_name, email, phone, is_default)',
     },
     bills: {
       type: 'json',
       description:
-        'List of bills (id, invoice_number, amount, vendor, memo, status, status_summary, approval_status, sync_status, due_at, issued_at, paid_at, created_at, entity_id)',
+        'List of bills (id, invoice_number, amount, vendor, bill_owner, memo, vendor_memo, status, status_summary, approval_status, sync_status, payment, due_at, issued_at, paid_at, created_at, archived_at, accounting_date, posting_date, accounting_field_selections, invoice_urls, draft_bill_id, purchase_order_id, remote_id, vendor_contact_id, deep_link_url, enable_accounting_sync, is_payment_sync_ready, entity_id)',
     },
     bill: {
       type: 'json',
       description:
-        'bill (id, invoice_number, amount, vendor, memo, status, status_summary, approval_status, sync_status, due_at, issued_at, paid_at, created_at, entity_id)',
+        'bill (id, invoice_number, amount, vendor, bill_owner, memo, vendor_memo, status, status_summary, approval_status, sync_status, payment, due_at, issued_at, paid_at, created_at, archived_at, accounting_date, posting_date, accounting_field_selections, invoice_urls, draft_bill_id, purchase_order_id, remote_id, vendor_contact_id, deep_link_url, enable_accounting_sync, is_payment_sync_ready, entity_id)',
+    },
+    draftBills: {
+      type: 'json',
+      description:
+        'List of draft bills (id, invoice_number, amount, vendor, bill_owner, memo, vendor_memo, payment_method, status, sync_status, due_at, issued_at, accounting_date, posting_date, created_at, entity_id, remote_id, invoice_urls, accounting_field_selections)',
+    },
+    draftBill: {
+      type: 'json',
+      description:
+        'draftBill (id, invoice_number, amount, vendor, bill_owner, memo, vendor_memo, payment_method, status, sync_status, due_at, issued_at, accounting_date, posting_date, created_at, entity_id, remote_id, invoice_urls, accounting_field_selections)',
     },
     reimbursements: {
       type: 'json',
       description:
-        'List of reimbursements (id, user_id, user_email, user_full_name, entity_amount, merchant_amount, merchant, memo, state, direction, type, transaction_date, created_at, submitted_at, approved_at, payment_processed_at, sync_status, entity_id)',
+        'List of reimbursements (id, user_id, user_email, user_full_name, employee_id, entity_amount, merchant_amount, payee_amount, merchant, merchant_id, memo, state, direction, type, receipts, accounting_field_selections, accounting_date, transaction_date, created_at, submitted_at, approved_at, payment_processed_at, updated_at, sync_status, synced_at, funding_source, payment_id, payment_batch_id, fund_id, trip_id, distance, start_location, end_location, entity_id)',
     },
     reimbursement: {
       type: 'json',
       description:
-        'reimbursement (id, user_id, user_email, user_full_name, entity_amount, merchant_amount, merchant, memo, state, direction, type, transaction_date, created_at, submitted_at, approved_at, payment_processed_at, sync_status, entity_id)',
+        'reimbursement (id, user_id, user_email, user_full_name, employee_id, entity_amount, merchant_amount, payee_amount, merchant, merchant_id, memo, state, direction, type, receipts, accounting_field_selections, accounting_date, transaction_date, created_at, submitted_at, approved_at, payment_processed_at, updated_at, sync_status, synced_at, funding_source, payment_id, payment_batch_id, fund_id, trip_id, distance, start_location, end_location, entity_id)',
+    },
+    memos: {
+      type: 'json',
+      description: 'List of memos (id, memo); id is the transaction id',
     },
     memo: { type: 'json', description: 'memo (id, memo)' },
     nextCursor: { type: 'string', description: 'Cursor for the next page of list results' },
     nextPageUrl: { type: 'string', description: 'Ramp URL for the next page of list results' },
+    totalCount: {
+      type: 'number',
+      description: 'Total matching transactions (at most 10,000) when Include total count is on',
+    },
   },
 }
 
@@ -708,6 +1488,15 @@ export const RampBlockMeta = {
       category: 'operations',
       tags: ['automation'],
     },
+    {
+      icon: RampIcon,
+      title: 'Missing Memo Follow-up',
+      prompt:
+        'Every Monday, list Ramp transactions from the past week that require a memo but have none, group them by cardholder, and draft a reminder for each employee listing merchant, amount, and transaction date.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['automation'],
+    },
   ],
   skills: [
     {
@@ -751,6 +1540,12 @@ export const RampBlockMeta = {
       description: 'Summarize the business card balance and remaining spending capacity.',
       content:
         '# Inspect Credit Availability\n\nSummarize the business card balance and remaining spending capacity.\n\n## Steps\n1. Fetch the business identity and balance.\n2. Compare card_limit_amount and available_card_limit_amount, respecting currency codes and minor_unit_conversion_rate.\n3. Include statement_balance_amount and next_billing_date in the summary.\n\n## Output\nReturn a dated balance snapshot, retaining null amounts as unavailable.',
+    },
+    {
+      name: 'chase-missing-memos',
+      description: 'Find card transactions that still need a memo and group them by cardholder.',
+      content:
+        '# Chase Missing Memos\n\nFind card transactions that still need a memo and group them by cardholder.\n\n## Steps\n1. Use list_transactions with requires_memo on and the requested from_date and to_date.\n2. Read additional pages only within an explicit page budget, passing nextCursor as start.\n3. Group the results by card_holder.user_id and list merchant_name, entity_amount, and user_transaction_time.\n\n## Output\nReturn one list per cardholder with transaction IDs, and say whether more pages remain. Do not write memos on behalf of employees.',
     },
   ],
 } as const satisfies BlockMeta

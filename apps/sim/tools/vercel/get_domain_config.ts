@@ -30,6 +30,13 @@ export const vercelGetDomainConfigTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The domain name to get configuration for',
     },
+    projectIdOrName: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Project ID or name the domain will be added to, for recommendations before the domain is linked to a project',
+    },
     teamId: {
       type: 'string',
       required: false,
@@ -47,6 +54,7 @@ export const vercelGetDomainConfigTool: ToolConfig<
   request: {
     url: (params: VercelGetDomainConfigParams) => {
       const query = new URLSearchParams()
+      if (params.projectIdOrName) query.set('projectIdOrName', params.projectIdOrName.trim())
       if (params.teamId) query.set('teamId', params.teamId.trim())
       if (params.slug) query.set('slug', params.slug.trim())
       const qs = query.toString()

@@ -5,11 +5,11 @@ import { clear, del, get, set, update } from 'idb-keyval'
 /** The database idb-keyval's default store lives in. */
 const USER_DATA_DATABASE = 'keyval-store'
 
-/** Whether this page erased the store; it then reads and writes nothing until a full load. */
-let erased = false
+/** Whether this page closed the store; it then reads and writes nothing until a full load. */
+let closed = false
 
 function run<T>(operation: () => Promise<T>): Promise<T | undefined> {
-  return erased ? Promise.resolve(undefined) : operation()
+  return closed ? Promise.resolve(undefined) : operation()
 }
 
 /**
@@ -26,6 +26,14 @@ export const userDataStorage = {
 }
 
 /**
+ * Stops this page reading and writing the store, keeping what it holds: for when the session may
+ * not have ended, so the user's unsynced edits stay for the next load if it did not.
+ */
+export function closeUserDataStorage(): void {
+  closed = true
+}
+
+/**
  * Erases the signed-in user's IndexedDB data when their session ends. From the call on, this page
  * reads and writes nothing more, so a write that a timer, an unmount or a page hide queues
  * afterwards cannot restore the data; every sign-in ends with a full page load, which starts the
@@ -33,7 +41,7 @@ export const userDataStorage = {
  * because IndexedDB runs one store's transactions in the order they began.
  */
 export async function eraseUserDataStorage(): Promise<void> {
-  erased = true
+  closed = true
   // Clearing opens the database, which would create one for a visitor who never had any.
   const databases = await globalThis.indexedDB?.databases?.().catch(() => undefined)
   if (databases && !databases.some((database) => database.name === USER_DATA_DATABASE)) return

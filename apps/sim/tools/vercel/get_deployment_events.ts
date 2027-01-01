@@ -39,8 +39,9 @@ export const vercelGetDeploymentEventsTool: ToolConfig<
     follow: {
       type: 'number',
       required: false,
-      visibility: 'user-or-llm',
-      description: 'When set to 1, returns live events as they happen',
+      visibility: 'user-only',
+      description:
+        'Ignored, and kept so workflows that already set it still run: live streaming (follow=1) never ends, so the tool returns the events logged so far',
     },
     limit: {
       type: 'number',
@@ -78,7 +79,6 @@ export const vercelGetDeploymentEventsTool: ToolConfig<
     url: (params: VercelGetDeploymentEventsParams) => {
       const query = new URLSearchParams()
       if (params.direction) query.set('direction', params.direction)
-      if (params.follow !== undefined) query.set('follow', String(params.follow))
       if (params.limit !== undefined) query.set('limit', String(params.limit))
       if (params.since !== undefined) query.set('since', String(params.since))
       if (params.until !== undefined) query.set('until', String(params.until))

@@ -59,6 +59,7 @@ vi.mock('@/lib/workflows/operations/export-workflow', () => ({
 vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock)
 vi.mock('@/lib/workflows/custom-blocks/operations', () => customBlockOperationsMock)
 
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { WorkflowImportError } from '@/lib/workflows/application/import-error'
 import { exportWorkflow, importWorkflow } from '@/lib/workflows/application/import-export'
 
@@ -206,6 +207,25 @@ describe('workflow import and export application operations', () => {
       details: [{ path: ['blocks'] }],
     })
     expect(mockRecordAudit).not.toHaveBeenCalled()
+  })
+
+  it('names the cause when the workspace withholds a block type the import carries', async () => {
+    mocks.importTransition.mockResolvedValue({
+      success: false,
+      status: 403,
+      error: 'Block type "slack" is not available to you',
+      detailCode: 'INTEGRATION_NOT_ALLOWED',
+    })
+
+    const error = await importWorkflow
+      .execute({
+        principal: createPersonalApiKeyPrincipal(),
+        input: { workspaceId: 'ws-1', workflow: { blocks: {} } },
+      })
+      .catch((failure: unknown) => failure)
+
+    expect(error).toBeInstanceOf(ForbiddenOperationError)
+    expect(error).toMatchObject({ code: 'forbidden', detailCode: 'INTEGRATION_NOT_ALLOWED' })
   })
 
   it('keeps workspace bindings only when asked, and says so in the audit', async () => {

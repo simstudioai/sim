@@ -244,6 +244,44 @@ describe('GitLab text search', () => {
   })
 })
 
+describe('GitLab date filters', () => {
+  it('leaves undated code out of a dated search without a kind, rather than failing on it', async () => {
+    const { client } = gitlab({
+      '/api/v4/projects/42/issues': () => [],
+      '/api/v4/projects/42/merge_requests': () => [],
+    })
+    const page = await searchGitLab(client, {
+      query: 'cache',
+      limit: 10,
+      scopes: [],
+      filters: { startDate: '2026-11-15T00:00:00Z' },
+      native: { provider: 'gitlab', query: 'cache', project: '42' },
+    })
+    expect(page.partial).toBe(false)
+    expect(page.message).toContain('no dates')
+  })
+
+  it('says once why code was left out, however many projects it searched', async () => {
+    const issue = (iid: number, project_id: number) => [
+      { iid, project_id, title: `Issue ${iid}`, updated_at: '2026-11-20T00:00:00Z' },
+    ]
+    const { client } = gitlab({
+      '/api/v4/projects': () => [{ id: 42 }, { id: 43 }],
+      '/api/v4/projects/42/issues': () => issue(1, 42),
+      '/api/v4/projects/43/issues': () => issue(2, 43),
+      '/api/v4/projects/42/merge_requests': () => [],
+      '/api/v4/projects/43/merge_requests': () => [],
+    })
+    const page = await searchGitLab(client, {
+      query: 'cache',
+      limit: 1,
+      scopes: [],
+      filters: { startDate: '2026-11-15T00:00:00Z' },
+    })
+    expect(page.message?.split('GitLab code and wiki have no dates')).toHaveLength(2)
+  })
+})
+
 describe('GitLab merge request reads', () => {
   const MR = {
     iid: 9,

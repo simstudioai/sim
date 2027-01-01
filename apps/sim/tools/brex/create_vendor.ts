@@ -3,8 +3,15 @@ import {
   brexIdempotencyHeader,
   defineBrexKeyedSite,
 } from '@/tools/brex/idempotency'
-import type { BrexCreateVendorParams, BrexCreateVendorResponse } from '@/tools/brex/types'
-import { BREX_API_BASE, buildBrexHeaders, parseBrexJson } from '@/tools/brex/utils'
+import type { BrexCreateVendorParams, BrexGetVendorResponse } from '@/tools/brex/types'
+import { BREX_VENDOR_OUTPUTS } from '@/tools/brex/types'
+import {
+  BREX_API_BASE,
+  buildBrexHeaders,
+  mapBrexVendor,
+  parseBrexArrayParam,
+  parseBrexJson,
+} from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -15,7 +22,7 @@ const DELIVERY = defineBrexKeyedSite(
 
 export const brexCreateVendorTool: ToolConfig<
   BrexCreateVendorParams & BrexDeliveryContextParams,
-  BrexCreateVendorResponse
+  BrexGetVendorResponse
 > = {
   id: 'brex_create_vendor',
   name: 'Brex Create Vendor',
@@ -49,6 +56,13 @@ export const brexCreateVendorTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Phone number for the vendor',
     },
+    paymentAccounts: {
+      type: 'json',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Payment accounts as a JSON array of {"details": {...}} objects, where details.type is ACH (routing_number, account_number, account_type CHECKING/SAVING, account_class BUSINESS/PERSONAL), DOMESTIC_WIRE (routing_number, account_number, address), or CHEQUE (mailing_address, recipient_name)',
+    },
   },
 
   request: {
@@ -62,29 +76,16 @@ export const brexCreateVendorTool: ToolConfig<
       const body: Record<string, unknown> = { company_name: params.companyName }
       if (params.email) body.email = params.email
       if (params.phone) body.phone = params.phone
+      const paymentAccounts = parseBrexArrayParam(params.paymentAccounts, 'Payment accounts')
+      if (paymentAccounts) body.payment_accounts = paymentAccounts
       return body
     },
   },
 
   transformResponse: async (response) => {
     const data = await parseBrexJson(response)
-    return {
-      success: true,
-      output: {
-        id: data.id ?? '',
-        companyName: data.company_name ?? null,
-        email: data.email ?? null,
-        phone: data.phone ?? null,
-        paymentAccounts: data.payment_accounts ?? [],
-      },
-    }
+    return { success: true, output: mapBrexVendor(data) }
   },
 
-  outputs: {
-    id: { type: 'string', description: 'Unique vendor ID' },
-    companyName: { type: 'string', description: 'Vendor company name', optional: true },
-    email: { type: 'string', description: 'Vendor email address', optional: true },
-    phone: { type: 'string', description: 'Vendor phone number', optional: true },
-    paymentAccounts: { type: 'array', description: 'Payment accounts associated with the vendor' },
-  },
+  outputs: BREX_VENDOR_OUTPUTS,
 }

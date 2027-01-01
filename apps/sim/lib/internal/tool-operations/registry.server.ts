@@ -3,6 +3,7 @@ import {
   type DatabaseConnectionProviderId,
 } from '@/lib/credentials/database-connections/descriptors'
 import { ORGANIZATION_SEARCH_TOOL_IDS } from '@/lib/internal/organization-search/catalog'
+import { SAP_CONCUR_TOOL_IDS } from '@/lib/internal/sap-concur/catalog'
 import { withPersonalFileOwner } from '@/lib/internal/tool-operations/personal-files.server'
 import type {
   InternalToolOperationHandler,
@@ -1191,6 +1192,13 @@ const ZOOM_TOOL_IDS = ['zoom_get_meeting_recordings'] as const
 
 const ZOHO_DESK_TOOL_IDS = ['zoho_desk_get_attachment'] as const
 
+const BREVO_TOOL_IDS = ['brevo_send_email'] as const
+const FRESHDESK_TOOL_IDS = [
+  'freshdesk_create_ticket',
+  'freshdesk_reply_to_ticket',
+  'freshdesk_add_note',
+] as const
+
 const FRESHSERVICE_TOOL_IDS = [
   'freshservice_create_ticket',
   'freshservice_reply_to_ticket',
@@ -1469,79 +1477,6 @@ const ZOOMINFO_TOOL_IDS = [
   'zoominfo_search_intent',
   'zoominfo_search_news',
   'zoominfo_search_scoops',
-] as const
-
-const SAP_CONCUR_TOOL_IDS = [
-  'sap_concur_approve_expense_report',
-  'sap_concur_associate_attendees',
-  'sap_concur_create_cash_advance',
-  'sap_concur_create_expected_expense',
-  'sap_concur_create_expense_report',
-  'sap_concur_create_list_item',
-  'sap_concur_create_purchase_request',
-  'sap_concur_create_quick_expense',
-  'sap_concur_create_quick_expense_with_image',
-  'sap_concur_create_report_comment',
-  'sap_concur_create_travel_request',
-  'sap_concur_create_user',
-  'sap_concur_delete_expected_expense',
-  'sap_concur_delete_expense',
-  'sap_concur_delete_expense_report',
-  'sap_concur_delete_list_item',
-  'sap_concur_delete_travel_request',
-  'sap_concur_delete_user',
-  'sap_concur_get_allocation',
-  'sap_concur_get_budget',
-  'sap_concur_get_cash_advance',
-  'sap_concur_get_expected_expense',
-  'sap_concur_get_expense',
-  'sap_concur_get_expense_report',
-  'sap_concur_get_itemizations',
-  'sap_concur_get_itinerary',
-  'sap_concur_get_list',
-  'sap_concur_get_list_item',
-  'sap_concur_get_purchase_request',
-  'sap_concur_get_receipt',
-  'sap_concur_get_receipt_status',
-  'sap_concur_get_request_cash_advance',
-  'sap_concur_get_travel_profile',
-  'sap_concur_get_travel_request',
-  'sap_concur_get_user',
-  'sap_concur_issue_cash_advance',
-  'sap_concur_list_allocations',
-  'sap_concur_list_attendee_associations',
-  'sap_concur_list_budget_categories',
-  'sap_concur_list_budgets',
-  'sap_concur_list_exceptions',
-  'sap_concur_list_expected_expenses',
-  'sap_concur_list_expense_reports',
-  'sap_concur_list_expenses',
-  'sap_concur_list_itineraries',
-  'sap_concur_list_list_items',
-  'sap_concur_list_lists',
-  'sap_concur_list_receipts',
-  'sap_concur_list_report_comments',
-  'sap_concur_list_reports_to_approve',
-  'sap_concur_list_travel_profiles_summary',
-  'sap_concur_list_travel_request_comments',
-  'sap_concur_list_travel_requests',
-  'sap_concur_list_users',
-  'sap_concur_move_travel_request',
-  'sap_concur_recall_expense_report',
-  'sap_concur_remove_all_attendees',
-  'sap_concur_search_locations',
-  'sap_concur_search_users',
-  'sap_concur_send_back_expense_report',
-  'sap_concur_submit_expense_report',
-  'sap_concur_update_allocation',
-  'sap_concur_update_expected_expense',
-  'sap_concur_update_expense',
-  'sap_concur_update_expense_report',
-  'sap_concur_update_list_item',
-  'sap_concur_update_travel_request',
-  'sap_concur_update_user',
-  'sap_concur_upload_exchange_rates',
-  'sap_concur_upload_receipt_image',
 ] as const
 
 const RESEND_TOOL_IDS = ['resend_send'] as const
@@ -1978,6 +1913,12 @@ registerFamily(handlerLoaders, ZOOM_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, ZOHO_DESK_TOOL_IDS, async () => {
   return (await import('@/lib/internal/zoho-desk/execute-tool')).executeZohoDeskTool
+})
+registerFamily(handlerLoaders, BREVO_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/brevo/execute-tool')).executeBrevoTool
+})
+registerFamily(handlerLoaders, FRESHDESK_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/freshdesk/execute-tool')).executeFreshdeskTool
 })
 registerFamily(handlerLoaders, FRESHSERVICE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/freshservice/execute-tool')).executeFreshserviceTool

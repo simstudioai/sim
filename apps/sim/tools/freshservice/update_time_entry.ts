@@ -13,10 +13,11 @@ import {
   freshserviceBody,
   freshserviceId,
   freshserviceNumber,
-  freshserviceTimeSpent,
+  freshserviceTimerTimeSpent,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
+import { freshworksNumericId } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
 export const freshserviceUpdateTimeEntryTool: ToolConfig<
@@ -58,11 +59,14 @@ export const freshserviceUpdateTimeEntryTool: ToolConfig<
     body: (params) => ({
       time_entry: freshserviceBody({
         agent_id: freshserviceNumber(params.agentId, 'agentId'),
-        time_spent: params.timeSpent ? freshserviceTimeSpent(params.timeSpent) : undefined,
+        timer_running: params.timerRunning,
+        time_spent: freshserviceTimerTimeSpent(params.timeSpent, params.timerRunning, false),
         note: params.note,
         billable: params.billable,
         executed_at: params.executedAt,
-        task_id: params.taskId ? Number(freshserviceId(params.taskId, 'taskId')) : undefined,
+        task_id: params.taskId
+          ? freshworksNumericId(freshserviceId(params.taskId, 'taskId'), 'taskId')
+          : undefined,
       }),
     }),
   },

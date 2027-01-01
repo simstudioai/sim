@@ -4,20 +4,27 @@ import { AuthMode, IntegrationType } from '@/blocks/types'
 import { createVersionedToolSelector, normalizeFileInput } from '@/blocks/utils'
 
 const VISION_MODEL_OPTIONS = [
+  { label: 'GPT 6.2 Sol', id: 'gpt-6.2-sol' },
+  { label: 'GPT 6.1 Terra', id: 'gpt-6.1-terra' },
+  { label: 'GPT 6 Luna', id: 'gpt-6-luna' },
   { label: 'GPT 5.2', id: 'gpt-5.2' },
   { label: 'GPT 5.1', id: 'gpt-5.1' },
-  { label: 'GPT 5', id: 'gpt-5' },
-  { label: 'GPT 5 Mini', id: 'gpt-5-mini' },
-  { label: 'GPT 5 Nano', id: 'gpt-5-nano' },
+  { label: 'Claude Sonnet 5.6', id: 'claude-sonnet-5-6' },
   { label: 'Claude Opus 4.5', id: 'claude-opus-4-5' },
-  { label: 'Claude Sonnet 4.5', id: 'claude-sonnet-4-5' },
   { label: 'Claude Haiku 4.5', id: 'claude-haiku-4-5' },
+  { label: 'Gemini 3.8 Flash', id: 'gemini-3.8-flash' },
+  { label: 'Gemini 3.5 Flash Lite', id: 'gemini-3.5-flash-lite' },
   { label: 'Gemini 3.1 Pro Preview', id: 'gemini-3.1-pro-preview' },
-  { label: 'Gemini 3 Pro Preview', id: 'gemini-3-pro-preview' },
   { label: 'Gemini 3 Flash Preview', id: 'gemini-3-flash-preview' },
-  { label: 'Gemini 2.5 Pro', id: 'gemini-2.5-pro' },
-  { label: 'Gemini 2.5 Flash', id: 'gemini-2.5-flash' },
   { label: 'Gemini 2.5 Flash Lite', id: 'gemini-2.5-flash-lite' },
+  // Retired models stay valid for saved workflows; they run on their successor.
+  { label: 'GPT 5', id: 'gpt-5', hidden: true },
+  { label: 'GPT 5 Mini', id: 'gpt-5-mini', hidden: true },
+  { label: 'GPT 5 Nano', id: 'gpt-5-nano', hidden: true },
+  { label: 'Claude Sonnet 4.5', id: 'claude-sonnet-4-5', hidden: true },
+  { label: 'Gemini 3 Pro Preview', id: 'gemini-3-pro-preview', hidden: true },
+  { label: 'Gemini 2.5 Pro', id: 'gemini-2.5-pro', hidden: true },
+  { label: 'Gemini 2.5 Flash', id: 'gemini-2.5-flash', hidden: true },
 ]
 
 const IMAGE_FIELD = ['imageFile', 'imageFileReference', 'imageUrl'] as const

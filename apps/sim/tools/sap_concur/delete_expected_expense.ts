@@ -1,10 +1,12 @@
 import type { DeleteExpectedExpenseParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  buildListQuery,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const deleteExpectedExpenseTool: InternalToolConfig<
   DeleteExpectedExpenseParams,
@@ -16,48 +18,7 @@ export const deleteExpectedExpenseTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'write',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     expenseUuid: {
       type: 'string',
       required: true,
@@ -69,25 +30,20 @@ export const deleteExpectedExpenseTool: InternalToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'User UUID acting on the request (required when using a Company JWT, optional otherwise)',
+        'Concur user UUID performing the action. Required with a company token (the default client_credentials grant); omitting it returns 400 missingRequiredParam.',
     },
   },
   operation: {
-    input: (params) => {
-      const expenseUuid = trimRequired(params.expenseUuid, 'expenseUuid')
-      const query: Record<string, string> = {}
-      if (params.userId?.trim()) query.userId = params.userId.trim()
-      return {
-        ...baseSapConcurInput(params),
-        path: `/travelrequest/v4/expenses/${encodeURIComponent(expenseUuid)}`,
-        method: 'DELETE',
-        ...(Object.keys(query).length > 0 ? { query } : {}),
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/travelrequest/v4/expenses/${safeUrlPathSegment(params.expenseUuid, 'expenseUuid')}`,
+      method: 'DELETE',
+      query: buildListQuery({ userId: params.userId?.trim() }),
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
     status: { type: 'number', description: 'HTTP status code returned by Concur' },
-    data: { type: 'boolean', description: 'true when the expected expense was deleted' },
+    data: { type: 'boolean', description: 'Concur delete response body: true on 200 OK' },
   },
 }

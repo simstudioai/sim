@@ -63,6 +63,11 @@ export const vercelGetProjectTool: ToolConfig<VercelGetProjectParams, VercelGetP
         framework: data.framework ?? null,
         rootDirectory: data.rootDirectory ?? null,
         nodeVersion: data.nodeVersion ?? null,
+        buildCommand: data.buildCommand ?? null,
+        devCommand: data.devCommand ?? null,
+        installCommand: data.installCommand ?? null,
+        outputDirectory: data.outputDirectory ?? null,
+        paused: data.paused ?? null,
         createdAt: data.createdAt,
         updatedAt: data.updatedAt,
         link: data.link
@@ -70,6 +75,7 @@ export const vercelGetProjectTool: ToolConfig<VercelGetProjectParams, VercelGetP
               type: data.link.type,
               repo: data.link.repo,
               org: data.link.org,
+              productionBranch: data.link.productionBranch ?? null,
             }
           : null,
       },
@@ -82,6 +88,11 @@ export const vercelGetProjectTool: ToolConfig<VercelGetProjectParams, VercelGetP
     framework: { type: 'string', description: 'Project framework', optional: true },
     rootDirectory: { type: 'string', description: 'Root directory of the project', optional: true },
     nodeVersion: { type: 'string', description: 'Node.js version', optional: true },
+    buildCommand: { type: 'string', description: 'Custom build command', optional: true },
+    devCommand: { type: 'string', description: 'Custom dev server command', optional: true },
+    installCommand: { type: 'string', description: 'Custom install command', optional: true },
+    outputDirectory: { type: 'string', description: 'Custom output directory', optional: true },
+    paused: { type: 'boolean', description: 'Whether the project is paused', optional: true },
     createdAt: { type: 'number', description: 'Creation timestamp' },
     updatedAt: { type: 'number', description: 'Last updated timestamp' },
     link: {
@@ -92,6 +103,11 @@ export const vercelGetProjectTool: ToolConfig<VercelGetProjectParams, VercelGetP
         type: { type: 'string', description: 'Repository type (github, gitlab, bitbucket)' },
         repo: { type: 'string', description: 'Repository name' },
         org: { type: 'string', description: 'Organization or owner' },
+        productionBranch: {
+          type: 'string',
+          description: 'Git branch that deploys to production',
+          optional: true,
+        },
       },
     },
   },

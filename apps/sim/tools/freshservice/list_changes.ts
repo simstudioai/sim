@@ -37,13 +37,32 @@ export const freshserviceListChangesTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Filter query, such as priority:4 OR status:1; not with view',
+      description: 'Filter query, such as priority:4 OR status:1; not with view or filterName',
     },
     view: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Name or ID of a saved view, such as my_open; not with query',
+      description: 'Name or ID of a saved view, such as my_open; not with query or filterName',
+    },
+    filterName: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Ready-made filter: my_open, unassigned, closed, release_requested, deleted or all; not with query or view',
+    },
+    requesterId: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only changes requested by this user ID',
+    },
+    email: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only changes requested by the person with this email address',
     },
     updatedSince: {
       type: 'string',
@@ -77,6 +96,9 @@ export const freshserviceListChangesTool: ToolConfig<
       freshserviceUrl(params.domain, '/changes', {
         query: freshserviceFilter(params.query),
         view: params.view?.trim(),
+        filter_name: params.filterName?.trim() || undefined,
+        requester_id: freshserviceNumber(params.requesterId, 'requesterId'),
+        email: params.email?.trim() || undefined,
         updated_since: params.updatedSince?.trim(),
         order_by: params.orderBy,
         order_type: params.orderType,

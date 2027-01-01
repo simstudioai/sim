@@ -1,6 +1,7 @@
 {
   "title": "Cerebras",
   "pages": [
+    "inkling-2-small",
     "qwen-3-8-27b",
     "gpt-oss-120b",
     "llama3-1-8b",
@@ -9,6 +10,7 @@
     "gemma-4-31b"
   ],
   "labels": {
+    "inkling-2-small": "Inkling 2 Small",
     "qwen-3-8-27b": "Qwen 3.8 27B",
     "gpt-oss-120b": "GPT OSS 120B",
     "llama3-1-8b": "Llama 3.1 8B",

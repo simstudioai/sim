@@ -1,0 +1,53 @@
+{
+  "namespace": "miro",
+  "methods": {
+    "miro_attach_tag": "attachTag",
+    "miro_copy_board": "copyBoard",
+    "miro_create_board": "createBoard",
+    "miro_create_card": "createCard",
+    "miro_create_connector": "createConnector",
+    "miro_create_document": "createDocument",
+    "miro_create_embed": "createEmbed",
+    "miro_create_frame": "createFrame",
+    "miro_create_image": "createImage",
+    "miro_create_shape": "createShape",
+    "miro_create_sticky_note": "createStickyNote",
+    "miro_create_tag": "createTag",
+    "miro_create_text": "createText",
+    "miro_delete_board": "deleteBoard",
+    "miro_delete_connector": "deleteConnector",
+    "miro_delete_item": "deleteItem",
+    "miro_delete_tag": "deleteTag",
+    "miro_get_board": "getBoard",
+    "miro_get_board_member": "getBoardMember",
+    "miro_get_connector": "getConnector",
+    "miro_get_item": "getItem",
+    "miro_get_tag": "getTag",
+    "miro_get_token_info": "getTokenInfo",
+    "miro_list_board_members": "listBoardMembers",
+    "miro_list_boards": "listBoards",
+    "miro_list_connectors": "listConnectors",
+    "miro_list_item_tags": "listItemTags",
+    "miro_list_items": "listItems",
+    "miro_list_items_by_tag": "listItemsByTag",
+    "miro_list_tags": "listTags",
+    "miro_remove_board_member": "removeBoardMember",
+    "miro_remove_tag": "removeTag",
+    "miro_share_board": "shareBoard",
+    "miro_update_board": "updateBoard",
+    "miro_update_board_member": "updateBoardMember",
+    "miro_update_card": "updateCard",
+    "miro_update_connector": "updateConnector",
+    "miro_update_frame": "updateFrame",
+    "miro_update_item_position": "moveItem",
+    "miro_update_shape": "updateShape",
+    "miro_update_sticky_note": "updateStickyNote",
+    "miro_update_tag": "updateTag",
+    "miro_update_text": "updateText"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

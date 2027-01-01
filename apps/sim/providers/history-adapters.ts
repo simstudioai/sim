@@ -6,6 +6,7 @@ import type {
 import { getKieConversationProtocol, isKieClaudeModel } from '@/providers/kie/utils'
 import { extractChatCompletionText } from '@/providers/openai-compat/content'
 import type { ProviderId } from '@/providers/types'
+import { getXaiConversationProtocol } from '@/providers/xai/utils'
 
 export interface ProviderHistoryAdapter {
   protocol: ConversationProtocol
@@ -99,7 +100,7 @@ export const providerHistoryProtocols: Record<
   vertex: 'gemini',
   bedrock: 'bedrock',
   deepseek: 'chat-completions',
-  xai: 'chat-completions',
+  xai: getXaiConversationProtocol,
   cerebras: 'chat-completions',
   groq: 'chat-completions',
   sakana: 'chat-completions',

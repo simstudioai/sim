@@ -1,5 +1,6 @@
 import type { MailchimpInterestCategory } from '@/tools/mailchimp/types'
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import { buildMailchimpUrl, MAILCHIMP_ERROR_EXTRACTOR } from '@/tools/mailchimp/types'
+import { parseIntegerParam } from '@/tools/shared/integer-param'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -9,6 +10,7 @@ export interface MailchimpCreateInterestCategoryParams {
   listId: string
   interestCategoryTitle: string
   interestCategoryType: string
+  displayOrder?: number | string
 }
 
 export interface MailchimpCreateInterestCategoryResponse {
@@ -30,6 +32,7 @@ export const mailchimpCreateInterestCategoryTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -56,6 +59,12 @@ export const mailchimpCreateInterestCategoryTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The type of interest category: "checkboxes", "dropdown", "radio", or "hidden"',
     },
+    displayOrder: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Position of the category on the signup form',
+    },
   },
 
   request: {
@@ -69,18 +78,18 @@ export const mailchimpCreateInterestCategoryTool: ToolConfig<
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
-    body: (params) => ({
-      title: params.interestCategoryTitle,
-      type: params.interestCategoryType,
-    }),
+    body: (params) => {
+      const body: Record<string, unknown> = {
+        title: params.interestCategoryTitle,
+        type: params.interestCategoryType,
+      }
+      const displayOrder = parseIntegerParam(params.displayOrder, 'Display order')
+      if (displayOrder !== undefined) body.display_order = displayOrder
+      return body
+    },
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'create_interest_category')
-    }
-
     const data = await response.json()
 
     return {

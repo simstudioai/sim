@@ -1,0 +1,51 @@
+{
+  "namespace": "freshsales",
+  "methods": {
+    "freshsales_create_account": "createAccount",
+    "freshsales_create_appointment": "createAppointment",
+    "freshsales_create_contact": "createContact",
+    "freshsales_create_deal": "createDeal",
+    "freshsales_create_note": "createNote",
+    "freshsales_create_sales_activity": "createSalesActivity",
+    "freshsales_create_task": "createTask",
+    "freshsales_delete_account": "deleteAccount",
+    "freshsales_delete_appointment": "deleteAppointment",
+    "freshsales_delete_contact": "deleteContact",
+    "freshsales_delete_deal": "deleteDeal",
+    "freshsales_delete_note": "deleteNote",
+    "freshsales_delete_sales_activity": "deleteSalesActivity",
+    "freshsales_delete_task": "deleteTask",
+    "freshsales_get_account": "getAccount",
+    "freshsales_get_appointment": "getAppointment",
+    "freshsales_get_contact": "getContact",
+    "freshsales_get_deal": "getDeal",
+    "freshsales_get_sales_activity": "getSalesActivity",
+    "freshsales_get_task": "getTask",
+    "freshsales_list_accounts": "listAccounts",
+    "freshsales_list_appointments": "listAppointments",
+    "freshsales_list_contact_activities": "listContactActivities",
+    "freshsales_list_contacts": "listContacts",
+    "freshsales_list_deals": "listDeals",
+    "freshsales_list_fields": "listFields",
+    "freshsales_list_sales_activities": "listSalesActivities",
+    "freshsales_list_tasks": "listTasks",
+    "freshsales_list_views": "listViews",
+    "freshsales_lookup_contacts": "lookupContacts",
+    "freshsales_search": "search",
+    "freshsales_update_account": "updateAccount",
+    "freshsales_update_appointment": "updateAppointment",
+    "freshsales_update_contact": "updateContact",
+    "freshsales_update_deal": "updateDeal",
+    "freshsales_update_note": "updateNote",
+    "freshsales_update_sales_activity": "updateSalesActivity",
+    "freshsales_update_task": "updateTask",
+    "freshsales_upsert_account": "upsertAccount",
+    "freshsales_upsert_contact": "upsertContact",
+    "freshsales_upsert_deal": "upsertDeal"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

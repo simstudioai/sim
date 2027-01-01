@@ -88,6 +88,11 @@ export const brexListCashAccountsTool: ToolConfig<
           account_number: { type: 'string', description: 'Bank account number' },
           routing_number: { type: 'string', description: 'Bank routing number' },
           primary: { type: 'boolean', description: 'Whether this is the primary cash account' },
+          account_type: {
+            type: 'string',
+            description: 'Cash account type (CHECKING, VAULT, TREASURY)',
+            optional: true,
+          },
         },
       },
     },

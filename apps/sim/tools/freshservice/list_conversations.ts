@@ -37,6 +37,18 @@ export const freshserviceListConversationsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Ticket ID, such as 12 or INC-12',
     },
+    orderBy: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Field to sort by: created_at (default) or updated_at',
+    },
+    orderType: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Sort order: desc (default) or asc',
+    },
     ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
@@ -45,7 +57,11 @@ export const freshserviceListConversationsTool: ToolConfig<
       freshserviceUrl(
         params.domain,
         `/tickets/${freshserviceId(params.ticketId, 'ticketId')}/conversations`,
-        freshservicePage(params)
+        {
+          order_by: params.orderBy?.trim() || undefined,
+          order_type: params.orderType?.trim() || undefined,
+          ...freshservicePage(params),
+        }
       ),
   },
   transformResponse: async (response) => {

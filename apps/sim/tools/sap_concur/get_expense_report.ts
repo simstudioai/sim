@@ -1,10 +1,12 @@
 import type { GetExpenseReportParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  reportAmountOutputProperties,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getExpenseReportTool: InternalToolConfig<GetExpenseReportParams, SapConcurResponse> = {
   id: 'sap_concur_get_expense_report',
@@ -14,48 +16,7 @@ export const getExpenseReportTool: InternalToolConfig<GetExpenseReportParams, Sa
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     userId: {
       type: 'string',
       required: true,
@@ -77,16 +38,11 @@ export const getExpenseReportTool: InternalToolConfig<GetExpenseReportParams, Sa
     },
   },
   operation: {
-    input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = trimRequired(params.contextType, 'contextType')
-      const reportId = trimRequired(params.reportId, 'reportId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reports/${encodeURIComponent(reportId)}`,
-        method: 'GET',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/expensereports/v4/users/${safeUrlPathSegment(params.userId, 'userId')}/context/${safeUrlPathSegment(params.contextType, 'contextType')}/reports/${safeUrlPathSegment(params.reportId, 'reportId')}`,
+      method: 'GET',
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
@@ -110,7 +66,7 @@ export const getExpenseReportTool: InternalToolConfig<GetExpenseReportParams, Sa
         ledger: { type: 'string', description: 'Ledger name', optional: true },
         ledgerId: { type: 'string', description: 'Ledger identifier', optional: true },
         userId: { type: 'string', description: 'Owner user UUID' },
-        reportDate: { type: 'string', description: 'Report date (YYYY-MM-DD)' },
+        reportDate: { type: 'string', description: 'Report date (YYYY-MM-DD)', optional: true },
         creationDate: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
         submitDate: {
           type: 'string',
@@ -127,40 +83,67 @@ export const getExpenseReportTool: InternalToolConfig<GetExpenseReportParams, Sa
           type: 'json',
           description: 'Amount approved { value, currencyCode }',
           optional: true,
+          properties: reportAmountOutputProperties,
         },
         claimedAmount: {
           type: 'json',
           description: 'Amount claimed { value, currencyCode }',
           optional: true,
+          properties: reportAmountOutputProperties,
         },
         reportTotal: {
           type: 'json',
           description: 'Report total { value, currencyCode }',
           optional: true,
+          properties: reportAmountOutputProperties,
         },
-        amountDueEmployee: { type: 'json', description: 'Amount due employee', optional: true },
-        amountDueCompany: { type: 'json', description: 'Amount due company', optional: true },
+        amountDueEmployee: {
+          type: 'json',
+          description: 'Amount due employee',
+          optional: true,
+          properties: reportAmountOutputProperties,
+        },
+        amountDueCompany: {
+          type: 'json',
+          description: 'Amount due company',
+          optional: true,
+          properties: reportAmountOutputProperties,
+        },
         amountDueCompanyCard: {
           type: 'json',
           description: 'Amount due company card',
           optional: true,
+          properties: reportAmountOutputProperties,
         },
-        amountCompanyPaid: { type: 'json', description: 'Amount company has paid', optional: true },
+        amountCompanyPaid: {
+          type: 'json',
+          description: 'Amount company has paid',
+          optional: true,
+          properties: reportAmountOutputProperties,
+        },
         personalAmount: {
           type: 'json',
           description: 'Personal portion of the report',
           optional: true,
+          properties: reportAmountOutputProperties,
         },
         paymentConfirmedAmount: {
           type: 'json',
           description: 'Confirmed payment amount',
           optional: true,
+          properties: reportAmountOutputProperties,
         },
-        amountNotApproved: { type: 'json', description: 'Amount not approved', optional: true },
+        amountNotApproved: {
+          type: 'json',
+          description: 'Amount not approved',
+          optional: true,
+          properties: reportAmountOutputProperties,
+        },
         totalAmountPaidEmployee: {
           type: 'json',
           description: 'Total amount paid to employee',
           optional: true,
+          properties: reportAmountOutputProperties,
         },
         concurAuditStatus: { type: 'string', description: 'Concur audit status', optional: true },
         isFinancialIntegrationEnabled: {
@@ -246,11 +229,17 @@ export const getExpenseReportTool: InternalToolConfig<GetExpenseReportParams, Sa
         businessPurpose: { type: 'string', description: 'Business purpose', optional: true },
         comment: {
           type: 'string',
-          description: 'Header-level comment on the report',
+          description:
+            'Header-level comment on the report. Not in the documented ReportDetails schema, so it is usually absent',
           optional: true,
         },
         reportVersion: { type: 'number', description: 'Report version number', optional: true },
-        reportType: { type: 'string', description: 'Report type identifier', optional: true },
+        reportType: {
+          type: 'string',
+          description:
+            'How the report was created: Regular, Reconciliation, Statement, or AutoCreated',
+          optional: true,
+        },
         cardProgramStatementPeriodId: {
           type: 'string',
           description: 'Card program statement period ID',
@@ -261,9 +250,19 @@ export const getExpenseReportTool: InternalToolConfig<GetExpenseReportParams, Sa
           description: 'Default field access (HD/RO/RW)',
           optional: true,
         },
-        imageStatus: { type: 'string', description: 'Image status', optional: true },
+        imageStatus: {
+          type: 'string',
+          description:
+            'Linked image status: NOT_RECEIVED, NOT_REQUIRED, RECEIVED, or RECEIVED_NOT_REQUIRED',
+          optional: true,
+        },
         receiptContainerId: { type: 'string', description: 'Receipt container ID', optional: true },
-        receiptStatus: { type: 'string', description: 'Receipt status', optional: true },
+        receiptStatus: {
+          type: 'string',
+          description:
+            'Paper receipts status: NOT_RECEIVED, NOT_REQUIRED, RECEIVED, or RECEIVED_NOT_REQUIRED',
+          optional: true,
+        },
         sponsorId: { type: 'string', description: 'Sponsor ID', optional: true },
         submitterId: { type: 'string', description: 'Submitter user ID', optional: true },
         taxConfigId: { type: 'string', description: 'Tax configuration ID', optional: true },

@@ -1,6 +1,6 @@
 import {
   buildMailchimpUrl,
-  handleMailchimpError,
+  MAILCHIMP_ERROR_EXTRACTOR,
   mailchimpMemberSegment,
   type MailchimpTag,
 } from '@/tools/mailchimp/types'
@@ -33,6 +33,7 @@ export const mailchimpGetMemberTagsTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -69,11 +70,6 @@ export const mailchimpGetMemberTagsTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'get_member_tags')
-    }
-
     const data = await response.json()
     const tags = data.tags || []
 

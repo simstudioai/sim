@@ -1,0 +1,2442 @@
+---
+title: Freshdesk
+description: Manage tickets, contacts, companies and knowledge base articles in Freshdesk
+integration:
+  type: "freshdesk"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Freshdesk](https://www.freshworks.com/freshdesk/) is Freshworks' customer support helpdesk for tickets, customer contacts and a self-service knowledge base.
+
+With the Freshdesk block, you can:
+
+- **Work tickets**: create, find, filter, update, merge, forward, delete and restore tickets, reply to customers, add private or public notes with attachments, send outbound emails, and manage watchers
+- **Manage customers**: create, look up, filter, update, merge and delete contacts and companies, and send portal invites
+- **Run the team**: look up agents and groups, track billable time, and use canned responses
+- **Keep the knowledge base current**: browse, search, write, update and delete solution articles
+
+Connect with the API key from your Freshdesk profile settings and your `yourcompany.freshdesk.com` domain. The key acts with that agent's role; agents, groups, products and canned responses need an admin.
+
+In Sim, the Freshdesk block lets your agents triage and answer tickets, draft knowledge base articles from solved cases, and sync customers with your CRM.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Create, find, update, merge and forward Freshdesk tickets, reply to customers and add notes with attachments, send outbound emails, track time, manage contacts and companies, look up agents and groups, use canned responses, and write knowledge base articles. What you can reach depends on your Freshdesk plan and the role of the agent whose API key you connect; agents, groups, products and canned responses need an admin.
+
+## Actions
+
+### Freshdesk Create Ticket
+
+Create a ticket, optionally with files attached. Give the requester by email, contact ID, phone, Twitter handle, Facebook ID or external ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `subject` | string | No | Ticket subject |
+| `description` | string | No | Description; HTML is allowed |
+| `email` | string | No | Requester's email address; a new contact is added when none has it |
+| `requesterId` | number | No | Contact ID of an existing requester, instead of an email |
+| `phone` | string | No | Requester's phone number; requesterName is then required without an email |
+| `twitterId` | string | No | Requester's Twitter handle |
+| `facebookId` | string | No | Requester's Facebook ID, of an existing contact |
+| `uniqueExternalId` | string | No | Requester's external ID |
+| `requesterName` | string | No | Requester's name |
+| `status` | number | No | Status: 2 open, 3 pending, 4 resolved, 5 closed, or a custom status number |
+| `priority` | number | No | Priority: 1 low, 2 medium, 3 high, 4 urgent |
+| `source` | number | No | Channel: 1 email, 2 portal, 3 phone, 7 chat, 9 feedback widget, 10 outbound email |
+| `ticketType` | string | No | Ticket type, such as Question, Incident, Problem or Feature Request |
+| `responderId` | number | No | ID of the agent to assign |
+| `groupId` | number | No | ID of the group to assign |
+| `companyId` | number | No | ID of the requester's company; needs the Multiple Companies feature |
+| `productId` | number | No | Product ID |
+| `emailConfigId` | number | No | ID of the support email address the ticket uses |
+| `parentId` | number | No | ID of a parent ticket, which makes this ticket its child |
+| `dueBy` | string | No | When the ticket is due \(ISO 8601\) |
+| `firstResponseDueBy` | string | No | When the first response is due \(ISO 8601\) |
+| `ccEmails` | string | No | Comma-separated email addresses to copy |
+| `tags` | string | No | Comma-separated tags; replaces the existing tags on update |
+| `customFields` | json | No | Custom field values by field name, such as \{"cf_region": "EMEA"\} |
+| `internalAgentId` | number | No | ID of the internal agent to assign |
+| `internalGroupId` | number | No | ID of the internal group to assign |
+| `lookupParameter` | string | No | How custom object lookup fields are given: display_id \(default\) or primary_field_value |
+| `files` | file[] | No | Files to attach; all of a ticket's files must total 20 MB or less |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticket` | object | The ticket |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML; on lists only with include=description |
+|   ↳ `descriptionText` | string | Description as plain text; on lists only with include=description |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or custom |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `source` | number | Channel: 1 email, 2 portal, 3 phone, 7 chat, 9 feedback widget, 10 outbound email |
+|   ↳ `type` | string | Ticket type |
+|   ↳ `requesterId` | number | Contact ID of the requester |
+|   ↳ `responderId` | number | ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `companyId` | number | Company ID |
+|   ↳ `productId` | number | Product ID |
+|   ↳ `emailConfigId` | number | Email config ID |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `fwdEmails` | array | Addresses the ticket was forwarded to |
+|   ↳ `replyCcEmails` | array | Addresses copied on replies |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `associationType` | number | 1 parent, 2 child, 3 tracker, 4 related |
+|   ↳ `associatedTicketsList` | array | IDs of linked tickets: children of a parent, or the parent of a child |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `stats` | json | closed_at, resolved_at and first_responded_at; only with include=stats |
+|   ↳ `requester` | json | Requester id, name, email, mobile and phone; only with include=requester |
+|   ↳ `company` | json | Company id and name; only with include=company |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Get Ticket
+
+Read a ticket by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+| `include` | string | No | Extra details to include, comma-separated: requester, company, stats. Each costs an extra API credit |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticket` | object | The ticket |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML; on lists only with include=description |
+|   ↳ `descriptionText` | string | Description as plain text; on lists only with include=description |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or custom |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `source` | number | Channel: 1 email, 2 portal, 3 phone, 7 chat, 9 feedback widget, 10 outbound email |
+|   ↳ `type` | string | Ticket type |
+|   ↳ `requesterId` | number | Contact ID of the requester |
+|   ↳ `responderId` | number | ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `companyId` | number | Company ID |
+|   ↳ `productId` | number | Product ID |
+|   ↳ `emailConfigId` | number | Email config ID |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `fwdEmails` | array | Addresses the ticket was forwarded to |
+|   ↳ `replyCcEmails` | array | Addresses copied on replies |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `associationType` | number | 1 parent, 2 child, 3 tracker, 4 related |
+|   ↳ `associatedTicketsList` | array | IDs of linked tickets: children of a parent, or the parent of a child |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `stats` | json | closed_at, resolved_at and first_responded_at; only with include=stats |
+|   ↳ `requester` | json | Requester id, name, email, mobile and phone; only with include=requester |
+|   ↳ `company` | json | Company id and name; only with include=company |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk List Tickets
+
+List tickets, newest first. Only tickets created in the past 30 days are returned unless updatedSince is set, and at most 300 pages.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Ready-made filter: new_and_my_open, watching, spam or deleted |
+| `requesterId` | number | No | Only tickets raised by this contact ID |
+| `email` | string | No | Only tickets raised by this email address |
+| `uniqueExternalId` | string | No | Only tickets raised by the contact with this external ID |
+| `companyId` | number | No | Only tickets of this company |
+| `updatedSince` | string | No | Only tickets updated since this time \(ISO 8601\); needed to reach tickets older than 30 days |
+| `orderBy` | string | No | Sort by created_at \(default\), due_by, updated_at or status |
+| `orderType` | string | No | Sort order: asc or desc \(default\) |
+| `include` | string | No | Extra details to include, comma-separated: description, requester, stats. Each costs two extra API credits |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tickets` | array | Tickets on this page |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML; on lists only with include=description |
+|   ↳ `descriptionText` | string | Description as plain text; on lists only with include=description |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or custom |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `source` | number | Channel: 1 email, 2 portal, 3 phone, 7 chat, 9 feedback widget, 10 outbound email |
+|   ↳ `type` | string | Ticket type |
+|   ↳ `requesterId` | number | Contact ID of the requester |
+|   ↳ `responderId` | number | ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `companyId` | number | Company ID |
+|   ↳ `productId` | number | Product ID |
+|   ↳ `emailConfigId` | number | Email config ID |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `fwdEmails` | array | Addresses the ticket was forwarded to |
+|   ↳ `replyCcEmails` | array | Addresses copied on replies |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `associationType` | number | 1 parent, 2 child, 3 tracker, 4 related |
+|   ↳ `associatedTicketsList` | array | IDs of linked tickets: children of a parent, or the parent of a child |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `stats` | json | closed_at, resolved_at and first_responded_at; only with include=stats |
+|   ↳ `requester` | json | Requester id, name, email, mobile and phone; only with include=requester |
+|   ↳ `company` | json | Company id and name; only with include=company |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Search Tickets
+
+Find tickets with a filter query on ticket fields and custom fields. Archived tickets are left out, and new changes take a few minutes to show.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Filter query of at most 512 characters, such as priority:4 AND status:2 or created_at:&gt;'2026-01-31'. Fields: agent_id, group_id, priority, status, tag, type, due_by, fr_due_by, created_at, updated_at, closed_at, and custom fields by name |
+| `page` | number | No | Page number from 1 to 10, 30 results each. Pass nextPage from the previous call to continue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tickets` | array | Matching tickets on this page |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML; on lists only with include=description |
+|   ↳ `descriptionText` | string | Description as plain text; on lists only with include=description |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or custom |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `source` | number | Channel: 1 email, 2 portal, 3 phone, 7 chat, 9 feedback widget, 10 outbound email |
+|   ↳ `type` | string | Ticket type |
+|   ↳ `requesterId` | number | Contact ID of the requester |
+|   ↳ `responderId` | number | ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `companyId` | number | Company ID |
+|   ↳ `productId` | number | Product ID |
+|   ↳ `emailConfigId` | number | Email config ID |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `fwdEmails` | array | Addresses the ticket was forwarded to |
+|   ↳ `replyCcEmails` | array | Addresses copied on replies |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `associationType` | number | 1 parent, 2 child, 3 tracker, 4 related |
+|   ↳ `associatedTicketsList` | array | IDs of linked tickets: children of a parent, or the parent of a child |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `stats` | json | closed_at, resolved_at and first_responded_at; only with include=stats |
+|   ↳ `requester` | json | Requester id, name, email, mobile and phone; only with include=requester |
+|   ↳ `company` | json | Company id and name; only with include=company |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+| `total` | number | Number of matching tickets |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Update Ticket
+
+Change the fields of a ticket, such as its status, priority, assignee or custom fields. Only the fields given are changed; the subject and description of outbound tickets cannot be changed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+| `subject` | string | No | Ticket subject |
+| `description` | string | No | Description; HTML is allowed |
+| `email` | string | No | Requester's email address; a new contact is added when none has it |
+| `requesterId` | number | No | Contact ID of an existing requester, instead of an email |
+| `phone` | string | No | Requester's phone number; requesterName is then required without an email |
+| `twitterId` | string | No | Requester's Twitter handle |
+| `facebookId` | string | No | Requester's Facebook ID, of an existing contact |
+| `uniqueExternalId` | string | No | Requester's external ID |
+| `requesterName` | string | No | Requester's name |
+| `status` | number | No | Status: 2 open, 3 pending, 4 resolved, 5 closed, or a custom status number |
+| `priority` | number | No | Priority: 1 low, 2 medium, 3 high, 4 urgent |
+| `source` | number | No | Channel: 1 email, 2 portal, 3 phone, 7 chat, 9 feedback widget, 10 outbound email |
+| `ticketType` | string | No | Ticket type, such as Question, Incident, Problem or Feature Request |
+| `responderId` | number | No | ID of the agent to assign |
+| `groupId` | number | No | ID of the group to assign |
+| `companyId` | number | No | ID of the requester's company; needs the Multiple Companies feature |
+| `productId` | number | No | Product ID |
+| `emailConfigId` | number | No | ID of the support email address the ticket uses |
+| `parentId` | number | No | ID of a parent ticket, which makes this ticket its child |
+| `dueBy` | string | No | When the ticket is due \(ISO 8601\) |
+| `firstResponseDueBy` | string | No | When the first response is due \(ISO 8601\) |
+| `tags` | string | No | Comma-separated tags; replaces the existing tags on update |
+| `customFields` | json | No | Custom field values by field name, such as \{"cf_region": "EMEA"\} |
+| `internalAgentId` | number | No | ID of the internal agent to assign |
+| `internalGroupId` | number | No | ID of the internal group to assign |
+| `lookupParameter` | string | No | How custom object lookup fields are given: display_id \(default\) or primary_field_value |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticket` | object | The ticket |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML; on lists only with include=description |
+|   ↳ `descriptionText` | string | Description as plain text; on lists only with include=description |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or custom |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `source` | number | Channel: 1 email, 2 portal, 3 phone, 7 chat, 9 feedback widget, 10 outbound email |
+|   ↳ `type` | string | Ticket type |
+|   ↳ `requesterId` | number | Contact ID of the requester |
+|   ↳ `responderId` | number | ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `companyId` | number | Company ID |
+|   ↳ `productId` | number | Product ID |
+|   ↳ `emailConfigId` | number | Email config ID |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `fwdEmails` | array | Addresses the ticket was forwarded to |
+|   ↳ `replyCcEmails` | array | Addresses copied on replies |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `associationType` | number | 1 parent, 2 child, 3 tracker, 4 related |
+|   ↳ `associatedTicketsList` | array | IDs of linked tickets: children of a parent, or the parent of a child |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `stats` | json | closed_at, resolved_at and first_responded_at; only with include=stats |
+|   ↳ `requester` | json | Requester id, name, email, mobile and phone; only with include=requester |
+|   ↳ `company` | json | Company id and name; only with include=company |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Delete Ticket
+
+Move a ticket to the trash. Restore Ticket brings it back.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticketId` | string | ID of the ticket |
+
+</ReferenceDetails>
+
+### Freshdesk Restore Ticket
+
+Bring a deleted ticket back from the trash.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticketId` | string | ID of the ticket |
+
+</ReferenceDetails>
+
+### Freshdesk Create Outbound Email
+
+Email a customer first, as a new ticket. It is assigned to the sending agent and closed by default, and its subject and description cannot be changed later.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | Yes | Recipient's email address; a new contact is added when none has it |
+| `subject` | string | Yes | Email subject |
+| `emailConfigId` | number | Yes | ID of the support email address to send from |
+| `description` | string | No | Email content; HTML is allowed |
+| `requesterName` | string | No | Requester's name |
+| `status` | number | No | Status: 2 open, 3 pending, 4 resolved, 5 closed, or a custom status number \(default 5 closed\) |
+| `priority` | number | No | Priority: 1 low, 2 medium, 3 high, 4 urgent |
+| `ticketType` | string | No | Ticket type, such as Question, Incident, Problem or Feature Request |
+| `groupId` | number | No | ID of the group to assign |
+| `dueBy` | string | No | When the ticket is due \(ISO 8601\) |
+| `firstResponseDueBy` | string | No | When the first response is due \(ISO 8601\) |
+| `ccEmails` | string | No | Comma-separated email addresses to copy |
+| `tags` | string | No | Comma-separated tags; replaces the existing tags on update |
+| `customFields` | json | No | Custom field values by field name, such as \{"cf_region": "EMEA"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticket` | object | The ticket |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML; on lists only with include=description |
+|   ↳ `descriptionText` | string | Description as plain text; on lists only with include=description |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or custom |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `source` | number | Channel: 1 email, 2 portal, 3 phone, 7 chat, 9 feedback widget, 10 outbound email |
+|   ↳ `type` | string | Ticket type |
+|   ↳ `requesterId` | number | Contact ID of the requester |
+|   ↳ `responderId` | number | ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `companyId` | number | Company ID |
+|   ↳ `productId` | number | Product ID |
+|   ↳ `emailConfigId` | number | Email config ID |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `fwdEmails` | array | Addresses the ticket was forwarded to |
+|   ↳ `replyCcEmails` | array | Addresses copied on replies |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `associationType` | number | 1 parent, 2 child, 3 tracker, 4 related |
+|   ↳ `associatedTicketsList` | array | IDs of linked tickets: children of a parent, or the parent of a child |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `stats` | json | closed_at, resolved_at and first_responded_at; only with include=stats |
+|   ↳ `requester` | json | Requester id, name, email, mobile and phone; only with include=requester |
+|   ↳ `company` | json | Company id and name; only with include=company |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Forward Ticket
+
+Forward a ticket by email to people outside the helpdesk.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+| `toEmails` | string | Yes | Comma-separated email addresses to forward to |
+| `body` | string | Yes | Message to send with the ticket, as HTML |
+| `fromEmail` | string | No | Support address to send from; the global support address when omitted |
+| `ccEmails` | string | No | Comma-separated email addresses to copy |
+| `bccEmails` | string | No | Comma-separated email addresses to blind-copy |
+| `includeQuotedText` | boolean | No | Whether to include the earlier conversation \(default true\) |
+| `includeOriginalAttachments` | boolean | No | Whether to include the ticket's attachments \(default true\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conversation` | object | The forward, kept on the ticket as a private note |
+|   ↳ `id` | number | Conversation ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `userId` | number | ID of the agent or contact who added it |
+|   ↳ `incoming` | boolean | Whether it appears as created from outside |
+|   ↳ `private` | boolean | Whether it is a private note |
+|   ↳ `source` | number | 0 reply, 2 note, 5 tweet, 6 survey feedback, 7 Facebook, 8 forwarded email, 9 phone, 11 e-commerce |
+|   ↳ `supportEmail` | string | Support address a reply was sent from; null for notes |
+|   ↳ `fromEmail` | string | Sender address |
+|   ↳ `toEmails` | array | Recipient addresses |
+|   ↳ `ccEmails` | array | Copied addresses |
+|   ↳ `bccEmails` | array | Blind-copied addresses |
+|   ↳ `repliedTo` | array | Addresses a reply was sent to |
+|   ↳ `notifiedTo` | array | Addresses notified about a note |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `lastEditedAt` | string | When it was last edited |
+|   ↳ `lastEditedUserId` | number | ID of the agent who last edited it |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Merge Tickets
+
+Merge duplicate tickets into a primary ticket, which keeps the conversations of the others.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `primaryId` | string | Yes | ID of the ticket to merge into |
+| `ticketIds` | string | Yes | Comma-separated IDs of the tickets to merge into it |
+| `noteInPrimary` | string | No | Note added to the primary ticket; a default note when omitted |
+| `noteInSecondary` | string | No | Note added to the merged tickets; a default note when omitted |
+| `privateNotes` | boolean | No | Whether those notes are private |
+| `convertRecipientsToCc` | boolean | No | Whether to copy the requesters of the merged tickets on the primary ticket |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `primaryId` | string | ID of the ticket merged into |
+| `ticketIds` | array | IDs of all the tickets in the merge |
+
+</ReferenceDetails>
+
+### Freshdesk List Watchers
+
+List the agents watching a ticket.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `watcherIds` | array | User IDs of the agents watching the ticket |
+
+</ReferenceDetails>
+
+### Freshdesk Add Watcher
+
+Make an agent a watcher of a ticket, so they are emailed about its updates.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+| `userId` | number | Yes | User ID of the agent to add as a watcher |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticketId` | string | ID of the ticket |
+
+</ReferenceDetails>
+
+### Freshdesk Unwatch Ticket
+
+Stop watching a ticket as the agent whose API key the credential uses, so they are no longer emailed about its updates.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticketId` | string | ID of the ticket |
+
+</ReferenceDetails>
+
+### Freshdesk List Ticket Fields
+
+List the built-in and custom ticket fields with their names and allowed values, for use in custom fields and filter queries.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fieldType` | string | No | Only fields of this type, such as default_status or custom_dropdown |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Ticket fields |
+|   ↳ `id` | number | Field ID |
+|   ↳ `name` | string | Field name, as used in custom_fields and filter queries |
+|   ↳ `label` | string | Label agents see |
+|   ↳ `description` | string | Description |
+|   ↳ `type` | string | Field type, such as default_status or custom_text |
+|   ↳ `position` | number | Position on the form |
+|   ↳ `default` | boolean | Whether it is a built-in field |
+|   ↳ `requiredForClosure` | boolean | Whether it is required to close |
+|   ↳ `requiredForAgents` | boolean | Whether agents must fill it in |
+|   ↳ `requiredForCustomers` | boolean | Whether customers must fill it in |
+|   ↳ `labelForCustomers` | string | Label customers see |
+|   ↳ `customersCanEdit` | boolean | Whether customers can edit it |
+|   ↳ `displayedToCustomers` | boolean | Whether customers see it |
+|   ↳ `choices` | json | Allowed values |
+|   ↳ `nestedTicketFields` | json | Nested levels of a dependent field |
+|   ↳ `createdAt` | string | When the field was created |
+|   ↳ `updatedAt` | string | When the field was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk List Conversations
+
+List the replies and notes on a ticket, oldest first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conversations` | array | Replies and notes on this page |
+|   ↳ `id` | number | Conversation ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `userId` | number | ID of the agent or contact who added it |
+|   ↳ `incoming` | boolean | Whether it appears as created from outside |
+|   ↳ `private` | boolean | Whether it is a private note |
+|   ↳ `source` | number | 0 reply, 2 note, 5 tweet, 6 survey feedback, 7 Facebook, 8 forwarded email, 9 phone, 11 e-commerce |
+|   ↳ `supportEmail` | string | Support address a reply was sent from; null for notes |
+|   ↳ `fromEmail` | string | Sender address |
+|   ↳ `toEmails` | array | Recipient addresses |
+|   ↳ `ccEmails` | array | Copied addresses |
+|   ↳ `bccEmails` | array | Blind-copied addresses |
+|   ↳ `repliedTo` | array | Addresses a reply was sent to |
+|   ↳ `notifiedTo` | array | Addresses notified about a note |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `lastEditedAt` | string | When it was last edited |
+|   ↳ `lastEditedUserId` | number | ID of the agent who last edited it |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Reply to Ticket
+
+Send a reply to the requester of a ticket by email, optionally with files attached.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+| `body` | string | Yes | Reply as HTML |
+| `fromEmail` | string | No | Support address to send from; the global support address when omitted |
+| `userId` | number | No | ID of the agent replying |
+| `ccEmails` | string | No | Comma-separated email addresses to copy |
+| `bccEmails` | string | No | Comma-separated email addresses to blind-copy |
+| `files` | file[] | No | Files to attach; all of a ticket's files must total 20 MB or less |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conversation` | object | The reply |
+|   ↳ `id` | number | Conversation ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `userId` | number | ID of the agent or contact who added it |
+|   ↳ `incoming` | boolean | Whether it appears as created from outside |
+|   ↳ `private` | boolean | Whether it is a private note |
+|   ↳ `source` | number | 0 reply, 2 note, 5 tweet, 6 survey feedback, 7 Facebook, 8 forwarded email, 9 phone, 11 e-commerce |
+|   ↳ `supportEmail` | string | Support address a reply was sent from; null for notes |
+|   ↳ `fromEmail` | string | Sender address |
+|   ↳ `toEmails` | array | Recipient addresses |
+|   ↳ `ccEmails` | array | Copied addresses |
+|   ↳ `bccEmails` | array | Blind-copied addresses |
+|   ↳ `repliedTo` | array | Addresses a reply was sent to |
+|   ↳ `notifiedTo` | array | Addresses notified about a note |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `lastEditedAt` | string | When it was last edited |
+|   ↳ `lastEditedUserId` | number | ID of the agent who last edited it |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Add Note
+
+Add a note to a ticket, private to agents by default, optionally notifying people and attaching files.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+| `body` | string | Yes | Note as HTML |
+| `private` | boolean | No | Whether only agents can see the note \(default true\) |
+| `incoming` | boolean | No | Whether the note appears as coming from outside \(default false\) |
+| `notifyEmails` | string | No | Comma-separated email addresses of agents or users to notify |
+| `userId` | number | No | ID of the agent or contact adding the note |
+| `files` | file[] | No | Files to attach; all of a ticket's files must total 20 MB or less |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conversation` | object | The note |
+|   ↳ `id` | number | Conversation ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `userId` | number | ID of the agent or contact who added it |
+|   ↳ `incoming` | boolean | Whether it appears as created from outside |
+|   ↳ `private` | boolean | Whether it is a private note |
+|   ↳ `source` | number | 0 reply, 2 note, 5 tweet, 6 survey feedback, 7 Facebook, 8 forwarded email, 9 phone, 11 e-commerce |
+|   ↳ `supportEmail` | string | Support address a reply was sent from; null for notes |
+|   ↳ `fromEmail` | string | Sender address |
+|   ↳ `toEmails` | array | Recipient addresses |
+|   ↳ `ccEmails` | array | Copied addresses |
+|   ↳ `bccEmails` | array | Blind-copied addresses |
+|   ↳ `repliedTo` | array | Addresses a reply was sent to |
+|   ↳ `notifiedTo` | array | Addresses notified about a note |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `lastEditedAt` | string | When it was last edited |
+|   ↳ `lastEditedUserId` | number | ID of the agent who last edited it |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Update Conversation
+
+Change the text of a note. Only public and private notes can be edited, not replies.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `conversationId` | string | Yes | ID of the note, from List Conversations |
+| `body` | string | Yes | New note text as HTML |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conversation` | object | The note |
+|   ↳ `id` | number | Conversation ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `userId` | number | ID of the agent or contact who added it |
+|   ↳ `incoming` | boolean | Whether it appears as created from outside |
+|   ↳ `private` | boolean | Whether it is a private note |
+|   ↳ `source` | number | 0 reply, 2 note, 5 tweet, 6 survey feedback, 7 Facebook, 8 forwarded email, 9 phone, 11 e-commerce |
+|   ↳ `supportEmail` | string | Support address a reply was sent from; null for notes |
+|   ↳ `fromEmail` | string | Sender address |
+|   ↳ `toEmails` | array | Recipient addresses |
+|   ↳ `ccEmails` | array | Copied addresses |
+|   ↳ `bccEmails` | array | Blind-copied addresses |
+|   ↳ `repliedTo` | array | Addresses a reply was sent to |
+|   ↳ `notifiedTo` | array | Addresses notified about a note |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `lastEditedAt` | string | When it was last edited |
+|   ↳ `lastEditedUserId` | number | ID of the agent who last edited it |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Delete Conversation
+
+Delete a reply or note from a ticket.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `conversationId` | string | Yes | ID of the reply or note, from List Conversations |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conversationId` | string | ID of the deleted reply or note |
+
+</ReferenceDetails>
+
+### Freshdesk Create Contact
+
+Add a contact (customer). Give a name and at least one of email, phone, mobile, Twitter handle or external ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Full name |
+| `email` | string | No | Primary email address, unique across contacts |
+| `phone` | string | No | Phone number |
+| `mobile` | string | No | Mobile number |
+| `twitterId` | string | No | Twitter handle, unique across contacts |
+| `uniqueExternalId` | string | No | External ID, unique across contacts |
+| `otherEmails` | string | No | Comma-separated additional email addresses |
+| `companyId` | number | No | ID of the primary company |
+| `viewAllTickets` | boolean | No | Whether the contact can see all of their company's tickets |
+| `otherCompanies` | json | No | Additional companies, such as \[\{"company_id": 25, "view_all_tickets": true\}\]; needs the Multiple Companies feature |
+| `address` | string | No | Address |
+| `description` | string | No | Short description |
+| `jobTitle` | string | No | Job title |
+| `language` | string | No | Language code, such as en; needs the Multiple Language feature |
+| `timeZone` | string | No | Time zone, such as Eastern Time \(US & Canada\); needs Multiple Time Zones |
+| `tags` | string | No | Comma-separated tags; replaces the existing tags on update |
+| `customFields` | json | No | Custom field values by field name; dates as YYYY-MM-DD |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contact` | object | The contact |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `name` | string | Name |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `mobile` | string | Mobile number |
+|   ↳ `twitterId` | string | Twitter handle |
+|   ↳ `uniqueExternalId` | string | External ID |
+|   ↳ `otherEmails` | array | Additional email addresses |
+|   ↳ `companyId` | number | ID of the primary company |
+|   ↳ `viewAllTickets` | boolean | Whether the contact can see all of their company's tickets |
+|   ↳ `otherCompanies` | json | Additional companies, each with company_id and view_all_tickets |
+|   ↳ `active` | boolean | Whether the contact is verified |
+|   ↳ `address` | string | Address |
+|   ↳ `description` | string | Description |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `language` | string | Language code |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `contactType` | string | contact or visitor |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `deleted` | boolean | Whether the contact is deleted |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Get Contact
+
+Read a contact by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `contactId` | string | Yes | Contact ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contact` | object | The contact |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `name` | string | Name |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `mobile` | string | Mobile number |
+|   ↳ `twitterId` | string | Twitter handle |
+|   ↳ `uniqueExternalId` | string | External ID |
+|   ↳ `otherEmails` | array | Additional email addresses |
+|   ↳ `companyId` | number | ID of the primary company |
+|   ↳ `viewAllTickets` | boolean | Whether the contact can see all of their company's tickets |
+|   ↳ `otherCompanies` | json | Additional companies, each with company_id and view_all_tickets |
+|   ↳ `active` | boolean | Whether the contact is verified |
+|   ↳ `address` | string | Address |
+|   ↳ `description` | string | Description |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `language` | string | Language code |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `contactType` | string | contact or visitor |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `deleted` | boolean | Whether the contact is deleted |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk List Contacts
+
+List contacts in alphabetical order, optionally by email, phone, company, state or type. Blocked and deleted contacts only show with that state.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | No | Only the contact with this email address |
+| `mobile` | string | No | Only contacts with this mobile number |
+| `phone` | string | No | Only contacts with this phone number |
+| `companyId` | number | No | Only contacts of this company |
+| `state` | string | No | Only contacts that are blocked, deleted, unverified or verified |
+| `contactType` | string | No | Only contacts of this type: contact or visitor |
+| `updatedSince` | string | No | Only contacts updated since this time \(ISO 8601\) |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contacts` | array | Contacts on this page |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `name` | string | Name |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `mobile` | string | Mobile number |
+|   ↳ `twitterId` | string | Twitter handle |
+|   ↳ `uniqueExternalId` | string | External ID |
+|   ↳ `otherEmails` | array | Additional email addresses |
+|   ↳ `companyId` | number | ID of the primary company |
+|   ↳ `viewAllTickets` | boolean | Whether the contact can see all of their company's tickets |
+|   ↳ `otherCompanies` | json | Additional companies, each with company_id and view_all_tickets |
+|   ↳ `active` | boolean | Whether the contact is verified |
+|   ↳ `address` | string | Address |
+|   ↳ `description` | string | Description |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `language` | string | Language code |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `contactType` | string | contact or visitor |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `deleted` | boolean | Whether the contact is deleted |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Search Contacts
+
+Find contacts by the start of a word in their name, ignoring case. "jon" finds John Jonz, "hn" does not.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `term` | string | Yes | Start of a word in the name, such as Jon |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `matches` | array | Matching contacts |
+|   ↳ `id` | number | ID |
+|   ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Freshdesk Filter Contacts
+
+Find contacts with a filter query on contact fields and custom fields. Deleted contacts are left out, and new changes take a few minutes to show.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Filter query of at most 512 characters, such as active:true AND company_id:2331. Fields: active, company_id, twitter_id, email, phone, mobile, tag, language, time_zone, created_at, updated_at, and custom fields by name |
+| `page` | number | No | Page number from 1 to 10, 30 results each. Pass nextPage from the previous call to continue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contacts` | array | Matching contacts on this page |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `name` | string | Name |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `mobile` | string | Mobile number |
+|   ↳ `twitterId` | string | Twitter handle |
+|   ↳ `uniqueExternalId` | string | External ID |
+|   ↳ `otherEmails` | array | Additional email addresses |
+|   ↳ `companyId` | number | ID of the primary company |
+|   ↳ `viewAllTickets` | boolean | Whether the contact can see all of their company's tickets |
+|   ↳ `otherCompanies` | json | Additional companies, each with company_id and view_all_tickets |
+|   ↳ `active` | boolean | Whether the contact is verified |
+|   ↳ `address` | string | Address |
+|   ↳ `description` | string | Description |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `language` | string | Language code |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `contactType` | string | contact or visitor |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `deleted` | boolean | Whether the contact is deleted |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+| `total` | number | Number of matching contacts |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Update Contact
+
+Change the details of a contact. Only the fields given are changed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `contactId` | string | Yes | Contact ID |
+| `name` | string | No | Full name |
+| `email` | string | No | Primary email address, unique across contacts |
+| `phone` | string | No | Phone number |
+| `mobile` | string | No | Mobile number |
+| `twitterId` | string | No | Twitter handle, unique across contacts |
+| `uniqueExternalId` | string | No | External ID, unique across contacts |
+| `otherEmails` | string | No | Comma-separated additional email addresses |
+| `companyId` | number | No | ID of the primary company |
+| `viewAllTickets` | boolean | No | Whether the contact can see all of their company's tickets |
+| `otherCompanies` | json | No | Additional companies, such as \[\{"company_id": 25, "view_all_tickets": true\}\]; needs the Multiple Companies feature |
+| `address` | string | No | Address |
+| `description` | string | No | Short description |
+| `jobTitle` | string | No | Job title |
+| `language` | string | No | Language code, such as en; needs the Multiple Language feature |
+| `timeZone` | string | No | Time zone, such as Eastern Time \(US & Canada\); needs Multiple Time Zones |
+| `tags` | string | No | Comma-separated tags; replaces the existing tags on update |
+| `customFields` | json | No | Custom field values by field name; dates as YYYY-MM-DD |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contact` | object | The contact |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `name` | string | Name |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `mobile` | string | Mobile number |
+|   ↳ `twitterId` | string | Twitter handle |
+|   ↳ `uniqueExternalId` | string | External ID |
+|   ↳ `otherEmails` | array | Additional email addresses |
+|   ↳ `companyId` | number | ID of the primary company |
+|   ↳ `viewAllTickets` | boolean | Whether the contact can see all of their company's tickets |
+|   ↳ `otherCompanies` | json | Additional companies, each with company_id and view_all_tickets |
+|   ↳ `active` | boolean | Whether the contact is verified |
+|   ↳ `address` | string | Address |
+|   ↳ `description` | string | Description |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `language` | string | Language code |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `contactType` | string | contact or visitor |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `deleted` | boolean | Whether the contact is deleted |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Delete Contact
+
+Soft-delete a contact. Restore Contact brings it back.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `contactId` | string | Yes | Contact ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contactId` | string | ID of the contact |
+
+</ReferenceDetails>
+
+### Freshdesk Permanently Delete Contact
+
+Erase a contact and all of their tickets for good, such as for a GDPR request. The contact must be soft-deleted first unless force is set. This cannot be undone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `contactId` | string | Yes | Contact ID |
+| `force` | boolean | No | Whether to erase a contact that was not soft-deleted first |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contactId` | string | ID of the erased contact |
+
+</ReferenceDetails>
+
+### Freshdesk Restore Contact
+
+Bring back a soft-deleted contact.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `contactId` | string | Yes | Contact ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contactId` | string | ID of the contact |
+
+</ReferenceDetails>
+
+### Freshdesk Merge Contacts
+
+Merge duplicate contacts into a primary contact. When both have a phone, mobile, Twitter handle or external ID, say which one to keep.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `primaryContactId` | string | Yes | ID of the contact to keep |
+| `secondaryContactIds` | string | Yes | Comma-separated IDs of the contacts to merge into it |
+| `email` | string | No | Primary email address the merged contact keeps |
+| `phone` | string | No | Phone number the merged contact keeps |
+| `mobile` | string | No | Mobile number the merged contact keeps |
+| `twitterId` | string | No | Twitter handle the merged contact keeps |
+| `uniqueExternalId` | string | No | External ID the merged contact keeps |
+| `otherEmails` | string | No | Comma-separated additional email addresses the merged contact keeps |
+| `companyIds` | string | No | Comma-separated IDs of the companies the merged contact belongs to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `primaryContactId` | string | ID of the contact kept |
+| `secondaryContactIds` | array | IDs of the contacts merged into it |
+
+</ReferenceDetails>
+
+### Freshdesk Send Contact Invite
+
+Email a contact an activation link so they can sign in to the customer portal.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `contactId` | string | Yes | Contact ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contactId` | string | ID of the contact |
+
+</ReferenceDetails>
+
+### Freshdesk List Contact Fields
+
+List the built-in and custom contact fields with their names and allowed values, for use in custom fields and Filter Contacts queries.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Contact fields |
+|   ↳ `id` | number | Field ID |
+|   ↳ `name` | string | Field name, as used in custom_fields and filter queries |
+|   ↳ `label` | string | Label agents see |
+|   ↳ `type` | string | Field type, such as default_email or custom_dropdown |
+|   ↳ `position` | number | Position on the form |
+|   ↳ `default` | boolean | Whether it is a built-in field |
+|   ↳ `requiredForAgents` | boolean | Whether agents must fill it in |
+|   ↳ `labelForCustomers` | string | Label customers see; contact fields only |
+|   ↳ `choices` | json | Allowed values of a dropdown field |
+|   ↳ `createdAt` | string | When the field was created |
+|   ↳ `updatedAt` | string | When the field was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Create Company
+
+Add a company, so the tickets of its contacts can be grouped under it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Company name, unique across companies |
+| `description` | string | No | Description |
+| `domains` | string | No | Comma-separated email domains; contacts with these domains join the company. Replaces the existing list on update |
+| `note` | string | No | Note about the company |
+| `healthScore` | string | No | Health score, such as Happy, Doing okay or At risk |
+| `accountTier` | string | No | Account tier, such as Basic, Premium or Enterprise |
+| `renewalDate` | string | No | Renewal date \(YYYY-MM-DD\) |
+| `industry` | string | No | Industry |
+| `customFields` | json | No | Custom field values by field name; dates as YYYY-MM-DD |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `company` | object | The company |
+|   ↳ `id` | number | Company ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `note` | string | Note |
+|   ↳ `domains` | array | Email domains that link contacts to the company |
+|   ↳ `healthScore` | string | Health score |
+|   ↳ `accountTier` | string | Account tier |
+|   ↳ `renewalDate` | string | Renewal date |
+|   ↳ `industry` | string | Industry |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When the company was created |
+|   ↳ `updatedAt` | string | When the company was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Get Company
+
+Read a company by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | Yes | Company ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `company` | object | The company |
+|   ↳ `id` | number | Company ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `note` | string | Note |
+|   ↳ `domains` | array | Email domains that link contacts to the company |
+|   ↳ `healthScore` | string | Health score |
+|   ↳ `accountTier` | string | Account tier |
+|   ↳ `renewalDate` | string | Renewal date |
+|   ↳ `industry` | string | Industry |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When the company was created |
+|   ↳ `updatedAt` | string | When the company was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk List Companies
+
+List companies, optionally only those updated since a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `updatedSince` | string | No | Only companies updated since this time \(ISO 8601\) |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `companies` | array | Companies on this page |
+|   ↳ `id` | number | Company ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `note` | string | Note |
+|   ↳ `domains` | array | Email domains that link contacts to the company |
+|   ↳ `healthScore` | string | Health score |
+|   ↳ `accountTier` | string | Account tier |
+|   ↳ `renewalDate` | string | Renewal date |
+|   ↳ `industry` | string | Industry |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When the company was created |
+|   ↳ `updatedAt` | string | When the company was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Search Companies
+
+Find companies by the start of a word in their name, ignoring case. "acme" finds Acme Inc., "cme" does not.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `term` | string | Yes | Start of a word in the name, such as Jon |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `matches` | array | Matching companies |
+|   ↳ `id` | number | ID |
+|   ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Freshdesk Filter Companies
+
+Find companies with a filter query on company fields and custom fields. Deleted companies are left out, and new changes take a few minutes to show.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Filter query of at most 512 characters, such as domain:'acme.com' or created_at:&gt;'2026-01-31'. Fields: domain, created_at, updated_at, and custom fields by name |
+| `page` | number | No | Page number from 1 to 10, 30 results each. Pass nextPage from the previous call to continue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `companies` | array | Matching companies on this page |
+|   ↳ `id` | number | Company ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `note` | string | Note |
+|   ↳ `domains` | array | Email domains that link contacts to the company |
+|   ↳ `healthScore` | string | Health score |
+|   ↳ `accountTier` | string | Account tier |
+|   ↳ `renewalDate` | string | Renewal date |
+|   ↳ `industry` | string | Industry |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When the company was created |
+|   ↳ `updatedAt` | string | When the company was last updated |
+| `total` | number | Number of matching companies |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Update Company
+
+Change the details of a company. Only the fields given are changed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | Yes | Company ID |
+| `name` | string | No | Company name, unique across companies |
+| `description` | string | No | Description |
+| `domains` | string | No | Comma-separated email domains; contacts with these domains join the company. Replaces the existing list on update |
+| `note` | string | No | Note about the company |
+| `healthScore` | string | No | Health score, such as Happy, Doing okay or At risk |
+| `accountTier` | string | No | Account tier, such as Basic, Premium or Enterprise |
+| `renewalDate` | string | No | Renewal date \(YYYY-MM-DD\) |
+| `industry` | string | No | Industry |
+| `customFields` | json | No | Custom field values by field name; dates as YYYY-MM-DD |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `company` | object | The company |
+|   ↳ `id` | number | Company ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `note` | string | Note |
+|   ↳ `domains` | array | Email domains that link contacts to the company |
+|   ↳ `healthScore` | string | Health score |
+|   ↳ `accountTier` | string | Account tier |
+|   ↳ `renewalDate` | string | Renewal date |
+|   ↳ `industry` | string | Industry |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When the company was created |
+|   ↳ `updatedAt` | string | When the company was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Delete Company
+
+Delete a company for good. Its contacts are kept but no longer linked to it. This cannot be undone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | Yes | Company ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `companyId` | string | ID of the deleted company |
+
+</ReferenceDetails>
+
+### Freshdesk List Company Fields
+
+List the built-in and custom company fields with their names and allowed values, for use in custom fields and Filter Companies queries.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Company fields |
+|   ↳ `id` | number | Field ID |
+|   ↳ `name` | string | Field name, as used in custom_fields and filter queries |
+|   ↳ `label` | string | Label agents see |
+|   ↳ `type` | string | Field type, such as default_email or custom_dropdown |
+|   ↳ `position` | number | Position on the form |
+|   ↳ `default` | boolean | Whether it is a built-in field |
+|   ↳ `requiredForAgents` | boolean | Whether agents must fill it in |
+|   ↳ `labelForCustomers` | string | Label customers see; contact fields only |
+|   ↳ `choices` | json | Allowed values of a dropdown field |
+|   ↳ `createdAt` | string | When the field was created |
+|   ↳ `updatedAt` | string | When the field was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk List Agents
+
+List agents in alphabetical order, optionally by email, phone or full-time or occasional. Needs an admin API key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | No | Only the agent with this email address |
+| `mobile` | string | No | Only agents with this mobile number |
+| `phone` | string | No | Only agents with this phone number |
+| `state` | string | No | Only fulltime or occasional agents |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `agents` | array | Agents on this page |
+|   ↳ `id` | number | User ID of the agent |
+|   ↳ `occasional` | boolean | Whether the agent is occasional, not full-time |
+|   ↳ `available` | boolean | Whether the agent is taking new tickets |
+|   ↳ `availableSince` | string | When the agent became available or unavailable |
+|   ↳ `signature` | string | Signature as HTML |
+|   ↳ `ticketScope` | number | 1 all tickets, 2 group tickets, 3 assigned tickets only |
+|   ↳ `type` | string | support_agent, field_agent or collaborator |
+|   ↳ `groupIds` | array | Group IDs |
+|   ↳ `roleIds` | array | Role IDs |
+|   ↳ `skillIds` | array | Skill IDs |
+|   ↳ `focusMode` | boolean | Whether focus mode is on |
+|   ↳ `contact` | object | The agent as a person |
+|     ↳ `name` | string | Name |
+|     ↳ `email` | string | Email address |
+|     ↳ `active` | boolean | Whether the agent is verified |
+|     ↳ `jobTitle` | string | Job title |
+|     ↳ `language` | string | Language code |
+|     ↳ `mobile` | string | Mobile number |
+|     ↳ `phone` | string | Phone number |
+|     ↳ `timeZone` | string | Time zone |
+|     ↳ `lastLoginAt` | string | When the agent last signed in |
+|     ↳ `createdAt` | string | When the person was created |
+|     ↳ `updatedAt` | string | When the person was last updated |
+|   ↳ `createdAt` | string | When the agent was created |
+|   ↳ `updatedAt` | string | When the agent was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Get Agent
+
+Read an agent by user ID. Needs an admin API key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `agentId` | string | Yes | User ID of the agent |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `agent` | object | The agent |
+|   ↳ `id` | number | User ID of the agent |
+|   ↳ `occasional` | boolean | Whether the agent is occasional, not full-time |
+|   ↳ `available` | boolean | Whether the agent is taking new tickets |
+|   ↳ `availableSince` | string | When the agent became available or unavailable |
+|   ↳ `signature` | string | Signature as HTML |
+|   ↳ `ticketScope` | number | 1 all tickets, 2 group tickets, 3 assigned tickets only |
+|   ↳ `type` | string | support_agent, field_agent or collaborator |
+|   ↳ `groupIds` | array | Group IDs |
+|   ↳ `roleIds` | array | Role IDs |
+|   ↳ `skillIds` | array | Skill IDs |
+|   ↳ `focusMode` | boolean | Whether focus mode is on |
+|   ↳ `contact` | object | The agent as a person |
+|     ↳ `name` | string | Name |
+|     ↳ `email` | string | Email address |
+|     ↳ `active` | boolean | Whether the agent is verified |
+|     ↳ `jobTitle` | string | Job title |
+|     ↳ `language` | string | Language code |
+|     ↳ `mobile` | string | Mobile number |
+|     ↳ `phone` | string | Phone number |
+|     ↳ `timeZone` | string | Time zone |
+|     ↳ `lastLoginAt` | string | When the agent last signed in |
+|     ↳ `createdAt` | string | When the person was created |
+|     ↳ `updatedAt` | string | When the person was last updated |
+|   ↳ `createdAt` | string | When the agent was created |
+|   ↳ `updatedAt` | string | When the agent was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Get Current Agent
+
+Read the agent whose API key the credential uses.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `agent` | object | The agent |
+|   ↳ `id` | number | User ID of the agent |
+|   ↳ `occasional` | boolean | Whether the agent is occasional, not full-time |
+|   ↳ `available` | boolean | Whether the agent is taking new tickets |
+|   ↳ `availableSince` | string | When the agent became available or unavailable |
+|   ↳ `signature` | string | Signature as HTML |
+|   ↳ `ticketScope` | number | 1 all tickets, 2 group tickets, 3 assigned tickets only |
+|   ↳ `type` | string | support_agent, field_agent or collaborator |
+|   ↳ `groupIds` | array | Group IDs |
+|   ↳ `roleIds` | array | Role IDs |
+|   ↳ `skillIds` | array | Skill IDs |
+|   ↳ `focusMode` | boolean | Whether focus mode is on |
+|   ↳ `contact` | object | The agent as a person |
+|     ↳ `name` | string | Name |
+|     ↳ `email` | string | Email address |
+|     ↳ `active` | boolean | Whether the agent is verified |
+|     ↳ `jobTitle` | string | Job title |
+|     ↳ `language` | string | Language code |
+|     ↳ `mobile` | string | Mobile number |
+|     ↳ `phone` | string | Phone number |
+|     ↳ `timeZone` | string | Time zone |
+|     ↳ `lastLoginAt` | string | When the agent last signed in |
+|     ↳ `createdAt` | string | When the person was created |
+|     ↳ `updatedAt` | string | When the person was last updated |
+|   ↳ `createdAt` | string | When the agent was created |
+|   ↳ `updatedAt` | string | When the agent was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Search Agents
+
+Find agents by the start of a word in their name or email, ignoring case. Needs an admin API key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `term` | string | Yes | Start of a word in the name or email, such as Jon |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `matches` | array | Matching agents |
+|   ↳ `id` | number | User ID of the agent |
+|   ↳ `name` | string | Name |
+|   ↳ `email` | string | Email address |
+
+</ReferenceDetails>
+
+### Freshdesk List Groups
+
+List agent groups. Needs an admin API key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `groups` | array | Groups on this page |
+|   ↳ `id` | number | Group ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `businessHourId` | number | Business hours ID |
+|   ↳ `escalateTo` | number | User ID emailed when a ticket stays unassigned |
+|   ↳ `unassignedFor` | string | How long before that email, such as 30m or 1h |
+|   ↳ `autoTicketAssign` | number | Automatic assignment: 0 off, 1 round robin, 2 skill based, 3 load based, 12 omniroute |
+|   ↳ `agentIds` | array | User IDs of the agents in the group; only when reading one group |
+|   ↳ `createdAt` | string | When the group was created |
+|   ↳ `updatedAt` | string | When the group was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Get Group
+
+Read an agent group, including the IDs of its agents. Needs an admin API key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Group ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `group` | object | The group |
+|   ↳ `id` | number | Group ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `businessHourId` | number | Business hours ID |
+|   ↳ `escalateTo` | number | User ID emailed when a ticket stays unassigned |
+|   ↳ `unassignedFor` | string | How long before that email, such as 30m or 1h |
+|   ↳ `autoTicketAssign` | number | Automatic assignment: 0 off, 1 round robin, 2 skill based, 3 load based, 12 omniroute |
+|   ↳ `agentIds` | array | User IDs of the agents in the group; only when reading one group |
+|   ↳ `createdAt` | string | When the group was created |
+|   ↳ `updatedAt` | string | When the group was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk List Time Entries
+
+List time logged on one ticket, or across the helpdesk filtered by company, agent, date or billable. The filters apply only without a ticket ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | No | Only time logged on this ticket |
+| `companyId` | number | No | Only time logged for this company |
+| `agentId` | number | No | Only time logged by this agent |
+| `executedAfter` | string | No | Only work done after this time \(ISO 8601\) |
+| `executedBefore` | string | No | Only work done before this time \(ISO 8601\) |
+| `billable` | boolean | No | Only billable \(true\) or non-billable \(false\) time |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `timeEntries` | array | Time entries on this page |
+|   ↳ `id` | number | Time entry ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `agentId` | number | ID of the agent the time belongs to |
+|   ↳ `billable` | boolean | Whether the time is billable |
+|   ↳ `note` | string | Note |
+|   ↳ `timeSpent` | string | Time spent as hh:mm |
+|   ↳ `timerRunning` | boolean | Whether the timer is running |
+|   ↳ `startTime` | string | When the timer last started |
+|   ↳ `executedAt` | string | When the work was done |
+|   ↳ `createdAt` | string | When the entry was created |
+|   ↳ `updatedAt` | string | When the entry was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Create Time Entry
+
+Log time on a ticket. Without timeSpent, or with a startTime, a timer starts instead unless timerRunning is false.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 |
+| `agentId` | number | No | ID of the agent the time belongs to; one agent runs one timer at a time |
+| `billable` | boolean | No | Whether the time is billable \(default true\) |
+| `note` | string | No | What the time was spent on |
+| `timeSpent` | string | No | Time spent as hh:mm, such as 01:30 |
+| `timerRunning` | boolean | No | Whether the timer runs |
+| `startTime` | string | No | When the timer started \(ISO 8601\), not in the future |
+| `executedAt` | string | No | When the work was done \(ISO 8601\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `timeEntry` | object | The time entry |
+|   ↳ `id` | number | Time entry ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `agentId` | number | ID of the agent the time belongs to |
+|   ↳ `billable` | boolean | Whether the time is billable |
+|   ↳ `note` | string | Note |
+|   ↳ `timeSpent` | string | Time spent as hh:mm |
+|   ↳ `timerRunning` | boolean | Whether the timer is running |
+|   ↳ `startTime` | string | When the timer last started |
+|   ↳ `executedAt` | string | When the work was done |
+|   ↳ `createdAt` | string | When the entry was created |
+|   ↳ `updatedAt` | string | When the entry was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Update Time Entry
+
+Change a time entry. The start time and agent cannot change while its timer runs, and timerRunning must differ from its current value.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `timeEntryId` | string | Yes | Time entry ID |
+| `agentId` | number | No | ID of the agent the time belongs to; one agent runs one timer at a time |
+| `billable` | boolean | No | Whether the time is billable \(default true\) |
+| `note` | string | No | What the time was spent on |
+| `timeSpent` | string | No | Time spent as hh:mm, such as 01:30 |
+| `timerRunning` | boolean | No | Whether the timer runs |
+| `startTime` | string | No | When the timer started \(ISO 8601\), not in the future |
+| `executedAt` | string | No | When the work was done \(ISO 8601\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `timeEntry` | object | The time entry |
+|   ↳ `id` | number | Time entry ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `agentId` | number | ID of the agent the time belongs to |
+|   ↳ `billable` | boolean | Whether the time is billable |
+|   ↳ `note` | string | Note |
+|   ↳ `timeSpent` | string | Time spent as hh:mm |
+|   ↳ `timerRunning` | boolean | Whether the timer is running |
+|   ↳ `startTime` | string | When the timer last started |
+|   ↳ `executedAt` | string | When the work was done |
+|   ↳ `createdAt` | string | When the entry was created |
+|   ↳ `updatedAt` | string | When the entry was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Start or Stop Timer
+
+Start the timer of a time entry when it is stopped, or stop it when it runs.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `timeEntryId` | string | Yes | Time entry ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `timeEntry` | object | The time entry |
+|   ↳ `id` | number | Time entry ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `agentId` | number | ID of the agent the time belongs to |
+|   ↳ `billable` | boolean | Whether the time is billable |
+|   ↳ `note` | string | Note |
+|   ↳ `timeSpent` | string | Time spent as hh:mm |
+|   ↳ `timerRunning` | boolean | Whether the timer is running |
+|   ↳ `startTime` | string | When the timer last started |
+|   ↳ `executedAt` | string | When the work was done |
+|   ↳ `createdAt` | string | When the entry was created |
+|   ↳ `updatedAt` | string | When the entry was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Delete Time Entry
+
+Delete a time entry for good. This cannot be undone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `timeEntryId` | string | Yes | Time entry ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `timeEntryId` | string | ID of the deleted time entry |
+
+</ReferenceDetails>
+
+### Freshdesk List Canned Response Folders
+
+List the folders of canned responses (saved reply templates). Needs an admin API key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `folders` | array | Canned response folders |
+|   ↳ `id` | number | Folder ID |
+|   ↳ `name` | string | Name |
+|   ↳ `personal` | boolean | Whether only its owner can use it |
+|   ↳ `responsesCount` | number | Number of canned responses in it |
+|   ↳ `createdAt` | string | When the folder was created |
+|   ↳ `updatedAt` | string | When the folder was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk List Canned Responses
+
+List the canned responses in a folder, with their content. Needs an admin API key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | ID of the canned response folder |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `cannedResponses` | array | Canned responses in the folder |
+|   ↳ `id` | number | Canned response ID |
+|   ↳ `title` | string | Title |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `content` | string | Content as plain text |
+|   ↳ `contentHtml` | string | Content as HTML |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `createdAt` | string | When the response was created |
+|   ↳ `updatedAt` | string | When the response was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Get Canned Response
+
+Read a canned response. Its content keeps placeholders such as \{\{ticket.agent.name\}\}, which Freshdesk fills in only when an agent uses it in the helpdesk.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cannedResponseId` | string | Yes | Canned response ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `cannedResponse` | object | The canned response |
+|   ↳ `id` | number | Canned response ID |
+|   ↳ `title` | string | Title |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `content` | string | Content as plain text |
+|   ↳ `contentHtml` | string | Content as HTML |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `createdAt` | string | When the response was created |
+|   ↳ `updatedAt` | string | When the response was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Create Canned Response
+
+Save a new canned response (reply template) in a folder. Needs an admin API key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `title` | string | Yes | Title of the canned response |
+| `contentHtml` | string | Yes | Content as HTML |
+| `folderId` | string | Yes | ID of the folder to save it in |
+| `visibleTo` | number | Yes | Who can use it: 0 all agents, 1 only you, 2 selected groups |
+| `groupIds` | string | No | Comma-separated IDs of the groups that can use it, when visibleTo is 2 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `cannedResponse` | object | The canned response |
+|   ↳ `id` | number | Canned response ID |
+|   ↳ `title` | string | Title |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `content` | string | Content as plain text |
+|   ↳ `contentHtml` | string | Content as HTML |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID |
+|     ↳ `name` | string | File name |
+|     ↳ `contentType` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `fileSize` | number | Size in bytes |
+|     ↳ `attachmentUrl` | string | Link to the file |
+|     ↳ `createdAt` | string | When the file was attached |
+|     ↳ `updatedAt` | string | When the file was last updated |
+|   ↳ `createdAt` | string | When the response was created |
+|   ↳ `updatedAt` | string | When the response was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk List Solution Categories
+
+List the knowledge base categories.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `categories` | array | Knowledge base categories on this page |
+|   ↳ `id` | number | Category ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `visibleInPortals` | array | IDs of the portals that show it |
+|   ↳ `createdAt` | string | When the category was created |
+|   ↳ `updatedAt` | string | When the category was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk List Solution Folders
+
+List the knowledge base folders in a category.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `categoryId` | string | Yes | ID of the knowledge base category |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `folders` | array | Knowledge base folders on this page |
+|   ↳ `id` | number | Folder ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `visibility` | number | 1 all users, 2 logged-in users, 3 agents, 4 selected companies, 5 bots, 6 contact segments, 7 company segments |
+|   ↳ `parentFolderId` | number | ID of the parent folder |
+|   ↳ `articlesCount` | number | Number of articles in it |
+|   ↳ `subFoldersCount` | number | Number of folders in it |
+|   ↳ `companyIds` | array | IDs of the companies that can see it |
+|   ↳ `createdAt` | string | When the folder was created |
+|   ↳ `updatedAt` | string | When the folder was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk List Articles
+
+List the knowledge base articles in a folder.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | ID of the knowledge base folder |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `articles` | array | Articles on this page |
+|   ↳ `id` | number | Article ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Content as HTML |
+|   ↳ `descriptionText` | string | Content as plain text |
+|   ↳ `status` | number | 1 draft, 2 published |
+|   ↳ `agentId` | number | ID of the agent who wrote it |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `categoryName` | string | Category name |
+|   ↳ `folderName` | string | Folder name |
+|   ↳ `hits` | number | Number of views |
+|   ↳ `thumbsUp` | number | Number of up votes |
+|   ↳ `thumbsDown` | number | Number of down votes |
+|   ↳ `tags` | array | Tags |
+|   ↳ `seoData` | json | meta_title, meta_description and meta_keywords |
+|   ↳ `createdAt` | string | When the article was created |
+|   ↳ `updatedAt` | string | When the article was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshdesk Get Article
+
+Read a knowledge base article by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `articleId` | string | Yes | Article ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `article` | object | The article |
+|   ↳ `id` | number | Article ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Content as HTML |
+|   ↳ `descriptionText` | string | Content as plain text |
+|   ↳ `status` | number | 1 draft, 2 published |
+|   ↳ `agentId` | number | ID of the agent who wrote it |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `categoryName` | string | Category name |
+|   ↳ `folderName` | string | Folder name |
+|   ↳ `hits` | number | Number of views |
+|   ↳ `thumbsUp` | number | Number of up votes |
+|   ↳ `thumbsDown` | number | Number of down votes |
+|   ↳ `tags` | array | Tags |
+|   ↳ `seoData` | json | meta_title, meta_description and meta_keywords |
+|   ↳ `createdAt` | string | When the article was created |
+|   ↳ `updatedAt` | string | When the article was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Create Article
+
+Write a knowledge base article in a folder, as a draft or published.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | ID of the knowledge base folder |
+| `title` | string | Yes | Article title |
+| `description` | string | Yes | Article content as HTML |
+| `status` | number | Yes | Status: 1 draft, 2 published |
+| `tags` | string | No | Comma-separated tags |
+| `seoData` | json | No | Search engine fields: meta_title, meta_description and meta_keywords |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `article` | object | The article |
+|   ↳ `id` | number | Article ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Content as HTML |
+|   ↳ `descriptionText` | string | Content as plain text |
+|   ↳ `status` | number | 1 draft, 2 published |
+|   ↳ `agentId` | number | ID of the agent who wrote it |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `categoryName` | string | Category name |
+|   ↳ `folderName` | string | Folder name |
+|   ↳ `hits` | number | Number of views |
+|   ↳ `thumbsUp` | number | Number of up votes |
+|   ↳ `thumbsDown` | number | Number of down votes |
+|   ↳ `tags` | array | Tags |
+|   ↳ `seoData` | json | meta_title, meta_description and meta_keywords |
+|   ↳ `createdAt` | string | When the article was created |
+|   ↳ `updatedAt` | string | When the article was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Update Article
+
+Change a knowledge base article. Only the fields given are changed; setting only status 1 unpublishes it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `articleId` | string | Yes | Article ID |
+| `title` | string | No | Article title |
+| `description` | string | No | Article content as HTML |
+| `status` | number | No | Status: 1 draft, 2 published |
+| `tags` | string | No | Comma-separated tags |
+| `seoData` | json | No | Search engine fields: meta_title, meta_description and meta_keywords |
+| `agentId` | number | No | ID of the agent credited as the author |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `article` | object | The article |
+|   ↳ `id` | number | Article ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Content as HTML |
+|   ↳ `descriptionText` | string | Content as plain text |
+|   ↳ `status` | number | 1 draft, 2 published |
+|   ↳ `agentId` | number | ID of the agent who wrote it |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `categoryName` | string | Category name |
+|   ↳ `folderName` | string | Folder name |
+|   ↳ `hits` | number | Number of views |
+|   ↳ `thumbsUp` | number | Number of up votes |
+|   ↳ `thumbsDown` | number | Number of down votes |
+|   ↳ `tags` | array | Tags |
+|   ↳ `seoData` | json | meta_title, meta_description and meta_keywords |
+|   ↳ `createdAt` | string | When the article was created |
+|   ↳ `updatedAt` | string | When the article was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk Delete Article
+
+Delete a knowledge base article and all its translations. This cannot be undone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `articleId` | string | Yes | Article ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `articleId` | string | ID of the deleted article |
+
+</ReferenceDetails>
+
+### Freshdesk Search Articles
+
+Search knowledge base articles by keyword.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `term` | string | Yes | Keyword to search for |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `articles` | array | Matching articles |
+|   ↳ `id` | number | Article ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Content as HTML |
+|   ↳ `descriptionText` | string | Content as plain text |
+|   ↳ `status` | number | 1 draft, 2 published |
+|   ↳ `agentId` | number | ID of the agent who wrote it |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `categoryName` | string | Category name |
+|   ↳ `folderName` | string | Folder name |
+|   ↳ `hits` | number | Number of views |
+|   ↳ `thumbsUp` | number | Number of up votes |
+|   ↳ `thumbsDown` | number | Number of down votes |
+|   ↳ `tags` | array | Tags |
+|   ↳ `seoData` | json | meta_title, meta_description and meta_keywords |
+|   ↳ `createdAt` | string | When the article was created |
+|   ↳ `updatedAt` | string | When the article was last updated |
+
+</ReferenceDetails>
+
+### Freshdesk List Products
+
+List the products the helpdesk supports. Needs an admin API key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `products` | array | Products |
+|   ↳ `id` | number | Product ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `createdAt` | string | When the product was created |
+|   ↳ `updatedAt` | string | When the product was last updated |
+
+</ReferenceDetails>
+
+

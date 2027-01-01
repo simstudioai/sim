@@ -337,7 +337,6 @@
   "apps/sim/tools/linear/types.ts#TEAM_OUTPUT_PROPERTIES",
   "apps/sim/tools/linear/types.ts#USER_OUTPUT",
   "apps/sim/tools/linear/types.ts#USER_OUTPUT_PROPERTIES",
-  "apps/sim/tools/mailchimp/types.ts#extractServerPrefix",
   "apps/sim/tools/manageengine_sdp/data-centers.ts#DEFAULT_SDP_DATA_CENTER",
   "apps/sim/tools/manageengine_sdp/data-centers.ts#SdpDataCenter",
   "apps/sim/tools/manageengine_sdp/utils.ts#SDP_MAX_ROW_COUNT",

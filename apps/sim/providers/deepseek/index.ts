@@ -14,6 +14,7 @@ import {
 import {
   captureProviderConversationStep,
   recordProviderConversationToolError,
+  recordProviderConversationUsage,
 } from '@/providers/conversation-history'
 import { getProviderDefaultModel, getProviderModels } from '@/providers/models'
 import { getChatCompletionConversationUsage } from '@/providers/openai-compat/conversation-usage'
@@ -21,6 +22,7 @@ import { createOpenAICompatibleAgentEventStream } from '@/providers/openai-compa
 import { createOpenAICompatStreamingToolLoopStream } from '@/providers/openai-compat/streaming-tool-loop'
 import { createChatCompletionUsageMeter } from '@/providers/openai-compat/usage-meter'
 import { executeProviderTool } from '@/providers/runtime-context'
+import { createSettledAgentEventStream } from '@/providers/stream-events'
 import { createStreamingExecution } from '@/providers/streaming-execution'
 import {
   isAbortError,
@@ -38,13 +40,24 @@ import type {
 } from '@/providers/types'
 import { ProviderError } from '@/providers/types'
 import {
+  generateSchemaInstructions,
   isFunctionToolCall,
   prepareToolExecution,
   prepareToolsWithUsageControl,
+  sumToolCosts,
   trackForcedToolUsage,
 } from '@/providers/utils'
 
 const logger = createLogger('DeepseekProvider')
+
+/** JSON mode can return only whitespace with a normal stop, which would pass for an answer. */
+function assertJsonAnswer(content: string | null | undefined): void {
+  if (!content?.trim()) {
+    throw new Error(
+      'DeepSeek returned an empty answer for the requested response format. Try again.'
+    )
+  }
+}
 
 export const deepseekProvider: ProviderConfig = {
   id: 'deepseek',
@@ -74,10 +87,18 @@ export const deepseekProvider: ProviderConfig = {
 
       const allMessages = []
 
-      if (request.systemPrompt) {
+      /** DeepSeek has no schema-constrained output, only a JSON mode that needs the shape in the prompt. */
+      const schemaInstructions = request.responseFormat
+        ? generateSchemaInstructions(
+            request.responseFormat.schema || request.responseFormat,
+            request.responseFormat.name
+          )
+        : undefined
+      const systemPrompt = [request.systemPrompt, schemaInstructions].filter(Boolean).join('\n\n')
+      if (systemPrompt) {
         allMessages.push({
           role: 'system',
-          content: request.systemPrompt,
+          content: systemPrompt,
         })
       }
 
@@ -159,7 +180,12 @@ export const deepseekProvider: ProviderConfig = {
         }
       }
 
-      if (request.stream && payload.tools?.length) {
+      /** JSON mode would apply to tool turns too, so a tool run asks for it on a last tool-free request. */
+      const responseFormat = request.responseFormat ? { type: 'json_object' } : undefined
+      const needsSchemaPass = Boolean(responseFormat && payload.tools?.length)
+      if (responseFormat && !needsSchemaPass) payload.response_format = responseFormat
+
+      if (request.stream && payload.tools?.length && !needsSchemaPass) {
         logger.info('Using streaming tool loop for DeepSeek request')
 
         const timeSegments: TimeSegment[] = []
@@ -253,6 +279,7 @@ export const deepseekProvider: ProviderConfig = {
               {
                 providerName: 'Deepseek',
                 request,
+                assertContent: responseFormat ? assertJsonAnswer : undefined,
                 onComplete: ({ content, usage, thinking }) => {
                   output.content = content
                   const streamUsage = createChatCompletionUsageMeter(request.model)
@@ -275,6 +302,19 @@ export const deepseekProvider: ProviderConfig = {
         return streamingResult
       }
 
+      /** Runs before the answer is saved to history, so a retry never replays a rejected one. */
+      const requireJsonAnswer = async (response: OpenAI.Chat.Completions.ChatCompletion) => {
+        try {
+          assertJsonAnswer(response.choices[0]?.message?.content)
+        } catch (error) {
+          await recordProviderConversationUsage(
+            request,
+            getChatCompletionConversationUsage(response.usage)
+          )
+          throw error
+        }
+      }
+
       const initialCallTime = Date.now()
       const originalToolChoice = payload.tool_choice
       const forcedTools = preparedTools?.forcedTools || []
@@ -284,6 +324,7 @@ export const deepseekProvider: ProviderConfig = {
         await prepareConversationGeneration(request, 'chat-completions', payload),
         request.abortSignal ? { signal: request.abortSignal } : undefined
       )
+      if (responseFormat && !needsSchemaPass) await requireJsonAnswer(currentResponse)
       if (!currentResponse.choices[0]?.message?.tool_calls?.length) {
         await captureProviderConversationStep(
           request,
@@ -295,11 +336,6 @@ export const deepseekProvider: ProviderConfig = {
       const firstResponseTime = Date.now() - initialCallTime
 
       let content = currentResponse.choices[0]?.message?.content || ''
-
-      if (content) {
-        content = content.replace(/```json\n?|\n?```/g, '')
-        content = content.trim()
-      }
 
       const usageMeter = createChatCompletionUsageMeter(request.model)
       usageMeter.record(currentResponse.usage)
@@ -612,8 +648,6 @@ export const deepseekProvider: ProviderConfig = {
 
           if (currentResponse.choices[0]?.message?.content) {
             content = currentResponse.choices[0].message.content
-            content = content.replace(/```json\n?|\n?```/g, '')
-            content = content.trim()
           }
 
           usageMeter.record(currentResponse.usage)
@@ -622,6 +656,12 @@ export const deepseekProvider: ProviderConfig = {
         }
 
         if (iterationCount === MAX_TOOL_ITERATIONS) {
+          if (currentResponse.choices[0]?.message?.tool_calls?.length) {
+            await recordProviderConversationUsage(
+              request,
+              getChatCompletionConversationUsage(currentResponse.usage)
+            )
+          }
           enrichLastModelSegmentFromChatCompletions(
             timeSegments,
             currentResponse,
@@ -629,11 +669,75 @@ export const deepseekProvider: ProviderConfig = {
             { model: request.model, provider: 'deepseek' }
           )
         }
+
+        if (needsSchemaPass) {
+          const { tools: _tools, tool_choice: _toolChoice, ...toolFreePayload } = payload
+          const finalStartTime = Date.now()
+          currentResponse = await deepseek.chat.completions.create(
+            await prepareConversationGeneration(request, 'chat-completions', {
+              ...toolFreePayload,
+              messages: currentMessages,
+              response_format: responseFormat,
+            }),
+            request.abortSignal ? { signal: request.abortSignal } : undefined
+          )
+          await requireJsonAnswer(currentResponse)
+          await captureProviderConversationStep(
+            request,
+            'chat-completions',
+            currentResponse.choices[0]?.message,
+            getChatCompletionConversationUsage(currentResponse.usage)
+          )
+          const finalEndTime = Date.now()
+          timeSegments.push({
+            type: 'model',
+            name: 'Final structured response',
+            startTime: finalStartTime,
+            endTime: finalEndTime,
+            duration: finalEndTime - finalStartTime,
+          })
+          modelTime += finalEndTime - finalStartTime
+          content = currentResponse.choices[0]?.message?.content ?? ''
+          usageMeter.record(currentResponse.usage)
+          enrichLastModelSegmentFromChatCompletions(timeSegments, currentResponse, undefined, {
+            model: request.model,
+            provider: 'deepseek',
+          })
+        }
       } catch (error) {
         logger[providerFailureLogLevel(error, request.abortSignal)]('Error in Deepseek request:', {
           error,
         })
         throw error
+      }
+
+      const iterations = timeSegments.filter((segment) => segment.type === 'model').length
+
+      if (request.stream) {
+        return createStreamingExecution({
+          model: request.model,
+          providerStartTime,
+          providerStartTimeISO,
+          timing: {
+            kind: 'accumulated',
+            modelTime,
+            toolsTime,
+            firstResponseTime,
+            iterations,
+            timeSegments,
+          },
+          initialTokens: { ...usageMeter.tokens },
+          initialCost: usageMeter.cost(sumToolCosts(toolResults)),
+          toolCalls:
+            toolCalls.length > 0 ? { list: toolCalls, count: toolCalls.length } : undefined,
+          isStreaming: true,
+          streamFormat: 'agent-events-v1',
+          createStream: ({ output, finalizeTiming }) => {
+            output.content = content
+            finalizeTiming()
+            return createSettledAgentEventStream(content)
+          },
+        })
       }
 
       const providerEndTime = Date.now()
@@ -654,7 +758,7 @@ export const deepseekProvider: ProviderConfig = {
           modelTime: modelTime,
           toolsTime: toolsTime,
           firstResponseTime: firstResponseTime,
-          iterations: iterationCount + 1,
+          iterations,
           timeSegments: timeSegments,
         },
       }

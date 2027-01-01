@@ -333,7 +333,7 @@ function organizationPool(
  */
 export class MissingApiKeyError extends UserFailure {
   constructor(provider: string, model: string, providerName: string = provider) {
-    const where = runsOnWorkspaceKey(provider, isHosted)
+    const where = runsOnWorkspaceKey(provider, model, isHosted)
       ? "Add one under Settings → BYOK, or enter one in the block's API Key field."
       : "Enter one in the block's API Key field."
     super(`API key is required for ${providerName} ${model}. ${where}`)
@@ -590,7 +590,7 @@ export async function getApiKeyWithBYOK(
 
     logger.debug('BYOK check', { provider, model, keyOwner, isHosted, isModelHosted })
 
-    if (!isHosted || isModelHosted || isMistralModel) {
+    if (isModelHosted || runsOnWorkspaceKey(provider, model, isHosted)) {
       const byokResult = await getBYOKKey(keyOwner, byokProviderId, { signal })
       if (byokResult) {
         logger.info('Using BYOK key', { provider, model, keyOwner, scope: byokResult.scope })

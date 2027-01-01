@@ -36,8 +36,9 @@ export const directVideoModels: readonly DirectVideoModel[] = [
   })),
   {
     provider: 'veo',
-    id: 'gemini-omni-1.1-flash',
-    label: 'Gemini Omni 1.1 Flash',
+    id: 'gemini-omni-1.2-flash',
+    aliases: ['gemini-omni-1.1-flash'],
+    label: 'Gemini Omni 1.2 Flash',
     protocol: 'gemini',
     text: { aspectRatios: ['16:9', '9:16'], resolutions: ['360p', '720p', '1080p', '4k'] },
   },
@@ -174,7 +175,7 @@ export const directVideoModels: readonly DirectVideoModel[] = [
 
 export const directVideoDefaults = {
   runway: 'gen4_turbo',
-  veo: 'gemini-omni-1.1-flash',
+  veo: 'gemini-omni-1.2-flash',
   luma: 'ray-2',
   minimax: 'hailuo-2.3',
   higgsfield: 'kling-video/v3.0-turbo/text-to-video',

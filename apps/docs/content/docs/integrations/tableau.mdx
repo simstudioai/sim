@@ -1,0 +1,740 @@
+---
+title: Tableau
+description: Read and refresh Tableau workbooks, views, and data sources
+integration:
+  type: "tableau"
+  color: "#E97627"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Tableau](https://www.tableau.com/) is Salesforce's analytics platform for building and sharing dashboards, available as Tableau Cloud or self-hosted Tableau Server.
+
+With the Tableau block, you can:
+
+- **Browse content**: list and read projects, workbooks, views, and published data sources
+- **Export views**: get a view's data as CSV, or render it as a PNG image or PDF, with optional field filters
+- **Refresh extracts**: start workbook and data source extract refreshes, then check or cancel the jobs
+- **Manage access**: list users, groups, and group members with their site roles
+- **Trace lineage**: query the Tableau Metadata API with GraphQL
+
+To connect, create a personal access token under My Account Settings in Tableau and enter your Tableau URL (including the pod for Tableau Cloud), site name, token name, and token secret. Use the token only for Sim: Tableau ends the previous session whenever the same token signs in again.
+
+In Sim, the Tableau block lets your agents send dashboard snapshots and summaries on a schedule, refresh extracts after data loads, watch for failed refreshes, and answer metric questions from live view data.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Work with Tableau Cloud or Tableau Server: list and read projects, workbooks, views, and published data sources; export a view as CSV data, a PNG image, or a PDF; start extract refreshes and track or cancel the jobs; list users and groups; and query the Metadata API for lineage. Select a saved Tableau credential created with a personal access token.
+
+## Actions
+
+### Tableau List Workbooks
+
+List the workbooks on the Tableau site that the signed-in user can see, one page at a time
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter expression as field:operator:value, joined with commas, e.g. name:eq:Sales or updatedAt:gte:2026-01-01T00:00:00Z |
+| `sort` | string | No | Sort expression as field:asc or field:desc, joined with commas, e.g. name:asc |
+| `pageSize` | number | No | Results per page, from 1 to 1000 \(default 100\) |
+| `pageNumber` | number | No | Page to return, starting at 1 \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `workbooks` | array | Workbooks on this page |
+|   ↳ `id` | string | Workbook ID |
+|   ↳ `name` | string | Workbook name |
+|   ↳ `description` | string | Workbook description |
+|   ↳ `contentUrl` | string | Content URL of the workbook |
+|   ↳ `webpageUrl` | string | Link to the workbook in Tableau |
+|   ↳ `showTabs` | boolean | Whether the workbook shows its views as tabs |
+|   ↳ `size` | number | Size in megabytes |
+|   ↳ `createdAt` | string | When the workbook was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the workbook was last updated \(UTC\) |
+|   ↳ `encryptExtracts` | boolean | Whether the workbook’s extracts are encrypted |
+|   ↳ `defaultViewId` | string | ID of the view the workbook opens to |
+|   ↳ `projectId` | string | ID of the project the workbook is in |
+|   ↳ `projectName` | string | Name of the project the workbook is in |
+|   ↳ `ownerId` | string | Owner user ID |
+|   ↳ `ownerName` | string | Owner username, when Tableau returns it |
+|   ↳ `tags` | array | Tag labels |
+| `pagination` | object | Paging details of this response |
+|   ↳ `pageNumber` | number | Page returned |
+|   ↳ `pageSize` | number | Results per page |
+|   ↳ `totalAvailable` | number | Total results across all pages |
+
+</ReferenceDetails>
+
+### Tableau Get Workbook
+
+Get a Tableau workbook with its project, owner, tags, and views
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workbookId` | string | Yes | Workbook ID, from List Workbooks |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `workbook` | object | The workbook |
+|   ↳ `id` | string | Workbook ID |
+|   ↳ `name` | string | Workbook name |
+|   ↳ `description` | string | Workbook description |
+|   ↳ `contentUrl` | string | Content URL of the workbook |
+|   ↳ `webpageUrl` | string | Link to the workbook in Tableau |
+|   ↳ `showTabs` | boolean | Whether the workbook shows its views as tabs |
+|   ↳ `size` | number | Size in megabytes |
+|   ↳ `createdAt` | string | When the workbook was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the workbook was last updated \(UTC\) |
+|   ↳ `encryptExtracts` | boolean | Whether the workbook’s extracts are encrypted |
+|   ↳ `defaultViewId` | string | ID of the view the workbook opens to |
+|   ↳ `projectId` | string | ID of the project the workbook is in |
+|   ↳ `projectName` | string | Name of the project the workbook is in |
+|   ↳ `ownerId` | string | Owner user ID |
+|   ↳ `ownerName` | string | Owner username, when Tableau returns it |
+|   ↳ `tags` | array | Tag labels |
+| `views` | array | Views in the workbook |
+|   ↳ `id` | string | View ID |
+|   ↳ `name` | string | View name |
+|   ↳ `contentUrl` | string | Content URL, such as Finance/sheets/Overview |
+|   ↳ `viewUrlName` | string | Name of the view in its URL |
+|   ↳ `createdAt` | string | When the view was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the view was last updated \(UTC\) |
+|   ↳ `workbookId` | string | ID of the workbook the view belongs to |
+|   ↳ `ownerId` | string | Owner user ID |
+|   ↳ `projectId` | string | ID of the project the view is in |
+|   ↳ `totalViewCount` | number | Total times the view was seen, when usage was requested |
+|   ↳ `tags` | array | Tag labels |
+
+</ReferenceDetails>
+
+### Tableau List Workbook Views
+
+List the views (sheets and dashboards) in a Tableau workbook
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workbookId` | string | Yes | Workbook ID, from List Workbooks |
+| `includeUsageStatistics` | boolean | No | Also return how many times each view was seen |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `views` | array | Views in the workbook |
+|   ↳ `id` | string | View ID |
+|   ↳ `name` | string | View name |
+|   ↳ `contentUrl` | string | Content URL, such as Finance/sheets/Overview |
+|   ↳ `viewUrlName` | string | Name of the view in its URL |
+|   ↳ `createdAt` | string | When the view was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the view was last updated \(UTC\) |
+|   ↳ `workbookId` | string | ID of the workbook the view belongs to |
+|   ↳ `ownerId` | string | Owner user ID |
+|   ↳ `projectId` | string | ID of the project the view is in |
+|   ↳ `totalViewCount` | number | Total times the view was seen, when usage was requested |
+|   ↳ `tags` | array | Tag labels |
+
+</ReferenceDetails>
+
+### Tableau Refresh Workbook
+
+Start a full extract refresh of a Tableau workbook now. Returns the job to track with Get Job
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workbookId` | string | Yes | Workbook ID, from List Workbooks |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `job` | object | The refresh job |
+|   ↳ `id` | string | Job ID |
+|   ↳ `mode` | string | Job mode, such as Asynchronous |
+|   ↳ `type` | string | Job type, such as RefreshExtract |
+|   ↳ `progress` | number | Percent complete |
+|   ↳ `finishCode` | number | Result: 0 succeeded, 1 failed, 2 canceled \(a Bridge refresh uses 0 for assigned, 3 for done\) |
+|   ↳ `createdAt` | string | When the job was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the job was last updated \(UTC\) |
+|   ↳ `completedAt` | string | When the job finished \(UTC\) |
+|   ↳ `statusNotes` | array | Status notes Tableau recorded for the job |
+|     ↳ `type` | string | Note type, such as CountOfUsersProcessed |
+|     ↳ `value` | string | Value the note reports |
+|     ↳ `text` | string | Readable description of the note |
+| `targetId` | string | ID of the refreshed workbook |
+| `targetName` | string | Name of the refreshed workbook |
+
+</ReferenceDetails>
+
+### Tableau List Views
+
+List the views (sheets and dashboards) on the Tableau site that the signed-in user can see, one page at a time
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter expression as field:operator:value, joined with commas, e.g. name:eq:Sales or updatedAt:gte:2026-01-01T00:00:00Z |
+| `sort` | string | No | Sort expression as field:asc or field:desc, joined with commas, e.g. name:asc |
+| `includeUsageStatistics` | boolean | No | Also return how many times each view was seen |
+| `pageSize` | number | No | Results per page, from 1 to 1000 \(default 100\) |
+| `pageNumber` | number | No | Page to return, starting at 1 \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `views` | array | Views on this page |
+|   ↳ `id` | string | View ID |
+|   ↳ `name` | string | View name |
+|   ↳ `contentUrl` | string | Content URL, such as Finance/sheets/Overview |
+|   ↳ `viewUrlName` | string | Name of the view in its URL |
+|   ↳ `createdAt` | string | When the view was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the view was last updated \(UTC\) |
+|   ↳ `workbookId` | string | ID of the workbook the view belongs to |
+|   ↳ `ownerId` | string | Owner user ID |
+|   ↳ `projectId` | string | ID of the project the view is in |
+|   ↳ `totalViewCount` | number | Total times the view was seen, when usage was requested |
+|   ↳ `tags` | array | Tag labels |
+| `pagination` | object | Paging details of this response |
+|   ↳ `pageNumber` | number | Page returned |
+|   ↳ `pageSize` | number | Results per page |
+|   ↳ `totalAvailable` | number | Total results across all pages |
+
+</ReferenceDetails>
+
+### Tableau Get View
+
+Get a Tableau view with its workbook, project, owner, and tags
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `viewId` | string | Yes | View ID, from List Views or List Workbook Views |
+| `includeUsageStatistics` | boolean | No | Also return how many times the view was seen |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `view` | object | The view |
+|   ↳ `id` | string | View ID |
+|   ↳ `name` | string | View name |
+|   ↳ `contentUrl` | string | Content URL, such as Finance/sheets/Overview |
+|   ↳ `viewUrlName` | string | Name of the view in its URL |
+|   ↳ `createdAt` | string | When the view was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the view was last updated \(UTC\) |
+|   ↳ `workbookId` | string | ID of the workbook the view belongs to |
+|   ↳ `ownerId` | string | Owner user ID |
+|   ↳ `projectId` | string | ID of the project the view is in |
+|   ↳ `totalViewCount` | number | Total times the view was seen, when usage was requested |
+|   ↳ `tags` | array | Tag labels |
+
+</ReferenceDetails>
+
+### Tableau Get View Data
+
+Get a Tableau view's summary data as CSV, optionally filtered by field values. For a dashboard, Tableau returns the data of its first view
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `viewId` | string | Yes | View ID, from List Views or List Workbook Views |
+| `viewFilters` | json | No | Filters to apply to the view, as an object of field name to value, e.g. \{"Region": "West", "Year": "2026"\}. Separate several values for one field with commas |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `csv` | string | View data in CSV format, with a header row |
+
+</ReferenceDetails>
+
+### Tableau Get View Image
+
+Render a Tableau view as a PNG image, optionally filtered by field values. Tableau may return a cached render
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `viewId` | string | Yes | View ID, from List Views or List Workbook Views |
+| `viewFilters` | json | No | Filters to apply to the view, as an object of field name to value, e.g. \{"Region": "West", "Year": "2026"\}. Separate several values for one field with commas |
+| `resolution` | string | No | Set to high for the highest pixel density; leave blank for the standard render |
+| `maxAge` | number | No | Longest time in minutes a cached render may be reused before Tableau renders again \(minimum 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | The rendered view as a PNG image |
+
+</ReferenceDetails>
+
+### Tableau Get View PDF
+
+Render a Tableau view as a PDF, optionally filtered by field values. Tableau may return a cached render
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `viewId` | string | Yes | View ID, from List Views or List Workbook Views |
+| `viewFilters` | json | No | Filters to apply to the view, as an object of field name to value, e.g. \{"Region": "West", "Year": "2026"\}. Separate several values for one field with commas |
+| `pageType` | string | No | Page size: A3, A4, A5, B5, Executive, Folio, Ledger, Legal, Letter, Note, Quarto, Tabloid \(default Legal\) |
+| `orientation` | string | No | Page orientation: Portrait or Landscape \(default Portrait\) |
+| `maxAge` | number | No | Longest time in minutes a cached render may be reused before Tableau renders again \(minimum 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | The rendered view as a PDF |
+
+</ReferenceDetails>
+
+### Tableau List Data Sources
+
+List the published data sources on the Tableau site that the signed-in user can connect to, one page at a time
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter expression as field:operator:value, joined with commas, e.g. name:eq:Sales or updatedAt:gte:2026-01-01T00:00:00Z |
+| `sort` | string | No | Sort expression as field:asc or field:desc, joined with commas, e.g. name:asc |
+| `pageSize` | number | No | Results per page, from 1 to 1000 \(default 100\) |
+| `pageNumber` | number | No | Page to return, starting at 1 \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dataSources` | array | Data sources on this page |
+|   ↳ `id` | string | Data source ID |
+|   ↳ `name` | string | Data source name |
+|   ↳ `description` | string | Data source description |
+|   ↳ `type` | string | Connection type, such as excel-direct or snowflake |
+|   ↳ `contentUrl` | string | Content URL of the data source |
+|   ↳ `webpageUrl` | string | Link to the data source in Tableau |
+|   ↳ `size` | number | Size, when Tableau returns it |
+|   ↳ `createdAt` | string | When the data source was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the data source was last updated \(UTC\) |
+|   ↳ `encryptExtracts` | boolean | Whether the data source’s extracts are encrypted |
+|   ↳ `hasExtracts` | boolean | Whether the data source has extracts |
+|   ↳ `isCertified` | boolean | Whether the data source is certified |
+|   ↳ `certificationNote` | string | Certification note |
+|   ↳ `useRemoteQueryAgent` | boolean | Whether the data source uses Tableau Bridge |
+|   ↳ `projectId` | string | ID of the project the data source is in |
+|   ↳ `projectName` | string | Name of the project the data source is in |
+|   ↳ `ownerId` | string | Owner user ID |
+|   ↳ `tags` | array | Tag labels |
+| `pagination` | object | Paging details of this response |
+|   ↳ `pageNumber` | number | Page returned |
+|   ↳ `pageSize` | number | Results per page |
+|   ↳ `totalAvailable` | number | Total results across all pages |
+
+</ReferenceDetails>
+
+### Tableau Get Data Source
+
+Get a Tableau published data source with its project, owner, certification, and tags
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `dataSourceId` | string | Yes | Data source ID, from List Data Sources |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dataSource` | object | The data source |
+|   ↳ `id` | string | Data source ID |
+|   ↳ `name` | string | Data source name |
+|   ↳ `description` | string | Data source description |
+|   ↳ `type` | string | Connection type, such as excel-direct or snowflake |
+|   ↳ `contentUrl` | string | Content URL of the data source |
+|   ↳ `webpageUrl` | string | Link to the data source in Tableau |
+|   ↳ `size` | number | Size, when Tableau returns it |
+|   ↳ `createdAt` | string | When the data source was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the data source was last updated \(UTC\) |
+|   ↳ `encryptExtracts` | boolean | Whether the data source’s extracts are encrypted |
+|   ↳ `hasExtracts` | boolean | Whether the data source has extracts |
+|   ↳ `isCertified` | boolean | Whether the data source is certified |
+|   ↳ `certificationNote` | string | Certification note |
+|   ↳ `useRemoteQueryAgent` | boolean | Whether the data source uses Tableau Bridge |
+|   ↳ `projectId` | string | ID of the project the data source is in |
+|   ↳ `projectName` | string | Name of the project the data source is in |
+|   ↳ `ownerId` | string | Owner user ID |
+|   ↳ `tags` | array | Tag labels |
+
+</ReferenceDetails>
+
+### Tableau Refresh Data Source
+
+Start a full extract refresh of a Tableau published data source now. Returns the job to track with Get Job
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `dataSourceId` | string | Yes | Data source ID, from List Data Sources |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `job` | object | The refresh job |
+|   ↳ `id` | string | Job ID |
+|   ↳ `mode` | string | Job mode, such as Asynchronous |
+|   ↳ `type` | string | Job type, such as RefreshExtract |
+|   ↳ `progress` | number | Percent complete |
+|   ↳ `finishCode` | number | Result: 0 succeeded, 1 failed, 2 canceled \(a Bridge refresh uses 0 for assigned, 3 for done\) |
+|   ↳ `createdAt` | string | When the job was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the job was last updated \(UTC\) |
+|   ↳ `completedAt` | string | When the job finished \(UTC\) |
+|   ↳ `statusNotes` | array | Status notes Tableau recorded for the job |
+|     ↳ `type` | string | Note type, such as CountOfUsersProcessed |
+|     ↳ `value` | string | Value the note reports |
+|     ↳ `text` | string | Readable description of the note |
+| `targetId` | string | ID of the refreshed published data source |
+| `targetName` | string | Name of the refreshed published data source |
+
+</ReferenceDetails>
+
+### Tableau Get Job
+
+Get the status of a Tableau job, such as an extract refresh: progress, finish code, and status notes. Needs a site or server administrator
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `jobId` | string | Yes | Job ID, from a refresh or from List Jobs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `job` | object | The job |
+|   ↳ `id` | string | Job ID |
+|   ↳ `mode` | string | Job mode, such as Asynchronous |
+|   ↳ `type` | string | Job type, such as RefreshExtract |
+|   ↳ `progress` | number | Percent complete |
+|   ↳ `finishCode` | number | Result: 0 succeeded, 1 failed, 2 canceled \(a Bridge refresh uses 0 for assigned, 3 for done\) |
+|   ↳ `createdAt` | string | When the job was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the job was last updated \(UTC\) |
+|   ↳ `completedAt` | string | When the job finished \(UTC\) |
+|   ↳ `statusNotes` | array | Status notes Tableau recorded for the job |
+|     ↳ `type` | string | Note type, such as CountOfUsersProcessed |
+|     ↳ `value` | string | Value the note reports |
+|     ↳ `text` | string | Readable description of the note |
+
+</ReferenceDetails>
+
+### Tableau List Jobs
+
+List background jobs on the Tableau site, such as extract refreshes and flow runs, one page at a time. Needs a site or server administrator
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter expression as field:operator:value, joined with commas, e.g. jobType:eq:refresh_extracts, progress:lte:0, or createdAt:gt:2026-01-01T00:00:00Z |
+| `pageSize` | number | No | Results per page, from 1 to 1000 \(default 100\) |
+| `pageNumber` | number | No | Page to return, starting at 1 \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `jobs` | array | Jobs on this page |
+|   ↳ `id` | string | Job ID |
+|   ↳ `status` | string | Job status, such as InProgress, Success, Failed, or Cancelled |
+|   ↳ `jobType` | string | Job type, such as refresh_extracts or run_flow |
+|   ↳ `priority` | number | Job priority |
+|   ↳ `createdAt` | string | When the job was created \(UTC\) |
+|   ↳ `startedAt` | string | When the job started \(UTC\) |
+|   ↳ `endedAt` | string | When the job ended \(UTC\) |
+| `pagination` | object | Paging details of this response |
+|   ↳ `pageNumber` | number | Page returned |
+|   ↳ `pageSize` | number | Results per page |
+|   ↳ `totalAvailable` | number | Total results across all pages |
+
+</ReferenceDetails>
+
+### Tableau Cancel Job
+
+Cancel a queued or running Tableau job, such as an extract refresh, subscription, or flow run. Needs a site or server administrator
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `jobId` | string | Yes | Job ID, from a refresh or from List Jobs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `jobId` | string | ID of the canceled job |
+
+</ReferenceDetails>
+
+### Tableau List Users
+
+List the users on the Tableau site with their site roles, one page at a time. Needs a site or server administrator
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter expression as field:operator:value, joined with commas, e.g. name:eq:Sales or updatedAt:gte:2026-01-01T00:00:00Z |
+| `sort` | string | No | Sort expression as field:asc or field:desc, joined with commas, e.g. name:asc |
+| `pageSize` | number | No | Results per page, from 1 to 1000 \(default 100\) |
+| `pageNumber` | number | No | Page to return, starting at 1 \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `users` | array | Users on this page |
+|   ↳ `id` | string | User ID |
+|   ↳ `name` | string | Username |
+|   ↳ `fullName` | string | Full name |
+|   ↳ `email` | string | Email address |
+|   ↳ `siteRole` | string | Site role: Creator, Explorer, ExplorerCanPublish, ServerAdministrator, SiteAdministratorExplorer, SiteAdministratorCreator, Unlicensed, ReadOnly, or Viewer |
+|   ↳ `lastLogin` | string | When the user last signed in \(UTC\) |
+|   ↳ `externalAuthUserId` | string | ID from the external single sign-on provider |
+|   ↳ `authSetting` | string | Authentication setting, when SAML or OpenID Connect is enabled |
+|   ↳ `idpConfigurationId` | string | Authentication configuration ID \(Tableau Cloud\) |
+|   ↳ `language` | string | Language code |
+|   ↳ `locale` | string | Locale code |
+|   ↳ `domainName` | string | Domain of the user, or its authentication type on Tableau Cloud |
+| `pagination` | object | Paging details of this response |
+|   ↳ `pageNumber` | number | Page returned |
+|   ↳ `pageSize` | number | Results per page |
+|   ↳ `totalAvailable` | number | Total results across all pages |
+
+</ReferenceDetails>
+
+### Tableau Get User
+
+Get a Tableau user on the site: name, email, site role, and last sign-in. Needs a site or server administrator
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | User ID, from List Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | object | The user |
+|   ↳ `id` | string | User ID |
+|   ↳ `name` | string | Username |
+|   ↳ `fullName` | string | Full name |
+|   ↳ `email` | string | Email address |
+|   ↳ `siteRole` | string | Site role: Creator, Explorer, ExplorerCanPublish, ServerAdministrator, SiteAdministratorExplorer, SiteAdministratorCreator, Unlicensed, ReadOnly, or Viewer |
+|   ↳ `lastLogin` | string | When the user last signed in \(UTC\) |
+|   ↳ `externalAuthUserId` | string | ID from the external single sign-on provider |
+|   ↳ `authSetting` | string | Authentication setting, when SAML or OpenID Connect is enabled |
+|   ↳ `idpConfigurationId` | string | Authentication configuration ID \(Tableau Cloud\) |
+|   ↳ `language` | string | Language code |
+|   ↳ `locale` | string | Locale code |
+|   ↳ `domainName` | string | Domain of the user, or its authentication type on Tableau Cloud |
+
+</ReferenceDetails>
+
+### Tableau List Groups
+
+List the groups on the Tableau site, one page at a time. Needs a site or server administrator
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter expression as field:operator:value, joined with commas, e.g. name:eq:Sales or updatedAt:gte:2026-01-01T00:00:00Z |
+| `sort` | string | No | Sort expression as field:asc or field:desc, joined with commas, e.g. name:asc |
+| `pageSize` | number | No | Results per page, from 1 to 1000 \(default 100\) |
+| `pageNumber` | number | No | Page to return, starting at 1 \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `groups` | array | Groups on this page |
+|   ↳ `id` | string | Group ID |
+|   ↳ `name` | string | Group name |
+|   ↳ `domainName` | string | Active Directory domain of the group, or local |
+|   ↳ `importDomainName` | string | Domain the group is imported from, when it is imported |
+|   ↳ `minimumSiteRole` | string | Site role granted to members on sign-in, when set |
+|   ↳ `grantLicenseMode` | string | When members get a license, such as onLogin, when set |
+| `pagination` | object | Paging details of this response |
+|   ↳ `pageNumber` | number | Page returned |
+|   ↳ `pageSize` | number | Results per page |
+|   ↳ `totalAvailable` | number | Total results across all pages |
+
+</ReferenceDetails>
+
+### Tableau List Group Users
+
+List the users in a Tableau group, one page at a time. Needs a site or server administrator
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Group ID, from List Groups |
+| `pageSize` | number | No | Results per page, from 1 to 1000 \(default 100\) |
+| `pageNumber` | number | No | Page to return, starting at 1 \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `users` | array | Users in the group on this page |
+|   ↳ `id` | string | User ID |
+|   ↳ `name` | string | Username |
+|   ↳ `fullName` | string | Full name |
+|   ↳ `email` | string | Email address |
+|   ↳ `siteRole` | string | Site role: Creator, Explorer, ExplorerCanPublish, ServerAdministrator, SiteAdministratorExplorer, SiteAdministratorCreator, Unlicensed, ReadOnly, or Viewer |
+|   ↳ `lastLogin` | string | When the user last signed in \(UTC\) |
+|   ↳ `externalAuthUserId` | string | ID from the external single sign-on provider |
+|   ↳ `authSetting` | string | Authentication setting, when SAML or OpenID Connect is enabled |
+|   ↳ `idpConfigurationId` | string | Authentication configuration ID \(Tableau Cloud\) |
+|   ↳ `language` | string | Language code |
+|   ↳ `locale` | string | Locale code |
+|   ↳ `domainName` | string | Domain of the user, or its authentication type on Tableau Cloud |
+| `pagination` | object | Paging details of this response |
+|   ↳ `pageNumber` | number | Page returned |
+|   ↳ `pageSize` | number | Results per page |
+|   ↳ `totalAvailable` | number | Total results across all pages |
+
+</ReferenceDetails>
+
+### Tableau List Projects
+
+List the projects on the Tableau site, one page at a time
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter expression as field:operator:value, joined with commas, e.g. name:eq:Sales or updatedAt:gte:2026-01-01T00:00:00Z |
+| `sort` | string | No | Sort expression as field:asc or field:desc, joined with commas, e.g. name:asc |
+| `pageSize` | number | No | Results per page, from 1 to 1000 \(default 100\) |
+| `pageNumber` | number | No | Page to return, starting at 1 \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `projects` | array | Projects on this page |
+|   ↳ `id` | string | Project ID |
+|   ↳ `name` | string | Project name |
+|   ↳ `description` | string | Project description |
+|   ↳ `parentProjectId` | string | ID of the parent project, for a nested project |
+|   ↳ `contentPermissions` | string | How content permissions are managed, such as LockedToProject or ManagedByOwner |
+|   ↳ `controllingPermissionsProjectId` | string | ID of the project whose permissions apply |
+|   ↳ `topLevelProject` | boolean | Whether the project is at the top level |
+|   ↳ `writeable` | boolean | Whether the signed-in user can write to the project |
+|   ↳ `createdAt` | string | When the project was created \(UTC\) |
+|   ↳ `updatedAt` | string | When the project was last updated \(UTC\) |
+|   ↳ `ownerId` | string | Owner user ID |
+|   ↳ `ownerName` | string | Owner username, when Tableau returns it |
+|   ↳ `projectCount` | number | Nested projects, when Tableau returns content counts |
+|   ↳ `workbookCount` | number | Workbooks, when Tableau returns content counts |
+|   ↳ `viewCount` | number | Views, when Tableau returns content counts |
+|   ↳ `datasourceCount` | number | Data sources, when Tableau returns content counts |
+| `pagination` | object | Paging details of this response |
+|   ↳ `pageNumber` | number | Page returned |
+|   ↳ `pageSize` | number | Results per page |
+|   ↳ `totalAvailable` | number | Total results across all pages |
+
+</ReferenceDetails>
+
+### Tableau Metadata Query
+
+Run a GraphQL query against the Tableau Metadata API to explore content and lineage: which workbooks use a data source, the tables and columns behind it, and its owners. The Metadata API only reads
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | GraphQL query, e.g. \{ publishedDatasources \{ name downstreamWorkbooks \{ name \} \} \} |
+| `variables` | json | No | Values for the variables the query declares, as a JSON object |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `data` | json | Query result, shaped by the query |
+| `errors` | array | GraphQL errors Tableau reported for the query |
+|   ↳ `message` | string | Error message |
+
+</ReferenceDetails>
+
+

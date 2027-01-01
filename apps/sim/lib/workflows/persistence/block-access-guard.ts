@@ -1,4 +1,4 @@
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
 import { isCapabilityRefused } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
@@ -123,11 +123,11 @@ export interface WorkflowPersistGovernance {
  * caller inherits the check instead of having to remember it. A `null` workspace
  * no-ops: the platform is writing, and no group governs it.
  *
- * Throws {@link OrchestrationError} rather than returning a union, matching the
+ * Throws {@link ForbiddenOperationError} rather than returning a union, matching the
  * rest of the persistence layer: `statusForOrchestrationError` renders
  * `forbidden` as the 403 the pre-consolidation doors returned, and
- * `messageForOrchestrationError` passes this message through unchanged, so the
- * refusal a caller sees is byte-identical to the one it rendered itself.
+ * `messageForOrchestrationError` passes this message through unchanged, and
+ * `INTEGRATION_NOT_ALLOWED` names the cause.
  */
 export async function assertNoWithheldBlockType(
   governance: WorkflowPersistGovernance,
@@ -143,7 +143,10 @@ export async function assertNoWithheldBlockType(
     blocks,
   })
   if (withheldBlockType) {
-    throw new OrchestrationError('forbidden', withheldBlockTypeMessage(withheldBlockType))
+    throw new ForbiddenOperationError(
+      'INTEGRATION_NOT_ALLOWED',
+      withheldBlockTypeMessage(withheldBlockType)
+    )
   }
 }
 

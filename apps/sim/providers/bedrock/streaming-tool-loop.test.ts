@@ -263,7 +263,7 @@ describe('createBedrockStreamingToolLoopStream', () => {
     for (const [command] of send.mock.calls) {
       expect(command.input).toMatchObject({ additionalModelRequestFields: thinking })
     }
-    // Catalog rates for this model: input $3, cached input $0.30, output $15 per 1M tokens;
+    // Catalog rates for this model: input $3.30, cached input $0.33, output $16.50 per 1M tokens;
     // a 5-minute cache write costs 1.25x the input rate.
     const result = onComplete.mock.calls.at(-1)?.[0]
     expect(result.tokens).toEqual({
@@ -273,7 +273,7 @@ describe('createBedrockStreamingToolLoopStream', () => {
       cacheRead: 2000,
       cacheWrite: 2000,
     })
-    expect(result.cost).toMatchObject({ input: 0.00855, output: 0.00045, total: 0.009 })
+    expect(result.cost).toMatchObject({ input: 0.009405, output: 0.000495, total: 0.0099 })
   })
 
   it('fails an unexpected tool AbortError and reports completed usage', async () => {

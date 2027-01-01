@@ -1,10 +1,11 @@
 import type { DeleteExpenseParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const deleteExpenseTool: InternalToolConfig<DeleteExpenseParams, SapConcurResponse> = {
   id: 'sap_concur_delete_expense',
@@ -14,48 +15,7 @@ export const deleteExpenseTool: InternalToolConfig<DeleteExpenseParams, SapConcu
   version: '1.0.0',
   effect: 'write',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     reportId: {
       type: 'string',
       required: true,
@@ -70,15 +30,11 @@ export const deleteExpenseTool: InternalToolConfig<DeleteExpenseParams, SapConcu
     },
   },
   operation: {
-    input: (params) => {
-      const reportId = trimRequired(params.reportId, 'reportId')
-      const expenseId = trimRequired(params.expenseId, 'expenseId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/reports/${encodeURIComponent(reportId)}/expenses/${encodeURIComponent(expenseId)}`,
-        method: 'DELETE',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/expensereports/v4/reports/${safeUrlPathSegment(params.reportId, 'reportId')}/expenses/${safeUrlPathSegment(params.expenseId, 'expenseId')}`,
+      method: 'DELETE',
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
@@ -87,6 +43,7 @@ export const deleteExpenseTool: InternalToolConfig<DeleteExpenseParams, SapConcu
       type: 'json',
       description:
         'Empty body on success (HTTP 204 No Content). Error details when status is non-2xx',
+      optional: true,
     },
   },
 }

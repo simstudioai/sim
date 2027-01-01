@@ -17,6 +17,7 @@ const EXPAND_FIELDS = [
   'budget',
   'department',
   'location',
+  'cost_center',
   'receipts.download_uris',
 ]
 
@@ -24,7 +25,7 @@ export const brexListExpensesTool: ToolConfig<BrexListExpensesParams, BrexListEx
   id: 'brex_list_expenses',
   name: 'Brex List Expenses',
   description:
-    'List expenses in the Brex account with optional filters for user, status, payment status, and purchase date range',
+    'List expenses in the Brex account with optional filters for user, budget, type, status, payment status, compliance status, and purchase or update date range',
   version: '1.0.0',
   effect: 'read',
   oauth: BREX_CREDENTIAL_OAUTH,
@@ -42,6 +43,19 @@ export const brexListExpensesTool: ToolConfig<BrexListExpensesParams, BrexListEx
       visibility: 'user-or-llm',
       description: 'Comma-separated user IDs to filter expenses by owner',
     },
+    budgetIds: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated budget IDs to filter expenses by budget',
+    },
+    expenseTypes: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Comma-separated expense types to filter by: CARD, BILLPAY, REIMBURSEMENT, CLAWBACK, UNSET',
+    },
     statuses: {
       type: 'string',
       required: false,
@@ -56,6 +70,13 @@ export const brexListExpensesTool: ToolConfig<BrexListExpensesParams, BrexListEx
       description:
         'Comma-separated payment statuses to filter by: NOT_STARTED, PROCESSING, CANCELED, DECLINED, CLEARED, REFUNDING, REFUNDED, CASH_ADVANCE, CREDITED, AWAITING_PAYMENT, SCHEDULED, HELD',
     },
+    complianceStatuses: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Comma-separated documentation compliance statuses to filter by: DUE, OVERDUE, COMPLETED (DUE and OVERDUE list expenses missing receipts, memos, or other required documentation)',
+    },
     purchasedAtStart: {
       type: 'string',
       required: false,
@@ -67,6 +88,18 @@ export const brexListExpensesTool: ToolConfig<BrexListExpensesParams, BrexListEx
       required: false,
       visibility: 'user-or-llm',
       description: 'Only include expenses purchased at or before this ISO 8601 timestamp',
+    },
+    updatedAtStart: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only include expenses updated at or after this ISO 8601 timestamp',
+    },
+    updatedAtEnd: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only include expenses updated at or before this ISO 8601 timestamp',
     },
     cursor: {
       type: 'string',
@@ -89,12 +122,18 @@ export const brexListExpensesTool: ToolConfig<BrexListExpensesParams, BrexListEx
         query.append('expand[]', field)
       }
       appendBrexArrayParam(query, 'user_id[]', params.userIds)
+      appendBrexArrayParam(query, 'budget_id[]', params.budgetIds)
+      appendBrexArrayParam(query, 'expense_type[]', params.expenseTypes)
       appendBrexArrayParam(query, 'status[]', params.statuses)
       appendBrexArrayParam(query, 'payment_status[]', params.paymentStatuses)
+      appendBrexArrayParam(query, 'compliance_status[]', params.complianceStatuses)
       if (params.purchasedAtStart)
         query.append('purchased_at_start', toBrexDateTime(params.purchasedAtStart))
       if (params.purchasedAtEnd)
         query.append('purchased_at_end', toBrexDateTime(params.purchasedAtEnd))
+      if (params.updatedAtStart)
+        query.append('updated_at_start', toBrexDateTime(params.updatedAtStart))
+      if (params.updatedAtEnd) query.append('updated_at_end', toBrexDateTime(params.updatedAtEnd))
       appendBrexPagination(query, params)
       return `${BREX_API_BASE}/v1/expenses?${query.toString()}`
     },

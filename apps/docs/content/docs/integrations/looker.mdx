@@ -1,0 +1,1158 @@
+---
+title: Looker
+description: Run Looker queries and Looks, and manage dashboards and schedules
+integration:
+  type: "looker"
+  color: "#4285F4"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Looker](https://cloud.google.com/looker) is Google Cloud's business intelligence platform, where teams define metrics once in LookML models and explore them through Looks, dashboards, and Explores.
+
+With the Looker block, you can:
+
+- **Run reports and queries**: run saved Looks and queries, or query a model's Explore with your own fields, filters, and sorts, and get rows as JSON or CSV and other text
+- **Find content**: search dashboards, Looks, and folders, and read a dashboard's tiles and filters
+- **Understand the model**: list LookML models and read the dimensions and measures each Explore offers
+- **Deliver and administer**: send a scheduled plan now, look up users, and run SQL Runner queries
+
+Connect with a Looker API key: a client ID and secret created for a Looker user or API-only service account, plus your instance's API host URL. Every call runs with that account's permissions.
+
+In Sim, the Looker block lets your agents answer data questions from governed metrics, post KPI digests, and send reports on request.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Run saved Looks and queries, query a model's Explores with your own fields and filters, and read results as JSON rows or CSV and other text. Find dashboards, Looks, and folders, read a dashboard's tiles, list LookML models and the fields each Explore offers, deliver scheduled plans on demand, look up users, and run SQL Runner queries. Connects with a Looker API key (client ID and secret) on your instance's API host; every call runs with the permissions of the user or service account that owns the key.
+
+## Actions
+
+### Looker Run Look
+
+Run a saved Look's query and return its results as JSON rows or text
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `lookId` | string | Yes | Look ID, from Search Looks or the Look URL |
+| `resultFormat` | string | No | Result format: json \(rows as objects, the default\), json_bi \(rows plus field metadata\), csv, txt \(tab-separated\), md, html, or sql \(the generated SQL, without running it\) |
+| `limit` | number | No | Row limit; replaces the limit saved on the query. Results larger than 10 MB fail, so keep it modest |
+| `applyFormatting` | boolean | No | Apply the value formats defined in the model to each result |
+| `applyVis` | boolean | No | Apply the visualization options to the results |
+| `cache` | boolean | No | Get results from the cache when available |
+| `cacheOnly` | boolean | No | Return cached results even if they have expired |
+| `forceProduction` | boolean | No | Use production models even if the API user is in Development Mode |
+| `serverTableCalcs` | boolean | No | Compute table calculations on the server |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `format` | string | Result format returned |
+| `data` | json | Parsed results for json \(an array of rows keyed by field name\) or json_bi \(an object with metadata and rows\); null for other formats |
+| `text` | string | Results as text for csv, txt, md, html, and sql; null for JSON formats |
+| `rowCount` | number | Number of rows returned, for JSON formats |
+
+</ReferenceDetails>
+
+### Looker Run Query
+
+Run a saved query by ID, such as one from Create Query or a Look's query, and return its results
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `queryId` | string | Yes | Query ID, from Create Query or a Look |
+| `resultFormat` | string | No | Result format: json \(rows as objects, the default\), json_bi \(rows plus field metadata\), csv, txt \(tab-separated\), md, html, or sql \(the generated SQL, without running it\) |
+| `limit` | number | No | Row limit; replaces the limit saved on the query. Results larger than 10 MB fail, so keep it modest |
+| `applyFormatting` | boolean | No | Apply the value formats defined in the model to each result |
+| `applyVis` | boolean | No | Apply the visualization options to the results |
+| `cache` | boolean | No | Get results from the cache when available |
+| `cacheOnly` | boolean | No | Return cached results even if they have expired |
+| `forceProduction` | boolean | No | Use production models even if the API user is in Development Mode |
+| `serverTableCalcs` | boolean | No | Compute table calculations on the server |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `format` | string | Result format returned |
+| `data` | json | Parsed results for json \(an array of rows keyed by field name\) or json_bi \(an object with metadata and rows\); null for other formats |
+| `text` | string | Results as text for csv, txt, md, html, and sql; null for JSON formats |
+| `rowCount` | number | Number of rows returned, for JSON formats |
+
+</ReferenceDetails>
+
+### Looker Run Inline Query
+
+Query a model's Explore with the given fields, filters, and sorts, and return the results
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `model` | string | Yes | LookML model name, such as "thelook" |
+| `view` | string | Yes | Explore name in the model, such as "orders" |
+| `fields` | json | No | Fields to select, as an array or comma-separated list of view.field names \(e.g. \["orders.created_date", "orders.count"\]\) |
+| `filters` | json | No | Filters as an object of field name to Looker filter expression \(e.g. \{"orders.created_date": "last 7 days", "orders.status": "complete"\}\) |
+| `filterExpression` | string | No | Custom filter expression in Looker expression syntax |
+| `sorts` | json | No | Sorts as an array or comma-separated list; add " desc" for descending \(e.g. \["orders.count desc"\]\) |
+| `pivots` | json | No | Fields to pivot on, as an array or comma-separated list |
+| `queryTimezone` | string | No | Time zone to run the query in, such as "America/Los_Angeles" |
+| `dynamicFields` | string | No | Custom fields and table calculations, as the JSON text Looker stores |
+| `total` | boolean | No | Compute column totals |
+| `resultFormat` | string | No | Result format: json \(rows as objects, the default\), json_bi \(rows plus field metadata\), csv, txt \(tab-separated\), md, html, or sql \(the generated SQL, without running it\) |
+| `limit` | number | No | Row limit; replaces the limit saved on the query. Results larger than 10 MB fail, so keep it modest |
+| `applyFormatting` | boolean | No | Apply the value formats defined in the model to each result |
+| `applyVis` | boolean | No | Apply the visualization options to the results |
+| `cache` | boolean | No | Get results from the cache when available |
+| `cacheOnly` | boolean | No | Return cached results even if they have expired |
+| `forceProduction` | boolean | No | Use production models even if the API user is in Development Mode |
+| `serverTableCalcs` | boolean | No | Compute table calculations on the server |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `format` | string | Result format returned |
+| `data` | json | Parsed results for json \(an array of rows keyed by field name\) or json_bi \(an object with metadata and rows\); null for other formats |
+| `text` | string | Results as text for csv, txt, md, html, and sql; null for JSON formats |
+| `rowCount` | number | Number of rows returned, for JSON formats |
+
+</ReferenceDetails>
+
+### Looker Create Query
+
+Save a query on an Explore and get its ID and share URL, to run later or open in Looker. An identical query returns the existing one
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `model` | string | Yes | LookML model name, such as "thelook" |
+| `view` | string | Yes | Explore name in the model, such as "orders" |
+| `fields` | json | No | Fields to select, as an array or comma-separated list of view.field names \(e.g. \["orders.created_date", "orders.count"\]\) |
+| `filters` | json | No | Filters as an object of field name to Looker filter expression \(e.g. \{"orders.created_date": "last 7 days", "orders.status": "complete"\}\) |
+| `filterExpression` | string | No | Custom filter expression in Looker expression syntax |
+| `sorts` | json | No | Sorts as an array or comma-separated list; add " desc" for descending \(e.g. \["orders.count desc"\]\) |
+| `pivots` | json | No | Fields to pivot on, as an array or comma-separated list |
+| `queryTimezone` | string | No | Time zone to run the query in, such as "America/Los_Angeles" |
+| `dynamicFields` | string | No | Custom fields and table calculations, as the JSON text Looker stores |
+| `total` | boolean | No | Compute column totals |
+| `queryLimit` | string | No | Row limit saved on the query \(a whole number of at least 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `query` | object | The saved query |
+|   ↳ `id` | string | Query ID |
+|   ↳ `model` | string | LookML model |
+|   ↳ `view` | string | Explore name |
+|   ↳ `fields` | array | Fields selected |
+|   ↳ `pivots` | array | Pivoted fields |
+|   ↳ `fillFields` | array | Fill fields |
+|   ↳ `filters` | json | Filters, keyed by field name with Looker filter expressions as values |
+|   ↳ `filterExpression` | string | Custom filter expression |
+|   ↳ `sorts` | array | Sorts, such as "orders.count desc" |
+|   ↳ `limit` | string | Row limit |
+|   ↳ `columnLimit` | string | Column limit |
+|   ↳ `total` | boolean | Whether column totals are computed |
+|   ↳ `rowTotal` | string | Row total setting |
+|   ↳ `subtotals` | array | Fields with subtotals |
+|   ↳ `dynamicFields` | string | Custom fields and table calculations, as JSON text |
+|   ↳ `queryTimezone` | string | Time zone the query runs in |
+|   ↳ `slug` | string | Query slug |
+|   ↳ `shareUrl` | string | Short share URL |
+|   ↳ `expandedShareUrl` | string | Expanded share URL |
+|   ↳ `url` | string | Explore URL for the query |
+|   ↳ `hasTableCalculations` | boolean | Whether it has table calculations |
+
+</ReferenceDetails>
+
+### Looker Get Query
+
+Read the definition of a saved query: its model, Explore, fields, filters, and sorts
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `queryId` | string | Yes | Query ID, from Create Query or a Look |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `query` | object | The query |
+|   ↳ `id` | string | Query ID |
+|   ↳ `model` | string | LookML model |
+|   ↳ `view` | string | Explore name |
+|   ↳ `fields` | array | Fields selected |
+|   ↳ `pivots` | array | Pivoted fields |
+|   ↳ `fillFields` | array | Fill fields |
+|   ↳ `filters` | json | Filters, keyed by field name with Looker filter expressions as values |
+|   ↳ `filterExpression` | string | Custom filter expression |
+|   ↳ `sorts` | array | Sorts, such as "orders.count desc" |
+|   ↳ `limit` | string | Row limit |
+|   ↳ `columnLimit` | string | Column limit |
+|   ↳ `total` | boolean | Whether column totals are computed |
+|   ↳ `rowTotal` | string | Row total setting |
+|   ↳ `subtotals` | array | Fields with subtotals |
+|   ↳ `dynamicFields` | string | Custom fields and table calculations, as JSON text |
+|   ↳ `queryTimezone` | string | Time zone the query runs in |
+|   ↳ `slug` | string | Query slug |
+|   ↳ `shareUrl` | string | Short share URL |
+|   ↳ `expandedShareUrl` | string | Expanded share URL |
+|   ↳ `url` | string | Explore URL for the query |
+|   ↳ `hasTableCalculations` | boolean | Whether it has table calculations |
+
+</ReferenceDetails>
+
+### Looker Search Dashboards
+
+Find or list user-defined dashboards by title, description, folder, or creator. Text matches ignore case and accept % and _ wildcards
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `title` | string | No | Match the title; use % as a wildcard \(e.g. "%sales%"\) |
+| `description` | string | No | Match the description; use % as a wildcard |
+| `folderId` | string | No | Only dashboards in this folder |
+| `userId` | string | No | Only dashboards created by this user |
+| `dashboardId` | string | No | Match a dashboard ID, or several separated by commas |
+| `slug` | string | No | Match a dashboard slug |
+| `deleted` | boolean | No | true for only soft-deleted dashboards, false for only active ones |
+| `filterOr` | boolean | No | Match any of the criteria instead of all of them |
+| `limit` | number | No | Number of results to return, from 1 to 1000 \(default 100\) |
+| `offset` | number | No | Number of results to skip before the first one returned \(default 0\) |
+| `sorts` | string | No | Fields to sort by, comma-separated; add " desc" for descending \(e.g. "title desc"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dashboards` | array | Dashboards found |
+|   ↳ `id` | string | Dashboard ID \(a number for user-defined dashboards, model::name for LookML\) |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `folderId` | string | Folder ID |
+|   ↳ `folder` | object | Folder holding it |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|   ↳ `model` | object | LookML model it uses |
+|     ↳ `id` | string | Model name |
+|     ↳ `label` | string | Model label |
+|   ↳ `userId` | string | ID of the user who created it |
+|   ↳ `userName` | string | Name of the user who created it |
+|   ↳ `slug` | string | Content slug |
+|   ↳ `hidden` | boolean | Whether it is hidden |
+|   ↳ `readonly` | boolean | Whether it is read-only |
+|   ↳ `deleted` | boolean | Whether it is soft-deleted |
+|   ↳ `queryTimezone` | string | Time zone its queries run in by default |
+|   ↳ `refreshInterval` | string | Refresh interval, such as "2 hours" |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `lastViewedAt` | string | When it was last viewed in Looker |
+|   ↳ `viewCount` | number | Number of views in Looker |
+|   ↳ `favoriteCount` | number | Number of times favorited |
+|   ↳ `url` | string | Relative URL of the dashboard |
+| `count` | number | Number of dashboards on this page |
+
+</ReferenceDetails>
+
+### Looker Get Dashboard
+
+Read a dashboard with its tiles, the Look or query each tile runs, and its filters
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `dashboardId` | string | Yes | Dashboard ID: a number, or model::dashboard_name for a LookML dashboard |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dashboard` | object | The dashboard |
+|   ↳ `id` | string | Dashboard ID \(a number for user-defined dashboards, model::name for LookML\) |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `folderId` | string | Folder ID |
+|   ↳ `folder` | object | Folder holding it |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|   ↳ `model` | object | LookML model it uses |
+|     ↳ `id` | string | Model name |
+|     ↳ `label` | string | Model label |
+|   ↳ `userId` | string | ID of the user who created it |
+|   ↳ `userName` | string | Name of the user who created it |
+|   ↳ `slug` | string | Content slug |
+|   ↳ `hidden` | boolean | Whether it is hidden |
+|   ↳ `readonly` | boolean | Whether it is read-only |
+|   ↳ `deleted` | boolean | Whether it is soft-deleted |
+|   ↳ `queryTimezone` | string | Time zone its queries run in by default |
+|   ↳ `refreshInterval` | string | Refresh interval, such as "2 hours" |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `lastViewedAt` | string | When it was last viewed in Looker |
+|   ↳ `viewCount` | number | Number of views in Looker |
+|   ↳ `favoriteCount` | number | Number of times favorited |
+|   ↳ `url` | string | Relative URL of the dashboard |
+|   ↳ `elements` | array | Tiles on the dashboard |
+|     ↳ `id` | string | Element ID |
+|     ↳ `title` | string | Title |
+|     ↳ `type` | string | Element type, such as vis, text, or button |
+|     ↳ `lookId` | string | ID of the Look it shows |
+|     ↳ `queryId` | string | ID of the query it runs |
+|     ↳ `query` | object | Query it runs |
+|       ↳ `id` | string | Query ID |
+|       ↳ `model` | string | LookML model |
+|       ↳ `view` | string | Explore name |
+|       ↳ `fields` | array | Fields selected |
+|       ↳ `pivots` | array | Pivoted fields |
+|       ↳ `fillFields` | array | Fill fields |
+|       ↳ `filters` | json | Filters, keyed by field name with Looker filter expressions as values |
+|       ↳ `filterExpression` | string | Custom filter expression |
+|       ↳ `sorts` | array | Sorts, such as "orders.count desc" |
+|       ↳ `limit` | string | Row limit |
+|       ↳ `columnLimit` | string | Column limit |
+|       ↳ `total` | boolean | Whether column totals are computed |
+|       ↳ `rowTotal` | string | Row total setting |
+|       ↳ `subtotals` | array | Fields with subtotals |
+|       ↳ `dynamicFields` | string | Custom fields and table calculations, as JSON text |
+|       ↳ `queryTimezone` | string | Time zone the query runs in |
+|       ↳ `slug` | string | Query slug |
+|       ↳ `shareUrl` | string | Short share URL |
+|       ↳ `expandedShareUrl` | string | Expanded share URL |
+|       ↳ `url` | string | Explore URL for the query |
+|       ↳ `hasTableCalculations` | boolean | Whether it has table calculations |
+|     ↳ `filterListens` | array | Dashboard filters this tile listens to; a filter not listed here does not apply to it |
+|       ↳ `dashboardFilterName` | string | Name of the dashboard filter |
+|       ↳ `field` | string | Tile field the filter value is applied to |
+|     ↳ `resultMakerId` | string | Result maker ID |
+|     ↳ `titleText` | string | Text tile title |
+|     ↳ `subtitleText` | string | Text tile subtitle |
+|     ↳ `bodyText` | string | Text tile body |
+|     ↳ `noteText` | string | Note text |
+|   ↳ `filters` | array | Dashboard filters |
+|     ↳ `id` | string | Filter ID |
+|     ↳ `name` | string | Filter name |
+|     ↳ `title` | string | Filter title |
+|     ↳ `type` | string | Filter type: date, number, string, or field |
+|     ↳ `defaultValue` | string | Default value |
+|     ↳ `model` | string | Model, for a field filter |
+|     ↳ `explore` | string | Explore, for a field filter |
+|     ↳ `dimension` | string | Dimension, for a field filter |
+|     ↳ `required` | boolean | Whether a value is required to run the dashboard |
+|     ↳ `allowMultipleValues` | boolean | Whether it takes several values |
+
+</ReferenceDetails>
+
+### Looker Search Looks
+
+Find or list saved Looks by title, description, folder, creator, or query. Text matches ignore case and accept % and _ wildcards
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `title` | string | No | Match the title; use % as a wildcard \(e.g. "%revenue%"\) |
+| `description` | string | No | Match the description; use % as a wildcard |
+| `folderId` | string | No | Only Looks in this folder |
+| `userId` | string | No | Only Looks created by this user |
+| `lookId` | string | No | Match a Look ID, or several separated by commas |
+| `queryId` | string | No | Only Looks that use this query |
+| `deleted` | boolean | No | true for only soft-deleted Looks |
+| `filterOr` | boolean | No | Match any of the criteria instead of all of them |
+| `limit` | number | No | Number of results to return, from 1 to 1000 \(default 100\) |
+| `offset` | number | No | Number of results to skip before the first one returned \(default 0\) |
+| `sorts` | string | No | Fields to sort by, comma-separated; add " desc" for descending \(e.g. "title desc"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `looks` | array | Looks found |
+|   ↳ `id` | string | Look ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `folderId` | string | Folder ID |
+|   ↳ `folder` | object | Folder holding it |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|   ↳ `model` | object | LookML model it uses |
+|     ↳ `id` | string | Model name |
+|     ↳ `label` | string | Model label |
+|   ↳ `queryId` | string | ID of the query the Look runs |
+|   ↳ `userId` | string | ID of the user who created it |
+|   ↳ `userName` | string | Name of the user who created it |
+|   ↳ `public` | boolean | Whether it is public |
+|   ↳ `publicUrl` | string | Public URL, when public |
+|   ↳ `shortUrl` | string | Short URL |
+|   ↳ `deleted` | boolean | Whether it is soft-deleted |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `lastViewedAt` | string | When it was last viewed in Looker |
+|   ↳ `viewCount` | number | Number of views in Looker |
+|   ↳ `favoriteCount` | number | Number of times favorited |
+| `count` | number | Number of Looks on this page |
+
+</ReferenceDetails>
+
+### Looker Get Look
+
+Read a saved Look and the query it runs: model, Explore, fields, filters, and sorts
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `lookId` | string | Yes | Look ID, from Search Looks or the Look URL |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `look` | object | The Look |
+|   ↳ `id` | string | Look ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `folderId` | string | Folder ID |
+|   ↳ `folder` | object | Folder holding it |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|   ↳ `model` | object | LookML model it uses |
+|     ↳ `id` | string | Model name |
+|     ↳ `label` | string | Model label |
+|   ↳ `queryId` | string | ID of the query the Look runs |
+|   ↳ `userId` | string | ID of the user who created it |
+|   ↳ `userName` | string | Name of the user who created it |
+|   ↳ `public` | boolean | Whether it is public |
+|   ↳ `publicUrl` | string | Public URL, when public |
+|   ↳ `shortUrl` | string | Short URL |
+|   ↳ `deleted` | boolean | Whether it is soft-deleted |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `lastViewedAt` | string | When it was last viewed in Looker |
+|   ↳ `viewCount` | number | Number of views in Looker |
+|   ↳ `favoriteCount` | number | Number of times favorited |
+|   ↳ `query` | object | Query the Look runs |
+|     ↳ `id` | string | Query ID |
+|     ↳ `model` | string | LookML model |
+|     ↳ `view` | string | Explore name |
+|     ↳ `fields` | array | Fields selected |
+|     ↳ `pivots` | array | Pivoted fields |
+|     ↳ `fillFields` | array | Fill fields |
+|     ↳ `filters` | json | Filters, keyed by field name with Looker filter expressions as values |
+|     ↳ `filterExpression` | string | Custom filter expression |
+|     ↳ `sorts` | array | Sorts, such as "orders.count desc" |
+|     ↳ `limit` | string | Row limit |
+|     ↳ `columnLimit` | string | Column limit |
+|     ↳ `total` | boolean | Whether column totals are computed |
+|     ↳ `rowTotal` | string | Row total setting |
+|     ↳ `subtotals` | array | Fields with subtotals |
+|     ↳ `dynamicFields` | string | Custom fields and table calculations, as JSON text |
+|     ↳ `queryTimezone` | string | Time zone the query runs in |
+|     ↳ `slug` | string | Query slug |
+|     ↳ `shareUrl` | string | Short share URL |
+|     ↳ `expandedShareUrl` | string | Expanded share URL |
+|     ↳ `url` | string | Explore URL for the query |
+|     ↳ `hasTableCalculations` | boolean | Whether it has table calculations |
+|   ↳ `url` | string | URL of the Look |
+
+</ReferenceDetails>
+
+### Looker Search Folders
+
+Find or list folders by name, parent folder, or creator
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | No | Match the folder name; use % as a wildcard |
+| `parentId` | string | No | Only folders inside this folder |
+| `creatorId` | string | No | Only folders created by this user |
+| `folderId` | string | No | Match a folder ID |
+| `isSharedRoot` | boolean | No | true to match the root Shared folder |
+| `isUsersRoot` | boolean | No | true to match the root Users folder |
+| `filterOr` | boolean | No | Match any of the criteria instead of all of them |
+| `limit` | number | No | Number of results to return, from 1 to 1000 \(default 100\) |
+| `offset` | number | No | Number of results to skip before the first one returned \(default 0\) |
+| `sorts` | string | No | Fields to sort by, comma-separated; add " desc" for descending \(e.g. "title desc"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `folders` | array | Folders found |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `parentId` | string | Parent folder ID; null for a root folder |
+|   ↳ `creatorId` | string | ID of the user who created the folder |
+|   ↳ `childCount` | number | Number of child folders |
+|   ↳ `createdAt` | string | When the folder was created |
+|   ↳ `contentMetadataId` | string | Content metadata ID |
+|   ↳ `isPersonal` | boolean | Whether this is a user's personal folder |
+|   ↳ `isPersonalDescendant` | boolean | Whether it sits inside a user's personal folder |
+|   ↳ `isSharedRoot` | boolean | Whether this is the root Shared folder |
+|   ↳ `isUsersRoot` | boolean | Whether this is the root Users folder |
+|   ↳ `isEmbed` | boolean | Whether this is an embed folder |
+| `count` | number | Number of folders on this page |
+
+</ReferenceDetails>
+
+### Looker Get Folder
+
+Read a folder: its name, parent, creator, and number of child folders
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | Folder ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `folder` | object | The folder |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `parentId` | string | Parent folder ID; null for a root folder |
+|   ↳ `creatorId` | string | ID of the user who created the folder |
+|   ↳ `childCount` | number | Number of child folders |
+|   ↳ `createdAt` | string | When the folder was created |
+|   ↳ `contentMetadataId` | string | Content metadata ID |
+|   ↳ `isPersonal` | boolean | Whether this is a user's personal folder |
+|   ↳ `isPersonalDescendant` | boolean | Whether it sits inside a user's personal folder |
+|   ↳ `isSharedRoot` | boolean | Whether this is the root Shared folder |
+|   ↳ `isUsersRoot` | boolean | Whether this is the root Users folder |
+|   ↳ `isEmbed` | boolean | Whether this is an embed folder |
+
+</ReferenceDetails>
+
+### Looker List Folder Children
+
+List the folders directly inside a folder
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | ID of the parent folder |
+| `limit` | number | No | Number of results to return, from 1 to 1000 \(default 100\) |
+| `offset` | number | No | Number of results to skip before the first one returned \(default 0\) |
+| `sorts` | string | No | Fields to sort by, comma-separated; add " desc" for descending \(e.g. "title desc"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `folders` | array | Child folders |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `parentId` | string | Parent folder ID; null for a root folder |
+|   ↳ `creatorId` | string | ID of the user who created the folder |
+|   ↳ `childCount` | number | Number of child folders |
+|   ↳ `createdAt` | string | When the folder was created |
+|   ↳ `contentMetadataId` | string | Content metadata ID |
+|   ↳ `isPersonal` | boolean | Whether this is a user's personal folder |
+|   ↳ `isPersonalDescendant` | boolean | Whether it sits inside a user's personal folder |
+|   ↳ `isSharedRoot` | boolean | Whether this is the root Shared folder |
+|   ↳ `isUsersRoot` | boolean | Whether this is the root Users folder |
+|   ↳ `isEmbed` | boolean | Whether this is an embed folder |
+| `count` | number | Number of folders on this page |
+
+</ReferenceDetails>
+
+### Looker List LookML Models
+
+List LookML models and the Explores each one offers for querying
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Number of results to return, from 1 to 1000 \(default 100\) |
+| `offset` | number | No | Number of results to skip before the first one returned \(default 0\) |
+| `excludeEmpty` | boolean | No | Leave out models with no Explores |
+| `excludeHidden` | boolean | No | Leave out hidden Explores |
+| `includeInternal` | boolean | No | Include built-in models such as System Activity |
+| `includeSelfService` | boolean | No | Include self-service models |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `models` | array | LookML models |
+|   ↳ `name` | string | Model name |
+|   ↳ `label` | string | Model label |
+|   ↳ `projectName` | string | LookML project holding it |
+|   ↳ `hasContent` | boolean | Whether the model has LookML content |
+|   ↳ `allowedDbConnectionNames` | array | Database connections it may use |
+|   ↳ `unlimitedDbConnections` | boolean | Whether it may use every connection |
+|   ↳ `explores` | array | Explores in the model |
+|     ↳ `name` | string | Explore name |
+|     ↳ `label` | string | Explore label |
+|     ↳ `description` | string | Description |
+|     ↳ `groupLabel` | string | Menu group label |
+|     ↳ `hidden` | boolean | Whether it is hidden |
+| `count` | number | Number of models on this page |
+
+</ReferenceDetails>
+
+### Looker Get LookML Model
+
+Read a LookML model, its project and connections, and the Explores it offers
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `modelName` | string | Yes | LookML model name, such as "thelook" |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `model` | object | The model |
+|   ↳ `name` | string | Model name |
+|   ↳ `label` | string | Model label |
+|   ↳ `projectName` | string | LookML project holding it |
+|   ↳ `hasContent` | boolean | Whether the model has LookML content |
+|   ↳ `allowedDbConnectionNames` | array | Database connections it may use |
+|   ↳ `unlimitedDbConnections` | boolean | Whether it may use every connection |
+|   ↳ `explores` | array | Explores in the model |
+|     ↳ `name` | string | Explore name |
+|     ↳ `label` | string | Explore label |
+|     ↳ `description` | string | Description |
+|     ↳ `groupLabel` | string | Menu group label |
+|     ↳ `hidden` | boolean | Whether it is hidden |
+
+</ReferenceDetails>
+
+### Looker Get Explore
+
+Read an Explore's dimensions, measures, filters, and parameters, to know which field names a query can use
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `modelName` | string | Yes | LookML model name, such as "thelook" |
+| `exploreName` | string | Yes | Explore name, such as "orders" |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `explore` | object | The Explore |
+|   ↳ `id` | string | Model and Explore name, such as "thelook::orders" |
+|   ↳ `name` | string | Explore name |
+|   ↳ `label` | string | Label |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `modelName` | string | Model name |
+|   ↳ `viewName` | string | Base view name |
+|   ↳ `projectName` | string | LookML project |
+|   ↳ `connectionName` | string | Database connection |
+|   ↳ `dialectName` | string | SQL dialect |
+|   ↳ `groupLabel` | string | Menu group label |
+|   ↳ `hidden` | boolean | Whether it is hidden |
+|   ↳ `tags` | array | Tags from the model |
+|   ↳ `alwaysFilter` | array | Filters every query on it must include |
+|     ↳ `name` | string | Field name |
+|     ↳ `value` | string | Filter value |
+|   ↳ `conditionallyFilter` | array | Filters required unless another named filter is set |
+|     ↳ `name` | string | Field name |
+|     ↳ `value` | string | Filter value |
+|   ↳ `joins` | array | Views joined into the Explore |
+|     ↳ `name` | string | Join name |
+|     ↳ `from` | string | View joined |
+|     ↳ `type` | string | Join type: left_outer, full_outer, inner, or cross |
+|     ↳ `relationship` | string | many_to_one, one_to_one, one_to_many, or many_to_many |
+|     ↳ `viewLabel` | string | View label shown for it |
+|   ↳ `dimensions` | array | Dimensions |
+|     ↳ `name` | string | Field name to use in queries, such as "orders.count" |
+|     ↳ `label` | string | Label, with the view label |
+|     ↳ `labelShort` | string | Label, without the view label |
+|     ↳ `description` | string | Description |
+|     ↳ `type` | string | LookML type |
+|     ↳ `category` | string | dimension, measure, filter, or parameter |
+|     ↳ `view` | string | View it belongs to |
+|     ↳ `viewLabel` | string | Label of its view |
+|     ↳ `dimensionGroup` | string | Dimension group it belongs to |
+|     ↳ `fieldGroupLabel` | string | Field group label |
+|     ↳ `hidden` | boolean | Whether it is hidden |
+|     ↳ `isNumeric` | boolean | Whether its values are numbers |
+|     ↳ `isTimeframe` | boolean | Whether its values are times |
+|     ↳ `primaryKey` | boolean | Whether it is a primary key |
+|     ↳ `canFilter` | boolean | Whether it can be filtered on |
+|     ↳ `sortable` | boolean | Whether it can be sorted |
+|     ↳ `valueFormatName` | string | Named value format |
+|     ↳ `tags` | array | Tags from the model |
+|     ↳ `synonyms` | array | Synonyms for the field |
+|   ↳ `measures` | array | Measures |
+|     ↳ `name` | string | Field name to use in queries, such as "orders.count" |
+|     ↳ `label` | string | Label, with the view label |
+|     ↳ `labelShort` | string | Label, without the view label |
+|     ↳ `description` | string | Description |
+|     ↳ `type` | string | LookML type |
+|     ↳ `category` | string | dimension, measure, filter, or parameter |
+|     ↳ `view` | string | View it belongs to |
+|     ↳ `viewLabel` | string | Label of its view |
+|     ↳ `dimensionGroup` | string | Dimension group it belongs to |
+|     ↳ `fieldGroupLabel` | string | Field group label |
+|     ↳ `hidden` | boolean | Whether it is hidden |
+|     ↳ `isNumeric` | boolean | Whether its values are numbers |
+|     ↳ `isTimeframe` | boolean | Whether its values are times |
+|     ↳ `primaryKey` | boolean | Whether it is a primary key |
+|     ↳ `canFilter` | boolean | Whether it can be filtered on |
+|     ↳ `sortable` | boolean | Whether it can be sorted |
+|     ↳ `valueFormatName` | string | Named value format |
+|     ↳ `tags` | array | Tags from the model |
+|     ↳ `synonyms` | array | Synonyms for the field |
+|   ↳ `filters` | array | Filter-only fields |
+|     ↳ `name` | string | Field name to use in queries, such as "orders.count" |
+|     ↳ `label` | string | Label, with the view label |
+|     ↳ `labelShort` | string | Label, without the view label |
+|     ↳ `description` | string | Description |
+|     ↳ `type` | string | LookML type |
+|     ↳ `category` | string | dimension, measure, filter, or parameter |
+|     ↳ `view` | string | View it belongs to |
+|     ↳ `viewLabel` | string | Label of its view |
+|     ↳ `dimensionGroup` | string | Dimension group it belongs to |
+|     ↳ `fieldGroupLabel` | string | Field group label |
+|     ↳ `hidden` | boolean | Whether it is hidden |
+|     ↳ `isNumeric` | boolean | Whether its values are numbers |
+|     ↳ `isTimeframe` | boolean | Whether its values are times |
+|     ↳ `primaryKey` | boolean | Whether it is a primary key |
+|     ↳ `canFilter` | boolean | Whether it can be filtered on |
+|     ↳ `sortable` | boolean | Whether it can be sorted |
+|     ↳ `valueFormatName` | string | Named value format |
+|     ↳ `tags` | array | Tags from the model |
+|     ↳ `synonyms` | array | Synonyms for the field |
+|   ↳ `parameters` | array | Parameters |
+|     ↳ `name` | string | Field name to use in queries, such as "orders.count" |
+|     ↳ `label` | string | Label, with the view label |
+|     ↳ `labelShort` | string | Label, without the view label |
+|     ↳ `description` | string | Description |
+|     ↳ `type` | string | LookML type |
+|     ↳ `category` | string | dimension, measure, filter, or parameter |
+|     ↳ `view` | string | View it belongs to |
+|     ↳ `viewLabel` | string | Label of its view |
+|     ↳ `dimensionGroup` | string | Dimension group it belongs to |
+|     ↳ `fieldGroupLabel` | string | Field group label |
+|     ↳ `hidden` | boolean | Whether it is hidden |
+|     ↳ `isNumeric` | boolean | Whether its values are numbers |
+|     ↳ `isTimeframe` | boolean | Whether its values are times |
+|     ↳ `primaryKey` | boolean | Whether it is a primary key |
+|     ↳ `canFilter` | boolean | Whether it can be filtered on |
+|     ↳ `sortable` | boolean | Whether it can be sorted |
+|     ↳ `valueFormatName` | string | Named value format |
+|     ↳ `tags` | array | Tags from the model |
+|     ↳ `synonyms` | array | Synonyms for the field |
+
+</ReferenceDetails>
+
+### Looker List Scheduled Plans
+
+List schedules that deliver Looks and dashboards: the API user's own by default, another user's, or everyone's
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | No | Return this user's schedules instead of the API user's own |
+| `allUsers` | boolean | No | Return every user's schedules \(needs the see_schedules permission\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `scheduledPlans` | array | Scheduled plans |
+|   ↳ `id` | string | Scheduled plan ID |
+|   ↳ `name` | string | Name |
+|   ↳ `title` | string | Title |
+|   ↳ `contentTitle` | string | Title of the Look, dashboard, or Explore it delivers |
+|   ↳ `enabled` | boolean | Whether it is enabled |
+|   ↳ `userId` | string | ID of the user who owns it |
+|   ↳ `user` | object | User who owns it |
+|     ↳ `id` | string | User ID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `displayName` | string | Full name |
+|   ↳ `lookId` | string | Look it delivers |
+|   ↳ `dashboardId` | string | Dashboard it delivers |
+|   ↳ `lookmlDashboardId` | string | LookML dashboard it delivers |
+|   ↳ `queryId` | string | Query it delivers |
+|   ↳ `filtersString` | string | Filters it runs the content with, as a query string |
+|   ↳ `crontab` | string | Cron schedule |
+|   ↳ `datagroup` | string | Datagroup that triggers it, instead of a cron schedule |
+|   ↳ `timezone` | string | Time zone of the cron schedule |
+|   ↳ `runOnce` | boolean | Whether it runs only once |
+|   ↳ `runAsRecipient` | boolean | Whether it runs as each email recipient |
+|   ↳ `requireResults` | boolean | Deliver only when there are results |
+|   ↳ `requireNoResults` | boolean | Deliver only when there are no results |
+|   ↳ `requireChange` | boolean | Deliver only when the results changed |
+|   ↳ `sendAllResults` | boolean | Whether it sends all results, ignoring the row limit |
+|   ↳ `includeLinks` | boolean | Whether it includes links back to Looker |
+|   ↳ `destinations` | array | Where it delivers |
+|     ↳ `id` | string | Destination ID |
+|     ↳ `type` | string | Destination type: email, webhook, s3, or sftp |
+|     ↳ `format` | string | Data format sent |
+|     ↳ `address` | string | Email address or URL |
+|     ↳ `applyFormatting` | boolean | Whether values are formatted |
+|     ↳ `applyVis` | boolean | Whether visualization options are applied |
+|     ↳ `message` | string | Message included in emails |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `nextRunAt` | string | When it runs next |
+|   ↳ `lastRunAt` | string | When it last ran |
+|   ↳ `lastRunStatus` | string | Status of the last run |
+| `count` | number | Number of scheduled plans returned |
+
+</ReferenceDetails>
+
+### Looker Get Scheduled Plan
+
+Read a schedule: what it delivers, when, to whom, and how its last run went
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scheduledPlanId` | string | Yes | Scheduled plan ID, from List Scheduled Plans |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `scheduledPlan` | object | The scheduled plan |
+|   ↳ `id` | string | Scheduled plan ID |
+|   ↳ `name` | string | Name |
+|   ↳ `title` | string | Title |
+|   ↳ `contentTitle` | string | Title of the Look, dashboard, or Explore it delivers |
+|   ↳ `enabled` | boolean | Whether it is enabled |
+|   ↳ `userId` | string | ID of the user who owns it |
+|   ↳ `user` | object | User who owns it |
+|     ↳ `id` | string | User ID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `displayName` | string | Full name |
+|   ↳ `lookId` | string | Look it delivers |
+|   ↳ `dashboardId` | string | Dashboard it delivers |
+|   ↳ `lookmlDashboardId` | string | LookML dashboard it delivers |
+|   ↳ `queryId` | string | Query it delivers |
+|   ↳ `filtersString` | string | Filters it runs the content with, as a query string |
+|   ↳ `crontab` | string | Cron schedule |
+|   ↳ `datagroup` | string | Datagroup that triggers it, instead of a cron schedule |
+|   ↳ `timezone` | string | Time zone of the cron schedule |
+|   ↳ `runOnce` | boolean | Whether it runs only once |
+|   ↳ `runAsRecipient` | boolean | Whether it runs as each email recipient |
+|   ↳ `requireResults` | boolean | Deliver only when there are results |
+|   ↳ `requireNoResults` | boolean | Deliver only when there are no results |
+|   ↳ `requireChange` | boolean | Deliver only when the results changed |
+|   ↳ `sendAllResults` | boolean | Whether it sends all results, ignoring the row limit |
+|   ↳ `includeLinks` | boolean | Whether it includes links back to Looker |
+|   ↳ `destinations` | array | Where it delivers |
+|     ↳ `id` | string | Destination ID |
+|     ↳ `type` | string | Destination type: email, webhook, s3, or sftp |
+|     ↳ `format` | string | Data format sent |
+|     ↳ `address` | string | Email address or URL |
+|     ↳ `applyFormatting` | boolean | Whether values are formatted |
+|     ↳ `applyVis` | boolean | Whether visualization options are applied |
+|     ↳ `message` | string | Message included in emails |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `nextRunAt` | string | When it runs next |
+|   ↳ `lastRunAt` | string | When it last ran |
+|   ↳ `lastRunStatus` | string | Status of the last run |
+
+</ReferenceDetails>
+
+### Looker Run Scheduled Plan Once
+
+Deliver a scheduled plan now, optionally with changes such as other recipients or filters, without changing the saved schedule
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scheduledPlanId` | string | Yes | ID of the scheduled plan to copy and run |
+| `overrides` | json | No | Scheduled plan properties to change on the copy before it runs, in Looker field names \(e.g. \{"filters_string": "?Status=complete", "scheduled_plan_destination": \[\{"type": "email", "format": "csv", "address": "ops@example.com"\}\]\}\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `scheduledPlan` | object | The run-once copy that was created and run |
+|   ↳ `id` | string | Scheduled plan ID |
+|   ↳ `name` | string | Name |
+|   ↳ `title` | string | Title |
+|   ↳ `contentTitle` | string | Title of the Look, dashboard, or Explore it delivers |
+|   ↳ `enabled` | boolean | Whether it is enabled |
+|   ↳ `userId` | string | ID of the user who owns it |
+|   ↳ `user` | object | User who owns it |
+|     ↳ `id` | string | User ID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `displayName` | string | Full name |
+|   ↳ `lookId` | string | Look it delivers |
+|   ↳ `dashboardId` | string | Dashboard it delivers |
+|   ↳ `lookmlDashboardId` | string | LookML dashboard it delivers |
+|   ↳ `queryId` | string | Query it delivers |
+|   ↳ `filtersString` | string | Filters it runs the content with, as a query string |
+|   ↳ `crontab` | string | Cron schedule |
+|   ↳ `datagroup` | string | Datagroup that triggers it, instead of a cron schedule |
+|   ↳ `timezone` | string | Time zone of the cron schedule |
+|   ↳ `runOnce` | boolean | Whether it runs only once |
+|   ↳ `runAsRecipient` | boolean | Whether it runs as each email recipient |
+|   ↳ `requireResults` | boolean | Deliver only when there are results |
+|   ↳ `requireNoResults` | boolean | Deliver only when there are no results |
+|   ↳ `requireChange` | boolean | Deliver only when the results changed |
+|   ↳ `sendAllResults` | boolean | Whether it sends all results, ignoring the row limit |
+|   ↳ `includeLinks` | boolean | Whether it includes links back to Looker |
+|   ↳ `destinations` | array | Where it delivers |
+|     ↳ `id` | string | Destination ID |
+|     ↳ `type` | string | Destination type: email, webhook, s3, or sftp |
+|     ↳ `format` | string | Data format sent |
+|     ↳ `address` | string | Email address or URL |
+|     ↳ `applyFormatting` | boolean | Whether values are formatted |
+|     ↳ `applyVis` | boolean | Whether visualization options are applied |
+|     ↳ `message` | string | Message included in emails |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `nextRunAt` | string | When it runs next |
+|   ↳ `lastRunAt` | string | When it last ran |
+|   ↳ `lastRunStatus` | string | Status of the last run |
+
+</ReferenceDetails>
+
+### Looker Get Current User
+
+Read the Looker user or service account the API key belongs to
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | object | The API user |
+|   ↳ `id` | string | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `displayName` | string | Full name, when both first and last name are set |
+|   ↳ `email` | string | Email address, when the caller may see it |
+|   ↳ `isDisabled` | boolean | Whether the account is disabled |
+|   ↳ `isServiceAccount` | boolean | Whether this is a service account |
+|   ↳ `serviceAccountName` | string | Service account display name |
+|   ↳ `isEmbedUser` | boolean | Whether this is an embed user |
+|   ↳ `locale` | string | Preferred locale |
+|   ↳ `avatarUrl` | string | Avatar image URL |
+|   ↳ `homeFolderId` | string | Home folder ID |
+|   ↳ `personalFolderId` | string | Personal folder ID |
+|   ↳ `groupIds` | array | Group IDs |
+|   ↳ `roleIds` | array | Role IDs |
+|   ↳ `url` | string | API link to this user |
+
+</ReferenceDetails>
+
+### Looker List Users
+
+List Looker users a page at a time
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Number of results to return, from 1 to 1000 \(default 100\) |
+| `offset` | number | No | Number of results to skip before the first one returned \(default 0\) |
+| `sorts` | string | No | Fields to sort by, comma-separated; add " desc" for descending \(e.g. "title desc"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `users` | array | Users |
+|   ↳ `id` | string | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `displayName` | string | Full name, when both first and last name are set |
+|   ↳ `email` | string | Email address, when the caller may see it |
+|   ↳ `isDisabled` | boolean | Whether the account is disabled |
+|   ↳ `isServiceAccount` | boolean | Whether this is a service account |
+|   ↳ `serviceAccountName` | string | Service account display name |
+|   ↳ `isEmbedUser` | boolean | Whether this is an embed user |
+|   ↳ `locale` | string | Preferred locale |
+|   ↳ `avatarUrl` | string | Avatar image URL |
+|   ↳ `homeFolderId` | string | Home folder ID |
+|   ↳ `personalFolderId` | string | Personal folder ID |
+|   ↳ `groupIds` | array | Group IDs |
+|   ↳ `roleIds` | array | Role IDs |
+|   ↳ `url` | string | API link to this user |
+| `count` | number | Number of users on this page |
+
+</ReferenceDetails>
+
+### Looker Search Users
+
+Find users by name, email, group, or status. Text matches ignore case and accept % and _ wildcards
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `firstName` | string | No | Match the first name |
+| `lastName` | string | No | Match the last name |
+| `email` | string | No | Match the email address \(needs permission to see full user details\) |
+| `userId` | string | No | Match a user ID, or several separated by commas |
+| `groupId` | string | No | Only direct members of this group |
+| `isDisabled` | boolean | No | true for only disabled accounts, false for only active ones |
+| `isServiceAccount` | boolean | No | true for only service accounts, false for all other users |
+| `filterOr` | boolean | No | Match any of the criteria instead of all of them |
+| `limit` | number | No | Number of results to return, from 1 to 1000 \(default 100\) |
+| `offset` | number | No | Number of results to skip before the first one returned \(default 0\) |
+| `sorts` | string | No | Fields to sort by, comma-separated; add " desc" for descending \(e.g. "title desc"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `users` | array | Users found |
+|   ↳ `id` | string | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `displayName` | string | Full name, when both first and last name are set |
+|   ↳ `email` | string | Email address, when the caller may see it |
+|   ↳ `isDisabled` | boolean | Whether the account is disabled |
+|   ↳ `isServiceAccount` | boolean | Whether this is a service account |
+|   ↳ `serviceAccountName` | string | Service account display name |
+|   ↳ `isEmbedUser` | boolean | Whether this is an embed user |
+|   ↳ `locale` | string | Preferred locale |
+|   ↳ `avatarUrl` | string | Avatar image URL |
+|   ↳ `homeFolderId` | string | Home folder ID |
+|   ↳ `personalFolderId` | string | Personal folder ID |
+|   ↳ `groupIds` | array | Group IDs |
+|   ↳ `roleIds` | array | Role IDs |
+|   ↳ `url` | string | API link to this user |
+| `count` | number | Number of users on this page |
+
+</ReferenceDetails>
+
+### Looker Create SQL Query
+
+Save a SQL Runner query on a database connection or a model’s connection, and get the slug to run it with
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `sql` | string | Yes | SQL to run on the database |
+| `connectionName` | string | No | Database connection name \(this or Model Name is required\) |
+| `modelName` | string | No | LookML model whose connection to use \(this or Connection Name is required\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sqlQuery` | object | The saved SQL Runner query |
+|   ↳ `slug` | string | SQL Runner query slug, used to run it |
+|   ↳ `sql` | string | SQL text |
+|   ↳ `modelName` | string | Model whose connection it uses |
+|   ↳ `connectionName` | string | Database connection it runs on |
+|   ↳ `creator` | object | User who created it |
+|     ↳ `id` | string | User ID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `displayName` | string | Full name |
+|   ↳ `runCount` | number | Number of times it has run |
+|   ↳ `lastRunAt` | string | When it last ran |
+|   ↳ `lastRuntime` | number | Seconds the last run took |
+|   ↳ `browserLimit` | number | Rows SQL Runner shows in the browser |
+|   ↳ `exploreUrl` | string | Explore URL for the query |
+
+</ReferenceDetails>
+
+### Looker Run SQL Query
+
+Run a saved SQL Runner query by slug and return its results. The SQL runs as written on the database
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `slug` | string | Yes | SQL Runner query slug, from Create SQL Query |
+| `resultFormat` | string | No | Result format: json \(the default\), json_bi, csv, txt \(tab-separated\), md, html, or sql |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `format` | string | Result format returned |
+| `data` | json | Parsed results for json \(an array of rows keyed by field name\) or json_bi \(an object with metadata and rows\); null for other formats |
+| `text` | string | Results as text for csv, txt, md, html, and sql; null for JSON formats |
+| `rowCount` | number | Number of rows returned, for JSON formats |
+
+</ReferenceDetails>
+
+

@@ -1,5 +1,9 @@
 import type { CreateCashAdvanceParams, SapConcurResponse } from '@/tools/sap_concur/types'
-import { baseSapConcurInput, transformSapConcurResponse } from '@/tools/sap_concur/utils'
+import {
+  baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
+  transformSapConcurResponse,
+} from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const createCashAdvanceTool: InternalToolConfig<CreateCashAdvanceParams, SapConcurResponse> =
@@ -10,54 +14,13 @@ export const createCashAdvanceTool: InternalToolConfig<CreateCashAdvanceParams, 
     version: '1.0.0',
     effect: 'write',
     params: {
-      datacenter: {
-        type: 'string',
-        required: false,
-        visibility: 'user-only',
-        description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-      },
-      grantType: {
-        type: 'string',
-        required: false,
-        visibility: 'user-only',
-        description: 'OAuth grant type: client_credentials (default) or password',
-      },
-      clientId: {
-        type: 'string',
-        required: true,
-        visibility: 'user-only',
-        description: 'Concur OAuth client ID',
-      },
-      clientSecret: {
-        type: 'string',
-        required: true,
-        visibility: 'user-only',
-        description: 'Concur OAuth client secret',
-      },
-      username: {
-        type: 'string',
-        required: false,
-        visibility: 'user-only',
-        description: 'Username (only for password grant)',
-      },
-      password: {
-        type: 'string',
-        required: false,
-        visibility: 'user-only',
-        description: 'Password (only for password grant)',
-      },
-      companyUuid: {
-        type: 'string',
-        required: false,
-        visibility: 'user-only',
-        description: 'Company UUID for multi-company access tokens',
-      },
+      ...SAP_CONCUR_AUTH_PARAMS,
       body: {
         type: 'json',
         required: true,
         visibility: 'user-or-llm',
         description:
-          'Cash advance payload. Required fields: amountRequested ({ currency, amount }), name, and userId. Optional fields: accountCode, comment, purpose. The Concur docs are inconsistent on casing — the reference request example and the API Explorer swagger both use userId, while the schema table spells it userID; if a request is rejected with a 400, retry with the other spelling.',
+          'Cash advance payload. Required: amountRequested ({ currency: 3-letter ISO 4217 code, amount: string }), name (max 40 characters), and userId (Concur user UUID). Optional: accountCode (max 48 characters; read from the employee profile when omitted), comment and purpose (max 2000 characters each). The docs spell the user field userId in the example and userID in the schema table; if a request is rejected with a 400, retry with the other spelling.',
       },
     },
     operation: {

@@ -48,6 +48,12 @@ export const vercelRemoveProjectDomainTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Team slug to scope the request (alternative to teamId)',
     },
+    removeRedirects: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Also remove every project domain that redirects to this domain',
+    },
   },
 
   request: {
@@ -63,6 +69,8 @@ export const vercelRemoveProjectDomainTool: ToolConfig<
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
+    body: (params: VercelRemoveProjectDomainParams) =>
+      params.removeRedirects != null ? { removeRedirects: params.removeRedirects } : undefined,
   },
 
   transformResponse: async () => {

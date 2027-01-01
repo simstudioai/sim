@@ -33,3 +33,22 @@ describe('SAP Concur list travel requests mapping', () => {
     expect(mapped.userId).toBeUndefined()
   })
 })
+
+describe('SAP Concur delete list item mapping', () => {
+  const deleteOperation = 'sap_concur_delete_list_item'
+
+  it('does not narrow a saved delete to a list id left from another operation', () => {
+    const mapped = mapParams({ operation: deleteOperation, itemId: 'item-1', listId: 'stale-list' })
+
+    expect(mapped.listId).toBeUndefined()
+  })
+
+  it('keeps the model list id on a tool call', () => {
+    const mapped = mapParams(
+      { operation: deleteOperation, itemId: 'item-1', listId: 'list-1' },
+      { operation: deleteOperation }
+    )
+
+    expect(mapped.listId).toBe('list-1')
+  })
+})

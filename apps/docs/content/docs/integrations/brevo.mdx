@@ -1,0 +1,1468 @@
+---
+title: Brevo
+description: Manage contacts and send email campaigns, transactional email and SMS with Brevo
+integration:
+  type: "brevo"
+  color: "#0B996E"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Brevo](https://www.brevo.com/) (formerly Sendinblue) is a marketing and messaging platform for email campaigns, transactional email and SMS.
+
+With the Brevo block, you can:
+
+- **Manage contacts**: create, find, update, delete and bulk-import contacts, with their attributes
+- **Organize your audience**: manage lists, folders, attributes and segments, and add or remove contacts from lists
+- **Send transactional messages**: send emails from HTML or templates, send SMS, and look up sent emails and their delivery events
+- **Run email campaigns**: create, test, send and report on campaigns, and manage email templates
+
+To connect, create an API key in Brevo under SMTP & API, on the API keys tab, and add it as a Brevo credential.
+
+In Sim, the Brevo block lets your agents sync signups into lists, send order confirmations and SMS reminders, answer "did my email arrive?" questions, and report on campaign performance.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Create, find, update and delete Brevo contacts, import them in bulk, and organize them in lists, folders and segments with custom attributes. Send transactional emails from HTML or templates, look up what was sent and its delivery events, and manage email templates. Create, test and send email campaigns, read their statistics, and send transactional or marketing SMS.
+
+## Actions
+
+### Brevo List Contacts
+
+List contacts, newest first, one page at a time. Filter by segment, by creation or change date, or by an attribute value.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `segmentId` | number | No | Only contacts in this segment |
+| `modifiedSince` | string | No | Only contacts changed after this date-time, such as 2026-01-31T09:00:00.000+01:00 |
+| `createdSince` | string | No | Only contacts created after this date-time, such as 2026-01-31T09:00:00.000+01:00 |
+| `filter` | string | No | Attribute filter using the equals operator, such as equals\(FIRSTNAME,"Ada"\) or equals\(COUNTRY,"USA"\) |
+| `limit` | number | No | Results per page, up to 1000 \(default 50\) |
+| `offset` | number | No | Index of the first result to return \(default 0\) |
+| `sort` | string | No | Order by creation date: desc \(newest first, default\) or asc |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contacts` | array | Contacts on this page |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `email` | string | Email address |
+|   ↳ `emailBlacklisted` | boolean | Whether email campaigns are blocked |
+|   ↳ `smsBlacklisted` | boolean | Whether SMS campaigns are blocked |
+|   ↳ `whatsappBlacklisted` | boolean | Whether WhatsApp campaigns are blocked |
+|   ↳ `createdAt` | string | When the contact was created \(UTC\) |
+|   ↳ `modifiedAt` | string | When the contact was last changed \(UTC\) |
+|   ↳ `listIds` | array | IDs of the lists the contact is in |
+|   ↳ `listUnsubscribed` | array | IDs of the lists the contact unsubscribed from |
+|   ↳ `attributes` | json | Attribute values keyed by attribute name, such as FIRSTNAME |
+|   ↳ `consentGroups` | array | Consent groups and their status, when consent groups are enabled |
+|     ↳ `id` | number | Consent group ID |
+|     ↳ `status` | string | subscribed or unsubscribed |
+| `count` | number | Total number of matching records |
+
+</ReferenceDetails>
+
+### Brevo Get Contact
+
+Get a contact by email, contact ID, SMS number or ext_id, with its attributes, lists and campaign activity (sends, opens, clicks, bounces, unsubscriptions).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `identifier` | string | Yes | Email address, contact ID, SMS number or ext_id of the contact |
+| `identifierType` | string | No | What the identifier is: email_id, contact_id, ext_id, phone_id \(SMS attribute\), whatsapp_id or landline_number_id. Without it only an email or contact ID works \(and an SMS number on Get Contact\) |
+| `startDate` | string | No | Only campaign activity from this date \(YYYY-MM-DD\); requires endDate |
+| `endDate` | string | No | Only campaign activity up to this date \(YYYY-MM-DD\); requires startDate |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contact` | json | The contact |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `email` | string | Email address |
+|   ↳ `emailBlacklisted` | boolean | Whether email campaigns are blocked |
+|   ↳ `smsBlacklisted` | boolean | Whether SMS campaigns are blocked |
+|   ↳ `whatsappBlacklisted` | boolean | Whether WhatsApp campaigns are blocked |
+|   ↳ `createdAt` | string | When the contact was created \(UTC\) |
+|   ↳ `modifiedAt` | string | When the contact was last changed \(UTC\) |
+|   ↳ `listIds` | array | IDs of the lists the contact is in |
+|   ↳ `listUnsubscribed` | array | IDs of the lists the contact unsubscribed from |
+|   ↳ `attributes` | json | Attribute values keyed by attribute name, such as FIRSTNAME |
+|   ↳ `consentGroups` | array | Consent groups and their status, when consent groups are enabled |
+|     ↳ `id` | number | Consent group ID |
+|     ↳ `status` | string | subscribed or unsubscribed |
+| `statistics` | json | Campaign activity of the contact |
+|   ↳ `messagesSent` | array | Campaigns sent to the contact |
+|     ↳ `campaignId` | number | Campaign ID |
+|     ↳ `eventTime` | string | When it happened \(UTC\) |
+|   ↳ `delivered` | array | Campaigns delivered to the contact |
+|     ↳ `campaignId` | number | Campaign ID |
+|     ↳ `eventTime` | string | When it happened \(UTC\) |
+|   ↳ `hardBounces` | array | Hard bounces |
+|     ↳ `campaignId` | number | Campaign ID |
+|     ↳ `eventTime` | string | When it happened \(UTC\) |
+|   ↳ `softBounces` | array | Soft bounces |
+|     ↳ `campaignId` | number | Campaign ID |
+|     ↳ `eventTime` | string | When it happened \(UTC\) |
+|   ↳ `complaints` | array | Spam complaints |
+|     ↳ `campaignId` | number | Campaign ID |
+|     ↳ `eventTime` | string | When it happened \(UTC\) |
+|   ↳ `opened` | array | Campaign opens |
+|     ↳ `campaignId` | number | Campaign ID |
+|     ↳ `count` | number | Number of opens |
+|     ↳ `eventTime` | string | When it happened \(UTC\) |
+|     ↳ `ip` | string | IP address the email was opened from |
+|   ↳ `clicked` | array | Campaign clicks, with the links clicked |
+|     ↳ `campaignId` | number | Campaign ID |
+|     ↳ `links` | array | Links clicked \(count, eventTime, ip, url\) |
+|   ↳ `unsubscriptions` | json | Unsubscriptions, split into userUnsubscription and adminUnsubscription |
+|   ↳ `transacAttributes` | array | Transactional attributes of the contact |
+
+</ReferenceDetails>
+
+### Brevo Create Contact
+
+Create a contact from an email address, an SMS number (the SMS attribute) or an ext_id, optionally adding it to lists. With Update If Exists on, an existing contact is updated instead.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | No | Email address. Required unless an SMS attribute or extId is given |
+| `attributes` | json | No | Attribute values keyed by attribute name in capitals, such as \{"FIRSTNAME": "Ada", "SMS": "+15551234567"\}. The attributes must exist in the account |
+| `extId` | string | No | Your own ID for the contact \(ext_id\) |
+| `listIds` | string | No | IDs of the lists to add the contact to, comma-separated |
+| `emailBlacklisted` | boolean | No | Block \(true\) or allow \(false\) email campaigns to the contact |
+| `smsBlacklisted` | boolean | No | Block \(true\) or allow \(false\) SMS campaigns to the contact |
+| `smtpBlacklistSender` | string | No | Sender email addresses whose transactional emails the contact must not receive, comma-separated. On Create Contact, only with Update If Exists on |
+| `forceMerge` | boolean | No | Merge with an existing contact that shares an identifier \(email, SMS, ext_id, WhatsApp or landline\); the most recently changed contact wins |
+| `updateEnabled` | boolean | No | Update the contact if it already exists instead of failing \(default false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | ID of the new contact, or of the surviving contact after a force merge; null when an existing contact was updated |
+| `updated` | boolean | Whether an existing contact was updated instead of created; null after a force merge, where Brevo does not say which |
+
+</ReferenceDetails>
+
+### Brevo Update Contact
+
+Update a contact: change attributes (pass EMAIL or SMS in attributes to change them), add it to or remove it from lists, and block or allow email and SMS campaigns.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `identifier` | string | Yes | Email address, contact ID, SMS number or ext_id of the contact |
+| `identifierType` | string | No | What the identifier is: email_id, contact_id, ext_id, phone_id \(SMS attribute\), whatsapp_id or landline_number_id. Without it only an email or contact ID works \(and an SMS number on Get Contact\) |
+| `attributes` | json | No | Attribute values keyed by attribute name in capitals, such as \{"FIRSTNAME": "Ada", "SMS": "+15551234567"\}. The attributes must exist in the account |
+| `extId` | string | No | Your own ID for the contact \(ext_id\) |
+| `listIds` | string | No | IDs of the lists to add the contact to, comma-separated |
+| `emailBlacklisted` | boolean | No | Block \(true\) or allow \(false\) email campaigns to the contact |
+| `smsBlacklisted` | boolean | No | Block \(true\) or allow \(false\) SMS campaigns to the contact |
+| `smtpBlacklistSender` | string | No | Sender email addresses whose transactional emails the contact must not receive, comma-separated. On Create Contact, only with Update If Exists on |
+| `forceMerge` | boolean | No | Merge with an existing contact that shares an identifier \(email, SMS, ext_id, WhatsApp or landline\); the most recently changed contact wins |
+| `unlinkListIds` | string | No | IDs of the lists to remove the contact from, comma-separated |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `identifier` | string | Identifier of the updated contact |
+
+</ReferenceDetails>
+
+### Brevo Delete Contact
+
+Permanently delete a contact by email address, contact ID, ext_id or phone number.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `identifier` | string | Yes | Email address, contact ID, ext_id, or SMS, WhatsApp or landline number of the contact |
+| `identifierType` | string | No | What the identifier is: email_id, contact_id, ext_id, phone_id \(SMS attribute\), whatsapp_id or landline_number_id. Without it only an email or contact ID works \(and an SMS number on Get Contact\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `identifier` | string | Identifier of the deleted contact |
+
+</ReferenceDetails>
+
+### Brevo Import Contacts
+
+Import contacts in bulk into lists from a JSON array, CSV text or a file URL. Brevo runs the import in the background and returns its process ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `jsonBody` | json | No | Contacts as a JSON array, such as \[\{"email": "ada@example.com", "attributes": \{"FIRSTNAME": "Ada"\}\}\]. Up to 10 MB. Give jsonBody, fileBody or fileUrl |
+| `fileBody` | string | No | CSV text with a header row of attribute names, such as EMAIL;FIRSTNAME, separated by semicolons. Up to 10 MB |
+| `fileUrl` | string | No | Public URL of a .txt, .csv or .json file to import |
+| `listIds` | string | No | IDs of the lists to import into, comma-separated. Required unless newListName is given |
+| `newListName` | string | No | Name of a new list to create and import into |
+| `newListFolderId` | number | No | Folder for the new list \(optional\) |
+| `consentGroupIds` | string | No | IDs of consent groups to add every imported contact to, comma-separated |
+| `notifyUrl` | string | No | URL Brevo calls when the import finishes |
+| `updateExistingContacts` | boolean | No | Update contacts that already exist \(default true\) |
+| `emptyContactsAttributes` | boolean | No | Let empty values in the import erase existing attribute values \(default false\) |
+| `emailBlacklist` | boolean | No | Block email campaigns to every imported contact \(default false\) |
+| `smsBlacklist` | boolean | No | Block SMS campaigns to every imported contact \(default false\) |
+| `disableNotification` | boolean | No | Skip the email Brevo sends when the import finishes \(default false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `processId` | number | ID of the import process |
+
+</ReferenceDetails>
+
+### Brevo List Lists
+
+List contact lists with their folder and number of contacts, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Results per page, up to 50 \(default 10\) |
+| `offset` | number | No | Index of the first result to return \(default 0\) |
+| `sort` | string | No | Order by creation date: desc \(newest first, default\) or asc |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `lists` | array | Lists on this page |
+|   ↳ `id` | number | List ID |
+|   ↳ `name` | string | List name |
+|   ↳ `uniqueSubscribers` | number | Number of unique contacts in the list |
+|   ↳ `totalSubscribers` | number | Number of contacts in the list |
+|   ↳ `totalBlacklisted` | number | Number of blocklisted contacts in the list |
+|   ↳ `folderId` | number | ID of the folder the list is in |
+| `count` | number | Total number of matching records |
+
+</ReferenceDetails>
+
+### Brevo Get List
+
+Get a contact list with its folder, number of contacts, and statistics of the campaigns sent to it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | List ID |
+| `startDate` | string | No | Only count campaigns sent from this date-time, such as 2026-01-01T00:00:00.000Z; requires endDate |
+| `endDate` | string | No | Only count campaigns sent up to this date-time, such as 2026-01-31T23:59:59.000Z; requires startDate |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `list` | json | The list |
+|   ↳ `id` | number | List ID |
+|   ↳ `name` | string | List name |
+|   ↳ `uniqueSubscribers` | number | Number of unique contacts in the list |
+|   ↳ `totalSubscribers` | number | Number of contacts in the list |
+|   ↳ `totalBlacklisted` | number | Number of blocklisted contacts in the list |
+|   ↳ `folderId` | number | ID of the folder the list is in |
+|   ↳ `createdAt` | string | When the list was created \(UTC\) |
+|   ↳ `dynamicList` | boolean | Whether the list is dynamic |
+|   ↳ `campaignStats` | array | Statistics of the campaigns sent to the list \(campaignId, stats\) |
+|     ↳ `campaignId` | number | Campaign ID |
+|     ↳ `stats` | json | Campaign statistics for this list |
+
+</ReferenceDetails>
+
+### Brevo Create List
+
+Create an empty contact list in a folder.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | List name |
+| `folderId` | number | Yes | ID of the folder to create the list in |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | ID of the new list |
+
+</ReferenceDetails>
+
+### Brevo Update List
+
+Rename a contact list or move it to another folder.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | List ID |
+| `name` | string | No | New name |
+| `folderId` | number | No | ID of the folder to move the list to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `listId` | string | ID of the updated list |
+
+</ReferenceDetails>
+
+### Brevo Delete List
+
+Permanently delete a contact list. Its contacts are kept, only removed from the list.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | List ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `listId` | string | ID of the deleted list |
+
+</ReferenceDetails>
+
+### Brevo List Contacts in List
+
+List the contacts in a list, newest first, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | List ID |
+| `modifiedSince` | string | No | Only contacts changed after this date-time, such as 2026-01-31T09:00:00.000+01:00 |
+| `limit` | number | No | Results per page, up to 500 \(default 50\) |
+| `offset` | number | No | Index of the first result to return \(default 0\) |
+| `sort` | string | No | Order by creation date: desc \(newest first, default\) or asc |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contacts` | array | Contacts on this page |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `email` | string | Email address |
+|   ↳ `emailBlacklisted` | boolean | Whether email campaigns are blocked |
+|   ↳ `smsBlacklisted` | boolean | Whether SMS campaigns are blocked |
+|   ↳ `whatsappBlacklisted` | boolean | Whether WhatsApp campaigns are blocked |
+|   ↳ `createdAt` | string | When the contact was created \(UTC\) |
+|   ↳ `modifiedAt` | string | When the contact was last changed \(UTC\) |
+|   ↳ `listIds` | array | IDs of the lists the contact is in |
+|   ↳ `listUnsubscribed` | array | IDs of the lists the contact unsubscribed from |
+|   ↳ `attributes` | json | Attribute values keyed by attribute name, such as FIRSTNAME |
+|   ↳ `consentGroups` | array | Consent groups and their status, when consent groups are enabled |
+|     ↳ `id` | number | Consent group ID |
+|     ↳ `status` | string | subscribed or unsubscribed |
+| `count` | number | Total number of matching records |
+
+</ReferenceDetails>
+
+### Brevo Add Contacts to List
+
+Add up to 150 existing contacts to a list by email, contact ID or ext_id (one kind per call).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | List ID |
+| `emails` | string | No | Email addresses of the contacts, comma-separated \(up to 150\) |
+| `ids` | string | No | Contact IDs, comma-separated \(up to 150\) |
+| `extIds` | string | No | ext_id values of the contacts, comma-separated \(up to 150\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `succeeded` | array | Emails, contact IDs or ext_ids that were changed |
+| `failed` | array | Emails, contact IDs or ext_ids that were not changed: not found, or already in the list \(add\) or not in it \(remove\) |
+| `total` | number | Number of contacts handled by a background process, when Brevo starts one |
+| `processId` | number | ID of the background process, when Brevo starts one \(removing all contacts\) |
+
+</ReferenceDetails>
+
+### Brevo Remove Contacts from List
+
+Remove up to 150 contacts from a list by email, contact ID or ext_id (one kind per call), or remove every contact. The contacts themselves are kept.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | List ID |
+| `emails` | string | No | Email addresses of the contacts, comma-separated \(up to 150\) |
+| `ids` | string | No | Contact IDs, comma-separated \(up to 150\) |
+| `extIds` | string | No | ext_id values of the contacts, comma-separated \(up to 150\) |
+| `all` | boolean | No | Remove every contact from the list instead of the ones given; runs as a background process |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `succeeded` | array | Emails, contact IDs or ext_ids that were changed |
+| `failed` | array | Emails, contact IDs or ext_ids that were not changed: not found, or already in the list \(add\) or not in it \(remove\) |
+| `total` | number | Number of contacts handled by a background process, when Brevo starts one |
+| `processId` | number | ID of the background process, when Brevo starts one \(removing all contacts\) |
+
+</ReferenceDetails>
+
+### Brevo List Folders
+
+List the folders that group contact lists, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Results per page, up to 50 \(default 10\) |
+| `offset` | number | No | Index of the first result to return \(default 0\) |
+| `sort` | string | No | Order by creation date: desc \(newest first, default\) or asc |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `folders` | array | Folders on this page |
+|   ↳ `id` | number | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `uniqueSubscribers` | number | Number of unique contacts in the folder |
+|   ↳ `totalSubscribers` | number | Number of contacts in the folder |
+|   ↳ `totalBlacklisted` | number | Number of blocklisted contacts in the folder |
+| `count` | number | Total number of matching records |
+
+</ReferenceDetails>
+
+### Brevo Create Folder
+
+Create a folder to group contact lists.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Folder name |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | ID of the new folder |
+
+</ReferenceDetails>
+
+### Brevo Update Folder
+
+Rename a folder.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | Folder ID |
+| `name` | string | Yes | New name |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `folderId` | string | ID of the renamed folder |
+
+</ReferenceDetails>
+
+### Brevo Delete Folder
+
+Permanently delete a folder and every contact list in it. This cannot be undone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | Folder ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `folderId` | string | ID of the deleted folder |
+
+</ReferenceDetails>
+
+### Brevo List Lists in Folder
+
+List the contact lists in a folder, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | Folder ID |
+| `limit` | number | No | Results per page, up to 50 \(default 10\) |
+| `offset` | number | No | Index of the first result to return \(default 0\) |
+| `sort` | string | No | Order by creation date: desc \(newest first, default\) or asc |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `lists` | array | Lists on this page |
+|   ↳ `id` | number | List ID |
+|   ↳ `name` | string | List name |
+|   ↳ `uniqueSubscribers` | number | Number of unique contacts in the list |
+|   ↳ `totalSubscribers` | number | Number of contacts in the list |
+|   ↳ `totalBlacklisted` | number | Number of blocklisted contacts in the list |
+|   ↳ `folderId` | number | ID of the folder the list is in |
+| `count` | number | Total number of matching records |
+
+</ReferenceDetails>
+
+### Brevo List Attributes
+
+List every contact attribute in the account with its category, type, and the values or options it allows.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `attributes` | array | Contact attributes |
+|   ↳ `name` | string | Attribute name |
+|   ↳ `category` | string | normal, transactional, category, calculated or global |
+|   ↳ `type` | string | text, date, float, id, boolean, multiple-choice or user |
+|   ↳ `enumeration` | array | Values of a category attribute \(label, value, valueStr\) |
+|     ↳ `label` | string | Label of the value |
+|     ↳ `value` | number | Numeric ID of the value |
+|     ↳ `valueStr` | string | The value as stored |
+|   ↳ `multiCategoryOptions` | array | Options of a multiple-choice attribute |
+|   ↳ `calculatedValue` | string | Formula of a calculated attribute |
+
+</ReferenceDetails>
+
+### Brevo Create Attribute
+
+Create a contact attribute. Normal, transactional and category attributes take a type; category attributes take their values; calculated and global attributes take a value formula.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `attributeCategory` | string | Yes | Attribute category: normal, transactional, category, calculated or global |
+| `attributeName` | string | Yes | Attribute name, such as FIRSTNAME |
+| `type` | string | No | Type for normal or transactional attributes: text, date, float, boolean, id \(transactional only\), multiple-choice or user \(normal only\). Category attributes always use category |
+| `value` | string | No | Formula or value of a calculated or global attribute |
+| `enumeration` | json | No | Values of a category attribute, such as \[\{"value": 1, "label": "Gold"\}, \{"value": 2, "label": "Silver"\}\]. Labels up to 200 characters |
+| `multiCategoryOptions` | string | No | Options of a normal multiple-choice attribute, comma-separated \(each up to 200 characters\) |
+| `isRecurring` | boolean | No | Whether the attribute is recurring \(calculated and global attributes only\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `attributeCategory` | string | Category of the attribute |
+| `attributeName` | string | Name of the attribute |
+
+</ReferenceDetails>
+
+### Brevo Update Attribute
+
+Update a contact attribute: the values of a category attribute, the formula of a calculated or global attribute, or the options of a multiple-choice attribute.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `attributeCategory` | string | Yes | Attribute category: normal, category, calculated or global |
+| `attributeName` | string | Yes | Attribute name, such as FIRSTNAME |
+| `value` | string | No | Formula or value of a calculated or global attribute |
+| `enumeration` | json | No | Values of a category attribute, such as \[\{"value": 1, "label": "Gold"\}, \{"value": 2, "label": "Silver"\}\]. Labels up to 200 characters |
+| `multiCategoryOptions` | string | No | Options of a normal multiple-choice attribute, comma-separated \(each up to 200 characters\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `attributeCategory` | string | Category of the attribute |
+| `attributeName` | string | Name of the attribute |
+
+</ReferenceDetails>
+
+### Brevo Delete Attribute
+
+Permanently delete a contact attribute.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `attributeCategory` | string | Yes | Attribute category: normal, transactional, category, calculated or global |
+| `attributeName` | string | Yes | Attribute name, such as FIRSTNAME |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `attributeCategory` | string | Category of the attribute |
+| `attributeName` | string | Name of the attribute |
+
+</ReferenceDetails>
+
+### Brevo List Segments
+
+List contact segments, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Results per page, up to 50 \(default 10\) |
+| `offset` | number | No | Index of the first result to return \(default 0\) |
+| `sort` | string | No | Order by creation date: desc \(newest first, default\) or asc |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `segments` | array | Segments on this page |
+|   ↳ `id` | number | Segment ID |
+|   ↳ `segmentName` | string | Segment name |
+|   ↳ `categoryName` | string | Segment category name |
+|   ↳ `updatedAt` | string | When the segment was last changed \(UTC\) |
+| `count` | number | Total number of matching records |
+
+</ReferenceDetails>
+
+### Brevo List Senders
+
+List the email senders (from name and address) set up in the account, for use in campaigns and templates.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | No | Only senders on this domain |
+| `ip` | string | No | Only senders using this dedicated IP |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `senders` | array | Senders |
+|   ↳ `id` | number | Sender ID |
+|   ↳ `name` | string | From name |
+|   ↳ `email` | string | From email address |
+|   ↳ `active` | boolean | Whether the sender is active |
+|   ↳ `ips` | array | Dedicated IPs of the sender \(ip, domain, weight\); empty on shared IPs |
+|     ↳ `ip` | string | Dedicated IP |
+|     ↳ `domain` | string | Domain of the IP |
+|     ↳ `weight` | number | Weight of the IP for this sender |
+
+</ReferenceDetails>
+
+### Brevo Send Email
+
+Send a transactional email now or at a scheduled time, from inline HTML or text or from a template with params. Supports cc, bcc, reply-to, tags, attached files or attachments by URL or base64, and personalized message versions.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `to` | json | No | Recipients. Comma-separated email addresses, or a JSON array such as \[\{"email": "ada@example.com", "name": "Ada"\}\]. Required unless messageVersions is given |
+| `senderEmail` | string | No | From email address, a verified sender. Required without a template |
+| `senderName` | string | No | From name, up to 70 characters |
+| `senderId` | number | No | Sender ID to use instead of senderEmail \(picks its dedicated IP pool\) |
+| `subject` | string | No | Subject. Required without a template |
+| `htmlContent` | string | No | HTML body. Required without a template; ignored with one |
+| `textContent` | string | No | Plain text body; ignored with a template |
+| `templateId` | number | No | ID of a transactional template to send |
+| `params` | json | No | Values for the template placeholders, such as \{"FNAME": "Ada", "ORDER": "1234"\} |
+| `cc` | json | No | Cc recipients. Comma-separated email addresses, or a JSON array such as \[\{"email": "ada@example.com", "name": "Ada"\}\] |
+| `bcc` | json | No | Bcc recipients. Comma-separated email addresses, or a JSON array such as \[\{"email": "ada@example.com", "name": "Ada"\}\] |
+| `replyToEmail` | string | No | Reply-to email address |
+| `replyToName` | string | No | Reply-to name, up to 70 characters |
+| `tags` | string | No | Tags to filter the email by in reports, comma-separated |
+| `scheduledAt` | string | No | Send later at this UTC date-time with a timezone, such as 2026-02-01T09:00:00.000+01:00. Delivery may be up to 5 minutes late |
+| `batchId` | string | No | UUIDv4 of the scheduled batch; Brevo generates one when left empty |
+| `headers` | json | No | Custom non-standard headers, such as \{"X-Mailin-custom": "order-1234", "IdempotencyKey": "abc-123"\}. Names are converted to Title-Case |
+| `attachment` | json | No | Attachments as a JSON array of \{"url": "https://..."\} or \{"content": "&lt;base64&gt;", "name": "invoice.pdf"\} |
+| `files` | file[] | No | Files to attach, up to 14 MB in total. Brevo takes common document, image, audio, video and archive types |
+| `messageVersions` | json | No | Personalized versions as a JSON array, each with its own "to" and optional params, subject, htmlContent, textContent, cc, bcc and replyTo. Up to 2000 recipients in all, 99 per version |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `messageId` | string | Message ID of the email |
+| `messageIds` | array | Message IDs, one per message version |
+| `batchId` | string | Batch ID of a scheduled send |
+
+</ReferenceDetails>
+
+### Brevo List Transactional Emails
+
+Find sent transactional emails by recipient, template or message ID. Covers the last 30 days unless a date range of up to one month is given.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | No | Recipient email address. Give email, templateId or messageId |
+| `templateId` | number | No | ID of the template the emails were sent with |
+| `messageId` | string | No | Message ID of the email |
+| `startDate` | string | No | Start date \(YYYY-MM-DD\); requires endDate, at most one month apart |
+| `endDate` | string | No | End date \(YYYY-MM-DD\); requires startDate |
+| `limit` | number | No | Results per page, up to 1000 \(default 500\) |
+| `offset` | number | No | Index of the first result to return \(default 0\) |
+| `sort` | string | No | Order by creation date: desc \(newest first, default\) or asc |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `emails` | array | Sent emails on this page |
+|   ↳ `uuid` | string | ID of the email sent to this recipient |
+|   ↳ `messageId` | string | Message ID |
+|   ↳ `email` | string | Recipient email address |
+|   ↳ `subject` | string | Subject |
+|   ↳ `date` | string | When the email was sent |
+|   ↳ `from` | string | Sender email address |
+|   ↳ `templateId` | number | Template ID |
+|   ↳ `tags` | array | Tags |
+| `count` | number | Total number of matching records |
+
+</ReferenceDetails>
+
+### Brevo Get Transactional Email
+
+Get the personalized content of a sent transactional email and its delivery events, by the uuid that List Transactional Emails returns.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `uuid` | string | Yes | uuid of the email sent to one recipient |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `email` | string | Recipient email address |
+| `subject` | string | Subject |
+| `date` | string | When the email was sent |
+| `templateId` | number | Template ID |
+| `attachmentCount` | number | Number of attachments |
+| `body` | string | Content of the email as sent |
+| `events` | array | Events on the email, such as sent, delivered and opened |
+|   ↳ `name` | string | Event name |
+|   ↳ `time` | string | When it happened |
+
+</ReferenceDetails>
+
+### Brevo List Email Events
+
+List transactional email events (delivered, opened, clicked, bounced, blocked, spam, unsubscribed and more), newest first. Covers the last 30 days unless dates or a number of days (up to 90) are given.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `event` | string | No | Only this event: requests, delivered, opened, clicks, hardBounces, softBounces, bounces, spam, invalid, deferred, blocked, unsubscribed, error or loadedByProxy |
+| `email` | string | No | Only events for this recipient email address |
+| `messageId` | string | No | Only events for this message ID |
+| `templateId` | number | No | Only events for emails sent with this template |
+| `days` | number | No | Number of past days to cover, including today \(up to 90\). Not with dates |
+| `startDate` | string | No | Start date \(YYYY-MM-DD\); requires endDate |
+| `endDate` | string | No | End date \(YYYY-MM-DD\); requires startDate. The range can be up to 90 days |
+| `limit` | number | No | Results per page, up to 5000 \(default 2500\) |
+| `offset` | number | No | Index of the first result to return \(default 0\) |
+| `sort` | string | No | Order by creation date: desc \(newest first, default\) or asc |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `events` | array | Events on this page |
+|   ↳ `event` | string | Event: requests, delivered, opened, clicks, hardBounces, softBounces, bounces, spam, invalid, deferred, blocked, unsubscribed, error or loadedByProxy |
+|   ↳ `email` | string | Recipient email address |
+|   ↳ `date` | string | When the event happened \(UTC\) |
+|   ↳ `messageId` | string | Message ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `from` | string | Sender email address |
+|   ↳ `templateId` | number | Template ID |
+|   ↳ `tag` | string | Tag of the email |
+|   ↳ `reason` | string | Bounce reason |
+|   ↳ `link` | string | Link clicked or loaded |
+|   ↳ `ip` | string | IP address of an open or click |
+
+</ReferenceDetails>
+
+### Brevo List Templates
+
+List transactional email templates with their subject, sender, status and HTML, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateStatus` | boolean | No | Only active \(true\) or inactive \(false\) templates |
+| `limit` | number | No | Results per page, up to 1000 \(default 50\) |
+| `offset` | number | No | Index of the first result to return \(default 0\) |
+| `sort` | string | No | Order by creation date: desc \(newest first, default\) or asc |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `templates` | array | Templates on this page |
+|   ↳ `id` | number | Template ID |
+|   ↳ `name` | string | Template name |
+|   ↳ `subject` | string | Subject |
+|   ↳ `isActive` | boolean | Whether the template is active |
+|   ↳ `testSent` | boolean | Whether a test email has been sent |
+|   ↳ `sender` | json | Sender of the template \(id, name, email\) |
+|     ↳ `id` | string | Sender ID |
+|     ↳ `name` | string | From name |
+|     ↳ `email` | string | From email address |
+|   ↳ `replyTo` | string | Reply-to email address |
+|   ↳ `toField` | string | Personalized To field |
+|   ↳ `tag` | string | Tag |
+|   ↳ `htmlContent` | string | HTML content |
+|   ↳ `createdAt` | string | When the template was created \(UTC\) |
+|   ↳ `modifiedAt` | string | When the template was last changed \(UTC\) |
+|   ↳ `doiTemplate` | boolean | Whether it is a double opt-in template |
+|   ↳ `customTemplateId` | string | Custom template ID, when one was set |
+| `count` | number | Total number of matching records |
+
+</ReferenceDetails>
+
+### Brevo Get Template
+
+Get a transactional email template by its numeric ID or custom ID, with its subject, sender, status and HTML.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateId` | string | Yes | Template ID, or the custom template ID set when it was created |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `template` | json | The template |
+|   ↳ `id` | number | Template ID |
+|   ↳ `name` | string | Template name |
+|   ↳ `subject` | string | Subject |
+|   ↳ `isActive` | boolean | Whether the template is active |
+|   ↳ `testSent` | boolean | Whether a test email has been sent |
+|   ↳ `sender` | json | Sender of the template \(id, name, email\) |
+|     ↳ `id` | string | Sender ID |
+|     ↳ `name` | string | From name |
+|     ↳ `email` | string | From email address |
+|   ↳ `replyTo` | string | Reply-to email address |
+|   ↳ `toField` | string | Personalized To field |
+|   ↳ `tag` | string | Tag |
+|   ↳ `htmlContent` | string | HTML content |
+|   ↳ `createdAt` | string | When the template was created \(UTC\) |
+|   ↳ `modifiedAt` | string | When the template was last changed \(UTC\) |
+|   ↳ `doiTemplate` | boolean | Whether it is a double opt-in template |
+|   ↳ `customTemplateId` | string | Custom template ID, when one was set |
+
+</ReferenceDetails>
+
+### Brevo Create Template
+
+Create a transactional email template from HTML or an HTML URL. New templates are inactive unless Active is set.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateName` | string | Yes | Template name |
+| `subject` | string | Yes | Subject |
+| `senderEmail` | string | No | From email address, a verified sender. Give senderEmail or senderId |
+| `senderName` | string | No | From name |
+| `senderId` | number | No | Sender ID to use instead of senderEmail |
+| `htmlContent` | string | No | HTML body, more than 10 characters. Give htmlContent or htmlUrl |
+| `htmlUrl` | string | No | URL of the HTML body |
+| `replyTo` | string | No | Reply-to email address |
+| `toField` | string | No | Personalized To field, such as \{FNAME\} \{LNAME\}, or \{\{contact.FNAME\}\} \{\{contact.LNAME\}\} when params are used |
+| `tag` | string | No | Tag of the template |
+| `attachmentUrl` | string | No | Public URL of a file to attach to every email sent with the template |
+| `isActive` | boolean | No | Whether the template is active and can be sent |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | ID of the new template |
+
+</ReferenceDetails>
+
+### Brevo Update Template
+
+Update a transactional email template; only the fields given change. Use it to activate or deactivate a template.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateId` | string | Yes | Template ID, or the custom template ID set when it was created |
+| `templateName` | string | No | New template name |
+| `subject` | string | No | Subject |
+| `senderEmail` | string | No | From email address, a verified sender. Give senderEmail or senderId |
+| `senderName` | string | No | From name |
+| `senderId` | number | No | Sender ID to use instead of senderEmail |
+| `htmlContent` | string | No | HTML body, more than 10 characters. Give htmlContent or htmlUrl |
+| `htmlUrl` | string | No | URL of the HTML body |
+| `replyTo` | string | No | Reply-to email address |
+| `toField` | string | No | Personalized To field, such as \{FNAME\} \{LNAME\}, or \{\{contact.FNAME\}\} \{\{contact.LNAME\}\} when params are used |
+| `tag` | string | No | Tag of the template |
+| `attachmentUrl` | string | No | Public URL of a file to attach to every email sent with the template |
+| `isActive` | boolean | No | Whether the template is active and can be sent |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `templateId` | string | ID of the updated template |
+
+</ReferenceDetails>
+
+### Brevo Delete Template
+
+Permanently delete an inactive transactional email template. Deactivate an active template with Update Template first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateId` | string | Yes | Numeric template ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `templateId` | string | ID of the deleted template |
+
+</ReferenceDetails>
+
+### Brevo Send Test Template
+
+Send a test email of a transactional template to the given addresses, or to the whole test list when none are given. Brevo limits test sends per day.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateId` | string | Yes | Numeric template ID |
+| `emailTo` | string | No | Email addresses to send the test to, comma-separated. Leave empty for the test list |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `templateId` | string | ID of the tested template |
+
+</ReferenceDetails>
+
+### Brevo List Email Campaigns
+
+List email campaigns, newest first, one page at a time. Filter by type, status or send date, and ask for global, link or domain statistics.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `type` | string | No | Only campaigns of this type: classic or trigger |
+| `status` | string | No | Only campaigns with this status: draft, sent, queued, suspended, archive, inProcess, inReview, cancelling or cancelled |
+| `statistics` | string | No | Statistics to include: globalStats, linksStats or statsByDomain. Covers events from the last 6 months |
+| `startDate` | string | No | Only campaigns sent from this date-time, such as 2026-01-01T00:00:00.000Z; requires endDate, with status empty or sent |
+| `endDate` | string | No | Only campaigns sent up to this date-time; requires startDate, at most 2 years after it |
+| `excludeHtmlContent` | boolean | No | Return htmlContent as an empty string to keep results small |
+| `limit` | number | No | Results per page, up to 100 \(default 50\) |
+| `offset` | number | No | Index of the first result to return \(default 0\) |
+| `sort` | string | No | Order by creation date: desc \(newest first, default\) or asc |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaigns` | array | Campaigns on this page |
+|   ↳ `id` | number | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `type` | string | classic or trigger |
+|   ↳ `status` | string | draft, sent, archive, queued, suspended, in_process, in_review, cancelling or cancelled |
+|   ↳ `subject` | string | Subject, when A/B testing is off |
+|   ↳ `previewText` | string | Preview text |
+|   ↳ `sender` | json | Sender \(id, name, email\) |
+|     ↳ `id` | number | Sender ID |
+|     ↳ `name` | string | From name |
+|     ↳ `email` | string | From email address |
+|   ↳ `replyTo` | string | Reply-to email address |
+|   ↳ `toField` | string | Personalized To field |
+|   ↳ `tag` | string | Tag |
+|   ↳ `tags` | array | Tags |
+|   ↳ `header` | string | Header |
+|   ↳ `footer` | string | Footer |
+|   ↳ `attachmentFile` | string | URL of the attached file, when there is one |
+|   ↳ `inlineImageActivation` | boolean | Whether images are embedded in the email |
+|   ↳ `mirrorActive` | boolean | Whether the view-in-browser link is on |
+|   ↳ `sendAtBestTime` | boolean | Whether each contact gets it at their best time |
+|   ↳ `recurring` | boolean | Trigger campaigns only: whether a contact can get it more than once |
+|   ↳ `abTesting` | boolean | Whether A/B testing is on |
+|   ↳ `subjectA` | string | Subject A of an A/B test |
+|   ↳ `subjectB` | string | Subject B of an A/B test |
+|   ↳ `splitRule` | number | Percent of recipients in each A/B test group |
+|   ↳ `winnerCriteria` | string | How the A/B winner is picked: open or click |
+|   ↳ `winnerDelay` | number | Hours the A/B test runs before the winner is sent |
+|   ↳ `scheduledAt` | string | When it is scheduled to send \(UTC\) |
+|   ↳ `sentDate` | string | When it was sent \(UTC\) |
+|   ↳ `createdAt` | string | When the campaign was created \(UTC\) |
+|   ↳ `modifiedAt` | string | When the campaign was last changed \(UTC\) |
+|   ↳ `testSent` | boolean | Whether a test email has been sent |
+|   ↳ `shareLink` | string | Public share link |
+|   ↳ `htmlContent` | string | HTML content \(empty when excluded\) |
+|   ↳ `recipients` | json | Lists and segments the campaign goes to or excludes |
+|     ↳ `lists` | array | List IDs |
+|     ↳ `exclusionLists` | array | Excluded list IDs |
+|     ↳ `segments` | array | Segment IDs |
+|     ↳ `excludedSegments` | array | Excluded segment IDs |
+|   ↳ `statistics` | json | Statistics: globalStats \(sent, delivered, uniqueViews, uniqueClicks, opensRate, hardBounces, softBounces, unsubscriptions, complaints, …\), campaignStats per list, linksStats, and the breakdown asked for |
+| `count` | number | Total number of matching records |
+
+</ReferenceDetails>
+
+### Brevo Get Email Campaign
+
+Get an email campaign report: its settings, recipients, content and statistics (opens, clicks, bounces, unsubscriptions).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | Campaign ID |
+| `statistics` | string | No | Only this statistic: globalStats, linksStats, statsByDomain, statsByDevice or statsByBrowser |
+| `excludeHtmlContent` | boolean | No | Return htmlContent as an empty string to keep the result small |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaign` | json | The campaign |
+|   ↳ `id` | number | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `type` | string | classic or trigger |
+|   ↳ `status` | string | draft, sent, archive, queued, suspended, in_process, in_review, cancelling or cancelled |
+|   ↳ `subject` | string | Subject, when A/B testing is off |
+|   ↳ `previewText` | string | Preview text |
+|   ↳ `sender` | json | Sender \(id, name, email\) |
+|     ↳ `id` | number | Sender ID |
+|     ↳ `name` | string | From name |
+|     ↳ `email` | string | From email address |
+|   ↳ `replyTo` | string | Reply-to email address |
+|   ↳ `toField` | string | Personalized To field |
+|   ↳ `tag` | string | Tag |
+|   ↳ `tags` | array | Tags |
+|   ↳ `header` | string | Header |
+|   ↳ `footer` | string | Footer |
+|   ↳ `attachmentFile` | string | URL of the attached file, when there is one |
+|   ↳ `inlineImageActivation` | boolean | Whether images are embedded in the email |
+|   ↳ `mirrorActive` | boolean | Whether the view-in-browser link is on |
+|   ↳ `sendAtBestTime` | boolean | Whether each contact gets it at their best time |
+|   ↳ `recurring` | boolean | Trigger campaigns only: whether a contact can get it more than once |
+|   ↳ `abTesting` | boolean | Whether A/B testing is on |
+|   ↳ `subjectA` | string | Subject A of an A/B test |
+|   ↳ `subjectB` | string | Subject B of an A/B test |
+|   ↳ `splitRule` | number | Percent of recipients in each A/B test group |
+|   ↳ `winnerCriteria` | string | How the A/B winner is picked: open or click |
+|   ↳ `winnerDelay` | number | Hours the A/B test runs before the winner is sent |
+|   ↳ `scheduledAt` | string | When it is scheduled to send \(UTC\) |
+|   ↳ `sentDate` | string | When it was sent \(UTC\) |
+|   ↳ `createdAt` | string | When the campaign was created \(UTC\) |
+|   ↳ `modifiedAt` | string | When the campaign was last changed \(UTC\) |
+|   ↳ `testSent` | boolean | Whether a test email has been sent |
+|   ↳ `shareLink` | string | Public share link |
+|   ↳ `htmlContent` | string | HTML content \(empty when excluded\) |
+|   ↳ `recipients` | json | Lists and segments the campaign goes to or excludes |
+|     ↳ `lists` | array | List IDs |
+|     ↳ `exclusionLists` | array | Excluded list IDs |
+|     ↳ `segments` | array | Segment IDs |
+|     ↳ `excludedSegments` | array | Excluded segment IDs |
+|   ↳ `statistics` | json | Statistics: globalStats \(sent, delivered, uniqueViews, uniqueClicks, opensRate, hardBounces, softBounces, unsubscriptions, complaints, …\), campaignStats per list, linksStats, and the breakdown asked for |
+
+</ReferenceDetails>
+
+### Brevo Create Email Campaign
+
+Create an email campaign for lists or segments from HTML, an HTML URL or an active template. It stays a draft unless a send time is given; send it with Send Email Campaign Now.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Campaign name |
+| `subject` | string | No | Subject. Required unless A/B testing is on |
+| `senderEmail` | string | No | From email address, a verified sender. Give senderEmail or senderId |
+| `senderName` | string | No | From name |
+| `senderId` | number | No | Sender ID to use instead of senderEmail |
+| `htmlContent` | string | No | HTML body, over 10 characters and under 1 MB. Give one of htmlContent, htmlUrl or templateId |
+| `htmlUrl` | string | No | URL of the HTML body |
+| `listIds` | string | No | IDs of the lists to send to, comma-separated. Required with scheduledAt |
+| `segmentIds` | string | No | IDs of the segments to send to, comma-separated, when listIds is not used |
+| `exclusionListIds` | string | No | IDs of lists to leave out, comma-separated |
+| `exclusionSegmentIds` | string | No | IDs of segments to leave out, comma-separated |
+| `scheduledAt` | string | No | When to send, with a timezone, such as 2026-02-01T09:00:00+01:00 |
+| `previewText` | string | No | Preview text shown after the subject in inboxes |
+| `replyTo` | string | No | Reply-to email address |
+| `toField` | string | No | Personalized To field, such as \{FNAME\} \{LNAME\} |
+| `tag` | string | No | Tag |
+| `params` | json | No | Values for placeholders in a classic campaign using the new template language, such as \{"FNAME": "Joe"\} |
+| `attachmentUrl` | string | No | Public URL of a file to attach |
+| `header` | string | No | Header |
+| `footer` | string | No | Footer |
+| `utmCampaign` | string | No | utm_campaign value \(letters, digits and spaces\); defaults to the campaign name |
+| `inlineImageActivation` | boolean | No | Embed images in the email \(under 4 MB; at most 5000 recipients\) |
+| `mirrorActive` | boolean | No | Include a link to view the email in a browser |
+| `sendAtBestTime` | boolean | No | Send to each contact at their best time on the scheduled date |
+| `abTesting` | boolean | No | Test two subjects \(subjectA, subjectB\) on a sample before sending the winner |
+| `subjectA` | string | No | Subject A of the A/B test |
+| `subjectB` | string | No | Subject B of the A/B test |
+| `splitRule` | number | No | Percent of recipients in each A/B test group, 1 to 50 |
+| `winnerCriteria` | string | No | How the A/B winner is picked: open or click. Required when splitRule is under 50 |
+| `winnerDelay` | number | No | Hours the A/B test runs before the winner is sent, 1 to 168 |
+| `unsubscriptionPageId` | string | No | ID of the unsubscription page to use instead of the default |
+| `updateFormId` | string | No | ID of the update-profile form; required when the template has \{\{ update_profile \}\} |
+| `templateId` | number | No | ID of an active transactional template whose content to copy |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | ID of the new campaign |
+
+</ReferenceDetails>
+
+### Brevo Update Email Campaign
+
+Update a draft or scheduled email campaign: its name, subject, sender, content, recipients, send time or A/B test. Only the fields given change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | Campaign ID |
+| `name` | string | No | New campaign name |
+| `subject` | string | No | Subject, used when A/B testing is off |
+| `senderEmail` | string | No | From email address, a verified sender. Give senderEmail or senderId |
+| `senderName` | string | No | From name |
+| `senderId` | number | No | Sender ID to use instead of senderEmail |
+| `htmlContent` | string | No | HTML body, over 10 characters and under 1 MB. Give htmlContent or htmlUrl |
+| `htmlUrl` | string | No | URL of the HTML body |
+| `listIds` | string | No | IDs of the lists to send to, comma-separated. Required with scheduledAt |
+| `segmentIds` | string | No | IDs of the segments to send to, comma-separated, when listIds is not used |
+| `exclusionListIds` | string | No | IDs of lists to leave out, comma-separated |
+| `exclusionSegmentIds` | string | No | IDs of segments to leave out, comma-separated |
+| `scheduledAt` | string | No | When to send, with a timezone, such as 2026-02-01T09:00:00+01:00 |
+| `previewText` | string | No | Preview text shown after the subject in inboxes |
+| `replyTo` | string | No | Reply-to email address |
+| `toField` | string | No | Personalized To field, such as \{FNAME\} \{LNAME\} |
+| `tag` | string | No | Tag |
+| `params` | json | No | Values for placeholders in a classic campaign using the new template language, such as \{"FNAME": "Joe"\} |
+| `attachmentUrl` | string | No | Public URL of a file to attach |
+| `header` | string | No | Header |
+| `footer` | string | No | Footer |
+| `utmCampaign` | string | No | utm_campaign value \(letters, digits and spaces\); defaults to the campaign name |
+| `inlineImageActivation` | boolean | No | Embed images in the email \(under 4 MB; at most 5000 recipients\) |
+| `mirrorActive` | boolean | No | Include a link to view the email in a browser |
+| `sendAtBestTime` | boolean | No | Send to each contact at their best time on the scheduled date |
+| `abTesting` | boolean | No | Test two subjects \(subjectA, subjectB\) on a sample before sending the winner |
+| `subjectA` | string | No | Subject A of the A/B test |
+| `subjectB` | string | No | Subject B of the A/B test |
+| `splitRule` | number | No | Percent of recipients in each A/B test group, 1 to 50 |
+| `winnerCriteria` | string | No | How the A/B winner is picked: open or click. Required when splitRule is under 50 |
+| `winnerDelay` | number | No | Hours the A/B test runs before the winner is sent, 1 to 168 |
+| `unsubscriptionPageId` | string | No | ID of the unsubscription page to use instead of the default |
+| `updateFormId` | string | No | ID of the update-profile form; required when the template has \{\{ update_profile \}\} |
+| `recurring` | boolean | No | Trigger campaigns only: let a contact receive the campaign more than once \(default false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaignId` | string | Campaign ID |
+
+</ReferenceDetails>
+
+### Brevo Send Email Campaign Now
+
+Send an email campaign to its recipients now. The campaign needs recipients and content, and the account enough credits.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | Campaign ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaignId` | string | Campaign ID |
+
+</ReferenceDetails>
+
+### Brevo Send Test Email Campaign
+
+Send a test of an email campaign to up to 50 addresses (100 on Enterprise), or to the whole test list when none are given. Brevo limits test sends per day.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | Campaign ID |
+| `emailTo` | string | No | Email addresses to send the test to, comma-separated. Leave empty for the test list |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaignId` | string | Campaign ID |
+
+</ReferenceDetails>
+
+### Brevo Update Email Campaign Status
+
+Change the status of an email campaign: suspend, cancel, archive or unarchive it, return it to draft, or replicate it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | Campaign ID |
+| `status` | string | Yes | New status: suspended, cancel, archive, darchive \(unarchive\), draft, queued, sent, replicate, or replicateTemplate \(template campaigns only\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaignId` | string | Campaign ID |
+
+</ReferenceDetails>
+
+### Brevo Delete Email Campaign
+
+Delete an email campaign that has not been scheduled.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | Campaign ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaignId` | string | Campaign ID |
+
+</ReferenceDetails>
+
+### Brevo Send SMS
+
+Send a transactional or marketing SMS to one mobile number, from text or an SMS template. Uses SMS credits; text over 160 characters is sent as several messages.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `sender` | string | Yes | Sender name: up to 11 letters and digits, or a number of up to 15 digits |
+| `recipient` | string | Yes | Mobile number with country code, such as +33612345678 |
+| `content` | string | No | Message text. Give content or templateId |
+| `templateId` | number | No | ID of the SMS template to send instead of content |
+| `params` | json | No | Values for the template placeholders, such as \{"FNAME": "Joe"\} |
+| `type` | string | No | transactional \(default\) or marketing. A message with a STOP code is sent as marketing |
+| `tag` | string | No | Tags for the message, comma-separated \(up to 10\) |
+| `webUrl` | string | No | Webhook URL Brevo calls for each event on the message, such as delivered |
+| `unicodeEnabled` | boolean | No | Send the text as unicode, for characters outside the GSM alphabet \(default false\) |
+| `organisationPrefix` | string | No | Brand name added before the text, recommended by U.S. carriers |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `messageId` | number | Message ID |
+| `reference` | string | Message reference |
+| `smsCount` | number | Number of SMS the text was split into |
+| `usedCredits` | number | SMS credits used |
+| `remainingCredits` | number | SMS credits left |
+
+</ReferenceDetails>
+
+### Brevo Get Account
+
+Get the Brevo account: owner, company, plans and remaining credits, and the SMTP relay settings.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `organizationId` | string | Organization ID |
+| `userId` | number | User ID |
+| `email` | string | Login email address |
+| `firstName` | string | First name |
+| `lastName` | string | Last name |
+| `companyName` | string | Company name |
+| `enterprise` | boolean | Whether the account has enterprise features |
+| `address` | json | Company address |
+|   ↳ `street` | string | Street |
+|   ↳ `city` | string | City |
+|   ↳ `zipCode` | string | Zip code |
+|   ↳ `country` | string | Country |
+| `plan` | array | Plans and their remaining credits |
+|   ↳ `type` | string | payAsYouGo, free, subscription or sms |
+|   ↳ `credits` | number | Remaining credits |
+|   ↳ `creditsType` | string | Credit type, such as sendLimit |
+|   ↳ `startDate` | string | Plan start date |
+|   ↳ `endDate` | string | Plan end date |
+| `planVerticals` | array | Plans per product area \(Marketing, Chat, CRM\) |
+|   ↳ `planCategory` | string | Marketing, Chat or CRM |
+|   ↳ `planType` | string | Plan type |
+|   ↳ `name` | string | Plan name |
+|   ↳ `status` | string | active or inactive |
+|   ↳ `startDate` | string | Plan start date \(Unix timestamp\) |
+|   ↳ `endDate` | string | Plan end date \(Unix timestamp\) |
+|   ↳ `users` | json | User seats \(purchasedSeats, usedSeats\) |
+|   ↳ `credits` | string | Credits of the plan |
+| `relay` | json | Transactional email \(SMTP relay\) settings |
+|   ↳ `enabled` | boolean | Whether transactional email is enabled |
+|   ↳ `data` | json | SMTP relay host, port and login \(relay, port, userName\) |
+| `marketingAutomation` | json | Marketing Automation status and tracker key |
+|   ↳ `enabled` | boolean | Whether Marketing Automation is on |
+|   ↳ `key` | string | Tracker ID |
+
+</ReferenceDetails>
+
+

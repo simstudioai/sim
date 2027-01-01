@@ -1,20 +1,7 @@
+import { requireParams } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
-/**
- * A copy of a shared field map with the named fields required, in the same order, for a Create
- * tool whose Update counterpart takes every field as optional.
- */
-export function requireFreshserviceParams<T extends ToolConfig['params']>(
-  params: T,
-  names: readonly (keyof T & string)[]
-): ToolConfig['params'] {
-  return Object.fromEntries(
-    Object.entries(params).map(([name, param]) => [
-      name,
-      names.some((required) => required === name) ? { ...param, required: true } : param,
-    ])
-  )
-}
+export const requireFreshserviceParams = requireParams
 
 export const FRESHSERVICE_WORKSPACE_PARAM = {
   type: 'number',
@@ -207,7 +194,7 @@ export const FRESHSERVICE_PROBLEM_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'When it is due (ISO 8601)',
+    description: 'When it is due (ISO 8601); two days after creation when omitted on create',
   },
   knownError: {
     type: 'boolean',
@@ -301,7 +288,8 @@ export const FRESHSERVICE_CHANGE_PARAMS = {
     type: 'number',
     required: false,
     visibility: 'user-or-llm',
-    description: '1 open, 2 planning, 3 approval, 4 pending release, 5 pending review, 6 closed',
+    description:
+      '1 open, 2 planning, 3 awaiting approval, 4 pending release, 5 pending review, 6 closed. On create, only the first status of the lifecycle (the default)',
   },
   impact: {
     type: 'number',
@@ -557,11 +545,190 @@ export const FRESHSERVICE_REQUESTER_PARAMS = {
     visibility: 'user-or-llm',
     description: 'Address',
   },
+  timeFormat: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'How they see times: 12h or 24h',
+  },
+  backgroundInformation: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Background information',
+  },
+  vipUser: {
+    type: 'boolean',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Whether they are a VIP',
+  },
+  externalId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Their ID in an identity provider such as Okta; unique across users',
+  },
+  canSeeDepartmentTickets: {
+    type: 'boolean',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Whether they can see tickets raised by other members of their departments; needs a department',
+  },
   customFields: {
     type: 'json',
     required: false,
     visibility: 'user-or-llm',
     description: 'Custom field values by field name',
+  },
+} as const satisfies ToolConfig['params']
+
+/** Fields of agents that Create and Update share, as Update takes them. */
+export const FRESHSERVICE_AGENT_PARAMS = {
+  firstName: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'First name',
+  },
+  lastName: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Last name',
+  },
+  email: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Email address; no other agent or requester can have it',
+  },
+  occasional: {
+    type: 'boolean',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'True for an occasional agent, false for a full-time agent, who uses a full-time license (default false)',
+  },
+  jobTitle: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Job title',
+  },
+  workPhone: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Work phone number',
+  },
+  mobilePhone: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Mobile phone number',
+  },
+  departmentIds: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Comma-separated department IDs. Replaces the current list on update',
+  },
+  canSeeDepartmentTickets: {
+    type: 'boolean',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Whether the agent can see tickets raised by other members of their departments; needs a department',
+  },
+  reportingManagerId: {
+    type: 'number',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'User ID of their manager',
+  },
+  locationId: {
+    type: 'number',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Location ID',
+  },
+  timeZone: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Time zone, such as Eastern Time (US & Canada); needs a plan with time zones',
+  },
+  timeFormat: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'How the agent sees times: 12h or 24h',
+  },
+  language: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Language code, such as en; needs a plan with languages',
+  },
+  address: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Address',
+  },
+  backgroundInformation: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Background information about the agent',
+  },
+  signature: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Email signature as HTML',
+  },
+  externalId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Their ID in another system, such as an HR system; unique across users',
+  },
+  memberOf: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Comma-separated IDs of the groups the agent is a member of. Replaces the current list on update',
+  },
+  observerOf: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Comma-separated IDs of the groups the agent observes. Replaces the current list on update',
+  },
+  roles: {
+    type: 'json',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'JSON array of roles, such as [{"role_id": 7, "assignment_scope": "specified_groups", "groups": [4]}]. assignment_scope is entire_helpdesk, member_groups, specified_groups or assigned_items; groups only with specified_groups. Replaces all roles on update',
+  },
+  workspaceIds: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Comma-separated IDs of the workspaces to add the agent to. Replaces the current list on update',
+  },
+  customFields: {
+    type: 'json',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Custom agent field values by field name',
   },
 } as const satisfies ToolConfig['params']
 
@@ -607,7 +774,13 @@ export const FRESHSERVICE_ASSET_PARAMS = {
     type: 'number',
     required: false,
     visibility: 'user-or-llm',
-    description: 'User ID of the person using it',
+    description: 'User ID of the person using it; not with userEmail',
+  },
+  userEmail: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Email of an existing user using it, instead of userId',
   },
   agentId: {
     type: 'number',
@@ -645,6 +818,12 @@ export const FRESHSERVICE_ASSET_PARAMS = {
     visibility: 'user-or-llm',
     description:
       'Fields of its asset type, such as {"serial_number_25": "SN1"}, from List Asset Type Fields',
+  },
+  endOfLife: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'End-of-life date only, such as 2030-01-31; a time is refused',
   },
 } as const satisfies ToolConfig['params']
 
@@ -696,7 +875,8 @@ export const FRESHSERVICE_ARTICLE_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'When to review it next (YYYY-MM-DD)',
+    description:
+      'When to review it next, in ISO 8601 such as 2027-06-30T00:00:00Z; not in the past',
   },
 } as const satisfies ToolConfig['params']
 
@@ -712,7 +892,15 @@ export const FRESHSERVICE_TIME_ENTRY_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Time spent as hours and minutes, such as 01:30',
+    description:
+      'Time spent as hours and minutes, such as 01:30; required unless timerRunning is true, and not allowed with it',
+  },
+  timerRunning: {
+    type: 'boolean',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'True to start a timer, false to stop it. An agent can run only one timer at a time',
   },
   note: {
     type: 'string',
@@ -758,7 +946,7 @@ export const FRESHSERVICE_TASK_PARAMS = {
     type: 'number',
     required: false,
     visibility: 'user-or-llm',
-    description: '1 open, 2 in progress, 3 completed',
+    description: '1 open, 2 in progress, 3 completed, 4 blocked',
   },
   dueDate: {
     type: 'string',
@@ -770,7 +958,7 @@ export const FRESHSERVICE_TASK_PARAMS = {
     type: 'number',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Seconds before the due date to send a reminder',
+    description: 'Seconds before the due date to send a reminder: 0, 900, 1800, 2700, 3600 or 7200',
   },
   agentId: {
     type: 'number',

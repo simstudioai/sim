@@ -3,9 +3,17 @@ import {
   brexIdempotencyHeader,
   defineBrexKeyedSite,
 } from '@/tools/brex/idempotency'
-import type { BrexCreateSpendLimitParams, BrexCreateSpendLimitResponse } from '@/tools/brex/types'
-import { BREX_SPEND_LIMIT_PERIOD_BALANCE_PROPERTIES } from '@/tools/brex/types'
-import { BREX_API_BASE, buildBrexHeaders, parseBrexJson, splitBrexIdList } from '@/tools/brex/utils'
+import type { BrexCreateSpendLimitParams, BrexGetSpendLimitResponse } from '@/tools/brex/types'
+import { BREX_SPEND_LIMIT_OUTPUTS } from '@/tools/brex/types'
+import {
+  BREX_API_BASE,
+  buildBrexHeaders,
+  isBlankBrexNumber,
+  mapBrexSpendLimit,
+  parseBrexJson,
+  splitBrexIdList,
+  toBrexLimitBufferPercentage,
+} from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -14,26 +22,9 @@ const DELIVERY = defineBrexKeyedSite(
   'a second card program of the same size would be created, doubling the spend the company has authorized'
 )
 
-/**
- * True when an optional canvas value was left blank. Saved workflows can carry `null` or `''`
- * for a cleared field, which `Number()` would silently turn into `0`.
- */
-function isUnset(value: unknown): value is undefined | null | '' {
-  return value === undefined || value === null || (typeof value === 'string' && !value.trim())
-}
-
-/** Brex accepts `limit_buffer_percentage` only as a 0-100 integer; reject anything else before the request. */
-function toLimitBufferPercentage(value: number): number {
-  const percentage = Number(value)
-  if (!Number.isInteger(percentage) || percentage < 0 || percentage > 100) {
-    throw new Error('Limit buffer percentage must be a whole number from 0 to 100')
-  }
-  return percentage
-}
-
 export const brexCreateSpendLimitTool: ToolConfig<
   BrexCreateSpendLimitParams & BrexDeliveryContextParams,
-  BrexCreateSpendLimitResponse
+  BrexGetSpendLimitResponse
 > = {
   id: 'brex_create_spend_limit',
   name: 'Brex Create Spend Limit',
@@ -183,6 +174,19 @@ export const brexCreateSpendLimitTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Comma-separated user IDs of the spend limit members',
     },
+    legalEntityId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'ID of the legal entity the spend limit expenses are attributed to (defaults to the account default)',
+    },
+    departmentId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'ID of the department the spend limit expenses are attributed to',
+    },
   },
 
   request: {
@@ -211,8 +215,8 @@ export const brexCreateSpendLimitTool: ToolConfig<
           },
           authorization_type: params.authorizationType,
           rollover_refresh_rate: params.rolloverRefreshRate,
-          ...(!isUnset(params.limitBufferPercentage)
-            ? { limit_buffer_percentage: toLimitBufferPercentage(params.limitBufferPercentage) }
+          ...(!isBlankBrexNumber(params.limitBufferPercentage)
+            ? { limit_buffer_percentage: toBrexLimitBufferPercentage(params.limitBufferPercentage) }
             : {}),
         },
       }
@@ -220,66 +224,23 @@ export const brexCreateSpendLimitTool: ToolConfig<
       if (params.parentBudgetId) body.parent_budget_id = params.parentBudgetId
       if (params.startDate) body.start_date = params.startDate
       if (params.endDate) body.end_date = params.endDate
-      if (!isUnset(params.transactionLimitAmount)) {
+      if (!isBlankBrexNumber(params.transactionLimitAmount)) {
         body.transaction_limit = { amount: params.transactionLimitAmount, currency }
       }
       const ownerUserIds = splitBrexIdList(params.ownerUserIds)
       if (ownerUserIds) body.owner_user_ids = ownerUserIds
       const memberUserIds = splitBrexIdList(params.memberUserIds)
       if (memberUserIds) body.member_user_ids = memberUserIds
+      if (params.legalEntityId) body.legal_entity_id = params.legalEntityId
+      if (params.departmentId) body.department_id = params.departmentId
       return body
     },
   },
 
   transformResponse: async (response) => {
     const data = await parseBrexJson(response)
-    return {
-      success: true,
-      output: {
-        id: data.id ?? '',
-        accountId: data.account_id ?? '',
-        name: data.name ?? '',
-        description: data.description ?? null,
-        parentBudgetId: data.parent_budget_id ?? null,
-        status: data.status ?? '',
-        periodRecurrenceType: data.period_recurrence_type ?? '',
-        spendType: data.spend_type ?? '',
-        startDate: data.start_date ?? null,
-        endDate: data.end_date ?? null,
-        ownerUserIds: data.owner_user_ids ?? [],
-        memberUserIds: data.member_user_ids ?? [],
-        currentPeriodBalance: data.current_period_balance ?? null,
-        authorizationSettings: data.authorization_settings ?? null,
-      },
-    }
+    return { success: true, output: mapBrexSpendLimit(data) }
   },
 
-  outputs: {
-    id: { type: 'string', description: 'Unique spend limit ID' },
-    accountId: { type: 'string', description: 'Account ID the spend limit belongs to' },
-    name: { type: 'string', description: 'Spend limit name' },
-    description: { type: 'string', description: 'Spend limit description', optional: true },
-    parentBudgetId: { type: 'string', description: 'Parent budget ID', optional: true },
-    status: { type: 'string', description: 'Spend limit status' },
-    periodRecurrenceType: {
-      type: 'string',
-      description: 'Period recurrence (PER_WEEK, PER_MONTH, PER_QUARTER, PER_YEAR, ONE_TIME)',
-    },
-    spendType: { type: 'string', description: 'Spend type of the limit' },
-    startDate: { type: 'string', description: 'Spend limit start date', optional: true },
-    endDate: { type: 'string', description: 'Spend limit end date', optional: true },
-    ownerUserIds: { type: 'array', description: 'User IDs of the spend limit owners' },
-    memberUserIds: { type: 'array', description: 'User IDs of the spend limit members' },
-    currentPeriodBalance: {
-      type: 'json',
-      description: 'Spend and rollover amounts for the current period',
-      optional: true,
-      properties: BREX_SPEND_LIMIT_PERIOD_BALANCE_PROPERTIES,
-    },
-    authorizationSettings: {
-      type: 'json',
-      description: 'Authorization settings (base limit, authorization type, rollover refresh)',
-      optional: true,
-    },
-  },
+  outputs: BREX_SPEND_LIMIT_OUTPUTS,
 }

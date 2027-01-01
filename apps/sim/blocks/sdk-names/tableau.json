@@ -1,0 +1,31 @@
+{
+  "namespace": "tableau",
+  "methods": {
+    "cancel_job": "cancelJob",
+    "get_data_source": "getDataSource",
+    "get_job": "getJob",
+    "get_user": "getUser",
+    "get_view": "getView",
+    "get_view_data": "getViewData",
+    "get_view_image": "getViewImage",
+    "get_view_pdf": "getViewPdf",
+    "get_workbook": "getWorkbook",
+    "list_data_sources": "listDataSources",
+    "list_group_users": "listGroupUsers",
+    "list_groups": "listGroups",
+    "list_jobs": "listJobs",
+    "list_projects": "listProjects",
+    "list_users": "listUsers",
+    "list_views": "listViews",
+    "list_workbook_views": "listWorkbookViews",
+    "list_workbooks": "listWorkbooks",
+    "metadata_query": "metadataQuery",
+    "refresh_data_source": "refreshDataSource",
+    "refresh_workbook": "refreshWorkbook"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

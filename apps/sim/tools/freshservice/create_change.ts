@@ -37,7 +37,6 @@ export const freshserviceCreateChangeTool: ToolConfig<
     ...FRESHSERVICE_AUTH_PARAMS,
     ...requireFreshserviceParams(FRESHSERVICE_CHANGE_PARAMS, [
       'priority',
-      'status',
       'impact',
       'risk',
       'changeType',

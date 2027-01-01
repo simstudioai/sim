@@ -209,16 +209,19 @@ export async function readAccessTokenResponse(
 /** A token request to an endpoint on a host the admin configured (a self-hosted or per-tenant instance). */
 export interface ConfiguredTokenEndpointRequest {
   url: string
+  /** `POST` unless set; a `GET` (a session lookup with the minted token) sends no body. */
+  method?: 'GET' | 'POST'
   headers: Record<string, string>
-  body: string
+  body?: string
   /** The validation step named in errors and logs. */
   step: string
   signal?: AbortSignal
 }
 
 /**
- * Posts a token request to a host taken from a validated credential field rather than a constant,
- * through the `configuredEndpoint` egress guard: private and loopback addresses are refused and the
+ * Sends a token request (or, with `method: 'GET'`, a session lookup with the minted token) to a
+ * host taken from a validated credential field rather than a constant, through the
+ * `configuredEndpoint` egress guard: private and loopback addresses are refused and the
  * connection is pinned to the checked address, redirects are refused so the secret reaches no other
  * host, and the response is size-capped. A host the policy refuses is `host_not_allowed`, one that
  * does not resolve is `site_not_found`, and any other network failure is `provider_unavailable`;
@@ -231,7 +234,7 @@ export async function postToConfiguredTokenEndpoint(
   try {
     return await secureFetchWithValidation(request.url, {
       profile: 'configuredEndpoint',
-      method: 'POST',
+      method: request.method ?? 'POST',
       headers: request.headers,
       body: request.body,
       signal,

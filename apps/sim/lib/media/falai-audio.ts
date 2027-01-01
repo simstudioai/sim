@@ -13,7 +13,7 @@ export type AudioType = 'speech' | 'music' | 'sfx'
 // Latest-generation fal.ai audio models (2026). Speech leads the TTS arena;
 // no GPT-4-tier voices. `model` on the tool can override any of these.
 const DEFAULT_AUDIO_MODELS: Record<AudioType, string> = {
-  speech: 'fal-ai/gemini-3.1-flash-tts',
+  speech: 'google/gemini-3.8-flash-tts',
   music: 'fal-ai/minimax-music/v2.6',
   sfx: 'fal-ai/elevenlabs/sound-effects/v2',
 }
@@ -101,7 +101,7 @@ function buildInput(
 ): Record<string, unknown> {
   const input: Record<string, unknown> = {}
   if (type === 'speech') {
-    // ElevenLabs TTS requires `text`; Gemini 3.1 Flash TTS takes the text (with optional inline tags) in `prompt`.
+    // ElevenLabs TTS requires `text`; Gemini Flash TTS takes the text (with optional inline tags) in `prompt`.
     if (model.includes('elevenlabs/tts')) input.text = params.prompt
     else input.prompt = params.prompt
     if (params.voice) input.voice = params.voice
