@@ -2583,7 +2583,7 @@ Offer the buyer a refund, return or replacement to resolve a dispute in the INQU
 | `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
 | `note` | string | Yes | Your note about the offer, up to 2000 characters |
 | `offerType` | string | Yes | REFUND, REFUND_WITH_RETURN, REFUND_WITH_REPLACEMENT or REPLACEMENT_WITHOUT_REFUND |
-| `offerAmount` | string | No | Amount offered, as a decimal such as 10.00, with currencyCode |
+| `offerAmount` | string | No | Amount offered, as a decimal such as 10.00, with currencyCode. Required for every offer type but REPLACEMENT_WITHOUT_REFUND |
 | `currencyCode` | string | No | Three-letter currency code of offerAmount, such as USD |
 | `invoiceId` | string | No | Your own invoice ID to attach to the refund, up to 127 characters |
 | `returnShippingAddress` | json | No | Where the buyer returns the item, when a return is needed: \{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"\} |

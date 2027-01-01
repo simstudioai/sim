@@ -1,6 +1,6 @@
 import { paypalDisputeActionTool } from '@/tools/paypal/dispute_action'
 import type { PaypalSendDisputeMessageParams } from '@/tools/paypal/types'
-import { paypalText } from '@/tools/paypal/utils'
+import { paypalRequiredText } from '@/tools/paypal/utils'
 
 export const paypalSendDisputeMessageTool = paypalDisputeActionTool<PaypalSendDisputeMessageParams>(
   {
@@ -17,7 +17,7 @@ export const paypalSendDisputeMessageTool = paypalDisputeActionTool<PaypalSendDi
         description: 'Message to the buyer, up to 2000 characters',
       },
     },
-    body: (params) => ({ message: paypalText(params.message) }),
+    body: (params) => ({ message: paypalRequiredText(params.message, 'message') }),
     returnsWarnings: true,
   }
 )

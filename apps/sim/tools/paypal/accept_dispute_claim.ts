@@ -4,7 +4,7 @@ import {
   paypalReturnAddress,
 } from '@/tools/paypal/dispute_action'
 import type { PaypalAcceptDisputeClaimParams } from '@/tools/paypal/types'
-import { paypalMoney, paypalText } from '@/tools/paypal/utils'
+import { paypalMoney, paypalRequiredText, paypalText } from '@/tools/paypal/utils'
 
 export const paypalAcceptDisputeClaimTool = paypalDisputeActionTool<PaypalAcceptDisputeClaimParams>(
   {
@@ -63,7 +63,7 @@ export const paypalAcceptDisputeClaimTool = paypalDisputeActionTool<PaypalAccept
         throw new Error('A partial refund needs refundAmount')
       }
       return {
-        note: paypalText(params.note),
+        note: paypalRequiredText(params.note, 'note'),
         accept_claim_type: acceptClaimType,
         accept_claim_reason: paypalText(params.acceptClaimReason)?.toUpperCase(),
         refund_amount: refundAmount,
