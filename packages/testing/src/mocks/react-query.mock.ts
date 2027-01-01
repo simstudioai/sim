@@ -22,6 +22,7 @@ export function createQueryResultMock(overrides: Record<string, unknown> = {}) {
     isSuccess: false,
     isPlaceholderData: false,
     isRefetching: false,
+    failureCount: 0,
     refetch: vi.fn(async () => undefined),
     ...overrides,
   }

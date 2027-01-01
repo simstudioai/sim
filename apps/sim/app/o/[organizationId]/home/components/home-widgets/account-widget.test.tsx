@@ -93,3 +93,24 @@ it('tells a pending accounts read apart from an ineligible viewer, so Home holds
   expect(seen.at(0)).toBeUndefined()
   expect(seen.at(-1)).toBeNull()
 })
+
+it('stops holding Home once the accounts read has failed, even while it retries', async () => {
+  organizationProviderMockFns.mockUseOrganizationContext.mockReturnValue({
+    organization: { id: 'org-1' },
+    viewer: { canConnectSearchIntegrations: true },
+    connectedAccountsAvailable: true,
+    searchAccess: { memberScoped: true },
+  })
+  organizationAccountsQueriesMockFns.mockUseOrganizationAccounts.mockReturnValue({
+    data: undefined,
+    isPending: true,
+    failureCount: 1,
+  })
+  let seen: unknown = 'unset'
+  function Probe() {
+    seen = useAccountWidgetConnections(true)
+    return null
+  }
+  await act(async () => root.render(<Probe />))
+  expect(seen).toBeNull()
+})

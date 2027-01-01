@@ -156,7 +156,7 @@ export function useFloatResize({
    */
   const handlePointerDown = useCallback(
     (e: React.PointerEvent) => {
-      if (e.button !== 0 || pressStartsOnControl(e)) return
+      if (e.button !== 0 || e.defaultPrevented || pressStartsOnControl(e)) return
 
       const chatElement = e.currentTarget as HTMLElement
       const direction = detectResizeDirection(e, chatElement)
@@ -164,7 +164,6 @@ export function useFloatResize({
       if (!direction) return
 
       e.preventDefault()
-      e.stopPropagation()
 
       isResizingRef.current = true
       activeDirectionRef.current = direction

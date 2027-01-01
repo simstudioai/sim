@@ -1190,6 +1190,7 @@
   "modal-open-props": {},
   "button-edge": {},
   "mouse-drag-listener": {},
+  "ime-key-guard": {},
   "transition-all": {},
   "press-scale": {},
   "disclosure-chevron": {},

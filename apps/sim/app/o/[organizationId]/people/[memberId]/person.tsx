@@ -58,7 +58,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
           detail: data.person.title || data.person.email,
           controls: (
             <>
-              <ChipLink href={chartHref} leftIcon={Eye} edge='end'>
+              <ChipLink href={chartHref} leftIcon={Eye}>
                 View in org chart
               </ChipLink>
               {viewer.isAdmin && data.person.userId && (

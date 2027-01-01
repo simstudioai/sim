@@ -61,6 +61,8 @@ export function useFloatLayout({ ref, onPositionChange, onDimensionsChange }: Us
 export function pressStartsOnControl(event: React.PointerEvent): boolean {
   return (
     event.target instanceof Element &&
-    event.target.closest('button, a, input, textarea, select, [role="combobox"]') !== null
+    event.target.closest(
+      'button, a, input, textarea, select, label, [contenteditable="true"], [role="button"], [role="combobox"], [role="tab"], [role="menuitem"]'
+    ) !== null
   )
 }
