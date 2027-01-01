@@ -7,6 +7,7 @@ import {
   copilotChatSteerDispositionContract,
 } from '@/lib/api/contracts/copilot'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
+import { withoutRequeueFields } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
 import {
   type ChatRequestMode,
   type ContentBlock,
@@ -64,8 +65,8 @@ export function shouldSteer(
     if (toolCall.status === ToolCallStatus.awaiting_approval) return true
     if (toolCall.status !== ToolCallStatus.executing) return false
     if (toolCall.name === WAIT_FOR_USER_TOOL) return true
-    /** `startedAtMs` is the worker's clock: skew only shifts the 10s bound, never the outcome's safety. */
-    return toolCall.startedAtMs !== undefined && now - toolCall.startedAtMs > LONG_TOOL_MS
+    /** An age that is unknown counts as long. `startedAtMs` is the worker's clock: skew only shifts the 10s bound. */
+    return toolCall.startedAtMs === undefined || now - toolCall.startedAtMs > LONG_TOOL_MS
   })
 }
 
@@ -79,7 +80,7 @@ export function shouldSteer(
  *   sent until its disposition is read.
  * - `retry`: the run's pending queue is full (429) and attempts remain.
  */
-export type SteerAnswer =
+type SteerAnswer =
   | { kind: 'in-run'; settled: boolean }
   | { kind: 'refused' }
   | { kind: 'unclear' }
@@ -111,13 +112,18 @@ export async function steerLiveRun(
 ): Promise<Exclude<SteerAnswer, { kind: 'retry' }>> {
   for (let attempt = 1; ; attempt++) {
     let answer: SteerAnswer
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort('steer_timeout'), STEER_REQUEST_TIMEOUT_MS)
     try {
       const { status } = await requestJson(copilotChatSteerContract, {
         body: { streamId: run.streamId, chatId: run.chatId, steeringId, content },
+        signal: controller.signal,
       })
       answer = steerAnswer({ status }, attempt)
     } catch (error) {
       answer = steerAnswer({ error }, attempt)
+    } finally {
+      clearTimeout(timeout)
     }
     if (answer.kind !== 'retry') return answer
     await sleep(backoffWithJitter(attempt, null, { baseMs: 500, maxMs: 4000 }))
@@ -163,20 +169,25 @@ export async function readSteerDisposition(
 
 /** Bounds one disposition read, so a hung read neither holds a steer nor its queue for long. */
 export const DISPOSITION_READ_TIMEOUT_MS = 10_000
+/**
+ * Bounds one steer request, so a hung one falls to the unclear path (asked again, then read when
+ * its run ends) instead of holding Send now. Sim's own worker call gives up after 3s.
+ */
+export const STEER_REQUEST_TIMEOUT_MS = 10_000
 
 /**
  * A queue entry that goes out, if at all, as a turn under `steeringId`. One waiting on the run it
  * was steered into (`steeredInto`) is shown in that run's turn, not the queue, and held out of the
- * drain until its fate is read.
+ * drain until its fate is read. Send now is the user's say-so, so an earlier hold or retry wait no
+ * longer applies.
  */
 export function steeredEntry(
   message: QueuedMothershipMessage,
   steeringId: string,
   steeredInto?: string
 ): QueuedMothershipMessage {
-  const { steeredInto: _previous, steerApplied: _applied, ...rest } = message
   return {
-    ...rest,
+    ...withoutRequeueFields(message),
     resumeUserMessageId: steeringId,
     steeringId,
     admissionUnknown: false,

@@ -19,8 +19,10 @@ import {
   readSteerDisposition,
   shouldSteer,
   STEER_CAPACITY_RETRIES,
+  STEER_REQUEST_TIMEOUT_MS,
   steerAnswer,
   steeredEntry,
+  steerLiveRun,
   withSteer,
 } from '@/app/workspace/[workspaceId]/home/hooks/steer'
 import {
@@ -71,6 +73,10 @@ describe('shouldSteer', () => {
     expect(shouldSteer(message, run, [tool(ToolCallStatus.awaiting_approval)], NOW)).toBe(false)
     const waiting = [tool(ToolCallStatus.executing, NOW - 1_000, WAIT_FOR_USER_TOOL)]
     expect(shouldSteer(message, run, waiting, NOW)).toBe(false)
+  })
+
+  it('stops a turn whose running tool has no known start, since it may be a long one', () => {
+    expect(shouldSteer(message, run, [tool(ToolCallStatus.executing)], NOW)).toBe(false)
   })
 
   it('ignores a long tool that already finished', () => {
@@ -129,6 +135,8 @@ describe('steerAnswer', () => {
 describe('steeredEntry', () => {
   it('waits out of the drain while its run answers for it, so it is neither sent nor a follow-up', () => {
     expect(holdsPlace(steeredEntry(message, 'steer-1', 'stream-1'))).toBe(false)
+    /** Send now is the user's say-so: a hold from an earlier refusal must not keep it from going out. */
+    expect(holdsPlace(steeredEntry({ ...message, hold: 'refused' }, 'steer-1'))).toBe(true)
     /** A failed send of it comes back as an ordinary entry that holds its place. */
     expect(holdsPlace(withoutRequeueFields(steeredEntry(message, 'steer-1', 'stream-1')))).toBe(
       true
@@ -171,5 +179,26 @@ describe('readSteerDisposition', () => {
     await vi.advanceTimersByTimeAsync(DISPOSITION_READ_TIMEOUT_MS * 3 + 10_000)
 
     await expect(read).resolves.toBeUndefined()
+  })
+})
+
+describe('steerLiveRun', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('gives up on a steer request that hangs, leaving its fate open instead of holding Send now', async () => {
+    vi.useFakeTimers()
+    mockRequestJson.mockImplementation(
+      (_contract: unknown, input: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          input.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+        })
+    )
+
+    const steer = steerLiveRun(run, 'steer-1', 'use staging')
+    await vi.advanceTimersByTimeAsync(STEER_REQUEST_TIMEOUT_MS + 1)
+
+    await expect(steer).resolves.toEqual({ kind: 'unclear' })
   })
 })

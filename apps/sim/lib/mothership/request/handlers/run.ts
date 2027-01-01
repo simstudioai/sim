@@ -9,6 +9,7 @@ import {
 } from '@/lib/mothership/generated/mothership-stream-v1'
 import type { ContentBlock, StreamEvent, StreamingContext } from '@/lib/mothership/request/types'
 import { ContentBlockType } from '@/lib/mothership/request/types'
+import { StreamContinuityError } from '@/lib/mothership/request/worker/parser'
 import type { StreamHandler } from './types'
 import { addContentBlock, getScopedSpanIdentity } from './types'
 
@@ -106,12 +107,17 @@ export const handleRunEvent: StreamHandler = async (event, context) => {
       streamId: context.messageId,
       steeringId: payload.steeringId,
     }
-    await persistAppliedSteer(steer).catch((error: unknown) => {
+    try {
+      await persistAppliedSteer(steer)
+    } catch (error) {
+      /* The model has it, so the transcript must too: reattach and replay this frame, as a
+         resource the stream could not record is, rather than finish the turn without it. */
       logger.warn('Applied steer could not be saved to the transcript', {
         ...steer,
         error: getErrorMessage(error),
       })
-    })
+      throw new StreamContinuityError('An applied steer could not be recorded.', { cause: error })
+    }
     return
   }
   if (payload.kind === 'task_armed' || payload.kind === 'task_delivered') {

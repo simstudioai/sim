@@ -20,7 +20,7 @@
  */
 
 import { act as reactAct, type ReactNode, StrictMode, useEffect, useState } from 'react'
-import { flushMacrotask } from '@sim/testing/helpers'
+import { flushMacrotask } from '@sim/testing/helpers/async'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
@@ -1399,6 +1399,27 @@ describe('useChat remount send recovery', () => {
 
     const steeringIdSent = () => mockSteer.mock.calls[0][0].steeringId as string
 
+    /** The chat's transcript as read after the run, holding the steer's row its run stored. */
+    function transcriptHoldsSteer(streamId: string | undefined) {
+      const chat: MothershipChatHistory = {
+        id: 'chat-a',
+        mode: 'agent',
+        title: null,
+        messages: [
+          {
+            id: steeringIdSent(),
+            streamId,
+            role: 'user',
+            content: 'Use the latest report',
+            timestamp: new Date().toISOString(),
+          },
+        ],
+        activeStreamId: null,
+        resources: [],
+      }
+      mockRequestJson.mockResolvedValue({ chat })
+    }
+
     it('joins the running turn instead of stopping it and starting another', async () => {
       steerAnswers('queued')
       const { getResult, queued, streamId } = await queueDuringLiveTurn()
@@ -1558,10 +1579,11 @@ describe('useChat remount send recovery', () => {
         steeringId: body.steeringId,
         status: 'applied',
       }))
-      const { getResult, queued } = await queueDuringLiveTurn()
+      const { getResult, queued, streamId } = await queueDuringLiveTurn()
       await act(async () => {
         await getResult().sendNow(queued.id)
       })
+      transcriptHoldsSteer(streamId)
       state.postBehavior = 'accept'
 
       await act(async () => {
@@ -1610,6 +1632,7 @@ describe('useChat remount send recovery', () => {
         answerSteer()
         await sending
       })
+      transcriptHoldsSteer(streamId)
       state.postBehavior = 'accept'
       await act(async () => {
         await getResult().stopGeneration()
@@ -1772,6 +1795,92 @@ describe('useChat remount send recovery', () => {
 
       expect(getResult().messages.map(({ content }) => content)).toContain('Use the latest report')
       expect(state.postBodies).toHaveLength(1)
+    })
+
+    it('keeps a steer its run applied shown until the transcript is read after the run', async () => {
+      steerAnswers('queued')
+      mockSteerDisposition.mockImplementation(async (body: { steeringId: string }) => ({
+        steeringId: body.steeringId,
+        status: 'applied',
+      }))
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      mockRequestJson.mockImplementation(() => new Promise(() => {}))
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+      await waitFor(() => mockSteerDisposition.mock.calls.length > 0 && !getResult().isSending)
+      await act(async () => {
+        await flushMacrotask()
+      })
+
+      expect(getResult().messages.map(({ content }) => content)).toContain('Use the latest report')
+      expect(state.postBodies).toHaveLength(1)
+    })
+
+    it('holds a new message behind a steer whose run ended before its fate is known', async () => {
+      steerAnswers('queued')
+      let answerDisposition: () => void = () => {}
+      mockSteerDisposition.mockImplementation(
+        (body: { steeringId: string }) =>
+          new Promise((resolve) => {
+            answerDisposition = () =>
+              resolve({ steeringId: body.steeringId, status: 'not_applied' })
+          })
+      )
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      state.postBehavior = 'accept'
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+      await waitFor(() => mockSteerDisposition.mock.calls.length > 0 && !getResult().isSending)
+
+      await act(async () => {
+        await getResult().sendMessage('And then chart it')
+      })
+      expect(state.postBodies).toHaveLength(1)
+      await act(async () => {
+        answerDisposition()
+      })
+
+      await waitFor(() => state.postBodies.length >= 2)
+      expect(state.postBodies[1]).toMatchObject({
+        message: 'Use the latest report',
+        userMessageId: steeringIdSent(),
+      })
+    })
+
+    it('asks again for a steer whose fate is still undecided after its run, then sends it', async () => {
+      steerAnswers('queued')
+      mockSteerDisposition
+        .mockImplementationOnce(async (body: { steeringId: string }) => ({
+          steeringId: body.steeringId,
+          status: 'queued',
+        }))
+        .mockImplementation(async (body: { steeringId: string }) => ({
+          steeringId: body.steeringId,
+          status: 'not_applied',
+        }))
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+
+      await waitFor(() => state.postBodies.length === 2, 8000)
+      expect(mockSteerDisposition).toHaveBeenCalledTimes(2)
+      expect(state.postBodies[1].userMessageId).toBe(steeringIdSent())
     })
 
     it('sends a steer whose run is gone under its steeringId instead of hiding it for good', async () => {
