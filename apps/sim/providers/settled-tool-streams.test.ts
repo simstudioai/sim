@@ -12,7 +12,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StreamingExecution } from '@/executor/types'
 import { basetenProvider } from '@/providers/baseten/index'
 import { cerebrasProvider } from '@/providers/cerebras'
+import { deepseekProvider } from '@/providers/deepseek'
 import { fireworksProvider } from '@/providers/fireworks/index'
+import { groqProvider } from '@/providers/groq'
 import { kimiProvider } from '@/providers/kimi'
 import { metaProvider } from '@/providers/meta'
 import { nvidiaProvider } from '@/providers/nvidia'
@@ -47,6 +49,12 @@ vi.mock('@cerebras/cerebras_cloud_sdk', () => ({
       chat = { completions: { create: openaiMockFns.mockChatCompletionsCreate } }
     }
   ),
+}))
+
+vi.mock('groq-sdk', () => ({
+  Groq: class {
+    chat = { completions: { create: openaiMockFns.mockChatCompletionsCreate } }
+  },
 }))
 
 vi.mock('@/providers', () => providersMock)
@@ -172,6 +180,27 @@ const CAPPED_PROVIDERS = [
 ] as const
 
 const STRUCTURED_OUTPUT_PROVIDERS = [
+  {
+    name: 'DeepSeek',
+    provider: deepseekProvider,
+    model: 'deepseek-chat',
+    responseFormatType: 'json_object',
+    disablesTools: 'omit',
+  },
+  {
+    name: 'Cerebras',
+    provider: cerebrasProvider,
+    model: 'cerebras/test-model',
+    responseFormatType: 'json_schema',
+    disablesTools: 'omit',
+  },
+  {
+    name: 'Groq',
+    provider: groqProvider,
+    model: 'groq/test-model',
+    responseFormatType: 'json_schema',
+    disablesTools: 'omit',
+  },
   {
     name: 'NVIDIA Lightning',
     provider: nvidiaProvider,

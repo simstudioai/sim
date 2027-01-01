@@ -68,8 +68,22 @@ describe('getBedrockInferenceProfileId', () => {
     ['anthropic.claude-sonnet-5-6', 'ap-south-1', 'in'],
     ['anthropic.claude-haiku-4-5-20251001-v1:0', 'ap-south-2', 'in'],
     ['anthropic.claude-sonnet-5-5', 'us-east-1', 'us'],
+    ['anthropic.claude-sonnet-5-5', 'ap-northeast-1', 'jp'],
+    ['amazon.nova-2-lite-v1:0', 'ap-northeast-1', 'jp'],
+    ['anthropic.claude-sonnet-4-6', 'ap-southeast-6', 'au'],
+    ['anthropic.claude-fable-5-2', 'eu-west-1', 'eu'],
   ])('routes %s in %s through its %s profile', (model, region, prefix) => {
     expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(`${prefix}.${model}`)
+  })
+
+  it.each([
+    ['anthropic.claude-opus-4-5-20251101-v1:0', 'ap-southeast-2'],
+    ['anthropic.claude-sonnet-4-5-20250929-v1:0', 'me-central-1'],
+    ['amazon.nova-2-lite-v1:0', 'ap-northeast-3'],
+  ])('refuses %s in %s, where AWS lists no geographic profile', (model, region) => {
+    expect(() => getBedrockInferenceProfileId(`bedrock/${model}`, region)).toThrow(
+      'No geographic inference profile'
+    )
   })
 
   /**
