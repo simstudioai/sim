@@ -146,6 +146,11 @@ interface MothershipChatProps {
   composerKey?: string
   fileDropTarget?: RefObject<HTMLElement | null>
   layout?: 'mothership-view' | 'copilot-view'
+  /**
+   * A `copilot-view` thread and composer's side inset, matching the header above them: `md` (12px)
+   * under a `DetailsPanelHeader`, `sm` (8px) under the workflow panel's section band.
+   */
+  gutter?: keyof typeof COPILOT_GUTTER_CLASS
   reserveResourceHeader?: boolean
   initialScrollBlocked?: boolean
   /**
@@ -208,17 +213,19 @@ const LAYOUT_STYLES = {
   },
   'copilot-view': {
     scrollContainer:
-      'min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pt-2 pb-4 [overflow-anchor:none]',
+      'min-h-0 flex-1 overflow-y-auto overflow-x-hidden pt-2 pb-4 [overflow-anchor:none]',
     sizer: 'relative w-full',
     rowGap: 'pb-4',
     userRow: 'group/user flex flex-col items-end gap-2 pt-2',
     attachmentWidth: 'max-w-[80%]',
     userBubble: cn(THREAD_USER_BUBBLE_CLASS, 'max-w-[80%]'),
     assistantRow: 'group/msg',
-    footer: 'px-3 pb-3',
+    footer: 'pb-3',
     footerInner: '',
   },
 } as const
+
+const COPILOT_GUTTER_CLASS = { md: 'px-3', sm: 'px-2' } as const
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
@@ -536,6 +543,7 @@ export function MothershipChat({
   composerKey,
   fileDropTarget,
   layout = 'mothership-view',
+  gutter = 'md',
   reserveResourceHeader = true,
   initialScrollBlocked = false,
   active = true,
@@ -545,6 +553,7 @@ export function MothershipChat({
 }: MothershipChatProps) {
   const queryClient = useQueryClient()
   const styles = LAYOUT_STYLES[layout]
+  const gutterClass = layout === 'copilot-view' && COPILOT_GUTTER_CLASS[gutter]
   /** The deferred list may still end in the previous turn when a new send starts. */
   const streamingMessageId = isSending ? messagesProp.at(-1)?.id : undefined
   /**
@@ -1099,6 +1108,7 @@ export function MothershipChat({
           ref={setScrollElement}
           className={cn(
             styles.scrollContainer,
+            gutterClass,
             /* Clears the floating panel toggle when no header row sits above the thread. */
             layout === 'mothership-view' && (reserveResourceHeader ? 'pt-12' : 'pt-6'),
             /* A landscape phone keeps the thread its height: the header row already clears it. */
@@ -1239,7 +1249,7 @@ export function MothershipChat({
         />
 
         <ComposerScrollArea
-          className={cn(styles.footer, animateInput && 'animate-slide-in-bottom')}
+          className={cn(styles.footer, gutterClass, animateInput && 'animate-slide-in-bottom')}
           onAnimationEnd={animateInput ? onInputAnimationEnd : undefined}
         >
           <div className={styles.footerInner}>
