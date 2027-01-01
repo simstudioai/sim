@@ -130,6 +130,9 @@
  * - `column-header` (`sim-ui-copy.md` "Wording"): in a `…columns.ts` file under `apps/sim/app`, a
  *   column whose literal `id` is `owner`, `updated` or `name` and whose literal `header` is not
  *   `Owner`, `Last updated` or `Name`, so every list heads the same column the same way.
+ * - `empty-line-action` (`sim-styling.md` "Never"): an `EmptyLine` that renders a control inside
+ *   it: a `Button`, `Chip`, `ChipLink`, `Link`, `a` or `button`, or any element with an `onClick` or
+ *   `href`. An empty line is one muted line of text; a way out of the empty state sits beside it.
  * - `hand-rolled-state` (`sim-ui-copy.md` "Empty line", "Inline error", "Loading"): in a UI module,
  *   a `<p>` or `<div>` whose own text opens `No ` and whose class holds `text-[var(--text-muted)]`
  *   (an `EmptyLine`); a `ResourceLoadError` whose `onRetry` only refetches one query and whose
@@ -190,6 +193,8 @@ const FIXES = {
     'Raise a partial result (`N of M …`) as `toast.warning`, and word a success toast `<Noun> <past participle>` (.claude/rules/sim-ui-copy.md "Toast").',
   'hand-rolled-state':
     'Render an empty line with `EmptyLine` from `@sim/emcn` (`MENU_STYLES.empty` inside a menu), and a failed read with `<QueryLoadError query={query} fallback=…>` (.claude/rules/sim-ui-copy.md "Empty line" and "Inline error").',
+  'empty-line-action':
+    'Take the action out of the `EmptyLine`: it is one muted line of text. An empty result with a way to fix it is a muted row holding the line and its chip (`<div className=\'flex flex-wrap items-center gap-2 py-2 text-sm text-[var(--text-muted)]\'>`, as `ResourceNoResults` draws `No matching …` with Clear), or an `EmptyState` with its `action` for a whole view (.claude/rules/sim-styling.md "Never").',
   'column-header':
     "Head the column as every other list does: `owner` is 'Owner', `updated` is 'Last updated', `name` is 'Name' (.claude/rules/sim-ui-copy.md \"Wording\").",
   'locale-format':
@@ -1826,6 +1831,35 @@ const QUERY_LOAD_ERROR = 'apps/sim/components/resource-states/query-load-error.t
 /** The component `hand-rolled-state` points to for a spinner announced as a status. */
 const LOADING_STATUS = 'apps/sim/components/ui/loading-status.tsx'
 
+/** The controls an empty line never holds; any element with `onClick` or `href` counts too. */
+const EMPTY_LINE_CONTROLS = new Set(['Button', 'Chip', 'ChipLink', 'Link', 'a', 'button'])
+
+/** An `EmptyLine` with a control, link or click handler anywhere inside it. */
+function findEmptyLineActions(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement' || jsxElementName(node) !== 'EmptyLine') return
+    walk(node.children, (child) => {
+      if (child.type !== 'JSXElement') return
+      const name = jsxElementName(child)
+      if (!name) return
+      if (
+        EMPTY_LINE_CONTROLS.has(name) ||
+        attributeNamed(child, 'onClick') ||
+        attributeNamed(child, 'href')
+      ) {
+        violations.push({
+          rule: 'empty-line-action',
+          file,
+          line: lineOf(child),
+          detail: `<EmptyLine> holds <${name}>`,
+        })
+      }
+    })
+  })
+  return violations
+}
+
 /**
  * A hand-built empty line (`<p className='… text-[var(--text-muted)]'>No …</p>`), a
  * `ResourceLoadError` that rebuilds one query's load error by hand ({@link rebuiltQuery}), and a
@@ -1958,6 +1992,10 @@ const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) => f.inSim && !f.test && /\btoast(?:Error)?\b/.test(f.source),
     find: (f, program) => findToastShapes(f.path, program),
+  },
+  {
+    wants: (f) => f.chrome && f.tsx && f.source.includes('<EmptyLine'),
+    find: (f, program) => findEmptyLineActions(f.path, program),
   },
   {
     wants: (f) =>
