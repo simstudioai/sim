@@ -2,9 +2,18 @@ import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { describe, expect, it } from 'vitest'
 import { deriveDeliveryKey } from '@/lib/core/http/derive-key'
 import { brexCreateBudgetTool } from '@/tools/brex/create_budget'
+import { brexCreateCardTool } from '@/tools/brex/create_card'
 import { brexCreateSpendLimitTool } from '@/tools/brex/create_spend_limit'
 import { brexCreateTransferTool } from '@/tools/brex/create_transfer'
 import { brexCreateVendorTool } from '@/tools/brex/create_vendor'
+import { brexInviteUserTool } from '@/tools/brex/invite_user'
+import { brexLockCardTool } from '@/tools/brex/lock_card'
+import { brexTerminateCardTool } from '@/tools/brex/terminate_card'
+import { brexUnlockCardTool } from '@/tools/brex/unlock_card'
+import { brexUpdateBudgetTool } from '@/tools/brex/update_budget'
+import { brexUpdateCardTool } from '@/tools/brex/update_card'
+import { brexUpdateSpendLimitTool } from '@/tools/brex/update_spend_limit'
+import { brexUpdateUserTool } from '@/tools/brex/update_user'
 import { brexUpdateVendorTool } from '@/tools/brex/update_vendor'
 import type { ToolConfig } from '@/tools/types'
 
@@ -33,6 +42,15 @@ const SITES: ReadonlyArray<{
   { tool: brexCreateBudgetTool, params: () => ({ apiKey: 'k' }) },
   { tool: brexCreateSpendLimitTool, params: () => ({ apiKey: 'k' }) },
   { tool: brexUpdateVendorTool, params: () => ({ apiKey: 'k', vendorId: 'V1' }) },
+  { tool: brexCreateCardTool, params: () => ({ apiKey: 'k' }) },
+  { tool: brexUpdateCardTool, params: () => ({ apiKey: 'k', cardId: 'C1' }) },
+  { tool: brexLockCardTool, params: () => ({ apiKey: 'k', cardId: 'C1' }) },
+  { tool: brexUnlockCardTool, params: () => ({ apiKey: 'k', cardId: 'C1' }) },
+  { tool: brexTerminateCardTool, params: () => ({ apiKey: 'k', cardId: 'C1' }) },
+  { tool: brexInviteUserTool, params: () => ({ apiKey: 'k' }) },
+  { tool: brexUpdateUserTool, params: () => ({ apiKey: 'k', userId: 'U1' }) },
+  { tool: brexUpdateBudgetTool, params: () => ({ apiKey: 'k', budgetId: 'B1' }) },
+  { tool: brexUpdateSpendLimitTool, params: () => ({ apiKey: 'k', spendLimitId: 'S1' }) },
 ]
 
 describe('brex idempotency keys', () => {

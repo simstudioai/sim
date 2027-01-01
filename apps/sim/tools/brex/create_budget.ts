@@ -3,9 +3,15 @@ import {
   brexIdempotencyHeader,
   defineBrexKeyedSite,
 } from '@/tools/brex/idempotency'
-import type { BrexCreateBudgetParams, BrexCreateBudgetResponse } from '@/tools/brex/types'
-import { BREX_MONEY_PROPERTIES } from '@/tools/brex/types'
-import { BREX_API_BASE, buildBrexHeaders, parseBrexJson, splitBrexIdList } from '@/tools/brex/utils'
+import type { BrexCreateBudgetParams, BrexGetBudgetResponse } from '@/tools/brex/types'
+import { BREX_BUDGET_OUTPUTS } from '@/tools/brex/types'
+import {
+  BREX_API_BASE,
+  buildBrexHeaders,
+  mapBrexBudget,
+  parseBrexJson,
+  splitBrexIdList,
+} from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -16,7 +22,7 @@ const DELIVERY = defineBrexKeyedSite(
 
 export const brexCreateBudgetTool: ToolConfig<
   BrexCreateBudgetParams & BrexDeliveryContextParams,
-  BrexCreateBudgetResponse
+  BrexGetBudgetResponse
 > = {
   id: 'brex_create_budget',
   name: 'Brex Create Budget',
@@ -116,45 +122,8 @@ export const brexCreateBudgetTool: ToolConfig<
 
   transformResponse: async (response) => {
     const data = await parseBrexJson(response)
-    return {
-      success: true,
-      output: {
-        budgetId: data.budget_id ?? '',
-        accountId: data.account_id ?? '',
-        name: data.name ?? '',
-        description: data.description ?? null,
-        parentBudgetId: data.parent_budget_id ?? null,
-        ownerUserIds: data.owner_user_ids ?? [],
-        periodRecurrenceType: data.period_recurrence_type ?? '',
-        startDate: data.start_date ?? null,
-        endDate: data.end_date ?? null,
-        amount: data.amount ?? null,
-        spendBudgetStatus: data.spend_budget_status ?? '',
-        limitType: data.limit_type ?? null,
-      },
-    }
+    return { success: true, output: mapBrexBudget(data) }
   },
 
-  outputs: {
-    budgetId: { type: 'string', description: 'Unique budget ID' },
-    accountId: { type: 'string', description: 'Account ID the budget belongs to' },
-    name: { type: 'string', description: 'Budget name' },
-    description: { type: 'string', description: 'Budget description', optional: true },
-    parentBudgetId: { type: 'string', description: 'Parent budget ID', optional: true },
-    ownerUserIds: { type: 'array', description: 'User IDs of the budget owners' },
-    periodRecurrenceType: {
-      type: 'string',
-      description: 'Budget period recurrence (WEEKLY, MONTHLY, QUARTERLY, YEARLY, ONE_TIME)',
-    },
-    startDate: { type: 'string', description: 'Budget start date', optional: true },
-    endDate: { type: 'string', description: 'Budget end date', optional: true },
-    amount: {
-      type: 'json',
-      description: 'Budget amount',
-      optional: true,
-      properties: BREX_MONEY_PROPERTIES,
-    },
-    spendBudgetStatus: { type: 'string', description: 'Status of the created budget' },
-    limitType: { type: 'string', description: 'Budget limit type', optional: true },
-  },
+  outputs: BREX_BUDGET_OUTPUTS,
 }

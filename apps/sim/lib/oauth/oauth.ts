@@ -51,6 +51,7 @@ import {
   ElevenLabsIcon,
   EmailBisonIcon,
   EnrichSoIcon,
+  ExpensifyIcon,
   ExtendIcon,
   FathomIcon,
   FigmaIcon,
@@ -146,6 +147,7 @@ import {
   OutlookIcon,
   PagerDutyIcon,
   PalantirIcon,
+  PayPalIcon,
   PersonaIcon,
   PipedriveIcon,
   PlaneIcon,
@@ -2133,6 +2135,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'tableau',
   },
+  paypal: {
+    name: 'PayPal',
+    icon: PayPalIcon,
+    services: {
+      paypal: {
+        name: 'PayPal',
+        description:
+          'Take payments, refunds, invoices, payouts, subscriptions, and disputes in PayPal.',
+        providerId: 'paypal',
+        serviceAccountProviderId: 'paypal-service-account',
+        authType: 'service_account',
+        icon: PayPalIcon,
+        baseProviderIcon: PayPalIcon,
+        scopes: [],
+      },
+    },
+    defaultService: 'paypal',
+  },
   helpscout: {
     name: 'Help Scout',
     icon: HelpScoutIcon,
@@ -2379,6 +2399,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'miro',
+  },
+  expensify: {
+    name: 'Expensify',
+    icon: ExpensifyIcon,
+    services: {
+      expensify: {
+        name: 'Expensify',
+        description:
+          'Create expenses and reports, manage policies and members, and export reports in Expensify.',
+        providerId: 'expensify',
+        serviceAccountProviderId: 'expensify-service-account',
+        icon: ExpensifyIcon,
+        baseProviderIcon: ExpensifyIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'expensify',
   },
   coda: {
     name: 'Coda',

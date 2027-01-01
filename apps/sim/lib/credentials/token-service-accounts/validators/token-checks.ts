@@ -34,6 +34,7 @@ import { checkrHeaders } from '@/tools/checkr/utils'
 import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
 import { buildDynatraceUrl, dynatraceHeaders } from '@/tools/dynatrace/utils'
 import { normalizeEmailBisonBaseUrl } from '@/tools/emailbison/utils'
+import { EXPENSIFY_API_URL, expensifyFormBody } from '@/tools/expensify/utils'
 import { figmaHeaders, figmaUrl } from '@/tools/figma/utils'
 import { freshdeskUrl, normalizeFreshdeskDomain } from '@/tools/freshdesk/utils'
 import {
@@ -649,6 +650,46 @@ export const validateEnrichServiceAccount = tokenCheckValidator({
     url: 'https://api.enrich.so/v1/api/auth',
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
+})
+
+/** A partner user ID is printable ASCII without spaces, such as `aa_api_example_com`. */
+const EXPENSIFY_PARTNER_USER_ID = /^[\x21-\x7e]{1,256}$/
+
+/**
+ * Expensify's policy list getter is the cheapest read every partner credential can make: it lists
+ * the account's own policies. The Integration Server answers HTTP 200 whatever happens and puts
+ * the outcome in the body, `responseCode` 401 ("Authentication error") for a wrong ID or secret,
+ * so only a 200 reply carrying a policy list proves the pair.
+ * https://integrations.expensify.com/Integration-Server/doc/#policy-list-getter
+ */
+export const validateExpensifyServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Expensify',
+  workspaceId: ({ providerWorkspaceId }) => {
+    const partnerUserId = (providerWorkspaceId ?? '').trim()
+    if (!EXPENSIFY_PARTNER_USER_ID.test(partnerUserId)) throw new Error('invalid partner user ID')
+    return partnerUserId
+  },
+  request: ({ apiToken, providerWorkspaceId = '' }) => ({
+    url: EXPENSIFY_API_URL,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    },
+    body: expensifyFormBody(
+      { accessToken: apiToken, providerWorkspaceId },
+      { type: 'get', inputSettings: { type: 'policyList' } }
+    ),
+  }),
+  acceptsBody: (body) => {
+    const reply = toRecord(body)
+    if (reply.responseCode === 200 && Array.isArray(reply.policyList)) return true
+    if (reply.responseCode === 401) return false
+    throw new TokenServiceAccountValidationError('provider_unavailable', 502, {
+      step: 'verify',
+      reason: 'Expensify returned an unexpected policy list reply',
+    })
+  },
 })
 
 /** Extend's file list, on the API version the parser uses, answers 200 for a valid key and 401 otherwise. */

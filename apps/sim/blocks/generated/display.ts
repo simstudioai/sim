@@ -102,6 +102,7 @@ import {
   EnrichSoIcon,
   EnrowIcon,
   ExaAIIcon,
+  ExpensifyIcon,
   ExtendIcon,
   EyeIcon,
   FathomIcon,
@@ -234,6 +235,7 @@ import {
   PagerDutyIcon,
   PalantirIcon,
   ParallelIcon,
+  PayPalIcon,
   PeopleDataLabsIcon,
   PerplexityIcon,
   PersonaIcon,
@@ -1364,6 +1366,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#1F40ED',
     iconColor: '#1F40ED',
     icon: ExaAIIcon,
+  },
+  expensify: {
+    type: 'expensify',
+    name: 'Expensify',
+    category: 'tools',
+    bgColor: '#0185FF',
+    icon: ExpensifyIcon,
   },
   extend: {
     type: 'extend',
@@ -2877,6 +2886,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#1D1C1A',
     icon: ParallelIcon,
+  },
+  paypal: {
+    type: 'paypal',
+    name: 'PayPal',
+    category: 'tools',
+    bgColor: '#002991',
+    icon: PayPalIcon,
   },
   peopledatalabs: {
     type: 'peopledatalabs',

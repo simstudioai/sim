@@ -1,7 +1,9 @@
+import { linkOutputProperties, travelRequestOutputProperties } from '@/tools/sap_concur/outputs'
 import type { ListTravelRequestsParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
   buildListQuery,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
@@ -16,48 +18,7 @@ export const listTravelRequestsTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     view: {
       type: 'string',
       required: false,
@@ -69,44 +30,48 @@ export const listTravelRequestsTool: InternalToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Records per page (default 10, maximum 100 — higher values return 400)',
+      description: 'Records per page (default 10, maximum 100; larger values are capped at 100)',
     },
     start: {
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Page start cursor (offset)',
+      description: 'Index of the first record to return (default 0)',
     },
     userId: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
-        'For a traveler view, the unique identifier of the Request owner to search for. For an approver view, the unique identifier of the approver. For a TMC-agent view (PENDINGPROPOSAL, PROPOSALAPPROVED, PROPOSALCANCELED) this is required and is the unique identifier of the TMC agent.',
+        'For a traveler view, the UUID of the request owner. For an approver view, the UUID of the approver. Required for a TMC-agent view (PENDINGPROPOSAL, PROPOSALAPPROVED, PROPOSALCANCELED): the UUID of the TMC agent, whose profile must have the travel agency of the requests as default.',
     },
     approvedBefore: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'ISO 8601 date — return requests approved before this date',
+      description:
+        'Return requests approved before this UTC date-time (yyyy-MM-ddTHH:mm:ssZ) or date (yyyy-MM-dd, midnight)',
     },
     approvedAfter: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'ISO 8601 date — return requests approved after this date',
+      description:
+        'Return requests approved after this UTC date-time (yyyy-MM-ddTHH:mm:ssZ) or date (yyyy-MM-dd, midnight)',
     },
     modifiedBefore: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'ISO 8601 date — return requests modified before this date',
+      description:
+        'Return requests whose header, expected expenses, segments, allocations, attendees, or comments were modified before this UTC date-time (yyyy-MM-ddTHH:mm:ssZ) or date (yyyy-MM-dd)',
     },
     modifiedAfter: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'ISO 8601 date — return requests modified after this date',
+      description:
+        'Return requests whose header, expected expenses, segments, allocations, attendees, or comments were modified after this UTC date-time (yyyy-MM-ddTHH:mm:ssZ) or date (yyyy-MM-dd)',
     },
     sortField: {
       type: 'string',
@@ -128,7 +93,7 @@ export const listTravelRequestsTool: InternalToolConfig<
         Number.isFinite(parsedLimit) && parsedLimit >= 1 ? Math.min(parsedLimit, 100) : undefined
       return {
         ...baseSapConcurInput(params),
-        path: `/travelrequest/v4/requests`,
+        path: '/travelrequest/v4/requests',
         method: 'GET',
         query: buildListQuery({
           view: params.view,
@@ -150,201 +115,19 @@ export const listTravelRequestsTool: InternalToolConfig<
     status: { type: 'number', description: 'HTTP status code returned by Concur' },
     data: {
       type: 'json',
-      description: 'Travel requests list payload',
+      description: 'Page of travel requests',
       properties: {
         data: {
           type: 'array',
-          description: 'Array of travel request summaries',
+          description: 'Travel requests in the requested page',
           optional: true,
-          items: {
-            type: 'json',
-            properties: {
-              id: { type: 'string', description: 'Travel request UUID', optional: true },
-              href: { type: 'string', description: 'Resource hyperlink', optional: true },
-              requestId: {
-                type: 'string',
-                description: 'Public-facing request ID',
-                optional: true,
-              },
-              name: { type: 'string', description: 'Request name', optional: true },
-              businessPurpose: {
-                type: 'string',
-                description: 'Business purpose',
-                optional: true,
-              },
-              comment: { type: 'string', description: 'Last attached comment', optional: true },
-              creationDate: {
-                type: 'string',
-                description: 'Creation timestamp',
-                optional: true,
-              },
-              submitDate: {
-                type: 'string',
-                description: 'Last submission timestamp',
-                optional: true,
-              },
-              startDate: {
-                type: 'string',
-                description: 'Trip start date (ISO 8601)',
-                optional: true,
-              },
-              endDate: {
-                type: 'string',
-                description: 'Trip end date (ISO 8601)',
-                optional: true,
-              },
-              startTime: {
-                type: 'string',
-                description: 'Trip start time (HH:mm)',
-                optional: true,
-              },
-              approved: {
-                type: 'boolean',
-                description: 'Whether the request is approved',
-                optional: true,
-              },
-              pendingApproval: {
-                type: 'boolean',
-                description: 'Pending approval flag',
-                optional: true,
-              },
-              closed: { type: 'boolean', description: 'Closed flag', optional: true },
-              everSentBack: {
-                type: 'boolean',
-                description: 'Ever-sent-back flag',
-                optional: true,
-              },
-              canceledPostApproval: {
-                type: 'boolean',
-                description: 'Canceled after approval flag',
-                optional: true,
-              },
-              approvalStatus: {
-                type: 'json',
-                description: 'Approval status',
-                optional: true,
-                properties: {
-                  code: {
-                    type: 'string',
-                    description:
-                      'Status code (NOT_SUBMITTED, SUBMITTED, APPROVED, CANCELED, SENTBACK)',
-                    optional: true,
-                  },
-                  name: {
-                    type: 'string',
-                    description: 'Localized status name',
-                    optional: true,
-                  },
-                },
-              },
-              owner: {
-                type: 'json',
-                description: 'Travel request owner',
-                optional: true,
-                properties: {
-                  id: { type: 'string', description: 'User UUID', optional: true },
-                  firstName: {
-                    type: 'string',
-                    description: 'Owner first name',
-                    optional: true,
-                  },
-                  lastName: {
-                    type: 'string',
-                    description: 'Owner last name',
-                    optional: true,
-                  },
-                },
-              },
-              approver: {
-                type: 'json',
-                description: 'Approver assigned to the request',
-                optional: true,
-                properties: {
-                  id: { type: 'string', description: 'User UUID', optional: true },
-                  firstName: {
-                    type: 'string',
-                    description: 'Approver first name',
-                    optional: true,
-                  },
-                  lastName: {
-                    type: 'string',
-                    description: 'Approver last name',
-                    optional: true,
-                  },
-                },
-              },
-              type: {
-                type: 'json',
-                description: 'Request type',
-                optional: true,
-                properties: {
-                  code: { type: 'string', description: 'Request type code', optional: true },
-                  label: {
-                    type: 'string',
-                    description: 'Request type label',
-                    optional: true,
-                  },
-                },
-              },
-              totalApprovedAmount: {
-                type: 'json',
-                description: 'Total approved amount',
-                optional: true,
-                properties: {
-                  value: { type: 'number', description: 'Amount value', optional: true },
-                  currency: {
-                    type: 'string',
-                    description: 'Currency code',
-                    optional: true,
-                  },
-                },
-              },
-              totalPostedAmount: {
-                type: 'json',
-                description: 'Total posted amount',
-                optional: true,
-                properties: {
-                  value: { type: 'number', description: 'Amount value', optional: true },
-                  currency: {
-                    type: 'string',
-                    description: 'Currency code',
-                    optional: true,
-                  },
-                },
-              },
-              totalRemainingAmount: {
-                type: 'json',
-                description: 'Total remaining amount',
-                optional: true,
-                properties: {
-                  value: { type: 'number', description: 'Amount value', optional: true },
-                  currency: {
-                    type: 'string',
-                    description: 'Currency code',
-                    optional: true,
-                  },
-                },
-              },
-              expenses: {
-                type: 'array',
-                description: 'Resource links to expected expenses',
-                optional: true,
-                items: { type: 'json' },
-              },
-            },
-          },
+          items: { type: 'json', properties: travelRequestOutputProperties },
         },
         operations: {
           type: 'array',
-          description: 'Pagination links (next, prev, first, last)',
+          description: 'Links to the next, prev, first, and last pages',
           optional: true,
-          items: {
-            type: 'json',
-            properties: {
-              rel: { type: 'string', description: 'Link relation', optional: true },
-              href: { type: 'string', description: 'Link target', optional: true },
-            },
-          },
+          items: { type: 'json', properties: linkOutputProperties },
         },
       },
     },

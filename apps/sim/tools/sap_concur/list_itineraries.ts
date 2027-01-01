@@ -2,6 +2,7 @@ import type { ListItinerariesParams, SapConcurResponse } from '@/tools/sap_concu
 import {
   baseSapConcurInput,
   buildListQuery,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
@@ -18,59 +19,20 @@ export const listItinerariesTool: InternalToolConfig<ListItinerariesParams, SapC
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     startDate: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Filter trips starting on/after this date (YYYY-MM-DD)',
+      description:
+        'UTC start of the date window (YYYY-MM-DD). Returns trips ongoing on or after this date. Defaults to today minus 30 days when no filters are sent.',
     },
     endDate: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Filter trips ending on/before this date (YYYY-MM-DD)',
+      description:
+        'UTC end of the date window (YYYY-MM-DD). Returns trips ongoing on or before this date. Defaults to today plus 12 months when no filters are sent.',
     },
     bookingType: {
       type: 'string',
@@ -90,7 +52,8 @@ export const listItinerariesTool: InternalToolConfig<ListItinerariesParams, SapC
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'User identifier value (paired with useridType)',
+      description:
+        'User identifier value (paired with useridType=login): the user login id, or ALL for trip summaries of every user at the company (requires an admin token)',
     },
     itemsPerPage: {
       type: 'number',
