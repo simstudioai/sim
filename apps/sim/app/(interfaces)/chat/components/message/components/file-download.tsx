@@ -180,7 +180,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
           {isDownloading ? (
             <Spinner />
           ) : (
-            <Download className='size-4 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100' />
+            <Download className='size-4 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100' />
           )}
         </span>
       </button>

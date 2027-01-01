@@ -45,7 +45,7 @@ export function ActivityDisclosure({
             expanded={expanded}
             className={cn(
               !expanded &&
-                'opacity-0 group-hover/agent:opacity-100 group-focus-visible/agent:opacity-100'
+                'opacity-0 group-hover/agent:opacity-100 group-focus-visible/agent:opacity-100 pointer-coarse:opacity-100'
             )}
           />
         </button>
