@@ -101,7 +101,7 @@ export const KIND_REFUSALS: Record<NonNullable<GleanImport['kinds'][number]['rea
 /** Beside a type whose owners Glean did not tell, where the person's own may be among the rest. */
 export function describeOwnersUnknown(selected: number): string {
   const unknown = "Sim couldn't tell which of these are yours"
-  return selected === 0 ? `${unknown}, so none are selected` : unknown
+  return selected === 0 ? `${unknown}. None are selected` : unknown
 }
 
 interface StepCopy {

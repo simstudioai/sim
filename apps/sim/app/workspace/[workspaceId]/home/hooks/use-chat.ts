@@ -4882,7 +4882,7 @@ export function useChat(
       const mode = options?.mode ?? 'normal'
       if (pendingStopPromiseRef.current) {
         if (mode === 'queued-handoff' && pendingStopModeRef.current !== 'queued-handoff') {
-          throw new Error('Previous response is already stopping; queued message was restored')
+          throw new Error('Previous response is already stopping. Queued message was restored')
         }
         return pendingStopPromiseRef.current
       }

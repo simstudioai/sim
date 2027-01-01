@@ -603,7 +603,7 @@ export function useExecutionStream() {
           return
         default:
           throw new SSEStreamInterruptedError(
-            'Execution is still active; live updates need reconnect',
+            'Execution is still active. Live updates need a reconnect',
             executionId,
             error
           )

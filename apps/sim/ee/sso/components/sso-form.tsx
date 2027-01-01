@@ -49,13 +49,13 @@ const SSO_ERROR_MESSAGES = {
   sso_no_seats:
     'Your organization has no seats available. Ask an admin to add seats or remove an unused member.',
   sso_account_conflict:
-    "This Sim account belongs to another organization, so this provider can't sign in to it. Sign in another way, or leave that organization first.",
+    "This Sim account belongs to another organization. This provider can't sign in to it. Sign in another way, or leave that organization first.",
   sso_owner_approval_required:
     "This provider can't sign in organization owners until an owner approves it. Sign in another way, then approve it in single sign-on settings.",
   'unable to link account': SSO_LINK_REFUSED_ERROR,
   unable_to_link_account: SSO_LINK_REFUSED_ERROR,
   sso_provisioning_failed:
-    "SSO worked, but your organization access couldn't be set up, so you weren't signed in. Try again or ask your admin.",
+    "SSO worked, but your organization access couldn't be set up. You weren't signed in. Try again or ask your admin.",
 } as const
 
 const validateEmailField = (emailValue: string): string[] => {

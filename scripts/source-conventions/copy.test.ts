@@ -179,6 +179,29 @@ describe('user-facing-error', () => {
     expect(hits('apps/sim/app/invite/[id]/invite.tsx', page, 'user-facing-error')).toHaveLength(1)
     expect(hits('apps/sim/app/(auth)/login/login-form.tsx', page, 'user-facing-error')).toEqual([])
   })
+
+  it("flags raw error text worked into an error's message, which getUserFacingErrorMessage shows", () => {
+    const source = [
+      "throw new Error(`Couldn't confirm stop: ${getErrorMessage(err, 'lookup failed')}`)",
+      'throw new Error("Couldn\'t load preview: " + toError(cause).message)',
+      "try { run() } catch (lookupError) { throw new HttpError(`Couldn't start: ${lookupError.message}`) }",
+    ].join('\n')
+    expect(lines('apps/sim/hooks/queries/logs.ts', source, 'user-facing-error')).toEqual([1, 2, 3])
+  })
+
+  it("leaves a rethrown message, a message of our own making and the auth pages' errors alone", () => {
+    const source = [
+      'throw new ExecutionStreamHttpError(lookupError.message, lookupError.status)',
+      "throw new Error(`Couldn't stop ${name}`)",
+      "try { run() } catch (err) { if (err instanceof LimitError) throw new Error(`Couldn't run: ${err.message}`) }",
+      'throw new Error(message)',
+    ].join('\n')
+    expect(hits('apps/sim/hooks/queries/logs.ts', source, 'user-facing-error')).toEqual([])
+    const auth = "try { run() } catch (err) { throw new Error(`Couldn't sign in: ${err.message}`) }"
+    expect(
+      hits('apps/sim/app/(auth)/components/social-login-buttons.tsx', auth, 'user-facing-error')
+    ).toEqual([])
+  })
 })
 
 describe('toast-title-only', () => {
@@ -765,6 +788,37 @@ describe('copy-voice', () => {
       "const url = 'https://example.com/a;b'",
     ].join('\n')
     expect(hits(COMPONENT, other, 'copy-voice')).toEqual([])
+  })
+
+  it('reads an error client code throws, whose message getUserFacingErrorMessage shows as written', () => {
+    const source = [
+      "throw new Error('Response is already stopping; the message was restored')",
+      'throw new SSEStreamInterruptedError("Couldn\'t save changes, so nothing was loaded", id)',
+    ].join('\n')
+    expect(lines('apps/sim/hooks/use-chat.ts', source, 'copy-voice')).toEqual([1, 2])
+    expect(
+      hits('apps/sim/lib/x/server.ts', "throw new Error('Stopping; restored')", 'copy-voice')
+    ).toEqual([])
+  })
+
+  it('holds public pages to one thought per sentence, but lets them say You can', () => {
+    const page = "import { AuthHeader } from '@sim/auth-ui'\n"
+    const joined = [
+      "const ERROR_MESSAGES = { taken: 'This account is in an organization, so it can\\'t own another.' }",
+      "const a = <AuthStatusContent description='The link expired; ask for a new one.' />",
+      "throw new Error('Sign-in was refused, so nothing was connected.')",
+    ].join('\n')
+    expect(lines('apps/sim/app/offers/claim/[id]/claim.tsx', joined, 'copy-voice')).toEqual([
+      1, 2, 3,
+    ])
+    expect(lines('apps/sim/ee/sso/components/sso-form.tsx', page + joined, 'copy-voice')).toEqual([
+      2, 3, 4,
+    ])
+    const sentences = [
+      "const a = <AuthStatusContent description='You can close this tab.' />",
+      "const b = { description: 'Please try again.' }",
+    ].join('\n')
+    expect(hits('apps/sim/app/desktop/done/page.tsx', sentences, 'copy-voice')).toEqual([])
   })
 })
 

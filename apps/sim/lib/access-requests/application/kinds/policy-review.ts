@@ -211,13 +211,13 @@ async function planGrantOutcome(
     return {
       ...plan,
       problem: toWorkspace
-        ? "This request wasn't made in a workspace, so it can't go to one."
+        ? "This request wasn't made in a workspace. It can't go to one."
         : "Only automated runs use this item, and they don't use personal grants. Give it to the workspace instead.",
     }
   if (!row.workspaceId && !appliesEverywhere)
     return {
       ...plan,
-      problem: 'This request was not made in a workspace, so it can only apply everywhere.',
+      problem: "This request wasn't made in a workspace. It can only apply everywhere.",
     }
   const itemKeys = [target, ...getAccessGrantTargetParents(target, catalog)].map(accessItemKey)
   if (toWorkspace) {

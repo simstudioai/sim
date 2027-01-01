@@ -33,7 +33,7 @@ interface OAuthErrorPageProps {
  * the app supersedes the idle handoff, so no explicit hand-back is needed.
  */
 const FRIENDLY: Record<string, string> = {
-  access_denied: 'You declined the request, so nothing was connected.',
+  access_denied: 'You declined the request. Nothing was connected.',
   oAuth_code_missing: "The provider didn't return a valid response. Try again.",
   /**
    * A closed `REGISTRATION_MODE` rejecting a first-time social sign-in. Better Auth
