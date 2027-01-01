@@ -40,18 +40,20 @@ export function klaviyoHeaders(accessToken: string | undefined): Record<string, 
   }
 }
 
+const KLAVIYO_READ_RETRY: ToolRetryConfig = {
+  enabled: true,
+  maxRetries: 3,
+  initialDelayMs: 1_000,
+  maxDelayMs: 30_000,
+  retryIdempotentOnly: true,
+}
+
 /** A read, safe to repeat after a 429 (honoring `Retry-After`) or a 5xx. */
 export const KLAVIYO_READ = {
   method: 'GET',
   headers: (params: { accessToken?: string }) => klaviyoHeaders(params.accessToken),
-  retry: {
-    enabled: true,
-    maxRetries: 3,
-    initialDelayMs: 1_000,
-    maxDelayMs: 30_000,
-    retryIdempotentOnly: true,
-  },
-} as const satisfies { retry: ToolRetryConfig }
+  retry: KLAVIYO_READ_RETRY,
+} as const
 
 type QueryValue = string | number | boolean | null | undefined
 
