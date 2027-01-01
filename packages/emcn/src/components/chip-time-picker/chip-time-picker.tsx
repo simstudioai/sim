@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { cn } from '../../lib/cn'
+import { isImeKeyEvent } from '../../lib/keyboard'
 import { ChipInput } from '../chip-input/chip-input'
 
 /**
@@ -99,6 +100,7 @@ const ChipTimePicker = React.forwardRef<HTMLInputElement, ChipTimePickerProps>(
 
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (isImeKeyEvent(event)) return
         if (event.key === 'Enter') {
           event.preventDefault()
           event.currentTarget.blur()

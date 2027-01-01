@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { isImeKeyEvent } from '@sim/emcn'
 
 /** The imperative `onKeyDown` every suggestion list forwards from the popup. */
 export interface SuggestionKeyDownHandler {
@@ -53,14 +54,7 @@ export function useSuggestionKeyboard<T>(
   })
 
   const onKeyDown = useCallback(({ event }: { event: KeyboardEvent }) => {
-    if (
-      event.isComposing ||
-      event.keyCode === 229 ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey
-    ) {
+    if (isImeKeyEvent(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
       return false
     }
     const { items, activeIndex, onSelect } = latest.current

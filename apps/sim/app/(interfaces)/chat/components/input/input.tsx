@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Chip, cn, ComposerSubmitButton, toast } from '@sim/emcn'
+import { Chip, cn, ComposerSubmitButton, isImeKeyEvent, toast } from '@sim/emcn'
 import { Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
@@ -125,12 +125,7 @@ export const ChatInput: React.FC<{
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (
-      e.key === 'Enter' &&
-      !e.shiftKey &&
-      !e.nativeEvent.isComposing &&
-      !isTouchMobileViewport()
-    ) {
+    if (e.key === 'Enter' && !e.shiftKey && !isImeKeyEvent(e) && !isTouchMobileViewport()) {
       e.preventDefault()
       handleSubmit()
     }

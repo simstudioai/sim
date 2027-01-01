@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   cn,
+  isImeKeyEvent,
   X,
 } from '@sim/emcn'
 import {
@@ -396,7 +397,7 @@ export function QuestionDisplay({
               event.currentTarget.blur()
               return
             }
-            if (event.key !== 'Enter') return
+            if (event.key !== 'Enter' || isImeKeyEvent(event)) return
             if (isMulti) {
               if (!canSubmitStep) return
               event.preventDefault()

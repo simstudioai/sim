@@ -6,7 +6,7 @@ import {
   resolveDesktopZoom,
   type TerminalShortcutCommand,
 } from '@sim/desktop-bridge'
-import { cn, NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT, toast } from '@sim/emcn'
+import { cn, isImeKeyEvent, NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { FitAddon } from '@xterm/addon-fit'
@@ -134,7 +134,7 @@ function attachWebglRenderer(terminal: Terminal): (() => void) | null {
  * Ctrl+K stays the shell's kill-line.
  */
 function handleTerminalLocalShortcut(event: KeyboardEvent, clear: () => void): boolean {
-  if (event.type !== 'keydown' || event.repeat || event.isComposing) return true
+  if (event.type !== 'keydown' || event.repeat || isImeKeyEvent(event)) return true
   if (!hasPrimaryModifier(event) || !matchesShortcut(event, 'k')) return true
   clear()
   return false

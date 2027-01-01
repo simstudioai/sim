@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Chip, cn, toast } from '@sim/emcn'
+import { Chip, cn, isImeKeyEvent, toast } from '@sim/emcn'
 import { FILE_DOC_SEED } from '@sim/realtime-protocol/file-doc'
 import { formatCount } from '@sim/utils/formatting'
 import { PASTE_LIMITS, PASTE_RENDER_THRESHOLDS, utf8ByteLength } from '@sim/utils/paste'
@@ -839,7 +839,7 @@ export function LoadedRichMarkdownEditor({
         'data-paste-handles-images': 'true',
       },
       handleKeyDown: (_view, event) => {
-        if (event.isComposing || event.keyCode === 229) return false
+        if (isImeKeyEvent(event)) return false
         if (!matchesShortcut(event, 's')) return false
         event.preventDefault()
         void onSaveShortcutRef.current()

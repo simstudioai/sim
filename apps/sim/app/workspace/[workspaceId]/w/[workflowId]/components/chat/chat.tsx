@@ -8,6 +8,7 @@ import {
   ComposerSubmitButton,
   EmptyLine,
   Input,
+  isImeKeyEvent,
   RowActionsMenu,
   toast,
   Trash,
@@ -760,7 +761,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
    */
   const handleKeyPress = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
-      if (e.nativeEvent.isComposing) return
+      if (isImeKeyEvent(e)) return
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
         if (!isStreaming && !isExecuting) {

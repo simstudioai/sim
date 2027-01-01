@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   cn,
+  isImeKeyEvent,
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -210,7 +211,7 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
   useEffect(() => {
     if (visible) {
       const handleKeyboardEvent = (e: KeyboardEvent) => {
-        if (!filteredEnvVars.length) return
+        if (!filteredEnvVars.length || isImeKeyEvent(e)) return
 
         switch (e.key) {
           case 'ArrowDown':

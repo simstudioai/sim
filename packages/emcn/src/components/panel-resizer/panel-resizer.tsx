@@ -2,6 +2,7 @@
 
 import { forwardRef, type HTMLAttributes, type KeyboardEvent } from 'react'
 import { cn } from '../../lib/cn'
+import { isImeKeyEvent } from '../../lib/keyboard'
 import { focusRingClass } from '../chip/chrome'
 
 /**
@@ -25,14 +26,7 @@ function readPanelResizerKey(
   event: KeyboardEvent,
   orientation: PanelResizerOrientation
 ): PanelResizerKey | null {
-  if (
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey ||
-    event.nativeEvent.isComposing ||
-    event.keyCode === 229
-  ) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isImeKeyEvent(event)) {
     return null
   }
   const horizontal = orientation === 'horizontal'

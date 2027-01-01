@@ -14,6 +14,7 @@ import {
   DropdownMenuItemLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  isImeKeyEvent,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -394,7 +395,7 @@ function WorkspaceHeaderImpl({
                     }}
                     onKeyDown={(e) => {
                       e.stopPropagation()
-                      if (e.nativeEvent.isComposing) return
+                      if (isImeKeyEvent(e)) return
                       if (filteredWorkspaces.length === 0) return
                       if (e.key === 'ArrowDown') {
                         e.preventDefault()

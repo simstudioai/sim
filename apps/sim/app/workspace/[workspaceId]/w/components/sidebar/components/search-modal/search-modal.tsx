@@ -15,6 +15,7 @@ import {
 import {
   Button,
   cn,
+  isImeKeyEvent,
   modalScrimClass,
   Spinner,
   useNativeSurfaceOcclusionReady,
@@ -1456,7 +1457,7 @@ export function SearchDialog({
    */
   const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>, hasRows: boolean) => {
     if (['ArrowDown', 'ArrowUp', 'Tab', 'End'].includes(event.key)) movedSelection.current = true
-    if (event.nativeEvent.isComposing) return
+    if (isImeKeyEvent(event)) return
     if (event.key === 'Tab') {
       event.preventDefault()
       if (alternate) switchTo(!switched)

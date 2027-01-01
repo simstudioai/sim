@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, isImeKeyEvent } from '@sim/emcn'
 
 /** The bare rename text field, shared by resource renames and the sidebar's own rows. */
 export const INLINE_RENAME_INPUT_CLASS =
@@ -90,6 +90,7 @@ export function InlineRenameInput({
         if (!unmountingRef.current) onSubmit()
       }}
       onKeyDown={(e) => {
+        if (isImeKeyEvent(e)) return
         if (e.key === 'Enter' || e.key === 'Escape') {
           returnFocusRowIdRef.current =
             e.currentTarget.closest('[data-resource-row]')?.getAttribute('data-row-id') ?? null
