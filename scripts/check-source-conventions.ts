@@ -14,7 +14,7 @@
  * - `styling.ts`: class strings and inline styles against the design tokens.
  * - `components.ts`: how UI is assembled from emcn parts, props interfaces and settings sub-views.
  * - `browser.ts`: browser APIs a shared helper owns (dialogs, the clipboard, blob downloads,
- *   find highlights).
+ *   find highlights), and browser globals read while rendering.
  * - `controls.ts`: how a control behaves: keyboard reach, disabled reasons, confirm actions,
  *   stable action ids and settled search terms.
  * - `copy.ts`: product copy, error toasts, ellipses and date and number formatting.

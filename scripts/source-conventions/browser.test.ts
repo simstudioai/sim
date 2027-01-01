@@ -95,15 +95,31 @@ describe('blob-download', () => {
 })
 
 describe('find-highlight', () => {
-  it('flags registering a CSS highlight outside the find bar', () => {
-    const source = "CSS.highlights.set('chat-find', matches)"
+  it('flags registering a find highlight outside the find bar, however its name is written', () => {
+    const source = [
+      "CSS.highlights.set('chat-find', matches)",
+      "const NAME = 'document-find'",
+      'CSS.highlights.set(NAME, all)',
+      'CSS.highlights.set(`${surface}-find-active`, current)',
+    ].join('\n')
     expect(
       lines(
         'apps/sim/app/workspace/[workspaceId]/home/components/chat/use-find.ts',
         source,
         'find-highlight'
       )
-    ).toEqual([1])
+    ).toEqual([1, 3, 4])
+  })
+
+  it('leaves highlights that are not a find alone', () => {
+    const source = [
+      "CSS.highlights.set('code-syntax', tokens)",
+      "const MENTION = 'mention'",
+      'CSS.highlights.set(MENTION, mentions)',
+      'CSS.highlights.set(`${kind}-diff`, changes)',
+      'CSS.highlights.set(name, ranges)',
+    ].join('\n')
+    expect(hits('apps/sim/components/ui/editor.ts', source, 'find-highlight')).toEqual([])
   })
 
   it('leaves the find bar, reads and deletes, and tests alone', () => {
@@ -118,5 +134,44 @@ describe('find-highlight', () => {
     const other = "CSS.highlights.get('chat-find')\nCSS.highlights.delete('chat-find')"
     expect(hits('apps/sim/components/ui/find.ts', other, 'find-highlight')).toEqual([])
     expect(hits('apps/sim/components/ui/find.test.ts', set, 'find-highlight')).toEqual([])
+  })
+})
+
+describe('render-browser-global', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/home/components/most-visited.tsx'
+
+  it('flags a hook initializer that reads a browser global while rendering', () => {
+    const source = [
+      'function MostVisited() {',
+      '  const [isNewTab] = useState(() => new URLSearchParams(window.location.hash.slice(1)).has("new"))',
+      '  const width = useRef(window.innerWidth)',
+      '  const theme = useMemo(() => localStorage.getItem("theme"), [])',
+      '  const [state] = React.useReducer(reducer, null, () => ({ online: navigator.onLine }))',
+      '}',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'render-browser-global')).toEqual([2, 3, 4, 5])
+  })
+
+  it('leaves effects, handlers, typeof-guarded and external-store reads alone', () => {
+    const source = [
+      'function MostVisited() {',
+      '  const [hash, setHash] = useState("")',
+      '  useEffect(() => setHash(window.location.hash), [])',
+      '  const onClick = () => window.open(url)',
+      '  const [wide] = useState(() => typeof window !== "undefined" && window.innerWidth > 800)',
+      '  const online = useSyncExternalStore(subscribe, () => navigator.onLine, () => true)',
+      '  const read = useMemo(() => () => document.title, [])',
+      '  const opener = useRef(() => window.focus())',
+      '  const [location] = useState(() => initialLocation)',
+      '  const node = useRef<typeof window | null>(null)',
+      '}',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'render-browser-global')).toEqual([])
+    const local =
+      'const location = usePathname()\nconst [path] = useState(() => location.split("/"))'
+    expect(hits(COMPONENT, local, 'render-browser-global')).toEqual([])
+    const flagged = 'const [a] = useState(() => window.name)'
+    expect(hits('apps/sim/app/page.test.tsx', flagged, 'render-browser-global')).toEqual([])
+    expect(hits('apps/sim/scripts/fixtures/page.tsx', flagged, 'render-browser-global')).toEqual([])
   })
 })

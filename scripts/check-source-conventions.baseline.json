@@ -1178,5 +1178,8 @@
   "find-shortcut-owner": {},
   "ui-internal-terms": {},
   "eager-mothership-chat": {},
-  "find-highlight": {}
+  "find-highlight": {},
+  "render-browser-global": {
+    "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/search-modal.tsx": 1
+  }
 }

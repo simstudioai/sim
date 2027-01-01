@@ -267,6 +267,17 @@ describe('shortcut-letter', () => {
     expect(lines(COMPONENT, source, 'shortcut-letter')).toEqual([4])
   })
 
+  it('flags an early return that compares a letter beside the modifier, or handles it', () => {
+    const source = [
+      'function onKey(e) {',
+      "  if ((e.metaKey || e.ctrlKey) && e.key === 'z') return",
+      '  if (e.metaKey) { undo() }',
+      "  if (e.key === 'y') redo()",
+      '}',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'shortcut-letter')).toEqual([2, 4])
+  })
+
   it('leaves the shared matcher, a modifier that is only ruled out, non-letters and tests alone', () => {
     const source = [
       "const a = (e) => matchesShortcut(e, 'z', { shift: true })",
@@ -276,6 +287,13 @@ describe('shortcut-letter', () => {
       "const e2 = (e) => e.key === 'a' || e.key === 'b'",
     ].join('\n')
     expect(hits(COMPONENT, source, 'shortcut-letter')).toEqual([])
+    const guarded = [
+      'function onKey(e) {',
+      '  if (e.metaKey || e.ctrlKey) return',
+      "  if (e.key === 'j') next()",
+      '}',
+    ].join('\n')
+    expect(hits(COMPONENT, guarded, 'shortcut-letter')).toEqual([])
     expect(
       hits('apps/sim/app/row.test.tsx', "const a = e.metaKey && e.key === 'a'", 'shortcut-letter')
     ).toEqual([])
