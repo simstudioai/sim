@@ -48,7 +48,11 @@
  * - `shortcut-literal` (`sim-styling.md` "One mark per verb"): a `Tooltip.Shortcut` whose `keys`
  *   is a string literal naming a modifier or Enter (`'Shift+Enter'`, `'⌘K'`, `'Enter'`). Those
  *   read differently on macOS (`⇧↵`, `⌘K`, `↵`) than elsewhere, which `formatShortcut` renders.
- *   A key with one form everywhere (`'Esc'`, `'/'`) is not counted.
+ *   A key with one form everywhere (`'Esc'`, `'/'`) is not counted. Also any string, template
+ *   chunk or JSX text holding a macOS modifier or Delete glyph (`⌘ ⌥ ⇧ ⌃ ⌫`) in a UI, emcn,
+ *   extension or desktop-window module (`'Press ⌘K to search'`), which Windows and Linux would
+ *   show too. A module that calls `isMacPlatform()` or reads `navigator.platform` gives each
+ *   platform its own label and is not read for glyphs; comments and tests are not read.
  * - `shortcut-letter` (`sim-styling.md` "One mark per verb"): a function that reads `metaKey`,
  *   `ctrlKey` or `hasPrimaryModifier(…)` and compares an event's `key` (or `key.toLowerCase()`) to
  *   a single letter (`(e.metaKey || e.ctrlKey) && e.key === 'a'`). That misses Shift+Z and Caps
@@ -90,6 +94,7 @@ import {
   type Node,
   propertyKeyName,
   type RuleSet,
+  type SourceFile,
   stringValue,
   unwrap,
   type Violation as SourceViolation,
@@ -521,17 +526,51 @@ function findMissingDisabledReasons(file: string, program: Node): Violation[] {
 /** A modifier, or Enter, written into a hint: the forms `formatShortcut` renders per platform. */
 const PLATFORM_KEY = /\b(?:Shift|Ctrl|Control|Cmd|Command|Alt|Option|Meta|Enter|Return)\b|[⌘⇧⌥⌃↵⏎]/
 
-function findShortcutLiterals(file: string, program: Node): Violation[] {
+/** A modifier or Delete as only macOS writes it; Windows and Linux spell them out. */
+const MAC_KEY_GLYPH = /[⌘⌥⇧⌃⌫]/
+
+/**
+ * A module that asks which platform it runs on, and so can give each platform its own label, as
+ * the desktop shortcut picker and the extension's focus hint do.
+ */
+const READS_PLATFORM = /\bisMacPlatform\(|\bnavigator\.platform\b/
+
+/** UI, emcn and shell modules that may hold a glyph and never ask which platform they run on. */
+function readsShortcutGlyphs(file: SourceFile): boolean {
+  return (
+    (file.chrome || file.shell) &&
+    !file.test &&
+    MAC_KEY_GLYPH.test(file.source) &&
+    !READS_PLATFORM.test(file.source)
+  )
+}
+
+function findShortcutLiterals(file: string, program: Node, readsGlyphs: boolean): Violation[] {
   const violations: Violation[] = []
+  /** The literals a `Tooltip.Shortcut` hint already reported, so a glyph in one counts once. */
+  const reported = new Set<Node>()
   walk(program, (node) => {
     if (node.type !== 'JSXElement' || jsxElementName(node) !== 'Tooltip.Shortcut') return
     const keys = attributeNamed(node, 'keys')
     const text = keys && jsxAttributeText(keys)
     if (text && PLATFORM_KEY.test(text)) {
+      walk(keys, (literal) => reported.add(literal))
       violations.push({ rule: 'shortcut-literal', file, line: lineOf(node), detail: text })
     }
   })
-  return violations
+  if (!readsGlyphs) return violations
+  walk(program, (node) => {
+    if (reported.has(node)) return
+    const text =
+      node.type === 'StringLiteral' || node.type === 'JSXText'
+        ? (node.value as string)
+        : node.type === 'TemplateElement'
+          ? (node.value as { raw: string }).raw
+          : undefined
+    if (text && MAC_KEY_GLYPH.test(text))
+      violations.push({ rule: 'shortcut-literal', file, line: lineOf(node), detail: text.trim() })
+  })
+  return violations.sort((a, b) => a.line - b.line)
 }
 
 const SHORTCUT_MODIFIERS = new Set(['metaKey', 'ctrlKey'])
@@ -810,8 +849,9 @@ const CHECKS: Array<Check<ControlsRule>> = [
     find: (f, program) => findMissingDisabledReasons(f.path, program),
   },
   {
-    wants: (f) => f.tsx && !f.test && f.source.includes('Tooltip.Shortcut'),
-    find: (f, program) => findShortcutLiterals(f.path, program),
+    wants: (f) =>
+      !f.test && ((f.tsx && f.source.includes('Tooltip.Shortcut')) || readsShortcutGlyphs(f)),
+    find: (f, program) => findShortcutLiterals(f.path, program, readsShortcutGlyphs(f)),
   },
   {
     wants: (f) => f.ui && /\b(?:metaKey|ctrlKey|hasPrimaryModifier)\b/.test(f.source),

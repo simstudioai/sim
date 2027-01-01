@@ -243,6 +243,43 @@ describe('shortcut-literal', () => {
     ].join('\n')
     expect(hits(COMPONENT, source, 'shortcut-literal')).toEqual([])
   })
+
+  it('flags a macOS modifier glyph written into copy, where Windows and Linux show it too', () => {
+    const source = [
+      "const a = 'Press ⌘K to search'",
+      'const b = <p>Press ⌥⇧⌘F to find</p>',
+      'const c = `Press ⌃${key}`',
+      "const d = <Chip aria-label='⌫ deletes' />",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'shortcut-literal')).toEqual([1, 2, 3, 4])
+    expect(lines('apps/extension/src/sidepanel.tsx', source, 'shortcut-literal')).toEqual([
+      1, 2, 3, 4,
+    ])
+    expect(lines('packages/emcn/src/components/kbd.tsx', source, 'shortcut-literal')).toEqual([
+      1, 2, 3, 4,
+    ])
+  })
+
+  it('accepts a glyph in a module that renders each platform its own label, and in a comment', () => {
+    const platformAware = [
+      "const hint = isMacPlatform() ? 'Press ⌘K' : 'Press Ctrl+K'",
+      "const label = navigator.platform.startsWith('Mac') ? '⌘⌥↑' : 'F6'",
+    ]
+    for (const line of platformAware)
+      expect(hits('apps/extension/src/sidepanel.tsx', line, 'shortcut-literal')).toEqual([])
+    const elsewhere = [
+      '// ⌘K opens the palette',
+      "const keys = formatShortcut('K')",
+      'const e = <kbd>↵</kbd>',
+    ].join('\n')
+    expect(hits(COMPONENT, elsewhere, 'shortcut-literal')).toEqual([])
+    expect(hits('apps/sim/lib/core/utils/keys.ts', "const a = '⌘K'", 'shortcut-literal')).toEqual(
+      []
+    )
+    expect(
+      hits('apps/sim/app/workspace/row.test.tsx', "const a = '⌘K'", 'shortcut-literal')
+    ).toEqual([])
+  })
 })
 
 describe('shortcut-letter', () => {
