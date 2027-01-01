@@ -122,9 +122,10 @@ export function freshdeskId(value: unknown, name: string): string {
 
 /** A boolean given as a boolean or as `true`/`false` text; blank means absent. */
 export function freshdeskBoolean(value: unknown, name: string): boolean | undefined {
-  if (value === undefined || value === null || value === '') return undefined
+  if (value === undefined || value === null) return undefined
   if (typeof value === 'boolean') return value
   const text = String(value).trim().toLowerCase()
+  if (!text) return undefined
   if (text === 'true') return true
   if (text === 'false') return false
   throw new Error(`${name} must be true or false`)

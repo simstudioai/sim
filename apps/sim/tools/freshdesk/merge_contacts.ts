@@ -19,9 +19,19 @@ import {
 } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
+function primaryId(params: FreshdeskMergeContactsParams): number {
+  return freshworksNumericId(
+    freshdeskId(params.primaryContactId, 'primaryContactId'),
+    'primaryContactId'
+  )
+}
+
 function secondaryIds(params: FreshdeskMergeContactsParams): number[] {
   const ids = freshdeskIds(params.secondaryContactIds, 'secondaryContactIds') ?? []
   if (ids.length === 0) throw new Error('secondaryContactIds is required')
+  if (ids.includes(primaryId(params))) {
+    throw new Error('secondaryContactIds must not include primaryContactId')
+  }
   return ids
 }
 
@@ -109,10 +119,7 @@ export const freshdeskMergeContactsTool: ToolConfig<
         company_ids: freshdeskIds(params.companyIds, 'companyIds'),
       })
       return freshworksBody({
-        primary_contact_id: freshworksNumericId(
-          freshdeskId(params.primaryContactId, 'primaryContactId'),
-          'primaryContactId'
-        ),
+        primary_contact_id: primaryId(params),
         secondary_contact_ids: secondaryIds(params),
         contact: Object.keys(contact).length > 0 ? contact : undefined,
       })

@@ -22,7 +22,7 @@ export const freshsalesCreateContactTool: ToolConfig<
   id: 'freshsales_create_contact',
   name: 'Freshsales Create Contact',
   description:
-    'Create a contact. Freshsales needs an email, a mobile number or an external ID to identify them.',
+    'Create a contact. Freshsales needs an email, an emails list, a mobile number or an external ID to identify them.',
   version: '1.0.0',
   effect: 'write',
   oauth: FRESHSALES_OAUTH,

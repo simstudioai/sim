@@ -350,7 +350,7 @@ export const FreshserviceBlock: BlockConfig = {
         forget_requester: [{ text: 'Permanently delete', field: 'personId', core: true }],
         list_agents: ['List agents', { text: ', matching', field: 'peopleQuery' }],
         get_agent: [{ text: 'Read', field: 'agentUserId', core: true }],
-        create_agent: [{ text: 'Add', field: 'firstName', core: true }],
+        create_agent: ['Add an agent', { text: 'named', field: 'firstName' }],
         update_agent: [{ text: 'Update', field: 'agentUserId', core: true }],
         deactivate_agent: [{ text: 'Deactivate', field: 'agentUserId', core: true }],
         reactivate_agent: [{ text: 'Reactivate', field: 'agentUserId', core: true }],
