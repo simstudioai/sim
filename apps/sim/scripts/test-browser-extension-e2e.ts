@@ -755,6 +755,15 @@ try {
       })
     }, base.origin)
   await observeCaptureReceipts()
+  /**
+   * Opens a fresh side panel on its landing page. `/extension` redirects to the organization chat
+   * only after its first paint, so a navigation started before then races that redirect.
+   */
+  const openSidePanel = async () => {
+    await shell.goto(`chrome-extension://${extensionId}/sidepanel.html`)
+    await observeCaptureReceipts()
+    await expect.poll(() => new URL(frame().url()).pathname).toBe(`/extension/o/${organizationId}`)
+  }
   const capture = async (mode: 'page' | 'selection' | 'shortcut' = 'page') => {
     await source.bringToFront()
     const before = Number(await shell.locator('body').getAttribute('data-capture-receipts'))
@@ -2527,8 +2536,7 @@ try {
             true
           )
         })
-        await shell.goto(`chrome-extension://${extensionId}/sidepanel.html`)
-        await observeCaptureReceipts()
+        await openSidePanel()
         await navigate(`${base.origin}/extension/${betaId}`)
         await expect(frame().locator('html')).toHaveAttribute('data-held-session', /.+/)
       }
@@ -2653,8 +2661,7 @@ try {
         panel = await openPanel()
         shell = panel
         await setPanelViewport(320, 844)
-        await shell.goto(`chrome-extension://${extensionId}/sidepanel.html`)
-        await observeCaptureReceipts()
+        await openSidePanel()
         await navigate(base.origin + target)
         await expect(
           frame().getByRole('heading', { name: 'How can I help?', exact: true })
@@ -2763,8 +2770,7 @@ try {
         shell = panel
         const captureGate = await installCaptureGate()
         try {
-          await shell.goto(`chrome-extension://${extensionId}/sidepanel.html`)
-          await observeCaptureReceipts()
+          await openSidePanel()
           await navigate(
             `${base.origin}/extension/${scope === 'workspace' ? alphaId : `o/${organizationId}`}`
           )
@@ -2782,7 +2788,7 @@ try {
       await shell.close()
       panel = await openPanel()
       shell = panel
-      await shell.goto(`chrome-extension://${extensionId}/sidepanel.html`)
+      await openSidePanel()
       const remote = new URL('/external-drop.png', fixtureOrigin)
       const remoteRequests: Request[] = []
       await browserContext.route(remote.href, (route) => {
@@ -2894,11 +2900,7 @@ try {
           [`captureIntent:${pending.windowId}:first-open`]: pending,
         })
       }, intent)
-      await shell.goto(`chrome-extension://${extensionId}/sidepanel.html`)
-      await observeCaptureReceipts()
-      await expect
-        .poll(() => new URL(frame().url()).pathname)
-        .toBe(`/extension/o/${organizationId}`)
+      await openSidePanel()
       await expect(attachments()).toHaveCount(1)
       await screenshot('organization-first-open-capture')
     }
@@ -3161,8 +3163,7 @@ try {
     })
     source = await openPage()
     await source.goto(`${fixtureOrigin}/page?private=QUERY_SECRET#FRAGMENT_SECRET`)
-    await shell.goto(`chrome-extension://${extensionId}/sidepanel.html`)
-    await observeCaptureReceipts()
+    await openSidePanel()
   }
   const revalidationTimeout = liveChat
     ? ACCESS_REVALIDATION_TIMEOUT_MS
@@ -3349,8 +3350,7 @@ try {
       if (!liveChat) await shell.clock.install()
       const captureGate = await installCaptureGate()
       try {
-        await shell.goto(`chrome-extension://${extensionId}/sidepanel.html`)
-        await observeCaptureReceipts()
+        await openSidePanel()
         await navigate(`${base.origin}/extension/o/${organizationId}`)
         await expect(frame().getByRole('button', { name: 'Add files', exact: true })).toBeVisible()
         await verifyPendingCaptureDrop('assistant')
