@@ -61,7 +61,7 @@ export const vercelCreateProjectTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Environment variables to create with the project, e.g. [{"key":"API_URL","value":"https://example.com","target":["production","preview"],"type":"plain"}]',
+        'Environment variables to create with the project, e.g. `[{"key":"API_URL","value":"https://example.com","target":["production","preview"],"type":"plain"}]`',
     },
     buildCommand: {
       type: 'string',
