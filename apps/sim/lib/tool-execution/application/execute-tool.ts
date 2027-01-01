@@ -419,12 +419,12 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
         }
       )
       if (!access.ok) {
-        throw new OrchestrationError(
-          'forbidden',
-          access.error === NOT_A_CONNECTION_MEMBER
-            ? NOT_A_CONNECTION_MEMBER
-            : 'credentialId is not a credential you can use in this workspace'
-        )
+        throw access.error === NOT_A_CONNECTION_MEMBER
+          ? new ForbiddenOperationError('CONNECTION_MEMBERSHIP_REQUIRED', NOT_A_CONNECTION_MEMBER)
+          : new ForbiddenOperationError(
+              'CREDENTIAL_NOT_USABLE',
+              'credentialId is not a credential you can use in this workspace'
+            )
       }
     }
 

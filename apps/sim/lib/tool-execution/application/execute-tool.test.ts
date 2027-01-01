@@ -107,6 +107,7 @@ vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 
 vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
 
+import { NOT_A_CONNECTION_MEMBER } from '@/lib/auth/credential-access'
 import { observeContentDelivery } from '@/lib/core/application'
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { executeFileTool } from '@/lib/internal/file/execute-tool'
@@ -605,7 +606,30 @@ describe('executeToolForCaller', () => {
       run({ toolId: 'slack_message', credentialId: 'credential-1', input: { text: 'hi' } })
     ).rejects.toMatchObject({
       code: 'forbidden',
+      detailCode: 'CREDENTIAL_NOT_USABLE',
       message: expect.stringContaining('credential you can use in this workspace'),
+    })
+    expect(mocks.executeRegistryTool).not.toHaveBeenCalled()
+  })
+
+  /**
+   * A workspace admin may manage a teammate's OAuth login but not act through it. Their remedy
+   * (join the connection) differs from every other credential refusal, so it carries its own code.
+   */
+  it('refuses an admin acting through a connection they are not a member of, naming why', async () => {
+    credentialsAccessMockFns.mockGetCredentialActorContext.mockResolvedValue({
+      credential: { id: 'credential-1', workspaceId: WORKSPACE_ID, type: 'oauth' },
+      member: null,
+      hasWorkspaceAccess: true,
+      isAdmin: true,
+    })
+
+    await expect(
+      run({ toolId: 'slack_message', credentialId: 'credential-1', input: { text: 'hi' } })
+    ).rejects.toMatchObject({
+      code: 'forbidden',
+      detailCode: 'CONNECTION_MEMBERSHIP_REQUIRED',
+      message: NOT_A_CONNECTION_MEMBER,
     })
     expect(mocks.executeRegistryTool).not.toHaveBeenCalled()
   })
