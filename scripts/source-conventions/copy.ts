@@ -131,7 +131,10 @@
  *   `getUserFacingErrorMessage` shows a plain error's message as written, so it is copy.
  * - `count-label` (`sim-ui-copy.md` "Wording"): a function named `plural`/`pluralize` anywhere in
  *   `apps/sim` outside tests and the email templates; and in a UI module, hook or store, a `n === 1 ? '' : 's'` suffix (either order,
- *   `es` too) or a `noun(s)` in a string outside a log line. `countLabel` writes counted nouns.
+ *   `es` too), a `noun(s)` in a string outside a log line, or a count followed by one space and
+ *   a one-word noun chosen on that same count (`${n} ${n === 1 ? 'file' : 'files'}` in a template,
+ *   `{n} {n === 1 ? 'file' : 'files'}` in JSX), which is `countLabel(n, 'file')` written by hand.
+ *   `countLabel` writes counted nouns.
  * - `toast-shape` (`sim-ui-copy.md` "Toast"), anywhere in `apps/sim`: a toast other than a
  *   warning whose title reports `${a} of ${b}` (a partial result), and a `toast.success`
  *   title that reads as a sentence (`is now`, `has been`, `was`, `is off`). A toast's `duration` is
@@ -147,8 +150,10 @@
  *   (an `EmptyLine`); a `ResourceLoadError` whose `onRetry` only refetches one query and whose
  *   `isRetrying` is that query's `isFetching`, read as `q.refetch`/`q.isFetching` or as fields
  *   destructured from one hook call (`const { refetch, isFetching } = useThing()`) (a
- *   `QueryLoadError`); and an element with a literal `role='status'` whose only children are a
- *   `Spinner` and an `sr-only` label (a `LoadingStatus`, `inline` inside a line or row).
+ *   `QueryLoadError`); an element with a literal `role='status'` whose only children are a
+ *   `Spinner` and an `sr-only` label (a `LoadingStatus`, `inline` inside a line or row); and a
+ *   `DropdownMenuItem` with a literal `disabled`, no `onSelect`, `onClick`, `asChild` or spread, and
+ *   only text or a non-JSX expression inside (a menu's empty line, `DropdownMenuEmpty`).
  */
 import {
   attributeExpression,
@@ -157,6 +162,7 @@ import {
   type Check,
   classNameText,
   FUNCTION_NODES,
+  hasSpreadAttribute,
   isCallExpression,
   isMemberExpression,
   jsxAttributeName,
@@ -205,7 +211,7 @@ const FIXES = {
   'toast-shape':
     'Raise a partial result (`N of M …`) as `toast.warning`, and word a success toast `<Noun> <past participle>` (.claude/rules/sim-ui-copy.md "Toast").',
   'hand-rolled-state':
-    'Render an empty line with `EmptyLine` from `@sim/emcn` (`MENU_STYLES.empty` inside a menu), and a failed read with `<QueryLoadError query={query} fallback=…>` (.claude/rules/sim-ui-copy.md "Empty line" and "Inline error").',
+    'Render an empty line with `EmptyLine` from `@sim/emcn` (`DropdownMenuEmpty` inside a menu or picker, never a disabled `DropdownMenuItem`), and a failed read with `<QueryLoadError query={query} fallback=…>` (.claude/rules/sim-ui-copy.md "Empty line" and "Inline error").',
   'empty-line-action':
     'Take the action out of the `EmptyLine`: it is one muted line of text. An empty result with a way to fix it is the muted line with one bare `Chip` or `ChipLink` beside it, the pattern `ResourceNoResults` draws (`No matching …` with its clear chip; use it for a search or filter that matched nothing), or an `EmptyState` with its `action` for a whole view (.claude/rules/sim-styling.md "Never").',
   'column-header':
@@ -1720,6 +1726,62 @@ function isHandRolledPlural(node: Node): boolean {
   return branches.includes('') && branches.some((branch) => branch && PLURAL_SUFFIXES.has(branch))
 }
 
+/**
+ * `n === 1 ? 'file' : 'files'` on the count `counted` (by source text): both branches one word and
+ * the plural built on the singular (`entry`/`entries` too). A verb (`needs`/`need`) or a phrase is
+ * left alone: `countLabel` writes a noun.
+ */
+function choosesNounOn(node: Node, counted: Node, source: string): string | undefined {
+  const choice = unwrap(node)
+  if (choice?.type !== 'ConditionalExpression') return undefined
+  const test = unwrap(choice.test as Node)
+  if (test?.type !== 'BinaryExpression' || test.operator !== '===') return undefined
+  const one = unwrap(test.right as Node)
+  if (one?.type !== 'NumericLiteral' || one.value !== 1) return undefined
+  if (textOf(test.left as Node, source) !== textOf(counted, source)) return undefined
+  const singular = stringValue(unwrap(choice.consequent as Node))
+  const plural = stringValue(unwrap(choice.alternate as Node))
+  if (!singular || !plural || /\s/.test(singular) || /\s/.test(plural)) return undefined
+  if (singular === plural || !plural.startsWith(singular.replace(/y$/, ''))) return undefined
+  return `{${textOf(counted, source)}} {… ? '${singular}' : '${plural}'}`
+}
+
+function textOf(node: Node, source: string): string {
+  const inner = unwrap(node) ?? node
+  return source.slice(inner.start as number, inner.end as number)
+}
+
+/** A count, one space, then a noun chosen on that count: in a template or in JSX children. */
+function handCountedNouns(node: Node, source: string): string[] {
+  const found: string[] = []
+  if (node.type === 'TemplateLiteral') {
+    const expressions = node.expressions as Node[]
+    const quasis = node.quasis as Node[]
+    for (let index = 0; index + 1 < expressions.length; index++) {
+      if ((quasis[index + 1].value as { cooked: string }).cooked !== ' ') continue
+      const detail = choosesNounOn(expressions[index + 1], expressions[index], source)
+      if (detail) found.push(detail)
+    }
+  } else if (node.type === 'JSXElement' || node.type === 'JSXFragment') {
+    const children = node.children as Node[]
+    for (let index = 0; index + 2 < children.length; index++) {
+      const [count, gap, noun] = children.slice(index, index + 3)
+      if (count.type !== 'JSXExpressionContainer' || noun.type !== 'JSXExpressionContainer')
+        continue
+      const space =
+        gap.type === 'JSXText'
+          ? gap.value
+          : gap.type === 'JSXExpressionContainer'
+            ? stringValue(gap.expression)
+            : undefined
+      if (space !== ' ') continue
+      const detail = choosesNounOn(noun.expression as Node, count.expression as Node, source)
+      if (detail) found.push(detail)
+    }
+  }
+  return found
+}
+
 /** `logger.info(…)`, `this.logger.warn(…)`, `console.error(…)`: a log line, not copy. */
 function isLogCall(node: Node): boolean {
   if (!isCallExpression(node)) return false
@@ -1731,9 +1793,14 @@ function isLogCall(node: Node): boolean {
 
 /**
  * Hand-rolled plurals: a function named `plural`/`pluralize` anywhere, and in copy (`copy` set) a
- * `=== 1 ? '' : 's'` suffix or a `noun(s)` outside a log line.
+ * `=== 1 ? '' : 's'` suffix, a `noun(s)` or a count with a noun chosen on it, outside a log line.
  */
-function findHandRolledCounts(file: string, program: Node, copy: boolean): Violation[] {
+function findHandRolledCounts(
+  file: string,
+  program: Node,
+  source: string,
+  copy: boolean
+): Violation[] {
   const violations: Violation[] = []
   const flag = (node: Node, detail: string) =>
     violations.push({ rule: 'count-label', file, line: lineOf(node), detail })
@@ -1753,6 +1820,7 @@ function findHandRolledCounts(file: string, program: Node, copy: boolean): Viola
       }
     }
     if (!copy || logText.has(node)) return
+    for (const detail of handCountedNouns(node, source)) flag(node, detail)
     if (node.type === 'ConditionalExpression' && isHandRolledPlural(node)) {
       flag(node, "=== 1 ? '' : 's'")
     } else if (node.type === 'StringLiteral' || node.type === 'TemplateElement') {
@@ -1908,6 +1976,36 @@ const QUERY_LOAD_ERROR = 'apps/sim/components/resource-states/query-load-error.t
 /** The component `hand-rolled-state` points to for a spinner announced as a status. */
 const LOADING_STATUS = 'apps/sim/components/ui/loading-status.tsx'
 
+/** The props that make a `DropdownMenuItem` a command rather than a line of text. */
+const MENU_ITEM_ACTIONS = ['onSelect', 'onClick', 'asChild'] as const
+
+/**
+ * A menu's empty line drawn as a dimmed item: `<DropdownMenuItem disabled>No workflows yet</…>`.
+ * A literal `disabled`, nothing it would do when chosen, and only text (or an expression that
+ * renders no element) inside. It reads as a dimmed command, where the empty line is muted text.
+ */
+function isDisabledTextItem(element: Node): boolean {
+  const disabled = attributeNamed(element, 'disabled')
+  if (!disabled) return false
+  const value = attributeExpression(disabled)
+  if (value && !(value.type === 'BooleanLiteral' && value.value === true)) return false
+  if (hasSpreadAttribute(element)) return false
+  if (MENU_ITEM_ACTIONS.some((name) => attributeNamed(element, name))) return false
+  const children = (element.children as Node[]).filter(
+    (child) => !(child.type === 'JSXText' && !(child.value as string).trim())
+  )
+  if (children.length === 0) return false
+  return children.every((child) => {
+    if (child.type === 'JSXText') return true
+    if (child.type !== 'JSXExpressionContainer') return false
+    let rendersElement = false
+    walk(child.expression, (inner) => {
+      if (inner.type === 'JSXElement' || inner.type === 'JSXFragment') rendersElement = true
+    })
+    return !rendersElement
+  })
+}
+
 /** The controls an empty line never holds; any element with `onClick` or `href` counts too. */
 const EMPTY_LINE_CONTROLS = new Set(['Button', 'Chip', 'ChipLink', 'Link', 'a', 'button'])
 
@@ -1975,6 +2073,13 @@ function findHandRolledStates(file: string, program: Node): Violation[] {
         file,
         line: lineOf(node),
         detail: "role='status' Spinner + sr-only label → <LoadingStatus inline>",
+      })
+    } else if (name === 'DropdownMenuItem' && isDisabledTextItem(node)) {
+      violations.push({
+        rule: 'hand-rolled-state',
+        file,
+        line: lineOf(node),
+        detail: '<DropdownMenuItem disabled> text → <DropdownMenuEmpty>',
       })
     }
   })
@@ -2062,9 +2167,9 @@ const CHECKS: Array<Check<CopyRule>> = [
       !f.test &&
       !f.path.startsWith(EMAIL_TEMPLATES) &&
       (/\bplural(?:i[sz]e)?\b/.test(f.source) ||
-        ((f.ui || isClientState(f.path, f.test)) && /\(s\)|['"`]e?s['"`]/.test(f.source))),
+        ((f.ui || isClientState(f.path, f.test)) && /\(s\)|['"`]e?s['"`]|=== 1 \?/.test(f.source))),
     find: (f, program) =>
-      findHandRolledCounts(f.path, program, f.ui || isClientState(f.path, f.test)),
+      findHandRolledCounts(f.path, program, f.source, f.ui || isClientState(f.path, f.test)),
   },
   {
     wants: (f) => f.inSim && !f.test && /\btoast(?:Error)?\b/.test(f.source),
@@ -2078,7 +2183,7 @@ const CHECKS: Array<Check<CopyRule>> = [
     wants: (f) =>
       f.ui &&
       f.path !== QUERY_LOAD_ERROR &&
-      /ResourceLoadError|text-\[var\(--text-muted\)\]|sr-only/.test(f.source),
+      /ResourceLoadError|text-\[var\(--text-muted\)\]|sr-only|<DropdownMenuItem/.test(f.source),
     find: (f, program) => findHandRolledStates(f.path, program),
   },
   {

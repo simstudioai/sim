@@ -5,6 +5,7 @@ import {
   cn,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuEmpty,
   DropdownMenuItem,
   DropdownMenuItemLabel,
   DropdownMenuSearchInput,
@@ -13,7 +14,6 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-  MENU_STYLES,
   MenuLoadingRow,
   NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
   TabStripAction,
@@ -377,7 +377,7 @@ function ResourceMenuSearch({
           ) : isHydrating ? (
             <MenuLoadingRow />
           ) : (
-            <div className={MENU_STYLES.empty}>No matching resources</div>
+            <DropdownMenuEmpty>No matching resources</DropdownMenuEmpty>
           )
         ) : (
           children
@@ -604,9 +604,7 @@ export function AddResourceDropdown({
                 onSelect={select}
               />
             ))}
-            {!workspaces.length && (
-              <DropdownMenuItem disabled>No workspaces available</DropdownMenuItem>
-            )}
+            {!workspaces.length && <DropdownMenuEmpty>No workspaces available</DropdownMenuEmpty>}
             <ResourceMenuSections sections={[]} groups={nativeGroups} onSelect={select} />
           </ResourceMenuSearch>
         )}

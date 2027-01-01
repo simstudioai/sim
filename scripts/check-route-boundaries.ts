@@ -12,9 +12,9 @@
  *    own folder or in an ancestor below the root. A page that only redirects (it calls `redirect`,
  *    `permanentRedirect` or `notFound` and renders no JSX) is skipped. {@link OWN_BOUNDARY} lists
  *    the routes that catch their own errors, each with its reason.
- * 2. `error-back`: an `error.tsx` in a dynamic record segment (`files/[fileId]`) renders a Back
- *    `ChipLink` with `leftIcon={ArrowLeft}` to the list it came from. {@link NO_LIST} segments have
- *    no list to go back to.
+ * 2. `error-back`: an `error.tsx` in a dynamic record segment (`files/[fileId]`) passes its
+ *    `ErrorState` a `backHref` to the list it came from, which renders the Back link. {@link NO_LIST}
+ *    segments have no list to go back to.
  * 3. `error-title`: an `error.tsx`'s `ErrorState` title is `Couldn't load <lowercase noun>`; only a
  *    root says `Something went wrong`.
  * 4. `loading-null` (all of `apps/sim/app`): a `loading.tsx` never returns `null`. A loader beside
@@ -24,8 +24,8 @@
  *    `placeholder` as identifiers imported from the page's module, never literals, so the loader
  *    and the page cannot drift apart.
  * 6. `loading-back`: a `loading.tsx` under a root that paints a Back (a `backHref` prop, or a
- *    `ChipLink leftIcon={ArrowLeft}`) has an `error.tsx` in its own folder that renders the same
- *    Back `ChipLink`, so a failure keeps the way back the loader showed.
+ *    `ChipLink leftIcon={ArrowLeft}`) has an `error.tsx` in its own folder whose `ErrorState` takes a
+ *    `backHref`, so a failure keeps the way back the loader showed.
  *
  * Fix the route, never this list: add the `error.tsx` (`ErrorState` from
  * `@/app/workspace/[workspaceId]/components/error`), render a `LoadingStatus` or the route's
@@ -137,6 +137,13 @@ function hasBackLink(elements: Node[]): boolean {
   })
 }
 
+/** An `ErrorState` with a `backHref` among an error boundary's elements. */
+function hasErrorBack(elements: Node[]): boolean {
+  return elements.some(
+    (element) => jsxElementName(element) === 'ErrorState' && attributeNamed(element, 'backHref')
+  )
+}
+
 /**
  * Every boundary violation among `files`, a map of paths relative to `apps/sim/app` to their
  * source. Only `page.tsx`, `error.tsx` and `loading.tsx` are read, each parsed once.
@@ -199,11 +206,11 @@ export function findRouteBoundaryViolations(files: ReadonlyMap<string, string>):
     }
     const segment = path.posix.basename(dir)
     if (dir === root || !/^\[[^.]/.test(segment) || NO_LIST.has(segment)) continue
-    if (!hasBackLink(elements)) {
+    if (!hasErrorBack(elements)) {
       violations.push({
         rule: 'error-back',
         file,
-        detail: 'a record route error needs a Back `ChipLink leftIcon={ArrowLeft}` to its list',
+        detail: 'a record route error needs `ErrorState backHref` to its list',
       })
     }
   }
@@ -243,12 +250,12 @@ export function findRouteBoundaryViolations(files: ReadonlyMap<string, string>):
     const paintsBack =
       hasBackLink(elements) || elements.some((element) => attributeNamed(element, 'backHref'))
     if (!paintsBack || dir in OWN_BOUNDARY) continue
-    if (!errorDirs.has(dir) || !hasBackLink(elementsOf(`${dir}/error.tsx`))) {
+    if (!errorDirs.has(dir) || !hasErrorBack(elementsOf(`${dir}/error.tsx`))) {
       violations.push({
         rule: 'loading-back',
         file,
         detail: errorDirs.has(dir)
-          ? 'the loader paints a Back, but its error.tsx has no Back `ChipLink leftIcon={ArrowLeft}`'
+          ? 'the loader paints a Back, but its error.tsx passes no `ErrorState backHref`'
           : 'the loader paints a Back, but the route has no error.tsx of its own, so a failure drops it',
       })
     }

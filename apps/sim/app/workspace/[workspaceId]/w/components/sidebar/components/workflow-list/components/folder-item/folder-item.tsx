@@ -623,8 +623,8 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
       />
 
       <DeleteModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
+        open={isDeleteModalOpen}
+        onOpenChange={setIsDeleteModalOpen}
         onConfirm={handleConfirmDelete}
         isDeleting={isDeleting}
         itemType={deleteItemType}

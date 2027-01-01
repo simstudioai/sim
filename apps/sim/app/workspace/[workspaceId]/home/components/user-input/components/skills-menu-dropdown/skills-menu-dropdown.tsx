@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { DropdownMenu, DropdownMenuContent, MENU_STYLES, MenuLoadingRow } from '@sim/emcn'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuEmpty, MenuLoadingRow } from '@sim/emcn'
 import { AgentSkillsIcon, McpIcon } from '@/components/icons'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
@@ -219,11 +219,11 @@ export const SkillsMenuDropdown = React.memo(
             ) : isLoading ? (
               <MenuLoadingRow />
             ) : (
-              <div className={MENU_STYLES.empty}>
+              <DropdownMenuEmpty>
                 {slashQuery?.trim()
                   ? 'No matching skills or MCP servers'
                   : 'No skills or MCP servers yet'}
-              </div>
+              </DropdownMenuEmpty>
             )}
           </div>
         </DropdownMenuContent>

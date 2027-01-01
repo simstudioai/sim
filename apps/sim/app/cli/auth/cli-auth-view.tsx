@@ -5,6 +5,7 @@ import { AuthLabel, AuthReadonlyInput, AuthSelect, type AuthSelectOption } from 
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { AuthFormMessage, AuthHeader, AuthSubmitButton } from '@/app/(auth)/components'
 import { resolveCliAuthRequest } from '@/app/cli/auth/cli-auth-request'
 import { cliAuthParsers } from '@/app/cli/auth/search-params'
@@ -98,7 +99,7 @@ export function CliAuthView() {
   const keyLifetime =
     request.expiresInDays === null
       ? ' that never expires'
-      : ` that expires in ${request.expiresInDays} ${request.expiresInDays === 1 ? 'day' : 'days'}`
+      : ` that expires in ${countLabel(request.expiresInDays, 'day')}`
   const keyDescription = `${request.access === 'read' ? 'a read-only' : 'a'} personal key tied to your account${keyLifetime}`
 
   return (

@@ -8,12 +8,12 @@ import {
   cn,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuEmpty,
   DropdownMenuItem,
   DropdownMenuItemAction,
   DropdownMenuItemLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  MENU_STYLES,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -434,7 +434,7 @@ function WorkspaceHeaderImpl({
                   {...scrollFadeAttributes(listEdges)}
                 >
                   {filteredWorkspaces.length === 0 && workspaceSearch && (
-                    <div className={MENU_STYLES.empty}>No matching workspaces</div>
+                    <DropdownMenuEmpty>No matching workspaces</DropdownMenuEmpty>
                   )}
                   {filteredWorkspaces.map((workspace, idx) => {
                     const initial = getWorkspaceInitial(workspace.name)

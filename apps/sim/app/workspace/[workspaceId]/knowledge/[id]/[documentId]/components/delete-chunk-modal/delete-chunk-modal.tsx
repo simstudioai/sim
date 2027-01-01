@@ -8,16 +8,16 @@ interface DeleteChunkModalProps {
   chunk: ChunkData | null
   knowledgeBaseId: string
   documentId: string
-  isOpen: boolean
-  onClose: () => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }
 
 export function DeleteChunkModal({
   chunk,
   knowledgeBaseId,
   documentId,
-  isOpen,
-  onClose,
+  open,
+  onOpenChange,
 }: DeleteChunkModalProps) {
   const deleteChunk = useDeleteChunk()
 
@@ -25,8 +25,8 @@ export function DeleteChunkModal({
 
   return (
     <ChipConfirmModal
-      open={isOpen}
-      onOpenChange={(open) => !open && onClose()}
+      open={open}
+      onOpenChange={onOpenChange}
       title={`Delete chunk #${chunk.chunkIndex}`}
       text='This cannot be undone'
       confirm={{

@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
-import { Checkbox, Chip, ChipModalField, cn, Info, Label, Wizard } from '@sim/emcn'
+import { CheckboxRow, Chip, ChipModalField, cn, Info, Wizard } from '@sim/emcn'
 import { Check, ChevronRight } from '@sim/emcn/icons'
 import { useShallow } from 'zustand/react/shallow'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
@@ -415,7 +415,7 @@ function CapabilityGroup({
   return (
     <div className='space-y-2'>
       <div className='text-caption text-[var(--text-muted)]'>{label}</div>
-      <div className='flex flex-col gap-y-2.5'>
+      <div className='flex flex-col'>
         {capabilities.map((c) => (
           <CapabilityRow
             key={c.id}
@@ -450,21 +450,15 @@ function CapabilityRow({ blockId, capability, checked, disabled }: CapabilityRow
   )
 
   return (
-    <div className='flex items-center gap-1.5'>
-      <Checkbox
-        id={id}
-        checked={checked}
-        onCheckedChange={(v) => handleChange(v === true)}
-        disabled={disabled}
-      />
-      <Label
-        htmlFor={id}
-        className='cursor-pointer text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-40'
-      >
-        {capability.label}
-      </Label>
-      <Info label={`About ${capability.label}`}>{capability.description}</Info>
-    </div>
+    <CheckboxRow
+      id={id}
+      checked={checked}
+      onCheckedChange={(v) => handleChange(v === true)}
+      disabled={disabled}
+      trailing={<Info label={`About ${capability.label}`}>{capability.description}</Info>}
+    >
+      <span className='text-sm'>{capability.label}</span>
+    </CheckboxRow>
   )
 }
 

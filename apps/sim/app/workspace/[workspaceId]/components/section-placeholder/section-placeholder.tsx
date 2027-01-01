@@ -1,6 +1,6 @@
 'use client'
 
-import { DropdownMenuItem, DropdownMenuStatus, EmptyLine } from '@sim/emcn'
+import { DropdownMenuEmpty, DropdownMenuStatus, EmptyLine } from '@sim/emcn'
 import { ResourceLoadError } from '@/components/resource-states'
 
 interface SectionPlaceholderProps {
@@ -32,7 +32,7 @@ export function SectionPlaceholder({
     return failed ? (
       <DropdownMenuStatus error={reason} onRetry={onRetry} />
     ) : (
-      <DropdownMenuItem disabled>{empty}</DropdownMenuItem>
+      <DropdownMenuEmpty>{empty}</DropdownMenuEmpty>
     )
   }
   return failed ? (

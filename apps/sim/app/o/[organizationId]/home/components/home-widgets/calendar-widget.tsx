@@ -5,11 +5,11 @@ import {
   Button,
   Chip,
   cn,
+  DropdownMenuEmpty,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuStatus,
-  MENU_STYLES,
   OverflowText,
 } from '@sim/emcn'
 import { ChevronLeft, ChevronRight } from '@sim/emcn/icons'
@@ -77,7 +77,7 @@ function ChangeCalendarItems({ calendars, picks, onPick }: ChangeCalendarItemsPr
         error={calendars.isError ? "Couldn't load calendars" : null}
         onRetry={() => void calendars.refetch()}
       >
-        {accounts.length === 0 && <div className={MENU_STYLES.empty}>No calendars</div>}
+        {accounts.length === 0 && <DropdownMenuEmpty>No calendars</DropdownMenuEmpty>}
       </DropdownMenuStatus>
       {accounts.map((account) => (
         <DropdownMenuRadioGroup

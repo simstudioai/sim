@@ -850,7 +850,8 @@ function KnowledgeContent() {
     // mutation objects are unstable; mutateAsync is stable in v5
   }, [rolePermissions])
 
-  const handleCloseDeleteModal = useCallback(() => {
+  const handleDeleteModalOpenChange = useCallback((open: boolean) => {
+    if (open) return
     setIsDeleteModalOpen(false)
     setActiveKnowledgeBase(null)
   }, [])
@@ -1603,8 +1604,8 @@ function KnowledgeContent() {
 
       {activeKnowledgeBase && (
         <DeleteKnowledgeBaseModal
-          isOpen={isDeleteModalOpen}
-          onClose={handleCloseDeleteModal}
+          open={isDeleteModalOpen}
+          onOpenChange={handleDeleteModalOpenChange}
           onConfirm={handleConfirmDelete}
           knowledgeBaseName={activeKnowledgeBase.name}
         />

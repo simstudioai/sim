@@ -8,13 +8,13 @@ import {
   cn,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuEmpty,
   DropdownMenuItem,
   DropdownMenuItemAction,
   DropdownMenuLabel,
   DropdownMenuStatus,
   DropdownMenuTrigger,
   Layout,
-  MENU_STYLES,
   MenuActionItems,
   MoreHorizontal,
   PanelResizer,
@@ -944,7 +944,7 @@ export const Panel = memo(function Panel() {
                           onRetry={refetchCopilotChatList}
                         >
                           {copilotChatList.length === 0 ? (
-                            <div className={MENU_STYLES.empty}>No chats yet</div>
+                            <DropdownMenuEmpty>No chats yet</DropdownMenuEmpty>
                           ) : (
                             <>
                               <DropdownMenuLabel>Recent</DropdownMenuLabel>
