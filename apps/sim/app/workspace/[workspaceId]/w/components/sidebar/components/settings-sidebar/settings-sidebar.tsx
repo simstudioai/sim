@@ -195,9 +195,11 @@ export function SettingsSidebar({
       ariaLabel: permissionRestricted ? `${item.label}: access required` : undefined,
       trailing: (
         <>
+          {/* `mr-1` centres the glyph in the rows' 24px action column, where a locked
+              workflow shows the same lock. The Max badge's edge sits on the row's end. */}
           {permissionRestricted && (
             <Lock
-              className={cn('sidebar-collapse-hide ml-auto', chipContentIconClass)}
+              className={cn('sidebar-collapse-hide mr-1 ml-auto', chipContentIconClass)}
               aria-hidden
             />
           )}

@@ -29,6 +29,7 @@ import { getDesktopUpdates, isDesktopApp } from '@/lib/desktop'
 import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import {
+  SIDEBAR_EDGE_ROW_INSET_CLASS,
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_RAIL_CHIP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
@@ -113,7 +114,8 @@ interface SidebarFooterProps {
  * Shared account and Help menus for the workspace and organization sidebars.
  *
  * Expanded, the two share one row — the profile claims the free width so the help
- * button lands hard right, mirroring the collapse control in the workspace header.
+ * button ends it, its glyph in the rows' action column like the collapse control in
+ * the workspace header.
  * Collapsed, the rail is too narrow for a row, so they stack as icon chips with
  * help on top and the profile resting at the foot of the rail.
  *
@@ -293,8 +295,9 @@ export function SidebarFooter({
             /* Never shrinks: while the rail animates open the row is briefly wider
                than the rail, and a shrinking chip would be squeezed onto the avatar.
                Holding its size pushes it past the edge, where the aside's clip hides
-               it until there is room. */
-            className={cn('shrink-0', SIDEBAR_RAIL_CHIP_CLASS)}
+               it until there is room. Centred so a touch phone's 44px target keeps
+               the glyph in its middle, on the row actions' column. */
+            className={cn('shrink-0 justify-center', SIDEBAR_RAIL_CHIP_CLASS)}
           />
         </DropdownMenuTrigger>
       </SidebarTooltip>
@@ -337,11 +340,13 @@ export function SidebarFooter({
   return (
     <div
       className={cn(
-        'flex shrink-0 px-2 pt-2 pb-3',
-        isCollapsed ? cn(SIDEBAR_ITEM_GAP_CLASS, 'flex-col-reverse') : 'items-center'
+        'flex shrink-0 pt-2 pb-3',
+        isCollapsed
+          ? cn(SIDEBAR_ITEM_GAP_CLASS, 'flex-col-reverse px-2')
+          : cn(SIDEBAR_EDGE_ROW_INSET_CLASS, 'items-center')
       )}
     >
-      {/* Expanded, claims the row's free width so the help button lands hard right —
+      {/* Expanded, claims the row's free width so the help button ends the row —
           the same wrapper the workspace header puts around its chip. `flex` makes the
           inline-flex chip a flex item rather than an inline one, so the wrapper is
           exactly the chip's 30px instead of a line box padded by the strut's

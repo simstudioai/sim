@@ -41,6 +41,18 @@ export const SIDEBAR_EDGE_PAD_BELOW_CLASS = 'pt-2.5'
  */
 export const SIDEBAR_RAIL_CHIP_CLASS = 'group-data-[collapsed]/rail:w-8'
 
+/**
+ * Inline padding of the expanded sidebar's top and bottom rows (Search and
+ * Collapse, Help), putting their trailing glyph in the column of the rows'
+ * `SidebarRowAction`. Rows end their content 8px inside the list's 8px
+ * gutter, and the action centres its glyph in 24px there, so the glyph ends 20px
+ * from the sidebar's edge. A 32px icon chip draws its glyph 8px in, so the row
+ * takes 12px on the right (12 + 8 = 20). On a touch phone both grow to centred
+ * 44px targets, and 16px puts the chip's box exactly on the action's. The
+ * collapsed rail keeps plain `px-2`, which centres its chips.
+ */
+export const SIDEBAR_EDGE_ROW_INSET_CLASS = 'pl-2 pr-3 max-md:pointer-coarse:pr-4'
+
 /** Disables sidebar motion, including flyouts that portal outside the sidebar shell. */
 export const SIDEBAR_NO_MOTION_CLASS =
   'animate-none! transition-none! [&_*]:animate-none! [&_*]:transition-none!'

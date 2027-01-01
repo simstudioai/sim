@@ -1,7 +1,7 @@
 'use client'
 
 import { forwardRef } from 'react'
-import { Chip, ChipLink, cn } from '@sim/emcn'
+import { Chip, chipContentIconClass, ChipLink, cn } from '@sim/emcn'
 import { Lock } from '@sim/emcn/icons'
 import { SIDEBAR_RAIL_CHIP_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 
@@ -40,6 +40,9 @@ interface SidebarNavChipProps extends React.HTMLAttributes<HTMLElement> {
  * to the element it is handed, and a trigger that swallowed the ref would leave the menu
  * positioned at the page origin.
  *
+ * A restricted item's lock takes `mr-1`, centring its glyph in the rows' 24px action
+ * column, where a locked workflow shows the same lock.
+ *
  * `className` is merged rather than spread over: Radix's `asChild` slot rewrites the prop on
  * the way in, so letting it through the spread would blank the rail geometry.
  */
@@ -56,7 +59,11 @@ export const SidebarNavChip = forwardRef<HTMLElement, SidebarNavChipProps>(funct
         href={item.href}
         data-item-id={item.id}
         leftIcon={item.icon}
-        rightIcon={item.restricted ? Lock : undefined}
+        rightAdornment={
+          item.restricted ? (
+            <Lock aria-hidden className={cn(chipContentIconClass, 'mr-1')} />
+          ) : undefined
+        }
         aria-label={item.restricted ? `${item.label}: access required` : undefined}
         active={active}
         fullWidth
