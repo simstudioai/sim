@@ -7656,8 +7656,7 @@
                             "invitationApproval": "none",
                             "disableBrowserTelemetry": false,
                             "allowSearchApi": false,
-                            "disableBrowserSavedLogins": false,
-                            "disableLogExport": false
+                            "disableBrowserSavedLogins": false
                           },
                           "isDefault": false,
                           "workspaceIds": ["workspace-123"],
@@ -7823,8 +7822,7 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false,
-                          "disableLogExport": false
+                          "disableBrowserSavedLogins": false
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -7990,8 +7988,7 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false,
-                          "disableLogExport": false
+                          "disableBrowserSavedLogins": false
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -8165,8 +8162,7 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false,
-                          "disableLogExport": false
+                          "disableBrowserSavedLogins": false
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -28519,13 +28515,6 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
-              },
-              "disableLogExport": {
-                "default": false,
-                "deprecated": true,
-                "description": "Deprecated: logs export was removed, so this is always false.",
-                "type": "boolean",
-                "const": false
               }
             },
             "required": [
@@ -28579,8 +28568,7 @@
               "invitationApproval",
               "disableBrowserTelemetry",
               "allowSearchApi",
-              "disableBrowserSavedLogins",
-              "disableLogExport"
+              "disableBrowserSavedLogins"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability, except `allowSearchApi`, which it grants; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -28714,8 +28702,7 @@
                   "invitationApproval": "none",
                   "disableBrowserTelemetry": false,
                   "allowSearchApi": false,
-                  "disableBrowserSavedLogins": false,
-                  "disableLogExport": false
+                  "disableBrowserSavedLogins": false
                 },
                 "isDefault": false,
                 "workspaceIds": ["workspace-123"],
@@ -28798,8 +28785,7 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false,
-                "disableLogExport": false
+                "disableBrowserSavedLogins": false
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -29157,11 +29143,6 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
-              },
-              "disableLogExport": {
-                "deprecated": true,
-                "description": "Deprecated and ignored: logs export was removed, so there is nothing to withhold.",
-                "type": "boolean"
               }
             },
             "additionalProperties": false,
@@ -29262,8 +29243,7 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false,
-                "disableLogExport": false
+                "disableBrowserSavedLogins": false
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -29344,8 +29324,7 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false,
-                "disableLogExport": false
+                "disableBrowserSavedLogins": false
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -29710,11 +29689,6 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
-              },
-              "disableLogExport": {
-                "deprecated": true,
-                "description": "Deprecated and ignored: logs export was removed, so there is nothing to withhold.",
-                "type": "boolean"
               }
             },
             "additionalProperties": false,
@@ -36437,13 +36411,6 @@
                   "disableBrowserSavedLogins": {
                     "type": "boolean",
                     "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
-                  },
-                  "disableLogExport": {
-                    "default": false,
-                    "deprecated": true,
-                    "description": "Deprecated: logs export was removed, so this is always false.",
-                    "type": "boolean",
-                    "const": false
                   }
                 },
                 "required": [
@@ -36497,8 +36464,7 @@
                   "invitationApproval",
                   "disableBrowserTelemetry",
                   "allowSearchApi",
-                  "disableBrowserSavedLogins",
-                  "disableLogExport"
+                  "disableBrowserSavedLogins"
                 ],
                 "additionalProperties": false
               },

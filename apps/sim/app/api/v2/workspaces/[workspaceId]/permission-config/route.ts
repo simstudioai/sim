@@ -1,5 +1,4 @@
 import { v2GetWorkspacePermissionConfigContract } from '@/lib/api/contracts/v2/workspace-permissions'
-import { presentUserPermissionConfig } from '@/lib/api/server/permission-group-presenters'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { permissionGroupWorkspaceOperations } from '@/lib/permission-groups/application/operations'
 import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'
@@ -13,5 +12,5 @@ export const GET = defineV2JsonRoute({
   errorPolicy: v2WorkspaceErrorPolicies.concealWorkspaceAuthorization,
   mapInput: ({ params }) => params,
   useCase: readUserPermissionConfig,
-  present: (result) => ({ data: presentUserPermissionConfig(result) }),
+  present: (result) => ({ data: result }),
 })
