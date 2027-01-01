@@ -95,7 +95,7 @@ export function FieldItem({
         {field.name}
       </span>
       <Badge className='shrink-0'>{field.type}</Badge>
-      {hasChildren && <DisclosureChevron expanded={isExpanded} />}
+      {hasChildren && <DisclosureChevron expanded={Boolean(isExpanded)} />}
     </div>
   )
 }
