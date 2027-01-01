@@ -5,6 +5,11 @@
  * after prefix-stripping; only ids in this map are rewritten.
  */
 const FIREWORKS_WIRE_NAMES: Record<string, string> = {
+  'nemotron-3.5-super-vl': 'accounts/fireworks/models/nemotron-3p5-super-vl',
+  'kimi-k3.2-flash': 'accounts/fireworks/models/kimi-k3p2-flash',
+  'glm-5.4': 'accounts/fireworks/models/glm-5p4',
+  'inkling-2-mini': 'accounts/fireworks/models/inkling-2-mini',
+  'inkling-2-small': 'accounts/fireworks/models/inkling-2-small',
   'deepseek-v4.1-flash-1214': 'accounts/fireworks/models/deepseek-v4p1-flash-1214',
   'minimax-m4': 'accounts/fireworks/models/minimax-m4',
   'qwen4-max': 'accounts/fireworks/models/qwen4-max',

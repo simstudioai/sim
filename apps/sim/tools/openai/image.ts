@@ -4,14 +4,34 @@ import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('ImageTool')
 
-const GPT_IMAGE_SIZES = ['auto', '1024x1024', '1536x1024', '1024x1536'] as const
-const GPT_IMAGE_2_SIZES = [...GPT_IMAGE_SIZES, '2560x1440', '3840x2160'] as const
-const GPT_IMAGE_MODELS = [
-  'gpt-image-2',
-  'gpt-image-1.5',
+const DEFAULT_IMAGE_MODEL = 'gpt-image-2.6-sunburst'
+
+/** Models OpenAI has shut down that saved blocks still name; they run on the current default. */
+const RETIRED_IMAGE_MODELS: readonly string[] = [
+  'dall-e-2',
+  'dall-e-3',
   'gpt-image-1',
   'gpt-image-1-mini',
-] as const
+  'gpt-image-1.5',
+]
+
+const IMAGE_SIZES: readonly string[] = [
+  'auto',
+  '1024x1024',
+  '1536x1024',
+  '1024x1536',
+  '2560x1440',
+  '3840x2160',
+]
+
+/** DALL-E 3 settings and the closest ones GPT Image models accept. */
+const DALL_E_SIZES: Record<string, string> = { '1024x1792': '1024x1536', '1792x1024': '1536x1024' }
+const DALL_E_QUALITIES: Record<string, string> = { standard: 'auto', hd: 'high' }
+
+function resolveImageModel(model: unknown): string {
+  const requested = String(model || DEFAULT_IMAGE_MODEL)
+  return RETIRED_IMAGE_MODELS.includes(requested) ? DEFAULT_IMAGE_MODEL : requested
+}
 
 export const imageTool: ToolConfig = {
   id: 'openai_image',
@@ -23,10 +43,10 @@ export const imageTool: ToolConfig = {
   params: {
     model: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-only',
       description:
-        'The model to use. Supports dall-e-3, gpt-image-2, gpt-image-1.5, gpt-image-1, and gpt-image-1-mini.',
+        'The model to use, such as gpt-image-2.6-sunburst or gpt-image-2.6-flare. Retired DALL-E and GPT Image 1 models run on gpt-image-2.6-sunburst.',
     },
     prompt: {
       type: 'string',
@@ -36,40 +56,33 @@ export const imageTool: ToolConfig = {
     },
     size: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
-      description:
-        'Image size. dall-e-3: 1024x1024, 1024x1792, or 1792x1024. GPT Image models: auto, 1024x1024, 1536x1024, or 1024x1536. gpt-image-2 also supports 2560x1440 and 3840x2160.',
+      description: 'Image size: auto, 1024x1024, 1536x1024, 1024x1536, 2560x1440, or 3840x2160',
     },
     quality: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Quality. dall-e-3: standard|hd. GPT Image models: auto|low|medium|high',
-    },
-    style: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'The style of the image (vivid or natural), only for dall-e-3',
+      description: 'Quality: auto, low, medium, or high',
     },
     background: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Background for GPT Image models: auto|transparent|opaque',
+      description: 'Background: auto, transparent, or opaque',
     },
     outputFormat: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Output image format (png, jpeg, webp), only for GPT Image models',
+      description: 'Output image format (png, jpeg, webp)',
     },
     moderation: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Moderation level (auto or low), only for GPT Image models',
+      description: 'Moderation level (auto or low)',
     },
     n: {
       type: 'number',
@@ -97,36 +110,19 @@ export const imageTool: ToolConfig = {
       Authorization: `Bearer ${params.apiKey}`,
     }),
     body: (params) => {
-      const requestedModel = String(params.model || 'dall-e-3')
       const requestedSize = String(params.size || '')
-      const size =
-        requestedModel === 'dall-e-3'
-          ? ['1024x1024', '1024x1792', '1792x1024'].includes(requestedSize)
-            ? requestedSize
-            : '1024x1024'
-          : requestedModel === 'gpt-image-2' &&
-              GPT_IMAGE_2_SIZES.includes(requestedSize as (typeof GPT_IMAGE_2_SIZES)[number])
-            ? requestedSize
-            : GPT_IMAGE_MODELS.includes(requestedModel as (typeof GPT_IMAGE_MODELS)[number]) &&
-                GPT_IMAGE_SIZES.includes(requestedSize as (typeof GPT_IMAGE_SIZES)[number])
-              ? requestedSize
-              : 'auto'
+      const size = DALL_E_SIZES[requestedSize] ?? requestedSize
+      const quality = DALL_E_QUALITIES[params.quality] ?? params.quality
       const body: BaseImageRequestBody = {
-        model: requestedModel,
+        model: resolveImageModel(params.model),
         prompt: params.prompt,
-        size,
+        size: IMAGE_SIZES.includes(size) ? size : 'auto',
         n: 1,
       }
-
-      if (requestedModel === 'dall-e-3') {
-        if (params.quality) body.quality = params.quality
-        if (params.style) body.style = params.style
-      } else if (GPT_IMAGE_MODELS.includes(requestedModel as (typeof GPT_IMAGE_MODELS)[number])) {
-        if (params.quality) body.quality = params.quality
-        if (params.background) body.background = params.background
-        if (params.outputFormat) body.output_format = params.outputFormat
-        if (params.moderation) body.moderation = params.moderation
-      }
+      if (quality) body.quality = quality
+      if (params.background) body.background = params.background
+      if (params.outputFormat) body.output_format = params.outputFormat
+      if (params.moderation) body.moderation = params.moderation
 
       return body
     },
@@ -145,13 +141,13 @@ export const imageTool: ToolConfig = {
         })
       }
 
-      const modelName = String(params?.model || 'dall-e-3')
+      const modelName = resolveImageModel(params?.model)
       let imageUrl = null
       let base64Image = null
 
       if (data.data?.[0]?.url) {
         imageUrl = data.data[0].url
-        logger.info('Found image URL in response for DALL-E 3')
+        logger.info('Found image URL in response')
       } else if (data.data?.[0]?.b64_json) {
         base64Image = data.data[0].b64_json
         logger.info(

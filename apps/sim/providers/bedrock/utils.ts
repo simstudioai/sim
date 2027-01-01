@@ -364,6 +364,10 @@ const US_GEO_PROFILE_MODEL_IDS = new Set([
   'openai.gpt-5.6-sol',
   'openai.gpt-5.6-terra',
   'openai.gpt-5.6-luna',
+  'openai.gpt-6.1-terra',
+  'openai.gpt-6-sol',
+  'openai.gpt-6-luna',
+  'xai.grok-4.7',
 ])
 
 /** US-profile models whose US geographic inference profile AWS also accepts from Canadian regions. */
@@ -380,6 +384,10 @@ const CANADA_SOURCED_US_PROFILE_MODEL_IDS = new Set([
   'openai.gpt-5.6-sol',
   'openai.gpt-5.6-terra',
   'openai.gpt-5.6-luna',
+  'openai.gpt-6.1-terra',
+  'openai.gpt-6-sol',
+  'openai.gpt-6-luna',
+  'xai.grok-4.7',
 ])
 
 /**

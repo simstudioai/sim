@@ -56,6 +56,43 @@ describe('xAI models served on the Responses API', () => {
     })
   })
 
+  it('sends the multi-agent model to /v1/responses, which Chat Completions rejects', async () => {
+    fetchMock.mockResolvedValue(Response.json(GROK_5_RESULT))
+
+    await xAIProvider.executeRequest({
+      model: 'grok-4.20-multi-agent-0309',
+      apiKey: 'xai-key',
+      reasoningEffort: 'low',
+      messages: [{ role: 'user', content: 'ping' }],
+    })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toBe('https://api.grok.com/v1/responses')
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      model: 'grok-4.20-multi-agent-0309',
+      reasoning: { effort: 'low' },
+    })
+  })
+
+  it('refuses tools on the multi-agent model before calling xAI', async () => {
+    await expect(
+      xAIProvider.executeRequest({
+        model: 'grok-4.20-multi-agent-0309',
+        apiKey: 'xai-key',
+        messages: [{ role: 'user', content: 'ping' }],
+        tools: [
+          {
+            id: 'lookup',
+            description: 'Looks something up',
+            params: {},
+            parameters: { type: 'object', properties: {}, required: [] },
+          },
+        ],
+      })
+    ).rejects.toThrow("can't use tools")
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('stores history in the format each Grok model is called with', () => {
     expect(getProviderHistoryProtocol('xai', 'grok-5-beta')).toBe('responses')
     expect(getProviderHistoryProtocol('xai', 'grok-4.7')).toBe('chat-completions')

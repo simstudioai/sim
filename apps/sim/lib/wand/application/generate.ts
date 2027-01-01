@@ -53,11 +53,10 @@ import { getModelPricing, getProviderFromModel } from '@/providers/utils'
 
 const logger = createLogger('WandGenerate')
 
-/**
- * The model wand prefers wherever OpenAI or Sim's Azure OpenAI deployment serves it, so Sim Cloud
- * keeps generating and billing on it.
- */
-const LEGACY_WAND_MODEL = 'gpt-4o'
+/** The model wand prefers wherever OpenAI serves it. */
+const OPENAI_WAND_MODEL = 'gpt-6-luna'
+/** The deployment name wand calls on Sim's Azure OpenAI resource when none is configured. */
+const DEFAULT_AZURE_WAND_DEPLOYMENT = 'gpt-4o'
 const WAND_TEMPERATURE = 0.2
 const WAND_MAX_OUTPUT_TOKENS = 10_000
 
@@ -71,6 +70,8 @@ interface WandTarget {
   isBYOK: boolean
   /** The model name usage is priced and recorded under. */
   billingModel: string
+  /** Set for a reasoning model, whose default effort is slow for filling in one field. */
+  reasoningEffort?: string
   /**
    * Set only when the key is a workspace BYOK entry with its own endpoint (LiteLLM): the provider
    * layer then resolves that entry's base URL for the workspace, as it does for the Agent block.
@@ -95,7 +96,7 @@ function runnableProvider(model: string): ProviderId | null {
 function sharedAzureWandTarget(): WandTarget | null {
   const apiKey = env.AZURE_OPENAI_API_KEY
   if (!apiKey || !env.AZURE_OPENAI_ENDPOINT || !env.AZURE_OPENAI_API_VERSION) return null
-  const deployment = env.WAND_OPENAI_MODEL_NAME || LEGACY_WAND_MODEL
+  const deployment = env.WAND_OPENAI_MODEL_NAME || DEFAULT_AZURE_WAND_DEPLOYMENT
   const model = `azure/${deployment}`
   if (runnableProvider(model) !== 'azure-openai') return null
   return { model, providerId: 'azure-openai', apiKey, isBYOK: false, billingModel: deployment }
@@ -103,11 +104,12 @@ function sharedAzureWandTarget(): WandTarget | null {
 
 /** OpenAI on the workspace's BYOK key, else `OPENAI_API_KEY`. */
 async function openAIWandTarget(workspaceId: string): Promise<WandTarget | null> {
-  if (runnableProvider(LEGACY_WAND_MODEL) !== 'openai') return null
+  if (runnableProvider(OPENAI_WAND_MODEL) !== 'openai') return null
   const target = {
-    model: LEGACY_WAND_MODEL,
+    model: OPENAI_WAND_MODEL,
     providerId: 'openai',
-    billingModel: LEGACY_WAND_MODEL,
+    billingModel: OPENAI_WAND_MODEL,
+    reasoningEffort: 'low',
   } as const
   const byok = await getBYOKKey(workspaceId, 'openai')
   if (byok) {
@@ -663,6 +665,7 @@ async function executeWandGeneration<I extends GenerateWandInput>({
     systemPrompt: finalSystemPrompt,
     messages,
     temperature: WAND_TEMPERATURE,
+    reasoningEffort: target.reasoningEffort,
     // Within the model's own output limit where the catalog knows it.
     maxTokens: Math.min(
       WAND_MAX_OUTPUT_TOKENS,

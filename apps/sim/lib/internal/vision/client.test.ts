@@ -93,4 +93,43 @@ describe('Vision client', () => {
     ).rejects.toMatchObject({ name: 'PayloadSizeLimitError' })
     expect(mocks.generateContent).not.toHaveBeenCalled()
   })
+
+  it('reads the answer of a Claude model that thinks before answering', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          model: 'claude-sonnet-5-6',
+          content: [
+            { type: 'thinking', thinking: '', signature: 'sig' },
+            { type: 'text', text: 'A lighthouse' },
+          ],
+          usage: { input_tokens: 7, output_tokens: 2 },
+        })
+      )
+    )
+    await expect(
+      analyzeVision({
+        apiKey: 'secret',
+        imageSource: 'data:image/png;base64,AQID',
+        model: 'claude-sonnet-5-6',
+        prompt: 'Describe it',
+      })
+    ).resolves.toMatchObject({ content: 'A lighthouse', tokens: 9 })
+    vi.unstubAllGlobals()
+  })
+
+  it('runs a saved Gemini 3 Pro Preview block on the model Google replaced it with', async () => {
+    mocks.generateContent.mockResolvedValue({
+      candidates: [{ content: { parts: [{ text: 'A lighthouse' }] } }],
+    })
+    await expect(
+      analyzeVision({
+        apiKey: 'secret',
+        imageSource: 'data:image/png;base64,AQID',
+        model: 'gemini-3-pro-preview',
+        prompt: 'Describe it',
+      })
+    ).resolves.toMatchObject({ model: 'gemini-3.1-pro-preview' })
+  })
 })

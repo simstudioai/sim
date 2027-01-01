@@ -871,6 +871,9 @@ async function transcribeWithAssemblyAI(
   return result
 }
 
+/** A shut-down id the model catalog never listed, so it has no successor there; saved blocks hold it. */
+const RETIRED_EXPERIMENTAL_MODEL = 'gemini-2.0-flash-exp'
+
 async function transcribeWithGemini(
   audioBuffer: Buffer,
   apiKey: string,
@@ -884,7 +887,10 @@ async function transcribeWithGemini(
   language?: string
 }> {
   const requestedModel = model || DEFAULT_GEMINI_STT_MODEL
-  const modelName = getModelSuccessor(requestedModel) ?? requestedModel
+  const modelName =
+    requestedModel === RETIRED_EXPERIMENTAL_MODEL
+      ? DEFAULT_GEMINI_STT_MODEL
+      : (getModelSuccessor(requestedModel) ?? requestedModel)
 
   const estimatedSize = audioBuffer.length * 1.34
   if (estimatedSize > 20 * 1024 * 1024) {
@@ -934,7 +940,7 @@ async function transcribeWithGemini(
     const error = (await response.json()) as GeminiApiResponse
     if (response.status === 404) {
       throw new Error(
-        `Model not found: ${modelName}. Use gemini-3.1-pro-preview, gemini-3-pro-preview, gemini-2.5-pro, gemini-2.5-flash, gemini-2.5-flash-lite, or gemini-2.0-flash-exp`
+        `Model not found: ${modelName}. Use gemini-3.1-pro-preview, gemini-3.8-flash, gemini-3.5-flash-lite, or gemini-2.5-flash-lite`
       )
     }
     const errorMessage = error.error?.message || JSON.stringify(error)
