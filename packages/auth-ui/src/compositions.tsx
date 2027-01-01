@@ -29,17 +29,17 @@ interface AuthFieldProps {
 }
 /** Connects a label and feedback to a child whose id equals htmlFor.
  * AuthInput with error=true references the generated `${htmlFor}-errors` region.
- * Callers supplying a hint include `${htmlFor}-hint` in the input's aria-describedby. */
+ * Callers supplying a hint include `${htmlFor}-hint` in the input's aria-describedby.
+ * An `action` shows beside the label but follows the input in the DOM, so Tab reaches the
+ * input first (Email → Password, not Email → "Forgot password?"). */
 export function AuthField({ htmlFor, label, errors, hint, action, children }: AuthFieldProps) {
   return (
     <div className={styles.field}>
-      <div className={styles.labelRow}>
-        <label className={styles.label} htmlFor={htmlFor}>
-          {label}
-        </label>
-        {action}
-      </div>
+      <label className={styles.label} htmlFor={htmlFor}>
+        {label}
+      </label>
       {children}
+      {action != null && <div className={styles.fieldAction}>{action}</div>}
       {hint && (
         <div id={`${htmlFor}-hint`} className={styles.caption}>
           {hint}

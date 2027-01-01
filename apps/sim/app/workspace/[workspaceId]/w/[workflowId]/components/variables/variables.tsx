@@ -24,6 +24,7 @@ import Editor from 'react-simple-code-editor'
 import { useShallow } from 'zustand/react/shallow'
 import { validateName } from '@/lib/core/utils/validation'
 import {
+  closeFloatingPanelOnEscape,
   FLOATING_PANEL_CLASS,
   FLOATING_PANEL_SHEET_CLASS,
   useFloatBoundarySync,
@@ -414,9 +415,17 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
     [localNames, isDuplicateName, collaborativeUpdateVariable, readOnly]
   )
 
-  const handleVariableNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleVariableNameKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    variableId: string
+  ) => {
+    if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter') {
       e.currentTarget.blur()
+    } else if (e.key === 'Escape' && localNames[variableId] !== undefined) {
+      // Reverts the unsaved name; the next Escape closes the panel.
+      e.preventDefault()
+      clearVariableState(variableId)
     }
   }
 
@@ -446,6 +455,7 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
       onMouseDown={(event) => {
         if (isFloatingLayout()) handleResizeMouseDown(event)
       }}
+      onKeyDown={(event) => closeFloatingPanelOnEscape(event, handleClose)}
     >
       {/* Header (drag handle) */}
       <div
@@ -520,7 +530,7 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
                           value={localNames[variable.id] ?? variable.name}
                           onChange={(e) => handleVariableNameChange(variable.id, e.target.value)}
                           onBlur={() => handleVariableNameBlur(variable.id)}
-                          onKeyDown={handleVariableNameKeyDown}
+                          onKeyDown={(e) => handleVariableNameKeyDown(e, variable.id)}
                           placeholder={STRINGS.placeholders.name}
                           disabled={readOnly}
                         />

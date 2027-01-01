@@ -141,17 +141,38 @@ export function getDescendantBlockIds(
   return added
 }
 
+/** Focus targets that give these keys their own meaning: text entry, editors, and keyboard-driven widgets. */
+const KEY_OWNING_TARGETS = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]:not([contenteditable="false"])',
+  '.cm-editor',
+  '[role="combobox"]',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '[role="radiogroup"]',
+  '[role="slider"]',
+  '[role="spinbutton"]',
+  '[role="tablist"]',
+  '[role="textbox"]',
+].join(', ')
+
 /**
- * Checks if the currently focused element is an editable input.
- * Returns true if the user is typing in an input, textarea, or contenteditable element.
+ * Whether a keydown belongs to the workflow canvas, so the canvas's window-level handlers
+ * (arrow navigation, delete, clipboard, undo/redo, auto layout) may act on it.
+ *
+ * True only with focus on the page body or inside the canvas area (`data-workflow-canvas`:
+ * the React Flow pane, its blocks and edges, and the canvas controls). Focus in a panel, the
+ * Logs panel, a dialog, or a field or widget that uses the key itself keeps the key there.
  */
-export function isInEditableElement(): boolean {
-  const activeElement = document.activeElement
-  return (
-    activeElement instanceof HTMLInputElement ||
-    activeElement instanceof HTMLTextAreaElement ||
-    activeElement?.hasAttribute('contenteditable') === true
-  )
+export function isCanvasKeyTarget(event: KeyboardEvent): boolean {
+  const target = event.target
+  if (!(target instanceof Element)) return true
+  if (target === document.body || target === document.documentElement) return true
+  if (target.closest('[role="dialog"], [role="alertdialog"]')) return false
+  if (!target.closest('[data-workflow-canvas]')) return false
+  return !target.closest(KEY_OWNING_TARGETS)
 }
 
 interface TriggerValidationResult {

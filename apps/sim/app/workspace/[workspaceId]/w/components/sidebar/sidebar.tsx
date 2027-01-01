@@ -40,7 +40,6 @@ import {
   Task,
   Workflow,
 } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { useParams, usePathname, useRouter } from 'next/navigation'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -146,8 +145,6 @@ import type { WorkflowFolder } from '@/stores/folders/types'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
-
-const logger = createLogger('Sidebar')
 
 /**
  * Stable identity for the chat list's "no data" case. With Chat disabled the
@@ -1041,24 +1038,10 @@ export const Sidebar = memo(function Sidebar({
   useRegisterGlobalCommands(() =>
     createCommands([
       {
-        id: 'add-agent',
-        handler: () => {
-          try {
-            const event = new CustomEvent('add-block-from-toolbar', {
-              detail: { type: 'agent', enableTriggerMode: false },
-            })
-            window.dispatchEvent(event)
-            logger.info('Dispatched add-agent command')
-          } catch (err) {
-            logger.error('Failed to dispatch add-agent command', { err })
-          }
-        },
-      },
-      {
         id: 'goto-logs',
         handler: () => {
           if (focusVisibleBrowserOmnibox()) return
-          router.push(`/workspace/${workspaceId}/logs`)
+          requestLeave(() => router.push(`/workspace/${workspaceId}/logs`))
         },
       },
       {
@@ -1072,7 +1055,7 @@ export const Sidebar = memo(function Sidebar({
         id: 'add-workflow',
         handler: () => {
           if (!hasEditRole || isCreatingWorkflow) return
-          handleCreateWorkflow()
+          requestLeave(() => void handleCreateWorkflow())
         },
       },
       {
