@@ -26,6 +26,8 @@ import { formatAutodeskError, redactAutodeskData } from '@/tools/autodesk/shared
 import { describeBambooHRError } from '@/tools/bamboohr/errors'
 import { describeDuoHttpFailure } from '@/tools/duo/failure'
 import { describeFreshsalesError } from '@/tools/freshsales/errors'
+import { describeExpensifyError } from '@/tools/expensify/errors'
+import { describeFreshserviceError } from '@/tools/freshservice/errors'
 import {
   explainGoogleCalendarDeleteError,
   explainGoogleCalendarError,
@@ -36,6 +38,7 @@ import { describeJamfError } from '@/tools/jamf/errors'
 import { describeMailchimpError } from '@/tools/mailchimp/errors'
 import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
+import { describePaypalError } from '@/tools/paypal/errors'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
 import { describeFreshworksError } from '@/tools/shared/freshworks-errors'
 import { describeTableauError } from '@/tools/tableau/errors'
@@ -847,6 +850,20 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       if (typeof message === 'string' && message) return message
       return errorInfo?.statusText
     },
+    id: 'expensify-errors',
+    description:
+      'Expensify Integration Server reply: {responseCode, responseMessage}, sent as text/plain. Job failures arrive with HTTP 200 and are read by each tool; this covers the rest, such as a 429',
+    examples: ['Expensify'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeExpensifyError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
+    id: 'paypal-errors',
+    description:
+      'PayPal REST errors {name, message, debug_id, details[{field, issue, description}]}, or the token endpoint {error, error_description}',
+    examples: ['PayPal'],
+    explicitOnly: true,
+    extract: (errorInfo) => describePaypalError(errorInfo?.data) ?? errorInfo?.statusText,
   },
   {
     id: 'mailchimp-errors',
@@ -999,8 +1016,10 @@ export const ErrorExtractorId = {
   FIGMA_ERRORS: 'figma-errors',
   FRESHSALES_ERRORS: 'freshsales-errors',
   FRESHWORKS_ERRORS: 'freshworks-errors',
+  EXPENSIFY_ERRORS: 'expensify-errors',
   IRU_ERRORS: 'iru-errors',
   MAILCHIMP_ERRORS: 'mailchimp-errors',
+  PAYPAL_ERRORS: 'paypal-errors',
   GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
   GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',
   GOOGLE_CALENDAR_OWNER_ERRORS: 'google-calendar-owner-errors',

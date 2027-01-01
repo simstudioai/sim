@@ -3,6 +3,7 @@ import { BREX_MONEY_PROPERTIES } from '@/tools/brex/types'
 import { BREX_API_BASE, buildBrexHeaders, parseBrexJson } from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const brexUpdateExpenseTool: ToolConfig<BrexUpdateExpenseParams, BrexUpdateExpenseResponse> =
   {
@@ -36,7 +37,7 @@ export const brexUpdateExpenseTool: ToolConfig<BrexUpdateExpenseParams, BrexUpda
 
     request: {
       url: (params) =>
-        `${BREX_API_BASE}/v1/expenses/card/${encodeURIComponent(params.expenseId.trim())}`,
+        `${BREX_API_BASE}/v1/expenses/card/${safeUrlPathSegment(params.expenseId, 'expenseId')}`,
       method: 'PUT',
       headers: (params) => buildBrexHeaders(params.apiKey),
       body: (params) => ({ memo: params.memo }),
@@ -54,6 +55,8 @@ export const brexUpdateExpenseTool: ToolConfig<BrexUpdateExpenseParams, BrexUpda
           category: data.category ?? null,
           merchantId: data.merchant_id ?? null,
           budgetId: data.budget_id ?? null,
+          departmentId: data.department_id ?? null,
+          locationId: data.location_id ?? null,
           originalAmount: data.original_amount ?? null,
           billingAmount: data.billing_amount ?? null,
           purchasedAt: data.purchased_at ?? null,
@@ -85,6 +88,8 @@ export const brexUpdateExpenseTool: ToolConfig<BrexUpdateExpenseParams, BrexUpda
       },
       merchantId: { type: 'string', description: 'Merchant ID', optional: true },
       budgetId: { type: 'string', description: 'Budget ID', optional: true },
+      departmentId: { type: 'string', description: 'Department ID', optional: true },
+      locationId: { type: 'string', description: 'Location ID', optional: true },
       originalAmount: {
         type: 'json',
         description: 'Original transaction amount',

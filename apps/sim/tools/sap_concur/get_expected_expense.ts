@@ -1,10 +1,13 @@
+import { expectedExpenseOutputProperties } from '@/tools/sap_concur/outputs'
 import type { GetExpectedExpenseParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  buildListQuery,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getExpectedExpenseTool: InternalToolConfig<
   GetExpectedExpenseParams,
@@ -16,48 +19,7 @@ export const getExpectedExpenseTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     expenseUuid: {
       type: 'string',
       required: true,
@@ -68,99 +30,25 @@ export const getExpectedExpenseTool: InternalToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'User UUID acting on the request (optional)',
+      description:
+        'Concur user UUID performing the action. When omitted with a company token, the default system user is used.',
     },
   },
   operation: {
-    input: (params) => {
-      const expenseUuid = trimRequired(params.expenseUuid, 'expenseUuid')
-      const query: Record<string, string> = {}
-      if (params.userId?.trim()) query.userId = params.userId.trim()
-      return {
-        ...baseSapConcurInput(params),
-        path: `/travelrequest/v4/expenses/${encodeURIComponent(expenseUuid)}`,
-        method: 'GET',
-        ...(Object.keys(query).length > 0 ? { query } : {}),
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/travelrequest/v4/expenses/${safeUrlPathSegment(params.expenseUuid, 'expenseUuid')}`,
+      method: 'GET',
+      query: buildListQuery({ userId: params.userId?.trim() }),
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
     status: { type: 'number', description: 'HTTP status code returned by Concur' },
     data: {
       type: 'json',
-      description: 'Expected expense payload',
-      properties: {
-        id: { type: 'string', description: 'Expected expense identifier', optional: true },
-        href: { type: 'string', description: 'Self-link', optional: true },
-        expenseType: {
-          type: 'json',
-          description: 'Expense type {id, name}',
-          optional: true,
-        },
-        transactionDate: {
-          type: 'string',
-          description: 'Transaction date',
-          optional: true,
-        },
-        transactionAmount: {
-          type: 'json',
-          description: 'Transaction amount {value, currency}',
-          optional: true,
-        },
-        postedAmount: {
-          type: 'json',
-          description: 'Posted amount {value, currency}',
-          optional: true,
-        },
-        approvedAmount: {
-          type: 'json',
-          description: 'Approved amount {value, currency}',
-          optional: true,
-        },
-        remainingAmount: {
-          type: 'json',
-          description: 'Remaining amount on the expected expense',
-          optional: true,
-        },
-        businessPurpose: {
-          type: 'string',
-          description: 'Business purpose of the expense',
-          optional: true,
-        },
-        location: {
-          type: 'json',
-          description:
-            'Location {id, name, city, countryCode, countrySubDivisionCode, iataCode, locationType}',
-          optional: true,
-        },
-        exchangeRate: {
-          type: 'json',
-          description: 'Exchange rate {value, operation}',
-          optional: true,
-        },
-        allocations: {
-          type: 'json',
-          description: 'Budget allocations array',
-          optional: true,
-        },
-        tripData: {
-          type: 'json',
-          description:
-            'Trip data {agencyBooked, selfBooked, tripType (ONE_WAY|ROUND_TRIP), legs[{id, returnLeg, startDate, startTime, startLocationDetail, startLocation, endLocation, class {code,value}, travelExceptionReasonCodes}], segmentType {category, code}}',
-          optional: true,
-        },
-        parentRequest: {
-          type: 'json',
-          description: 'Parent travel request resource link {href, id}',
-          optional: true,
-        },
-        comments: {
-          type: 'json',
-          description: 'Comments sub-resource link {href, id}',
-          optional: true,
-        },
-      },
+      description: 'Expected expense',
+      properties: expectedExpenseOutputProperties,
     },
   },
 }

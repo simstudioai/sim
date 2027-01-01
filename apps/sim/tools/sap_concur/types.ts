@@ -60,6 +60,25 @@ export interface ListExpenseReportsParams extends SapConcurBaseParams {
   paymentStatusCode?: string
   currencyCode?: string
   approverLoginID?: string
+  paymentType?: string
+  reimbursementMethod?: string
+  expenseTypeCode?: string
+  attendeeTypeCode?: string
+  countryCode?: string
+  batchID?: string
+  vendorName?: string
+  hasVAT?: boolean
+  hasImages?: boolean
+  hasAttendees?: boolean
+  hasBillableExpenses?: boolean
+  isTestUser?: boolean
+  expenseGroupConfigID?: string
+  entryTransactionDateBefore?: string
+  entryTransactionDateAfter?: string
+  userDefinedDateBefore?: string
+  userDefinedDateAfter?: string
+  processingPaymentDateBefore?: string
+  processingPaymentDateAfter?: string
   limit?: number
   offset?: string
 }
@@ -107,11 +126,13 @@ export interface RecallExpenseReportParams extends SapConcurBaseParams {
 }
 
 export interface ApproveExpenseReportParams extends SapConcurBaseParams {
+  userId?: string
   reportId: string
   body?: Record<string, unknown> | string
 }
 
 export interface SendBackExpenseReportParams extends SapConcurBaseParams {
+  userId?: string
   reportId: string
   body: Record<string, unknown> | string
 }
@@ -170,8 +191,8 @@ export interface UpdateAllocationParams extends SapConcurBaseParams {
 }
 
 export interface ListAttendeeAssociationsParams extends SapConcurBaseParams {
-  userId: string
-  contextType: 'TRAVELER' | 'PROXY'
+  userId?: string
+  contextType?: 'TRAVELER' | 'PROXY'
   reportId: string
   expenseId: string
 }
@@ -192,24 +213,83 @@ export interface RemoveAllAttendeesParams extends SapConcurBaseParams {
 }
 
 export interface ListReportCommentsParams extends SapConcurBaseParams {
-  userId: string
-  contextType: 'TRAVELER' | 'MANAGER' | 'PROXY'
+  userId?: string
+  contextType?: 'TRAVELER' | 'MANAGER' | 'PROXY'
   reportId: string
   includeAllComments?: boolean
 }
 
 export interface CreateReportCommentParams extends SapConcurBaseParams {
-  userId: string
-  contextType: 'TRAVELER' | 'MANAGER' | 'PROXY'
+  userId?: string
+  contextType?: 'TRAVELER' | 'MANAGER' | 'PROXY'
   reportId: string
   comment: string
 }
 
 export interface ListExceptionsParams extends SapConcurBaseParams {
-  userId: string
-  contextType: 'TRAVELER' | 'MANAGER' | 'PROXY'
+  userId?: string
+  contextType?: 'TRAVELER' | 'MANAGER' | 'PROXY'
   reportId: string
   excludeExpenses?: boolean
+}
+
+export interface GetReportFormFieldsParams extends SapConcurBaseParams {
+  reportId: string
+  policyId?: string
+}
+
+export interface UpdateSubmittedExpenseReportParams extends SapConcurBaseParams {
+  reportId: string
+  body: Record<string, unknown> | string
+}
+
+export interface ListCostObjectsForApproverParams extends SapConcurBaseParams {
+  userId: string
+  reportId: string
+}
+
+export interface UpdateReportCommentParams extends SapConcurBaseParams {
+  userId?: string
+  contextType?: 'TRAVELER' | 'PROXY'
+  reportId: string
+  comment: string
+}
+
+export interface DeleteReportCommentParams extends SapConcurBaseParams {
+  userId?: string
+  contextType?: 'TRAVELER' | 'PROXY'
+  reportId: string
+}
+
+export interface AddReportExceptionParams extends SapConcurBaseParams {
+  reportId: string
+  exceptionCode: string
+  exceptionVisibility: 'ALL' | 'APPROVER_PROCESSOR' | 'PROCESSOR'
+}
+
+export interface DeleteReportExceptionParams extends SapConcurBaseParams {
+  reportId: string
+  exceptionCode: string
+}
+
+export interface ListReportCashAdvancesParams extends SapConcurBaseParams {
+  reportId: string
+}
+
+export interface AssociateReportCashAdvancesParams extends SapConcurBaseParams {
+  reportId: string
+  cashAdvanceIds: string | string[]
+}
+
+export interface DisassociateReportCashAdvancesParams extends SapConcurBaseParams {
+  reportId: string
+  cashAdvanceIds: string | string[]
+}
+
+export interface ListReportRequestAssociationsParams extends SapConcurBaseParams {
+  userId: string
+  contextType: 'TRAVELER' | 'MANAGER' | 'PROCESSOR' | 'PROXY'
+  reportId: string
 }
 
 export interface CreateQuickExpenseParams extends SapConcurBaseParams {
@@ -229,6 +309,60 @@ export interface GetReceiptParams extends SapConcurBaseParams {
 export interface GetReceiptStatusParams extends SapConcurBaseParams {
   receiptId: string
 }
+
+export interface GetSpendDocumentReceiptParams extends SapConcurBaseParams {
+  receiptId?: string
+  imageId?: string
+  companyId?: string
+}
+
+export interface GetExpenseFormFieldsParams extends SapConcurBaseParams {
+  reportId: string
+  expenseId: string
+  expenseTypeId?: string
+}
+
+export interface GetExpenseTaxesParams extends SapConcurBaseParams {
+  reportId: string
+  expenseId: string
+}
+
+export interface UpdateExpenseTaxParams extends SapConcurBaseParams {
+  reportId: string
+  expenseId: string
+  taxAuthorityId: string
+  body: Record<string, unknown> | string
+}
+
+export interface ListAttendeesParams extends SapConcurBaseParams {
+  attendeeIds?: string
+  attendeeTypeCode?: string
+  externalId?: string
+  userId?: string
+  includeDeleted?: boolean
+  limit?: number
+  offset?: string
+}
+
+export interface GetAttendeeParams extends SapConcurBaseParams {
+  attendeeId: string
+  userId?: string
+  versionNumber?: number
+  includeDeleted?: boolean
+}
+
+export interface CreateAttendeeParams extends SapConcurBaseParams {
+  userId?: string
+  body: Record<string, unknown> | string
+}
+
+export interface UpdateAttendeeParams extends SapConcurBaseParams {
+  attendeeId: string
+  userId?: string
+  body: Record<string, unknown> | string
+}
+
+export type ListAttendeeTypesParams = SapConcurBaseParams
 
 export interface ListTravelRequestsParams extends SapConcurBaseParams {
   view?: string
@@ -322,6 +456,53 @@ export interface IssueCashAdvanceParams extends SapConcurBaseParams {
   body?: Record<string, unknown> | string
 }
 
+export interface ListTravelRequestCashAdvancesParams extends SapConcurBaseParams {
+  requestUuid: string
+  userId?: string
+}
+
+export interface ListTravelRequestExceptionsParams extends SapConcurBaseParams {
+  requestUuid: string
+  userId?: string
+}
+
+export interface GetTravelRequestAllocationParams extends SapConcurBaseParams {
+  requestUuid: string
+  allocationUuid: string
+  userId?: string
+}
+
+export interface UpdateTravelRequestAllocationParams extends SapConcurBaseParams {
+  requestUuid: string
+  allocationUuid: string
+  userId?: string
+  body: Record<string, unknown> | string
+}
+
+export interface ListTravelRequestParticipantsParams extends SapConcurBaseParams {
+  requestUuid: string
+  userId?: string
+}
+
+export interface UpdateTravelRequestParticipantsParams extends SapConcurBaseParams {
+  requestUuid: string
+  userId?: string
+  body: Record<string, unknown> | string
+}
+
+export interface ListTravelRequestPoliciesParams extends SapConcurBaseParams {
+  userId?: string
+}
+
+export interface GetTravelAgencyParams extends SapConcurBaseParams {
+  agencyUuid: string
+}
+
+export interface ListExpectedExpenseCommentsParams extends SapConcurBaseParams {
+  expenseUuid: string
+  userId?: string
+}
+
 export interface ListItinerariesParams extends SapConcurBaseParams {
   startDate?: string
   endDate?: string
@@ -410,6 +591,7 @@ export interface UpdateListItemParams extends SapConcurBaseParams {
 
 export interface DeleteListItemParams extends SapConcurBaseParams {
   itemId: string
+  listId?: string
 }
 
 export interface UserFileLike {
@@ -459,6 +641,7 @@ export interface GetListParams extends SapConcurBaseParams {
 
 export interface ListListItemsParams extends SapConcurBaseParams {
   listId: string
+  parentItemId?: string
   page?: number
   sortBy?: 'value' | 'shortCode'
   sortDirection?: 'asc' | 'desc'
@@ -485,6 +668,75 @@ export interface GetBudgetParams extends SapConcurBaseParams {
 
 export type ListBudgetCategoriesParams = SapConcurBaseParams
 
+export interface ListFiscalYearsParams extends SapConcurBaseParams {
+  lastModifiedAfter?: string
+  includeRemoved?: boolean
+  sorted?: boolean
+}
+
 export interface UploadExchangeRatesParams extends SapConcurBaseParams {
   body: Record<string, unknown> | string
+}
+
+export interface ListPaymentRequestsParams extends SapConcurBaseParams {
+  limit?: number
+  offset?: string
+  approvalStatus?: string
+  paymentStatus?: string
+  vendorInvoiceNumber?: string
+  payMethodType?: string
+  createDateBefore?: string
+  createDateAfter?: string
+  userDefinedDateBefore?: string
+  userDefinedDateAfter?: string
+  submitDateBefore?: string
+  submitDateAfter?: string
+  paidDateBefore?: string
+  paidDateAfter?: string
+  lastModifiedDateBefore?: string
+  lastModifiedDateAfter?: string
+  extractedDateBefore?: string
+  extractedDateAfter?: string
+}
+
+export interface GetPaymentRequestParams extends SapConcurBaseParams {
+  paymentRequestId: string
+}
+
+export interface SearchVendorsParams extends SapConcurBaseParams {
+  limit?: number
+  offset?: string
+  sortBy?: string
+  sortDirection?: string
+  searchType?: 'exact' | 'begins' | 'contains' | 'ends'
+  vendorCode?: string
+  vendorName?: string
+  taxID?: string
+  buyerAccountNumber?: string
+  addressCode?: string
+  address1?: string
+  address2?: string
+  address3?: string
+  city?: string
+  state?: string
+  postalCode?: string
+  country?: string
+  paymentMethodType?: string
+  approved?: string
+  customFilters?: Record<string, string | number> | string
+}
+
+export interface ListSpendUsersParams extends SapConcurBaseParams {
+  startIndex?: number
+  count?: number
+  filter?: string
+}
+
+export interface GetSpendUserParams extends SapConcurBaseParams {
+  userUuid: string
+  attributes?: string
+}
+
+export interface GetTripParams extends SapConcurBaseParams {
+  tripUuid: string
 }

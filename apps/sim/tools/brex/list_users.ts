@@ -1,6 +1,7 @@
 import type { BrexListUsersParams, BrexListUsersResponse } from '@/tools/brex/types'
 import { BREX_USER_PROPERTIES } from '@/tools/brex/types'
 import {
+  appendBrexArrayParam,
   appendBrexPagination,
   BREX_API_BASE,
   buildBrexHeaders,
@@ -12,7 +13,8 @@ import type { ToolConfig } from '@/tools/types'
 export const brexListUsersTool: ToolConfig<BrexListUsersParams, BrexListUsersResponse> = {
   id: 'brex_list_users',
   name: 'Brex List Users',
-  description: 'List users in the Brex account, optionally filtered by email',
+  description:
+    'List users in the Brex account, optionally filtered by name, status, department, location, or manager, or looked up by exact email',
   version: '1.0.0',
   effect: 'read',
   oauth: BREX_CREDENTIAL_OAUTH,
@@ -28,7 +30,40 @@ export const brexListUsersTool: ToolConfig<BrexListUsersParams, BrexListUsersRes
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Filter users by exact email address',
+      description:
+        'Look up a single user by exact email address (cannot be combined with the other filters)',
+    },
+    name: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        "Fuzzy, case-insensitive match against the user's first name, last name, and email",
+    },
+    statuses: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Comma-separated user statuses to filter by: INVITED, ACTIVE, DISABLED, PENDING_ACTIVATION, INACTIVE, ARCHIVED (archived users are excluded unless requested)',
+    },
+    departmentIds: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated department IDs to filter by',
+    },
+    locationIds: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated location IDs to filter by',
+    },
+    managerIds: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated manager user IDs to filter by',
     },
     cursor: {
       type: 'string',
@@ -48,6 +83,11 @@ export const brexListUsersTool: ToolConfig<BrexListUsersParams, BrexListUsersRes
     url: (params) => {
       const query = new URLSearchParams()
       if (params.email) query.append('email', params.email.trim())
+      if (params.name) query.append('name', params.name.trim())
+      appendBrexArrayParam(query, 'status[]', params.statuses)
+      appendBrexArrayParam(query, 'department_id[]', params.departmentIds)
+      appendBrexArrayParam(query, 'location_id[]', params.locationIds)
+      appendBrexArrayParam(query, 'manager_id[]', params.managerIds)
       appendBrexPagination(query, params)
       const queryString = query.toString()
       return queryString ? `${BREX_API_BASE}/v2/users?${queryString}` : `${BREX_API_BASE}/v2/users`

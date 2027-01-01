@@ -325,6 +325,7 @@ export const RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID = 'railway-service-account' as 
 export const QDRANT_SERVICE_ACCOUNT_PROVIDER_ID = 'qdrant-service-account' as const
 export const IRU_SERVICE_ACCOUNT_PROVIDER_ID = 'iru-service-account' as const
 export const MIRO_SERVICE_ACCOUNT_PROVIDER_ID = 'miro-service-account' as const
+export const EXPENSIFY_SERVICE_ACCOUNT_PROVIDER_ID = 'expensify-service-account' as const
 
 const SHOPIFY_DOMAIN_HINT_REGEX = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i
 
@@ -478,6 +479,7 @@ export type TokenServiceAccountProviderId =
   | typeof FLOW_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof IRU_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof MIRO_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof EXPENSIFY_SERVICE_ACCOUNT_PROVIDER_ID
 
 export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
   TokenServiceAccountProviderId,
@@ -3215,6 +3217,30 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'In Miro, open Settings > Your apps and create an app in your Developer team with Expire user authorization token left unticked. Give it the boards:read and boards:write scopes, click Install app and get OAuth token, choose the team whose boards your workflows use, and paste the token shown.',
     invalidCredentialsHelp:
       'Miro rejected this token. Copy the access token shown after Install app and get OAuth token, not the app’s client ID or secret, and use an app created without expiring tokens: an expiring token stops working after an hour.',
+  [EXPENSIFY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: EXPENSIFY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Expensify',
+    tokenNoun: 'partner user secret',
+    connectNoun: 'API credentials',
+    fields: [
+      {
+        id: 'providerWorkspaceId',
+        label: 'Partner user ID',
+        placeholder: 'aa_api_yourcompany_com',
+        secret: false,
+      },
+      {
+        id: 'apiToken',
+        label: 'Partner user secret',
+        placeholder: 'Paste your partner user secret',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/expensify',
+    helpText:
+      'Sign in to Expensify and open expensify.com/tools/integrations to generate a partner user ID and secret; the secret is shown only once. Calls run as that account, so it needs access to the policies, reports, and domains your workflows use.',
+    invalidCredentialsHelp:
+      'Expensify rejected this partner user ID and secret. Check that both come from the same pair on expensify.com/tools/integrations and that the pair has not been regenerated.',
   },
 }
 

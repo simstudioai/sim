@@ -34,9 +34,32 @@ const REPORT_USER_OPS = [
   'sap_concur_list_receipts',
   'sap_concur_list_reports_to_approve',
   'sap_concur_upload_receipt_image',
+  'sap_concur_list_cost_objects_for_approver',
+  'sap_concur_update_report_comment',
+  'sap_concur_delete_report_comment',
+  'sap_concur_list_report_request_associations',
 ]
 
-const REPORT_GET_CONTEXT_TYPE_OPS = ['sap_concur_get_expense_report']
+/**
+ * Operations whose Concur endpoint also has a system-user (company token) form, so the user ID
+ * and context type are optional: left empty, the tool calls `/expensereports/v4/reports/...`.
+ */
+const SYSTEM_USER_OPTIONAL_OPS = [
+  'sap_concur_list_attendee_associations',
+  'sap_concur_list_report_comments',
+  'sap_concur_create_report_comment',
+  'sap_concur_update_report_comment',
+  'sap_concur_delete_report_comment',
+  'sap_concur_list_exceptions',
+]
+
+const requiredWithUser = (ops: string[]) =>
+  ops.filter((op) => !SYSTEM_USER_OPTIONAL_OPS.includes(op))
+
+const REPORT_GET_CONTEXT_TYPE_OPS = [
+  'sap_concur_get_expense_report',
+  'sap_concur_list_report_request_associations',
+]
 
 const EXPENSE_READ_CONTEXT_TYPE_OPS = [
   'sap_concur_get_expense',
@@ -64,6 +87,8 @@ const ALLOCATION_CONTEXT_TYPE_OPS = [
   'sap_concur_recall_expense_report',
   'sap_concur_create_expense_report',
   'sap_concur_update_expense_report',
+  'sap_concur_update_report_comment',
+  'sap_concur_delete_report_comment',
 ]
 
 const LIST_ALLOCATIONS_CONTEXT_TYPE_OPS = ['sap_concur_list_allocations']
@@ -129,6 +154,20 @@ const REPORT_ID_OPS = [
   'sap_concur_list_report_comments',
   'sap_concur_create_report_comment',
   'sap_concur_list_exceptions',
+  'sap_concur_update_submitted_expense_report',
+  'sap_concur_get_report_form_fields',
+  'sap_concur_list_cost_objects_for_approver',
+  'sap_concur_update_report_comment',
+  'sap_concur_delete_report_comment',
+  'sap_concur_add_report_exception',
+  'sap_concur_delete_report_exception',
+  'sap_concur_list_report_cash_advances',
+  'sap_concur_associate_report_cash_advances',
+  'sap_concur_disassociate_report_cash_advances',
+  'sap_concur_list_report_request_associations',
+  'sap_concur_get_expense_form_fields',
+  'sap_concur_get_expense_taxes',
+  'sap_concur_update_expense_tax',
 ]
 
 const EXPENSE_ID_OPS = [
@@ -140,6 +179,18 @@ const EXPENSE_ID_OPS = [
   'sap_concur_list_attendee_associations',
   'sap_concur_associate_attendees',
   'sap_concur_remove_all_attendees',
+  'sap_concur_get_expense_form_fields',
+  'sap_concur_get_expense_taxes',
+  'sap_concur_update_expense_tax',
+]
+
+const ATTENDEE_ID_OPS = ['sap_concur_get_attendee', 'sap_concur_update_attendee']
+
+const ATTENDEE_USER_OPS = [
+  'sap_concur_list_attendees',
+  'sap_concur_get_attendee',
+  'sap_concur_create_attendee',
+  'sap_concur_update_attendee',
 ]
 
 const REQUEST_UUID_OPS = [
@@ -150,7 +201,29 @@ const REQUEST_UUID_OPS = [
   'sap_concur_list_travel_request_comments',
   'sap_concur_create_expected_expense',
   'sap_concur_list_expected_expenses',
+  'sap_concur_list_travel_request_cash_advances',
+  'sap_concur_list_travel_request_exceptions',
+  'sap_concur_get_travel_request_allocation',
+  'sap_concur_update_travel_request_allocation',
+  'sap_concur_list_travel_request_participants',
+  'sap_concur_update_travel_request_participants',
 ]
+
+const ALLOCATION_ID_OPS = [
+  'sap_concur_get_allocation',
+  'sap_concur_update_allocation',
+  'sap_concur_get_travel_request_allocation',
+  'sap_concur_update_travel_request_allocation',
+]
+
+const EXPECTED_EXPENSE_UUID_OPS = [
+  'sap_concur_get_expected_expense',
+  'sap_concur_update_expected_expense',
+  'sap_concur_delete_expected_expense',
+  'sap_concur_list_expected_expense_comments',
+]
+
+const DATED_LIST_OPS = ['sap_concur_list_expense_reports', 'sap_concur_list_payment_requests']
 
 const RECEIPT_UPLOAD_OPS = [
   'sap_concur_upload_receipt_image',
@@ -187,6 +260,47 @@ const BODY_OPS = [
   'sap_concur_search_users',
   'sap_concur_create_purchase_request',
   'sap_concur_upload_exchange_rates',
+  'sap_concur_update_expense_tax',
+  'sap_concur_create_attendee',
+  'sap_concur_update_attendee',
+  'sap_concur_update_submitted_expense_report',
+  'sap_concur_update_travel_request_allocation',
+  'sap_concur_update_travel_request_participants',
+]
+
+const REPORT_CASH_ADVANCE_OPS = [
+  'sap_concur_associate_report_cash_advances',
+  'sap_concur_disassociate_report_cash_advances',
+]
+
+const REPORT_EXCEPTION_OPS = [
+  'sap_concur_add_report_exception',
+  'sap_concur_delete_report_exception',
+]
+
+const REPORT_COMMENT_TEXT_OPS = [
+  'sap_concur_create_report_comment',
+  'sap_concur_update_report_comment',
+]
+
+/** Date wand shared by the v3 Expense Report and Invoice list filters. */
+const V3_DATE_WAND = {
+  enabled: true,
+  prompt: `Convert the user's description of a date into a SAP Concur v3 date filter.
+
+The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
+
+If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
+Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
+  placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
+  generationType: 'timestamp',
+} as const
+
+/** Any/Yes/No options for an optional boolean filter, so an untouched field sends nothing. */
+const TRI_STATE_OPTIONS = [
+  { label: 'Any', id: '' },
+  { label: 'Yes', id: 'true' },
+  { label: 'No', id: 'false' },
 ]
 
 /** Canonical receipt pair: basic upload, advanced file reference. */
@@ -198,7 +312,7 @@ export const SapConcurBlock: BlockConfig = {
   description: 'Manage expense reports, travel requests, cash advances, and more in SAP Concur',
   authMode: AuthMode.ApiKey,
   longDescription:
-    'Connect SAP Concur with an OAuth client ID and secret (client-credentials or password grant) — no account linking required. Manage expense reports and line items, allocations, attendees, comments, exceptions, quick expenses, receipts, travel requests and expected expenses, cash advances, itineraries, user identities, custom lists, budgets, exchange rates, and purchase requests across every Concur datacenter.',
+    'Connect SAP Concur with an OAuth client ID and secret (client-credentials or password grant) — no account linking required. Manage expense reports and line items, allocations, attendees, taxes, comments, exceptions, report cash advances, quick expenses, receipts, travel requests with their expected expenses, allocations, participants and policies, cash advances, itineraries and trips, user identities and spend users, custom lists, budgets and fiscal years, exchange rates, purchase requests, invoices, and vendors across every Concur datacenter.',
   docsLink: 'https://docs.sim.ai/integrations/sap_concur',
   category: 'tools',
   integrationType: IntegrationType.Productivity,
@@ -249,6 +363,30 @@ export const SapConcurBlock: BlockConfig = {
           'List expense reports awaiting approval',
           { text: ', sorted by', field: 'reportsToApproveSort' },
         ],
+        sap_concur_update_submitted_expense_report: [
+          { text: 'Update submitted expense report', field: 'reportId', core: true },
+          { text: ', setting', field: 'body' },
+        ],
+        sap_concur_get_report_form_fields: [
+          { text: 'Read the form fields of report', field: 'reportId', core: true },
+        ],
+        sap_concur_list_cost_objects_for_approver: [
+          { text: 'List cost objects to approve on report', field: 'reportId', core: true },
+        ],
+        sap_concur_list_report_cash_advances: [
+          { text: 'List cash advances on report', field: 'reportId', core: true },
+        ],
+        sap_concur_associate_report_cash_advances: [
+          { text: 'Attach cash advances', field: 'cashAdvanceIds', core: true },
+          { text: 'to report', field: 'reportId', core: true },
+        ],
+        sap_concur_disassociate_report_cash_advances: [
+          { text: 'Detach cash advances', field: 'cashAdvanceIds', core: true },
+          { text: 'from report', field: 'reportId', core: true },
+        ],
+        sap_concur_list_report_request_associations: [
+          { text: 'List travel requests linked to report', field: 'reportId', core: true },
+        ],
         sap_concur_list_expenses: [
           { text: 'List expenses on report', field: 'reportId', core: true },
         ],
@@ -268,6 +406,19 @@ export const SapConcurBlock: BlockConfig = {
         sap_concur_get_itemizations: [
           { text: 'List itemizations of expense', field: 'expenseId', core: true },
           { text: 'on report', field: 'reportId' },
+        ],
+        sap_concur_get_expense_form_fields: [
+          { text: 'Read the form fields of expense', field: 'expenseId', core: true },
+          { text: 'on report', field: 'reportId' },
+        ],
+        sap_concur_get_expense_taxes: [
+          { text: 'Read the taxes on expense', field: 'expenseId', core: true },
+          { text: 'of report', field: 'reportId' },
+        ],
+        sap_concur_update_expense_tax: [
+          { text: 'Update tax authority', field: 'taxAuthorityId', core: true },
+          { text: 'on expense', field: 'expenseId', core: true },
+          { text: ', setting', field: 'body' },
         ],
         sap_concur_list_allocations: [
           { text: 'List allocations on expense', field: 'expenseId', core: true },
@@ -294,6 +445,17 @@ export const SapConcurBlock: BlockConfig = {
           { text: 'Remove every attendee from expense', field: 'expenseId', core: true },
           { text: 'on report', field: 'reportId' },
         ],
+        sap_concur_list_attendees: [
+          'List attendees',
+          { text: ', of type', field: 'attendeeTypeCode' },
+        ],
+        sap_concur_get_attendee: [{ text: 'Read attendee', field: 'attendeeId', core: true }],
+        sap_concur_create_attendee: ['Create an attendee', { text: ', with', field: 'body' }],
+        sap_concur_update_attendee: [
+          { text: 'Update attendee', field: 'attendeeId', core: true },
+          { text: ', setting', field: 'body' },
+        ],
+        sap_concur_list_attendee_types: ['List attendee types'],
         sap_concur_list_report_comments: [
           { text: 'List comments on report', field: 'reportId', core: true },
         ],
@@ -301,8 +463,23 @@ export const SapConcurBlock: BlockConfig = {
           { text: 'Comment', field: 'comment', core: true },
           { text: 'on report', field: 'reportId', core: true },
         ],
+        sap_concur_update_report_comment: [
+          { text: 'Replace the comment', field: 'comment', core: true },
+          { text: 'on report', field: 'reportId', core: true },
+        ],
+        sap_concur_delete_report_comment: [
+          { text: 'Delete the comment on report', field: 'reportId', core: true },
+        ],
         sap_concur_list_exceptions: [
           { text: 'List policy exceptions on report', field: 'reportId', core: true },
+        ],
+        sap_concur_add_report_exception: [
+          { text: 'Add exception', field: 'exceptionCode', core: true },
+          { text: 'to report', field: 'reportId', core: true },
+        ],
+        sap_concur_delete_report_exception: [
+          { text: 'Remove exception', field: 'exceptionCode', core: true },
+          { text: 'from report', field: 'reportId', core: true },
         ],
         sap_concur_create_quick_expense: [
           { text: 'Create a quick expense for user', field: 'userId', core: true },
@@ -321,6 +498,11 @@ export const SapConcurBlock: BlockConfig = {
           { text: 'Upload receipt image', field: RECEIPT_FIELD, core: true },
           { text: 'for user', field: 'userId' },
         ],
+        sap_concur_get_spend_document_receipt: [
+          'Read a spend document receipt',
+          { text: ', with id', field: 'receiptId' },
+          { text: ', for image', field: 'imageId' },
+        ],
         sap_concur_list_travel_requests: [
           'List travel requests',
           { text: ', for user', field: 'travelRequestUserId' },
@@ -328,6 +510,35 @@ export const SapConcurBlock: BlockConfig = {
         ],
         sap_concur_get_travel_request: [
           { text: 'Read travel request', field: 'requestUuid', core: true },
+        ],
+        sap_concur_list_travel_request_cash_advances: [
+          { text: 'List cash advances on travel request', field: 'requestUuid', core: true },
+        ],
+        sap_concur_list_travel_request_exceptions: [
+          { text: 'List exceptions on travel request', field: 'requestUuid', core: true },
+        ],
+        sap_concur_get_travel_request_allocation: [
+          { text: 'Read allocation', field: 'allocationId', core: true },
+          { text: 'on travel request', field: 'requestUuid', core: true },
+        ],
+        sap_concur_update_travel_request_allocation: [
+          { text: 'Update allocation', field: 'allocationId', core: true },
+          { text: 'on travel request', field: 'requestUuid', core: true },
+          { text: ', setting', field: 'body' },
+        ],
+        sap_concur_list_travel_request_participants: [
+          { text: 'List participants on travel request', field: 'requestUuid', core: true },
+        ],
+        sap_concur_update_travel_request_participants: [
+          { text: 'Update participants on travel request', field: 'requestUuid', core: true },
+          { text: ', with', field: 'body' },
+        ],
+        sap_concur_list_travel_request_policies: [
+          'List travel request policies',
+          { text: ', for user', field: 'travelRequestUserId' },
+        ],
+        sap_concur_get_travel_agency: [
+          { text: 'Read travel agency', field: 'agencyUuid', core: true },
         ],
         sap_concur_create_travel_request: [
           'Create a travel request',
@@ -369,6 +580,9 @@ export const SapConcurBlock: BlockConfig = {
         sap_concur_get_expected_expense: [
           { text: 'Read expected expense', field: 'expenseUuid', core: true },
         ],
+        sap_concur_list_expected_expense_comments: [
+          { text: 'List comments on expected expense', field: 'expenseUuid', core: true },
+        ],
         sap_concur_update_expected_expense: [
           { text: 'Update expected expense', field: 'expenseUuid', core: true },
           { text: ', setting', field: 'body' },
@@ -392,6 +606,7 @@ export const SapConcurBlock: BlockConfig = {
           { text: ', through', field: 'endDate' },
         ],
         sap_concur_get_itinerary: [{ text: 'Read trip', field: 'tripId', core: true }],
+        sap_concur_get_trip: [{ text: 'Read trip', field: 'tripUuid', core: true }],
         sap_concur_list_users: [
           'List user identities',
           { text: ', returning', field: 'attributes' },
@@ -404,6 +619,11 @@ export const SapConcurBlock: BlockConfig = {
         ],
         sap_concur_delete_user: [{ text: 'Delete user', field: 'userUuid', core: true }],
         sap_concur_search_users: ['Search users', { text: ', matching', field: 'body' }],
+        sap_concur_list_spend_users: [
+          'List spend users',
+          { text: ', matching', field: 'spendUserFilter' },
+        ],
+        sap_concur_get_spend_user: [{ text: 'Read spend user', field: 'userUuid', core: true }],
         sap_concur_list_lists: ['List custom lists', { text: ', sorted by', field: 'sortBy' }],
         sap_concur_get_list: [{ text: 'Read custom list', field: 'listId', core: true }],
         sap_concur_list_list_items: [
@@ -423,6 +643,10 @@ export const SapConcurBlock: BlockConfig = {
         ],
         sap_concur_get_budget: [{ text: 'Read budget item header', field: 'budgetId', core: true }],
         sap_concur_list_budget_categories: ['List budget categories'],
+        sap_concur_list_fiscal_years: [
+          'List fiscal years',
+          { text: ', changed after', field: 'fiscalYearModifiedAfter' },
+        ],
         sap_concur_upload_exchange_rates: [
           'Upload custom exchange rates',
           { text: ', from', field: 'body' },
@@ -433,6 +657,19 @@ export const SapConcurBlock: BlockConfig = {
         ],
         sap_concur_get_purchase_request: [
           { text: 'Read purchase request', field: 'purchaseRequestId', core: true },
+        ],
+        sap_concur_list_payment_requests: [
+          'List invoices',
+          { text: ', with approval status', field: 'invoiceApprovalStatus' },
+          { text: ', with payment status', field: 'invoicePaymentStatus' },
+        ],
+        sap_concur_get_payment_request: [
+          { text: 'Read invoice', field: 'paymentRequestId', core: true },
+        ],
+        sap_concur_search_vendors: [
+          'Search vendors',
+          { text: ', named', field: 'vendorName' },
+          { text: ', with code', field: 'vendorCode' },
         ],
         sap_concur_get_travel_profile: [
           'Read a travel profile',
@@ -466,20 +703,54 @@ export const SapConcurBlock: BlockConfig = {
         { label: 'Approve Expense Report', id: 'sap_concur_approve_expense_report' },
         { label: 'Send Back Expense Report', id: 'sap_concur_send_back_expense_report' },
         { label: 'List Reports To Approve', id: 'sap_concur_list_reports_to_approve' },
+        {
+          label: 'Update Submitted Expense Report',
+          id: 'sap_concur_update_submitted_expense_report',
+        },
+        { label: 'Get Report Form Fields', id: 'sap_concur_get_report_form_fields' },
+        {
+          label: 'List Cost Objects For Approver',
+          id: 'sap_concur_list_cost_objects_for_approver',
+        },
+        { label: 'List Report Cash Advances', id: 'sap_concur_list_report_cash_advances' },
+        {
+          label: 'Associate Report Cash Advances',
+          id: 'sap_concur_associate_report_cash_advances',
+        },
+        {
+          label: 'Disassociate Report Cash Advances',
+          id: 'sap_concur_disassociate_report_cash_advances',
+        },
+        {
+          label: 'List Report Request Associations',
+          id: 'sap_concur_list_report_request_associations',
+        },
         { label: 'List Expenses', id: 'sap_concur_list_expenses' },
         { label: 'Get Expense', id: 'sap_concur_get_expense' },
         { label: 'Update Expense', id: 'sap_concur_update_expense' },
         { label: 'Delete Expense', id: 'sap_concur_delete_expense' },
         { label: 'Get Itemizations', id: 'sap_concur_get_itemizations' },
+        { label: 'Get Expense Form Fields', id: 'sap_concur_get_expense_form_fields' },
+        { label: 'Get Expense Taxes', id: 'sap_concur_get_expense_taxes' },
+        { label: 'Update Expense Tax', id: 'sap_concur_update_expense_tax' },
         { label: 'List Allocations', id: 'sap_concur_list_allocations' },
         { label: 'Get Allocation', id: 'sap_concur_get_allocation' },
         { label: 'Update Allocation', id: 'sap_concur_update_allocation' },
         { label: 'List Attendee Associations', id: 'sap_concur_list_attendee_associations' },
         { label: 'Associate Attendees', id: 'sap_concur_associate_attendees' },
         { label: 'Remove All Attendees', id: 'sap_concur_remove_all_attendees' },
+        { label: 'List Attendees', id: 'sap_concur_list_attendees' },
+        { label: 'Get Attendee', id: 'sap_concur_get_attendee' },
+        { label: 'Create Attendee', id: 'sap_concur_create_attendee' },
+        { label: 'Update Attendee', id: 'sap_concur_update_attendee' },
+        { label: 'List Attendee Types', id: 'sap_concur_list_attendee_types' },
         { label: 'List Report Comments', id: 'sap_concur_list_report_comments' },
         { label: 'Create Report Comment', id: 'sap_concur_create_report_comment' },
+        { label: 'Update Report Comment', id: 'sap_concur_update_report_comment' },
+        { label: 'Delete Report Comment', id: 'sap_concur_delete_report_comment' },
         { label: 'List Exceptions', id: 'sap_concur_list_exceptions' },
+        { label: 'Add Report Exception', id: 'sap_concur_add_report_exception' },
+        { label: 'Delete Report Exception', id: 'sap_concur_delete_report_exception' },
         { label: 'Create Quick Expense', id: 'sap_concur_create_quick_expense' },
         {
           label: 'Create Quick Expense (With Image)',
@@ -489,8 +760,38 @@ export const SapConcurBlock: BlockConfig = {
         { label: 'Get Receipt', id: 'sap_concur_get_receipt' },
         { label: 'Get Receipt Status', id: 'sap_concur_get_receipt_status' },
         { label: 'Upload Receipt Image', id: 'sap_concur_upload_receipt_image' },
+        { label: 'Get Spend Document Receipt', id: 'sap_concur_get_spend_document_receipt' },
         { label: 'List Travel Requests', id: 'sap_concur_list_travel_requests' },
         { label: 'Get Travel Request', id: 'sap_concur_get_travel_request' },
+        {
+          label: 'List Travel Request Cash Advances',
+          id: 'sap_concur_list_travel_request_cash_advances',
+        },
+        {
+          label: 'List Travel Request Exceptions',
+          id: 'sap_concur_list_travel_request_exceptions',
+        },
+        {
+          label: 'Get Travel Request Allocation',
+          id: 'sap_concur_get_travel_request_allocation',
+        },
+        {
+          label: 'Update Travel Request Allocation',
+          id: 'sap_concur_update_travel_request_allocation',
+        },
+        {
+          label: 'List Travel Request Participants',
+          id: 'sap_concur_list_travel_request_participants',
+        },
+        {
+          label: 'Update Travel Request Participants',
+          id: 'sap_concur_update_travel_request_participants',
+        },
+        {
+          label: 'List Travel Request Policies',
+          id: 'sap_concur_list_travel_request_policies',
+        },
+        { label: 'Get Travel Agency', id: 'sap_concur_get_travel_agency' },
         { label: 'Create Travel Request', id: 'sap_concur_create_travel_request' },
         { label: 'Update Travel Request', id: 'sap_concur_update_travel_request' },
         { label: 'Delete Travel Request', id: 'sap_concur_delete_travel_request' },
@@ -506,6 +807,10 @@ export const SapConcurBlock: BlockConfig = {
         { label: 'Create Expected Expense', id: 'sap_concur_create_expected_expense' },
         { label: 'List Expected Expenses', id: 'sap_concur_list_expected_expenses' },
         { label: 'Get Expected Expense', id: 'sap_concur_get_expected_expense' },
+        {
+          label: 'List Expected Expense Comments',
+          id: 'sap_concur_list_expected_expense_comments',
+        },
         { label: 'Update Expected Expense', id: 'sap_concur_update_expected_expense' },
         { label: 'Delete Expected Expense', id: 'sap_concur_delete_expected_expense' },
         { label: 'Create Cash Advance', id: 'sap_concur_create_cash_advance' },
@@ -513,12 +818,15 @@ export const SapConcurBlock: BlockConfig = {
         { label: 'Issue Cash Advance', id: 'sap_concur_issue_cash_advance' },
         { label: 'List Itineraries (Trips)', id: 'sap_concur_list_itineraries' },
         { label: 'Get Itinerary (Trip)', id: 'sap_concur_get_itinerary' },
+        { label: 'Get Trip (Trips v5)', id: 'sap_concur_get_trip' },
         { label: 'List Users', id: 'sap_concur_list_users' },
         { label: 'Get User', id: 'sap_concur_get_user' },
         { label: 'Create User', id: 'sap_concur_create_user' },
         { label: 'Update User (PATCH)', id: 'sap_concur_update_user' },
         { label: 'Delete User', id: 'sap_concur_delete_user' },
         { label: 'Search Users', id: 'sap_concur_search_users' },
+        { label: 'List Spend Users', id: 'sap_concur_list_spend_users' },
+        { label: 'Get Spend User', id: 'sap_concur_get_spend_user' },
         { label: 'List Lists', id: 'sap_concur_list_lists' },
         { label: 'Get List', id: 'sap_concur_get_list' },
         { label: 'List List Items', id: 'sap_concur_list_list_items' },
@@ -529,9 +837,13 @@ export const SapConcurBlock: BlockConfig = {
         { label: 'List Budgets', id: 'sap_concur_list_budgets' },
         { label: 'Get Budget', id: 'sap_concur_get_budget' },
         { label: 'List Budget Categories', id: 'sap_concur_list_budget_categories' },
+        { label: 'List Fiscal Years', id: 'sap_concur_list_fiscal_years' },
         { label: 'Upload Exchange Rates', id: 'sap_concur_upload_exchange_rates' },
         { label: 'Create Purchase Request', id: 'sap_concur_create_purchase_request' },
         { label: 'Get Purchase Request', id: 'sap_concur_get_purchase_request' },
+        { label: 'List Invoices (Payment Requests)', id: 'sap_concur_list_payment_requests' },
+        { label: 'Get Invoice (Payment Request)', id: 'sap_concur_get_payment_request' },
+        { label: 'Search Vendors', id: 'sap_concur_search_vendors' },
         { label: 'Get Travel Profile', id: 'sap_concur_get_travel_profile' },
         {
           label: 'List Travel Profiles Summary',
@@ -683,7 +995,7 @@ export const SapConcurBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Concur user UUID',
       condition: { field: 'operation', value: REPORT_USER_OPS },
-      required: { field: 'operation', value: REPORT_USER_OPS },
+      required: { field: 'operation', value: requiredWithUser(REPORT_USER_OPS) },
     },
     {
       id: 'contextType',
@@ -710,7 +1022,7 @@ export const SapConcurBlock: BlockConfig = {
       ],
       value: () => 'TRAVELER',
       condition: { field: 'operation', value: EXPENSE_READ_CONTEXT_TYPE_OPS },
-      required: { field: 'operation', value: EXPENSE_READ_CONTEXT_TYPE_OPS },
+      required: { field: 'operation', value: requiredWithUser(EXPENSE_READ_CONTEXT_TYPE_OPS) },
     },
     {
       id: 'contextType',
@@ -743,7 +1055,7 @@ export const SapConcurBlock: BlockConfig = {
       ],
       value: () => 'TRAVELER',
       condition: { field: 'operation', value: ALLOCATION_CONTEXT_TYPE_OPS },
-      required: { field: 'operation', value: ALLOCATION_CONTEXT_TYPE_OPS },
+      required: { field: 'operation', value: requiredWithUser(ALLOCATION_CONTEXT_TYPE_OPS) },
     },
     {
       id: 'contextType',
@@ -755,7 +1067,7 @@ export const SapConcurBlock: BlockConfig = {
       ],
       value: () => 'TRAVELER',
       condition: { field: 'operation', value: ATTENDEE_CONTEXT_TYPE_OPS },
-      required: { field: 'operation', value: ATTENDEE_CONTEXT_TYPE_OPS },
+      required: { field: 'operation', value: requiredWithUser(ATTENDEE_CONTEXT_TYPE_OPS) },
     },
 
     // Report ID
@@ -780,20 +1092,126 @@ export const SapConcurBlock: BlockConfig = {
       title: 'Allocation ID',
       type: 'short-input',
       placeholder: 'Allocation ID',
+      condition: { field: 'operation', value: ALLOCATION_ID_OPS },
+      required: { field: 'operation', value: ALLOCATION_ID_OPS },
+    },
+    {
+      id: 'policyId',
+      title: 'Policy ID',
+      type: 'short-input',
+      placeholder: 'Policy ID',
+      condition: { field: 'operation', value: 'sap_concur_get_report_form_fields' },
+      mode: 'advanced',
+    },
+    {
+      id: 'exceptionCode',
+      title: 'Exception Code',
+      type: 'short-input',
+      placeholder: 'MISSREQFLD',
+      condition: { field: 'operation', value: REPORT_EXCEPTION_OPS },
+      required: { field: 'operation', value: REPORT_EXCEPTION_OPS },
+    },
+    {
+      id: 'exceptionVisibility',
+      title: 'Exception Visibility',
+      type: 'dropdown',
+      options: [
+        { label: 'All (traveler, approver, processor)', id: 'ALL' },
+        { label: 'Approver and processor', id: 'APPROVER_PROCESSOR' },
+        { label: 'Processor only', id: 'PROCESSOR' },
+      ],
+      value: () => 'ALL',
+      condition: { field: 'operation', value: 'sap_concur_add_report_exception' },
+      required: { field: 'operation', value: 'sap_concur_add_report_exception' },
+    },
+    {
+      id: 'cashAdvanceIds',
+      title: 'Cash Advance IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated cash advance IDs (e.g., uuid1, uuid2)',
+      condition: { field: 'operation', value: REPORT_CASH_ADVANCE_OPS },
+      required: { field: 'operation', value: REPORT_CASH_ADVANCE_OPS },
+    },
+    {
+      id: 'taxAuthorityId',
+      title: 'Tax Authority ID',
+      type: 'short-input',
+      placeholder: 'Tax authority ID',
+      condition: { field: 'operation', value: 'sap_concur_update_expense_tax' },
+      required: { field: 'operation', value: 'sap_concur_update_expense_tax' },
+    },
+    {
+      id: 'expenseTypeId',
+      title: 'Expense Type ID',
+      type: 'short-input',
+      placeholder: 'Expense type ID (e.g., BUSML)',
+      condition: { field: 'operation', value: 'sap_concur_get_expense_form_fields' },
+      mode: 'advanced',
+    },
+
+    // Attendees (v4)
+    {
+      id: 'attendeeId',
+      title: 'Attendee ID',
+      type: 'short-input',
+      placeholder: 'Attendee UUID',
+      condition: { field: 'operation', value: ATTENDEE_ID_OPS },
+      required: { field: 'operation', value: ATTENDEE_ID_OPS },
+    },
+    {
+      id: 'attendeeTypeCode',
+      title: 'Attendee Type Code',
+      type: 'short-input',
+      placeholder: 'BUSGUEST',
+      condition: { field: 'operation', value: 'sap_concur_list_attendees' },
+    },
+    {
+      id: 'attendeeIds',
+      title: 'Attendee IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated attendee UUIDs (max 10)',
+      condition: { field: 'operation', value: 'sap_concur_list_attendees' },
+      mode: 'advanced',
+    },
+    {
+      id: 'externalId',
+      title: 'External ID',
+      type: 'short-input',
+      placeholder: 'External attendee identifier',
+      condition: { field: 'operation', value: 'sap_concur_list_attendees' },
+      mode: 'advanced',
+    },
+    {
+      id: 'attendeeUserId',
+      title: 'Acting User ID',
+      type: 'short-input',
+      placeholder: 'Concur user UUID to act on behalf of',
+      condition: { field: 'operation', value: ATTENDEE_USER_OPS },
+      mode: 'advanced',
+    },
+    {
+      id: 'versionNumber',
+      title: 'Version Number',
+      type: 'short-input',
+      placeholder: 'Attendee version number',
+      condition: { field: 'operation', value: 'sap_concur_get_attendee' },
+      mode: 'advanced',
+    },
+    {
+      id: 'includeDeleted',
+      title: 'Include Deleted',
+      type: 'switch',
       condition: {
         field: 'operation',
-        value: ['sap_concur_get_allocation', 'sap_concur_update_allocation'],
+        value: ['sap_concur_list_attendees', 'sap_concur_get_attendee'],
       },
-      required: {
-        field: 'operation',
-        value: ['sap_concur_get_allocation', 'sap_concur_update_allocation'],
-      },
+      mode: 'advanced',
     },
     {
       id: 'expenseReportUser',
       title: 'User',
       type: 'short-input',
-      placeholder: 'Login ID or user identifier',
+      placeholder: 'Login ID, or ALL for every user',
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -806,7 +1224,7 @@ export const SapConcurBlock: BlockConfig = {
         enabled: true,
         prompt: `Generate a SAP Concur v3 expense report approval status code from the user's request.
 
-Valid codes include A_NOTF (not submitted), A_PEND (pending approval), A_APPR (approved), A_ACCO (pending cost object approval), A_RESU (submitted, pending validation), A_TEXP (approved, pending expense processor review), A_RJCT (sent back to employee), A_PECO (pending expense processor review).
+Valid standard codes: A_AAFH (submission triggered an anomaly and fraud check), A_ACCO (pending reviews), A_APPR (approved), A_EXTV (pending external validation), A_FILE (submitted), A_NOTF (not submitted), A_PBDG (pending budget approval), A_PECO (pending cost object approval), A_PEND (pending manager approval), A_PVAL (pending prepayment validation), A_RESU (needs to be resubmitted), A_RHLD (submission pending receipt images), A_TEXP (expired in approval queue). Several codes may be combined comma-separated (e.g., A_PEND,A_ACCO).
 
 Return ONLY the approval status code - no explanations, no extra text.`,
         placeholder: 'Describe the approval state (e.g., "reports still awaiting approval")',
@@ -823,7 +1241,7 @@ Return ONLY the approval status code - no explanations, no extra text.`,
         enabled: true,
         prompt: `Generate a SAP Concur v3 expense report payment status code from the user's request.
 
-Valid codes include P_NOTP (not paid), P_PROC (processing payment), P_PAYC (payment confirmed), P_PAID (paid).
+Valid standard codes: P_HOLD (payment on hold), P_NOTP (not paid), P_PAID (paid), P_PAYC (payment confirmed, some or all expenses paid), P_PROC (in process to be paid). Several codes may be combined comma-separated (e.g., P_NOTP,P_PROC).
 
 Return ONLY the payment status code - no explanations, no extra text.`,
         placeholder: 'Describe the payment state (e.g., "reports that have not been reimbursed")',
@@ -854,7 +1272,7 @@ Return ONLY the payment status code - no explanations, no extra text.`,
       placeholder: 'YYYY-MM-DD',
       wandConfig: {
         enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
+        prompt: `Convert the user's description of a date into a SAP Concur v3 date filter.
 
 The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
 
@@ -863,7 +1281,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
         placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
         generationType: 'timestamp',
       },
-      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      condition: { field: 'operation', value: DATED_LIST_OPS },
       mode: 'advanced',
     },
     {
@@ -873,7 +1291,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       placeholder: 'YYYY-MM-DD',
       wandConfig: {
         enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
+        prompt: `Convert the user's description of a date into a SAP Concur v3 date filter.
 
 The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
 
@@ -882,7 +1300,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
         placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
         generationType: 'timestamp',
       },
-      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      condition: { field: 'operation', value: DATED_LIST_OPS },
       mode: 'advanced',
     },
     {
@@ -892,7 +1310,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       placeholder: 'YYYY-MM-DD',
       wandConfig: {
         enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
+        prompt: `Convert the user's description of a date into a SAP Concur v3 date filter.
 
 The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
 
@@ -901,7 +1319,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
         placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
         generationType: 'timestamp',
       },
-      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      condition: { field: 'operation', value: DATED_LIST_OPS },
       mode: 'advanced',
     },
     {
@@ -911,7 +1329,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       placeholder: 'YYYY-MM-DD',
       wandConfig: {
         enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
+        prompt: `Convert the user's description of a date into a SAP Concur v3 date filter.
 
 The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
 
@@ -920,7 +1338,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
         placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
         generationType: 'timestamp',
       },
-      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      condition: { field: 'operation', value: DATED_LIST_OPS },
       mode: 'advanced',
     },
     {
@@ -930,7 +1348,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       placeholder: 'YYYY-MM-DD',
       wandConfig: {
         enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
+        prompt: `Convert the user's description of a date into a SAP Concur v3 date filter.
 
 The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
 
@@ -939,7 +1357,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
         placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
         generationType: 'timestamp',
       },
-      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      condition: { field: 'operation', value: DATED_LIST_OPS },
       mode: 'advanced',
     },
     {
@@ -949,7 +1367,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       placeholder: 'YYYY-MM-DD',
       wandConfig: {
         enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
+        prompt: `Convert the user's description of a date into a SAP Concur v3 date filter.
 
 The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
 
@@ -958,7 +1376,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
         placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
         generationType: 'timestamp',
       },
-      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      condition: { field: 'operation', value: DATED_LIST_OPS },
       mode: 'advanced',
     },
     {
@@ -968,7 +1386,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       placeholder: 'YYYY-MM-DD',
       wandConfig: {
         enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
+        prompt: `Convert the user's description of a date into a SAP Concur v3 date filter.
 
 The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
 
@@ -977,7 +1395,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
         placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
         generationType: 'timestamp',
       },
-      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      condition: { field: 'operation', value: DATED_LIST_OPS },
       mode: 'advanced',
     },
     {
@@ -987,7 +1405,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       placeholder: 'YYYY-MM-DD',
       wandConfig: {
         enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
+        prompt: `Convert the user's description of a date into a SAP Concur v3 date filter.
 
 The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
 
@@ -996,7 +1414,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
         placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
         generationType: 'timestamp',
       },
-      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      condition: { field: 'operation', value: DATED_LIST_OPS },
       mode: 'advanced',
     },
     {
@@ -1004,8 +1422,8 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Comment',
       type: 'long-input',
       placeholder: 'Comment text',
-      condition: { field: 'operation', value: 'sap_concur_create_report_comment' },
-      required: { field: 'operation', value: 'sap_concur_create_report_comment' },
+      condition: { field: 'operation', value: REPORT_COMMENT_TEXT_OPS },
+      required: { field: 'operation', value: REPORT_COMMENT_TEXT_OPS },
     },
     {
       id: 'sendbackComment',
@@ -1042,12 +1460,32 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       placeholder: 'Receipt ID',
       condition: {
         field: 'operation',
-        value: ['sap_concur_get_receipt', 'sap_concur_get_receipt_status'],
+        value: [
+          'sap_concur_get_receipt',
+          'sap_concur_get_receipt_status',
+          'sap_concur_get_spend_document_receipt',
+        ],
       },
       required: {
         field: 'operation',
         value: ['sap_concur_get_receipt', 'sap_concur_get_receipt_status'],
       },
+    },
+    {
+      id: 'imageId',
+      title: 'Image ID',
+      type: 'short-input',
+      placeholder: 'Receipt image ID',
+      condition: { field: 'operation', value: 'sap_concur_get_spend_document_receipt' },
+      mode: 'advanced',
+    },
+    {
+      id: 'spendDocumentCompanyId',
+      title: 'Company ID',
+      type: 'short-input',
+      placeholder: 'Company UUID',
+      condition: { field: 'operation', value: 'sap_concur_get_spend_document_receipt' },
+      mode: 'advanced',
     },
 
     // Travel Requests
@@ -1131,9 +1569,24 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
           'sap_concur_update_travel_request',
           'sap_concur_delete_travel_request',
           'sap_concur_move_travel_request',
+          'sap_concur_list_travel_request_cash_advances',
+          'sap_concur_list_travel_request_exceptions',
+          'sap_concur_get_travel_request_allocation',
+          'sap_concur_update_travel_request_allocation',
+          'sap_concur_list_travel_request_participants',
+          'sap_concur_update_travel_request_participants',
+          'sap_concur_list_travel_request_policies',
         ],
       },
       mode: 'advanced',
+    },
+    {
+      id: 'agencyUuid',
+      title: 'Travel Agency UUID',
+      type: 'short-input',
+      placeholder: 'Travel agency UUID',
+      condition: { field: 'operation', value: 'sap_concur_get_travel_agency' },
+      required: { field: 'operation', value: 'sap_concur_get_travel_agency' },
     },
     {
       id: 'companyID',
@@ -1175,6 +1628,7 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
           'sap_concur_get_expected_expense',
           'sap_concur_update_expected_expense',
           'sap_concur_delete_expected_expense',
+          'sap_concur_list_expected_expense_comments',
         ],
       },
       mode: 'advanced',
@@ -1184,22 +1638,8 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Expected Expense UUID',
       type: 'short-input',
       placeholder: 'Expected expense UUID',
-      condition: {
-        field: 'operation',
-        value: [
-          'sap_concur_get_expected_expense',
-          'sap_concur_update_expected_expense',
-          'sap_concur_delete_expected_expense',
-        ],
-      },
-      required: {
-        field: 'operation',
-        value: [
-          'sap_concur_get_expected_expense',
-          'sap_concur_update_expected_expense',
-          'sap_concur_delete_expected_expense',
-        ],
-      },
+      condition: { field: 'operation', value: EXPECTED_EXPENSE_UUID_OPS },
+      required: { field: 'operation', value: EXPECTED_EXPENSE_UUID_OPS },
     },
 
     // Cash advances
@@ -1436,11 +1876,21 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       placeholder: 'User UUID',
       condition: {
         field: 'operation',
-        value: ['sap_concur_get_user', 'sap_concur_update_user', 'sap_concur_delete_user'],
+        value: [
+          'sap_concur_get_user',
+          'sap_concur_update_user',
+          'sap_concur_delete_user',
+          'sap_concur_get_spend_user',
+        ],
       },
       required: {
         field: 'operation',
-        value: ['sap_concur_get_user', 'sap_concur_update_user', 'sap_concur_delete_user'],
+        value: [
+          'sap_concur_get_user',
+          'sap_concur_update_user',
+          'sap_concur_delete_user',
+          'sap_concur_get_spend_user',
+        ],
       },
     },
     {
@@ -1449,7 +1899,10 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       canvasNoun: 'how many',
       type: 'short-input',
       placeholder: '100',
-      condition: { field: 'operation', value: 'sap_concur_list_users' },
+      condition: {
+        field: 'operation',
+        value: ['sap_concur_list_users', 'sap_concur_list_spend_users'],
+      },
       mode: 'advanced',
     },
     {
@@ -1476,7 +1929,7 @@ Return ONLY the comma-separated attribute names - no explanations, no extra text
       },
       condition: {
         field: 'operation',
-        value: ['sap_concur_list_users', 'sap_concur_get_user'],
+        value: ['sap_concur_list_users', 'sap_concur_get_user', 'sap_concur_get_spend_user'],
       },
     },
     {
@@ -1514,6 +1967,13 @@ Return ONLY the comma-separated attribute names - no explanations, no extra text
         field: 'operation',
         value: ['sap_concur_get_list', 'sap_concur_list_list_items'],
       },
+    },
+    {
+      id: 'deleteListId',
+      title: 'List ID',
+      type: 'short-input',
+      placeholder: 'Remove from this list only (leave empty to delete from every list)',
+      condition: { field: 'operation', value: 'sap_concur_delete_list_item' },
     },
     // Budgets
     {
@@ -1554,6 +2014,466 @@ Return ONLY the comma-separated attribute names - no explanations, no extra text
       required: { field: 'operation', value: 'sap_concur_get_purchase_request' },
     },
 
+    // Expense report (v3) list filters
+    {
+      id: 'expenseTypeCode',
+      title: 'Expense Type Code',
+      type: 'short-input',
+      placeholder: 'AIRFR',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'expenseVendorName',
+      title: 'Vendor Name',
+      type: 'short-input',
+      placeholder: 'Vendor name on at least one expense',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'paymentType',
+      title: 'Payment Type ID',
+      type: 'short-input',
+      placeholder: 'Payment type ID',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'reimbursementMethod',
+      title: 'Reimbursement Method',
+      type: 'dropdown',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'ADP Payroll (ADPPAYR)', id: 'ADPPAYR' },
+        { label: 'AP company check (APCHECK)', id: 'APCHECK' },
+        { label: 'Expense Pay (CNQRPAY)', id: 'CNQRPAY' },
+        { label: 'Other payment service (PMTSERV)', id: 'PMTSERV' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'reportAttendeeTypeCode',
+      title: 'Attendee Type Code',
+      type: 'short-input',
+      placeholder: 'BUSGUEST',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'reportCountryCode',
+      title: 'Country Code',
+      type: 'short-input',
+      placeholder: 'US',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'batchID',
+      title: 'Batch ID',
+      type: 'short-input',
+      placeholder: 'Payment batch ID',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'expenseGroupConfigID',
+      title: 'Expense Group Config ID',
+      type: 'short-input',
+      placeholder: 'Expense group configuration ID',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'hasVAT',
+      title: 'Has VAT',
+      type: 'dropdown',
+      options: TRI_STATE_OPTIONS,
+      value: () => '',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'hasImages',
+      title: 'Has Images',
+      type: 'dropdown',
+      options: TRI_STATE_OPTIONS,
+      value: () => '',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'hasAttendees',
+      title: 'Has Attendees',
+      type: 'dropdown',
+      options: TRI_STATE_OPTIONS,
+      value: () => '',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'hasBillableExpenses',
+      title: 'Has Billable Expenses',
+      type: 'dropdown',
+      options: TRI_STATE_OPTIONS,
+      value: () => '',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'isTestUser',
+      title: 'Test User',
+      type: 'dropdown',
+      options: TRI_STATE_OPTIONS,
+      value: () => '',
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'entryTransactionDateAfter',
+      title: 'Transaction Date After',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      wandConfig: V3_DATE_WAND,
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'entryTransactionDateBefore',
+      title: 'Transaction Date Before',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      wandConfig: V3_DATE_WAND,
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'processingPaymentDateAfter',
+      title: 'Processing Payment Date After',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      wandConfig: V3_DATE_WAND,
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'processingPaymentDateBefore',
+      title: 'Processing Payment Date Before',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      wandConfig: V3_DATE_WAND,
+      condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
+      mode: 'advanced',
+    },
+    {
+      id: 'userDefinedDateAfter',
+      title: 'User Defined Date After',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      wandConfig: V3_DATE_WAND,
+      condition: { field: 'operation', value: DATED_LIST_OPS },
+      mode: 'advanced',
+    },
+    {
+      id: 'userDefinedDateBefore',
+      title: 'User Defined Date Before',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      wandConfig: V3_DATE_WAND,
+      condition: { field: 'operation', value: DATED_LIST_OPS },
+      mode: 'advanced',
+    },
+
+    // Invoice (v3) payment requests
+    {
+      id: 'paymentRequestId',
+      title: 'Invoice ID',
+      type: 'short-input',
+      placeholder: 'Invoice (payment request) ID',
+      condition: { field: 'operation', value: 'sap_concur_get_payment_request' },
+      required: { field: 'operation', value: 'sap_concur_get_payment_request' },
+    },
+    {
+      id: 'invoiceApprovalStatus',
+      title: 'Approval Status',
+      type: 'short-input',
+      placeholder: 'Invoice approval status code',
+      condition: { field: 'operation', value: 'sap_concur_list_payment_requests' },
+    },
+    {
+      id: 'invoicePaymentStatus',
+      title: 'Payment Status',
+      type: 'short-input',
+      placeholder: 'Invoice payment status code',
+      condition: { field: 'operation', value: 'sap_concur_list_payment_requests' },
+    },
+    {
+      id: 'vendorInvoiceNumber',
+      title: 'Vendor Invoice Number',
+      type: 'short-input',
+      placeholder: 'INV-1001',
+      condition: { field: 'operation', value: 'sap_concur_list_payment_requests' },
+      mode: 'advanced',
+    },
+    {
+      id: 'payMethodType',
+      title: 'Payment Method Type',
+      type: 'short-input',
+      placeholder: 'Payment method type',
+      condition: { field: 'operation', value: 'sap_concur_list_payment_requests' },
+      mode: 'advanced',
+    },
+    {
+      id: 'extractedDateAfter',
+      title: 'Extracted Date After',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      wandConfig: V3_DATE_WAND,
+      condition: { field: 'operation', value: 'sap_concur_list_payment_requests' },
+      mode: 'advanced',
+    },
+    {
+      id: 'extractedDateBefore',
+      title: 'Extracted Date Before',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      wandConfig: V3_DATE_WAND,
+      condition: { field: 'operation', value: 'sap_concur_list_payment_requests' },
+      mode: 'advanced',
+    },
+
+    // Invoice (v3.1) vendors
+    {
+      id: 'vendorName',
+      title: 'Vendor Name',
+      type: 'short-input',
+      placeholder: 'Acme Supplies',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+    },
+    {
+      id: 'vendorCode',
+      title: 'Vendor Code',
+      type: 'short-input',
+      placeholder: 'Vendor code',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+    },
+    {
+      id: 'searchType',
+      title: 'Match Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Exact', id: 'exact' },
+        { label: 'Begins with', id: 'begins' },
+        { label: 'Contains', id: 'contains' },
+        { label: 'Ends with', id: 'ends' },
+      ],
+      value: () => 'exact',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+    },
+    {
+      id: 'taxID',
+      title: 'Tax ID',
+      type: 'short-input',
+      placeholder: 'Vendor tax ID',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'buyerAccountNumber',
+      title: 'Buyer Account Number',
+      type: 'short-input',
+      placeholder: 'Account number with the vendor',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'addressCode',
+      title: 'Address Code',
+      type: 'short-input',
+      placeholder: 'Vendor address code',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'address1',
+      title: 'Address Line 1',
+      type: 'short-input',
+      placeholder: '123 Main St',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'address2',
+      title: 'Address Line 2',
+      type: 'short-input',
+      placeholder: 'Suite 200',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'address3',
+      title: 'Address Line 3',
+      type: 'short-input',
+      placeholder: 'Address line 3',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'city',
+      title: 'City',
+      type: 'short-input',
+      placeholder: 'Seattle',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'state',
+      title: 'State',
+      type: 'short-input',
+      placeholder: 'WA',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'postalCode',
+      title: 'Postal Code',
+      type: 'short-input',
+      placeholder: '98101',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'vendorCountry',
+      title: 'Country',
+      type: 'short-input',
+      placeholder: 'US',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'paymentMethodType',
+      title: 'Payment Method Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'ACH', id: 'ACH' },
+        { label: 'Card', id: 'CARD' },
+        { label: 'Check', id: 'CHECK' },
+        { label: 'Client', id: 'CLIENT' },
+        { label: 'Payment provider', id: 'PAYPVD' },
+        { label: 'Voucher', id: 'VCHER' },
+        { label: 'Wire', id: 'WIRE' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'approved',
+      title: 'Approved',
+      type: 'dropdown',
+      options: TRI_STATE_OPTIONS,
+      value: () => '',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'customFilters',
+      title: 'Custom Field Filters',
+      type: 'code',
+      language: 'json',
+      placeholder: '{ "custom1": "ABC" }',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'vendorSortBy',
+      title: 'Sort By',
+      type: 'short-input',
+      placeholder: 'Vendor form field name (defaults to vendor name)',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+    {
+      id: 'vendorSortDirection',
+      title: 'Sort Direction',
+      type: 'short-input',
+      placeholder: 'Ascending (default) or descending',
+      condition: { field: 'operation', value: 'sap_concur_search_vendors' },
+      mode: 'advanced',
+    },
+
+    // Spend users (v4.1)
+    {
+      id: 'spendUserFilter',
+      title: 'Filter',
+      type: 'long-input',
+      placeholder: 'urn:ietf:params:scim:schemas:extension:spend:2.0:User:country eq "US"',
+      condition: { field: 'operation', value: 'sap_concur_list_spend_users' },
+      mode: 'advanced',
+    },
+    {
+      id: 'spendUsersStartIndex',
+      title: 'Start Index',
+      type: 'short-input',
+      placeholder: '1',
+      condition: { field: 'operation', value: 'sap_concur_list_spend_users' },
+      mode: 'advanced',
+    },
+
+    // Budget fiscal years
+    {
+      id: 'fiscalYearModifiedAfter',
+      title: 'Modified After',
+      type: 'short-input',
+      placeholder: '2016-03-29T16:12:20',
+      wandConfig: {
+        enabled: true,
+        prompt: `Convert the user's description of a point in time into a UTC timestamp for the SAP Concur fiscal year lastModifiedAfter filter.
+
+The output must be YYYY-MM-DDTHH:MM:SS in UTC, without a timezone suffix, resolved against the current date and time.
+
+If the input looks like a reference to another block's output (contains < and >) or is already in that form, return it as-is.
+Return ONLY the timestamp - no explanations, no extra text.`,
+        placeholder: 'Describe the cutoff (e.g., "yesterday at midnight")',
+        generationType: 'timestamp',
+      },
+      condition: { field: 'operation', value: 'sap_concur_list_fiscal_years' },
+      mode: 'advanced',
+    },
+    {
+      id: 'includeRemoved',
+      title: 'Include Removed',
+      type: 'switch',
+      condition: { field: 'operation', value: 'sap_concur_list_fiscal_years' },
+      mode: 'advanced',
+    },
+    {
+      id: 'sorted',
+      title: 'Sort Periods By Start Date',
+      type: 'switch',
+      condition: { field: 'operation', value: 'sap_concur_list_fiscal_years' },
+      mode: 'advanced',
+    },
+    {
+      id: 'parentItemId',
+      title: 'Parent Item ID',
+      type: 'short-input',
+      placeholder: 'Parent list item UUID',
+      condition: { field: 'operation', value: 'sap_concur_list_list_items' },
+      mode: 'advanced',
+    },
+    {
+      id: 'tripUuid',
+      title: 'Trip UUID',
+      type: 'short-input',
+      placeholder: 'Trip UUID (Trips v5)',
+      condition: { field: 'operation', value: 'sap_concur_get_trip' },
+      required: { field: 'operation', value: 'sap_concur_get_trip' },
+    },
+
     // Pagination (shared across many list ops)
     {
       id: 'limit',
@@ -1562,7 +2482,13 @@ Return ONLY the comma-separated attribute names - no explanations, no extra text
       placeholder: '25',
       condition: {
         field: 'operation',
-        value: ['sap_concur_list_expense_reports', 'sap_concur_list_travel_requests'],
+        value: [
+          'sap_concur_list_expense_reports',
+          'sap_concur_list_travel_requests',
+          'sap_concur_list_attendees',
+          'sap_concur_list_payment_requests',
+          'sap_concur_search_vendors',
+        ],
       },
       mode: 'advanced',
     },
@@ -1570,10 +2496,16 @@ Return ONLY the comma-separated attribute names - no explanations, no extra text
       id: 'offset',
       title: 'Offset',
       type: 'short-input',
-      placeholder: '0',
+      placeholder: 'Offset, or the page token from the previous response',
       condition: {
         field: 'operation',
-        value: ['sap_concur_list_budgets', 'sap_concur_list_expense_reports'],
+        value: [
+          'sap_concur_list_budgets',
+          'sap_concur_list_expense_reports',
+          'sap_concur_list_attendees',
+          'sap_concur_list_payment_requests',
+          'sap_concur_search_vendors',
+        ],
       },
       mode: 'advanced',
     },
@@ -1915,6 +2847,12 @@ Travel requests and expected expenses (Request v4): name, businessPurpose, start
 
 SCIM users (Identity v4.1): create and update payloads use schemas, userName, name.givenName, name.familyName, emails, active, and companyId inside urn:ietf:params:scim:schemas:extension:enterprise:2.0:User. Update uses urn:ietf:params:scim:api:messages:2.0:PatchOp with Operations. Search payloads use schemas with urn:ietf:params:scim:api:messages:concur:2.0:SearchRequest plus filter, count, attributes and cursor — startIndex is NOT supported as a request parameter.
 
+Travel request allocations (Request v4): percentage. Travel request participants (Request v4, JSON merge patch): value as an array of { id }, with "@deleted": true on an entry to remove it.
+
+Expense tax (v4): taxTransactionAmount, reclaimTransactionAmount, taxCode, reclaimCode, customData.
+
+Attendees (v4): attendeeTypeCode and lastName are REQUIRED on create; optional firstName, middleInitial, suffix, title, company, externalId, currencyCode, custom1 through custom25.
+
 List items: listId, level, value, shortCode. Cash advances: amountRequested as { currency, amount }, name and userId (all required), plus optional accountCode, comment and purpose.
 
 Exchange rates are the one snake_case family: currency_sets as an array of up to 100 entries, each { from_crn_code, to_crn_code, start_date as YYYY-MM-DD, rate }.
@@ -1950,14 +2888,23 @@ Return ONLY the JSON object - no explanations, no extra text.`,
           'sap_concur_upload_exchange_rates',
           'sap_concur_create_list_item',
           'sap_concur_update_list_item',
+          'sap_concur_update_expense_tax',
+          'sap_concur_create_attendee',
+          'sap_concur_update_attendee',
+          'sap_concur_update_submitted_expense_report',
+          'sap_concur_update_travel_request_allocation',
+          'sap_concur_update_travel_request_participants',
         ],
       },
     },
   ],
   tools: {
     access: [
+      'sap_concur_add_report_exception',
       'sap_concur_approve_expense_report',
       'sap_concur_associate_attendees',
+      'sap_concur_associate_report_cash_advances',
+      'sap_concur_create_attendee',
       'sap_concur_create_cash_advance',
       'sap_concur_create_expected_expense',
       'sap_concur_create_expense_report',
@@ -1972,43 +2919,68 @@ Return ONLY the JSON object - no explanations, no extra text.`,
       'sap_concur_delete_expense',
       'sap_concur_delete_expense_report',
       'sap_concur_delete_list_item',
+      'sap_concur_delete_report_comment',
+      'sap_concur_delete_report_exception',
       'sap_concur_delete_travel_request',
       'sap_concur_delete_user',
+      'sap_concur_disassociate_report_cash_advances',
       'sap_concur_get_allocation',
+      'sap_concur_get_attendee',
       'sap_concur_get_budget',
       'sap_concur_get_cash_advance',
-      'sap_concur_upload_exchange_rates',
       'sap_concur_get_expected_expense',
       'sap_concur_get_expense',
+      'sap_concur_get_expense_form_fields',
       'sap_concur_get_expense_report',
+      'sap_concur_get_expense_taxes',
       'sap_concur_get_itemizations',
       'sap_concur_get_itinerary',
       'sap_concur_get_list',
       'sap_concur_get_list_item',
+      'sap_concur_get_payment_request',
       'sap_concur_get_purchase_request',
       'sap_concur_get_receipt',
       'sap_concur_get_receipt_status',
+      'sap_concur_get_report_form_fields',
+      'sap_concur_get_request_cash_advance',
+      'sap_concur_get_spend_document_receipt',
+      'sap_concur_get_spend_user',
+      'sap_concur_get_travel_agency',
       'sap_concur_get_travel_profile',
       'sap_concur_get_travel_request',
+      'sap_concur_get_travel_request_allocation',
+      'sap_concur_get_trip',
       'sap_concur_get_user',
       'sap_concur_issue_cash_advance',
       'sap_concur_list_allocations',
       'sap_concur_list_attendee_associations',
+      'sap_concur_list_attendee_types',
+      'sap_concur_list_attendees',
       'sap_concur_list_budget_categories',
       'sap_concur_list_budgets',
+      'sap_concur_list_cost_objects_for_approver',
       'sap_concur_list_exceptions',
+      'sap_concur_list_expected_expense_comments',
       'sap_concur_list_expected_expenses',
-      'sap_concur_list_expenses',
       'sap_concur_list_expense_reports',
+      'sap_concur_list_expenses',
+      'sap_concur_list_fiscal_years',
       'sap_concur_list_itineraries',
-      'sap_concur_list_lists',
       'sap_concur_list_list_items',
+      'sap_concur_list_lists',
+      'sap_concur_list_payment_requests',
       'sap_concur_list_receipts',
+      'sap_concur_list_report_cash_advances',
       'sap_concur_list_report_comments',
+      'sap_concur_list_report_request_associations',
       'sap_concur_list_reports_to_approve',
-      'sap_concur_get_request_cash_advance',
+      'sap_concur_list_spend_users',
       'sap_concur_list_travel_profiles_summary',
+      'sap_concur_list_travel_request_cash_advances',
       'sap_concur_list_travel_request_comments',
+      'sap_concur_list_travel_request_exceptions',
+      'sap_concur_list_travel_request_participants',
+      'sap_concur_list_travel_request_policies',
       'sap_concur_list_travel_requests',
       'sap_concur_list_users',
       'sap_concur_move_travel_request',
@@ -2016,15 +2988,23 @@ Return ONLY the JSON object - no explanations, no extra text.`,
       'sap_concur_remove_all_attendees',
       'sap_concur_search_locations',
       'sap_concur_search_users',
+      'sap_concur_search_vendors',
       'sap_concur_send_back_expense_report',
       'sap_concur_submit_expense_report',
       'sap_concur_update_allocation',
+      'sap_concur_update_attendee',
       'sap_concur_update_expected_expense',
       'sap_concur_update_expense',
       'sap_concur_update_expense_report',
+      'sap_concur_update_expense_tax',
       'sap_concur_update_list_item',
+      'sap_concur_update_report_comment',
+      'sap_concur_update_submitted_expense_report',
       'sap_concur_update_travel_request',
+      'sap_concur_update_travel_request_allocation',
+      'sap_concur_update_travel_request_participants',
       'sap_concur_update_user',
+      'sap_concur_upload_exchange_rates',
       'sap_concur_upload_receipt_image',
     ],
     config: {
@@ -2065,6 +3045,26 @@ Return ONLY the JSON object - no explanations, no extra text.`,
               paymentStatusCode: params.paymentStatusCode || undefined,
               currencyCode: params.currencyCode || undefined,
               approverLoginID: params.approverLoginID || undefined,
+              paymentType: params.paymentType || undefined,
+              reimbursementMethod: params.reimbursementMethod || undefined,
+              expenseTypeCode: params.expenseTypeCode || undefined,
+              attendeeTypeCode:
+                params.reportAttendeeTypeCode || toolCallArg(context, params.attendeeTypeCode),
+              countryCode: params.reportCountryCode || toolCallArg(context, params.countryCode),
+              batchID: params.batchID || undefined,
+              vendorName: params.expenseVendorName || toolCallArg(context, params.vendorName),
+              hasVAT: toBool(params.hasVAT),
+              hasImages: toBool(params.hasImages),
+              hasAttendees: toBool(params.hasAttendees),
+              hasBillableExpenses: toBool(params.hasBillableExpenses),
+              isTestUser: toBool(params.isTestUser),
+              expenseGroupConfigID: params.expenseGroupConfigID || undefined,
+              entryTransactionDateBefore: params.entryTransactionDateBefore || undefined,
+              entryTransactionDateAfter: params.entryTransactionDateAfter || undefined,
+              userDefinedDateBefore: params.userDefinedDateBefore || undefined,
+              userDefinedDateAfter: params.userDefinedDateAfter || undefined,
+              processingPaymentDateBefore: params.processingPaymentDateBefore || undefined,
+              processingPaymentDateAfter: params.processingPaymentDateAfter || undefined,
               limit,
               offset: params.offset ? String(params.offset) : undefined,
             }
@@ -2105,11 +3105,43 @@ Return ONLY the JSON object - no explanations, no extra text.`,
               contextType,
               reportId: params.reportId,
             }
+          case 'sap_concur_update_submitted_expense_report':
+            return { ...auth, reportId: params.reportId, body: params.body }
+          case 'sap_concur_get_report_form_fields':
+            return { ...auth, reportId: params.reportId, policyId: params.policyId || undefined }
+          case 'sap_concur_list_cost_objects_for_approver':
+            return { ...auth, userId: params.userId, reportId: params.reportId }
+          case 'sap_concur_update_report_comment':
+            return {
+              ...auth,
+              userId: params.userId,
+              contextType,
+              reportId: params.reportId,
+              comment: params.comment,
+            }
+          case 'sap_concur_delete_report_comment':
+          case 'sap_concur_list_report_request_associations':
+            return { ...auth, userId: params.userId, contextType, reportId: params.reportId }
+          case 'sap_concur_add_report_exception':
+            return {
+              ...auth,
+              reportId: params.reportId,
+              exceptionCode: params.exceptionCode,
+              exceptionVisibility: params.exceptionVisibility,
+            }
+          case 'sap_concur_delete_report_exception':
+            return { ...auth, reportId: params.reportId, exceptionCode: params.exceptionCode }
+          case 'sap_concur_list_report_cash_advances':
+            return { ...auth, reportId: params.reportId }
+          case 'sap_concur_associate_report_cash_advances':
+          case 'sap_concur_disassociate_report_cash_advances':
+            return { ...auth, reportId: params.reportId, cashAdvanceIds: params.cashAdvanceIds }
           case 'sap_concur_approve_expense_report':
           case 'sap_concur_send_back_expense_report':
             return {
               ...auth,
               reportId: params.reportId,
+              userId: toolCallArg(context, params.userId),
               body: params.body || undefined,
             }
           case 'sap_concur_list_reports_to_approve':
@@ -2231,6 +3263,64 @@ Return ONLY the JSON object - no explanations, no extra text.`,
               contextType,
               body: params.body,
             }
+          case 'sap_concur_get_expense_form_fields':
+            return {
+              ...auth,
+              reportId: params.reportId,
+              expenseId: params.expenseId,
+              expenseTypeId: params.expenseTypeId || undefined,
+            }
+          case 'sap_concur_get_expense_taxes':
+            return { ...auth, reportId: params.reportId, expenseId: params.expenseId }
+          case 'sap_concur_update_expense_tax':
+            return {
+              ...auth,
+              reportId: params.reportId,
+              expenseId: params.expenseId,
+              taxAuthorityId: params.taxAuthorityId,
+              body: params.body,
+            }
+          case 'sap_concur_list_attendees':
+            return {
+              ...auth,
+              attendeeIds: params.attendeeIds || undefined,
+              attendeeTypeCode: params.attendeeTypeCode || undefined,
+              externalId: params.externalId || undefined,
+              userId: params.attendeeUserId || toolCallArg(context, params.userId),
+              includeDeleted: toBool(params.includeDeleted),
+              limit,
+              offset: params.offset ? String(params.offset) : undefined,
+            }
+          case 'sap_concur_get_attendee':
+            return {
+              ...auth,
+              attendeeId: params.attendeeId,
+              userId: params.attendeeUserId || toolCallArg(context, params.userId),
+              versionNumber: params.versionNumber ? Number(params.versionNumber) : undefined,
+              includeDeleted: toBool(params.includeDeleted),
+            }
+          case 'sap_concur_create_attendee':
+            return {
+              ...auth,
+              userId: params.attendeeUserId || toolCallArg(context, params.userId),
+              body: params.body,
+            }
+          case 'sap_concur_update_attendee':
+            return {
+              ...auth,
+              attendeeId: params.attendeeId,
+              userId: params.attendeeUserId || toolCallArg(context, params.userId),
+              body: params.body,
+            }
+          case 'sap_concur_list_attendee_types':
+            return { ...auth }
+          case 'sap_concur_get_spend_document_receipt':
+            return {
+              ...auth,
+              receiptId: params.receiptId || undefined,
+              imageId: params.imageId || undefined,
+              companyId: params.spendDocumentCompanyId || toolCallArg(context, params.companyId),
+            }
           case 'sap_concur_list_receipts':
             return { ...auth, userId: params.userId }
           case 'sap_concur_get_receipt':
@@ -2292,6 +3382,49 @@ Return ONLY the JSON object - no explanations, no extra text.`,
             }
           case 'sap_concur_list_travel_request_comments':
             return { ...auth, requestUuid: params.requestUuid }
+          case 'sap_concur_list_travel_request_cash_advances':
+          case 'sap_concur_list_travel_request_exceptions':
+          case 'sap_concur_list_travel_request_participants':
+            return {
+              ...auth,
+              requestUuid: params.requestUuid,
+              userId: params.travelRequestUserId || toolCallArg(context, params.userId),
+            }
+          case 'sap_concur_update_travel_request_participants':
+            return {
+              ...auth,
+              requestUuid: params.requestUuid,
+              userId: params.travelRequestUserId || toolCallArg(context, params.userId),
+              body: params.body,
+            }
+          case 'sap_concur_get_travel_request_allocation':
+            return {
+              ...auth,
+              requestUuid: params.requestUuid,
+              allocationUuid: params.allocationId || toolCallArg(context, params.allocationUuid),
+              userId: params.travelRequestUserId || toolCallArg(context, params.userId),
+            }
+          case 'sap_concur_update_travel_request_allocation':
+            return {
+              ...auth,
+              requestUuid: params.requestUuid,
+              allocationUuid: params.allocationId || toolCallArg(context, params.allocationUuid),
+              userId: params.travelRequestUserId || toolCallArg(context, params.userId),
+              body: params.body,
+            }
+          case 'sap_concur_list_travel_request_policies':
+            return {
+              ...auth,
+              userId: params.travelRequestUserId || toolCallArg(context, params.userId),
+            }
+          case 'sap_concur_get_travel_agency':
+            return { ...auth, agencyUuid: params.agencyUuid }
+          case 'sap_concur_list_expected_expense_comments':
+            return {
+              ...auth,
+              expenseUuid: params.expenseUuid,
+              userId: params.expectedExpenseUserId || toolCallArg(context, params.userId),
+            }
           case 'sap_concur_list_expected_expenses':
             return {
               ...auth,
@@ -2357,6 +3490,8 @@ Return ONLY the JSON object - no explanations, no extra text.`,
               lastModifiedDate:
                 params.itineraryLastModifiedDate || toolCallArg(context, params.lastModifiedDate),
             }
+          case 'sap_concur_get_trip':
+            return { ...auth, tripUuid: params.tripUuid }
           case 'sap_concur_get_itinerary':
             return {
               ...auth,
@@ -2405,6 +3540,7 @@ Return ONLY the JSON object - no explanations, no extra text.`,
             return {
               ...auth,
               listId: params.listId,
+              parentItemId: params.parentItemId || undefined,
               page,
               sortBy: clampSortBy(operation, params.sortBy),
               sortDirection: params.sortDirection || undefined,
@@ -2441,7 +3577,87 @@ Return ONLY the JSON object - no explanations, no extra text.`,
           case 'sap_concur_update_list_item':
             return { ...auth, itemId: params.itemId, body: params.body }
           case 'sap_concur_delete_list_item':
-            return { ...auth, itemId: params.itemId }
+            return {
+              ...auth,
+              itemId: params.itemId,
+              listId: params.deleteListId || toolCallArg(context, params.listId) || undefined,
+            }
+          case 'sap_concur_list_fiscal_years':
+            return {
+              ...auth,
+              lastModifiedAfter:
+                params.fiscalYearModifiedAfter || toolCallArg(context, params.lastModifiedAfter),
+              includeRemoved: toBool(params.includeRemoved),
+              sorted: toBool(params.sorted),
+            }
+          case 'sap_concur_list_payment_requests':
+            return {
+              ...auth,
+              limit,
+              offset: params.offset ? String(params.offset) : undefined,
+              approvalStatus:
+                params.invoiceApprovalStatus || toolCallArg(context, params.approvalStatus),
+              paymentStatus:
+                params.invoicePaymentStatus || toolCallArg(context, params.paymentStatus),
+              vendorInvoiceNumber: params.vendorInvoiceNumber || undefined,
+              payMethodType: params.payMethodType || undefined,
+              createDateBefore: params.createDateBefore || undefined,
+              createDateAfter: params.createDateAfter || undefined,
+              userDefinedDateBefore: params.userDefinedDateBefore || undefined,
+              userDefinedDateAfter: params.userDefinedDateAfter || undefined,
+              submitDateBefore: params.submitDateBefore || undefined,
+              submitDateAfter: params.submitDateAfter || undefined,
+              paidDateBefore: params.paidDateBefore || undefined,
+              paidDateAfter: params.paidDateAfter || undefined,
+              lastModifiedDateBefore:
+                params.modifiedDateBefore || toolCallArg(context, params.lastModifiedDateBefore),
+              lastModifiedDateAfter:
+                params.modifiedDateAfter || toolCallArg(context, params.lastModifiedDateAfter),
+              extractedDateBefore: params.extractedDateBefore || undefined,
+              extractedDateAfter: params.extractedDateAfter || undefined,
+            }
+          case 'sap_concur_get_payment_request':
+            return { ...auth, paymentRequestId: params.paymentRequestId }
+          case 'sap_concur_search_vendors':
+            return {
+              ...auth,
+              limit,
+              offset: params.offset ? String(params.offset) : undefined,
+              searchType: params.searchType || undefined,
+              vendorCode: params.vendorCode || undefined,
+              vendorName: params.vendorName || undefined,
+              taxID: params.taxID || undefined,
+              buyerAccountNumber: params.buyerAccountNumber || undefined,
+              addressCode: params.addressCode || undefined,
+              address1: params.address1 || undefined,
+              address2: params.address2 || undefined,
+              address3: params.address3 || undefined,
+              city: params.city || undefined,
+              state: params.state || undefined,
+              postalCode: params.postalCode || undefined,
+              country: params.vendorCountry || toolCallArg(context, params.country),
+              paymentMethodType: params.paymentMethodType || undefined,
+              approved: params.approved || undefined,
+              customFilters: params.customFilters || undefined,
+              sortBy: params.vendorSortBy || toolCallArg(context, params.sortBy),
+              sortDirection:
+                params.vendorSortDirection || toolCallArg(context, params.sortDirection),
+            }
+          case 'sap_concur_list_spend_users':
+            return {
+              ...auth,
+              count,
+              startIndex: params.spendUsersStartIndex
+                ? Number(params.spendUsersStartIndex)
+                : toolCallArg(context, params.startIndex),
+              filter: params.spendUserFilter || toolCallArg(context, params.filter),
+            }
+          case 'sap_concur_get_spend_user':
+            return {
+              ...auth,
+              userUuid: params.userUuid,
+              attributes: params.attributes || undefined,
+            }
           case 'sap_concur_get_travel_profile':
             return {
               ...auth,
@@ -2613,6 +3829,10 @@ Return ONLY the JSON object - no explanations, no extra text.`,
     attributes: { type: 'string', description: 'SCIM attributes filter' },
     excludedAttributes: { type: 'string', description: 'SCIM excluded attributes' },
     listId: { type: 'string', description: 'Custom list ID' },
+    deleteListId: {
+      type: 'string',
+      description: 'List ID to remove a list item from (Delete List Item only)',
+    },
     itemId: { type: 'string', description: 'List item v4 UUID' },
     sortBy: { type: 'string', description: 'Sort field for v4 lists/items endpoints' },
     sortDirection: { type: 'string', description: 'Sort direction: asc or desc' },
@@ -2634,6 +3854,82 @@ Return ONLY the JSON object - no explanations, no extra text.`,
     responseSchema: { type: 'string', description: 'Budget response schema (COMPACT)' },
     purchaseRequestId: { type: 'string', description: 'Purchase request ID' },
     limit: { type: 'number', description: 'Max records per page' },
+    policyId: { type: 'string', description: 'Policy ID for report form fields' },
+    exceptionCode: { type: 'string', description: 'Report exception code' },
+    exceptionVisibility: { type: 'string', description: 'Who can see the report exception' },
+    cashAdvanceIds: { type: 'string', description: 'Comma-separated cash advance IDs' },
+    expenseTypeCode: { type: 'string', description: 'Expense type code report filter' },
+    expenseVendorName: { type: 'string', description: 'Vendor name report filter' },
+    paymentType: { type: 'string', description: 'Payment type ID report filter' },
+    reimbursementMethod: { type: 'string', description: 'Reimbursement method report filter' },
+    reportAttendeeTypeCode: { type: 'string', description: 'Attendee type code report filter' },
+    reportCountryCode: { type: 'string', description: 'Country code report filter' },
+    batchID: { type: 'string', description: 'Payment batch ID report filter' },
+    expenseGroupConfigID: { type: 'string', description: 'Expense group configuration ID' },
+    hasVAT: { type: 'string', description: 'Filter reports with VAT details (true/false)' },
+    hasImages: { type: 'string', description: 'Filter reports with images (true/false)' },
+    hasAttendees: { type: 'string', description: 'Filter reports with attendees (true/false)' },
+    hasBillableExpenses: {
+      type: 'string',
+      description: 'Filter reports with billable expenses (true/false)',
+    },
+    isTestUser: { type: 'string', description: 'Filter reports owned by test users (true/false)' },
+    entryTransactionDateAfter: { type: 'string', description: 'Expense transaction date after' },
+    entryTransactionDateBefore: { type: 'string', description: 'Expense transaction date before' },
+    processingPaymentDateAfter: { type: 'string', description: 'Processing payment date after' },
+    processingPaymentDateBefore: {
+      type: 'string',
+      description: 'Processing payment date before',
+    },
+    userDefinedDateAfter: { type: 'string', description: 'User-defined date after' },
+    userDefinedDateBefore: { type: 'string', description: 'User-defined date before' },
+    paymentRequestId: { type: 'string', description: 'Invoice (payment request) ID' },
+    invoiceApprovalStatus: { type: 'string', description: 'Invoice approval status code' },
+    invoicePaymentStatus: { type: 'string', description: 'Invoice payment status code' },
+    vendorInvoiceNumber: { type: 'string', description: 'Vendor invoice number filter' },
+    payMethodType: { type: 'string', description: 'Invoice payment method type filter' },
+    extractedDateAfter: { type: 'string', description: 'Invoice extracted date after' },
+    extractedDateBefore: { type: 'string', description: 'Invoice extracted date before' },
+    vendorName: { type: 'string', description: 'Vendor name to search' },
+    vendorCode: { type: 'string', description: 'Vendor code to search' },
+    searchType: { type: 'string', description: 'Vendor match type' },
+    taxID: { type: 'string', description: 'Vendor tax ID' },
+    buyerAccountNumber: { type: 'string', description: 'Buyer account number with the vendor' },
+    addressCode: { type: 'string', description: 'Vendor address code' },
+    address1: { type: 'string', description: 'Vendor address line 1' },
+    address2: { type: 'string', description: 'Vendor address line 2' },
+    address3: { type: 'string', description: 'Vendor address line 3' },
+    city: { type: 'string', description: 'Vendor city' },
+    state: { type: 'string', description: 'Vendor state' },
+    postalCode: { type: 'string', description: 'Vendor postal code' },
+    vendorCountry: { type: 'string', description: 'Vendor country' },
+    paymentMethodType: { type: 'string', description: 'Vendor payment method type' },
+    approved: { type: 'string', description: 'Vendor approval filter (true/false)' },
+    customFilters: { type: 'json', description: 'Vendor custom1-custom20 search values' },
+    vendorSortBy: { type: 'string', description: 'Vendor sort field' },
+    vendorSortDirection: { type: 'string', description: 'Vendor sort direction' },
+    spendUserFilter: { type: 'string', description: 'Spend user SCIM filter' },
+    spendUsersStartIndex: { type: 'number', description: 'Spend user 1-based start index' },
+    fiscalYearModifiedAfter: { type: 'string', description: 'Fiscal years modified after' },
+    includeRemoved: { type: 'boolean', description: 'Include removed fiscal years' },
+    sorted: { type: 'boolean', description: 'Sort fiscal periods by start date' },
+    parentItemId: { type: 'string', description: 'Parent list item UUID' },
+    tripUuid: { type: 'string', description: 'Trips v5 trip UUID' },
+    agencyUuid: { type: 'string', description: 'Travel agency UUID' },
+    taxAuthorityId: { type: 'string', description: 'Expense tax authority ID' },
+    expenseTypeId: { type: 'string', description: 'Expense type ID for form fields' },
+    attendeeId: { type: 'string', description: 'Attendee UUID' },
+    attendeeIds: { type: 'string', description: 'Comma-separated attendee UUIDs' },
+    attendeeTypeCode: { type: 'string', description: 'Attendee type code filter' },
+    externalId: { type: 'string', description: 'Attendee external identifier filter' },
+    attendeeUserId: { type: 'string', description: 'User UUID the attendee call acts for' },
+    versionNumber: { type: 'number', description: 'Attendee version number' },
+    includeDeleted: { type: 'boolean', description: 'Include deleted attendees' },
+    imageId: { type: 'string', description: 'Spend document receipt image ID' },
+    spendDocumentCompanyId: {
+      type: 'string',
+      description: 'Company UUID for a spend document receipt image lookup',
+    },
     offset: { type: 'number', description: 'Page offset' },
     start: { type: 'number', description: 'Page start cursor (offset)' },
     body: { type: 'json', description: 'JSON request body' },
@@ -2681,7 +3977,7 @@ Return ONLY the JSON object - no explanations, no extra text.`,
     data: {
       type: 'json',
       description:
-        'Concur API response payload. Shape follows the operation: expense report headers (reportId, name, ownerName, approvalStatusName, paymentStatusName, reportTotal, currencyCode, submitDate); expense entries (expenseId, expenseTypeName, transactionDate, transactionAmount, vendorDescription, isPersonal); itemizations and allocations (allocationId, percentage, amount, custom fields); attendee associations (attendeeId, associatedAmount); report comments (author, text, isLatest); policy exceptions (code, level, message); quick expenses and receipts (quickExpenseIdUri, receiptId, imageId, status); travel requests (requestId, requestUuid, name, approvalStatus, totalApprovedAmount, startDate, endDate) and expected expenses (expenseUuid, expenseType, transactionAmount); cash advances (cashAdvanceId, amount, currencyCode, status); itineraries, which come back as a raw Concur XML string rather than JSON; SCIM user resources (id, userName, displayName, emails, active, meta); custom lists and list items (listId, itemId, level, value, shortCode); budget item headers and categories (budgetId, name, spent, remaining); and locations (locationNameId, locCode, countryCode, subdivisionCode).',
+        'Concur API response payload. Shape follows the operation: expense report headers (reportId, name, ownerName, approvalStatusName, paymentStatusName, reportTotal, currencyCode, submitDate); expense entries (expenseId, expenseTypeName, transactionDate, transactionAmount, vendorDescription, isPersonal); itemizations and allocations (allocationId, percentage, amount, custom fields); attendee associations (attendeeId, associatedAmount); report comments (author, text, isLatest); policy exceptions (code, level, message); quick expenses and receipts (quickExpenseIdUri, receiptId, imageId, status); travel requests (requestId, requestUuid, name, approvalStatus, totalApprovedAmount, startDate, endDate) and expected expenses (expenseUuid, expenseType, transactionAmount); cash advances (cashAdvanceId, amountRequested, availableBalance, approvalStatus); itineraries, which come back as a raw Concur XML string rather than JSON; SCIM user resources (id, userName, displayName, emails, active, meta); custom lists and list items (listId, itemId, level, value, shortCode); budget item headers and categories (id, name, budgetAmounts, fiscalYear); locations (locationNameId, locCode, countryCode, subdivisionCode); invoices (Items with ID, PaymentRequestId, and NextPage) and vendors (Items with VendorCode, VendorName, City, Country); and attendees (items with id, attendeeTypeCode, firstName, lastName, company).',
     },
   },
 }
@@ -2746,6 +4042,15 @@ export const SapConcurBlockMeta = {
       modules: ['tables', 'agent', 'workflows'],
       category: 'operations',
       tags: ['finance', 'enterprise'],
+    },
+    {
+      icon: SapConcurIcon,
+      title: 'SAP Concur invoice vendor check',
+      prompt:
+        'Build a scheduled workflow that lists newly submitted SAP Concur invoices, looks up each vendor with Search Vendors to confirm it is approved and matches the invoice address, and writes any mismatches to a table for accounts payable review.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
     },
     {
       icon: SapConcurIcon,

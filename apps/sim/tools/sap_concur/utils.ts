@@ -1,6 +1,8 @@
+import { isRecordLike } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
 import type { SapConcurBaseParams, SapConcurResponse } from '@/tools/sap_concur/types'
-import type { OutputProperty } from '@/tools/types'
+import type { OutputProperty, ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const scimUserOutputProperties: Record<string, OutputProperty> = {
   id: { type: 'string', description: 'User UUID' },
@@ -278,6 +280,188 @@ export const scimListResponseOutputProperties: Record<string, OutputProperty> = 
   },
 }
 
+export const spendUserOutputProperties: Record<string, OutputProperty> = {
+  id: { type: 'string', description: 'User UUID' },
+  schemas: {
+    type: 'array',
+    description: 'SCIM schemas and spend extensions present on the resource',
+    optional: true,
+    items: { type: 'string' },
+  },
+  meta: {
+    type: 'json',
+    description: 'Resource metadata',
+    optional: true,
+    properties: {
+      resourceType: { type: 'string', description: 'Resource type (User)', optional: true },
+      created: { type: 'string', description: 'Creation timestamp', optional: true },
+      lastModified: { type: 'string', description: 'Last modified timestamp', optional: true },
+      location: { type: 'string', description: 'Resource URL', optional: true },
+      version: { type: 'number', description: 'Resource version', optional: true },
+    },
+  },
+  'urn:ietf:params:scim:schemas:extension:spend:2.0:User': {
+    type: 'json',
+    description: 'Spend User extension',
+    optional: true,
+    properties: {
+      reimbursementCurrency: {
+        type: 'string',
+        description: 'Reimbursement currency code',
+        optional: true,
+      },
+      reimbursementType: {
+        type: 'string',
+        description: 'Reimbursement type: ACCOUNTS_PAYABLE, ADP_PAYROLL, CONCUR_PAY, or OTHER',
+        optional: true,
+      },
+      ledgerCode: { type: 'string', description: 'Ledger code', optional: true },
+      country: { type: 'string', description: 'ISO 3166 country code', optional: true },
+      budgetCountryCode: {
+        type: 'string',
+        description: 'ISO 3166 country code for Budget',
+        optional: true,
+      },
+      stateProvince: { type: 'string', description: 'State or province code', optional: true },
+      locale: { type: 'string', description: 'Locale (e.g. en-US)', optional: true },
+      cashAdvanceAccountCode: {
+        type: 'string',
+        description: 'Cash advance account code',
+        optional: true,
+      },
+      testEmployee: { type: 'boolean', description: 'Whether this is a test user', optional: true },
+      nonEmployee: {
+        type: 'boolean',
+        description: 'Whether the user is a non-employee',
+        optional: true,
+      },
+      biManager: {
+        type: 'json',
+        description: 'Reporting manager reference (value, employeeNumber)',
+        optional: true,
+      },
+      biHierarchy: {
+        type: 'json',
+        description: 'Last reporting hierarchy list item (code, syncGuid, href)',
+        optional: true,
+      },
+      customData: {
+        type: 'array',
+        description: 'Custom fields as { id, value } (custom1-custom22, orgUnit1-orgUnit6)',
+        optional: true,
+        items: { type: 'json' },
+      },
+      officeLocationCountry: {
+        type: 'string',
+        description: 'Office location country code',
+        optional: true,
+      },
+      officeLocationStateProvince: {
+        type: 'string',
+        description: 'Office location state or province code',
+        optional: true,
+      },
+      officeLocationCity: { type: 'string', description: 'Office location city', optional: true },
+    },
+  },
+  'urn:ietf:params:scim:schemas:extension:spend:2.0:Approver': {
+    type: 'json',
+    description:
+      'Approvers by product (report, cashAdvance, request, invoice, purchaseRequest, statement, budget)',
+    optional: true,
+  },
+  'urn:ietf:params:scim:schemas:extension:spend:2.0:ApproverLimit': {
+    type: 'json',
+    description:
+      'Approver limits (costObjectApprover, authorizedApprover). Only the Global group is returned unless requested through attributes',
+    optional: true,
+  },
+  'urn:ietf:params:scim:schemas:extension:spend:2.0:Delegate': {
+    type: 'json',
+    description: 'Delegates by product (expense, payment, purchaseRequest)',
+    optional: true,
+  },
+  'urn:ietf:params:scim:schemas:extension:spend:2.0:Role': {
+    type: 'json',
+    description: 'Spend roles',
+    optional: true,
+    properties: {
+      roles: {
+        type: 'array',
+        description: 'Assigned roles as { roleName, roleGroups }',
+        optional: true,
+        items: { type: 'json' },
+      },
+    },
+  },
+  'urn:ietf:params:scim:schemas:extension:spend:2.0:UserPreference': {
+    type: 'json',
+    description: 'Expense user preferences',
+    optional: true,
+  },
+  'urn:ietf:params:scim:schemas:extension:spend:2.0:WorkflowPreference': {
+    type: 'json',
+    description: 'Workflow email and approver-prompt preferences',
+    optional: true,
+  },
+  'urn:ietf:params:scim:schemas:extension:spend:2.0:InvoicePreference': {
+    type: 'json',
+    description: 'Invoice preferences',
+    optional: true,
+  },
+  'urn:ietf:params:scim:schemas:extension:enterprise:2.0:Payroll': {
+    type: 'json',
+    description: 'Payroll (ADP) settings',
+    optional: true,
+  },
+}
+
+/** Datacenter and OAuth credentials every SAP Concur tool takes. */
+export const SAP_CONCUR_AUTH_PARAMS = {
+  datacenter: {
+    type: 'string',
+    required: false,
+    visibility: 'user-only',
+    description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
+  },
+  grantType: {
+    type: 'string',
+    required: false,
+    visibility: 'user-only',
+    description: 'OAuth grant type: client_credentials (default) or password',
+  },
+  clientId: {
+    type: 'string',
+    required: true,
+    visibility: 'user-only',
+    description: 'Concur OAuth client ID',
+  },
+  clientSecret: {
+    type: 'string',
+    required: true,
+    visibility: 'user-only',
+    description: 'Concur OAuth client secret',
+  },
+  username: {
+    type: 'string',
+    required: false,
+    visibility: 'user-only',
+    description: 'Username (only for password grant)',
+  },
+  password: {
+    type: 'string',
+    required: false,
+    visibility: 'user-only',
+    description: 'Password (only for password grant)',
+  },
+  companyUuid: {
+    type: 'string',
+    required: false,
+    visibility: 'user-only',
+    description: 'Company UUID for multi-company access tokens',
+  },
+} as const satisfies ToolConfig['params']
+
 export function baseSapConcurInput(params: SapConcurBaseParams): Record<string, unknown> {
   const body: Record<string, unknown> = {
     datacenter: params.datacenter ?? 'us.api.concursolutions.com',
@@ -380,9 +564,120 @@ export async function transformSapConcurResponse(response: Response): Promise<Sa
   }
 }
 
+/**
+ * Like {@link transformSapConcurResponse}, for endpoints whose schema returns one object but
+ * whose documented example wraps it in a one-element array (Travel Request v4 allocations and
+ * request cash advance detail).
+ * Unwrapping keeps `data.<field>` references stable whichever form Concur sends.
+ */
+export async function transformSapConcurSingleResourceResponse(
+  response: Response
+): Promise<SapConcurResponse> {
+  const result = await transformSapConcurResponse(response)
+  const { data } = result.output
+  if (!Array.isArray(data) || data.length !== 1) return result
+  return { ...result, output: { ...result.output, data: data[0] } }
+}
+
+/**
+ * Like {@link transformSapConcurResponse}, for the Expense Report v4 form-field endpoints: the
+ * schema names a `{ formFields: [...] }` wrapper while the documented example is a bare array.
+ * Unwrapping keeps `data[i].<field>` references stable whichever form Concur sends.
+ */
+export async function transformSapConcurFormFieldsResponse(
+  response: Response
+): Promise<SapConcurResponse> {
+  const result = await transformSapConcurResponse(response)
+  const { data } = result.output
+  if (!isRecordLike(data)) return result
+  const formFields = data.formFields
+  if (!Array.isArray(formFields)) return result
+  return { ...result, output: { ...result.output, data: formFields } }
+}
+
+/**
+ * Path of an Expense Report v4 resource under `reports/{reportId}` (`suffix` starts with `/`).
+ * With a user ID it is the user-token form `/users/{userId}/context/{contextType}/reports/...`,
+ * which needs a context type; without one it is the documented system-user (company token) form
+ * `/expensereports/v4/reports/...`.
+ */
+export function reportResourcePath(
+  params: { userId?: string; contextType?: string; reportId: string },
+  suffix: string
+): string {
+  const reportPath = `reports/${safeUrlPathSegment(params.reportId, 'reportId')}${suffix}`
+  if (!params.userId?.trim()) return `/expensereports/v4/${reportPath}`
+  const userId = safeUrlPathSegment(params.userId, 'userId')
+  const contextType = safeUrlPathSegment(params.contextType ?? '', 'contextType')
+  return `/expensereports/v4/users/${userId}/context/${contextType}/${reportPath}`
+}
+
 export function trimRequired(value: string | undefined, name: string): string {
   if (!value || !value.trim()) {
     throw new Error(`${name} is required`)
   }
   return value.trim()
+}
+
+/** Expense Report v4 `Amount` object. */
+export const reportAmountOutputProperties: Record<string, OutputProperty> = {
+  value: { type: 'number', description: 'Amount value', optional: true },
+  currencyCode: { type: 'string', description: 'ISO 4217 currency code', optional: true },
+}
+
+/** Attendees v4 `Attendees` response (`{ items, nextPage }`), shared by list and get. */
+export const attendeesResponseOutputProperties: Record<string, OutputProperty> = {
+  items: {
+    type: 'array',
+    description:
+      'Attendees. Each item also carries any configured custom1 to custom25 fields as { type, value, code, listItemId }',
+    items: {
+      type: 'json',
+      properties: {
+        id: { type: 'string', description: 'Attendee UUID (v4 only, not usable with v3)' },
+        uri: { type: 'string', description: 'Attendee resource URI' },
+        attendeeTypeCode: {
+          type: 'string',
+          description: 'Attendee type code (e.g. EMPLOYEE, SPOUSE, BUSGUEST)',
+        },
+        firstName: { type: 'string', description: 'First name' },
+        lastName: { type: 'string', description: 'Last name' },
+        middleInitial: { type: 'string', description: 'Middle initial', optional: true },
+        suffix: { type: 'string', description: 'Name suffix', optional: true },
+        preferredName: {
+          type: 'string',
+          description: 'Preferred name (reserved, currently inactive)',
+          optional: true,
+        },
+        title: { type: 'string', description: 'Title', optional: true },
+        company: { type: 'string', description: 'Company name', optional: true },
+        externalId: { type: 'string', description: 'External identifier', optional: true },
+        currencyCode: { type: 'string', description: 'ISO 4217 currency code for amounts' },
+        totalAmountYtd: {
+          type: 'number',
+          description: 'Total amount spent on the attendee this calendar year',
+        },
+        totalAmountPrevYear: {
+          type: 'number',
+          description: 'Total amount spent on the attendee last calendar year',
+        },
+        hasExceptionsYtd: {
+          type: 'boolean',
+          description: 'Whether the attendee has yearly-limit exceptions this year',
+        },
+        hasExceptionsPrevYear: {
+          type: 'boolean',
+          description: 'Whether the attendee had yearly-limit exceptions last year',
+        },
+        versionNumber: { type: 'number', description: 'Attendee version number' },
+        ownerName: { type: 'string', description: 'Owner name (lastName, firstName)' },
+        ownerUserId: { type: 'string', description: 'Owner user UUID' },
+      },
+    },
+  },
+  nextPage: {
+    type: 'string',
+    description: 'URI of the next page of results, absent on the last page',
+    optional: true,
+  },
 }

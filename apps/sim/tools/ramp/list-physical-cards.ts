@@ -2,6 +2,7 @@ import type { RampListPhysicalCardsParams, RampListPhysicalCardsResponse } from 
 import { RAMP_PHYSICAL_CARD_PROPERTIES } from '@/tools/ramp/types'
 import {
   appendRampPagination,
+  appendRampQuery,
   buildRampHeaders,
   getRampPagination,
   parseRampResponse,
@@ -38,6 +39,18 @@ export const rampListPhysicalCardsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Filter by display name.',
     },
+    include_activated_only: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only activated cards (Ramp defaults to true)',
+    },
+    include_terminated_only: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only terminated cards (Ramp defaults to false)',
+    },
     start: {
       type: 'string',
       required: false,
@@ -55,8 +68,12 @@ export const rampListPhysicalCardsTool: ToolConfig<
     url: (params) => {
       const query = new URLSearchParams()
       appendRampPagination(query, params)
-      if (params.user_id) query.set('user_id', params.user_id.trim())
-      if (params.display_name) query.set('display_name', params.display_name.trim())
+      appendRampQuery(query, {
+        user_id: params.user_id,
+        display_name: params.display_name,
+        include_activated_only: params.include_activated_only,
+        include_terminated_only: params.include_terminated_only,
+      })
       return `https://api.ramp.com/developer/v1/cards/physical?${query}`
     },
     method: 'GET',

@@ -1,10 +1,11 @@
 import type { GetAllocationParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getAllocationTool: InternalToolConfig<GetAllocationParams, SapConcurResponse> = {
   id: 'sap_concur_get_allocation',
@@ -14,48 +15,7 @@ export const getAllocationTool: InternalToolConfig<GetAllocationParams, SapConcu
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     userId: {
       type: 'string',
       required: true,
@@ -82,17 +42,11 @@ export const getAllocationTool: InternalToolConfig<GetAllocationParams, SapConcu
     },
   },
   operation: {
-    input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = trimRequired(params.contextType, 'contextType')
-      const reportId = trimRequired(params.reportId, 'reportId')
-      const allocationId = trimRequired(params.allocationId, 'allocationId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reports/${encodeURIComponent(reportId)}/allocations/${encodeURIComponent(allocationId)}`,
-        method: 'GET',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/expensereports/v4/users/${safeUrlPathSegment(params.userId, 'userId')}/context/${safeUrlPathSegment(params.contextType, 'contextType')}/reports/${safeUrlPathSegment(params.reportId, 'reportId')}/allocations/${safeUrlPathSegment(params.allocationId, 'allocationId')}`,
+      method: 'GET',
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
@@ -140,6 +94,18 @@ export const getAllocationTool: InternalToolConfig<GetAllocationParams, SapConcu
           type: 'array',
           optional: true,
           description: 'Custom field values (id, value, isValid)',
+          items: {
+            type: 'json',
+            properties: {
+              id: { type: 'string', description: 'Custom field identifier' },
+              value: { type: 'string', description: 'Custom field value', optional: true },
+              isValid: {
+                type: 'boolean',
+                description: 'Whether the value passes validation',
+                optional: true,
+              },
+            },
+          },
         },
         expenseId: { type: 'string', description: 'Associated expense identifier' },
         isSystemAllocation: {

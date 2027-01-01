@@ -1,10 +1,12 @@
 import type { DeleteTravelRequestParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  buildListQuery,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const deleteTravelRequestTool: InternalToolConfig<
   DeleteTravelRequestParams,
@@ -16,48 +18,7 @@ export const deleteTravelRequestTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'write',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     requestUuid: {
       type: 'string',
       required: true,
@@ -69,29 +30,23 @@ export const deleteTravelRequestTool: InternalToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Concur user UUID of the Request owner — required when using the default `client_credentials` (company) grant; omitting it returns 400 `missingRequiredParam`.',
+        'Concur user UUID performing the deletion. Required with a company token (the default client_credentials grant); omitting it returns 400 missingRequiredParam.',
     },
   },
   operation: {
-    input: (params) => {
-      const requestUuid = trimRequired(params.requestUuid, 'requestUuid')
-      const query: Record<string, string> = {}
-      const userId = params.userId?.trim()
-      if (userId) query.userId = userId
-      return {
-        ...baseSapConcurInput(params),
-        path: `/travelrequest/v4/requests/${encodeURIComponent(requestUuid)}`,
-        method: 'DELETE',
-        query: Object.keys(query).length > 0 ? query : undefined,
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/travelrequest/v4/requests/${safeUrlPathSegment(params.requestUuid, 'requestUuid')}`,
+      method: 'DELETE',
+      query: buildListQuery({ userId: params.userId?.trim() }),
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
     status: { type: 'number', description: 'HTTP status code returned by Concur' },
     data: {
       type: 'boolean',
-      description: 'Concur delete response body — literally true on 200 OK',
+      description: 'Concur delete response body: true on 200 OK',
     },
   },
 }

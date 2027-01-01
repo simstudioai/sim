@@ -22,6 +22,7 @@ import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('SapConcurOperations')
 
@@ -270,27 +271,39 @@ function stringifyMaybeJson(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value ?? {})
 }
 
+/**
+ * Upload endpoint path for the operation. Built before the file is downloaded so a bad
+ * user id or context fails fast as a 400 instead of after the download and token mint.
+ */
+function buildUploadPath(input: SapConcurUploadInput): string {
+  try {
+    const userId = safeUrlPathSegment(input.userId, 'userId')
+    if (input.operation === 'upload_receipt_image') {
+      return `/receipts/v4/users/${userId}/image-only-receipts`
+    }
+    const contextType = safeUrlPathSegment(input.contextType?.trim() || 'TRAVELER', 'contextType')
+    return `/quickexpense/v4/users/${userId}/context/${contextType}/quickexpenses/image`
+  } catch (error) {
+    throw new SapConcurOperationError(400, {
+      success: false,
+      error: getErrorMessage(error, 'Invalid upload path parameter'),
+    })
+  }
+}
+
 function buildUploadForm(
   input: SapConcurUploadInput,
   file: { buffer: Buffer; name: string; mimeType: string }
-): { urlPath: string; formData: FormData } {
+): FormData {
   const fileBytes = new Uint8Array(file.buffer)
   const formData = new FormData()
   if (input.operation === 'upload_receipt_image') {
     formData.append('image', new Blob([fileBytes], { type: file.mimeType }), file.name)
-    return {
-      urlPath: `/receipts/v4/users/${encodeURIComponent(input.userId)}/image-only-receipts`,
-      formData,
-    }
+    return formData
   }
-
-  const contextType = input.contextType?.trim() || 'TRAVELER'
   formData.append('quickExpenseRequest', stringifyMaybeJson(input.body ?? {}))
   formData.append('fileContent', new Blob([fileBytes], { type: file.mimeType }), file.name)
-  return {
-    urlPath: `/quickexpense/v4/users/${encodeURIComponent(input.userId)}/context/${encodeURIComponent(contextType)}/quickexpenses/image`,
-    formData,
-  }
+  return formData
 }
 
 export async function executeSapConcurUploadOperation(
@@ -298,19 +311,19 @@ export async function executeSapConcurUploadOperation(
   context: SapConcurOperationContext
 ) {
   context.signal?.throwIfAborted()
+  const urlPath = buildUploadPath(input)
   const file = await resolveUploadFile(input, context)
   context.signal?.throwIfAborted()
   const token = await fetchSapConcurAccessToken(input, context.requestId, context.signal)
   context.signal?.throwIfAborted()
-  const upload = buildUploadForm(input, file)
   const url = assertSafeExternalUrl(
-    `${stripTrailingSlashes(token.geolocation)}${upload.urlPath}`,
+    `${stripTrailingSlashes(token.geolocation)}${urlPath}`,
     'apiUrl'
   ).toString()
   const invocation = await invokeSapConcurMultipart(
     url,
     token.accessToken,
-    upload.formData,
+    buildUploadForm(input, file),
     maxImageBytesForOperation(input.operation) +
       DEFAULT_MAX_JSON_BODY_BYTES +
       MAX_MULTIPART_OVERHEAD_BYTES,

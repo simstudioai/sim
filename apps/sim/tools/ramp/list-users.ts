@@ -2,6 +2,7 @@ import type { RampListUsersParams, RampListUsersResponse } from '@/tools/ramp/ty
 import { RAMP_USER_PROPERTIES } from '@/tools/ramp/types'
 import {
   appendRampPagination,
+  appendRampQuery,
   buildRampHeaders,
   getRampPagination,
   parseRampResponse,
@@ -27,26 +28,45 @@ export const rampListUsersTool: ToolConfig<RampListUsersParams, RampListUsersRes
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'filter by email',
+      description: 'Filter by email',
     },
     status: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Filter only for users with the given status. Defaults to returning all active and inactive users, but not suspended users',
+        'Filter by status: USER_ACTIVE, USER_DRAFT, USER_INACTIVE, or USER_SUSPENDED. Defaults to active and inactive users, but not suspended users',
     },
     department_id: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'filter by department',
+      description: 'Filter by department',
     },
     entity_id: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'filter by business entity',
+      description: 'Filter by business entity',
+    },
+    employee_id: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Filter by employee ID from an external system',
+    },
+    role: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Filter by role: AUDITOR, BUSINESS_ADMIN, BUSINESS_BOOKKEEPER, BUSINESS_OWNER, BUSINESS_USER, GUEST_USER, or IT_ADMIN',
+    },
+    location_id: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Filter by location',
     },
     start: {
       type: 'string',
@@ -65,10 +85,15 @@ export const rampListUsersTool: ToolConfig<RampListUsersParams, RampListUsersRes
     url: (params) => {
       const query = new URLSearchParams()
       appendRampPagination(query, params)
-      if (params.email) query.set('email', params.email.trim())
-      if (params.status) query.set('status', params.status.trim())
-      if (params.department_id) query.set('department_id', params.department_id.trim())
-      if (params.entity_id) query.set('entity_id', params.entity_id.trim())
+      appendRampQuery(query, {
+        email: params.email,
+        status: params.status,
+        department_id: params.department_id,
+        entity_id: params.entity_id,
+        employee_id: params.employee_id,
+        role: params.role,
+        location_id: params.location_id,
+      })
       return `https://api.ramp.com/developer/v1/users?${query}`
     },
     method: 'GET',

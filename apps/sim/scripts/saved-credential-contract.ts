@@ -91,6 +91,8 @@ const STRING_PLACEHOLDERS = [
   'api-00000000.duosecurity.com',
   // A Twilio account SID: Twilio tools refuse to build a URL without one.
   'AC00000000000000000000000000000000',
+  // A PayPal environment id: PayPal tools refuse to build a URL for any other.
+  'sandbox',
 ]
 
 /**

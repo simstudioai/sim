@@ -2,10 +2,11 @@ import type { GetItineraryParams, SapConcurResponse } from '@/tools/sap_concur/t
 import {
   baseSapConcurInput,
   buildListQuery,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
  * Concur Trips v1.1 serves this endpoint as XML only — there is no JSON representation.
@@ -19,48 +20,7 @@ export const getItineraryTool: InternalToolConfig<GetItineraryParams, SapConcurR
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     tripId: {
       type: 'string',
       required: true,
@@ -90,7 +50,6 @@ export const getItineraryTool: InternalToolConfig<GetItineraryParams, SapConcurR
   },
   operation: {
     input: (params) => {
-      const tripId = trimRequired(params.tripId, 'tripId')
       const query = buildListQuery({
         userid_type: params.useridType,
         userid_value: params.useridValue,
@@ -98,7 +57,7 @@ export const getItineraryTool: InternalToolConfig<GetItineraryParams, SapConcurR
       })
       return {
         ...baseSapConcurInput(params),
-        path: `/api/travel/trip/v1.1/${encodeURIComponent(tripId)}`,
+        path: `/api/travel/trip/v1.1/${safeUrlPathSegment(params.tripId, 'tripId')}`,
         method: 'GET',
         accept: 'application/xml',
         ...(Object.keys(query).length > 0 ? { query } : {}),
