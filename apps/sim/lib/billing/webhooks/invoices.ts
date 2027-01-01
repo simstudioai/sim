@@ -459,15 +459,11 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
   // The idempotency claim collapses concurrent deliveries into one run; `addPrepaidCredit` records
   // the invoice in the grant's own transaction, so a retry after the claim was released (a throw
   // below) or expired (a crash) adds nothing. Everything after the grant is best-effort and never
-  // rethrows, and a replay that finds the grant already recorded skips it.
+  // rethrows; a replay that finds the grant already recorded only resyncs the limit.
   await stripeWebhookIdempotency.executeWithIdempotency('credit-purchase', invoiceId, async () => {
     const outcome = await addPrepaidCredit(entityType, entityId, amount, {
       stripeInvoiceId: invoiceId,
     })
-    if (outcome === 'already-added') {
-      logger.info('Credit purchase already fulfilled, skipping', { invoiceId })
-      return { ok: true }
-    }
     const sponsoredTeam = outcome === 'added-sponsored'
 
     try {
@@ -496,14 +492,20 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
     } catch (limitError) {
       // Limit bump is best-effort. Customer already got credits; if the
       // cap doesn't auto-raise they can edit it themselves or another
-      // credit purchase will rebase it. Do NOT rethrow — that would
-      // release the idempotency claim and double-credit on retry.
+      // credit purchase will rebase it.
       logger.error('Failed to update usage limit after credit purchase', {
         invoiceId: invoice.id,
         entityType,
         entityId,
         error: limitError,
       })
+    }
+
+    if (outcome === 'already-added') {
+      // The first delivery may have died before raising the limit; its audit and email are not
+      // repeated.
+      logger.info('Credit purchase already fulfilled, limit resynced', { invoiceId })
+      return { ok: true }
     }
 
     logger.info('Credit purchase completed via webhook', {
