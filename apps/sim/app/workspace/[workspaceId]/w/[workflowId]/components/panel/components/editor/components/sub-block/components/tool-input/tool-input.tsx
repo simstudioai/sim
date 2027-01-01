@@ -1824,7 +1824,7 @@ export const ToolInput = memo(function ToolInput({
 
                     return (
                       <div className='relative flex flex-col gap-2'>
-                        <Label className='pl-0.5'>Operation</Label>
+                        <Label>Operation</Label>
                         <Combobox
                           options={operationOptions.map((option) => ({
                             label: option.label,

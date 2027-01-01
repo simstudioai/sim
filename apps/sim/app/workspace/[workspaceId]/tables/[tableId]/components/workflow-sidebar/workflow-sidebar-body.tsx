@@ -542,7 +542,7 @@ export function WorkflowSidebarBody({
         onClose={onClose}
       />
 
-      <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
+      <div className='flex-1 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-2 [overflow-anchor:none]'>
         {/* Single-output mode renames this column directly. */}
         {isEditOutputMode && (
           <>
@@ -569,7 +569,7 @@ export function WorkflowSidebarBody({
         {selectedWorkflowId && (
           <>
             <div className='flex flex-col gap-2'>
-              <div className='flex min-w-0 items-center justify-between gap-2 pl-0.5'>
+              <div className='flex min-w-0 items-center justify-between gap-2'>
                 <Label>Workflow preview</Label>
               </div>
               <div className='relative h-40 overflow-hidden rounded-sm border border-[var(--border)]'>
@@ -685,7 +685,7 @@ export function WorkflowSidebarBody({
         {!isEditOutputMode && (
           <>
             <FieldDivider />
-            <div className='flex items-center justify-between pl-0.5'>
+            <div className='flex items-center justify-between'>
               <Label htmlFor='workflow-sidebar-auto-run'>Auto-run</Label>
               <Switch
                 id='workflow-sidebar-auto-run'

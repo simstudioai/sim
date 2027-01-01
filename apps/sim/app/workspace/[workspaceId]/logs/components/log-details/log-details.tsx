@@ -265,7 +265,7 @@ export function LogDetailsContent({
 
       {/* Overview Tab */}
       {resolvedTab === 'overview' && (
-        <div ref={scrollAreaRef} className='mt-4 min-h-0 flex-1 overflow-y-auto'>
+        <div ref={scrollAreaRef} className='-mx-2 mt-4 min-h-0 flex-1 overflow-y-auto px-2'>
           <div className='flex flex-col gap-2.5 pb-4'>
             {/* Timestamp + Workflow header */}
             <div className='grid grid-cols-2 gap-x-3 pb-0.5'>
@@ -544,7 +544,7 @@ export const LogDetails = memo(function LogDetails({
               </>
             }
           />
-          <div className='flex min-h-0 flex-1 flex-col px-3.5'>
+          <div className='flex min-h-0 flex-1 flex-col px-3'>
             <LogDetailsContent
               log={log}
               onRetryExecution={onRetryExecution}

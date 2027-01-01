@@ -58,7 +58,7 @@ export function SectionItems({
   }
 
   return (
-    <div className='flex flex-col gap-2 pt-3 sm:pl-6'>
+    <div className='flex flex-col gap-2 px-2 pt-3 sm:pl-6'>
       {found > FIRST_SHOWN && (
         <SearchField
           value={search}
@@ -85,6 +85,7 @@ export function SectionItems({
                 <CheckboxRow
                   id={item.id}
                   size='sm'
+                  bleed
                   checked={item.selected}
                   onCheckedChange={(checked) => onTick(item, checked === true)}
                 >
@@ -131,6 +132,7 @@ export function SectionItems({
         items.length > 0 &&
         hasMore && (
           <Chip
+            edge='start'
             className='self-start'
             aria-busy={list.isFetchingNextPage}
             onClick={list.isFetchingNextPage ? undefined : showMore}

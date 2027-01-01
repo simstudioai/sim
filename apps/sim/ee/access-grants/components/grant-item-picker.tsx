@@ -252,7 +252,8 @@ export function GrantItemPicker({
       <CheckboxRow
         key={item.key}
         id={`grant-item-${item.key}`}
-        className={nested ? 'ml-6' : undefined}
+        bleed={!nested}
+        className={nested ? '-mr-2 ml-4' : undefined}
         checked={selected.has(item.key)}
         disabled={reason !== null}
         onCheckedChange={() => toggle(item.key)}
@@ -302,7 +303,7 @@ export function GrantItemPicker({
               role='region'
               aria-label='Items'
               className={cn(
-                'flex max-h-105 scrollbar-none flex-col gap-4 overflow-y-auto',
+                '-mx-2 flex max-h-105 scrollbar-none flex-col gap-4 overflow-y-auto px-2',
                 scrollFadeClass
               )}
               {...scrollFadeAttributes(scrollEdges)}
@@ -316,7 +317,7 @@ export function GrantItemPicker({
               )}
               {sections.map((section) => (
                 <div key={section.label} className='flex flex-col gap-0.5'>
-                  <span className='px-2 pb-1 text-caption text-[var(--text-muted)]'>
+                  <span className='pb-1 text-caption text-[var(--text-muted)]'>
                     {section.label}
                   </span>
                   {section.items.map((item) => {

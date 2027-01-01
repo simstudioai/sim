@@ -116,13 +116,13 @@ function EnrichmentsSidebarBody({
     <div className='flex h-full flex-col'>
       <DetailsPanelHeader title='Enrichments' onClose={onClose} />
 
-      <div className='px-2 pt-3'>
+      <div className='px-3 pt-3'>
         <SearchField value={query} onChange={setQuery} placeholder='Search enrichments…' />
       </div>
 
-      <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 py-3 [overflow-anchor:none]'>
+      <div className='flex-1 overflow-x-hidden overflow-y-auto px-1 py-3 [overflow-anchor:none]'>
         {filtered.length === 0 ? (
-          <EmptyLine className='px-1 pt-2'>No matching enrichments</EmptyLine>
+          <EmptyLine className='px-2 pt-2'>No matching enrichments</EmptyLine>
         ) : (
           <ul className='flex flex-col'>
             {filtered.map((enrichment) => {

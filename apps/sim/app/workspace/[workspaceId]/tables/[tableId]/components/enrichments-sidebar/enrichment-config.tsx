@@ -228,9 +228,9 @@ export function EnrichmentConfig({
     <div className='flex h-full flex-col'>
       <DetailsPanelHeader title={enrichment.name} onBack={onBack} onClose={onClose} />
 
-      <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
+      <div className='flex-1 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-2 [overflow-anchor:none]'>
         <div className='flex flex-col gap-2'>
-          <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>Inputs</Label>
+          <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>Inputs</Label>
           {enrichment.inputs.length === 0 ? (
             <EmptyLine>No inputs</EmptyLine>
           ) : (
@@ -273,7 +273,7 @@ export function EnrichmentConfig({
         <FieldDivider />
 
         <div className='flex flex-col gap-2'>
-          <Label className='pl-0.5'>Output columns</Label>
+          <Label>Output columns</Label>
           <div className='flex flex-col gap-2'>
             {enrichment.outputs.map((output) => {
               const outErr = showValidation ? outputNameError(output.id) : null
@@ -309,7 +309,7 @@ export function EnrichmentConfig({
 
         <FieldDivider />
 
-        <div className='flex items-center justify-between pl-0.5'>
+        <div className='flex items-center justify-between'>
           <Label htmlFor='enrichment-auto-run'>Auto-run</Label>
           <Switch
             id='enrichment-auto-run'
