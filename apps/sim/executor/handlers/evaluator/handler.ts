@@ -193,6 +193,8 @@ export class EvaluatorBlockHandler implements BlockHandler {
           },
         ]),
         temperature: EVALUATOR.DEFAULT_TEMPERATURE,
+        // The system prompt holds the content being graded.
+        reusesPrompt: false,
       }
       readAnswers = (result) => {
         const answers = parseChatAnswers(result.content)

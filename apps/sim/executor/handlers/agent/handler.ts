@@ -3032,6 +3032,7 @@ export class AgentBlockHandler implements BlockHandler {
       verbosity: inputs.verbosity,
       thinkingLevel: inputs.thinkingLevel,
       promptCaching: inputs.promptCaching === true,
+      reusesPrompt: inputs.memoryType && inputs.memoryType !== 'none' ? true : undefined,
       /** Agent-events remains the opt-in for exposing thinking and tool lifecycle events. */
       agentEvents: streaming && ctx.metadata?.agentEvents === true,
     }
@@ -3120,6 +3121,7 @@ export class AgentBlockHandler implements BlockHandler {
           verbosity: providerRequest.verbosity,
           thinkingLevel: providerRequest.thinkingLevel,
           promptCaching: providerRequest.promptCaching,
+          reusesPrompt: providerRequest.reusesPrompt,
           // Stable per-block identity; providers use it to route cache lookups.
           blockId: block.id,
           agentEvents: providerRequest.agentEvents,

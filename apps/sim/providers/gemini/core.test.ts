@@ -2,6 +2,7 @@ import {
   ApiError,
   type GenerateContentParameters,
   type GenerateContentResponse,
+  GoogleGenAI,
 } from '@google/genai'
 import {
   providersConversationHistoryMock,
@@ -460,5 +461,98 @@ describe('Gemini request with no user content', () => {
     expect(isNonRetryableExecutionError(error)).toBe(true)
     expect(classifyFailure(error)).toBe('user')
     expect(generateContent).not.toHaveBeenCalled()
+  })
+})
+
+describe('Gemini 4 cache writes', () => {
+  const lookup = {
+    id: 'lookup',
+    name: 'Lookup',
+    description: 'Look up a record',
+    parameters: { type: 'object', properties: { key: { type: 'string' } } },
+  }
+
+  /** The JSON body the Google SDK puts on the wire, and the URL it goes to. */
+  async function sentRequest(
+    model: string,
+    overrides: Partial<ProviderRequest> = {},
+    providerType: 'google' | 'vertex' = 'google'
+  ) {
+    const fetch = vi.fn(async (url: string | URL | Request, _init?: RequestInit) =>
+      String(url).includes('streamGenerateContent')
+        ? new Response(`data: ${JSON.stringify(textTurn())}\n\n`, {
+            headers: { 'Content-Type': 'text/event-stream' },
+          })
+        : Response.json(textTurn())
+    )
+    const ai = new GoogleGenAI({
+      apiKey: 'test-key',
+      vertexai: providerType === 'vertex',
+      httpOptions: { fetch: fetch as typeof globalThis.fetch },
+    })
+    const result = await executeGeminiRequest({
+      ai,
+      model,
+      providerType,
+      request: { model, messages: [{ role: 'user', content: 'Summarize this' }], ...overrides },
+    })
+    if ('stream' in result) for await (const _event of result.stream) continue
+    const [url, init] = fetch.mock.calls[0]
+    return { url: String(url), body: JSON.parse(String(init?.body)) }
+  }
+
+  it.each([
+    ['a single prompt', 'gemini-4-neon', {}],
+    ['a model whose id has no version', 'gemini-helium', {}],
+    ['a short system prompt', 'gemini-4-carbon', { systemPrompt: 'Be brief.' }],
+    ['a streamed answer', 'gemini-4-neon', { stream: true }],
+    [
+      'a long system prompt its caller says is used once',
+      'gemini-4-neon',
+      { systemPrompt: 'Rule. '.repeat(4_000), reusesPrompt: false },
+    ],
+  ])('turns them off for %s', async (_label, model, overrides) => {
+    const { body } = await sentRequest(model, overrides)
+
+    expect(body.cacheControl).toEqual({ mode: 'OFF' })
+    expect(body.contents).toEqual([{ role: 'user', parts: [{ text: 'Summarize this' }] }])
+  })
+
+  it.each([
+    ['a tool loop resends its prompt', { tools: [lookup] }],
+    [
+      'a conversation resends its history',
+      {
+        messages: [
+          { role: 'user' as const, content: 'Hi' },
+          { role: 'assistant' as const, content: 'Hello' },
+          { role: 'user' as const, content: 'Summarize this' },
+        ],
+      },
+    ],
+    ['the next turn of a new conversation will resend it', { reusesPrompt: true }],
+    ['a long system prompt is shared between runs', { systemPrompt: 'Rule. '.repeat(4_000) }],
+    [
+      'a long system prompt is the whole request',
+      { systemPrompt: 'Rule. '.repeat(4_000), messages: [] },
+    ],
+    ['a long system prompt is not in English', { systemPrompt: '規則を守る。'.repeat(1_000) }],
+  ])('leaves them on when %s', async (_label, overrides) => {
+    const { body } = await sentRequest('gemini-4-neon', overrides)
+
+    expect(body).not.toHaveProperty('cacheControl')
+  })
+
+  it('leaves older models, whose cache writes are free, as they were', async () => {
+    const { body } = await sentRequest('gemini-3.8-flash')
+
+    expect(body).not.toHaveProperty('cacheControl')
+  })
+
+  it('never sends the setting to Vertex AI, which does not accept it', async () => {
+    const { url, body } = await sentRequest('gemini-4-neon', {}, 'vertex')
+
+    expect(url).toContain('aiplatform')
+    expect(body).not.toHaveProperty('cacheControl')
   })
 })

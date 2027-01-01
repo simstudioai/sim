@@ -1555,10 +1555,21 @@ export function toBareGeminiModelId(model: string): string {
 /** Gemini models released after Gemini 4 whose IDs carry no version number. */
 const UNVERSIONED_GEMINI_MODELS = /^gemini-helium(?:-|$)/
 
+/** The Gemini generation in a model ID, or 0 when the ID is not a Gemini model that states one. */
+function geminiGeneration(model: string): number {
+  const id = toBareGeminiModelId(model)
+  if (UNVERSIONED_GEMINI_MODELS.test(id)) return 4
+  return Number(id.match(/^gemini-(\d+)(?:[.-]|$)/)?.[1] ?? 0)
+}
+
 /** Accepts bare Gemini IDs, google/ or vertex/ prefixes, and Google publisher resource names. */
 export function isGemini3OrLaterModel(model: string): boolean {
-  const id = toBareGeminiModelId(model)
-  return UNVERSIONED_GEMINI_MODELS.test(id) || Number(id.match(/^gemini-(\d+)(?:[.-]|$)/)?.[1]) >= 3
+  return geminiGeneration(model) >= 3
+}
+
+/** Accepts the same ID forms as {@link isGemini3OrLaterModel}. */
+export function isGemini4OrLaterModel(model: string): boolean {
+  return geminiGeneration(model) >= 4
 }
 
 /**

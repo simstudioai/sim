@@ -230,6 +230,12 @@ describe('EvaluatorBlockHandler', () => {
     expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
   })
 
+  it('marks its prompt as used once, since it holds the content being graded', async () => {
+    await handler.execute(mockContext, mockBlock, admissionInputs)
+
+    expect(providerRequestBody().reusesPrompt).toBe(false)
+  })
+
   it('keeps the AWS credential session off a fallback on another provider', async () => {
     mockGetProviderFromModel.mockImplementation((model: string) =>
       model.startsWith('claude') ? 'anthropic' : 'bedrock'
