@@ -38,25 +38,6 @@ const TEMPLATE_WRITE_OPERATIONS = ['klaviyo_create_template', 'klaviyo_update_te
 
 const CATALOG_WRITE_OPERATIONS = ['klaviyo_create_catalog_item', 'klaviyo_update_catalog_item']
 
-const FILTER_WAND = {
-  enabled: true,
-  placeholder: 'Describe which records to match, e.g. "created after March 1, 2024"',
-  prompt:
-    'Generate a Klaviyo API filter string in JSON:API filter syntax, such as equals(email,"jane@example.com"), greater-than(created,2024-03-01T00:00:00Z), contains(name,"Sale"), or any(id,["abc","def"]). Combine conditions with and(cond1,cond2). Quote strings with double quotes; leave dates, numbers, and booleans unquoted. Use only the fields the operation allows. Return ONLY the filter string.',
-}
-
-const timestampWand = (subject: string) => ({
-  enabled: true,
-  prompt: `Generate an ISO 8601 timestamp for ${subject}. Return ONLY the timestamp string.`,
-  generationType: 'timestamp' as const,
-})
-
-const jsonObjectWand = (subject: string) => ({
-  enabled: true,
-  prompt: `Generate ${subject} as a JSON object. Return ONLY the JSON object.`,
-  generationType: 'json-object' as const,
-})
-
 /** Klaviyo email and SMS marketing. */
 export const KlaviyoBlock: BlockConfig = {
   type: 'klaviyo',
@@ -374,9 +355,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: '{"city": "Boston", "region": "MA", "country": "United States", "zip": "02110"}',
       condition: { field: 'operation', value: PROFILE_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: jsonObjectWand(
-        'a Klaviyo profile location with any of address1, address2, city, region, country, zip, timezone (IANA), ip, latitude, longitude'
-      ),
     },
     {
       id: 'properties',
@@ -386,7 +364,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: '{"plan": "pro", "favorite_color": "blue"}',
       condition: { field: 'operation', value: PROFILE_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: jsonObjectWand('custom Klaviyo profile properties as key/value pairs'),
     },
     {
       id: 'profiles',
@@ -396,12 +373,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: '[{"email": "a@example.com"}, {"phoneNumber": "+15005550006"}]',
       condition: { field: 'operation', value: CONSENT_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of profiles, each an object with email, phoneNumber (E.164), and/or id. Return ONLY the JSON array.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'channels',
@@ -467,7 +438,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: '2024-01-15T09:30:00Z',
       condition: { field: 'operation', value: 'klaviyo_subscribe_profiles' },
       mode: 'advanced',
-      wandConfig: timestampWand('when the consent was collected'),
     },
     {
       id: 'emails',
@@ -475,12 +445,6 @@ export const KlaviyoBlock: BlockConfig = {
       type: 'long-input',
       placeholder: 'Comma-separated, up to 100',
       condition: { field: 'operation', value: SUPPRESSION_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Paste text containing the email addresses',
-        prompt:
-          'Extract the email addresses from the input. Return ONLY a comma-separated list of email addresses, with duplicates removed.',
-      },
     },
     {
       id: 'segmentId',
@@ -506,12 +470,6 @@ export const KlaviyoBlock: BlockConfig = {
         value: ['klaviyo_add_profiles_to_list', 'klaviyo_remove_profiles_from_list'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Extract the Klaviyo profile IDs from the input. Return ONLY a JSON array of ID strings, with duplicates removed.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'name',
@@ -558,7 +516,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: '{"OrderId": "1234", "Items": ["Winnie the Pooh"]}',
       condition: { field: 'operation', value: 'klaviyo_create_event' },
       required: true,
-      wandConfig: jsonObjectWand('Klaviyo event properties as key/value pairs'),
     },
     {
       id: 'value',
@@ -582,7 +539,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: 'Defaults to when Klaviyo receives it',
       condition: { field: 'operation', value: 'klaviyo_create_event' },
       mode: 'advanced',
-      wandConfig: timestampWand('when the event happened'),
     },
     {
       id: 'uniqueId',
@@ -600,7 +556,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: '{"loyalty_tier": "gold"}',
       condition: { field: 'operation', value: 'klaviyo_create_event' },
       mode: 'advanced',
-      wandConfig: jsonObjectWand('custom Klaviyo profile properties as key/value pairs'),
     },
     {
       id: 'backfill',
@@ -648,7 +603,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: '2024-01-01T00:00:00',
       condition: { field: 'operation', value: 'klaviyo_query_metric_aggregates' },
       required: true,
-      wandConfig: timestampWand('the start of the requested time range'),
     },
     {
       id: 'endDate',
@@ -657,7 +611,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: '2024-02-01T00:00:00 (exclusive)',
       condition: { field: 'operation', value: 'klaviyo_query_metric_aggregates' },
       required: true,
-      wandConfig: timestampWand('the end of the requested time range'),
     },
     {
       id: 'interval',
@@ -679,12 +632,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: 'e.g. $message, $flow, Campaign Name',
       condition: { field: 'operation', value: 'klaviyo_query_metric_aggregates' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe how to break down the results, e.g. "by campaign"',
-        prompt:
-          'Choose Klaviyo metric aggregate dimensions for the request, from: $attributed_channel, $attributed_flow, $attributed_message, $attributed_variation, $campaign_channel, $flow, $flow_channel, $message, $message_send_cohort, $usage_amount, $value_currency, $variation, $variation_send_cohort, Bot Click, Bounce Type, Campaign Name, Client Canonical, Client Name, Client Type, Email Domain, Failure Source, Failure Type, From Number, From Phone Region, Inbox Provider, List, Message Format, Message Name, Message Type, Method, Segment Count, Subject, To Number, To Phone Region, URL, form_id. Return ONLY a comma-separated list of dimension names.',
-      },
     },
     {
       id: 'additionalFilters',
@@ -694,13 +641,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: '["equals($message,\\"01GMRWDSA0ARTAKE1SFX8JGXAY\\")"]',
       condition: { field: 'operation', value: 'klaviyo_query_metric_aggregates' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe extra conditions, e.g. "only one campaign message"',
-        prompt:
-          'Generate Klaviyo metric aggregate filter conditions in JSON:API syntax, such as equals($message,"01GMRWDSA0ARTAKE1SFX8JGXAY"). Do not include the datetime range. Return ONLY a JSON array of condition strings.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'timezone',
@@ -709,11 +649,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: 'Defaults to UTC, e.g. America/New_York',
       condition: { field: 'operation', value: 'klaviyo_query_metric_aggregates' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Return ONLY the IANA time zone name for the described location.',
-        generationType: 'timezone',
-      },
     },
     {
       id: 'campaignId',
@@ -846,7 +781,6 @@ export const KlaviyoBlock: BlockConfig = {
       language: 'json',
       placeholder: '{"first_name": "Jane", "last_name": "Smith"}',
       condition: { field: 'operation', value: 'klaviyo_render_template' },
-      wandConfig: jsonObjectWand('sample values for Klaviyo email template variables'),
     },
     {
       id: 'catalogItemId',
@@ -925,12 +859,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: 'Comma-separated image URLs',
       condition: { field: 'operation', value: CATALOG_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Paste text containing the image URLs',
-        prompt:
-          'Extract the image URLs from the input. Return ONLY a comma-separated list of URLs.',
-      },
     },
     {
       id: 'customMetadata',
@@ -940,7 +868,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: '{"Top Pick": true}',
       condition: { field: 'operation', value: CATALOG_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: jsonObjectWand('flat custom metadata for a Klaviyo catalog item'),
     },
     {
       id: 'published',
@@ -962,12 +889,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: 'Comma-separated, e.g. $custom:::$default:::APPAREL',
       condition: { field: 'operation', value: CATALOG_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Paste text containing the category IDs',
-        prompt:
-          'Extract the Klaviyo catalog category IDs (format $custom:::$default:::<external id>) from the input. Return ONLY a comma-separated list of IDs.',
-      },
     },
     {
       id: 'includeProfileCount',
@@ -1000,7 +921,6 @@ export const KlaviyoBlock: BlockConfig = {
       placeholder: 'e.g. equals(email,"sarah.mason@example.com")',
       condition: { field: 'operation', value: FILTERED_LIST_OPERATIONS },
       mode: 'advanced',
-      wandConfig: FILTER_WAND,
     },
     {
       id: 'sort',

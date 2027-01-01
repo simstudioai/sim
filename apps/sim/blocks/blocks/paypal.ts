@@ -105,36 +105,8 @@ const ORDER_OUTPUT_OPERATIONS = [
   'add_order_tracking',
 ]
 
-const TIMESTAMP_WAND = {
-  enabled: true,
-  prompt:
-    'Generate an ISO 8601 date-time with seconds and a time zone, such as 2025-01-01T00:00:00Z, from the user description. Return ONLY the timestamp string.',
-  generationType: 'timestamp',
-} as const
-
 const RETURN_ADDRESS_PLACEHOLDER =
   '{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"}'
-
-const RETURN_ADDRESS_WAND = {
-  enabled: true,
-  prompt:
-    'Generate a PayPal portable address JSON object from the user description, with address_line_1, optional address_line_2, admin_area_2 (city), admin_area_1 (state or province code), postal_code and country_code (two-letter ISO code, required). Return ONLY the JSON object.',
-  generationType: 'json-object',
-} as const
-
-const EVIDENCE_WAND = {
-  enabled: true,
-  prompt:
-    'Generate a PayPal dispute evidences JSON array from the user description. Each entry has evidence_type (such as PROOF_OF_FULFILLMENT, PROOF_OF_REFUND, PROOF_OF_DELIVERY_SIGNATURE, RETURN_POLICY, ITEM_DESCRIPTION or OTHER), optional evidence_info with tracking_info [{carrier_name such as UPS, USPS, FEDEX or DHL, tracking_number, optional tracking_url}] or refund_ids [refund IDs], optional notes (up to 2000 characters) and optional item_id. Return ONLY the JSON array.',
-  generationType: 'json-array',
-} as const
-
-const DATE_WAND = {
-  enabled: true,
-  prompt:
-    'Generate a calendar date in YYYY-MM-DD format from the user description. Return ONLY the date.',
-  generationType: 'timestamp',
-} as const
 
 export const PayPalBlock: BlockConfig = {
   type: 'paypal',
@@ -708,12 +680,6 @@ export const PayPalBlock: BlockConfig = {
         '[{"op": "replace", "path": "/purchase_units/@reference_id==\'default\'/amount", "value": {"currency_code": "USD", "value": "30.00"}}]',
       condition: { field: 'operation', value: 'update_order' },
       required: { field: 'operation', value: 'update_order' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a JSON Patch array for a PayPal Orders v2 update from the user description. Paths look like /purchase_units/@reference_id=='default'/amount or /purchase_units/@reference_id=='default'/shipping/address. Return ONLY the JSON array.",
-        generationType: 'json-object',
-      },
     },
     {
       id: 'trackingNumber',
@@ -771,12 +737,6 @@ export const PayPalBlock: BlockConfig = {
         '[{"name": "Consulting", "quantity": "2", "unit_amount": {"currency_code": "USD", "value": "150.00"}}]',
       condition: { field: 'operation', value: 'create_draft_invoice' },
       required: { field: 'operation', value: 'create_draft_invoice' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of PayPal invoice line items from the user description. Each item has name, quantity (string), unit_amount {currency_code, value} and optionally description, tax {name, percent} and unit_of_measure (QUANTITY, HOURS or AMOUNT). Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'recipientGivenName',
@@ -821,7 +781,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       mode: 'advanced',
       condition: { field: 'operation', value: 'create_draft_invoice' },
-      wandConfig: DATE_WAND,
     },
     {
       id: 'invoiceDate',
@@ -830,7 +789,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD, defaults to today',
       mode: 'advanced',
       condition: { field: 'operation', value: 'create_draft_invoice' },
-      wandConfig: DATE_WAND,
     },
     {
       id: 'invoiceNumber',
@@ -914,7 +872,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       mode: 'advanced',
       condition: { field: 'operation', value: 'record_invoice_payment' },
-      wandConfig: DATE_WAND,
     },
     {
       id: 'note',
@@ -971,12 +928,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: '{"due_date_range": {"start": "2025-01-01", "end": "2025-01-31"}}',
       mode: 'advanced',
       condition: { field: 'operation', value: 'search_invoices' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PayPal Invoicing search-invoices filter object from the user description. Fields include recipient_business_name, reference, memo, archived, total_amount_range {lower_amount, upper_amount}, invoice_date_range and due_date_range {start, end as YYYY-MM-DD}, payment_date_range and creation_date_range {start, end as ISO 8601 date-times}. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'invoiceFields',
@@ -999,12 +950,6 @@ export const PayPalBlock: BlockConfig = {
         '[{"receiver": "a@example.com", "amount": {"value": "10.00", "currency": "USD"}, "note": "Thanks"}]',
       mode: 'advanced',
       condition: { field: 'operation', value: 'create_payout' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of PayPal payout items from the user description. Each item has receiver, amount {value, currency} and optionally note, sender_item_id, recipient_type (EMAIL, PHONE, PAYPAL_ID or USER_HANDLE) and recipient_wallet (PAYPAL or VENMO). Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'recipientType',
@@ -1052,7 +997,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: '2025-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'list_transactions' },
       required: { field: 'operation', value: 'list_transactions' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'endDate',
@@ -1061,7 +1005,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: 'At most 31 days after the start, such as 2025-01-31T23:59:59Z',
       condition: { field: 'operation', value: 'list_transactions' },
       required: { field: 'operation', value: 'list_transactions' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'transactionId',
@@ -1167,7 +1110,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: 'Defaults to the latest, such as 2025-01-31T23:59:59Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_balances' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'balanceCurrencyCode',
@@ -1247,12 +1189,6 @@ export const PayPalBlock: BlockConfig = {
         '[{"frequency": {"interval_unit": "MONTH", "interval_count": 1}, "tenure_type": "REGULAR", "sequence": 1, "total_cycles": 0, "pricing_scheme": {"fixed_price": {"value": "10.00", "currency_code": "USD"}}}]',
       condition: { field: 'operation', value: 'create_plan' },
       required: { field: 'operation', value: 'create_plan' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PayPal billing_cycles JSON array from the user description: up to two TRIAL cycles then one REGULAR cycle, each with frequency {interval_unit DAY|WEEK|MONTH|YEAR, interval_count}, tenure_type, sequence starting at 1, total_cycles (0 = until cancelled, regular only) and pricing_scheme {fixed_price {value, currency_code}}. Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'paymentPreferences',
@@ -1307,7 +1243,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: 'Defaults to now, such as 2025-02-01T00:00:00Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'create_subscription' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'subscriber',
@@ -1334,7 +1269,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: '2025-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'list_subscription_transactions' },
       required: { field: 'operation', value: 'list_subscription_transactions' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'endTime',
@@ -1343,7 +1277,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: '2025-01-31T23:59:59Z',
       condition: { field: 'operation', value: 'list_subscription_transactions' },
       required: { field: 'operation', value: 'list_subscription_transactions' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'disputeState',
@@ -1360,7 +1293,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: 'Within the last 180 days, such as 2025-01-01T00:00:00.000Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_disputes' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'disputedTransactionId',
@@ -1377,7 +1309,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: 'Within the last 180 days',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_disputes' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'updateTimeBefore',
@@ -1386,7 +1317,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: 'Within the last 180 days',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_disputes' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'createTimeAfter',
