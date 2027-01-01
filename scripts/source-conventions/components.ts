@@ -89,6 +89,10 @@
  *   every icon button in a row lines up; a tighter row sizes its container, never the button. A
  *   phone or touch enlargement of the hit target (`max-sm:`, `max-md:`, `pointer-coarse:`) and a
  *   pseudo-element's box (`before:`, `after:`) do not resize the control and are not counted.
+ * - `button-edge` (`emcn-components.md` "Component catalogue"): an emcn `Button` (by its imported
+ *   name) whose `className` sets a negative inline margin (`-ml-1`, `-mr-1.5`, `md:-mx-2`, `-ms-1`).
+ *   That margin is the optical pull onto a content edge, which `edge='start' | 'end'` owns: it
+ *   moves each size by its own inset, so the glyph lands on the line.
  * - `destructive-item` (`emcn-components.md` "DropdownMenu"): a `DropdownMenuItem` whose text
  *   opens `Delete`/`Remove` (not `Remove from`, which keeps the item) without
  *   `variant='destructive'`, or a spread-free menu action object (`label` beside `onSelect`)
@@ -160,7 +164,7 @@ const FIXES = {
   'native-control':
     'Use the emcn control: `Checkbox`/`CheckboxRow` for a checkbox, `ChipSwitch` for a choice of a few values, `ChipDropdown` for a select, `ChipDatePicker`/`ChipTimePicker` for a date or time, `Slider` for a range (.claude/rules/sim-styling.md "The sanctioned forms").',
   'chip-chrome':
-    "A chip owns its type and spacing: drop the font weight, and space chips with the parent's `gap` (or `edge='start'` to line a bare text chip up with the content edge), never a margin on the chip (.claude/rules/emcn-components.md \"Component catalogue\").",
+    "A chip owns its type and spacing: drop the font weight, and space chips with the parent's `gap` (or `edge='start'` to line a bare chip up with the content edge), never a margin on the chip (.claude/rules/emcn-components.md \"Component catalogue\").",
   'alert-owner':
     "Announce the failure through the part that owns `role='alert'`: `ChipModalError` in a dialog (or return the rejected promise from `confirm.onClick` / `primaryAction.onClick`), emcn `FieldError` or the field's `error` beside a field, `ResourceLoadError` (`inline` to paint it in place) for a failed read, a toast for a failed action. A note that is not a failure takes `role='status'` (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'hand-rolled-progress':
@@ -177,6 +181,8 @@ const FIXES = {
     'This control saves over HTTP, so it must not pause while the realtime workflow connection is down: gate it on the role alone (`hasEditRole`/`hasAdminRole` from `useUserPermissionsContext()`; `canEdit`/`canAdmin` there also turn false offline) and drop `editPausedReason`. Only edits sent through the workflow connection, inside `w/[workflowId]/`, pause (.claude/rules/sim-styling.md "Read-only").',
   'icon-button-resize':
     "Drop the size, width or height class: an icon button is `size='icon'` (28px) or `size='icon-sm'` (24px), so every one lines up. If it doesn't fit, change its container (a fixed-height row with the button centred in it), never the button (.claude/rules/emcn-components.md \"Component catalogue\").",
+  'button-edge':
+    "Drop the negative margin and pass `edge='start'` (a button leading its row) or `edge='end'` (one ending it): the button moves by its own inset, so its glyph or label sits on the content edge and its hover fill reaches past it (.claude/rules/emcn-components.md \"Component catalogue\").",
   'destructive-item':
     'Mark the Delete/Remove row destructive: `variant=\'destructive\'` on a `DropdownMenuItem`, `destructive: true` on a menu action (or build it with `deleteAction(fn, { label })` from `…/components/row-actions`), never a hand-coloured className (.claude/rules/emcn-components.md "DropdownMenu").',
 }
@@ -957,6 +963,29 @@ function findIconButtonResizes(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** A negative inline margin: the hand-written pull `edge` replaces. */
+const NEGATIVE_INLINE_MARGIN = /^-m[lrxse]-/
+
+/** An emcn `Button` pulled onto a content edge by a negative inline margin in its `className`. */
+function findButtonEdges(file: string, program: Node): Violation[] {
+  const imports = importBindings(program)
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const binding = imports.get(jsxElementName(node) ?? '')
+    if (binding?.source !== '@sim/emcn' || binding.imported !== 'Button') return
+    const className = attributeNamed(node, 'className')
+    for (const { text, line } of className ? stringChunks(className) : []) {
+      for (const { token, line: tokenLine } of classTokens(text, line)) {
+        if (NEGATIVE_INLINE_MARGIN.test(utilityOf(token))) {
+          violations.push({ rule: 'button-edge', file, line: tokenLine, detail: token })
+        }
+      }
+    }
+  })
+  return violations
+}
+
 /**
  * Delete and Remove commands: the menu row paints them with `destructive`, never by hand. `Remove
  * from …` takes an item out of a container and keeps it (Leave's mark), so it is not destructive.
@@ -1331,6 +1360,10 @@ const CHECKS: Array<Check<ComponentsRule>> = [
       /['"`]icon(?:-sm)?['"`]/.test(f.source) &&
       /\bButton\b/.test(f.source),
     find: (f, program) => findIconButtonResizes(f.path, program),
+  },
+  {
+    wants: (f) => (f.chrome || f.styled) && f.tsx && /\bButton\b/.test(f.source),
+    find: (f, program) => findButtonEdges(f.path, program),
   },
   {
     wants: (f) => f.chrome && /\b(?:Delete|Remove)\b/.test(f.source),
