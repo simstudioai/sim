@@ -524,6 +524,29 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     }
   })
 
+  it('resumes an old email cursor at the email when the caller is not shown that person', async () => {
+    const seeded = await seedPagedOrganization(9)
+    // Sorts between members' names, so resuming at this name would differ from resuming at the email.
+    const [hiddenId] = await seedUsers(['Person 45'])
+    await grant(hiddenId, seeded.teamId, 'write')
+    const [hidden] = await rt.db
+      .select({ email: rt.schema.user.email })
+      .from(rt.schema.user)
+      .where(rt.eq(rt.schema.user.id, hiddenId))
+    const memberId = seeded.memberIds[0]
+    const legacy = await rosterPage(seeded.organizationId, memberId, {
+      limit: 50,
+      cursorKeys: [hidden.email],
+    })
+    const atEmail = await rosterPage(seeded.organizationId, memberId, {
+      limit: 50,
+      cursorKeys: [hidden.email, hidden.email],
+    })
+    expect(legacy.members.map((row) => row.userId)).toEqual(
+      atEmail.members.map((row) => row.userId)
+    )
+  })
+
   it('keeps its order stable while people join between pages', async () => {
     const seeded = await seedPagedOrganization(9)
     const original = [seeded.ownerId, seeded.adminId, ...seeded.memberIds, ...seeded.externalIds]
