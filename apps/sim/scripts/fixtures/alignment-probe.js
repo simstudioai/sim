@@ -391,7 +391,7 @@
   for (const heading of headings) {
     if (
       heading.tagName === 'LABEL' &&
-      heading.querySelector(FIELD_SELECTOR + ',input,button,[role=checkbox],[role=switch]')
+      heading.querySelector(`${FIELD_SELECTOR},input,button,[role=checkbox],[role=switch]`)
     ) {
       exclude('label-wraps-control', heading)
       continue
@@ -427,7 +427,7 @@
     // A label beside its control (a switch row) is not a heading over the rows below it.
     if (
       heading.tagName === 'LABEL' &&
-      [...row.querySelectorAll(FIELD_SELECTOR + ',button,[role=switch],[role=checkbox]')].some(
+      [...row.querySelectorAll(`${FIELD_SELECTOR},button,[role=switch],[role=checkbox]`)].some(
         (el) => !heading.contains(el) && visible(el)
       )
     ) {
