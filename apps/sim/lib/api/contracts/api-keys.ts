@@ -253,12 +253,14 @@ export const listOrganizationApiKeysContract = defineRouteContract({
   },
 })
 
+export const ORGANIZATION_API_KEY_NAME_MAX_LENGTH = 100
+
 export const createOrganizationApiKeyContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/api-keys',
   params: organizationApiKeyParamsSchema,
   body: z.object({
-    name: z.string().trim().min(1, 'Name is required').max(100),
+    name: z.string().trim().min(1, 'Name is required').max(ORGANIZATION_API_KEY_NAME_MAX_LENGTH),
     scopes: scopeListSchema(organizationApiKeyScopeSchema),
     expiresAt: apiKeyExpiresAtInputSchema,
   }),

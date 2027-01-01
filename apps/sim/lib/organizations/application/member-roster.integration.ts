@@ -524,32 +524,6 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     }
   })
 
-  it('resumes an old email cursor at the email when the caller is not shown that person', async () => {
-    const seeded = await seedPagedOrganization(9)
-    // Sorts between members' names, so resuming at this name would differ from resuming at the email.
-    const [hiddenId] = await seedUsers(['Person 45'])
-    await grant(hiddenId, seeded.teamId, 'write')
-    // A digit sorts before every member's name, so resuming at the email lists every member.
-    const hidden = { email: `0-${hiddenId}@member-roster.test` }
-    await rt.db
-      .update(rt.schema.user)
-      .set({ email: hidden.email })
-      .where(rt.eq(rt.schema.user.id, hiddenId))
-    const memberId = seeded.memberIds[0]
-    const legacy = await rosterPage(seeded.organizationId, memberId, {
-      limit: 50,
-      cursorKeys: [hidden.email],
-    })
-    const atEmail = await rosterPage(seeded.organizationId, memberId, {
-      limit: 50,
-      cursorKeys: [hidden.email, hidden.email],
-    })
-    expect(atEmail.members.length).toBeGreaterThan(0)
-    expect(legacy.members.map((row) => row.userId)).toEqual(
-      atEmail.members.map((row) => row.userId)
-    )
-  })
-
   it('keeps its order stable while people join between pages', async () => {
     const seeded = await seedPagedOrganization(9)
     const original = [seeded.ownerId, seeded.adminId, ...seeded.memberIds, ...seeded.externalIds]
@@ -638,46 +612,6 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     await expect(
       rosterPage(seeded.organizationId, seeded.ownerId, { limit: 2, cursorKeys: [42] })
     ).rejects.toMatchObject({ code: 'validation' })
-  })
-
-  it('resumes a cursor from the email-ordered roster after that person', async () => {
-    const seeded = await seedPagedOrganization(2)
-    const [firstPage] = await walkRoster(seeded.organizationId, seeded.ownerId, 2)
-    expect(firstPage.members.map((row) => row.userId)).toEqual(seeded.externalIds)
-
-    const resumed = await rosterPage(seeded.organizationId, seeded.ownerId, {
-      limit: 2,
-      cursorKeys: [firstPage.members[1].email],
-    })
-
-    expect(resumed.members.map((row) => row.userId).sort()).toEqual(
-      [seeded.ownerId, seeded.adminId].sort()
-    )
-  })
-
-  it('resumes a legacy cursor naming someone outside the organization at their email', async () => {
-    const seeded = await seedPagedOrganization(2)
-    const outsiderId = generateId()
-    userIds.push(outsiderId)
-    /** Read as a name, `Zzz` sorts after everyone; read as an email, `000-` sorts before them. */
-    const outsiderEmail = `000-${outsiderId}@member-roster.test`
-    await rt.db.insert(rt.schema.user).values({
-      id: outsiderId,
-      name: 'Zzz Outsider',
-      email: outsiderEmail,
-      emailVerified: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    })
-
-    const resumed = await rosterPage(seeded.organizationId, seeded.ownerId, {
-      limit: 10,
-      cursorKeys: [outsiderEmail],
-    })
-
-    expect(resumed.members.map((row) => row.userId).sort()).toEqual(
-      [seeded.ownerId, seeded.adminId, ...seeded.externalIds].sort()
-    )
   })
 
   it('names one account per invitation when two accounts fold to its address', async () => {

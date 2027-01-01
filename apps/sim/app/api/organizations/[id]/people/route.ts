@@ -36,7 +36,6 @@ export const GET = defineInternalJsonRoute({
   }),
   present: ({ data, nextCursorKeys }, { input }) => ({
     people: data.map(presentPerson),
-    selectedDepartment: null,
     nextCursor: writeSortedCursor(
       nextCursorKeys,
       'name',

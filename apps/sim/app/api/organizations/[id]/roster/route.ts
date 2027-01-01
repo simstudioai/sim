@@ -13,12 +13,8 @@ import {
 } from '@/lib/organizations/application/member-roster'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
-/**
- * The cursor's sort label. The roster is ordered by name then email, but the label stays
- * `'email'` so cursors from tabs opened before that change still resume (`readAfter` maps
- * them). Remove after the next release, together with that mapping, and rename it to `'name'`.
- */
-const ROSTER_CURSOR_SORT = 'email'
+/** The cursor's sort label: the roster is ordered by name, then email. */
+const ROSTER_CURSOR_SORT = 'name'
 
 /** A cursor resumes only the roster, search and workspace it was minted for. */
 function cursorScope(

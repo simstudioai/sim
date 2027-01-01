@@ -16,25 +16,15 @@ const viewedSearchSourceSchema = z.object({
 })
 export type ViewedSearchSource = z.output<typeof viewedSearchSourceSchema>
 
-const recordSearchHistoryBodySchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('source'), source: viewedSearchSourceSchema }),
-  /**
-   * Sent by tabs from before search queries stopped being recorded; accepted and ignored so they
-   * don't fail during a deploy. Remove with `queries` after the next release.
-   */
-  z.object({ kind: z.literal('query') }),
-])
+const recordSearchHistoryBodySchema = z.object({
+  kind: z.literal('source'),
+  source: viewedSearchSourceSchema,
+})
 
 const searchHistoryResponseSchema = z.object({
   sources: z
     .array(viewedSearchSourceSchema.extend({ viewedAt: z.iso.datetime() }))
     .max(SEARCH_HISTORY_LIMIT),
-  /**
-   * Search queries are no longer recorded, so this server always sends it empty. Kept, loosely
-   * typed, so tabs and servers from before the change still parse each other during a deploy.
-   * Remove after the next release.
-   */
-  queries: z.array(z.unknown()),
 })
 
 export const listSearchHistoryContract = defineRouteContract({
@@ -48,16 +38,6 @@ export const recordSearchHistoryContract = defineRouteContract({
   path: '/api/organizations/[id]/search/history',
   params: searchHistoryParamsSchema,
   body: recordSearchHistoryBodySchema,
-  response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
-})
-/**
- * Clears the viewer's Recents, for tabs from before Recents were removed one chip at a time.
- * Remove after the next release.
- */
-export const clearSearchHistoryContract = defineRouteContract({
-  method: 'DELETE',
-  path: '/api/organizations/[id]/search/history',
-  params: searchHistoryParamsSchema,
   response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })
 export const removeSearchHistorySourcesContract = defineRouteContract({

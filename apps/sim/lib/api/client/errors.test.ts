@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { ApiClientError, isBlockingQueryError, isNotFoundRead } from '@/lib/api/client/errors'
+import { z } from 'zod'
+import {
+  ApiClientError,
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  isNotFoundRead,
+} from '@/lib/api/client/errors'
 
 const cached = { id: 'kept' }
 const failed = (error: unknown) => ({ isError: true, error, data: cached })
@@ -30,5 +36,16 @@ describe('isNotFoundRead', () => {
     expect(
       isNotFoundRead({ isError: true, isSuccess: false, error: renamed, data: undefined })
     ).toBe(true)
+  })
+})
+
+describe('getUserFacingErrorMessage', () => {
+  it('shows the fallback, not the issue JSON, when a request fails its contract before sending', () => {
+    const contract = z.object({ name: z.string().max(3) })
+    const invalid = contract.safeParse({ name: 'too long' })
+    expect(invalid.success).toBe(false)
+    expect(getUserFacingErrorMessage(invalid.error, "Couldn't create key")).toBe(
+      "Couldn't create key"
+    )
   })
 })

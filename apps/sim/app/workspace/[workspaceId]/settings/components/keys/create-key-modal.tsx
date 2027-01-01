@@ -35,6 +35,8 @@ interface CreateKeyModalProps {
   children?: ReactNode
   /** The lifetimes offered, or `null` for a key that never expires. */
   expiryOptions?: typeof EXPIRY_OPTIONS | null
+  /** The longest name the create contract accepts, when it caps one. */
+  nameMaxLength?: number
   /** Whatever else Create waits on, such as at least one scope. */
   canCreate?: boolean
   /** Checks the trimmed name before creating; returns the error to show, if any. */
@@ -54,6 +56,7 @@ export function CreateKeyModal({
   leading,
   children,
   expiryOptions = EXPIRY_OPTIONS,
+  nameMaxLength,
   canCreate = true,
   validate,
   onCreate,
@@ -128,6 +131,7 @@ export function CreateKeyModal({
               if (error) setError(null)
             }}
             autoComplete='off'
+            maxLength={nameMaxLength}
             required
           />
           {children}
