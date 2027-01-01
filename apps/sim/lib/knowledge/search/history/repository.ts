@@ -11,6 +11,7 @@ export type SearchHistory = Pick<HistoryRow, 'sources'>
 export type SearchHistoryEvent =
   | { kind: 'source'; source: Omit<HistoryRow['sources'][number], 'viewedAt'> }
   | { kind: 'remove-sources'; urls: readonly string[] }
+  | { kind: 'clear' }
 
 interface HistoryOwner {
   organizationId: string
@@ -62,7 +63,9 @@ export async function updateSearchHistory(
             { ...event.source, viewedAt: new Date().toISOString() },
             ...recent.filter((source) => source.url !== event.source.url),
           ].slice(0, SEARCH_HISTORY_LIMIT)
-        : recent.filter((source) => !event.urls.includes(source.url))
+        : event.kind === 'remove-sources'
+          ? recent.filter((source) => !event.urls.includes(source.url))
+          : []
     await tx
       .update(organizationSearchHistory)
       .set({ sources, queries: [] })
