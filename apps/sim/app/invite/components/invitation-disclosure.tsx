@@ -1,6 +1,6 @@
 import { AuthResourceIdentity, AuthResourceRow } from '@sim/auth-ui'
 import type { InvitationDetails, MyInvitation } from '@/lib/api/contracts/invitations'
-import { getInvitationErrorMessage } from '@/lib/invitations/error-messages'
+import { getPublicInvitationErrorMessage } from '@/lib/invitations/error-messages'
 import { InvitationWorkspaceAccess } from '@/app/invite/components/invitation-workspace-access'
 
 const BLOCKED_FALLBACK_MESSAGE =
@@ -88,7 +88,7 @@ export function InvitationDisclosure({
       {outcome === 'blocked' && (
         <p>
           {joinPreview?.blockedReason
-            ? getInvitationErrorMessage(joinPreview.blockedReason, BLOCKED_FALLBACK_MESSAGE)
+            ? getPublicInvitationErrorMessage(joinPreview.blockedReason)
             : BLOCKED_FALLBACK_MESSAGE}
         </p>
       )}

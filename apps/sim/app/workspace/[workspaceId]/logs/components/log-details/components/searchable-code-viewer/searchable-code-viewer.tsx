@@ -69,7 +69,7 @@ export function SearchableCodeViewer({ code, className }: SearchableCodeViewerPr
           code={code}
           language='json'
           className={cn(
-            'max-w-full rounded-md border-0 bg-[var(--surface-code)]! [word-break:break-all]',
+            'max-w-full rounded-md border-0 bg-[var(--surface-code)]! [overflow-wrap:anywhere]',
             className
           )}
           wrapText
