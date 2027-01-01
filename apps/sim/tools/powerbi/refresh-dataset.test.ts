@@ -24,7 +24,8 @@ describe('Power BI refresh targets', () => {
     ['blank', ''],
     ['non-string', 7],
   ])('refuses a %s partition instead of refreshing the whole table', (_case, partition) => {
-    expect(() => body({ ...params, objects: [{ table: 'Sales', partition }] })).toThrow(
+    const objects = JSON.stringify([{ table: 'Sales', partition }])
+    expect(() => body({ ...params, objects })).toThrow(
       'A refresh object partition must be a partition name'
     )
   })
