@@ -268,7 +268,7 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
         // keeps the message from reading as "nothing happened".
         return {
           ok: false,
-          error: `Couldn't clear ${surviving.join(' or ')}, so the server didn't change. Other local access may already have been cleared: try again, or sign out first`,
+          error: `Couldn't clear ${surviving.join(' or ')}. The server didn't change. Other local access may already have been cleared: try again, or sign out first`,
         }
       }
 
