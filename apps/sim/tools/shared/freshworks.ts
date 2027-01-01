@@ -55,6 +55,16 @@ export function freshworksWholeNumber(value: unknown, name: string): number | un
   return parsed
 }
 
+/**
+ * An ID sent in a JSON body as a number. IDs are checked as digit text, which can run past 2^53;
+ * a number that large would be rounded to another record's ID, so it is refused.
+ */
+export function freshworksNumericId(id: string, name: string): number {
+  const parsed = Number(id)
+  if (!Number.isSafeInteger(parsed)) throw new Error(`${name} is too large to send as a number`)
+  return parsed
+}
+
 export function freshworksObject(
   value: unknown,
   name: string

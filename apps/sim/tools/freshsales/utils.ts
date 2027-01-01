@@ -5,6 +5,7 @@ import {
   FRESHWORKS_REDIRECT_POLICY,
   FRESHWORKS_RETRY,
   freshworksList,
+  freshworksNumericId,
   freshworksUrl,
   withJsonContentType,
 } from '@/tools/shared/freshworks'
@@ -122,7 +123,7 @@ export function freshsalesPage(value: unknown): number | undefined {
 
 /** IDs given as an array, a JSON array, or comma-separated text. */
 export function freshsalesIds(value: unknown, name: string): number[] | undefined {
-  return freshworksList(value, name)?.map((id) => Number(freshsalesId(id, name)))
+  return freshworksList(value, name)?.map((id) => freshworksNumericId(freshsalesId(id, name), name))
 }
 
 /** Text values given as an array, a JSON array, or comma-separated text; none is absent. */

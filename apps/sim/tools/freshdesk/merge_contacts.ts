@@ -15,6 +15,7 @@ import {
   FRESHWORKS_ERROR_EXTRACTOR,
   freshworksBody,
   freshworksList,
+  freshworksNumericId,
 } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
@@ -108,7 +109,10 @@ export const freshdeskMergeContactsTool: ToolConfig<
         company_ids: freshdeskIds(params.companyIds, 'companyIds'),
       })
       return freshworksBody({
-        primary_contact_id: Number(freshdeskId(params.primaryContactId, 'primaryContactId')),
+        primary_contact_id: freshworksNumericId(
+          freshdeskId(params.primaryContactId, 'primaryContactId'),
+          'primaryContactId'
+        ),
         secondary_contact_ids: secondaryIds(params),
         contact: Object.keys(contact).length > 0 ? contact : undefined,
       })

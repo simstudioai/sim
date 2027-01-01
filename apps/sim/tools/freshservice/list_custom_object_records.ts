@@ -14,6 +14,28 @@ import {
 } from '@/tools/freshservice/utils'
 import type { ToolConfig } from '@/tools/types'
 
+/** The `next_page_link` value in a URL, or the value itself when it is not a URL. */
+function pageLinkValue(value: string): string | null {
+  const query = value.includes('?') ? value.slice(value.indexOf('?') + 1) : ''
+  return new URLSearchParams(query).get('next_page_link') ?? (value.includes('?') ? null : value)
+}
+
+/**
+ * Freshservice takes `next_page_link` to fetch the next page but does not document where a
+ * response carries it, so the meta, the body and the `link` header are each read.
+ */
+function customObjectNextPageLink(
+  data: Record<string, unknown>,
+  response: Response
+): string | null {
+  const header = /<([^>]+)>\s*;\s*rel="?next"?/.exec(response.headers.get('link') ?? '')?.[1]
+  for (const value of [toRecord(data.meta).next_page_link, data.next_page_link, header]) {
+    const link = typeof value === 'string' ? pageLinkValue(value.trim()) : null
+    if (link) return link
+  }
+  return null
+}
+
 export const freshserviceListCustomObjectRecordsTool: ToolConfig<
   FreshserviceListCustomObjectRecordsParams,
   FreshserviceCustomObjectRecordsResponse
@@ -46,6 +68,12 @@ export const freshserviceListCustomObjectRecordsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Number of records to return',
     },
+    nextPageLink: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'nextPageLink from the previous call, to get the next page',
+    },
   },
   request: {
     ...FRESHSERVICE_READ,
@@ -56,6 +84,7 @@ export const freshserviceListCustomObjectRecordsTool: ToolConfig<
         {
           query: params.query?.trim() || undefined,
           page_size: freshserviceNumber(params.pageSize, 'pageSize'),
+          next_page_link: params.nextPageLink?.trim() || undefined,
         }
       ),
   },
@@ -67,6 +96,7 @@ export const freshserviceListCustomObjectRecordsTool: ToolConfig<
       output: {
         records: toArray(data.records).map((entry) => toRecord(toRecord(entry).data)),
         totalRecords: typeof total === 'number' ? total : null,
+        nextPageLink: customObjectNextPageLink(data, response),
       },
     }
   },
@@ -80,6 +110,11 @@ export const freshserviceListCustomObjectRecordsTool: ToolConfig<
     totalRecords: {
       type: 'number',
       description: 'Number of matching records',
+      nullable: true,
+    },
+    nextPageLink: {
+      type: 'string',
+      description: 'Pass as nextPageLink to get the next page, or null on the last page',
       nullable: true,
     },
   },

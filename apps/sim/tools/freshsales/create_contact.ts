@@ -35,7 +35,15 @@ export const freshsalesCreateContactTool: ToolConfig<
     ...FRESHSALES_WRITE,
     url: (params) => freshsalesUrl(params.domain, '/contacts'),
     method: 'POST',
-    body: (params) => ({ contact: freshsalesContactBody(params) }),
+    body: (params) => {
+      const contact = freshsalesContactBody(params)
+      const emails = contact.emails
+      const hasEmails = Array.isArray(emails) && emails.length > 0
+      if (!contact.email && !hasEmails && !contact.mobile_number && !contact.external_id) {
+        throw new Error('Provide an email, emails, a mobile number or an external ID')
+      }
+      return { contact }
+    },
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())

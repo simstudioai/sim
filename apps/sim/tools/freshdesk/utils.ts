@@ -5,6 +5,7 @@ import {
   FRESHWORKS_RETRY,
   freshworksBasicHeaders,
   freshworksList,
+  freshworksNumericId,
   freshworksUrl,
   freshworksWholeNumber,
   mapFreshworksFields,
@@ -193,7 +194,9 @@ export function freshdeskQuery(value: string): string {
 }
 
 export function freshdeskIds(value: unknown, name: string): number[] | undefined {
-  return freshworksList(value, name)?.map((entry) => Number(freshdeskId(entry, name)))
+  return freshworksList(value, name)?.map((entry) =>
+    freshworksNumericId(freshdeskId(entry, name), name)
+  )
 }
 
 /** Maps each record of a list response, which Freshdesk sends as a bare array. */

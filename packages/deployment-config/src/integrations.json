@@ -11374,7 +11374,7 @@
         },
         {
           "name": "Upsert Account",
-          "description": "Update the account whose uniqueField matches uniqueValue, or create it when none does."
+          "description": "Update the account whose uniqueField matches uniqueValue, or create it when none does. Creating one needs a name: set name, or match on name."
         },
         {
           "name": "Delete Account",

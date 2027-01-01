@@ -27,7 +27,7 @@ export const freshsalesUpsertAccountTool: ToolConfig<
   id: 'freshsales_upsert_account',
   name: 'Freshsales Upsert Account',
   description:
-    'Update the account whose uniqueField matches uniqueValue, or create it when none does.',
+    'Update the account whose uniqueField matches uniqueValue, or create it when none does. Creating one needs a name: set name, or match on name.',
   version: '1.0.0',
   effect: 'write',
   oauth: FRESHSALES_OAUTH,
@@ -41,10 +41,15 @@ export const freshsalesUpsertAccountTool: ToolConfig<
     ...FRESHSALES_WRITE,
     url: (params) => freshsalesUrl(params.domain, '/sales_accounts/upsert'),
     method: 'POST',
-    body: (params) => ({
-      unique_identifier: freshsalesUniqueIdentifier(params),
-      sales_account: freshsalesAccountBody(params),
-    }),
+    body: (params) => {
+      const uniqueIdentifier = freshsalesUniqueIdentifier(params)
+      const account = freshsalesAccountBody(params)
+      // Freshsales needs a name to create the account when nothing matches.
+      if (account.name === undefined && uniqueIdentifier.name !== undefined) {
+        account.name = uniqueIdentifier.name
+      }
+      return { unique_identifier: uniqueIdentifier, sales_account: account }
+    },
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())

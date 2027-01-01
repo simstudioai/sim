@@ -143,7 +143,7 @@ export interface FreshdeskCreateOutboundEmailParams extends FreshdeskAuthParams 
 
 export interface FreshdeskForwardTicketParams extends FreshdeskTicketIdParams {
   toEmails: string
-  body?: string
+  body: string
   fromEmail?: string
   ccEmails?: string
   bccEmails?: string

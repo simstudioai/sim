@@ -14,6 +14,7 @@ import {
 import {
   FRESHWORKS_ERROR_EXTRACTOR,
   freshworksBody,
+  freshworksNumericId,
   freshworksWholeNumber,
   mapFreshworksFields,
 } from '@/tools/shared/freshworks'
@@ -79,7 +80,7 @@ export const freshdeskCreateCannedResponseTool: ToolConfig<
       return freshworksBody({
         title: params.title,
         content_html: params.contentHtml,
-        folder_id: Number(freshdeskId(params.folderId, 'folderId')),
+        folder_id: freshworksNumericId(freshdeskId(params.folderId, 'folderId'), 'folderId'),
         visibility,
         group_ids: visibility === 2 ? groupIds : undefined,
       })

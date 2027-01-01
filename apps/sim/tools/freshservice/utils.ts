@@ -12,6 +12,7 @@ import {
   freshworksBasicHeaders,
   freshworksBody,
   freshworksList,
+  freshworksNumericId,
   freshworksObject,
   freshworksUrl,
   freshworksWholeNumber,
@@ -231,7 +232,9 @@ export const freshserviceArray = freshworksArray
 export const freshserviceList = freshworksList
 
 export function freshserviceIds(value: unknown, name: string): number[] | undefined {
-  return freshserviceList(value, name)?.map((entry) => Number(freshserviceId(entry, name)))
+  return freshserviceList(value, name)?.map((entry) =>
+    freshworksNumericId(freshserviceId(entry, name), name)
+  )
 }
 
 /** The `data` of a custom object record, which must name at least one field. */

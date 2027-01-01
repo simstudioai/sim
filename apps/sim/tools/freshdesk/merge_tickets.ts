@@ -11,7 +11,11 @@ import {
   freshdeskIds,
   freshdeskUrl,
 } from '@/tools/freshdesk/utils'
-import { FRESHWORKS_ERROR_EXTRACTOR, freshworksBody } from '@/tools/shared/freshworks'
+import {
+  FRESHWORKS_ERROR_EXTRACTOR,
+  freshworksBody,
+  freshworksNumericId,
+} from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
 function mergeNote(body: string | undefined, isPrivate: unknown) {
@@ -20,7 +24,7 @@ function mergeNote(body: string | undefined, isPrivate: unknown) {
 }
 
 function mergedIds(params: FreshdeskMergeTicketsParams) {
-  const primaryId = Number(freshdeskId(params.primaryId, 'primaryId'))
+  const primaryId = freshworksNumericId(freshdeskId(params.primaryId, 'primaryId'), 'primaryId')
   const ticketIds = freshdeskIds(params.ticketIds, 'ticketIds') ?? []
   if (!ticketIds.some((id) => id !== primaryId)) {
     throw new Error('ticketIds must name at least one ticket besides the primary ticket')

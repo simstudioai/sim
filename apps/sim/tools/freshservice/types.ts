@@ -914,6 +914,7 @@ export interface FreshserviceListCustomObjectRecordsParams extends FreshserviceA
   customObjectId: string
   query?: string
   pageSize?: number
+  nextPageLink?: string
 }
 
 export interface FreshserviceCustomObjectRecordParams extends FreshserviceAuthParams {
@@ -1408,6 +1409,7 @@ export interface FreshserviceCustomObjectRecordsResponse extends ToolResponse {
   output: {
     records: FreshserviceRecord[]
     totalRecords: number | null
+    nextPageLink: string | null
   }
 }
 

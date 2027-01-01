@@ -38,7 +38,8 @@ export const freshserviceListCannedResponsesTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only responses in this folder, from List Canned Response Folders',
+      description:
+        'Only responses in this folder, from List Canned Response Folders; 0 is the Personal folder',
     },
     workspaceId: {
       ...FRESHSERVICE_WORKSPACE_PARAM,
@@ -51,8 +52,10 @@ export const freshserviceListCannedResponsesTool: ToolConfig<
     ...FRESHSERVICE_READ,
     url: (params) => {
       const page = freshservicePage(params)
-      if (params.folderId) {
-        const folderId = freshserviceId(params.folderId, 'folderId')
+      const folder = String(params.folderId ?? '').trim()
+      if (folder) {
+        // The Personal folder has ID 0, which freshserviceId refuses.
+        const folderId = folder === '0' ? folder : freshserviceId(folder, 'folderId')
         return freshserviceUrl(
           params.domain,
           `/canned_response_folders/${folderId}/canned_responses`,

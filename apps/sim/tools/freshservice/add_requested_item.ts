@@ -16,6 +16,7 @@ import {
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
+import { freshworksNumericId } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
 export const freshserviceAddRequestedItemTool: ToolConfig<
@@ -64,12 +65,18 @@ export const freshserviceAddRequestedItemTool: ToolConfig<
         `/tickets/${freshserviceId(params.ticketId, 'ticketId')}/requested_items`
       ),
     method: 'POST',
-    body: (params) =>
-      freshserviceBody({
-        item_id: Number(freshserviceId(params.serviceItemId, 'serviceItemId')),
+    body: (params) => {
+      const quantity = freshserviceNumber(params.quantity, 'quantity')
+      if (quantity !== undefined && quantity < 1) throw new Error('quantity must be 1 or more')
+      return freshserviceBody({
+        item_id: freshworksNumericId(
+          freshserviceId(params.serviceItemId, 'serviceItemId'),
+          'serviceItemId'
+        ),
         custom_fields: freshserviceObject(params.customFields, 'customFields'),
-        quantity: freshserviceNumber(params.quantity, 'quantity'),
-      }),
+        quantity,
+      })
+    },
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())

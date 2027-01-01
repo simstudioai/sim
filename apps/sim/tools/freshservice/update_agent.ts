@@ -15,6 +15,7 @@ import {
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
+import { requireChanges } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
 export const freshserviceUpdateAgentTool: ToolConfig<
@@ -44,7 +45,7 @@ export const freshserviceUpdateAgentTool: ToolConfig<
     url: (params) =>
       freshserviceUrl(params.domain, `/agents/${freshserviceId(params.agentId, 'agentId')}`),
     method: 'PUT',
-    body: (params) => freshserviceAgentBody(params),
+    body: (params) => requireChanges(freshserviceAgentBody(params)),
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())

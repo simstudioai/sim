@@ -1078,7 +1078,7 @@ List canned responses, the saved replies agents reuse, from one folder or the wh
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `folderId` | string | No | Only responses in this folder, from List Canned Response Folders |
+| `folderId` | string | No | Only responses in this folder, from List Canned Response Folders; 0 is the Personal folder |
 | `workspaceId` | number | No | Workspace ID, when no folder is given; 1 returns the global canned responses. The primary workspace when omitted |
 | `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
 | `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
@@ -4909,6 +4909,7 @@ List the records of a custom object, optionally filtered by a query.
 | `customObjectId` | string | Yes | Custom object ID, from List Custom Objects |
 | `query` | string | No | Conditions joined by AND, such as category_dd1 : 'Hardware' AND bo_display_id :&gt; 5. Values are numbers, null or text in single quotes; dates in UTC, such as '2026-01-31T00:00:00Z' |
 | `pageSize` | number | No | Number of records to return |
+| `nextPageLink` | string | No | nextPageLink from the previous call, to get the next page |
 
 #### Output
 
@@ -4916,6 +4917,7 @@ List the records of a custom object, optionally filtered by a query.
 | --------- | ---- | ----------- |
 | `records` | array | Records, each a map of field name to value; bo_display_id is the record ID and lookup fields are \{id, value\} |
 | `totalRecords` | number | Number of matching records |
+| `nextPageLink` | string | Pass as nextPageLink to get the next page, or null on the last page |
 
 </ReferenceDetails>
 

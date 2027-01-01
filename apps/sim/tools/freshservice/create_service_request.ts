@@ -17,6 +17,7 @@ import {
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
+import { freshworksNumericId } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
 export const freshserviceCreateServiceRequestTool: ToolConfig<
@@ -120,7 +121,10 @@ export const freshserviceCreateServiceRequestTool: ToolConfig<
         custom_fields: freshserviceObject(params.customFields, 'customFields'),
         child_items: freshserviceArray(params.childItems, 'childItems'),
         parent_ticket_id: params.parentTicketId
-          ? Number(freshserviceId(params.parentTicketId, 'parentTicketId'))
+          ? freshworksNumericId(
+              freshserviceId(params.parentTicketId, 'parentTicketId'),
+              'parentTicketId'
+            )
           : undefined,
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
         subject: params.subject,

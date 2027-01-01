@@ -17,6 +17,7 @@ import {
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
+import { freshworksNumericId } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
 export const freshserviceUpdateTimeEntryTool: ToolConfig<
@@ -63,7 +64,9 @@ export const freshserviceUpdateTimeEntryTool: ToolConfig<
         note: params.note,
         billable: params.billable,
         executed_at: params.executedAt,
-        task_id: params.taskId ? Number(freshserviceId(params.taskId, 'taskId')) : undefined,
+        task_id: params.taskId
+          ? freshworksNumericId(freshserviceId(params.taskId, 'taskId'), 'taskId')
+          : undefined,
       }),
     }),
   },
