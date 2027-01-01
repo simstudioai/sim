@@ -13,9 +13,10 @@ import { ADMISSION_RETRY_AFTER_SECONDS } from '@/lib/core/admission/transient-fa
 import {
   ContentDeliveryUnobservedError,
   forbiddenErrorDetails,
-  hasNoReach,
   InsufficientScopeError,
+  isRefusalError,
   OAuthAccessTokenExpiredError,
+  type RefusalReason,
   refusalReason,
 } from '@/lib/core/application'
 import {
@@ -204,7 +205,7 @@ interface V2ErrorOptions {
    * Defaults to the `details.code` the body carries. Set it where the body deliberately names no
    * cause, such as a refusal concealed as a 404, so logs can still tell it apart from a real miss.
    */
-  reason?: string
+  reason?: RefusalReason
 }
 
 /**
@@ -567,12 +568,12 @@ export function v2ErrorForOrchestration(
   /** Structured context for the failure — e.g. which lock rejected a write. */
   details?: unknown,
   /** The log-only refusal reason; see {@link V2ErrorOptions.reason}. */
-  reason?: string
+  reason?: RefusalReason
 ): NextResponse {
   const v2Code = code ? V2_CODE_BY_ORCHESTRATION_ERROR[code] : 'INTERNAL_ERROR'
   return v2Error(v2Code, v2Code === 'INTERNAL_ERROR' ? 'Internal server error' : message, {
     ...(details !== undefined ? { details } : {}),
-    ...(reason !== undefined ? { reason } : {}),
+    reason,
   })
 }
 
@@ -598,16 +599,14 @@ export function v2CaughtOrchestrationError(error: unknown): NextResponse | null 
   if (classified instanceof OAuthAccessTokenExpiredError) {
     return v2Error('UNAUTHORIZED', classified.message, { authChallenge: 'bearer' })
   }
-  const details = forbiddenErrorDetails(classified)
   /**
    * A refusal that names no cause on the wire, a cross-tenant one above all, still logs why, so a
    * 403 or 404 can be traced to its check without widening what the caller learns.
    */
-  const refused = classified.code === 'forbidden' || hasNoReach(classified)
   return v2ErrorForOrchestration(
     classified.code,
     classified.message,
-    details,
-    refused && !details ? refusalReason(classified) : undefined
+    forbiddenErrorDetails(classified),
+    isRefusalError(classified) ? refusalReason(classified) : undefined
   )
 }

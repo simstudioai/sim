@@ -126,8 +126,8 @@ export interface WorkflowPersistGovernance {
  * Throws {@link ForbiddenOperationError} rather than returning a union, matching the
  * rest of the persistence layer: `statusForOrchestrationError` renders
  * `forbidden` as the 403 the pre-consolidation doors returned, and
- * `messageForOrchestrationError` passes this message through unchanged, so the
- * message a caller sees is the one it rendered itself, now with its cause named.
+ * `messageForOrchestrationError` passes this message through unchanged, and
+ * `INTEGRATION_NOT_ALLOWED` names the cause.
  */
 export async function assertNoWithheldBlockType(
   governance: WorkflowPersistGovernance,

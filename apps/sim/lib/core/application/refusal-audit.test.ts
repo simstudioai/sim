@@ -152,6 +152,18 @@ describe('refusal audit', () => {
     expect(JSON.stringify(mockRecordAccessDenied.mock.calls[0])).not.toContain('stranger')
   })
 
+  it.each([
+    'CREDENTIAL_NOT_USABLE',
+    'CONNECTION_MEMBERSHIP_REQUIRED',
+    'INTEGRATION_NOT_ALLOWED',
+  ] as const)('records a write refused with %s under that code', async (code) => {
+    mockPermission.mockResolvedValue('write')
+    queueTableRows(member, [{ organizationId: 'org-target' }])
+    execute.mockRejectedValue(new ForbiddenOperationError(code, 'Refused'))
+    await refuse(createSessionPrincipal({ userId: `member-${code}` }))
+    expect(recordedParams()).toMatchObject({ metadata: { reason: code } })
+  })
+
   it('records nothing for a probe, a missing resource, a plan limit, or a hidden block type', async () => {
     mockPermission.mockResolvedValue(null)
     const principal = createSessionPrincipal({ userId: 'member-2' })

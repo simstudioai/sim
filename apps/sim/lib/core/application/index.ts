@@ -20,7 +20,11 @@ export {
   OAuthAccessTokenExpiredError,
   requireOAuthOperationScope,
 } from '@/lib/core/application/oauth-authorization'
-export { hasNoReach, refusalReason } from '@/lib/core/application/refusal-reason'
+export {
+  isRefusalError,
+  type RefusalReason,
+  refusalReason,
+} from '@/lib/core/application/refusal-reason'
 export {
   type ApplicationOperation,
   assertOperationCapability,

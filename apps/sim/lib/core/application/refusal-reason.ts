@@ -25,9 +25,15 @@ export function hasNoReach(error: OrchestrationError): boolean {
  * `FORBIDDEN` for any other refusal. `NO_ACCESS` never goes on the wire, where it would confirm
  * to an outsider that the target exists.
  */
-export function refusalReason(
-  error: OrchestrationError
-): ForbiddenDetailCode | 'NO_ACCESS' | 'FORBIDDEN' {
+/** A refusal's cause in the closed vocabulary logs and audit rows use. */
+export type RefusalReason = ForbiddenDetailCode | 'NO_ACCESS' | 'FORBIDDEN'
+
+export function refusalReason(error: OrchestrationError): RefusalReason {
   if (error instanceof ForbiddenOperationError) return error.detailCode
   return hasNoReach(error) ? 'NO_ACCESS' : 'FORBIDDEN'
+}
+
+/** Authorization refused the caller: a plain `forbidden`, or no reach into the target at all. */
+export function isRefusalError(error: OrchestrationError): boolean {
+  return error.code === 'forbidden' || hasNoReach(error)
 }

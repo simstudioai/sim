@@ -8,7 +8,7 @@ import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 import { isAppRead, namedCaller } from '@/lib/core/application/audited-caller'
 import { type ForbiddenDetailCode, ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { ApplicationOperation } from '@/lib/core/application/operation'
-import { hasNoReach, refusalReason } from '@/lib/core/application/refusal-reason'
+import { hasNoReach, isRefusalError, refusalReason } from '@/lib/core/application/refusal-reason'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const logger = createLogger('RefusalAudit')
@@ -93,7 +93,7 @@ function isUnsupportedForRun({ error, principal }: OperationRefusal): boolean {
 
 function isRefusal(error: unknown): error is OrchestrationError {
   if (error instanceof ForbiddenOperationError) return !NOT_ABOUT_THE_CALLER.has(error.detailCode)
-  return error instanceof OrchestrationError && (error.code === 'forbidden' || hasNoReach(error))
+  return error instanceof OrchestrationError && isRefusalError(error)
 }
 
 async function writeRefusal(

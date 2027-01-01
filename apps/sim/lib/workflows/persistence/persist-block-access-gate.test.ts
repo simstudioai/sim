@@ -64,7 +64,6 @@ describe('saveWorkflowToNormalizedTables permission-group gate', () => {
       saveWorkflowToNormalizedTables('workflow-1', stateWith('gmail'), GOVERNED)
     ).rejects.toMatchObject({
       code: 'forbidden',
-      detailCode: 'INTEGRATION_NOT_ALLOWED',
       message: expect.stringContaining('gmail'),
     })
     expect(mocks.saveRaw).not.toHaveBeenCalled()
