@@ -70,6 +70,7 @@
     "ci:e2e-sign-out-storage": "bash ../../.github/scripts/http-e2e.sh sign-out-storage",
     "ci:e2e-sso-oidc": "bash ../../.github/scripts/http-e2e.sh sso-oidc",
     "ci:e2e-public-routes": "bash ../../.github/scripts/http-e2e.sh public-routes",
+    "ci:e2e-visual-tour": "bash ../../.github/scripts/http-e2e.sh visual-tour",
     "ci:integration": "vitest run --mode integration",
     "ci:desktop-live": "cd ../desktop && bunx --no-install playwright test e2e/desktop-tools-live-sim.spec.ts",
     "ci:e2e-browser-extension": "bash ../../.github/scripts/http-e2e.sh browser-extension"

@@ -334,6 +334,8 @@ describe('CI task attribution through real Turborepo', () => {
       'public-routes',
       'sign-in-lockout',
       'sign-out-storage',
+      'visual-tour',
+      'visual-tour-stress',
     ])
     expect(plan.flags).toMatchObject({
       desktop_live: true,
@@ -476,6 +478,19 @@ describe('CI task attribution through real Turborepo', () => {
       e2e_build: true,
     })
   })
+  it('selects both visual tour groups for a visual tour harness change', () => {
+    const plan = classifyFiles(['apps/sim/scripts/test-visual-tour-e2e.ts'])
+    expect(plan.fallback).toBeUndefined()
+    expect(groups(plan)).toEqual(['visual-tour', 'visual-tour-stress'])
+    expect(plan.flags).toMatchObject({
+      http: true,
+      production: false,
+      integration: false,
+      test: false,
+      build: false,
+      e2e_build: true,
+    })
+  })
   it('selects both browser groups for a Markdown viewer harness change', () => {
     const plan = classifyFiles(['apps/sim/scripts/test-markdown-viewer-e2e.ts'])
     expect(plan.fallback).toBeUndefined()
@@ -529,6 +544,8 @@ describe('CI task attribution through real Turborepo', () => {
       'sign-in-lockout',
       'sign-out-storage',
       'sso-oidc',
+      'visual-tour',
+      'visual-tour-stress',
       'workflow-stop-after',
     ])
     expect(plan.typecheckPackages).toContain('@sim/app')
