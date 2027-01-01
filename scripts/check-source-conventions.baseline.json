@@ -1179,12 +1179,7 @@
   "ui-internal-terms": {},
   "eager-mothership-chat": {},
   "find-highlight": {},
-  "render-browser-global": {
-    "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/search-modal.tsx": 1
-  },
-  "icon-button-resize": {
-    "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/image.tsx": 2,
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/components/output-panel/output-panel.tsx": 1
-  },
+  "render-browser-global": {},
+  "icon-button-resize": {},
   "empty-line-action": {}
 }

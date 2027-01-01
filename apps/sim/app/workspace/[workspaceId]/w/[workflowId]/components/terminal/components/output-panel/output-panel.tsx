@@ -235,7 +235,7 @@ export const OutputPanel = React.memo(function OutputPanel({
               variant='ghost'
               size='icon-sm'
               aria-label='Back'
-              className='size-11 md:hidden'
+              className='max-md:pointer-coarse:size-11 md:hidden'
               onClick={(event) => {
                 event.stopPropagation()
                 onBackToLogs()
