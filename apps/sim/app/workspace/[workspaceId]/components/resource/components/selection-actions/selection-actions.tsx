@@ -113,10 +113,11 @@ export function ResourceSelectionActions({
 
   return (
     <div role='group' aria-label='Selection actions' className='flex min-w-0 items-center gap-1'>
+      {/* A narrow bar puts the selection on its own row, so the count starts on the search's edge. */}
       <span
         role='status'
         className={cn(
-          'min-w-0 truncate px-2 text-sm tabular-nums',
+          'min-w-0 truncate px-2 text-sm tabular-nums @max-lg/toolbar:pl-0',
           exceedsLimit ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
         )}
       >

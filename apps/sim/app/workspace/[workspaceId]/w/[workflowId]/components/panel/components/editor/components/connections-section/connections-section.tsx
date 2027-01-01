@@ -48,7 +48,7 @@ export function ConnectionsSection({
         />
       </div>
 
-      <div className='flex shrink-0 px-2.5 py-1.25'>
+      <div className='flex shrink-0 px-2 py-1.25'>
         <DisclosureToggle
           label='Connections'
           expanded={!isAtMinHeight}
@@ -56,7 +56,8 @@ export function ConnectionsSection({
         />
       </div>
 
-      <div className='flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>{children}</div>
+      {/* Rows pad 6px, so a row's tile sits on the label's 8px line with its hover fill past it. */}
+      <div className='flex-1 overflow-x-hidden overflow-y-auto px-0.5 pb-2'>{children}</div>
     </div>
   )
 }
