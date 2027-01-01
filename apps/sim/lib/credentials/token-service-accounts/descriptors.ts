@@ -3217,6 +3217,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'In Miro, open Settings > Your apps and create an app in your Developer team with Expire user authorization token left unticked. Give it the boards:read and boards:write scopes, click Install app and get OAuth token, choose the team whose boards your workflows use, and paste the token shown.',
     invalidCredentialsHelp:
       'Miro rejected this token. Copy the access token shown after Install app and get OAuth token, not the app’s client ID or secret, and use an app created without expiring tokens: an expiring token stops working after an hour.',
+  },
   [EXPENSIFY_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: EXPENSIFY_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'Expensify',

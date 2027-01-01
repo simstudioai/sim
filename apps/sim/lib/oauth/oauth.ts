@@ -2394,6 +2394,12 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         serviceAccountProviderId: 'miro-service-account',
         icon: MiroIcon,
         baseProviderIcon: MiroIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'miro',
+  },
   expensify: {
     name: 'Expensify',
     icon: ExpensifyIcon,
@@ -2410,7 +2416,6 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         authType: 'service_account',
       },
     },
-    defaultService: 'miro',
     defaultService: 'expensify',
   },
   coda: {

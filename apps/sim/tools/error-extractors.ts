@@ -850,6 +850,8 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       if (typeof message === 'string' && message) return message
       return errorInfo?.statusText
     },
+  },
+  {
     id: 'expensify-errors',
     description:
       'Expensify Integration Server reply: {responseCode, responseMessage}, sent as text/plain. Job failures arrive with HTTP 200 and are read by each tool; this covers the rest, such as a 429',
