@@ -378,7 +378,7 @@ export default function ChatClient({ identifier }: ChatClientProps) {
         showScrollButton={showScrollButton}
         messagesContainerRef={attachMessagesContainer}
         messagesEndRef={messagesEndRef as RefObject<HTMLDivElement>}
-        scrollToBottom={() => scrollToBottom({ behavior: 'smooth', force: true })}
+        scrollToBottom={() => scrollToBottom({ force: true })}
         chatConfig={chatConfig}
       />
 

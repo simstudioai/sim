@@ -1,15 +1,14 @@
 'use client'
 
 import { useConsentManager, useHeadlessConsentUI } from '@c15t/nextjs/headless'
-import { Chip, textLinkClass } from '@sim/emcn'
+import { Chip, EASE_OUT, textLinkClass } from '@sim/emcn'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
 
 /** Shared expo-out easing and timings, matching the toast stack's motion. */
-const EASE = [0.22, 1, 0.36, 1] as const
-const ENTER_TRANSITION = { duration: 0.28, ease: EASE } as const
-const EXPAND_TRANSITION = { duration: 0.22, ease: EASE } as const
+const ENTER_TRANSITION = { duration: 0.28, ease: EASE_OUT } as const
+const EXPAND_TRANSITION = { duration: 0.22, ease: EASE_OUT } as const
 
 const CATEGORIES_COLLAPSED = { height: 0, opacity: 0 } as const
 const CATEGORIES_OPEN = { height: 'auto', opacity: 1 } as const

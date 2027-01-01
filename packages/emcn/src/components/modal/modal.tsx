@@ -61,11 +61,15 @@ function attachModalViewport(element: HTMLDivElement | null) {
 }
 
 /**
- * Shared animation classes for modal transitions.
- * Mirrors the legacy `Modal` component to ensure consistent behavior.
+ * Open/close animation shared by the scrim and the dialog, so both run on the same
+ * strong `ease-out` and the same timing and finish together: 200ms in, 150ms out.
+ * `animation-duration-*` times only the keyframes. `duration-*` would also set a
+ * transition duration, turning the readiness `visibility` flip into a transition
+ * that keeps the dialog hidden when deferred focus runs, so focus would fall to
+ * <body>.
  */
 const ANIMATION_CLASSES =
-  'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:animate-none'
+  'ease-out animation-duration-200 data-[state=closed]:animation-duration-150 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:animate-none'
 
 /**
  * Renderer layers announce themselves before becoming visible so native
@@ -619,10 +623,7 @@ const ModalContent = React.forwardRef<
             className={cn(
               'pointer-events-auto flex max-h-[84vh] flex-col text-control max-md:max-h-[calc(var(--modal-viewport-height,100dvh)_-_2rem)]',
               ANIMATION_CLASSES,
-              // Times only the open/close animation. `duration-200` would also set a transition
-              // duration, turning the readiness `visibility` flip into a transition that keeps the
-              // dialog hidden when deferred focus runs, so focus would fall to <body>.
-              'animation-duration-200 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
+              'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
               !nativeSurfaceReady && 'data-[state=open]:[animation-play-state:paused]',
               MODAL_SIZES[size],
               className

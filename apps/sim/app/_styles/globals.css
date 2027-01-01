@@ -190,8 +190,13 @@
   --container-home: 75rem;
   --spacing-page-block: 54px;
 
+  /**
+   * The strong ease-out every entering and exiting surface uses (`ease-out`), in place of
+   * Tailwind's gentle default. The same curve is `EASE_OUT` in `@sim/emcn` for framer-motion.
+   */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
   --animate-running-hatch-scroll: running-hatch-scroll 900ms linear infinite;
-  --animate-ring-pulse: ring-pulse 1.5s ease-in-out infinite;
   --animate-stream-fade-in: stream-fade-in 300ms ease-out forwards;
   --animate-slide-in-bottom: slide-in-bottom 400ms cubic-bezier(0.16, 1, 0.3, 1);
   /* Deliberately slower than tw-animate-css's own 200ms ease-out default. */
@@ -258,16 +263,6 @@
   }
   to {
     transform: translateX(0);
-  }
-}
-
-@keyframes ring-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 1.5px var(--border-success);
-  }
-  50% {
-    box-shadow: 0 0 0 4px var(--border-success);
   }
 }
 

@@ -33,10 +33,12 @@ import {
   chipHoverSurfaceClass,
   chipPrimaryFillTokens,
   chipRadiusClass,
+  controlTransitionClass,
   destructiveHoverClass,
   focusRingClass,
   focusRingOnFillClass,
   forcedColorsEdgeClass,
+  pressScaleClass,
 } from './chrome'
 
 /**
@@ -89,7 +91,7 @@ import {
  * {@link chipHoverSurfaceClass}.
  */
 const chipVariants = cva(
-  `group group/chip cursor-pointer ${chipGeometryUnroundedClass} ${focusRingClass} transition-colors disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11`,
+  `group group/chip cursor-pointer ${chipGeometryUnroundedClass} ${focusRingClass} ${controlTransitionClass} disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11`,
   {
     variants: {
       variant: {
@@ -171,6 +173,12 @@ const chipVariants = cva(
         className: 'hover-hover:tint-hover',
       },
       { variant: 'filled', active: true, className: 'tint-active' },
+      /** A chip with its own shape sinks when pressed; a bare chip or a full-width row only tints. */
+      {
+        variant: ['primary', 'destructive', 'border-shadow'],
+        fullWidth: false,
+        className: pressScaleClass,
+      },
       { destructiveHover: true, className: destructiveHoverClass },
     ],
     defaultVariants: {

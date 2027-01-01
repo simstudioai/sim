@@ -735,10 +735,7 @@ const Combobox = memo(
             `[data-option-index="${effectiveHighlightedIndex}"]`
           )
           if (highlightedElement) {
-            highlightedElement.scrollIntoView({
-              behavior: 'smooth',
-              block: 'nearest',
-            })
+            highlightedElement.scrollIntoView({ block: 'nearest' })
           }
         }
       }, [effectiveHighlightedIndex, optionVirtualizer, virtualizeOptions])

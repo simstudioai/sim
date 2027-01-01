@@ -237,7 +237,7 @@ export function WorkflowTypeTag({
 }: WorkflowTypeTagProps) {
   const typeAccent = getWorkflowTypeAccent(type)
   const sharedClassName = cn(
-    'shrink-0 justify-center transition-opacity duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]',
+    'shrink-0 justify-center transition-opacity duration-150 ease-out',
     !isEnabled && 'opacity-50'
   )
   /**

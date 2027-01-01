@@ -32,6 +32,14 @@
  * - `hover-scale` (`sim-styling.md` "Tailwind" 4): a hover variant (`hover:`, `hover-hover:`,
  *   `group-hover…:`) that scales, translates or blurs. Hover feedback is a tint, not motion; `active:scale-`
  *   press feedback is not counted.
+ * - `transition-all` (`sim-styling.md` "Tailwind" 4): the `transition-all` class, under any
+ *   variant. It animates whatever else changes on the element (a border width, a layout size, a
+ *   colour set by another state), so a transition names its properties. Read in UI modules, the
+ *   shells, emcn's own source and the canvas renderer.
+ * - `press-scale` (`sim-styling.md` "Tailwind" 4): a scale behind an `active:` variant outside
+ *   emcn. Press feedback is emcn's `pressScaleClass` (97%, never while disabled, none under reduced
+ *   motion), so every pressable control sinks the same way. Read in UI modules, the shells and the
+ *   canvas renderer.
  * - `arbitrary-radius-shadow` (`sim-styling.md` "Never"): a `rounded-[…]`
  *   or `shadow-[…]` whose value is a literal, not one `var(--…)` or `inherit`. Radii and shadows
  *   are tokens (`rounded-lg`, `rounded-card`, `shadow-kbd`). It owns the retired
@@ -102,6 +110,10 @@ const FIXES = {
     'Reveal on the row\'s hover with plain `group-hover/x:` (and `group-focus-within/x:`); `hover-hover:group-hover…` also needs the hidden element itself hovered, so it never shows (.claude/rules/sim-styling.md "States").',
   'hover-scale':
     'Hover feedback is the `--surface-hover` tint with `transition-colors`; drop the hover scale, translate or blur (.claude/rules/sim-styling.md "Tailwind" 4).',
+  'transition-all':
+    'Name the properties that change: `transition-colors`, `transition-opacity`, `transition-[opacity,scale]` (Tailwind v4 `scale-*`/`translate-*` write `scale`/`translate`, not `transform`). `transition-all` also animates a border width or a layout size that should jump (.claude/rules/sim-styling.md "Tailwind" 4).',
+  'press-scale':
+    'Use `pressScaleClass` from `@sim/emcn` (with `scale` in the transition list), or a `Chip`/`Button` variant that already takes it; a bare or full-width control answers a press with its tint (.claude/rules/sim-styling.md "Tailwind" 4).',
   'selection-colour':
     'Delete the selection override: text selection is the global `::selection` (`--selection-muted`, no ink override) in apps/sim/app/_styles/globals.css, the same on every surface (.claude/rules/sim-styling.md "Color Tokens").',
   'arbitrary-spacing':
@@ -469,6 +481,15 @@ const isLinkUnderline = (token: string, text: string) =>
   utilityOf(token) === 'underline' &&
   AT_REST_OR_HOVER.test(variantPrefixOf(token))
 
+/** The canvas renderer: app UI drawn from a package, held to the motion rules. */
+const RENDERER_MODULE = /^packages\/workflow-renderer\/src\//
+
+/** A scale utility, negative or per axis: `scale-97`, `-scale-x-100`, `scale-[0.96]`. */
+const SCALE_UTILITY = /^-?scale-/
+
+/** A variant chain that applies while pressed: `active:`, `motion-safe:active:not-disabled:`. */
+const PRESS_VARIANT = /(?:^|:)active:/
+
 const CHECKS: Array<Check<StylingRule>> = [
   {
     wants: (f) => (f.inSim || f.shell) && !f.test && /text-\[\d/.test(f.source),
@@ -533,6 +554,30 @@ const CHECKS: Array<Check<StylingRule>> = [
       /\bbg-black\b/.test(f.source),
     find: (f, program) =>
       findTokens(f.path, program, 'scrim-colour', (token) => RAW_SCRIM.test(utilityOf(token))),
+  },
+  {
+    wants: (f) =>
+      (f.styled || f.chrome || (RENDERER_MODULE.test(f.path) && !f.test)) &&
+      f.source.includes('transition-all'),
+    find: (f, program) =>
+      findTokens(
+        f.path,
+        program,
+        'transition-all',
+        (token) => utilityOf(token) === 'transition-all'
+      ),
+  },
+  {
+    wants: (f) =>
+      (f.styled || (RENDERER_MODULE.test(f.path) && !f.test)) && f.source.includes('active:'),
+    find: (f, program) =>
+      findTokens(
+        f.path,
+        program,
+        'press-scale',
+        (token) =>
+          PRESS_VARIANT.test(variantPrefixOf(token)) && SCALE_UTILITY.test(utilityOf(token))
+      ),
   },
 ]
 
