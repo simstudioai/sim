@@ -205,7 +205,7 @@ describe('Escape in a search field', () => {
     )
   }
 
-  it('clears a typed query instead of closing, then closes on the next Escape', () => {
+  it('clears a typed query instead of closing, ignores a held repeat, then closes on the next Escape', () => {
     const onOpenChange = vi.fn()
     mount(<SearchModal onOpenChange={onOpenChange} />)
     const field = document.querySelector<HTMLInputElement>('input[aria-label="Search people"]')
@@ -218,6 +218,19 @@ describe('Escape in a search field', () => {
       )
     })
     expect(field.value).toBe('')
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    // Holding the key repeats it: the repeat after the clear must not close the dialog.
+    act(() => {
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+          repeat: true,
+        })
+      )
+    })
     expect(onOpenChange).not.toHaveBeenCalled()
 
     act(() => {

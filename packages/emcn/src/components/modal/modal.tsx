@@ -60,12 +60,12 @@ function attachModalViewport(element: HTMLDivElement | null) {
 }
 
 /** The first Escape in a filled `SearchField` clears it; only the next one closes the dialog. */
+function isSearchField(target: EventTarget | null): target is HTMLInputElement {
+  return target instanceof HTMLInputElement && target.dataset.clearOnEscape !== undefined
+}
+
 function isClearingSearch(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLInputElement &&
-    target.dataset.clearOnEscape !== undefined &&
-    target.value !== ''
-  )
+  return isSearchField(target) && target.value !== ''
 }
 
 /**
@@ -641,7 +641,9 @@ const ModalContent = React.forwardRef<
             onEscapeKeyDown={(e) => {
               // Radix reads `defaultPrevented`; stopPropagation alone would not block it.
               const clearingSearch = isClearingSearch(e.target)
-              if (dismissDisabled || clearingSearch) e.preventDefault()
+              // A held Escape that just cleared the field must not go on to close the dialog.
+              const heldInSearch = e.repeat && isSearchField(e.target)
+              if (dismissDisabled || clearingSearch || heldInSearch) e.preventDefault()
               // A clearing Escape still has to reach the search field, which empties its query.
               if (!clearingSearch) e.stopPropagation()
               onEscapeKeyDown?.(e)
