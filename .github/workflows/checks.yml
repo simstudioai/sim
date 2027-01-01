@@ -560,7 +560,7 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
-      # WebKit runs from a container on Blacksmith.
+      # Mobile WebKit runs from a container on Blacksmith.
       - name: Install the browser's system packages
         if: matrix.browser == 'chromium' || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith')
         uses: ./.github/actions/apt-snapshot

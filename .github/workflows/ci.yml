@@ -8,7 +8,7 @@ name: ci
 # A repo variable, not a committed value: during a Blacksmith outage there is no
 # working CI to merge a switchover through. Only unset/'blacksmith' selects
 # Blacksmith; anything unrecognized selects GitHub so a typo can't queue jobs
-# against the provider you're escaping. Integration, build, HTTP and browser jobs and their cache
+# against the provider you're escaping. Integration, build, HTTP acceptance and browser jobs and their cache
 # actions share this predicate. Task planning and the aggregate gate use free GitHub runners.
 #
 # GitHub mode is break-glass, not a peer — cold layers, slower runs. The app image
