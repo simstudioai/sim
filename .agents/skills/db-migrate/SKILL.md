@@ -32,7 +32,7 @@ Never put expand and contract in the same PR. If this PR both removes the code t
 | Rename a column/table | add the new name; code dual-writes / reads new-then-old | drop the old name |
 | Drop a column/table | stop all reads/writes in code; ship it | `DROP` (annotate) |
 | Change a column type | add a new column of the new type; dual-write | backfill, swap reads, drop old |
-| Add FK / CHECK | `ADD CONSTRAINT ... NOT VALID`, then `VALIDATE CONSTRAINT` after a `COMMIT;` breakpoint (same migration, as `0548` does, or a later one). Until validated, it holds for new writes only: rows from before it are never checked (`constraint-never-validated`) | — |
+| Add FK / CHECK | `ADD CONSTRAINT ... NOT VALID`, then `VALIDATE CONSTRAINT` after a `COMMIT;` breakpoint (same migration, as `0548` does, or a later one). Until validated, it holds for new writes only: existing rows stay unchecked (`constraint-never-validated`) | — |
 | Change an FK's `ON DELETE` | after `COMMIT;`, one `DO` block guarded on `pg_constraint.confdeltype` that drops the key and re-adds it **under the same name** `NOT VALID` (code may match the name, e.g. a `23503` handler); then `SET lock_timeout = 0` → `VALIDATE CONSTRAINT` (see `0557`) | — |
 | Add UNIQUE / PRIMARY KEY to an existing table | `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS` (index pattern below), then `ADD CONSTRAINT ... UNIQUE USING INDEX` (or `PRIMARY KEY USING INDEX`) | — |
 | Add a column filled per row (`gen_random_uuid()` default, serial, identity) | add it nullable or with a constant default; `SET DEFAULT` for new rows separately; batched backfill | `SET NOT NULL` |

@@ -138,10 +138,7 @@ jobs:
             # production use guarded versioned migrations in the other branch.
             # push.ts refuses a non-local database unless SIM_DB_PUSH_ALLOW_HOST names
             # its host; this branch only ever holds the dev database URL.
-            dev_host="${DATABASE_URL#*://}"
-            dev_host="${dev_host%%[/?]*}"
-            dev_host="${dev_host##*@}"
-            dev_host="${dev_host%:*}"
+            dev_host="$(bun --no-env-file -e 'console.log(new URL(process.env.DATABASE_URL).hostname)')"
             SIM_DEV_DB_PUSH=1 SIM_DB_PUSH_ALLOW_HOST="$dev_host" bun run db:push --force < /dev/null
           else
             echo "Applying versioned migrations (db:migrate)"
