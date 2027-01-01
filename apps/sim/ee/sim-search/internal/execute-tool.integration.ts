@@ -597,7 +597,10 @@ describe('Organization Search tools in a workflow run', () => {
       { query: colleagueName }
     )
     expect(response.status).toBe(404)
-    expect(await response.json()).toEqual({ error: 'Organization not found' })
+    expect(await response.json()).toEqual({
+      error:
+        'Organization not found for this account. Switch to an account that belongs to the organization.',
+    })
   })
 
   it('takes the organization from the workflow, refusing one outside any organization', async () => {

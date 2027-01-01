@@ -17,6 +17,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } fro
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { isManagedCredentialGroupBindingLive } from '@/lib/credential-groups/credentials'
 import { lockPersonalEnvMap } from '@/lib/credentials/env-locks'
+import { credentialAccessClause, credentialMembershipJoin } from '@/lib/credentials/queries'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   getEffectiveWorkspacePermission,
@@ -1051,43 +1052,16 @@ export async function getEnrolledManagedOAuthCredentials(
     }))
 }
 
+/**
+ * The OAuth connections and service accounts Chat can use for `userId` in a workspace: those they
+ * are a member of and, for a workspace admin, every service account. A workspace admin's derived
+ * role never covers a teammate's OAuth connection here (`canUseCredentialDirectly`).
+ */
 export async function getAccessibleOAuthCredentials(
   workspaceId: string,
-  userId: string,
-  options?: { isWorkspaceAdmin?: boolean }
+  userId: string
 ): Promise<AccessibleOAuthCredential[]> {
-  const isWorkspaceAdmin =
-    options?.isWorkspaceAdmin ?? (await hasWorkspaceAdminAccess(userId, workspaceId))
-
-  if (isWorkspaceAdmin) {
-    const rows = await db
-      .select({
-        id: credential.id,
-        providerId: credential.providerId,
-        displayName: credential.displayName,
-        type: credential.type,
-        updatedAt: credential.updatedAt,
-      })
-      .from(credential)
-      .where(
-        and(
-          eq(credential.workspaceId, workspaceId),
-          inArray(credential.type, ['oauth', 'service_account'])
-        )
-      )
-
-    return rows
-      .filter((row): row is typeof row & { providerId: string } => Boolean(row.providerId))
-      .map((row) => ({
-        id: row.id,
-        providerId: row.providerId,
-        displayName: row.displayName,
-        role: 'admin' as const,
-        type: row.type as AccessibleOAuthCredential['type'],
-        updatedAt: row.updatedAt,
-      }))
-  }
-
+  const isWorkspaceAdmin = await hasWorkspaceAdminAccess(userId, workspaceId)
   const rows = await db
     .select({
       id: credential.id,
@@ -1098,28 +1072,22 @@ export async function getAccessibleOAuthCredentials(
       updatedAt: credential.updatedAt,
     })
     .from(credential)
-    .innerJoin(
-      credentialMember,
-      and(
-        eq(credentialMember.credentialId, credential.id),
-        eq(credentialMember.userId, userId),
-        eq(credentialMember.status, 'active')
-      )
-    )
+    .leftJoin(credentialMember, credentialMembershipJoin(userId))
     .where(
       and(
         eq(credential.workspaceId, workspaceId),
-        inArray(credential.type, ['oauth', 'service_account'])
+        inArray(credential.type, ['oauth', 'service_account']),
+        credentialAccessClause(userId, isWorkspaceAdmin, { direct: true })
       )
     )
 
   return rows
-    .filter((row): row is AccessibleOAuthCredential => Boolean(row.providerId))
+    .filter((row): row is typeof row & { providerId: string } => Boolean(row.providerId))
     .map((row) => ({
       id: row.id,
-      providerId: row.providerId!,
+      providerId: row.providerId,
       displayName: row.displayName,
-      role: row.role,
+      role: row.role ?? 'admin',
       type: row.type as AccessibleOAuthCredential['type'],
       updatedAt: row.updatedAt,
     }))

@@ -32,6 +32,7 @@ import {
   authorizeOrganizationAttempt,
   withRefusalAudit,
 } from '@/lib/core/application/attempt-authorization'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import {
@@ -110,6 +111,7 @@ interface ApprovalWorkspace {
  */
 async function selectApprovalWorkspaces(
   inviterId: string,
+  inviterHoldsGrants: boolean,
   workspaceIds: readonly string[]
 ): Promise<{ workspaces: ApprovalWorkspace[]; inviterIsApprover: boolean }> {
   const approval: ApprovalWorkspace[] = []
@@ -118,7 +120,8 @@ async function selectApprovalWorkspaces(
     /** A missing workspace reads as needing no approval; the invitation path reports it. */
     const { organizationId, groupRequires, isApprover } = await readInvitationApproval(
       inviterId,
-      workspaceId
+      workspaceId,
+      { holdsGrants: inviterHoldsGrants }
     )
     if (!organizationId || !groupRequires) continue
     const workspaceDetails = await getWorkspaceWithOwner(workspaceId)
@@ -162,7 +165,18 @@ export const sendInvitationBatch: OperationUseCase<
   },
 }
 
-async function executeInvitationBatch(
+function executeInvitationBatch(
+  principal: Principal,
+  input: SendInvitationBatchInput,
+  operation: ApplicationOperation,
+  request?: OrchestrationRequestContext
+): Promise<SendInvitationBatchResult> {
+  return withExemptionAudit({ principal, operation }, () =>
+    inviteBatch(principal, input, operation, request)
+  )
+}
+
+async function inviteBatch(
   principal: Principal,
   input: SendInvitationBatchInput,
   operation: ApplicationOperation,
@@ -234,6 +248,7 @@ async function executeInvitationBatch(
   await authorizeCredential()
   const { workspaces: approvalWorkspaces, inviterIsApprover } = await selectApprovalWorkspaces(
     actorId,
+    actorHoldsGrants,
     workspaceIds
   )
   if (approvalWorkspaces.length > 0 && isInvitationsDisabled) throw new InvitationsNotAllowedError()
@@ -351,7 +366,10 @@ async function executeInvitationBatch(
       await authorizeLockedCredential(tx, workspace)
       /** Every advisory lock of the write is already held; the group lock is the leaf. */
       await lockInvitationApprovalGroups(tx, [workspace.id])
-      const approval = await readInvitationApproval(actorId, workspace.id, { executor: tx })
+      const approval = await readInvitationApproval(actorId, workspace.id, {
+        holdsGrants: actorHoldsGrants,
+        executor: tx,
+      })
       if (needsInvitationApproval(approval)) throw new InvitationApprovalChangedError()
       if (admission === 'invite' || !approval.groupRequires)
         await assertWorkspaceCapability(
@@ -469,6 +487,7 @@ async function executeInvitationBatch(
       case 'request': {
         const filed = await fileWorkspaceMembershipRequest({
           inviterId: actorId,
+          inviterHoldsGrants: actorHoldsGrants,
           inviterName: identity.inviterName,
           workspaceId: route.workspace.workspaceId,
           organizationId: route.workspace.organizationId,

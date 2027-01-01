@@ -94,8 +94,12 @@ async function listAccounts(
     userId,
     includeExpired: true,
   })
+  /** Only a connected calendar is about to be read, so only then is an admin using an exemption. */
+  const connected = providers.filter((provider) =>
+    accounts.some(({ providerId }) => providerId === CALENDARS[provider].providerId)
+  )
   const allowed = await Promise.all(
-    providers.map(async (provider) => ((await isAllowed(actor, provider)) ? [provider] : []))
+    connected.map(async (provider) => ((await isAllowed(actor, provider)) ? [provider] : []))
   )
   return allowed.flat().flatMap((provider) =>
     accounts

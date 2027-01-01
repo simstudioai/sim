@@ -17,5 +17,10 @@ export function slackSearchOnboardingUrl(token: string) {
 
 export const SLACK_SEARCH_CONNECT_ACCOUNT =
   'Get started with Sim to search your organization from Slack. Sign in or create an account using your Slack email, then complete your organization’s invitation or SSO setup.'
+/** Added for a customer's own app, where a member is known by their Slack account and not by email. */
+export const SLACK_SEARCH_OTHER_EMAIL =
+  'Already use Sim with a different email? Connect this Slack account under Integrations in Sim, then ask again.'
+export const SLACK_SEARCH_CONNECT_SLACK =
+  'Connect your Slack account in Sim so I can confirm it’s you, then retry this question. If Slack isn’t listed there, ask an organization admin to add it.'
 export const SLACK_SEARCH_CONNECT_SOURCES =
   'Connect your accounts in Sim, then retry this question.'

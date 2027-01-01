@@ -147,6 +147,8 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',
+          // Without this, a diagram that fails to draw leaves its unsanitized markup in the document.
+          suppressErrorRendering: true,
           theme: 'base',
           themeCSS: mermaidWorkflowCss(String(themeVariables.fontFamily)),
           flowchart: {

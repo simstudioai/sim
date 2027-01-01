@@ -1,29 +1,45 @@
 import { workspace } from '@sim/db/schema'
+import { permissionSatisfies } from '@sim/platform-authz/predicates'
 import { and, eq, isNull } from 'drizzle-orm'
 import { MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
 import { expandAccessGrantItems, type ExpandedAccessGrantItem } from '@/lib/access-grants/items'
 import {
   findPersonalAccessGrant,
+  findRequestedWorkspaceGrant,
   isAtPersonalAccessGrantCap,
-  isOrganizationMember,
+  isAtSharedAccessGrantCap,
   PERSONAL_ACCESS_GRANT_CAP_MESSAGE,
+  REQUESTED_WORKSPACE_GRANT_CAP_MESSAGE,
 } from '@/lib/access-grants/repository'
-import { loadAccessRequestMembership } from '@/lib/access-requests/application/authorization'
+import {
+  isFiledMembership,
+  loadAccessRequestMembership,
+} from '@/lib/access-requests/application/authorization'
 import { fingerprintOf } from '@/lib/access-requests/application/kinds/shared'
 import type { AccessRequestKindReviewArgs } from '@/lib/access-requests/application/kinds/types'
 import { prepareAccessRequestPolicy } from '@/lib/access-requests/application/prepare'
-import { loadAccessRequestGroupImpact } from '@/lib/access-requests/impact'
+import { loadAccessRequestGroupImpact, loadWorkspaceImpact } from '@/lib/access-requests/impact'
 import {
   evaluateAccessRequestTarget,
   loadAccessRequestPolicy,
   loadMemberLimit,
 } from '@/lib/access-requests/policy'
-import { presentAccessRequest, type StoredAccessRequest } from '@/lib/access-requests/repository'
-import { requestableAccessRequestTargetSchema } from '@/lib/access-requests/schemas'
+import {
+  loadPendingEntry,
+  loadRequesters,
+  presentAccessRequest,
+  type StoredAccessRequest,
+} from '@/lib/access-requests/repository'
+import { type AccessRequestedFor, isWorkspaceOnlyTarget } from '@/lib/access-requests/requested-for'
+import {
+  type AccessRequestApplyOutcome,
+  requestableAccessRequestTargetSchema,
+} from '@/lib/access-requests/schemas'
 import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
 import {
   type AccessRequestCatalog,
   type AccessRequestScope,
+  getAccessGrantTargetParents,
   getAccessRequestTargetKey,
   isWorkspaceMembershipTarget,
   type PolicyAccessRequestTarget,
@@ -32,10 +48,8 @@ import {
 import type { AccessRequestOutcomeChoice, AccessRequestPreview } from '@/lib/access-requests/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
-import { isAccessItemRestricted, parseAccessItemKey } from '@/lib/permission-groups/access-items'
+import { accessItemKey } from '@/lib/permission-groups/access-items'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
-import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 
 /**
  * Loads the deployment catalog a group-policy or credit-cap review evaluates against, before any
@@ -63,7 +77,9 @@ function policyFingerprintInputs(state: {
   limit: Awaited<ReturnType<typeof loadMemberLimit>>
   enabled: boolean
   unavailableReason: string | null
-  /** Only a `grant` outcome adds to the inputs, so a `policy` approval keeps its fingerprint. */
+  /** Everyone a workspace entry decides together, so one who joins or withdraws is noticed. */
+  entry: readonly string[] | null
+  /** Only a grant outcome adds to the inputs, so a `policy` approval keeps its fingerprint. */
   choice: AccessRequestOutcomeChoice | null
   grantFingerprint: unknown
 }) {
@@ -80,42 +96,41 @@ function policyFingerprintInputs(state: {
     limit: state.limit,
     enabled: state.enabled,
     unavailableReason: state.unavailableReason,
+    ...(state.entry ? { entry: state.entry } : {}),
     ...(state.choice ? { choice: state.choice, grant: state.grantFingerprint } : {}),
   }
 }
 
-/** What a `grant` outcome would give, as the preview shows it and the apply writes it. */
+/** The outcomes that can work for an item asked for in a place, in the order they are offered. */
+function availableOutcomes(
+  row: StoredAccessRequest,
+  target: PolicyAccessRequestTarget,
+  catalog: AccessRequestCatalog
+): AccessRequestApplyOutcome[] {
+  if (!row.workspaceId) return ['grant', 'policy']
+  return isWorkspaceOnlyTarget(target, catalog)
+    ? ['workspace_grant', 'policy']
+    : ['grant', 'workspace_grant', 'policy']
+}
+
+/** What a grant outcome would give, as the preview shows it and the apply writes it. */
 export interface GrantOutcomePlan {
-  /** The item and its prerequisites, as the requester's personal grant stores them. */
+  /** The item and its prerequisites, as the grant stores them. */
   items: ExpandedAccessGrantItem[]
-  /** Where it applies: the request's workspace, or everywhere for a request outside one. */
+  /** Where it applies: one workspace, or everywhere. */
   places: { appliesEverywhere: boolean; workspaceIds: string[] }
+  /** For a `grant` outcome, the requests whose person does not have the item there yet. */
+  recipients: StoredAccessRequest[]
+  /** Everyone it would give the item to already has it there. */
+  alreadyAvailable: boolean
   problem: string | null
 }
 
-/**
- * Whether the requester can already use every item at the request's place, through their group or
- * grants there: the workspace they asked from, or their account-level access for a request made
- * outside any workspace.
- */
-async function isAvailableToRequester(
-  executor: DbOrTx,
-  row: StoredAccessRequest,
-  items: readonly ExpandedAccessGrantItem[]
-): Promise<boolean> {
-  const [group, held] = await loadGroupAndGrants(
-    row.requesterId,
-    row.organizationId,
-    row.workspaceId,
-    executor
-  )
-  const config = applyAccessGrants(group?.config ?? null, held).config
-  if (!config) return true
-  return items.every((entry) => {
-    const item = parseAccessItemKey(entry.key)
-    return item !== null && !isAccessItemRestricted(item, config)
-  })
-}
+/** Whether a grant holding `itemKeys` has room for whichever of `items` it lacks. */
+export const fitsItems =
+  (items: readonly ExpandedAccessGrantItem[]) => (itemKeys: readonly string[]) =>
+    itemKeys.length + items.filter((item) => !itemKeys.includes(item.key)).length <=
+    MAX_ACCESS_GRANT_ITEMS
 
 /**
  * Whether approval can give the requester the items on a personal grant: they are under the
@@ -125,6 +140,7 @@ async function isAvailableToRequester(
 async function hasPersonalGrantRoom(
   executor: DbOrTx,
   row: StoredAccessRequest,
+  workspaceId: string | null,
   items: readonly ExpandedAccessGrantItem[]
 ): Promise<boolean> {
   if (!(await isAtPersonalAccessGrantCap(executor, row.organizationId, row.requesterId)))
@@ -133,52 +149,129 @@ async function hasPersonalGrantRoom(
     executor,
     row.organizationId,
     row.requesterId,
-    row.workspaceId,
+    workspaceId,
     undefined,
-    (itemKeys) =>
-      itemKeys.length + items.filter((item) => !itemKeys.includes(item.key)).length <=
-      MAX_ACCESS_GRANT_ITEMS
+    fitsItems(items)
+  )
+  return reusable !== null
+}
+
+/** {@link hasPersonalGrantRoom} for the workspace's own grant and the organization's grant cap. */
+async function hasWorkspaceGrantRoom(
+  executor: DbOrTx,
+  organizationId: string,
+  workspaceId: string,
+  items: readonly ExpandedAccessGrantItem[]
+): Promise<boolean> {
+  if (!(await isAtSharedAccessGrantCap(executor, organizationId))) return true
+  const reusable = await findRequestedWorkspaceGrant(
+    executor,
+    organizationId,
+    workspaceId,
+    undefined,
+    fitsItems(items)
   )
   return reusable !== null
 }
 
 /**
- * What approving with the `grant` outcome would do: the requester's personal grant gives them the
- * item and its prerequisites, in the request's workspace, or for a request outside any workspace
- * everywhere: in every workspace whose group marks the item requestable, and outside workspaces.
+ * What approving with a grant outcome would do. `grant` gives each of `requests`' people the item
+ * and its prerequisites on their personal grant, in the request's workspace or everywhere: in
+ * every workspace whose group marks the item requestable, and outside workspaces.
+ * `workspace_grant` gives them to the workspace. Whoever already has the item there, by another
+ * grant for example, is given nothing, so nothing about a grant can stand in the way.
  */
 async function planGrantOutcome(
   executor: DbOrTx,
   row: StoredAccessRequest,
+  requests: readonly StoredAccessRequest[],
   target: PolicyAccessRequestTarget,
-  catalog: AccessRequestCatalog
+  catalog: AccessRequestCatalog,
+  choice: AccessRequestOutcomeChoice,
+  isMember: (request: StoredAccessRequest) => boolean,
+  hasAlready: (
+    request: StoredAccessRequest,
+    requestedFor: AccessRequestedFor,
+    itemKeys: readonly string[]
+  ) => Promise<boolean>
 ): Promise<GrantOutcomePlan> {
-  const places = {
-    appliesEverywhere: row.workspaceId === null,
-    workspaceIds: row.workspaceId ? [row.workspaceId] : [],
+  const toWorkspace = choice.outcome === 'workspace_grant'
+  const appliesEverywhere = !toWorkspace && choice.appliesIn === 'everywhere'
+  const plan: GrantOutcomePlan = {
+    items: [],
+    places: {
+      appliesEverywhere,
+      workspaceIds: row.workspaceId && !appliesEverywhere ? [row.workspaceId] : [],
+    },
+    recipients: [],
+    alreadyAvailable: false,
+    problem: null,
   }
-  if (!(await isOrganizationMember(executor, row.organizationId, row.requesterId)))
+  if (!availableOutcomes(row, target, catalog).includes(choice.outcome))
     return {
-      items: [],
-      places,
-      problem: 'Grants are only for organization members. Change the group instead.',
+      ...plan,
+      problem: toWorkspace
+        ? 'This request was not made in a workspace, so no workspace can be given it.'
+        : 'Only automated runs use this item, and they never use a person’s grant. Give it to the workspace instead.',
     }
+  if (!row.workspaceId && !appliesEverywhere)
+    return {
+      ...plan,
+      problem: 'This request was not made in a workspace, so it can only apply everywhere.',
+    }
+  const itemKeys = [target, ...getAccessGrantTargetParents(target, catalog)].map(accessItemKey)
+  if (toWorkspace) {
+    if (await hasAlready(row, 'workspace', itemKeys)) return { ...plan, alreadyAvailable: true }
+  } else {
+    const reach = appliesEverywhere && row.workspaceId ? 'requester_everywhere' : 'requester'
+    for (const request of requests)
+      if (!(await hasAlready(request, reach, itemKeys))) plan.recipients.push(request)
+    if (requests.length > 0 && plan.recipients.length === 0)
+      return { ...plan, alreadyAvailable: true }
+    for (const request of plan.recipients)
+      if (!isMember(request))
+        return {
+          ...plan,
+          problem:
+            'Personal grants are only for organization members. Give the workspace a grant or change the group instead.',
+        }
+  }
   try {
-    const items = expandAccessGrantItems([getAccessRequestTargetKey(target)], catalog, {
-      limitedToWorkspaces: row.workspaceId !== null,
+    plan.items = expandAccessGrantItems([getAccessRequestTargetKey(target)], catalog, {
+      audience: toWorkspace ? 'workspaces' : 'people',
+      limitedToWorkspaces: !appliesEverywhere,
     })
-    return { items, places, problem: null }
   } catch (error) {
     if (error instanceof OrchestrationError && error.code === 'validation')
-      return { items: [], places, problem: error.message }
+      return { ...plan, problem: error.message }
     throw error
   }
+  if (toWorkspace && row.workspaceId) {
+    if (!(await hasWorkspaceGrantRoom(executor, row.organizationId, row.workspaceId, plan.items)))
+      plan.problem = REQUESTED_WORKSPACE_GRANT_CAP_MESSAGE
+    return plan
+  }
+  for (const request of plan.recipients)
+    if (
+      !(await hasPersonalGrantRoom(
+        executor,
+        request,
+        appliesEverywhere ? null : row.workspaceId,
+        plan.items
+      ))
+    )
+      plan.problem = PERSONAL_ACCESS_GRANT_CAP_MESSAGE
+  return plan
 }
 
 /**
  * A group-policy or member credit-cap request as it stands. Checks the requester's present scope
  * before inspecting or modifying any governing policy. Given `lockingTx`, it locks the scope rows
  * and the governing policy in that transaction.
+ *
+ * People asking for a workspace are decided together: `requests` are the ones still in the place
+ * and under the group they filed from, and `stale` the rest, which a decision closes. The entry is
+ * approvable while any of its requests is current.
  */
 export async function loadPolicyReview({
   executor: reader,
@@ -189,7 +282,6 @@ export async function loadPolicyReview({
 }: AccessRequestKindReviewArgs) {
   const executor = lockingTx ?? reader
   const forUpdate = Boolean(lockingTx)
-  const request = await presentAccessRequest(executor, row)
   if (!prepared?.policy)
     throw new OrchestrationError('internal', 'Request preview preparation is missing')
   const scope: AccessRequestScope = row.workspaceId
@@ -207,69 +299,156 @@ export async function loadPolicyReview({
     const [canonical] = forUpdate ? await query.for('update').limit(1) : await query.limit(1)
     canonicalWorkspaceValid = Boolean(canonical && canonical.organizationId === row.organizationId)
   }
-  const membership = canonicalWorkspaceValid
-    ? await loadAccessRequestMembership(
-        executor,
-        row.requesterId,
-        scope,
-        row.organizationId,
-        forUpdate
+  const { catalog, entitled } = prepared.policy
+  const target = requestableAccessRequestTargetSchema.parse(row.target)
+  const { requestedFor } = row
+  const entry =
+    requestedFor === 'workspace' && row.workspaceId && row.status === 'pending'
+      ? await loadPendingEntry(
+          executor,
+          {
+            organizationId: row.organizationId,
+            workspaceId: row.workspaceId,
+            targetKey: row.targetKey,
+          },
+          forUpdate
+        )
+      : [row]
+  const memberships = new Map<string, Awaited<ReturnType<typeof loadAccessRequestMembership>>>()
+  if (canonicalWorkspaceValid)
+    for (const { id, requesterId } of entry)
+      memberships.set(
+        id,
+        await loadAccessRequestMembership(
+          executor,
+          requesterId,
+          scope,
+          row.organizationId,
+          forUpdate
+        )
       )
-    : null
-  const context = {
-    organizationId: row.organizationId,
-    workspaceId: row.workspaceId,
-    membershipId: membership?.membershipId ?? '',
-    role: membership?.role ?? ('read' as const),
+  const isCurrentMember = (request: StoredAccessRequest) => {
+    const membership = memberships.get(request.id)
+    return Boolean(membership && isFiledMembership(request, membership))
   }
+  /** Whoever the entry is reviewed as: the request opened, unless only a joined one is current. */
+  const lead = isCurrentMember(row) ? row : (entry.find(isCurrentMember) ?? row)
+  const membership = memberships.get(lead.id) ?? null
+  const contextOf = (request: StoredAccessRequest) => {
+    const held = memberships.get(request.id)
+    const role = held?.role ?? ('read' as const)
+    return {
+      organizationId: row.organizationId,
+      workspaceId: row.workspaceId,
+      membershipId: held?.membershipId ?? '',
+      organizationMemberId: held?.organizationMemberId ?? null,
+      /** The approver gives it to the workspace, whatever the requester may still do there. */
+      role:
+        requestedFor === 'workspace' && !permissionSatisfies(role, 'write')
+          ? ('write' as const)
+          : role,
+    }
+  }
+  const context = contextOf(lead)
   if (lockingTx)
     await acquirePermissionGroupOrgLock(lockingTx, row.organizationId, {
       lockTimeoutAlreadyBounded: true,
     })
-  const { catalog, entitled } = prepared.policy
-  const currentPolicy = await loadAccessRequestPolicy(executor, context, row.requesterId, entitled)
-  const target = requestableAccessRequestTargetSchema.parse(row.target)
+  const currentPolicy = await loadAccessRequestPolicy(executor, context, lead.requesterId, entitled)
   const policy = await evaluateAccessRequestTarget(
     executor,
     context,
-    row.requesterId,
+    lead.requesterId,
     scope,
     target,
     catalog,
+    requestedFor,
     currentPolicy
   )
+  const isCurrent = (request: StoredAccessRequest) =>
+    isCurrentMember(request) &&
+    (target.kind === 'usage_limit' || policy.group?.permissionGroupId === request.groupId)
+  const requests = entry.filter(isCurrent)
+  const stale = entry.filter((request) => !isCurrent(request))
   const enabled = await isAccessRequestEnabled(row.organizationId, executor)
-  const outcomeChoice = target.kind === 'usage_limit' ? null : (choice ?? null)
-  const grantOutcome = outcomeChoice?.outcome === 'grant'
-  const grantPlan =
-    grantOutcome && target.kind !== 'usage_limit' && target.kind !== 'workspace_usage_limit'
-      ? await planGrantOutcome(executor, row, target, catalog)
-      : null
-  const alreadyAvailable =
-    grantPlan !== null &&
-    !grantPlan.problem &&
-    (await isAvailableToRequester(executor, row, grantPlan.items))
-  const personalGrantFull =
-    grantPlan !== null &&
-    !grantPlan.problem &&
-    !alreadyAvailable &&
-    !(await hasPersonalGrantRoom(executor, row, grantPlan.items))
-  const audience =
-    policy.group && !grantOutcome
-      ? await loadAccessRequestGroupImpact(
-          executor,
-          row.organizationId,
-          policy.group.permissionGroupId
-        )
-      : {
-          impact: {
-            memberCount: 1,
-            workspaceCount: row.workspaceId ? 1 : 0,
-            workspaceNames: [],
-            truncated: false,
-          },
-          revision: '',
+  const outcome = target.kind === 'usage_limit' ? null : (choice?.outcome ?? 'policy')
+  const grantOutcome = outcome === 'grant' || outcome === 'workspace_grant'
+  if (choice?.appliesIn && outcome !== 'grant')
+    throw new OrchestrationError('validation', 'Where access applies is only for a person’s grant')
+  const outcomeChoice: AccessRequestOutcomeChoice | null = outcome && {
+    outcome,
+    ...(outcome === 'grant'
+      ? {
+          appliesIn:
+            choice?.appliesIn ??
+            (row.workspaceId && requestedFor !== 'requester_everywhere'
+              ? 'workspace'
+              : 'everywhere'),
         }
+      : {}),
+  }
+  const hasAlready = async (
+    request: StoredAccessRequest,
+    reach: AccessRequestedFor,
+    itemKeys: readonly string[]
+  ) => {
+    if (reach === 'workspace' && requestedFor === 'workspace') return policy.state === 'allowed'
+    const held =
+      request.requesterId === lead.requesterId
+        ? currentPolicy
+        : await loadAccessRequestPolicy(executor, contextOf(request), request.requesterId, entitled)
+    /** What this workspace's group allows says nothing of the person's other workspaces. */
+    if (reach === 'requester_everywhere')
+      return held.exempt || itemKeys.every((key) => held.everywhereKeys.includes(key))
+    const context = contextOf(request)
+    const evaluated = await evaluateAccessRequestTarget(
+      executor,
+      /** What a workspace has does not depend on whether this person could ask for it. */
+      reach === 'workspace' ? { ...context, role: 'admin' } : context,
+      request.requesterId,
+      scope,
+      target,
+      catalog,
+      reach,
+      held
+    )
+    return evaluated.state === 'allowed'
+  }
+  const grantPlan =
+    grantOutcome &&
+    outcomeChoice &&
+    policy.state !== 'unavailable' &&
+    target.kind !== 'usage_limit' &&
+    target.kind !== 'workspace_usage_limit'
+      ? await planGrantOutcome(
+          executor,
+          row,
+          requests,
+          target,
+          catalog,
+          outcomeChoice,
+          (request) => Boolean(memberships.get(request.id)?.organizationMemberId),
+          hasAlready
+        )
+      : null
+  const audience =
+    outcome === 'workspace_grant' && row.workspaceId
+      ? await loadWorkspaceImpact(executor, row.workspaceId)
+      : policy.group && !grantOutcome
+        ? await loadAccessRequestGroupImpact(
+            executor,
+            row.organizationId,
+            policy.group.permissionGroupId
+          )
+        : {
+            impact: {
+              memberCount: Math.max(requests.length, 1),
+              workspaceCount: row.workspaceId ? 1 : 0,
+              workspaceNames: [],
+              truncated: false,
+            },
+            revision: '',
+          }
   const limit =
     target.kind === 'usage_limit'
       ? await loadMemberLimit(executor, row.organizationId, row.requesterId, forUpdate)
@@ -278,35 +457,47 @@ export async function loadPolicyReview({
     row.status !== 'pending'
       ? 'This request has already been resolved.'
       : !enabled
-        ? 'Access requests are turned off for this organization.'
-        : !membership || membership.membershipId !== row.membershipId
+        ? 'Access requests are paused for this organization.'
+        : !isCurrentMember(lead)
           ? 'The requester’s membership changed. Ask them to send a new request.'
           : policy.state === 'unavailable'
             ? policy.reason
-            : target.kind !== 'usage_limit' && policy.group?.permissionGroupId !== row.groupId
+            : requests.length === 0
               ? 'The governing permission group changed. Ask the requester to send a new request.'
               : target.kind === 'usage_limit' && !limit
-                ? 'The requester no longer has a member credit cap.'
-                : (grantPlan?.problem ??
-                  (personalGrantFull ? PERSONAL_ACCESS_GRANT_CAP_MESSAGE : null))
+                ? 'The requester no longer has a member credit limit.'
+                : (grantPlan?.problem ?? null)
   const fingerprint = fingerprintOf(
     policyFingerprintInputs({
       row,
       target,
       membership,
+      entry: requestedFor === 'workspace' ? requests.map((request) => request.id).sort() : null,
       policy,
       audienceRevision: audience.revision,
       limit,
       enabled,
       unavailableReason,
       choice: grantOutcome ? outcomeChoice : null,
-      grantFingerprint: grantPlan ? { alreadyAvailable } : null,
+      grantFingerprint: grantPlan
+        ? {
+            alreadyAvailable: grantPlan.alreadyAvailable,
+            ...(grantPlan.recipients.length < requests.length
+              ? { recipients: grantPlan.recipients.map((request) => request.id) }
+              : {}),
+          }
+        : null,
     })
   )
   const common = {
     newLimitCredits: null,
-    request,
-    /** A `grant` outcome changes no group, so it proposes and records no group changes. */
+    request: {
+      ...(await presentAccessRequest(executor, row)),
+      requestedFor,
+      /** Everyone the decision covers, by the entry reviewed rather than how each row is stored. */
+      ...(entry.length > 1 ? { requesters: await loadRequesters(executor, entry) } : {}),
+    },
+    /** A grant outcome changes no group, so it proposes and records no group changes. */
     changes: grantOutcome ? [] : (policy.delta?.changes ?? []),
     impact: audience.impact,
     fingerprint,
@@ -328,7 +519,10 @@ export async function loadPolicyReview({
             ? { id: policy.group.permissionGroupId, name: policy.group.groupName }
             : null,
           currentLimitCredits: null,
-          outcome: outcomeChoice?.outcome ?? 'policy',
+          outcome: outcome ?? 'policy',
+          outcomes:
+            target.kind === 'workspace_usage_limit' ? [] : availableOutcomes(row, target, catalog),
+          appliesIn: outcomeChoice?.appliesIn ?? null,
           grant: null,
           grantPlaces: grantPlan?.places ?? null,
           grantItems:
@@ -337,7 +531,7 @@ export async function loadPolicyReview({
               label,
               includedForKey,
             })) ?? null,
-          alreadyAvailable,
+          alreadyAvailable: grantPlan?.alreadyAvailable ?? false,
         }
-  return { preview, policy, grantPlan }
+  return { preview, policy, grantPlan, requests, stale }
 }

@@ -31,7 +31,7 @@ export function CreditUsageSection({
           </span>
           <span className='text-caption text-[var(--text-muted)]'>Last 30 days</span>
         </div>
-        <ChipLink href={href}>View usage logs</ChipLink>
+        <ChipLink href={href}>View credit usage</ChipLink>
       </div>
     </SettingsSection>
   )

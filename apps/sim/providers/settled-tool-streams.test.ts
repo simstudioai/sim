@@ -1,3 +1,4 @@
+import { cerebrasSdkMock, groqSdkMock } from '@sim/testing/mocks/chat-completions-sdks.mock'
 import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
 import { providersAttachmentsMock } from '@sim/testing/mocks/providers-attachments.mock'
 import {
@@ -12,7 +13,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StreamingExecution } from '@/executor/types'
 import { basetenProvider } from '@/providers/baseten/index'
 import { cerebrasProvider } from '@/providers/cerebras'
+import { deepseekProvider } from '@/providers/deepseek'
 import { fireworksProvider } from '@/providers/fireworks/index'
+import { groqProvider } from '@/providers/groq'
 import { kimiProvider } from '@/providers/kimi'
 import { metaProvider } from '@/providers/meta'
 import { nvidiaProvider } from '@/providers/nvidia'
@@ -41,13 +44,9 @@ providersUtilsMockFns.mockSumToolCosts.mockReturnValue(4)
 
 vi.mock('openai', () => openaiMock)
 
-vi.mock('@cerebras/cerebras_cloud_sdk', () => ({
-  Cerebras: vi.fn().mockImplementation(
-    class {
-      chat = { completions: { create: openaiMockFns.mockChatCompletionsCreate } }
-    }
-  ),
-}))
+vi.mock('@cerebras/cerebras_cloud_sdk', () => cerebrasSdkMock)
+
+vi.mock('groq-sdk', () => groqSdkMock)
 
 vi.mock('@/providers', () => providersMock)
 
@@ -79,6 +78,7 @@ vi.mock('@/providers/openrouter/utils', () => ({
 
 vi.mock('@/providers/xai/utils', () => ({
   createResponseFormatPayload: vi.fn(() => ({})),
+  getXaiConversationProtocol: () => 'chat-completions',
 }))
 
 vi.mock('@/tools', () => toolsMock)
@@ -171,6 +171,27 @@ const CAPPED_PROVIDERS = [
 ] as const
 
 const STRUCTURED_OUTPUT_PROVIDERS = [
+  {
+    name: 'DeepSeek',
+    provider: deepseekProvider,
+    model: 'deepseek-chat',
+    responseFormatType: 'json_object',
+    disablesTools: 'omit',
+  },
+  {
+    name: 'Cerebras',
+    provider: cerebrasProvider,
+    model: 'cerebras/test-model',
+    responseFormatType: 'json_schema',
+    disablesTools: 'omit',
+  },
+  {
+    name: 'Groq',
+    provider: groqProvider,
+    model: 'groq/test-model',
+    responseFormatType: 'json_schema',
+    disablesTools: 'omit',
+  },
   {
     name: 'NVIDIA Lightning',
     provider: nvidiaProvider,

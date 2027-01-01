@@ -1,0 +1,2792 @@
+---
+title: PayPal
+description: Take payments, refunds, invoices, payouts, subscriptions and disputes in PayPal
+integration:
+  type: "paypal"
+  color: "#002991"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[PayPal](https://www.paypal.com/) is an online payments platform for taking checkout payments, sending invoices and payouts, and billing subscriptions.
+
+With the PayPal block, you can:
+
+- **Take and refund payments**: create Checkout orders, capture or authorize them after the buyer approves, capture, reauthorize or void authorizations, and refund captures
+- **Invoice customers**: create, send, remind, cancel and delete invoices, record payments received by cash, check, PayPal or other methods, and search invoices by recipient, status or date
+- **Pay people**: send payout batches by email, phone or PayPal ID and track or cancel each payout
+- **Run subscriptions**: manage catalog products and billing plans, and create, suspend, reactivate or cancel subscriptions and list their payments
+- **Report and resolve**: search transactions, read balances, review disputes with their messages and deadlines, and answer them with messages, offers, evidence, appeals or by accepting the claim
+
+Connect PayPal with the client ID and secret of a REST app from the PayPal Developer Dashboard (Apps & Credentials), and choose Live or Sandbox to match the app.
+
+In Sim, the PayPal block lets your agents refund orders from support tickets, chase overdue invoices, pay affiliates, and summarize daily sales.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Create and capture PayPal Checkout orders, capture, void and refund payments, create, send and track invoices, send payouts, manage catalog products, billing plans and subscriptions, search transactions and balances, and review and respond to disputes. Select a saved PayPal credential created from a PayPal REST app client ID and secret, in the Live or Sandbox environment.
+
+## Actions
+
+### PayPal Create Order
+
+Create a Checkout order the payer approves on PayPal. Returns the order and the link to send the payer to; capture or authorize it after approval.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `intent` | string | Yes | CAPTURE to take payment as soon as the payer approves, or AUTHORIZE to hold it and capture later |
+| `amount` | string | No | Order total as a decimal string, such as 25.00. Not needed with purchaseUnits |
+| `currencyCode` | string | No | Three-letter ISO 4217 currency code, such as USD |
+| `description` | string | No | Purchase description shown to the payer \(127 characters are kept\) |
+| `referenceId` | string | No | Your ID for the purchase unit |
+| `customId` | string | No | Your reconciliation ID, shown in transaction and settlement reports |
+| `invoiceId` | string | No | Your invoice number for the order |
+| `purchaseUnits` | json | No | Full purchase_units array, up to 10 units, each with amount \{currency_code, value\} and optional items, shipping, payee, invoice_id. Replaces the amount fields |
+| `returnUrl` | string | No | Where PayPal sends the payer after approving |
+| `cancelUrl` | string | No | Where PayPal sends the payer after cancelling |
+| `brandName` | string | No | Business name shown on the PayPal checkout page |
+| `paymentSource` | json | No | Full payment_source object, such as \{"paypal": \{"experience_context": \{...\}\}\} or a vaulted source. A vaulted source needs requestId |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. Required when paymentSource uses a vaulted payment method. PayPal keeps keys for 6 hours. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `order` | object | The order |
+|   ↳ `id` | string | Order ID |
+|   ↳ `status` | string | CREATED, SAVED, APPROVED, VOIDED, COMPLETED or PAYER_ACTION_REQUIRED |
+|   ↳ `intent` | string | CAPTURE or AUTHORIZE |
+|   ↳ `payment_source` | json | How the payer paid, keyed by method, such as paypal or card |
+|   ↳ `purchase_units` | array | Purchase units, with their authorizations, captures and refunds |
+|     ↳ `reference_id` | string | Your ID for the purchase unit |
+|     ↳ `id` | string | PayPal ID for the purchase unit |
+|     ↳ `amount` | object | Total amount with an optional breakdown |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|       ↳ `breakdown` | json | item_total, shipping, handling, tax_total, insurance, shipping_discount and discount amounts |
+|     ↳ `payee` | object | Merchant paid |
+|       ↳ `email_address` | string | Email address |
+|       ↳ `merchant_id` | string | PayPal merchant account ID |
+|     ↳ `description` | string | Purchase description |
+|     ↳ `custom_id` | string | Your reconciliation ID |
+|     ↳ `invoice_id` | string | Your invoice number |
+|     ↳ `soft_descriptor` | string | Text on the payer card statement |
+|     ↳ `items` | array | Line items: name, unit_amount, tax, quantity, description, sku, category |
+|     ↳ `shipping` | json | Shipping name, address and options |
+|     ↳ `payments` | object | Payments made on this purchase unit |
+|       ↳ `authorizations` | array | Authorized payments |
+|         ↳ `id` | string | Authorization ID |
+|         ↳ `status` | string | CREATED, CAPTURED, DENIED, PARTIALLY_CAPTURED, VOIDED or PENDING |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Authorized amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `seller_protection` | object | Seller protection for the payment |
+|           ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|           ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|         ↳ `expiration_time` | string | When the authorization expires |
+|         ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|         ↳ `payee` | object | Merchant paid |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|       ↳ `captures` | array | Captured payments |
+|         ↳ `id` | string | Capture ID, used to refund the payment |
+|         ↳ `status` | string | COMPLETED, DECLINED, PARTIALLY_REFUNDED, PENDING, REFUNDED or FAILED |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Captured amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `seller_protection` | object | Seller protection for the payment |
+|           ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|           ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|         ↳ `final_capture` | boolean | Whether no further captures can be made on the authorization |
+|         ↳ `seller_receivable_breakdown` | object | Gross amount, PayPal fee and net amount |
+|           ↳ `gross_amount` | object | Gross amount |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `paypal_fee` | object | PayPal fee |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `net_amount` | object | Net amount after fees |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `receivable_amount` | object | Amount received in the receivable currency |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `disbursement_mode` | string | INSTANT or DELAYED |
+|         ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|         ↳ `payee` | object | Merchant paid |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|       ↳ `refunds` | array | Refunds |
+|         ↳ `id` | string | Refund ID |
+|         ↳ `status` | string | CANCELLED, FAILED, PENDING or COMPLETED |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Refunded amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `acquirer_reference_number` | string | Card network reference for the refund |
+|         ↳ `note_to_payer` | string | Reason shown to the payer |
+|         ↳ `seller_payable_breakdown` | object | Gross refund, PayPal fee returned and net amount |
+|           ↳ `gross_amount` | object | Gross refunded amount |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `paypal_fee` | object | PayPal fee returned |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `net_amount` | object | Net amount debited |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `total_refunded_amount` | object | Total refunded so far for the capture |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `payer` | object | Merchant who issued the refund |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+| `approveUrl` | string | Link to send the payer to so they can approve the order |
+
+</ReferenceDetails>
+
+### PayPal Get Order
+
+Read a Checkout order by ID, with its status, purchase units and their authorizations, captures and refunds.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `orderId` | string | Yes | Order ID, such as 5O190127TN364715T |
+| `fields` | string | No | Only these fields, comma-separated. The one accepted value is payment_source |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `order` | object | The order |
+|   ↳ `id` | string | Order ID |
+|   ↳ `status` | string | CREATED, SAVED, APPROVED, VOIDED, COMPLETED or PAYER_ACTION_REQUIRED |
+|   ↳ `intent` | string | CAPTURE or AUTHORIZE |
+|   ↳ `payment_source` | json | How the payer paid, keyed by method, such as paypal or card |
+|   ↳ `purchase_units` | array | Purchase units, with their authorizations, captures and refunds |
+|     ↳ `reference_id` | string | Your ID for the purchase unit |
+|     ↳ `id` | string | PayPal ID for the purchase unit |
+|     ↳ `amount` | object | Total amount with an optional breakdown |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|       ↳ `breakdown` | json | item_total, shipping, handling, tax_total, insurance, shipping_discount and discount amounts |
+|     ↳ `payee` | object | Merchant paid |
+|       ↳ `email_address` | string | Email address |
+|       ↳ `merchant_id` | string | PayPal merchant account ID |
+|     ↳ `description` | string | Purchase description |
+|     ↳ `custom_id` | string | Your reconciliation ID |
+|     ↳ `invoice_id` | string | Your invoice number |
+|     ↳ `soft_descriptor` | string | Text on the payer card statement |
+|     ↳ `items` | array | Line items: name, unit_amount, tax, quantity, description, sku, category |
+|     ↳ `shipping` | json | Shipping name, address and options |
+|     ↳ `payments` | object | Payments made on this purchase unit |
+|       ↳ `authorizations` | array | Authorized payments |
+|         ↳ `id` | string | Authorization ID |
+|         ↳ `status` | string | CREATED, CAPTURED, DENIED, PARTIALLY_CAPTURED, VOIDED or PENDING |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Authorized amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `seller_protection` | object | Seller protection for the payment |
+|           ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|           ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|         ↳ `expiration_time` | string | When the authorization expires |
+|         ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|         ↳ `payee` | object | Merchant paid |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|       ↳ `captures` | array | Captured payments |
+|         ↳ `id` | string | Capture ID, used to refund the payment |
+|         ↳ `status` | string | COMPLETED, DECLINED, PARTIALLY_REFUNDED, PENDING, REFUNDED or FAILED |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Captured amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `seller_protection` | object | Seller protection for the payment |
+|           ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|           ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|         ↳ `final_capture` | boolean | Whether no further captures can be made on the authorization |
+|         ↳ `seller_receivable_breakdown` | object | Gross amount, PayPal fee and net amount |
+|           ↳ `gross_amount` | object | Gross amount |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `paypal_fee` | object | PayPal fee |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `net_amount` | object | Net amount after fees |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `receivable_amount` | object | Amount received in the receivable currency |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `disbursement_mode` | string | INSTANT or DELAYED |
+|         ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|         ↳ `payee` | object | Merchant paid |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|       ↳ `refunds` | array | Refunds |
+|         ↳ `id` | string | Refund ID |
+|         ↳ `status` | string | CANCELLED, FAILED, PENDING or COMPLETED |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Refunded amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `acquirer_reference_number` | string | Card network reference for the refund |
+|         ↳ `note_to_payer` | string | Reason shown to the payer |
+|         ↳ `seller_payable_breakdown` | object | Gross refund, PayPal fee returned and net amount |
+|           ↳ `gross_amount` | object | Gross refunded amount |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `paypal_fee` | object | PayPal fee returned |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `net_amount` | object | Net amount debited |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `total_refunded_amount` | object | Total refunded so far for the capture |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `payer` | object | Merchant who issued the refund |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Update Order
+
+Change a Checkout order that is CREATED or APPROVED with JSON Patch operations, such as a new amount, shipping address or invoice ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `orderId` | string | Yes | Order ID |
+| `operations` | json | Yes | JSON Patch array, such as \[\{"op": "replace", "path": "/purchase_units/@reference_id=='default'/amount", "value": \{"currency_code": "USD", "value": "30.00"\}\}\] |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `orderId` | string | ID of the order changed |
+| `updated` | boolean | Whether PayPal accepted the changes |
+
+</ReferenceDetails>
+
+### PayPal Authorize Order
+
+Hold payment for an order the payer approved, when the order intent is AUTHORIZE. Capture the authorization later; its ID is in purchase_units[0].payments.authorizations[0].id.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `orderId` | string | Yes | ID of the order the payer approved |
+| `paymentSource` | json | No | payment_source object, only when charging a vaulted or tokenized source instead of the payer approval |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. PayPal keeps keys for 6 hours. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `order` | object | The order, with the new authorization in purchase_units\[\].payments |
+|   ↳ `id` | string | Order ID |
+|   ↳ `status` | string | CREATED, SAVED, APPROVED, VOIDED, COMPLETED or PAYER_ACTION_REQUIRED |
+|   ↳ `intent` | string | CAPTURE or AUTHORIZE |
+|   ↳ `payment_source` | json | How the payer paid, keyed by method, such as paypal or card |
+|   ↳ `purchase_units` | array | Purchase units, with their authorizations, captures and refunds |
+|     ↳ `reference_id` | string | Your ID for the purchase unit |
+|     ↳ `id` | string | PayPal ID for the purchase unit |
+|     ↳ `amount` | object | Total amount with an optional breakdown |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|       ↳ `breakdown` | json | item_total, shipping, handling, tax_total, insurance, shipping_discount and discount amounts |
+|     ↳ `payee` | object | Merchant paid |
+|       ↳ `email_address` | string | Email address |
+|       ↳ `merchant_id` | string | PayPal merchant account ID |
+|     ↳ `description` | string | Purchase description |
+|     ↳ `custom_id` | string | Your reconciliation ID |
+|     ↳ `invoice_id` | string | Your invoice number |
+|     ↳ `soft_descriptor` | string | Text on the payer card statement |
+|     ↳ `items` | array | Line items: name, unit_amount, tax, quantity, description, sku, category |
+|     ↳ `shipping` | json | Shipping name, address and options |
+|     ↳ `payments` | object | Payments made on this purchase unit |
+|       ↳ `authorizations` | array | Authorized payments |
+|         ↳ `id` | string | Authorization ID |
+|         ↳ `status` | string | CREATED, CAPTURED, DENIED, PARTIALLY_CAPTURED, VOIDED or PENDING |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Authorized amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `seller_protection` | object | Seller protection for the payment |
+|           ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|           ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|         ↳ `expiration_time` | string | When the authorization expires |
+|         ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|         ↳ `payee` | object | Merchant paid |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|       ↳ `captures` | array | Captured payments |
+|         ↳ `id` | string | Capture ID, used to refund the payment |
+|         ↳ `status` | string | COMPLETED, DECLINED, PARTIALLY_REFUNDED, PENDING, REFUNDED or FAILED |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Captured amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `seller_protection` | object | Seller protection for the payment |
+|           ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|           ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|         ↳ `final_capture` | boolean | Whether no further captures can be made on the authorization |
+|         ↳ `seller_receivable_breakdown` | object | Gross amount, PayPal fee and net amount |
+|           ↳ `gross_amount` | object | Gross amount |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `paypal_fee` | object | PayPal fee |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `net_amount` | object | Net amount after fees |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `receivable_amount` | object | Amount received in the receivable currency |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `disbursement_mode` | string | INSTANT or DELAYED |
+|         ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|         ↳ `payee` | object | Merchant paid |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|       ↳ `refunds` | array | Refunds |
+|         ↳ `id` | string | Refund ID |
+|         ↳ `status` | string | CANCELLED, FAILED, PENDING or COMPLETED |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Refunded amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `acquirer_reference_number` | string | Card network reference for the refund |
+|         ↳ `note_to_payer` | string | Reason shown to the payer |
+|         ↳ `seller_payable_breakdown` | object | Gross refund, PayPal fee returned and net amount |
+|           ↳ `gross_amount` | object | Gross refunded amount |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `paypal_fee` | object | PayPal fee returned |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `net_amount` | object | Net amount debited |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `total_refunded_amount` | object | Total refunded so far for the capture |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `payer` | object | Merchant who issued the refund |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Capture Order
+
+Take payment for an order the payer approved, when the order intent is CAPTURE. The capture ID is in purchase_units[0].payments.captures[0].id.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `orderId` | string | Yes | ID of the order the payer approved |
+| `paymentSource` | json | No | payment_source object, only when charging a vaulted or tokenized source instead of the payer approval |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. PayPal keeps keys for 6 hours. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `order` | object | The order, with the new capture in purchase_units\[\].payments |
+|   ↳ `id` | string | Order ID |
+|   ↳ `status` | string | CREATED, SAVED, APPROVED, VOIDED, COMPLETED or PAYER_ACTION_REQUIRED |
+|   ↳ `intent` | string | CAPTURE or AUTHORIZE |
+|   ↳ `payment_source` | json | How the payer paid, keyed by method, such as paypal or card |
+|   ↳ `purchase_units` | array | Purchase units, with their authorizations, captures and refunds |
+|     ↳ `reference_id` | string | Your ID for the purchase unit |
+|     ↳ `id` | string | PayPal ID for the purchase unit |
+|     ↳ `amount` | object | Total amount with an optional breakdown |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|       ↳ `breakdown` | json | item_total, shipping, handling, tax_total, insurance, shipping_discount and discount amounts |
+|     ↳ `payee` | object | Merchant paid |
+|       ↳ `email_address` | string | Email address |
+|       ↳ `merchant_id` | string | PayPal merchant account ID |
+|     ↳ `description` | string | Purchase description |
+|     ↳ `custom_id` | string | Your reconciliation ID |
+|     ↳ `invoice_id` | string | Your invoice number |
+|     ↳ `soft_descriptor` | string | Text on the payer card statement |
+|     ↳ `items` | array | Line items: name, unit_amount, tax, quantity, description, sku, category |
+|     ↳ `shipping` | json | Shipping name, address and options |
+|     ↳ `payments` | object | Payments made on this purchase unit |
+|       ↳ `authorizations` | array | Authorized payments |
+|         ↳ `id` | string | Authorization ID |
+|         ↳ `status` | string | CREATED, CAPTURED, DENIED, PARTIALLY_CAPTURED, VOIDED or PENDING |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Authorized amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `seller_protection` | object | Seller protection for the payment |
+|           ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|           ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|         ↳ `expiration_time` | string | When the authorization expires |
+|         ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|         ↳ `payee` | object | Merchant paid |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|       ↳ `captures` | array | Captured payments |
+|         ↳ `id` | string | Capture ID, used to refund the payment |
+|         ↳ `status` | string | COMPLETED, DECLINED, PARTIALLY_REFUNDED, PENDING, REFUNDED or FAILED |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Captured amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `seller_protection` | object | Seller protection for the payment |
+|           ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|           ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|         ↳ `final_capture` | boolean | Whether no further captures can be made on the authorization |
+|         ↳ `seller_receivable_breakdown` | object | Gross amount, PayPal fee and net amount |
+|           ↳ `gross_amount` | object | Gross amount |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `paypal_fee` | object | PayPal fee |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `net_amount` | object | Net amount after fees |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `receivable_amount` | object | Amount received in the receivable currency |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `disbursement_mode` | string | INSTANT or DELAYED |
+|         ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|         ↳ `payee` | object | Merchant paid |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|       ↳ `refunds` | array | Refunds |
+|         ↳ `id` | string | Refund ID |
+|         ↳ `status` | string | CANCELLED, FAILED, PENDING or COMPLETED |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Refunded amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `acquirer_reference_number` | string | Card network reference for the refund |
+|         ↳ `note_to_payer` | string | Reason shown to the payer |
+|         ↳ `seller_payable_breakdown` | object | Gross refund, PayPal fee returned and net amount |
+|           ↳ `gross_amount` | object | Gross refunded amount |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `paypal_fee` | object | PayPal fee returned |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `net_amount` | object | Net amount debited |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `total_refunded_amount` | object | Total refunded so far for the capture |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `payer` | object | Merchant who issued the refund |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Add Order Tracking
+
+Add a shipment tracking number to a captured order, optionally emailing it to the payer.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `orderId` | string | Yes | Order ID |
+| `captureId` | string | Yes | Capture ID of the payment the shipment is for |
+| `trackingNumber` | string | Yes | Shipment tracking number |
+| `carrier` | string | Yes | PayPal carrier code, such as UPS, FEDEX, USPS, DHL or ROYAL_MAIL, or OTHER with carrierNameOther |
+| `carrierNameOther` | string | No | Carrier name, only when carrier is OTHER |
+| `notifyPayer` | boolean | No | Email the tracking details to the payer |
+| `items` | json | No | Items in the shipment: \[\{"name": "T-shirt", "quantity": "1", "sku": "TS-1"\}\] |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `order` | object | The order with the tracker added |
+|   ↳ `id` | string | Order ID |
+|   ↳ `status` | string | CREATED, SAVED, APPROVED, VOIDED, COMPLETED or PAYER_ACTION_REQUIRED |
+|   ↳ `intent` | string | CAPTURE or AUTHORIZE |
+|   ↳ `payment_source` | json | How the payer paid, keyed by method, such as paypal or card |
+|   ↳ `purchase_units` | array | Purchase units, with their authorizations, captures and refunds |
+|     ↳ `reference_id` | string | Your ID for the purchase unit |
+|     ↳ `id` | string | PayPal ID for the purchase unit |
+|     ↳ `amount` | object | Total amount with an optional breakdown |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|       ↳ `breakdown` | json | item_total, shipping, handling, tax_total, insurance, shipping_discount and discount amounts |
+|     ↳ `payee` | object | Merchant paid |
+|       ↳ `email_address` | string | Email address |
+|       ↳ `merchant_id` | string | PayPal merchant account ID |
+|     ↳ `description` | string | Purchase description |
+|     ↳ `custom_id` | string | Your reconciliation ID |
+|     ↳ `invoice_id` | string | Your invoice number |
+|     ↳ `soft_descriptor` | string | Text on the payer card statement |
+|     ↳ `items` | array | Line items: name, unit_amount, tax, quantity, description, sku, category |
+|     ↳ `shipping` | json | Shipping name, address and options |
+|     ↳ `payments` | object | Payments made on this purchase unit |
+|       ↳ `authorizations` | array | Authorized payments |
+|         ↳ `id` | string | Authorization ID |
+|         ↳ `status` | string | CREATED, CAPTURED, DENIED, PARTIALLY_CAPTURED, VOIDED or PENDING |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Authorized amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `seller_protection` | object | Seller protection for the payment |
+|           ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|           ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|         ↳ `expiration_time` | string | When the authorization expires |
+|         ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|         ↳ `payee` | object | Merchant paid |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|       ↳ `captures` | array | Captured payments |
+|         ↳ `id` | string | Capture ID, used to refund the payment |
+|         ↳ `status` | string | COMPLETED, DECLINED, PARTIALLY_REFUNDED, PENDING, REFUNDED or FAILED |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Captured amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `seller_protection` | object | Seller protection for the payment |
+|           ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|           ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|         ↳ `final_capture` | boolean | Whether no further captures can be made on the authorization |
+|         ↳ `seller_receivable_breakdown` | object | Gross amount, PayPal fee and net amount |
+|           ↳ `gross_amount` | object | Gross amount |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `paypal_fee` | object | PayPal fee |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `net_amount` | object | Net amount after fees |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `receivable_amount` | object | Amount received in the receivable currency |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `disbursement_mode` | string | INSTANT or DELAYED |
+|         ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|         ↳ `payee` | object | Merchant paid |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|       ↳ `refunds` | array | Refunds |
+|         ↳ `id` | string | Refund ID |
+|         ↳ `status` | string | CANCELLED, FAILED, PENDING or COMPLETED |
+|         ↳ `status_details` | object | Why the status is pending or denied |
+|           ↳ `reason` | string | Reason code |
+|         ↳ `amount` | object | Refunded amount |
+|           ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|           ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `invoice_id` | string | Your invoice number |
+|         ↳ `custom_id` | string | Your reconciliation ID |
+|         ↳ `acquirer_reference_number` | string | Card network reference for the refund |
+|         ↳ `note_to_payer` | string | Reason shown to the payer |
+|         ↳ `seller_payable_breakdown` | object | Gross refund, PayPal fee returned and net amount |
+|           ↳ `gross_amount` | object | Gross refunded amount |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `paypal_fee` | object | PayPal fee returned |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `net_amount` | object | Net amount debited |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|           ↳ `total_refunded_amount` | object | Total refunded so far for the capture |
+|             ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|             ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|         ↳ `payer` | object | Merchant who issued the refund |
+|           ↳ `email_address` | string | Email address |
+|           ↳ `merchant_id` | string | PayPal merchant account ID |
+|         ↳ `links` | array | Related HATEOAS links |
+|           ↳ `href` | string | Link URL |
+|           ↳ `rel` | string | Link relation, such as self, approve or capture |
+|           ↳ `method` | string | HTTP method of the linked call |
+|         ↳ `create_time` | string | When it was created |
+|         ↳ `update_time` | string | When it was last updated |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Get Authorization
+
+Read an authorized payment by ID, with its status, amount and expiration time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `authorizationId` | string | Yes | Authorization ID, from an authorized order |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `authorization` | object | The authorized payment |
+|   ↳ `id` | string | Authorization ID |
+|   ↳ `status` | string | CREATED, CAPTURED, DENIED, PARTIALLY_CAPTURED, VOIDED or PENDING |
+|   ↳ `status_details` | object | Why the status is pending or denied |
+|     ↳ `reason` | string | Reason code |
+|   ↳ `amount` | object | Authorized amount |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `invoice_id` | string | Your invoice number |
+|   ↳ `custom_id` | string | Your reconciliation ID |
+|   ↳ `seller_protection` | object | Seller protection for the payment |
+|     ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|     ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|   ↳ `expiration_time` | string | When the authorization expires |
+|   ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|   ↳ `payee` | object | Merchant paid |
+|     ↳ `email_address` | string | Email address |
+|     ↳ `merchant_id` | string | PayPal merchant account ID |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Capture Authorization
+
+Take payment on an authorized payment, in full or in part. Leave the amount empty to capture the full authorized amount.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `authorizationId` | string | Yes | Authorization ID |
+| `amount` | string | No | Amount to capture as a decimal string. Leave empty for the full amount |
+| `currencyCode` | string | No | Three-letter currency code of the amount, such as USD |
+| `finalCapture` | boolean | No | Whether this is the last capture; true releases the rest of the authorization |
+| `invoiceId` | string | No | Your invoice number for this capture |
+| `noteToPayer` | string | No | Note shown in the payer transaction history and email |
+| `softDescriptor` | string | No | Text on the payer statement |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `capture` | object | The new capture |
+|   ↳ `id` | string | Capture ID, used to refund the payment |
+|   ↳ `status` | string | COMPLETED, DECLINED, PARTIALLY_REFUNDED, PENDING, REFUNDED or FAILED |
+|   ↳ `status_details` | object | Why the status is pending or denied |
+|     ↳ `reason` | string | Reason code |
+|   ↳ `amount` | object | Captured amount |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `invoice_id` | string | Your invoice number |
+|   ↳ `custom_id` | string | Your reconciliation ID |
+|   ↳ `seller_protection` | object | Seller protection for the payment |
+|     ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|     ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|   ↳ `final_capture` | boolean | Whether no further captures can be made on the authorization |
+|   ↳ `seller_receivable_breakdown` | object | Gross amount, PayPal fee and net amount |
+|     ↳ `gross_amount` | object | Gross amount |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `paypal_fee` | object | PayPal fee |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `net_amount` | object | Net amount after fees |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `receivable_amount` | object | Amount received in the receivable currency |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `disbursement_mode` | string | INSTANT or DELAYED |
+|   ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|   ↳ `payee` | object | Merchant paid |
+|     ↳ `email_address` | string | Email address |
+|     ↳ `merchant_id` | string | PayPal merchant account ID |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Reauthorize Authorization
+
+Reauthorize a PayPal account payment after its three-day honor period, within 29 days of the original authorization. Returns the new authorization.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `authorizationId` | string | Yes | ID of the original authorization |
+| `amount` | string | No | Amount to reauthorize as a decimal string. Leave empty for the original amount |
+| `currencyCode` | string | No | Three-letter currency code of the amount, such as USD |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `authorization` | object | The new authorization |
+|   ↳ `id` | string | Authorization ID |
+|   ↳ `status` | string | CREATED, CAPTURED, DENIED, PARTIALLY_CAPTURED, VOIDED or PENDING |
+|   ↳ `status_details` | object | Why the status is pending or denied |
+|     ↳ `reason` | string | Reason code |
+|   ↳ `amount` | object | Authorized amount |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `invoice_id` | string | Your invoice number |
+|   ↳ `custom_id` | string | Your reconciliation ID |
+|   ↳ `seller_protection` | object | Seller protection for the payment |
+|     ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|     ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|   ↳ `expiration_time` | string | When the authorization expires |
+|   ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|   ↳ `payee` | object | Merchant paid |
+|     ↳ `email_address` | string | Email address |
+|     ↳ `merchant_id` | string | PayPal merchant account ID |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Void Authorization
+
+Cancel an authorized payment so its funds are released. A fully captured authorization cannot be voided.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `authorizationId` | string | Yes | Authorization ID |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `authorizationId` | string | ID of the voided authorization |
+| `authorization` | object | The voided authorization, when PayPal returns it |
+|   ↳ `id` | string | Authorization ID |
+|   ↳ `status` | string | CREATED, CAPTURED, DENIED, PARTIALLY_CAPTURED, VOIDED or PENDING |
+|   ↳ `status_details` | object | Why the status is pending or denied |
+|     ↳ `reason` | string | Reason code |
+|   ↳ `amount` | object | Authorized amount |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `invoice_id` | string | Your invoice number |
+|   ↳ `custom_id` | string | Your reconciliation ID |
+|   ↳ `seller_protection` | object | Seller protection for the payment |
+|     ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|     ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|   ↳ `expiration_time` | string | When the authorization expires |
+|   ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|   ↳ `payee` | object | Merchant paid |
+|     ↳ `email_address` | string | Email address |
+|     ↳ `merchant_id` | string | PayPal merchant account ID |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Get Capture
+
+Read a captured payment by ID, with its status, amount and the PayPal fee and net amount.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `captureId` | string | Yes | Capture ID, from a captured order or authorization |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `capture` | object | The captured payment |
+|   ↳ `id` | string | Capture ID, used to refund the payment |
+|   ↳ `status` | string | COMPLETED, DECLINED, PARTIALLY_REFUNDED, PENDING, REFUNDED or FAILED |
+|   ↳ `status_details` | object | Why the status is pending or denied |
+|     ↳ `reason` | string | Reason code |
+|   ↳ `amount` | object | Captured amount |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `invoice_id` | string | Your invoice number |
+|   ↳ `custom_id` | string | Your reconciliation ID |
+|   ↳ `seller_protection` | object | Seller protection for the payment |
+|     ↳ `status` | string | ELIGIBLE, PARTIALLY_ELIGIBLE or NOT_ELIGIBLE |
+|     ↳ `dispute_categories` | array | Covered dispute categories: ITEM_NOT_RECEIVED, UNAUTHORIZED_TRANSACTION |
+|   ↳ `final_capture` | boolean | Whether no further captures can be made on the authorization |
+|   ↳ `seller_receivable_breakdown` | object | Gross amount, PayPal fee and net amount |
+|     ↳ `gross_amount` | object | Gross amount |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `paypal_fee` | object | PayPal fee |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `net_amount` | object | Net amount after fees |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `receivable_amount` | object | Amount received in the receivable currency |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `disbursement_mode` | string | INSTANT or DELAYED |
+|   ↳ `supplementary_data` | json | Related IDs, such as related_ids.order_id and related_ids.authorization_id |
+|   ↳ `payee` | object | Merchant paid |
+|     ↳ `email_address` | string | Email address |
+|     ↳ `merchant_id` | string | PayPal merchant account ID |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Refund Capture
+
+Refund a captured payment, in full or in part. Leave the amount empty for a full refund.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `captureId` | string | Yes | Capture ID of the payment to refund |
+| `amount` | string | No | Amount to refund as a decimal string. Leave empty for a full refund |
+| `currencyCode` | string | No | Three-letter currency code of the amount, such as USD |
+| `noteToPayer` | string | No | Reason shown in the payer transaction history and email |
+| `invoiceId` | string | No | Your invoice number for the refund |
+| `customId` | string | No | Your reconciliation ID for the refund |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `refund` | object | The refund |
+|   ↳ `id` | string | Refund ID |
+|   ↳ `status` | string | CANCELLED, FAILED, PENDING or COMPLETED |
+|   ↳ `status_details` | object | Why the status is pending or denied |
+|     ↳ `reason` | string | Reason code |
+|   ↳ `amount` | object | Refunded amount |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `invoice_id` | string | Your invoice number |
+|   ↳ `custom_id` | string | Your reconciliation ID |
+|   ↳ `acquirer_reference_number` | string | Card network reference for the refund |
+|   ↳ `note_to_payer` | string | Reason shown to the payer |
+|   ↳ `seller_payable_breakdown` | object | Gross refund, PayPal fee returned and net amount |
+|     ↳ `gross_amount` | object | Gross refunded amount |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `paypal_fee` | object | PayPal fee returned |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `net_amount` | object | Net amount debited |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `total_refunded_amount` | object | Total refunded so far for the capture |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `payer` | object | Merchant who issued the refund |
+|     ↳ `email_address` | string | Email address |
+|     ↳ `merchant_id` | string | PayPal merchant account ID |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Get Refund
+
+Read a refund by ID, with its status and amount.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `refundId` | string | Yes | Refund ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `refund` | object | The refund |
+|   ↳ `id` | string | Refund ID |
+|   ↳ `status` | string | CANCELLED, FAILED, PENDING or COMPLETED |
+|   ↳ `status_details` | object | Why the status is pending or denied |
+|     ↳ `reason` | string | Reason code |
+|   ↳ `amount` | object | Refunded amount |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `invoice_id` | string | Your invoice number |
+|   ↳ `custom_id` | string | Your reconciliation ID |
+|   ↳ `acquirer_reference_number` | string | Card network reference for the refund |
+|   ↳ `note_to_payer` | string | Reason shown to the payer |
+|   ↳ `seller_payable_breakdown` | object | Gross refund, PayPal fee returned and net amount |
+|     ↳ `gross_amount` | object | Gross refunded amount |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `paypal_fee` | object | PayPal fee returned |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `net_amount` | object | Net amount debited |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `total_refunded_amount` | object | Total refunded so far for the capture |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `payer` | object | Merchant who issued the refund |
+|     ↳ `email_address` | string | Email address |
+|     ↳ `merchant_id` | string | PayPal merchant account ID |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal List Invoices
+
+List invoices one page at a time. Use Search Invoices to filter.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, from 1 to 1000 \(default 1\) |
+| `pageSize` | number | No | Results per page, from 1 to 100 \(default 20\) |
+| `totalRequired` | boolean | No | Also return totalItems and totalPages |
+| `fields` | string | No | all \(default\) for full invoices, or none for IDs, status and key details only |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `invoices` | array | Invoices on this page |
+|   ↳ `id` | string | Invoice ID |
+|   ↳ `parent_id` | string | Group invoice ID |
+|   ↳ `status` | string | DRAFT, SENT, SCHEDULED, PAID, MARKED_AS_PAID, CANCELLED, REFUNDED, PARTIALLY_PAID, PARTIALLY_REFUNDED, MARKED_AS_REFUNDED, UNPAID, PAYMENT_PENDING, AUTO_CANCELLED, PAID_EXTERNAL, REFUNDED_EXTERNAL or SHARED |
+|   ↳ `detail` | object | Invoice number, dates, terms and audit times |
+|     ↳ `invoice_number` | string | Invoice number |
+|     ↳ `reference` | string | Reference, such as a PO number |
+|     ↳ `invoice_date` | string | Invoice date \(YYYY-MM-DD\) |
+|     ↳ `currency_code` | string | Invoice currency |
+|     ↳ `note` | string | Note to the recipient |
+|     ↳ `terms_and_conditions` | string | Terms and conditions |
+|     ↳ `memo` | string | Private bookkeeping memo |
+|     ↳ `payment_term` | object | When payment is due |
+|       ↳ `term_type` | string | DUE_ON_RECEIPT, DUE_ON_DATE_SPECIFIED, NET_10, NET_15, NET_30, NET_45, NET_60, NET_90 or NO_DUE_DATE |
+|       ↳ `due_date` | string | Due date \(YYYY-MM-DD\) |
+|     ↳ `metadata` | object | Audit times and the payer and merchant view links |
+|       ↳ `create_time` | string | When it was created |
+|       ↳ `created_by` | string | Who created it |
+|       ↳ `last_update_time` | string | When it was last updated |
+|       ↳ `first_sent_time` | string | When it was first sent |
+|       ↳ `last_sent_time` | string | When it was last sent |
+|       ↳ `cancel_time` | string | When it was cancelled |
+|       ↳ `recipient_view_url` | string | Link where the recipient views and pays the invoice |
+|       ↳ `invoicer_view_url` | string | Link where the merchant views the invoice |
+|   ↳ `invoicer` | json | Merchant details shown on the invoice: business_name, name, email_address |
+|   ↳ `primary_recipients` | array | Recipients billed |
+|     ↳ `billing_info` | object | Who is billed |
+|       ↳ `business_name` | string | Business name |
+|       ↳ `name` | json | Name: given_name, surname, full_name |
+|       ↳ `email_address` | string | Email address |
+|       ↳ `address` | json | Postal address |
+|       ↳ `language` | string | Language for emails |
+|     ↳ `shipping_info` | json | Shipping name and address |
+|   ↳ `additional_recipients` | array | CC email addresses |
+|   ↳ `items` | array | Line items: id, name, description, quantity, unit_amount, tax, discount |
+|   ↳ `configuration` | json | Tip, partial payment, tax and template settings |
+|   ↳ `amount` | object | Invoice total with its breakdown |
+|     ↳ `currency_code` | string | Currency code |
+|     ↳ `value` | string | Total amount |
+|     ↳ `breakdown` | json | item_total, discount, tax_total, shipping and custom amounts |
+|   ↳ `due_amount` | object | Amount still due |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `gratuity` | object | Tip paid |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `payments` | object | Payments recorded against the invoice |
+|     ↳ `paid_amount` | object | Total paid |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `transactions` | array | Payments: type, payment_id, payment_date, method, note, amount |
+|   ↳ `refunds` | object | Refunds recorded against the invoice |
+|     ↳ `refund_amount` | object | Total refunded |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `transactions` | array | Refunds: type, refund_id, refund_date, amount, method |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+| `totalItems` | number | Total matching items, when total counts were requested |
+| `totalPages` | number | Total pages, when total counts were requested |
+
+</ReferenceDetails>
+
+### PayPal Search Invoices
+
+Find invoices by recipient, invoice number, status, currency, amount or date range, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recipientEmail` | string | No | Only invoices billed to this email address |
+| `invoiceNumber` | string | No | Only the invoice with this number |
+| `status` | string | No | Only these statuses, comma-separated, such as SENT,UNPAID,PARTIALLY_PAID,PAID,CANCELLED,DRAFT |
+| `currencyCode` | string | No | Only invoices in this currency, such as USD |
+| `filters` | json | No | More search fields, such as \{"total_amount_range": \{"lower_amount": \{"currency_code": "USD", "value": "100.00"\}, "upper_amount": \{"currency_code": "USD", "value": "500.00"\}\}, "due_date_range": \{"start": "2025-01-01", "end": "2025-01-31"\}, "recipient_business_name": "Acme", "archived": false\} |
+| `page` | number | No | Page number, from 1 to 1000 \(default 1\) |
+| `pageSize` | number | No | Results per page, from 1 to 100 \(default 20\) |
+| `totalRequired` | boolean | No | Also return totalItems and totalPages |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `invoices` | array | Matching invoices on this page |
+|   ↳ `id` | string | Invoice ID |
+|   ↳ `parent_id` | string | Group invoice ID |
+|   ↳ `status` | string | DRAFT, SENT, SCHEDULED, PAID, MARKED_AS_PAID, CANCELLED, REFUNDED, PARTIALLY_PAID, PARTIALLY_REFUNDED, MARKED_AS_REFUNDED, UNPAID, PAYMENT_PENDING, AUTO_CANCELLED, PAID_EXTERNAL, REFUNDED_EXTERNAL or SHARED |
+|   ↳ `detail` | object | Invoice number, dates, terms and audit times |
+|     ↳ `invoice_number` | string | Invoice number |
+|     ↳ `reference` | string | Reference, such as a PO number |
+|     ↳ `invoice_date` | string | Invoice date \(YYYY-MM-DD\) |
+|     ↳ `currency_code` | string | Invoice currency |
+|     ↳ `note` | string | Note to the recipient |
+|     ↳ `terms_and_conditions` | string | Terms and conditions |
+|     ↳ `memo` | string | Private bookkeeping memo |
+|     ↳ `payment_term` | object | When payment is due |
+|       ↳ `term_type` | string | DUE_ON_RECEIPT, DUE_ON_DATE_SPECIFIED, NET_10, NET_15, NET_30, NET_45, NET_60, NET_90 or NO_DUE_DATE |
+|       ↳ `due_date` | string | Due date \(YYYY-MM-DD\) |
+|     ↳ `metadata` | object | Audit times and the payer and merchant view links |
+|       ↳ `create_time` | string | When it was created |
+|       ↳ `created_by` | string | Who created it |
+|       ↳ `last_update_time` | string | When it was last updated |
+|       ↳ `first_sent_time` | string | When it was first sent |
+|       ↳ `last_sent_time` | string | When it was last sent |
+|       ↳ `cancel_time` | string | When it was cancelled |
+|       ↳ `recipient_view_url` | string | Link where the recipient views and pays the invoice |
+|       ↳ `invoicer_view_url` | string | Link where the merchant views the invoice |
+|   ↳ `invoicer` | json | Merchant details shown on the invoice: business_name, name, email_address |
+|   ↳ `primary_recipients` | array | Recipients billed |
+|     ↳ `billing_info` | object | Who is billed |
+|       ↳ `business_name` | string | Business name |
+|       ↳ `name` | json | Name: given_name, surname, full_name |
+|       ↳ `email_address` | string | Email address |
+|       ↳ `address` | json | Postal address |
+|       ↳ `language` | string | Language for emails |
+|     ↳ `shipping_info` | json | Shipping name and address |
+|   ↳ `additional_recipients` | array | CC email addresses |
+|   ↳ `items` | array | Line items: id, name, description, quantity, unit_amount, tax, discount |
+|   ↳ `configuration` | json | Tip, partial payment, tax and template settings |
+|   ↳ `amount` | object | Invoice total with its breakdown |
+|     ↳ `currency_code` | string | Currency code |
+|     ↳ `value` | string | Total amount |
+|     ↳ `breakdown` | json | item_total, discount, tax_total, shipping and custom amounts |
+|   ↳ `due_amount` | object | Amount still due |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `gratuity` | object | Tip paid |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `payments` | object | Payments recorded against the invoice |
+|     ↳ `paid_amount` | object | Total paid |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `transactions` | array | Payments: type, payment_id, payment_date, method, note, amount |
+|   ↳ `refunds` | object | Refunds recorded against the invoice |
+|     ↳ `refund_amount` | object | Total refunded |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `transactions` | array | Refunds: type, refund_id, refund_date, amount, method |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+| `totalItems` | number | Total matching items, when total counts were requested |
+| `totalPages` | number | Total pages, when total counts were requested |
+
+</ReferenceDetails>
+
+### PayPal Get Invoice
+
+Read an invoice by ID, with its status, recipients, line items, amounts due and payments.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `invoiceId` | string | Yes | Invoice ID, such as INV2-Z56S-5LLA-Q52L-CPZ5 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `invoice` | object | The invoice |
+|   ↳ `id` | string | Invoice ID |
+|   ↳ `parent_id` | string | Group invoice ID |
+|   ↳ `status` | string | DRAFT, SENT, SCHEDULED, PAID, MARKED_AS_PAID, CANCELLED, REFUNDED, PARTIALLY_PAID, PARTIALLY_REFUNDED, MARKED_AS_REFUNDED, UNPAID, PAYMENT_PENDING, AUTO_CANCELLED, PAID_EXTERNAL, REFUNDED_EXTERNAL or SHARED |
+|   ↳ `detail` | object | Invoice number, dates, terms and audit times |
+|     ↳ `invoice_number` | string | Invoice number |
+|     ↳ `reference` | string | Reference, such as a PO number |
+|     ↳ `invoice_date` | string | Invoice date \(YYYY-MM-DD\) |
+|     ↳ `currency_code` | string | Invoice currency |
+|     ↳ `note` | string | Note to the recipient |
+|     ↳ `terms_and_conditions` | string | Terms and conditions |
+|     ↳ `memo` | string | Private bookkeeping memo |
+|     ↳ `payment_term` | object | When payment is due |
+|       ↳ `term_type` | string | DUE_ON_RECEIPT, DUE_ON_DATE_SPECIFIED, NET_10, NET_15, NET_30, NET_45, NET_60, NET_90 or NO_DUE_DATE |
+|       ↳ `due_date` | string | Due date \(YYYY-MM-DD\) |
+|     ↳ `metadata` | object | Audit times and the payer and merchant view links |
+|       ↳ `create_time` | string | When it was created |
+|       ↳ `created_by` | string | Who created it |
+|       ↳ `last_update_time` | string | When it was last updated |
+|       ↳ `first_sent_time` | string | When it was first sent |
+|       ↳ `last_sent_time` | string | When it was last sent |
+|       ↳ `cancel_time` | string | When it was cancelled |
+|       ↳ `recipient_view_url` | string | Link where the recipient views and pays the invoice |
+|       ↳ `invoicer_view_url` | string | Link where the merchant views the invoice |
+|   ↳ `invoicer` | json | Merchant details shown on the invoice: business_name, name, email_address |
+|   ↳ `primary_recipients` | array | Recipients billed |
+|     ↳ `billing_info` | object | Who is billed |
+|       ↳ `business_name` | string | Business name |
+|       ↳ `name` | json | Name: given_name, surname, full_name |
+|       ↳ `email_address` | string | Email address |
+|       ↳ `address` | json | Postal address |
+|       ↳ `language` | string | Language for emails |
+|     ↳ `shipping_info` | json | Shipping name and address |
+|   ↳ `additional_recipients` | array | CC email addresses |
+|   ↳ `items` | array | Line items: id, name, description, quantity, unit_amount, tax, discount |
+|   ↳ `configuration` | json | Tip, partial payment, tax and template settings |
+|   ↳ `amount` | object | Invoice total with its breakdown |
+|     ↳ `currency_code` | string | Currency code |
+|     ↳ `value` | string | Total amount |
+|     ↳ `breakdown` | json | item_total, discount, tax_total, shipping and custom amounts |
+|   ↳ `due_amount` | object | Amount still due |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `gratuity` | object | Tip paid |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `payments` | object | Payments recorded against the invoice |
+|     ↳ `paid_amount` | object | Total paid |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `transactions` | array | Payments: type, payment_id, payment_date, method, note, amount |
+|   ↳ `refunds` | object | Refunds recorded against the invoice |
+|     ↳ `refund_amount` | object | Total refunded |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `transactions` | array | Refunds: type, refund_id, refund_date, amount, method |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+
+</ReferenceDetails>
+
+### PayPal Create Draft Invoice
+
+Create a draft invoice. Nothing is sent to the recipient until Send Invoice is called on it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `currencyCode` | string | Yes | Invoice currency, a three-letter ISO 4217 code such as USD |
+| `items` | json | Yes | Line items: \[\{"name": "Consulting", "quantity": "2", "unit_amount": \{"currency_code": "USD", "value": "150.00"\}, "description": "...", "tax": \{"name": "Sales tax", "percent": "8.25"\}, "unit_of_measure": "HOURS"\}\] |
+| `recipientEmail` | string | No | Email address of the person billed |
+| `recipientGivenName` | string | No | First name of the person billed |
+| `recipientSurname` | string | No | Last name of the person billed |
+| `invoiceNumber` | string | No | Invoice number. Defaults to the next number after your last invoice |
+| `invoiceDate` | string | No | Invoice date \(YYYY-MM-DD\). A future date schedules the invoice when sent |
+| `termType` | string | No | Payment term: DUE_ON_RECEIPT, DUE_ON_DATE_SPECIFIED, NET_10, NET_15, NET_30, NET_45, NET_60, NET_90 or NO_DUE_DATE |
+| `dueDate` | string | No | Due date \(YYYY-MM-DD\), for DUE_ON_DATE_SPECIFIED |
+| `reference` | string | No | Reference, such as a purchase order number |
+| `note` | string | No | Note to the recipient, also shown in the invoice email |
+| `termsAndConditions` | string | No | Terms and conditions, such as a return or cancellation policy |
+| `memo` | string | No | Private bookkeeping memo the recipient does not see |
+| `invoicer` | json | No | Your business details shown on the invoice, such as \{"business_name": "Acme", "email_address": "billing@acme.com", "website": "https://acme.com"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `invoice` | object | The draft invoice |
+|   ↳ `id` | string | Invoice ID |
+|   ↳ `parent_id` | string | Group invoice ID |
+|   ↳ `status` | string | DRAFT, SENT, SCHEDULED, PAID, MARKED_AS_PAID, CANCELLED, REFUNDED, PARTIALLY_PAID, PARTIALLY_REFUNDED, MARKED_AS_REFUNDED, UNPAID, PAYMENT_PENDING, AUTO_CANCELLED, PAID_EXTERNAL, REFUNDED_EXTERNAL or SHARED |
+|   ↳ `detail` | object | Invoice number, dates, terms and audit times |
+|     ↳ `invoice_number` | string | Invoice number |
+|     ↳ `reference` | string | Reference, such as a PO number |
+|     ↳ `invoice_date` | string | Invoice date \(YYYY-MM-DD\) |
+|     ↳ `currency_code` | string | Invoice currency |
+|     ↳ `note` | string | Note to the recipient |
+|     ↳ `terms_and_conditions` | string | Terms and conditions |
+|     ↳ `memo` | string | Private bookkeeping memo |
+|     ↳ `payment_term` | object | When payment is due |
+|       ↳ `term_type` | string | DUE_ON_RECEIPT, DUE_ON_DATE_SPECIFIED, NET_10, NET_15, NET_30, NET_45, NET_60, NET_90 or NO_DUE_DATE |
+|       ↳ `due_date` | string | Due date \(YYYY-MM-DD\) |
+|     ↳ `metadata` | object | Audit times and the payer and merchant view links |
+|       ↳ `create_time` | string | When it was created |
+|       ↳ `created_by` | string | Who created it |
+|       ↳ `last_update_time` | string | When it was last updated |
+|       ↳ `first_sent_time` | string | When it was first sent |
+|       ↳ `last_sent_time` | string | When it was last sent |
+|       ↳ `cancel_time` | string | When it was cancelled |
+|       ↳ `recipient_view_url` | string | Link where the recipient views and pays the invoice |
+|       ↳ `invoicer_view_url` | string | Link where the merchant views the invoice |
+|   ↳ `invoicer` | json | Merchant details shown on the invoice: business_name, name, email_address |
+|   ↳ `primary_recipients` | array | Recipients billed |
+|     ↳ `billing_info` | object | Who is billed |
+|       ↳ `business_name` | string | Business name |
+|       ↳ `name` | json | Name: given_name, surname, full_name |
+|       ↳ `email_address` | string | Email address |
+|       ↳ `address` | json | Postal address |
+|       ↳ `language` | string | Language for emails |
+|     ↳ `shipping_info` | json | Shipping name and address |
+|   ↳ `additional_recipients` | array | CC email addresses |
+|   ↳ `items` | array | Line items: id, name, description, quantity, unit_amount, tax, discount |
+|   ↳ `configuration` | json | Tip, partial payment, tax and template settings |
+|   ↳ `amount` | object | Invoice total with its breakdown |
+|     ↳ `currency_code` | string | Currency code |
+|     ↳ `value` | string | Total amount |
+|     ↳ `breakdown` | json | item_total, discount, tax_total, shipping and custom amounts |
+|   ↳ `due_amount` | object | Amount still due |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `gratuity` | object | Tip paid |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `payments` | object | Payments recorded against the invoice |
+|     ↳ `paid_amount` | object | Total paid |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `transactions` | array | Payments: type, payment_id, payment_date, method, note, amount |
+|   ↳ `refunds` | object | Refunds recorded against the invoice |
+|     ↳ `refund_amount` | object | Total refunded |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `transactions` | array | Refunds: type, refund_id, refund_date, amount, method |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+
+</ReferenceDetails>
+
+### PayPal Send Invoice
+
+Send a draft invoice so it can be paid. An invoice dated in the future is scheduled to send on that date. Sending again has no effect.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `invoiceId` | string | Yes | Invoice ID |
+| `sendToRecipient` | boolean | No | Email the recipient \(default true\) |
+| `sendToInvoicer` | boolean | No | Email a copy to you, the merchant \(default false\) |
+| `additionalRecipients` | string | No | More email addresses to copy, comma-separated |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `invoiceId` | string | ID of the invoice sent |
+| `scheduled` | boolean | True when the invoice date is in the future and sending was scheduled |
+| `link` | object | Link to the invoice PayPal returns, such as the payer view |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation |
+|   ↳ `method` | string | HTTP method of the linked call |
+
+</ReferenceDetails>
+
+### PayPal Remind Invoice
+
+Send a payment reminder for a sent invoice that is not fully paid. PayPal allows 2 reminders a day.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `invoiceId` | string | Yes | Invoice ID |
+| `sendToRecipient` | boolean | No | Email the recipient \(default true\) |
+| `sendToInvoicer` | boolean | No | Email a copy to you, the merchant \(default false\) |
+| `additionalRecipients` | string | No | More email addresses to copy, comma-separated |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `invoiceId` | string | ID of the invoice reminded |
+| `success` | boolean | Whether PayPal sent the reminder |
+
+</ReferenceDetails>
+
+### PayPal Cancel Invoice
+
+Cancel a sent invoice so it can no longer be paid, and tell the recipient. Delete a draft instead.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `invoiceId` | string | Yes | Invoice ID |
+| `sendToRecipient` | boolean | No | Email the recipient \(default true\) |
+| `sendToInvoicer` | boolean | No | Email a copy to you, the merchant \(default false\) |
+| `additionalRecipients` | string | No | More email addresses to copy, comma-separated |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `invoiceId` | string | ID of the invoice cancelled |
+| `success` | boolean | Whether PayPal cancelled the invoice |
+
+</ReferenceDetails>
+
+### PayPal Record Invoice Payment
+
+Record a payment against an invoice, such as cash, a check, or a PayPal transaction given by its payment ID. The invoice becomes PAID, or PARTIALLY_PAID while money is still due.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `invoiceId` | string | Yes | Invoice ID |
+| `paymentMethod` | string | Yes | How it was paid: BANK_TRANSFER, CASH, CHECK, CREDIT_CARD, DEBIT_CARD, PAYPAL, WIRE_TRANSFER or OTHER |
+| `amount` | string | No | Amount paid as a decimal string, at most the amount due. Leave empty to mark the whole invoice total paid |
+| `currencyCode` | string | No | Three-letter currency code of the amount, such as USD |
+| `paymentId` | string | No | ID of the PayPal payment transaction. Required when paymentMethod is PAYPAL |
+| `paymentDate` | string | No | Date paid \(YYYY-MM-DD\) |
+| `note` | string | No | Note about the payment, such as a check number |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `paymentId` | string | ID of the recorded payment |
+
+</ReferenceDetails>
+
+### PayPal Delete Invoice
+
+Delete a draft or scheduled invoice. A sent invoice cannot be deleted; cancel it instead. Its invoice number can be reused.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `invoiceId` | string | Yes | ID of the draft or scheduled invoice |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `invoiceId` | string | ID of the invoice deleted |
+| `success` | boolean | Whether PayPal deleted the invoice |
+
+</ReferenceDetails>
+
+### PayPal Generate Invoice Number
+
+Get the next invoice number: your last invoice number with its number part increased by one, such as INVOICE-1235 after INVOICE-1234.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `invoiceNumber` | string | The next invoice number |
+
+</ReferenceDetails>
+
+### PayPal Create Payout
+
+Send money from your PayPal balance to one or more people by email, phone, PayPal ID or Venmo username. Payouts are processed in the background; check them with Get Payout Batch.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `receiver` | string | No | For one payout: the recipient email, phone number, PayPal ID or Venmo username \(set recipientType to match\) |
+| `amount` | string | No | For one payout: the amount as a decimal string, such as 50.00 |
+| `currencyCode` | string | No | For one payout: the three-letter currency code, such as USD |
+| `note` | string | No | For one payout: a note to the recipient |
+| `items` | json | No | Payouts to send, replacing the single-payout fields: \[\{"receiver": "a@example.com", "amount": \{"value": "10.00", "currency": "USD"\}, "note": "Thanks", "sender_item_id": "item-1", "recipient_type": "EMAIL"\}\] |
+| `recipientType` | string | No | What receivers are, for every item without its own recipient_type: EMAIL \(default\), PHONE, PAYPAL_ID or USER_HANDLE \(a Venmo username\) |
+| `senderBatchId` | string | No | Your batch ID. PayPal refuses a batch ID used in the last 30 days, so retrying with the same ID never pays twice |
+| `emailSubject` | string | No | Subject of the email recipients get |
+| `emailMessage` | string | No | Message of the email recipients get |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. PayPal keeps keys for 30 days. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `batchHeader` | object | The new batch: payout_batch_id and batch_status \(usually PENDING\) |
+|   ↳ `payout_batch_id` | string | Payout batch ID |
+|   ↳ `batch_status` | string | DENIED, PENDING, PROCESSING, SUCCESS or CANCELED |
+|   ↳ `time_created` | string | When processing began |
+|   ↳ `time_completed` | string | When processing finished |
+|   ↳ `time_closed` | string | When the batch was closed |
+|   ↳ `sender_batch_header` | object | Your batch header |
+|     ↳ `sender_batch_id` | string | Your batch ID |
+|     ↳ `recipient_type` | string | EMAIL, PHONE or PAYPAL_ID |
+|     ↳ `email_subject` | string | Email subject sent to recipients |
+|     ↳ `email_message` | string | Email message sent to recipients |
+|   ↳ `funding_source` | string | Funding source: BALANCE |
+|   ↳ `amount` | object | Total paid out |
+|     ↳ `currency` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string |
+|   ↳ `fees` | object | Total fees |
+|     ↳ `currency` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string |
+
+</ReferenceDetails>
+
+### PayPal Get Payout Batch
+
+Read a payout batch: its status and totals, and one page of its payout items with each transaction status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `payoutBatchId` | string | Yes | Payout batch ID, from Create Payout |
+| `page` | number | No | Page number, from 1 to 1000 \(default 1\) |
+| `pageSize` | number | No | Results per page, from 1 to 1000 |
+| `totalRequired` | boolean | No | Also return totalItems and totalPages |
+| `fields` | string | No | Only these fields, such as batch_header to skip the items |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `batchHeader` | object | Batch status, amount and fees |
+|   ↳ `payout_batch_id` | string | Payout batch ID |
+|   ↳ `batch_status` | string | DENIED, PENDING, PROCESSING, SUCCESS or CANCELED |
+|   ↳ `time_created` | string | When processing began |
+|   ↳ `time_completed` | string | When processing finished |
+|   ↳ `time_closed` | string | When the batch was closed |
+|   ↳ `sender_batch_header` | object | Your batch header |
+|     ↳ `sender_batch_id` | string | Your batch ID |
+|     ↳ `recipient_type` | string | EMAIL, PHONE or PAYPAL_ID |
+|     ↳ `email_subject` | string | Email subject sent to recipients |
+|     ↳ `email_message` | string | Email message sent to recipients |
+|   ↳ `funding_source` | string | Funding source: BALANCE |
+|   ↳ `amount` | object | Total paid out |
+|     ↳ `currency` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string |
+|   ↳ `fees` | object | Total fees |
+|     ↳ `currency` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string |
+| `items` | array | Payout items on this page |
+|   ↳ `payout_item_id` | string | Payout item ID |
+|   ↳ `transaction_id` | string | PayPal transaction ID |
+|   ↳ `activity_id` | string | Activity ID linking both sides |
+|   ↳ `transaction_status` | string | SUCCESS, FAILED, PENDING, UNCLAIMED, RETURNED, ONHOLD, BLOCKED, REFUNDED or REVERSED |
+|   ↳ `payout_item_fee` | object | Fee for this item |
+|     ↳ `currency` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string |
+|   ↳ `payout_batch_id` | string | Payout batch ID |
+|   ↳ `sender_batch_id` | string | Your batch ID |
+|   ↳ `payout_item` | object | What was sent to whom |
+|     ↳ `recipient_type` | string | EMAIL, PHONE or PAYPAL_ID |
+|     ↳ `amount` | object | Amount sent |
+|       ↳ `currency` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string |
+|     ↳ `note` | string | Note to the recipient |
+|     ↳ `receiver` | string | Recipient email, phone or PayPal ID |
+|     ↳ `sender_item_id` | string | Your item ID |
+|     ↳ `recipient_wallet` | string | PAYPAL or VENMO |
+|     ↳ `purpose` | string | Purpose of the payment |
+|   ↳ `currency_conversion` | json | from_amount, to_amount and exchange_rate when currency was converted |
+|   ↳ `time_processed` | string | When the item was last processed |
+|   ↳ `errors` | json | Why the item failed: name, message, debug_id, details |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+| `totalItems` | number | Total matching items, when total counts were requested |
+| `totalPages` | number | Total pages, when total counts were requested |
+
+</ReferenceDetails>
+
+### PayPal Get Payout Item
+
+Read one payout item by ID, with its transaction status, amount and fee.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `payoutItemId` | string | Yes | Payout item ID, from Get Payout Batch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `payoutItem` | object | The payout item |
+|   ↳ `payout_item_id` | string | Payout item ID |
+|   ↳ `transaction_id` | string | PayPal transaction ID |
+|   ↳ `activity_id` | string | Activity ID linking both sides |
+|   ↳ `transaction_status` | string | SUCCESS, FAILED, PENDING, UNCLAIMED, RETURNED, ONHOLD, BLOCKED, REFUNDED or REVERSED |
+|   ↳ `payout_item_fee` | object | Fee for this item |
+|     ↳ `currency` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string |
+|   ↳ `payout_batch_id` | string | Payout batch ID |
+|   ↳ `sender_batch_id` | string | Your batch ID |
+|   ↳ `payout_item` | object | What was sent to whom |
+|     ↳ `recipient_type` | string | EMAIL, PHONE or PAYPAL_ID |
+|     ↳ `amount` | object | Amount sent |
+|       ↳ `currency` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string |
+|     ↳ `note` | string | Note to the recipient |
+|     ↳ `receiver` | string | Recipient email, phone or PayPal ID |
+|     ↳ `sender_item_id` | string | Your item ID |
+|     ↳ `recipient_wallet` | string | PAYPAL or VENMO |
+|     ↳ `purpose` | string | Purpose of the payment |
+|   ↳ `currency_conversion` | json | from_amount, to_amount and exchange_rate when currency was converted |
+|   ↳ `time_processed` | string | When the item was last processed |
+|   ↳ `errors` | json | Why the item failed: name, message, debug_id, details |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+
+</ReferenceDetails>
+
+### PayPal Cancel Payout Item
+
+Cancel an UNCLAIMED payout item, returning the money to your balance. Only an unclaimed item can be cancelled.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `payoutItemId` | string | Yes | ID of the unclaimed payout item |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `payoutItem` | object | The payout item, now RETURNED |
+|   ↳ `payout_item_id` | string | Payout item ID |
+|   ↳ `transaction_id` | string | PayPal transaction ID |
+|   ↳ `activity_id` | string | Activity ID linking both sides |
+|   ↳ `transaction_status` | string | SUCCESS, FAILED, PENDING, UNCLAIMED, RETURNED, ONHOLD, BLOCKED, REFUNDED or REVERSED |
+|   ↳ `payout_item_fee` | object | Fee for this item |
+|     ↳ `currency` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string |
+|   ↳ `payout_batch_id` | string | Payout batch ID |
+|   ↳ `sender_batch_id` | string | Your batch ID |
+|   ↳ `payout_item` | object | What was sent to whom |
+|     ↳ `recipient_type` | string | EMAIL, PHONE or PAYPAL_ID |
+|     ↳ `amount` | object | Amount sent |
+|       ↳ `currency` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string |
+|     ↳ `note` | string | Note to the recipient |
+|     ↳ `receiver` | string | Recipient email, phone or PayPal ID |
+|     ↳ `sender_item_id` | string | Your item ID |
+|     ↳ `recipient_wallet` | string | PAYPAL or VENMO |
+|     ↳ `purpose` | string | Purpose of the payment |
+|   ↳ `currency_conversion` | json | from_amount, to_amount and exchange_rate when currency was converted |
+|   ↳ `time_processed` | string | When the item was last processed |
+|   ↳ `errors` | json | Why the item failed: name, message, debug_id, details |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+
+</ReferenceDetails>
+
+### PayPal List Transactions
+
+List account transactions between two dates up to 31 days apart, within the last three years, one page at a time. New transactions take up to three hours to appear.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `startDate` | string | Yes | Start of the range with seconds, such as 2025-01-01T00:00:00Z |
+| `endDate` | string | Yes | End of the range with seconds, at most 31 days after startDate |
+| `transactionId` | string | No | Only this transaction ID \(17 characters, or 19 for an order ID\) |
+| `transactionType` | string | No | Only this transaction event code, such as T0006 |
+| `transactionStatus` | string | No | Only this status: D denied, P pending, S success, V reversed |
+| `transactionAmount` | string | No | Only gross amounts in this range, in the smallest currency unit, such as \[500 TO 1005\] for 5.00 to 10.05 |
+| `transactionCurrency` | string | No | Only this currency, such as USD |
+| `paymentInstrumentType` | string | No | Only CREDITCARD or DEBITCARD transactions |
+| `storeId` | string | No | Only this store ID |
+| `terminalId` | string | No | Only this terminal ID |
+| `fields` | string | No | Details to return, comma-separated: transaction_info \(default\), payer_info, shipping_info, auction_info, cart_info, incentive_info, store_info, or all |
+| `balanceAffectingRecordsOnly` | string | No | Y \(default\) for balance-affecting transactions only, or N for all |
+| `page` | number | No | Page number, from 1 \(default 1\) |
+| `pageSize` | number | No | Transactions per page, from 1 to 500 \(default 100\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `transactions` | array | Transactions on this page |
+|   ↳ `transaction_info` | object | Transaction details |
+|     ↳ `transaction_id` | string | Transaction ID |
+|     ↳ `paypal_account_id` | string | Counterparty PayPal account ID |
+|     ↳ `paypal_reference_id` | string | Related transaction or event ID |
+|     ↳ `paypal_reference_id_type` | string | ODR, TXN, SUB or PAP |
+|     ↳ `transaction_event_code` | string | Five-character event code, such as T0006 |
+|     ↳ `transaction_initiation_date` | string | When it started |
+|     ↳ `transaction_updated_date` | string | When it last changed |
+|     ↳ `transaction_amount` | object | Gross amount |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `fee_amount` | object | PayPal fee |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `transaction_status` | string | D denied, P pending, S success, V reversed |
+|     ↳ `transaction_subject` | string | Payment subject |
+|     ↳ `transaction_note` | string | Note from the payer |
+|     ↳ `invoice_id` | string | Merchant invoice ID |
+|     ↳ `custom_field` | string | Merchant custom text |
+|     ↳ `ending_balance` | object | Balance after the transaction |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `available_balance` | object | Available balance after the transaction |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `protection_eligibility` | string | 01 eligible, 02 not eligible, 03 partially eligible |
+|     ↳ `instrument_type` | string | Funding instrument type |
+|     ↳ `instrument_sub_type` | string | Funding instrument subtype, such as a card brand |
+|   ↳ `payer_info` | json | Payer: account_id, email_address, payer_name, country_code, address |
+|   ↳ `shipping_info` | json | Shipping name, method and address |
+|   ↳ `cart_info` | json | Cart item details |
+|   ↳ `store_info` | json | store_id and terminal_id |
+|   ↳ `auction_info` | json | Auction details |
+|   ↳ `incentive_info` | json | Incentives applied |
+| `accountNumber` | string | Your merchant account number |
+| `startDate` | string | Start of the range searched |
+| `endDate` | string | End of the range searched |
+| `lastRefreshedDatetime` | string | When the transaction data was last refreshed |
+| `page` | number | Page returned |
+| `totalItems` | number | Total matching transactions |
+| `totalPages` | number | Total pages |
+
+</ReferenceDetails>
+
+### PayPal List Balances
+
+List your PayPal balance in each currency: total, available and withheld, now or at a past time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `asOfTime` | string | No | Balances at this time, with seconds, such as 2025-01-31T23:59:59Z. Defaults to the latest |
+| `currencyCode` | string | No | Only this currency, such as USD |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `balances` | array | Balance per currency |
+|   ↳ `currency` | string | Currency code |
+|   ↳ `primary` | boolean | Whether this is the primary currency |
+|   ↳ `total_balance` | object | Total balance |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `available_balance` | object | Available balance |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `withheld_balance` | object | Withheld balance |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+| `accountId` | string | Your PayPal payer ID |
+| `asOfTime` | string | Time the balances are for |
+| `lastRefreshTime` | string | When the balances were last refreshed |
+
+</ReferenceDetails>
+
+### PayPal List Products
+
+List catalog products used by subscription plans, one page at a time. Each has its ID, name, description and creation time; use Get Product for the rest.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, from 1 to 100000 \(default 1\) |
+| `pageSize` | number | No | Results per page, from 1 to 20 \(default 10\) |
+| `totalRequired` | boolean | No | Also return totalItems and totalPages |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `products` | array | Products on this page |
+|   ↳ `id` | string | Product ID |
+|   ↳ `name` | string | Product name |
+|   ↳ `description` | string | Product description |
+|   ↳ `type` | string | PHYSICAL, DIGITAL or SERVICE |
+|   ↳ `category` | string | Product category |
+|   ↳ `image_url` | string | Image URL |
+|   ↳ `home_url` | string | Home page URL |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+| `totalItems` | number | Total matching items, when total counts were requested |
+| `totalPages` | number | Total pages, when total counts were requested |
+
+</ReferenceDetails>
+
+### PayPal Get Product
+
+Read a catalog product by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `productId` | string | Yes | Product ID, such as PROD-XXCD1234QWER65782 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `product` | object | The product |
+|   ↳ `id` | string | Product ID |
+|   ↳ `name` | string | Product name |
+|   ↳ `description` | string | Product description |
+|   ↳ `type` | string | PHYSICAL, DIGITAL or SERVICE |
+|   ↳ `category` | string | Product category |
+|   ↳ `image_url` | string | Image URL |
+|   ↳ `home_url` | string | Home page URL |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Create Product
+
+Create a catalog product, the good or service a subscription plan bills for.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Product name |
+| `productType` | string | Yes | PHYSICAL, DIGITAL or SERVICE |
+| `productId` | string | No | Your product ID, such as a SKU. PayPal generates one if left empty |
+| `description` | string | No | Product description |
+| `category` | string | No | PayPal product category code, such as SOFTWARE or ONLINE_SERVICES |
+| `imageUrl` | string | No | Product image URL |
+| `homeUrl` | string | No | Product home page URL |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. PayPal keeps keys for 72 hours. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `product` | object | The new product |
+|   ↳ `id` | string | Product ID |
+|   ↳ `name` | string | Product name |
+|   ↳ `description` | string | Product description |
+|   ↳ `type` | string | PHYSICAL, DIGITAL or SERVICE |
+|   ↳ `category` | string | Product category |
+|   ↳ `image_url` | string | Image URL |
+|   ↳ `home_url` | string | Home page URL |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal List Plans
+
+List subscription billing plans, optionally for one product, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `productId` | string | No | Only plans for this catalog product ID |
+| `page` | number | No | Page number, from 1 to 10000000 \(default 1\) |
+| `pageSize` | number | No | Results per page, from 1 to 20 \(default 10\) |
+| `totalRequired` | boolean | No | Also return totalItems and totalPages |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `plans` | array | Plans on this page |
+|   ↳ `id` | string | Plan ID |
+|   ↳ `product_id` | string | Catalog product ID |
+|   ↳ `name` | string | Plan name |
+|   ↳ `status` | string | CREATED, INACTIVE or ACTIVE |
+|   ↳ `description` | string | Plan description |
+|   ↳ `billing_cycles` | array | Trial and regular billing cycles: pricing_scheme, frequency \(interval_unit, interval_count\), tenure_type, sequence, total_cycles |
+|   ↳ `payment_preferences` | json | auto_bill_outstanding, setup_fee, setup_fee_failure_action and payment_failure_threshold |
+|   ↳ `taxes` | json | Tax percentage and whether it is inclusive |
+|   ↳ `quantity_supported` | boolean | Whether subscribers can choose a quantity |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+| `totalItems` | number | Total matching items, when total counts were requested |
+| `totalPages` | number | Total pages, when total counts were requested |
+
+</ReferenceDetails>
+
+### PayPal Get Plan
+
+Read a billing plan by ID, with its billing cycles, pricing and payment preferences.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `planId` | string | Yes | Plan ID, such as P-5ML4271244454362WXNWU5NQ |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `plan` | object | The plan |
+|   ↳ `id` | string | Plan ID |
+|   ↳ `product_id` | string | Catalog product ID |
+|   ↳ `name` | string | Plan name |
+|   ↳ `status` | string | CREATED, INACTIVE or ACTIVE |
+|   ↳ `description` | string | Plan description |
+|   ↳ `billing_cycles` | array | Trial and regular billing cycles: pricing_scheme, frequency \(interval_unit, interval_count\), tenure_type, sequence, total_cycles |
+|   ↳ `payment_preferences` | json | auto_bill_outstanding, setup_fee, setup_fee_failure_action and payment_failure_threshold |
+|   ↳ `taxes` | json | Tax percentage and whether it is inclusive |
+|   ↳ `quantity_supported` | boolean | Whether subscribers can choose a quantity |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Create Plan
+
+Create a subscription billing plan for a catalog product, with its trial and regular billing cycles and prices.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `productId` | string | Yes | Catalog product ID the plan bills for |
+| `name` | string | Yes | Plan name |
+| `billingCycles` | json | Yes | Up to two trial cycles and one regular cycle: \[\{"frequency": \{"interval_unit": "MONTH", "interval_count": 1\}, "tenure_type": "REGULAR", "sequence": 1, "total_cycles": 0, "pricing_scheme": \{"fixed_price": \{"value": "10.00", "currency_code": "USD"\}\}\}\]. total_cycles 0 bills until cancelled |
+| `paymentPreferences` | json | Yes | Payment preferences, such as \{"auto_bill_outstanding": true, "setup_fee": \{"value": "0", "currency_code": "USD"\}, "setup_fee_failure_action": "CONTINUE", "payment_failure_threshold": 3\} |
+| `status` | string | No | Initial status: ACTIVE \(default\) or CREATED |
+| `description` | string | No | Plan description |
+| `taxes` | json | No | Tax, such as \{"percentage": "10", "inclusive": false\} |
+| `quantitySupported` | boolean | No | Whether subscribers can choose a quantity |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. PayPal keeps keys for 72 hours. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `plan` | object | The new plan |
+|   ↳ `id` | string | Plan ID |
+|   ↳ `product_id` | string | Catalog product ID |
+|   ↳ `name` | string | Plan name |
+|   ↳ `status` | string | CREATED, INACTIVE or ACTIVE |
+|   ↳ `description` | string | Plan description |
+|   ↳ `billing_cycles` | array | Trial and regular billing cycles: pricing_scheme, frequency \(interval_unit, interval_count\), tenure_type, sequence, total_cycles |
+|   ↳ `payment_preferences` | json | auto_bill_outstanding, setup_fee, setup_fee_failure_action and payment_failure_threshold |
+|   ↳ `taxes` | json | Tax percentage and whether it is inclusive |
+|   ↳ `quantity_supported` | boolean | Whether subscribers can choose a quantity |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Activate Plan
+
+Activate a billing plan so new subscriptions can be created on it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `planId` | string | Yes | Plan ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `planId` | string | ID of the plan activated |
+| `success` | boolean | Whether PayPal activated the plan |
+
+</ReferenceDetails>
+
+### PayPal Deactivate Plan
+
+Deactivate a billing plan so it is no longer offered.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `planId` | string | Yes | Plan ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `planId` | string | ID of the plan deactivated |
+| `success` | boolean | Whether PayPal deactivated the plan |
+
+</ReferenceDetails>
+
+### PayPal Create Subscription
+
+Create a subscription to an active plan. It starts as APPROVAL_PENDING; send the subscriber to the approve link to start billing.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `planId` | string | Yes | ID of an ACTIVE plan |
+| `quantity` | string | No | Quantity, for a plan that supports quantities |
+| `startTime` | string | No | When billing starts, such as 2025-02-01T00:00:00Z. Defaults to now |
+| `customId` | string | No | Your reference, such as a customer or invoice ID |
+| `subscriber` | json | No | Subscriber details, such as \{"name": \{"given_name": "Ada", "surname": "Lovelace"\}, "email_address": "ada@example.com"\} |
+| `returnUrl` | string | No | Where PayPal sends the subscriber after approving. Needs cancelUrl too |
+| `cancelUrl` | string | No | Where PayPal sends the subscriber after cancelling. Needs returnUrl too |
+| `brandName` | string | No | Business name shown on the PayPal approval page. Needs returnUrl and cancelUrl |
+| `requestId` | string | No | Idempotency key sent as PayPal-Request-Id. Repeating a call with the same key returns the first result instead of acting twice. PayPal keeps keys for 72 hours. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `subscription` | object | The new subscription |
+|   ↳ `id` | string | Subscription ID |
+|   ↳ `status` | string | APPROVAL_PENDING, APPROVED, ACTIVE, SUSPENDED, CANCELLED or EXPIRED |
+|   ↳ `status_change_note` | string | Reason for the last status change |
+|   ↳ `status_update_time` | string | When the status last changed |
+|   ↳ `plan_id` | string | Plan ID |
+|   ↳ `start_time` | string | When billing starts |
+|   ↳ `quantity` | string | Quantity subscribed |
+|   ↳ `shipping_amount` | object | Shipping charged |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `subscriber` | json | Subscriber: email_address, payer_id, name, shipping_address |
+|   ↳ `billing_info` | object | Billing status, filled once the subscription has been active |
+|     ↳ `outstanding_balance` | object | Amount owed |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `cycle_executions` | array | Cycles run so far per tenure |
+|     ↳ `last_payment` | json | Last payment: amount and time |
+|     ↳ `next_billing_time` | string | When the next bill is due |
+|     ↳ `final_payment_time` | string | When the last bill is due |
+|     ↳ `failed_payments_count` | number | Consecutive failed payments |
+|     ↳ `last_failed_payment` | json | Last failed payment, when asked for with fields=last_failed_payment |
+|   ↳ `custom_id` | string | Your reference, such as an invoice ID |
+|   ↳ `plan_overridden` | boolean | Whether the subscription overrides plan settings |
+|   ↳ `plan` | json | Plan details, when asked for with fields=plan |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+| `approveUrl` | string | Link to send the subscriber to so they can approve the subscription |
+
+</ReferenceDetails>
+
+### PayPal Get Subscription
+
+Read a subscription by ID, with its status, subscriber, next billing time, outstanding balance and failed payment count.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `subscriptionId` | string | Yes | Subscription ID, such as I-BW452GLLEP1G |
+| `fields` | string | No | Extra details, comma-separated: last_failed_payment, plan |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `subscription` | object | The subscription |
+|   ↳ `id` | string | Subscription ID |
+|   ↳ `status` | string | APPROVAL_PENDING, APPROVED, ACTIVE, SUSPENDED, CANCELLED or EXPIRED |
+|   ↳ `status_change_note` | string | Reason for the last status change |
+|   ↳ `status_update_time` | string | When the status last changed |
+|   ↳ `plan_id` | string | Plan ID |
+|   ↳ `start_time` | string | When billing starts |
+|   ↳ `quantity` | string | Quantity subscribed |
+|   ↳ `shipping_amount` | object | Shipping charged |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `subscriber` | json | Subscriber: email_address, payer_id, name, shipping_address |
+|   ↳ `billing_info` | object | Billing status, filled once the subscription has been active |
+|     ↳ `outstanding_balance` | object | Amount owed |
+|       ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|       ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|     ↳ `cycle_executions` | array | Cycles run so far per tenure |
+|     ↳ `last_payment` | json | Last payment: amount and time |
+|     ↳ `next_billing_time` | string | When the next bill is due |
+|     ↳ `final_payment_time` | string | When the last bill is due |
+|     ↳ `failed_payments_count` | number | Consecutive failed payments |
+|     ↳ `last_failed_payment` | json | Last failed payment, when asked for with fields=last_failed_payment |
+|   ↳ `custom_id` | string | Your reference, such as an invoice ID |
+|   ↳ `plan_overridden` | boolean | Whether the subscription overrides plan settings |
+|   ↳ `plan` | json | Plan details, when asked for with fields=plan |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### PayPal Cancel Subscription
+
+Cancel a subscription so it is no longer billed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `subscriptionId` | string | Yes | Subscription ID, such as I-BW452GLLEP1G |
+| `reason` | string | Yes | Why the subscription is being cancelled |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `subscriptionId` | string | ID of the subscription cancelled |
+| `success` | boolean | Whether PayPal cancelled the subscription |
+
+</ReferenceDetails>
+
+### PayPal Suspend Subscription
+
+Pause billing on an active subscription. Reactivate it later with Activate Subscription.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `subscriptionId` | string | Yes | Subscription ID, such as I-BW452GLLEP1G |
+| `reason` | string | Yes | Why the subscription is being suspended |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `subscriptionId` | string | ID of the subscription suspended |
+| `success` | boolean | Whether PayPal suspended the subscription |
+
+</ReferenceDetails>
+
+### PayPal Activate Subscription
+
+Activate a subscription, such as reactivating a suspended one so billing resumes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `subscriptionId` | string | Yes | Subscription ID, such as I-BW452GLLEP1G |
+| `reason` | string | No | Why the subscription is being activated. Required when reactivating a suspended subscription |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `subscriptionId` | string | ID of the subscription activated |
+| `success` | boolean | Whether PayPal activated the subscription |
+
+</ReferenceDetails>
+
+### PayPal List Subscription Transactions
+
+List the payments made on a subscription between two times.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `subscriptionId` | string | Yes | Subscription ID |
+| `startTime` | string | Yes | Start of the range with seconds, such as 2025-01-01T00:00:00Z |
+| `endTime` | string | Yes | End of the range with seconds, such as 2025-01-31T23:59:59Z |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `transactions` | array | Payments in the range |
+|   ↳ `id` | string | Transaction ID |
+|   ↳ `status` | string | COMPLETED, DECLINED, PARTIALLY_REFUNDED, PENDING, REFUNDED or FAILED |
+|   ↳ `amount_with_breakdown` | json | gross_amount, total_item_amount, fee_amount, shipping_amount, tax_amount and net_amount |
+|   ↳ `payer_name` | json | Payer name |
+|   ↳ `payer_email` | string | Payer email |
+|   ↳ `time` | string | When the payment was made |
+| `totalItems` | number | Total matching items, when total counts were requested |
+| `totalPages` | number | Total pages, when total counts were requested |
+
+</ReferenceDetails>
+
+### PayPal List Disputes
+
+List disputes from the last 180 days, newest first, one page at a time. Filter by creation time or a transaction, state and update time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `startTime` | string | No | Deprecated by PayPal: use createTimeAfter. Only disputes created since this time, within the last 180 days. Not with disputedTransactionId |
+| `createTimeAfter` | string | No | Only disputes created after this time, such as 2025-01-01T00:00:00.000Z |
+| `createTimeBefore` | string | No | Only disputes created before this time, such as 2025-01-31T23:59:59.000Z |
+| `disputedTransactionId` | string | No | Only disputes on this transaction ID. Not with startTime |
+| `disputeState` | string | No | Only these states, comma-separated: OPEN_INQUIRIES, REQUIRED_ACTION, REQUIRED_OTHER_PARTY_ACTION, UNDER_PAYPAL_REVIEW, APPEALABLE, RESOLVED |
+| `updateTimeAfter` | string | No | Only disputes updated after this time, within the last 180 days |
+| `updateTimeBefore` | string | No | Only disputes updated before this time, within the last 180 days |
+| `page` | number | No | Page number, from 1 to 50 \(default 1\) |
+| `pageSize` | number | No | Disputes per page, from 1 to 50 \(default 10\) |
+| `nextPageToken` | string | No | Deprecated by PayPal: use page. nextPageToken from the previous call, to get the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputes` | array | Disputes on this page |
+|   ↳ `dispute_id` | string | Dispute ID |
+|   ↳ `reason` | string | Why the buyer disputed, such as MERCHANDISE_OR_SERVICE_NOT_RECEIVED, UNAUTHORISED or DUPLICATE_TRANSACTION |
+|   ↳ `status` | string | OPEN, WAITING_FOR_BUYER_RESPONSE, WAITING_FOR_SELLER_RESPONSE, UNDER_REVIEW, RESOLVED or OTHER |
+|   ↳ `dispute_amount` | object | Disputed amount |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `dispute_life_cycle_stage` | string | INQUIRY, CHARGEBACK, PRE_ARBITRATION or ARBITRATION |
+|   ↳ `dispute_channel` | string | INTERNAL, EXTERNAL or ALERT |
+|   ↳ `buyer_response_due_date` | string | When the buyer must respond |
+|   ↳ `seller_response_due_date` | string | When you must respond |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+|   ↳ `dispute_state` | string | Your side of the dispute: OPEN_INQUIRIES, REQUIRED_ACTION, REQUIRED_OTHER_PARTY_ACTION, UNDER_PAYPAL_REVIEW, APPEALABLE or RESOLVED |
+| `nextPageToken` | string | next_page_token from the next link, or null on the last page or when PayPal pages by page number |
+| `hasMore` | boolean | Whether PayPal returned a next link, so another page follows |
+
+</ReferenceDetails>
+
+### PayPal Get Dispute
+
+Read a dispute by ID, with the disputed transactions, messages, evidence, offers, outcome and the responses open to you.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dispute` | object | The dispute |
+|   ↳ `dispute_id` | string | Dispute ID |
+|   ↳ `reason` | string | Why the buyer disputed, such as MERCHANDISE_OR_SERVICE_NOT_RECEIVED, UNAUTHORISED or DUPLICATE_TRANSACTION |
+|   ↳ `status` | string | OPEN, WAITING_FOR_BUYER_RESPONSE, WAITING_FOR_SELLER_RESPONSE, UNDER_REVIEW, RESOLVED or OTHER |
+|   ↳ `dispute_amount` | object | Disputed amount |
+|     ↳ `currency_code` | string | Three-letter ISO 4217 currency code |
+|     ↳ `value` | string | Amount as a decimal string, such as 10.00 |
+|   ↳ `dispute_life_cycle_stage` | string | INQUIRY, CHARGEBACK, PRE_ARBITRATION or ARBITRATION |
+|   ↳ `dispute_channel` | string | INTERNAL, EXTERNAL or ALERT |
+|   ↳ `buyer_response_due_date` | string | When the buyer must respond |
+|   ↳ `seller_response_due_date` | string | When you must respond |
+|   ↳ `links` | array | Related HATEOAS links |
+|     ↳ `href` | string | Link URL |
+|     ↳ `rel` | string | Link relation, such as self, approve or capture |
+|     ↳ `method` | string | HTTP method of the linked call |
+|   ↳ `create_time` | string | When it was created |
+|   ↳ `update_time` | string | When it was last updated |
+|   ↳ `disputed_transactions` | array | Disputed transactions: seller_transaction_id, buyer_transaction_id, transaction_status, gross_amount, invoice_number, buyer, seller, items |
+|   ↳ `external_reason_code` | string | Card issuer chargeback reason code |
+|   ↳ `dispute_outcome` | json | outcome_code, outcome_reason and amount_refunded once resolved |
+|   ↳ `messages` | array | Messages: posted_by, time_posted, content |
+|   ↳ `evidences` | array | Evidence: evidence_type, notes, source, date, documents |
+|   ↳ `offer` | json | Offer: buyer_requested_amount, seller_offered_amount, offer_type, history |
+|   ↳ `refund_details` | json | allowed_refund_amount, and transactions for refunds already made |
+|   ↳ `extensions` | json | Category-specific dispute details |
+|   ↳ `adjudications` | array | PayPal decisions: type, adjudication_time, reason |
+|   ↳ `fund_movements` | array | Money moved by the dispute: party, amount, type, reason |
+|   ↳ `supporting_info` | array | Supporting information: notes, source, provided_time, documents |
+|   ↳ `allowed_response_options` | json | Response options open to you: accept_claim, make_offer, acknowledge_return_item |
+
+</ReferenceDetails>
+
+### PayPal Accept Dispute Claim
+
+Accept liability for a dispute so it closes in the buyer's favor and PayPal refunds them from your balance. The accept types open to you are in the dispute's allowed_response_options.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `note` | string | Yes | Your note about accepting the claim, up to 2000 characters. PayPal sees it; the buyer does not |
+| `acceptClaimType` | string | No | How to settle: REFUND, REFUND_WITH_RETURN or PARTIAL_REFUND \(with refundAmount\) |
+| `acceptClaimReason` | string | No | Why you accept: DID_NOT_SHIP_ITEM, TOO_TIME_CONSUMING, LOST_IN_MAIL, NOT_ABLE_TO_WIN, COMPANY_POLICY or REASON_NOT_SET |
+| `refundAmount` | string | No | Amount you agree to refund, as a decimal such as 10.00, with currencyCode. Less than the buyer asked for waits for the buyer to accept |
+| `currencyCode` | string | No | Three-letter currency code of refundAmount, such as USD |
+| `invoiceId` | string | No | Your own invoice ID to attach to the refund, up to 127 characters |
+| `returnShippingAddress` | json | No | Where the buyer returns the item, when a return is needed: \{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Make Dispute Offer
+
+Offer the buyer a refund, return or replacement to resolve a dispute in the INQUIRY stage. A full REFUND offer closes the dispute at once; other offers wait for the buyer, and PayPal refunds automatically if they accept. The offer types open to you are in the dispute's allowed_response_options.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `note` | string | Yes | Your note about the offer, up to 2000 characters |
+| `offerType` | string | Yes | REFUND, REFUND_WITH_RETURN, REFUND_WITH_REPLACEMENT or REPLACEMENT_WITHOUT_REFUND |
+| `offerAmount` | string | No | Amount offered, as a decimal such as 10.00, with currencyCode |
+| `currencyCode` | string | No | Three-letter currency code of offerAmount, such as USD |
+| `invoiceId` | string | No | Your own invoice ID to attach to the refund, up to 127 characters |
+| `returnShippingAddress` | json | No | Where the buyer returns the item, when a return is needed: \{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Send Dispute Message
+
+Send the buyer a message on a dispute in the INQUIRY stage. Only possible when the dispute's links include send-message.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `message` | string | Yes | Message to the buyer, up to 2000 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Escalate Dispute
+
+Escalate a dispute in the INQUIRY stage to a PayPal claim, so PayPal reviews it and decides.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `note` | string | No | Your note about why you escalate, up to 2000 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+
+</ReferenceDetails>
+
+### PayPal Acknowledge Returned Item
+
+Tell PayPal whether the buyer's returned item arrived, on a MERCHANDISE_OR_SERVICE_NOT_AS_DESCRIBED dispute. The acknowledgement types open to you are in the dispute's allowed_response_options.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `acknowledgementType` | string | No | ITEM_RECEIVED, ITEM_NOT_RECEIVED, DAMAGED, EMPTY_PACKAGE_OR_DIFFERENT or MISSING_ITEMS |
+| `note` | string | No | Your note, up to 2000 characters. PayPal sees it; the buyer does not |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Provide Dispute Evidence
+
+Send evidence on a dispute waiting for your response, such as proof of delivery with a tracking number or proof of refund with a refund ID. Only possible when the dispute's links include provide-evidence.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `evidences` | json | Yes | Evidence objects, at most 100: \[\{"evidence_type": "PROOF_OF_FULFILLMENT", "evidence_info": \{"tracking_info": \[\{"carrier_name": "UPS", "tracking_number": "1Z999AA10123456784"\}\]\}, "notes": "Delivered on 2025-01-03"\}\]. Use refund_ids in evidence_info for PROOF_OF_REFUND |
+| `returnShippingAddress` | json | No | Where the buyer returns the item, when a return is needed: \{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Appeal Dispute
+
+Appeal a dispute decided against you, with new evidence. Only possible when the dispute's links include appeal.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `evidences` | json | Yes | Evidence objects, at most 100: \[\{"evidence_type": "PROOF_OF_FULFILLMENT", "evidence_info": \{"tracking_info": \[\{"carrier_name": "UPS", "tracking_number": "1Z999AA10123456784"\}\]\}, "notes": "Delivered on 2025-01-03"\}\]. Use refund_ids in evidence_info for PROOF_OF_REFUND |
+| `returnShippingAddress` | json | No | Where the buyer returns the item, when a return is needed: \{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Provide Dispute Supporting Info
+
+Send PayPal notes in your defense on a dispute in the CHARGEBACK, PRE_ARBITRATION or ARBITRATION stage. Only possible when the dispute's links include provide-supporting-info.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `notes` | string | Yes | Notes that describe your defense, up to 2000 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+

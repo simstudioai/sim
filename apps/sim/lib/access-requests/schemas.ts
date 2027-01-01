@@ -22,8 +22,12 @@ const targetIdSchema = z
 const fingerprintSchema = z.string().min(1, 'A current preview is required').max(128)
 
 /** How an approved permission request is applied. */
-export const ACCESS_REQUEST_OUTCOMES = ['grant', 'policy'] as const
+export const ACCESS_REQUEST_OUTCOMES = ['grant', 'workspace_grant', 'policy'] as const
 export type AccessRequestApplyOutcome = (typeof ACCESS_REQUEST_OUTCOMES)[number]
+
+/** Where a `grant` outcome gives its people the item. */
+export const ACCESS_REQUEST_GRANT_PLACES = ['workspace', 'everywhere'] as const
+export type AccessRequestGrantPlace = (typeof ACCESS_REQUEST_GRANT_PLACES)[number]
 
 export const workspacePermissionSchema = z.enum(['admin', 'write', 'read'])
 
@@ -245,7 +249,14 @@ export const storedAccessRequestDecisionSchema = z.object({
     .nullable()
     .default(null)
     .describe(
-      'How a permission request is applied: `grant` gives the requester an access grant, `policy` changes the governing group for everyone it governs. Null for other requests and for permission requests approved before grants existed, which changed the group.'
+      'How a permission request is applied: `grant` gives the requester an access grant, `workspace_grant` gives everyone in the workspace and its automated runs one, `policy` changes the governing group for everyone it governs. Null for other requests and for permission requests approved before grants existed, which changed the group.'
+    ),
+  appliesIn: z
+    .enum(ACCESS_REQUEST_GRANT_PLACES)
+    .nullable()
+    .default(null)
+    .describe(
+      'Where a `grant` outcome applies: only the request’s workspace, or every workspace whose group marks the item requestable. Null for other outcomes and for approvals recorded before this was kept, which applied where the request was made.'
     ),
   grant: z
     .object({
@@ -257,7 +268,7 @@ export const storedAccessRequestDecisionSchema = z.object({
         .optional()
         .catch(undefined)
         .describe(
-          'What approval did: created the requester’s personal grant, or added the item to it. Absent in a preview, and when approval added the requester to a shared grant.'
+          'What approval did: created the grant, or added the item to one an earlier approval created. Absent in a preview, and when approval added the requester to a shared grant.'
         ),
       items: z
         .array(z.string())
@@ -269,7 +280,7 @@ export const storedAccessRequestDecisionSchema = z.object({
     .nullable()
     .default(null)
     .describe(
-      'The access grant a `grant` outcome used: the requester’s personal grant, or a shared grant they were added to. Null otherwise, and in a preview.'
+      'The access grant a `grant` or `workspace_grant` outcome used: the requester’s personal grant, a shared grant they were added to, or the workspace’s grant. Null otherwise, in a preview, and when the access was already there.'
     ),
 })
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>

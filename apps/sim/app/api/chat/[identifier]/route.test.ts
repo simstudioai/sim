@@ -112,6 +112,7 @@ vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { RATE_LIMITS } from '@/lib/core/rate-limiter/types'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { executeWorkflow } from '@/lib/workflows/executor/execute-workflow'
@@ -329,6 +330,35 @@ describe('Chat Identifier API Route', () => {
       const data = await response.json()
       expect(data).toHaveProperty('error')
       expect(data).toHaveProperty('message', 'Authentication required')
+    })
+
+    it.each([
+      [
+        'an unreadable file the caller sent',
+        400,
+        () =>
+          new Error('Failed to process workflow file: Invalid data URL for file: tiny.txt', {
+            cause: new UserFailure('Invalid data URL for file: tiny.txt'),
+          }),
+      ],
+      [
+        'a storage failure while saving the file',
+        500,
+        () =>
+          new Error('Failed to process workflow file: upload failed', {
+            cause: new Error('S3 unavailable'),
+          }),
+      ],
+    ])('answers %s with %i', async (_, status, failure) => {
+      mockProcessChatFiles.mockRejectedValueOnce(failure())
+      const req = createMockNextRequest('POST', {
+        input: 'Hello world',
+        files: [{ name: 'tiny.txt', type: 'text/plain', size: 4, data: 'not-a-data-url' }],
+      })
+
+      const response = await POST(req, createRouteContext({ identifier: 'test-chat' }))
+
+      expect(response.status).toBe(status)
     })
 
     it('executes with the email proven by the chat authentication gate', async () => {

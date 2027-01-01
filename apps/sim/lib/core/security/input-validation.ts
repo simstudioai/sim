@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { evaluateUrl, isLiftableByVouching, policyDefersToAddress } from '@sim/security/egress'
 import { isIpLiteral, unwrapIpv6Brackets } from '@sim/security/ssrf'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import {
   describeEgressDenial,
   type EgressProfile,
@@ -1446,7 +1447,7 @@ export function normalizeHttpBaseUrl(raw: string | undefined): string {
   if (url.username || url.password || url.search || url.hash) {
     throw new Error('credentials, query, or fragment in URL')
   }
-  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`
+  return `${url.origin}${stripTrailingSlashes(url.pathname)}`
 }
 
 /**
@@ -1460,4 +1461,19 @@ export function refuseUnsafeTypedUrl(raw: string | undefined): string {
   const authority = typed.replace(/^https?:\/\//i, '').split(/[/?#]/)[0]
   if (authority.includes('@')) throw new Error('credentials in URL')
   return typed
+}
+
+/**
+ * Normalizes a typed service address to its HTTPS origin, port kept. A missing
+ * scheme defaults to `https://`, and any path, query, or fragment is dropped so
+ * it can never steer where credentials go. Plain HTTP and URL credentials are
+ * refused with `invalidMessage`.
+ */
+export function normalizeHttpsOrigin(value: string, invalidMessage: string): string {
+  const typed = refuseUnsafeTypedUrl(value)
+  const url = URL.parse(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`)
+  if (!url || url.protocol !== 'https:' || url.username || url.password || !url.hostname) {
+    throw new Error(invalidMessage)
+  }
+  return url.origin
 }

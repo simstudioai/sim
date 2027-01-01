@@ -14,9 +14,9 @@ Sim MCP exposes six tools for discovering and calling its supported JSON API ope
 | `call_read_operation` | Runs an operation that only needs read access, such as `listWorkspaces`, `queryRows`, or `getWorkflowRun`. |
 | `call_write_operation` | Runs an operation that needs write access: one that creates, changes, runs, or deletes something, or reaches out to another service, such as `createTable`, `executeWorkflow`, or `listMcpServerTools`. |
 
-The operation's required access determines the tool, rather than its HTTP method: a read can use POST, and a GET that contacts another service can require write access. Your app controls tool approvals.
+The operation's required access decides the tool, not its HTTP method: a read can use POST, and a GET that contacts another service can need write access.
 
-`search_operations` returns the total number of matches and at most `limit` operations: 25 by default, 100 maximum. Catalog search has no cursor. Narrow the keywords or `domain` when matches exceed that limit; this is separate from paginating API resources.
+`search_operations` returns the total number of matches and at most `limit` operations: 25 by default, 100 maximum. It has no cursor, so narrow the keywords or `domain` when there are more matches.
 
 ## Calling an operation
 
@@ -49,7 +49,7 @@ For example, `queryRows` uses the read tool with a JSON body:
 }
 ```
 
-Keep authentication in your app's connection configuration. You cannot pass undeclared authentication or protocol headers, including `X-API-Key`, `Authorization`, or `Accept`, through the call's `headers` field.
+Authentication belongs in your app's connection configuration: `headers` cannot carry `X-API-Key`, `Authorization`, `Accept`, or any header the operation doesn't declare.
 
 ## Results and errors
 
@@ -62,7 +62,7 @@ correct its request.
 
 - **Same rules as the API.** Permissions, rate limits, and request validation
   are the API's own; nothing is looser through MCP.
-- **1 MiB per API result.** Request smaller pages for paginated lists. A single-resource result may also exceed the limit. The size check happens after the API executes: if a write returns a size error, check the resource state before repeating it because the change may already have succeeded.
+- **1 MiB per API result.** Request smaller pages for paginated lists. The size check happens after the call runs, so a write that returns a size error may already have succeeded; check before repeating it.
 - **No streaming.** Run a workflow without `stream: true` to wait for its
   result, or with `async: true` and poll `getWorkflowRun`.
 - **No file bytes.** Downloads, knowledge base exports, and multipart document

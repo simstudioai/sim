@@ -72,9 +72,8 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
 
   return (
     <SettingsPanel
-      back={{ text: 'Usage', icon: ArrowLeft, onSelect: () => router.push(backHref) }}
+      back={{ text: 'Insights', icon: ArrowLeft, onSelect: () => router.push(backHref) }}
       title='Usage events'
-      description="Every event that used credits in your organization's workspaces."
     >
       <div
         className={cn(

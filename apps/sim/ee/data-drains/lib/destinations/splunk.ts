@@ -193,6 +193,7 @@ export const splunkDestination: DrainDestination<SplunkConfig, SplunkCredentials
   displayName: 'Splunk',
   configSchema: splunkConfigSchema,
   credentialsSchema: splunkCredentialsSchema,
+  credentialDestination: ({ url }) => splunkEventEndpoint(url),
 
   async test({ config, credentials, signal }) {
     const client = createHecClient(config, credentials)

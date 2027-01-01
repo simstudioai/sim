@@ -7,7 +7,7 @@ import { getSession } from '@/lib/auth'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
-import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
+import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { canBrowsePeople } from '@/lib/people/feature-flag'
@@ -67,7 +67,6 @@ export default async function OrganizationLayout({
   }
   const [
     ,
-    modelSelectorEnabled,
     dashboardsEnabled,
     planEnabled,
     workflowTestsEnabled,
@@ -83,7 +82,6 @@ export default async function OrganizationLayout({
       { kind: 'session', userId: session.user.id, sessionId: session.session.id },
       getActiveOrganizationId(session)
     ),
-    isMothershipModelSelectorEnabled(),
     isDashboardsEnabled(organizationId),
     isPlanModeEnabled(session.user.id).catch(() => {
       logger.warn('Could not resolve Plan mode access')
@@ -109,7 +107,6 @@ export default async function OrganizationLayout({
           dashboards: dashboardsEnabled,
           'workflow-tests': workflowTestsEnabled,
           changelog: changelogEnabled,
-          'mothership-model-selector': modelSelectorEnabled,
           'mothership-plan-mode': planEnabled,
           'mothership-memory-spaces': planEnabled,
           projects: projectsEnabled,

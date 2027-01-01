@@ -1,10 +1,11 @@
 import type { SapConcurResponse, UpdateExpenseReportParams } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const updateExpenseReportTool: InternalToolConfig<
   UpdateExpenseReportParams,
@@ -17,48 +18,7 @@ export const updateExpenseReportTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'write',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     userId: {
       type: 'string',
       required: true,
@@ -87,17 +47,12 @@ export const updateExpenseReportTool: InternalToolConfig<
     },
   },
   operation: {
-    input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = trimRequired(params.contextType, 'contextType')
-      const reportId = trimRequired(params.reportId, 'reportId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reports/${encodeURIComponent(reportId)}`,
-        method: 'PATCH',
-        body: params.body,
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/expensereports/v4/users/${safeUrlPathSegment(params.userId, 'userId')}/context/${safeUrlPathSegment(params.contextType, 'contextType')}/reports/${safeUrlPathSegment(params.reportId, 'reportId')}`,
+      method: 'PATCH',
+      body: params.body,
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {

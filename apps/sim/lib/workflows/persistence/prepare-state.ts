@@ -2,6 +2,7 @@ import {
   generateLoopBlocks,
   generateParallelBlocks,
 } from '@sim/workflow-persistence/subflow-helpers'
+import { detachParentCycles } from '@sim/workflow-types/workflow'
 import { sanitizeAgentToolsInBlocks } from '@/lib/workflows/sanitization/validation'
 import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
@@ -31,10 +32,11 @@ export interface PrepareWorkflowStateResult {
  * 2. Drop blocks missing `type`/`name` — reporting each one — and backfill the
  *    columns the tables require, so a partial block cannot violate a NOT NULL
  *    constraint.
- * 3. Drop edges whose endpoints no longer resolve — `workflow_edges` has
+ * 3. Move blocks placed inside themselves to the top level.
+ * 4. Drop edges whose endpoints no longer resolve — `workflow_edges` has
  *    foreign keys onto `workflow_blocks`, so a dangling edge would otherwise
  *    abort the whole transaction with an opaque database error.
- * 4. Recompute loop and parallel containers from the surviving blocks, which
+ * 5. Recompute loop and parallel containers from the surviving blocks, which
  *    are the canonical source for both.
  */
 export function prepareWorkflowStateForPersistence(state: {
@@ -45,7 +47,7 @@ export function prepareWorkflowStateForPersistence(state: {
     state.blocks
   )
 
-  const blocks: Record<string, BlockState> = {}
+  const completeBlocks: Record<string, BlockState> = {}
   const droppedBlockWarnings: string[] = []
   for (const [blockId, block] of Object.entries(sanitizedBlocks)) {
     /**
@@ -58,7 +60,7 @@ export function prepareWorkflowStateForPersistence(state: {
       droppedBlockWarnings.push(`Dropped block "${blockId}": missing type or name`)
       continue
     }
-    blocks[blockId] = {
+    completeBlocks[blockId] = {
       ...block,
       enabled: block.enabled !== undefined ? block.enabled : true,
       horizontalHandles: block.horizontalHandles !== undefined ? block.horizontalHandles : true,
@@ -68,6 +70,7 @@ export function prepareWorkflowStateForPersistence(state: {
     }
   }
 
+  const { blocks, detachedIds } = detachParentCycles(completeBlocks)
   const validatedEdges = validateEdges(state.edges, blocks)
 
   return {
@@ -80,6 +83,7 @@ export function prepareWorkflowStateForPersistence(state: {
     warnings: [
       ...sanitizationWarnings,
       ...droppedBlockWarnings,
+      ...detachedIds.map((id) => `Moved block "${id}" to the top level: it was inside itself`),
       ...validatedEdges.dropped.map(({ edge, reason }) => `Dropped edge "${edge.id}": ${reason}`),
     ],
   }

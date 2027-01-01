@@ -13,6 +13,7 @@ import { createLogger } from '@sim/logger'
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { generateShortId } from '@sim/utils/id'
 import { runDeclaredContentOperation } from '@/lib/core/application/content-delivery'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application/operation'
 import { recordOperationRefusal, type RefusalTarget } from '@/lib/core/application/refusal-audit'
@@ -30,6 +31,7 @@ import type {
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import type { ResourcePolicyBinding } from '@/lib/resource-policies/registry'
 
 const logger = createLogger('WorkspaceUseCaseAudit')
@@ -355,50 +357,57 @@ export function defineAuthorizedWorkspaceUseCase<
       ? { delegationAudience: definition.authorizationOptions.delegation.audience }
       : {}),
     async authorize(args) {
-      await authorizePhase(args)
+      await withoutExemptionListener(() => authorizePhase(args))
     },
     async execute(args) {
-      const recordRefusal = (error: unknown, target?: RefusalTarget) =>
-        recordOperationRefusal({
-          error,
-          principal: args.principal,
-          operation: definition.operation,
-          target,
-        })
-      const executionContext = await authorizePhase(args, recordRefusal)
-      const { principal, context, request } = executionContext
-      try {
-        return await runWithOutboundOrganization(context.workspaceOrganizationId, () =>
-          runDeclaredContentOperation(
-            definition.operation,
-            principal,
-            () => withinAuthorizedWorkspaceOperation(() => definition.execute(executionContext)),
-            async (result) => {
-              const resultContext = { ...executionContext, result }
-              const projectedAudit = definition.projectAudit?.(resultContext)
-              if (projectedAudit !== undefined) {
-                const auditEntries = Array.isArray(projectedAudit)
-                  ? projectedAudit
-                  : [projectedAudit]
-                if (auditEntries.length > 0) {
-                  recordProjectedUseCaseAuditEntries(
-                    definition.operation,
-                    context.workspaceId,
-                    principal,
-                    request,
-                    auditEntries
-                  )
+      return withExemptionAudit(
+        { principal: args.principal, operation: definition.operation },
+        async () => {
+          const recordRefusal = (error: unknown, target?: RefusalTarget) =>
+            recordOperationRefusal({
+              error,
+              principal: args.principal,
+              operation: definition.operation,
+              target,
+            })
+          const executionContext = await authorizePhase(args, recordRefusal)
+          const { principal, context, request } = executionContext
+          try {
+            return await runWithOutboundOrganization(context.workspaceOrganizationId, () =>
+              runDeclaredContentOperation(
+                definition.operation,
+                principal,
+                () =>
+                  withinAuthorizedWorkspaceOperation(() => definition.execute(executionContext)),
+                async (result) => {
+                  const resultContext = { ...executionContext, result }
+                  const projectedAudit = definition.projectAudit?.(resultContext)
+                  if (projectedAudit !== undefined) {
+                    const auditEntries = Array.isArray(projectedAudit)
+                      ? projectedAudit
+                      : [projectedAudit]
+                    if (auditEntries.length > 0) {
+                      recordProjectedUseCaseAuditEntries(
+                        definition.operation,
+                        context.workspaceId,
+                        principal,
+                        request,
+                        auditEntries
+                      )
+                    }
+                  }
+                  await definition.afterSuccess?.(resultContext)
                 }
-              }
-              await definition.afterSuccess?.(resultContext)
-            }
-          )
-        )
-      } catch (error) {
-        /** A check that needs the loaded resource runs in the use case itself, and names its cause. */
-        if (error instanceof ForbiddenOperationError) recordRefusal(error, refusalTarget(context))
-        throw error
-      }
+              )
+            )
+          } catch (error) {
+            /** A check that needs the loaded resource runs in the use case itself, and names its cause. */
+            if (error instanceof ForbiddenOperationError)
+              recordRefusal(error, refusalTarget(context))
+            throw error
+          }
+        }
+      )
     },
   }
 }

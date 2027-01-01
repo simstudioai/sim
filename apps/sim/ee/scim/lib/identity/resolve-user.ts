@@ -3,8 +3,10 @@ import { normalizeSSODomain } from '@sim/utils/sso-domain'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { and, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
+import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
+import { accountInUse, addressClaimed } from '@/ee/scim/lib/identity/address-claim'
 import { primaryEmail } from '@/ee/scim/lib/protocol/canonical'
-import { invalidValue, uniqueness } from '@/ee/scim/lib/protocol/errors'
+import { invalidValue, ScimError, uniqueness } from '@/ee/scim/lib/protocol/errors'
 
 /**
  * Deciding which Sim account an incoming directory identity refers to.
@@ -87,16 +89,43 @@ export async function assertEmailAvailable(
 }
 
 /**
+ * Refuses linking an account in use under an address nobody has proven.
+ *
+ * A provider sign-in makes a usable account even when the provider doesn't vouch for the address,
+ * so whoever holds it may not be the person the directory names, and linking would let them into
+ * the organization. Confirming the address settles whose it is, and the directory's retry then
+ * succeeds. Where codes can't be sent every account is unverified, so there is nothing to ask for.
+ */
+export async function assertAddressProven(tx: DbOrTx, userId: string): Promise<void> {
+  if (!isEmailVerificationEffectivelyEnabled()) return
+  const [unproven] = await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.id, userId), eq(user.emailVerified, false), accountInUse))
+    .limit(1)
+  if (unproven) {
+    throw new ScimError(
+      409,
+      undefined,
+      'A Sim account with this email exists, but its owner has not confirmed the address. Ask them to sign in to Sim with SSO or an emailed code, then retry provisioning.'
+    )
+  }
+}
+
+/**
  * Chooses whether to create an account or attach to an existing one.
  *
  * Order matters. An exact tombstone match is the strongest signal available —
  * this connection provisioned that external id before — and it is what makes a
  * directory's delete-and-recreate (an ordinary rename or rehire) reattach the
- * original account instead of stranding it behind a duplicate.
+ * original account instead of stranding it behind a duplicate. It cannot carry a
+ * claimed account to another address, though: the person has left, and only they
+ * can say the new mailbox is theirs. That request is matched by email instead.
  *
  * Only then is email considered, and only under two conditions together: the
  * organization has proven it owns the domain, and the account is not already
- * committed to a different organization.
+ * committed to a different organization. Linking then asserts a third under the
+ * write's own transaction: {@link assertAddressProven}.
  */
 export async function resolveProvisionedIdentity(
   tx: DbOrTx,
@@ -109,8 +138,9 @@ export async function resolveProvisionedIdentity(
   const externalId = params.attributes.externalId
   if (externalId) {
     const [tombstone] = await tx
-      .select({ userId: scimUserTombstone.userId })
+      .select({ userId: scimUserTombstone.userId, email: user.email, addressClaimed })
       .from(scimUserTombstone)
+      .innerJoin(user, eq(user.id, scimUserTombstone.userId))
       .where(
         and(
           eq(scimUserTombstone.connectionId, params.connectionId),
@@ -118,7 +148,12 @@ export async function resolveProvisionedIdentity(
         )
       )
       .limit(1)
-    if (tombstone) return { action: 'link', userId: tombstone.userId, via: 'tombstone' }
+    if (
+      tombstone &&
+      (!tombstone.addressClaimed || normalizeEmail(tombstone.email) === normalizeEmail(email))
+    ) {
+      return { action: 'link', userId: tombstone.userId, via: 'tombstone' }
+    }
   }
 
   const [existing] = await tx

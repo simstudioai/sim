@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { formatElapsed } from '@sim/utils/formatting'
 import { PrepareFileEdit, Wait as WaitTool } from '@/lib/mothership/generated/tool-catalog-v1'
 import {
   getToolInProgressTitle,
@@ -14,6 +15,12 @@ import type { ToolCallData } from '@/app/workspace/[workspaceId]/home/types'
  * than drifting by most of a second against an interval that started late.
  */
 const COUNTDOWN_TICK_MS = 250
+
+/**
+ * How long a call runs before its row shows the time spent. Long enough that quick calls never
+ * show it, short enough that a long one (a script, a workflow run) never looks hung.
+ */
+const ELAPSED_SHOWN_AFTER_MS = 10_000
 
 /** Present participle for each `prepare_file_edit` operation, read from the streaming args. */
 const FILE_EDIT_VERBS: Readonly<Record<string, string>> = {
@@ -82,8 +89,9 @@ export interface ToolCallTitle {
 
 /**
  * The titles of one call, shared by its row and by any header that names it:
- * a running `wait` counts down, a streaming file edit names its file, and a
- * model description replaces the generic title.
+ * a running `wait` counts down, any other call that has run a while shows how
+ * long, a streaming file edit names its file, and a model description replaces
+ * the generic title.
  */
 export function useToolCallTitle(tool: ToolCallTitleInput | undefined): ToolCallTitle | undefined {
   const toolName = tool?.toolName
@@ -92,15 +100,23 @@ export function useToolCallTitle(tool: ToolCallTitleInput | undefined): ToolCall
     () => getLiveFileEditTitle(toolName, streamingArgs),
     [toolName, streamingArgs]
   )
-  const isCountingDown = toolName === WaitTool.id && tool?.status === 'executing'
-  const elapsedMs = useElapsedMs(isCountingDown, tool?.startedAt, tool?.toolCallId)
+  const isRunning = tool?.status === 'executing'
+  const isCountingDown = isRunning && toolName === WaitTool.id
+  // Only from the call's own start: a row with none would count from whenever it mounted.
+  const isTiming = isCountingDown || (isRunning && tool?.startedAt !== undefined)
+  const elapsedMs = useElapsedMs(isTiming, tool?.startedAt, tool?.toolCallId)
   if (!tool) return undefined
   const liveTitle = isCountingDown
     ? getWaitCountdownTitle(tool.params, elapsedMs)
     : liveFileEditTitle || tool.displayTitle
   const description = isCountingDown ? undefined : tool.activityDescription
+  const elapsed =
+    isTiming && !isCountingDown && elapsedMs >= ELAPSED_SHOWN_AFTER_MS
+      ? ` · ${formatElapsed(elapsedMs)}`
+      : ''
   return {
-    label: getToolStatusDisplayTitle(liveTitle, tool.status, tool.toolName, description),
-    activeLabel: getToolInProgressTitle(liveTitle, tool.status, tool.toolName, description),
+    label: getToolStatusDisplayTitle(liveTitle, tool.status, tool.toolName, description) + elapsed,
+    activeLabel:
+      getToolInProgressTitle(liveTitle, tool.status, tool.toolName, description) + elapsed,
   }
 }

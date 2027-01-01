@@ -146,7 +146,7 @@ test.describe('background executor', () => {
 
     const button = await test.step('chat A opens its page in the background', async () => {
       const opened = sim.issue(deviceId, CHAT_A, 'browser_open_url', {
-        url: `${sim.origin}/counter?chat=A`,
+        url: `${sim.origin}/chat/counter?chat=A`,
       })
       const completion = await settled(sim, opened)
       expect(completion.status, completion.message).toBe('success')
@@ -529,7 +529,7 @@ test.describe('background executor', () => {
     const deviceId = await registeredDevice(sim)
 
     const opened = sim.issue(deviceId, CHAT_A, 'browser_open_url', {
-      url: `${sim.origin}/counter?chat=E`,
+      url: `${sim.origin}/chat/counter?chat=E`,
     })
     await settled(sim, opened)
     const wait = sim.issue(deviceId, CHAT_A, 'browser_wait_for', {
@@ -649,7 +649,7 @@ test.describe('background executor', () => {
   }) => {
     const { app } = await launchAgainst(desktop, sim)
     const deviceId = await registeredDevice(sim)
-    const pageUrl = `${sim.origin}/counter?chat=I`
+    const pageUrl = `${sim.origin}/chat/counter?chat=I`
     const opened = sim.issue(deviceId, CHAT_A, 'browser_open_url', { url: pageUrl })
     const outline = outlineOf(await settled(sim, opened))
     const button = refFor(outline, 'Count visit')
@@ -669,7 +669,7 @@ test.describe('background executor', () => {
   }) => {
     const { app } = await launchAgainst(desktop, sim)
     const deviceId = await registeredDevice(sim)
-    const pageUrl = `${sim.origin}/counter?chat=I2`
+    const pageUrl = `${sim.origin}/chat/counter?chat=I2`
     const opened = sim.issue(deviceId, CHAT_A, 'browser_open_url', { url: pageUrl })
     const outline = outlineOf(await settled(sim, opened))
     const button = refFor(outline, 'Count visit')

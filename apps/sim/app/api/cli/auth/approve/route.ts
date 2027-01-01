@@ -7,6 +7,7 @@ import { createApproval } from '@/lib/cli-auth/approval-store'
 import { cliHandoffRefusal } from '@/lib/cli-auth/authorization'
 import { enforceUserRateLimit } from '@/lib/core/rate-limiter'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 
 const logger = createLogger('CliAuthApproveAPI')
 
@@ -72,13 +73,16 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     )
   }
 
-  const refusal = await cliHandoffRefusal({
-    userId: session.user.id,
-    scope,
-    workspaceId: workspaceId ?? null,
-    workspaceBound: bindKeyToWorkspace,
-    access,
-  })
+  // Recorded at the poll's mint, not here.
+  const refusal = await withoutExemptionListener(() =>
+    cliHandoffRefusal({
+      userId: session.user.id,
+      scope,
+      workspaceId: workspaceId ?? null,
+      workspaceBound: bindKeyToWorkspace,
+      access,
+    })
+  )
   if (refusal) {
     logger.warn('CLI authorization refused', {
       userId: session.user.id,

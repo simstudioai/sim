@@ -24,6 +24,19 @@ const mockSleep = utilsHelpersMockFns.mockSleep
 describe('maskPIIBatchViaHttp', () => {
   let fetchMock: ReturnType<typeof vi.fn>
 
+  const PLACEHOLDER = '[FAILED]'
+  const CHUNK_SIZE = 2000
+  const CONCURRENCY = 64
+  /**
+   * Fills every concurrent slot with chunks the service fails, then queues two more
+   * chunks (`'queued…'`) that it would mask if they were ever sent. Every string is
+   * distinct, since repeated strings are sent once.
+   */
+  const failingThenQueued = () => [
+    ...Array.from({ length: CHUNK_SIZE * CONCURRENCY }, (_, i) => `failing${i}`),
+    ...Array.from({ length: CHUNK_SIZE + 1 }, (_, i) => `queued${i}`),
+  ]
+
   beforeEach(() => {
     mockToken.mockResolvedValue('tok')
     mockBaseUrl.mockReturnValue('http://app.internal:3000')
@@ -75,18 +88,6 @@ describe('maskPIIBatchViaHttp', () => {
   })
 
   describe('with a failed-chunk placeholder', () => {
-    const PLACEHOLDER = '[FAILED]'
-    const CHUNK_SIZE = 2000
-    const CONCURRENCY = 64
-    /**
-     * Fills every concurrent slot with chunks the service fails, then queues two more
-     * chunks (`'queued…'`) that it would mask if they were ever sent. Every string is
-     * distinct, since repeated strings are sent once.
-     */
-    const failingThenQueued = () => [
-      ...Array.from({ length: CHUNK_SIZE * CONCURRENCY }, (_, i) => `failing${i}`),
-      ...Array.from({ length: CHUNK_SIZE + 1 }, (_, i) => `queued${i}`),
-    ]
     const serviceFailingWith = (status: number) =>
       fetchMock.mockImplementation(async (_url: string, init: { body: string }) => {
         const { texts } = JSON.parse(init.body) as { texts: string[] }
@@ -184,9 +185,11 @@ describe('maskPIIBatchViaHttp', () => {
 
   describe('through the real mask-batch route', () => {
     let presidioTexts: string[][]
+    let presidioPriorities: unknown[]
 
     beforeEach(() => {
       presidioTexts = []
+      presidioPriorities = []
       hybridAuthMockFns.mockCheckInternalAuth.mockResolvedValue({ success: true })
       fetchMock.mockImplementation(
         async (url: string, init: { body: string; headers: Record<string, string> }) => {
@@ -196,8 +199,12 @@ describe('maskPIIBatchViaHttp', () => {
               createRouteContext({})
             )
           }
-          const { texts } = JSON.parse(init.body) as { texts: string[] }
+          const { texts, priority } = JSON.parse(init.body) as {
+            texts: string[]
+            priority?: unknown
+          }
           presidioTexts.push(texts)
+          presidioPriorities.push(priority)
           return Response.json({
             texts: texts.map((t) => t.replace('ada@example.com', '<EMAIL>')),
           })
@@ -216,6 +223,44 @@ describe('maskPIIBatchViaHttp', () => {
 
       expect(scrubbedCount).toBe(0)
       expect(masked).toEqual(['mail <EMAIL>\uFFFDend', 'plain text'])
+    })
+
+    it('sends a chunk that outlasted the Presidio load balancer once, and still masks queued chunks', async () => {
+      const presidioCalls = vi.fn()
+      fetchMock.mockImplementation(
+        async (url: string, init: { body: string; headers: Record<string, string> }) => {
+          if (url.startsWith('http://app.internal:3000')) {
+            return maskBatchRoute(
+              new NextRequest(url, { method: 'POST', body: init.body, headers: init.headers }),
+              createRouteContext({})
+            )
+          }
+          const { texts } = JSON.parse(init.body) as { texts: string[] }
+          presidioCalls(texts[0])
+          if (texts[0].startsWith('failing')) {
+            return new Response('Gateway Time-out', { status: 504 })
+          }
+          return Response.json({ texts: texts.map((t) => `M(${t})`) })
+        }
+      )
+
+      const { masked } = await maskPIIBatchViaHttp(failingThenQueued(), [], undefined, undefined, {
+        failedChunkPlaceholder: PLACEHOLDER,
+      })
+
+      expect(presidioCalls).toHaveBeenCalledTimes(CONCURRENCY + 2)
+      expect(mockSleep).not.toHaveBeenCalled()
+      expect(masked.slice(0, CHUNK_SIZE * CONCURRENCY).every((v) => v === PLACEHOLDER)).toBe(true)
+      expect(masked.slice(CHUNK_SIZE * CONCURRENCY).every((v, i) => v === `M(queued${i})`)).toBe(
+        true
+      )
+    })
+
+    it('forwards the priority to Presidio', async () => {
+      await maskPIIBatchViaHttp(['a'], [], undefined, undefined, { priority: 'background' })
+      await maskPIIBatchViaHttp(['b'], [])
+
+      expect(presidioPriorities).toEqual(['background', undefined])
     })
 
     it('sends text without a NUL to Presidio unchanged', async () => {

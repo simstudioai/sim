@@ -62,6 +62,8 @@ interface CallWatcherDeps {
   isRunning(pid: number): boolean
   /** A call is under way that nobody has been asked about. */
   onCall(app: string): void
+  /** A call is over, recorded or not. */
+  onCallOver(app: string): void
   /** The call being recorded may be over: nobody is listening, though something still plays. */
   onCallQuiet(): void
   /** It was not over. */
@@ -204,6 +206,7 @@ export class CallWatcher {
       if (overAt === null || now < overAt) continue
       this.calls.delete(app)
       if (call.recorded) this.heardOneEnd = true
+      this.deps.onCallOver(app)
     }
     if (this.recording) this.lookForEnd(now)
 

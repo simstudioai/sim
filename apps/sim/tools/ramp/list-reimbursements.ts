@@ -5,6 +5,7 @@ import type {
 import { RAMP_REIMBURSEMENT_PROPERTIES } from '@/tools/ramp/types'
 import {
   appendRampPagination,
+  appendRampQuery,
   buildRampHeaders,
   getRampPagination,
   parseRampResponse,
@@ -59,6 +60,78 @@ export const rampListReimbursementsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Filter by sync status. Supersedes has_no_sync_commits and sync_ready.',
     },
+    direction: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'BUSINESS_TO_USER (default) or USER_TO_BUSINESS for repayments',
+    },
+    entity_id: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Filter by business entity',
+    },
+    trip_id: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Filter by trip',
+    },
+    awaiting_approval_by_user_id: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only reimbursements awaiting approval by this user',
+    },
+    has_been_approved: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only approved (true) or unapproved (false) reimbursements',
+    },
+    is_draft: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only drafts (true) or non-drafts (false)',
+    },
+    from_transaction_date: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only reimbursements whose underlying transaction is after this ISO 8601 date',
+    },
+    to_transaction_date: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only reimbursements whose underlying transaction is before this ISO 8601 date',
+    },
+    from_submitted_at: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only reimbursements submitted after this ISO 8601 date',
+    },
+    to_submitted_at: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only reimbursements submitted before this ISO 8601 date',
+    },
+    updated_after: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only reimbursements updated after this ISO 8601 date',
+    },
+    synced_after: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only reimbursements synced after this ISO 8601 date',
+    },
     start: {
       type: 'string',
       required: false,
@@ -76,11 +149,25 @@ export const rampListReimbursementsTool: ToolConfig<
     url: (params) => {
       const query = new URLSearchParams()
       appendRampPagination(query, params)
-      if (params.user_id) query.set('user_id', params.user_id.trim())
-      if (params.reimbursement_state) query.set('state', params.reimbursement_state.trim())
-      if (params.from_date) query.set('from_date', params.from_date.trim())
-      if (params.to_date) query.set('to_date', params.to_date.trim())
-      if (params.sync_status) query.set('sync_status', params.sync_status.trim())
+      appendRampQuery(query, {
+        user_id: params.user_id,
+        state: params.reimbursement_state,
+        from_date: params.from_date,
+        to_date: params.to_date,
+        sync_status: params.sync_status,
+        direction: params.direction,
+        entity_id: params.entity_id,
+        trip_id: params.trip_id,
+        awaiting_approval_by_user_id: params.awaiting_approval_by_user_id,
+        has_been_approved: params.has_been_approved,
+        is_draft: params.is_draft,
+        from_transaction_date: params.from_transaction_date,
+        to_transaction_date: params.to_transaction_date,
+        from_submitted_at: params.from_submitted_at,
+        to_submitted_at: params.to_submitted_at,
+        updated_after: params.updated_after,
+        synced_after: params.synced_after,
+      })
       return `https://api.ramp.com/developer/v1/reimbursements?${query}`
     },
     method: 'GET',

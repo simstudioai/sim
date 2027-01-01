@@ -56,7 +56,7 @@ export const issueScimCredential = defineAuthorizedScimAdminUseCase({
       if ((active?.value ?? 0) >= MAX_ACTIVE_CREDENTIALS) {
         throw new OrchestrationError(
           'conflict',
-          `At most ${MAX_ACTIVE_CREDENTIALS} credentials may be active at once. Revoke one before issuing another.`
+          `At most ${MAX_ACTIVE_CREDENTIALS} tokens can be active at once. Revoke one before issuing another.`
         )
       }
 

@@ -24,6 +24,7 @@ import {
   type CredentialPickerState,
   MAX_SECRET_VALUE_LENGTH,
 } from '@/shared/browser-credentials'
+import { isPageKey } from '@/shared/page-keys'
 
 const RESCAN_DELAY_MS = 250
 const INITIAL_RESCAN_DELAYS_MS = [250, 750, 1_500, 3_000] as const
@@ -707,13 +708,13 @@ document.addEventListener('focusout', (event) => {
   }
 })
 // Registered before any page script, so it always runs, and reads the outcome once every page
-// listener has had the key: Sim opens its find bar (Mod+F) or attaches the page to chat (Mod+E)
-// only when the page left the key alone.
+// listener has had the key: Sim acts on a page key (Mod+F, Mod+E, Mod+P, Mod+G) only when the
+// page left it alone.
 window.addEventListener(
   'keydown',
   (event) => {
     const key = event.key.toLowerCase()
-    if (!event.isTrusted || (key !== 'f' && key !== 'e') || !(event.metaKey || event.ctrlKey)) {
+    if (!event.isTrusted || !isPageKey(key) || !(event.metaKey || event.ctrlKey)) {
       return
     }
     setTimeout(() => ipcRenderer.send('browser-agent:page-key', key, event.defaultPrevented), 0)

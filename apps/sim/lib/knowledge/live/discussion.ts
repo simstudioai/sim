@@ -55,7 +55,7 @@ export async function readDiscussionSection(
     content: `## ${label}\n\n${entries.join('\n\n') || (omitted ? 'No entries retrieved.' : 'No entries returned.')}`,
     ...(omitted
       ? {
-          warning: `Coverage incomplete: ${label} ${omitted}. Open the source for the remaining discussion.`,
+          warning: `Coverage incomplete: ${label} ${omitted.replace(/\.+$/, '')}. Open the source for the remaining discussion.`,
         }
       : {}),
   }

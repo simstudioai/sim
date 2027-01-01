@@ -130,6 +130,7 @@ function stored(overrides: Partial<StoredAccessRequest> = {}): StoredAccessReque
     organizationId: 'organization',
     requesterId: 'requester',
     workspaceId: 'workspace',
+    requestedFor: 'requester',
     scopeKey: 'workspace:workspace',
     targetKey: 'feature:hideTablesTab',
     target,
@@ -174,6 +175,9 @@ function record(row: StoredAccessRequest): AccessRequestRecord {
     requester: { id: row.requesterId, name: 'Requester', email: 'requester@example.com' },
     filedBy: null,
     decidedBy: null,
+    requestedFor: row.requestedFor,
+    grantedFor: null,
+    requesters: [],
     context: null,
   }
 }
@@ -181,9 +185,12 @@ function record(row: StoredAccessRequest): AccessRequestRecord {
 beforeEach(() => {
   vi.resetAllMocks()
   resetDbChainMock()
-  permissionGroupsResolveMockFns.mockResolveDefaultGroup.mockImplementation((...args) =>
-    mocks.group(...args)
-  )
+  permissionGroupsResolveMockFns.mockLoadGroupAndGrants.mockImplementation(async () => ({
+    group: await mocks.group(),
+    grantItems: [],
+    exempt: false,
+    lifted: null,
+  }))
   mocks.authorize.mockResolvedValue(authorizedAs(context))
   mocks.membership.mockResolvedValue(null)
   mocks.enabled.mockResolvedValue(true)
@@ -260,7 +267,7 @@ describe('create access requests', () => {
     mocks.enabled.mockResolvedValue(false)
     await expect(
       createAccessRequest.execute({ principal, input: { scope, target } })
-    ).rejects.toThrow('turned off')
+    ).rejects.toThrow('paused')
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
     expect(mocks.outbox).not.toHaveBeenCalled()
   })

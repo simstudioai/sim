@@ -11,7 +11,11 @@ export const v2SelectorErrorPolicy = createV2ResourceConcealmentPolicy({
   notFoundMessage: 'Selector scope not found',
   render(error) {
     if (error instanceof SelectorContextUnavailableError)
-      return v2Error('BAD_REQUEST', 'Context unavailable')
+      return v2Error(
+        'BAD_REQUEST',
+        error.message,
+        error.reason ? { details: { reason: error.reason, fields: [...error.fields] } } : undefined
+      )
     if (error instanceof SelectorConnectionUnavailableError)
       return v2Error(
         'FORBIDDEN',

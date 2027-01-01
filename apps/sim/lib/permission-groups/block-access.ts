@@ -1,3 +1,4 @@
+import { type AccessItem, normalizeAccessIntegrationId } from '@/lib/permission-groups/access-items'
 import { resolveAccessControlBlockType } from '@/lib/permission-groups/integration-allowlist'
 import { getBlockDisplay } from '@/blocks/display'
 
@@ -66,4 +67,16 @@ export function isBlockTypeAccessControlExempt(blockType: string): boolean {
 export function isAccessControlAllowlistRow(blockType: string): boolean {
   if (isBlockTypeAccessControlExempt(blockType)) return false
   return resolveAccessControlBlockType(blockType) === blockType
+}
+
+/**
+ * Whether an item exists for runs with no person behind them: a trigger block, such as Schedule,
+ * or the public API. No such run counts anybody's own grants, so only a workspace grant gives it.
+ */
+export function isForAutomatedRunsOnly(item: AccessItem): boolean {
+  if (item.kind === 'feature') return item.configKey === 'disablePublicApi'
+  return (
+    item.kind === 'integration' &&
+    getBlockDisplay(normalizeAccessIntegrationId(item.id))?.category === 'triggers'
+  )
 }

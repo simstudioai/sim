@@ -130,10 +130,10 @@ export function CustomTools() {
               key={tool.id}
               icon={<Wrench className='text-[var(--text-icon)]' />}
               iconFilled
-              title={tool.title || 'Unnamed Tool'}
+              title={tool.title || 'Unnamed tool'}
               description={tool.schema?.function?.description || undefined}
               onClick={() => void setSelectedToolId(tool.id)}
-              clickLabel={`Open ${tool.title || 'Unnamed Tool'}`}
+              clickLabel={`Open ${tool.title || 'Unnamed tool'}`}
               navigable
             />
           ))}

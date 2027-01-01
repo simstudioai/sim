@@ -94,6 +94,20 @@ describe('workflow store', () => {
     })
   })
 
+  describe('batchUpdateBlocksWithParent', () => {
+    it('ignores a relayed move that would put two containers inside each other', () => {
+      addBlock('outer', 'loop', 'Outer', { x: 0, y: 0 })
+      addBlock('inner', 'loop', 'Inner', { x: 0, y: 0 }, undefined, 'outer')
+      const before = useWorkflowStore.getState().blocks
+
+      useWorkflowStore
+        .getState()
+        .batchUpdateBlocksWithParent([{ id: 'outer', position: { x: 5, y: 5 }, parentId: 'inner' }])
+
+      expect(useWorkflowStore.getState().blocks).toEqual(before)
+    })
+  })
+
   describe('batchAddEdges', () => {
     it('should not add duplicate connections', () => {
       const { batchAddEdges } = useWorkflowStore.getState()

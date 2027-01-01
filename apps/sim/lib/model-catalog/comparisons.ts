@@ -146,13 +146,36 @@ function buildComparisons(): ModelComparison[] {
 /** Every curated comparison, in {@link MODEL_COMPARISON_PAIRS} order. */
 export const MODEL_COMPARISONS: ModelComparison[] = buildComparisons()
 
-/** Page title for a comparison, as specific as the 60-character `<title>` budget allows. */
+/**
+ * Comparison title with the words both names start with written once ("Claude Sonnet 5.6 vs 5.5"),
+ * the way people search a same-family pair. Undefined when the names share no leading word.
+ */
+function getShortComparisonTitle(comparison: ModelComparison): string | undefined {
+  const first = comparison.a.model.displayName.split(' ')
+  const second = comparison.b.model.displayName.split(' ')
+  let shared = 0
+  while (
+    shared < first.length - 1 &&
+    shared < second.length - 1 &&
+    first[shared] === second[shared]
+  ) {
+    shared++
+  }
+  return shared ? `${first.join(' ')} vs ${second.slice(shared).join(' ')}` : undefined
+}
+
+/**
+ * Page title for a comparison, as specific as the 60-character `<title>` budget allows. A pair too
+ * long to keep "API Pricing" with both full names keeps it with the shared words written once.
+ */
 export function getComparisonPageTitle(comparison: ModelComparison): string {
+  const short = getShortComparisonTitle(comparison)
   return fitWithinLength(
     [
       `${comparison.title}: API Pricing & Context Window`,
       `${comparison.title}: API Pricing & Specs`,
       `${comparison.title} API Pricing`,
+      ...(short ? [`${short}: API Pricing & Specs`, `${short} API Pricing`] : []),
       comparison.title,
     ],
     MAX_PAGE_TITLE_LENGTH

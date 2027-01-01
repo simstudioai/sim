@@ -184,11 +184,11 @@ async function renewSubscription(
  */
 async function resolveForRenewal(
   webhook: typeof webhookTable.$inferSelect,
-  userId: string,
+  owner: { userId: string; ownerIsStandIn: boolean },
   workspaceId: string | null
 ) {
-  const envVars = await resolveBackgroundWebhookEnv(userId, workspaceId ?? undefined)
-  return resolveWebhookRecordProviderConfig(webhook, userId, workspaceId ?? undefined, {
+  const envVars = await resolveBackgroundWebhookEnv(owner, workspaceId ?? undefined)
+  return resolveWebhookRecordProviderConfig(webhook, owner.userId, workspaceId ?? undefined, {
     envVars,
   })
 }
@@ -219,6 +219,7 @@ async function renewExpiringSubscriptions(): Promise<{
       webhook: webhookTable,
       workspaceId: workflowTable.workspaceId,
       userId: workflowTable.userId,
+      ownerIsStandIn: workflowTable.ownerIsStandIn,
     })
     .from(webhookTable)
     .innerJoin(workflowTable, eq(webhookTable.workflowId, workflowTable.id))
@@ -243,7 +244,7 @@ async function renewExpiringSubscriptions(): Promise<{
   const running: Promise<void>[] = []
   const now = Date.now()
 
-  for (const { webhook, workspaceId, userId } of webhooksWithWorkflows) {
+  for (const { webhook, workspaceId, ...owner } of webhooksWithWorkflows) {
     const config = (webhook.providerConfig as Record<string, any>) || {}
     const renewal = webhook.provider ? getProviderHandler(webhook.provider).renewal : undefined
 
@@ -252,7 +253,7 @@ async function renewExpiringSubscriptions(): Promise<{
       if (!renewal.isDue(config, now)) continue
       renew = async () =>
         renewal.renew({
-          webhook: await resolveForRenewal(webhook, userId, workspaceId),
+          webhook: await resolveForRenewal(webhook, owner, workspaceId),
           requestId: `renewal-${webhook.id}`,
         })
     } else {
@@ -265,7 +266,7 @@ async function renewExpiringSubscriptions(): Promise<{
       if (expiresAt > renewalThreshold) continue
 
       renew = async () => {
-        const resolved = await resolveForRenewal(webhook, userId, workspaceId)
+        const resolved = await resolveForRenewal(webhook, owner, workspaceId)
         return renewSubscription(webhook, resolved.providerConfig ?? {}, expiresAt)
       }
     }

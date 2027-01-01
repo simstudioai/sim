@@ -2,23 +2,22 @@ import { isRecordLike } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
 import { readSearchCandidates } from '@/lib/knowledge/live/candidates'
 import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/knowledge/live/dates'
-import { NativeSearchError, object, string } from '@/lib/knowledge/live/http'
+import { NativeRefusal, object, string } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/knowledge/live/types'
 import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 const PRODUCTS = ['lucidchart', 'lucidspark'] as const
+/** Candidates whose metadata a search reads, all at once; the connection paces them to Lucid's rate. */
 const MAX_CANDIDATES = 10
 const MAX_REGIONS = 8
 const MAX_CONTENT_BYTES = 512 * 1024
-/** Ten candidates' metadata reads finish in two rounds. */
-const METADATA_CONCURRENCY = 5
 const INTERRUPTED_MESSAGE =
   ' Lucid stopped answering before every document was checked, so only the documents read in time are listed. Search again for the rest.'
 
-function invalid(message: string): never {
-  throw new NativeSearchError('unavailable', message)
+function invalid(refusal: string, message: string): never {
+  throw new NativeRefusal(refusal, message)
 }
 
 function resource(value: string): { id: string; kind?: string } | undefined {
@@ -46,7 +45,7 @@ async function metadata(
   client: ManagedSearchMcpClient,
   id: string
 ): Promise<NativeDocument | undefined> {
-  if (!UUID.test(id)) invalid('Invalid Lucid document identity.')
+  if (!UUID.test(id)) invalid('invalid_reference', 'Invalid Lucid document identity.')
   const row = object(await client.call('lucid_get_document_metadata', { document_id: id }))
   const url = resource(string(row.viewUrl))
   if (
@@ -81,7 +80,7 @@ async function candidateMetadata(
   client: ManagedSearchMcpClient,
   candidates: { id: string; kind: string }[]
 ) {
-  const read = await readSearchCandidates(candidates, METADATA_CONCURRENCY, async (candidate) => {
+  const read = await readSearchCandidates(candidates, MAX_CANDIDATES, async (candidate) => {
     const document = await metadata(client, candidate.id)
     return document?.kind === candidate.kind ? document : undefined
   })
@@ -94,37 +93,47 @@ export async function searchLucidMcp(
 ): Promise<NativePage> {
   const query = nativeText(input)
   if (input.native?.browse) return browseFolder(client, input)
-  if (!query.trim()) invalid('Lucid requires search terms, including for date-filtered searches.')
+  if (!query.trim())
+    invalid('query_required', 'Lucid requires search terms, including for date-filtered searches.')
   const project = input.native?.project
   if ([...query].length > (project ? 200 : 400))
-    invalid(`Lucid search terms must be at most ${project ? 200 : 400} characters.`)
+    invalid(
+      'query_too_long',
+      `Lucid search terms must be at most ${project ? 200 : 400} characters.`
+    )
   if (
     input.native?.cursor ||
     input.native?.modifiers ||
     input.native?.termClauses?.length ||
     input.native?.keywordOnly
   )
-    invalid('Lucid accepts plain terms; query operators and search continuations are unsupported.')
+    invalid(
+      'selector_unsupported',
+      'Lucid accepts plain terms; query operators and search continuations are unsupported.'
+    )
   const products = PRODUCTS.filter(
     (product) => !input.native?.kind || input.native.kind === product
   )
-  if (!products.length) invalid('Lucid supports lucidchart and lucidspark document kinds.')
+  if (!products.length)
+    invalid('unsupported_kind', 'Lucid supports lucidchart and lucidspark document kinds.')
   if (project) {
     const scope = resource(project)
     if (!scope || !query.trim())
       invalid(
+        'invalid_reference',
         'Lucid document search requires a document UUID or Lucid URL and a literal text query.'
       )
     // Searched alongside the metadata read, whose checks still decide first.
     const searched = client.call('lucid_search_document', { id: scope.id, queries: [query] })
     searched.catch(() => {})
     const document = await metadata(client, scope.id)
-    if (!document) invalid('Lucid document metadata is incomplete or no longer readable.')
+    if (!document)
+      invalid('document_unreadable', 'Lucid document metadata is incomplete or no longer readable.')
     if (
       (scope.kind && document.kind !== scope.kind) ||
       !products.some((product) => product === document.kind)
     )
-      invalid('The Lucid document does not match the requested product.')
+      invalid('kind_mismatch', 'The Lucid document does not match the requested product.')
     const result = object(await searched)
     const matchedResource = resource(string(result.edit_url))
     if (
@@ -132,7 +141,10 @@ export async function searchLucidMcp(
       matchedResource?.id !== document.id ||
       matchedResource.kind !== document.kind
     )
-      invalid('Lucid document-search identity does not match the requested document.')
+      invalid(
+        'invalid_response',
+        'Lucid document-search identity does not match the requested document.'
+      )
     const matches = object(result.matches)[query]
     if (
       !Array.isArray(matches) ||
@@ -148,7 +160,7 @@ export async function searchLucidMcp(
           match.context.some((text) => typeof text !== 'string')
       )
     )
-      invalid('Lucid returned an unsupported document-search result.')
+      invalid('invalid_response', 'Lucid returned an unsupported document-search result.')
     const preview = matches
       .map(
         (match) =>
@@ -156,7 +168,7 @@ export async function searchLucidMcp(
       )
       .join('\n')
     if (Buffer.byteLength(preview, 'utf8') > MAX_CONTENT_BYTES)
-      invalid('Lucid matches exceed the search size limit. Narrow the query.')
+      invalid('content_too_large', 'Lucid matches exceed the search size limit. Narrow the query.')
     return {
       documents: matches.length ? [{ ...document, content: preview }] : [],
       message:
@@ -173,7 +185,8 @@ export async function searchLucidMcp(
         : {}),
     })
   )
-  if (!Array.isArray(result.results)) invalid('Lucid search returned an unsupported result format.')
+  if (!Array.isArray(result.results))
+    invalid('invalid_response', 'Lucid search returned an unsupported result format.')
   const candidates: { id: string; kind: string }[] = []
   let dropped = false
   const seen = new Set<string>()
@@ -200,7 +213,12 @@ export async function searchLucidMcp(
   return {
     documents: read.documents,
     hasMore: capped,
-    partial: dropped || capped || localDates || read.interrupted,
+    /**
+     * Lucid applies the start date itself, so only an end date checked on a capped candidate list
+     * can miss matches; more candidates than were read is `hasMore`, and date sorting over them is
+     * flagged where the order is applied.
+     */
+    partial: dropped || read.interrupted || (capped && Boolean(bounds.end)),
     message: `Lucid finds documents by title keywords, with up to 200 relevance-ranked candidates from the provider and at most 10 current metadata reads. Previews are metadata, not diagram evidence. For shape text, find a document, then set project to its UUID or Lucid URL. No search continuation is available.${
       localDates
         ? ' Dates use current modification timestamps; sorting and the end-date filter cover only the retrieved candidates, not the entire account.'
@@ -224,14 +242,17 @@ async function browseFolder(
     native.termClauses?.length ||
     native.keywordOnly
   )
-    invalid('Lucid folder browsing requires an empty query without search operators.')
+    invalid(
+      'selector_unsupported',
+      'Lucid folder browsing requires an empty query without search operators.'
+    )
   if (native.project && !/^[1-9]\d{0,14}$/.test(native.project))
-    invalid('Lucid folder browsing requires a numeric folder ID.')
+    invalid('invalid_reference', 'Lucid folder browsing requires a numeric folder ID.')
   await client.listed?.()
   if (client.hasTool?.('lucid_list_folder_contents') !== true)
-    invalid('Lucid folder browsing is unavailable on this connection.')
+    invalid('browse_unavailable', 'Lucid folder browsing is unavailable on this connection.')
   if (native.kind && !PRODUCTS.some((product) => product === native.kind))
-    invalid('Lucid supports lucidchart and lucidspark document kinds.')
+    invalid('unsupported_kind', 'Lucid supports lucidchart and lucidspark document kinds.')
   const limit = Math.max(1, Math.min(MAX_CANDIDATES, input.limit))
   const result = object(
     await client.call('lucid_list_folder_contents', {
@@ -241,7 +262,10 @@ async function browseFolder(
     })
   )
   if (!Array.isArray(result.items) || result.items.length > limit)
-    invalid('Lucid returned an invalid or oversized folder page; restart with a smaller page.')
+    invalid(
+      'invalid_response',
+      'Lucid returned an invalid or oversized folder page; restart with a smaller page.'
+    )
   if (
     result.nextPageToken !== undefined &&
     (typeof result.nextPageToken !== 'string' ||
@@ -249,7 +273,7 @@ async function browseFolder(
       result.nextPageToken.length > 2048 ||
       result.nextPageToken === native.cursor)
   )
-    invalid('Lucid returned an invalid folder continuation.')
+    invalid('invalid_response', 'Lucid returned an invalid folder continuation.')
   const folders: NonNullable<NativePage['folders']> = []
   const candidates: { id: string; kind: string }[] = []
   const seen = new Set<string>()
@@ -320,9 +344,13 @@ function manifest(value: unknown, id: string, kind: string | undefined) {
     counts.length !== details.page_count ||
     counts.some((count) => !Number.isSafeInteger(count) || count < 0)
   )
-    invalid('Lucid returned incomplete document coverage or mismatched identity.')
+    invalid(
+      'invalid_response',
+      'Lucid returned incomplete document coverage or mismatched identity.'
+    )
   if (counts.reduce((total: number, count: number) => total + Math.max(1, count), 0) > MAX_REGIONS)
     invalid(
+      'content_too_large',
       'Lucid document exceeds the complete-read limit of 8 page regions. Open the source document or narrow it into smaller documents.'
     )
   return { row, counts: counts as number[] }
@@ -345,18 +373,22 @@ export async function readLucidMcp(
     metadata(client, reference.id),
     client.call('fetch', { id: reference.id, metadata_only: true }),
   ])
-  if (!before) invalid('Lucid document metadata is incomplete or no longer readable.')
+  if (!before)
+    invalid('document_unreadable', 'Lucid document metadata is incomplete or no longer readable.')
   if (
     (reference.kind && reference.kind !== before.kind) ||
     (reference.revision && reference.revision !== before.revision)
   )
-    invalid('Lucid document changed since this result was issued. Search again before reading.')
+    invalid(
+      'document_changed',
+      'Lucid document changed since this result was issued. Search again before reading.'
+    )
   const initial = manifest(initialRaw, before.id, before.kind)
   if (
     initial.counts.length !== before.accessMetadata?.pageCount ||
     initial.row.title !== before.title
   )
-    invalid('Lucid document coverage changed before reading. Search again.')
+    invalid('document_changed', 'Lucid document coverage changed before reading. Search again.')
   const pages: Record<string, unknown>[] = []
   const output = () => JSON.stringify({ document_id: before.id, title: before.title, pages })
   const requests = initial.counts.flatMap((count, pageIndex) =>
@@ -388,16 +420,16 @@ export async function readLucidMcp(
         fetched.row.page_index !== pageIndex + 1 ||
         typeof fetched.row.text !== 'string'
       )
-        invalid('Lucid document coverage changed during reading. Search again.')
+        invalid('document_changed', 'Lucid document coverage changed during reading. Search again.')
       let parsed: unknown
       try {
         parsed = JSON.parse(fetched.row.text)
       } catch {
-        invalid('Lucid returned malformed diagram content.')
+        invalid('invalid_response', 'Lucid returned malformed diagram content.')
       }
       const returnedPages = object(parsed).pages
       if (!Array.isArray(returnedPages) || returnedPages.length !== 1)
-        invalid('Lucid returned incomplete page content.')
+        invalid('invalid_response', 'Lucid returned incomplete page content.')
       const page = object(returnedPages[0])
       const returnedChunks = page.requestedChunks
       if (
@@ -415,16 +447,22 @@ export async function readLucidMcp(
         ) ||
         (assembled && (assembled.pageId !== page.pageId || assembled.pageTitle !== page.pageTitle))
       )
-        invalid('Lucid returned missing, duplicate, or mismatched page regions.')
+        invalid(
+          'invalid_response',
+          'Lucid returned missing, duplicate, or mismatched page regions.'
+        )
       if (!assembled) {
         if (pages.some((existing) => existing.pageId === page.pageId))
-          invalid('Lucid returned duplicate page identities.')
+          invalid('invalid_response', 'Lucid returned duplicate page identities.')
         assembled = { ...page, requestedChunks: chunks }
         pages.push(assembled)
       }
       chunks.push(...returnedChunks)
       if (Buffer.byteLength(output(), 'utf8') > MAX_CONTENT_BYTES)
-        invalid('Lucid document exceeds the 512 KiB complete-read limit. Open the source document.')
+        invalid(
+          'content_too_large',
+          'Lucid document exceeds the 512 KiB complete-read limit. Open the source document.'
+        )
       schedule(next + REGION_FETCH_CONCURRENCY)
       next++
     }
@@ -438,6 +476,9 @@ export async function readLucidMcp(
     after.title !== before.title ||
     after.accessMetadata?.pageCount !== before.accessMetadata?.pageCount
   )
-    invalid('Lucid document changed while being read. Search again before reading.')
+    invalid(
+      'document_changed',
+      'Lucid document changed while being read. Search again before reading.'
+    )
   return { ...before, content: output() }
 }

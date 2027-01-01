@@ -11,7 +11,6 @@ import {
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
-import { sql } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -27,8 +26,6 @@ vi.unmock('drizzle-orm')
 const hoisted = vi.hoisted(() => ({
   resolveAccess: vi.fn(),
   resolveDefaultOrganization: vi.fn(),
-  getOrgWorkspaceIds: vi.fn(),
-  buildOrgScopeCondition: vi.fn(),
   decodeAuditLogCursor: vi.fn(),
   queryAuditLogs: vi.fn(),
   isCapabilityWithheldForUser: vi.fn(),
@@ -49,8 +46,6 @@ vi.mock('@/ee/audit-logs/lib/authorization', () => ({
 }))
 
 vi.mock('@/lib/audit-logs/query', () => ({
-  getOrgWorkspaceIds: hoisted.getOrgWorkspaceIds,
-  buildOrgScopeCondition: hoisted.buildOrgScopeCondition,
   decodeAuditLogCursor: hoisted.decodeAuditLogCursor,
   queryAuditLogs: hoisted.queryAuditLogs,
 }))
@@ -96,8 +91,6 @@ describe('audit-log application use cases', () => {
       success: true,
       context: { organizationId: 'organization-1', orgMemberIds: ['admin-1'] },
     })
-    mocks.getOrgWorkspaceIds.mockResolvedValue(['workspace-1'])
-    mocks.buildOrgScopeCondition.mockReturnValue({ type: 'scope' })
     mocks.decodeAuditLogCursor.mockReturnValue({
       createdAt: '2026-01-01T00:00:00.000Z',
       id: 'audit-1',
@@ -164,15 +157,15 @@ describe('audit-log application use cases', () => {
       secretAuthority: NO_SECRET_AUTHORITY,
     })
     const principal = copilotRequestPrincipal(request, auditLogOperations.readDetail, getAuditLog)!
-    mocks.buildOrgScopeCondition.mockReturnValue(sql`true`)
     dbChainMockFns.limit.mockResolvedValueOnce([])
     await expect(
       getAuditLog.execute({ principal, input: { id: 'audit-1' } })
     ).rejects.toMatchObject({ code: 'not_found' })
     const condition = dbChainMockFns.where.mock.calls[0]?.[0]
     const query = new PgDialect().sqlToQuery(condition)
+    expect(query.sql).toContain('"audit_log"."organization_id" =')
     expect(query.sql).toContain('"audit_log"."workspace_id" =')
-    expect(query.params).toEqual(['audit-1', 'workspace-1'])
+    expect(query.params).toEqual(['audit-1', 'organization-1', 'workspace-1'])
     mocks.resolvePermission.mockResolvedValueOnce(null)
     await expect(
       getAuditLog.execute({ principal, input: { id: 'audit-1' } })
@@ -268,17 +261,6 @@ describe('audit-log application use cases', () => {
     ).resolves.toBeDefined()
   })
 
-  it('rejects a workspace filter outside the authorized organization', async () => {
-    await expect(
-      listAuditLogs.execute({
-        principal: sessionPrincipal,
-        input: { ...listInput, filters: { workspaceId: 'workspace-2' } },
-      })
-    ).rejects.toMatchObject({ code: 'validation' })
-
-    expect(mocks.queryAuditLogs).not.toHaveBeenCalled()
-  })
-
   it('rejects a malformed cursor instead of restarting at page one', async () => {
     mocks.decodeAuditLogCursor.mockReturnValueOnce(null)
 
@@ -289,11 +271,10 @@ describe('audit-log application use cases', () => {
       })
     ).rejects.toMatchObject({ code: 'validation', message: 'Invalid audit-log cursor' })
 
-    expect(mocks.getOrgWorkspaceIds).not.toHaveBeenCalled()
     expect(mocks.queryAuditLogs).not.toHaveBeenCalled()
   })
 
-  it('returns a typed not-found only after applying organization scope', async () => {
+  it('returns a typed not-found for an entry of another organization', async () => {
     dbChainMockFns.limit.mockResolvedValueOnce([])
 
     await expect(
@@ -303,7 +284,9 @@ describe('audit-log application use cases', () => {
       })
     ).rejects.toMatchObject({ code: 'not_found' })
 
-    expect(mocks.buildOrgScopeCondition).toHaveBeenCalled()
+    const query = new PgDialect().sqlToQuery(dbChainMockFns.where.mock.calls[0]?.[0])
+    expect(query.sql).toContain('"audit_log"."organization_id" =')
+    expect(query.params).toEqual(['audit-1', 'organization-1'])
   })
 
   /**

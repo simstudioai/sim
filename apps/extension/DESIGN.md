@@ -7,7 +7,7 @@ Implementation scope and research, 2026-10-29.
 The extension is another surface of Sim. A native Chrome side panel hosts the actual
 Sim composer and transcript, using existing authenticated Mothership requests,
 conversation persistence, streaming recovery, tool permissions, and organization
-or workspace authorization. The panel keeps Fast mode and omits the model selector.
+or workspace authorization. The panel uses the same reasoning-effort control as the app.
 A conversation can continue in the full app.
 
 Voice input uses the existing microphone control beside Send. The browser asks for

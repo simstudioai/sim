@@ -32,7 +32,9 @@ import {
 } from '@/ee/slack-search/lib/conversation'
 import {
   SLACK_SEARCH_CONNECT_ACCOUNT,
+  SLACK_SEARCH_CONNECT_SLACK,
   SLACK_SEARCH_CONNECT_SOURCES,
+  SLACK_SEARCH_OTHER_EMAIL,
   slackSearchOnboardingUrl,
 } from '@/ee/slack-search/lib/onboarding'
 import {
@@ -61,6 +63,24 @@ export const slackSearchOnboardingOperations = {
   }),
 } as const
 
+const ONBOARDING_PROMPTS = {
+  account: {
+    text: SLACK_SEARCH_CONNECT_ACCOUNT,
+    button: 'Get started with Sim',
+    outcome: 'account_required',
+  },
+  slack_account: {
+    text: SLACK_SEARCH_CONNECT_SLACK,
+    button: 'Connect Slack',
+    outcome: 'slack_account_required',
+  },
+  sources: {
+    text: SLACK_SEARCH_CONNECT_SOURCES,
+    button: 'Connect sources',
+    outcome: 'sources_required',
+  },
+} as const
+
 /** A deterministic setup reply is a separate control message, never a fallback for a failed answer. */
 export async function sendSlackSearchOnboarding(
   principal: SlackInstallationPrincipal,
@@ -69,13 +89,13 @@ export async function sendSlackSearchOnboarding(
     turnId: string
     leaseId: string
     email: string
-    reason: 'account' | 'sources'
+    reason: keyof typeof ONBOARDING_PROMPTS
     signal: AbortSignal
   }
 ) {
   const { job, turnId, leaseId, email, reason, signal } = input
   const context = await authorizeSlackSearchInstallation(principal, job)
-  if (!context) throw new OrchestrationError('forbidden', 'Slack Search is disabled')
+  if (!context) throw new OrchestrationError('forbidden', 'Sim Search in Slack is disabled')
   const sender = await getSlackSearchSender(
     context.secret.botToken,
     job.message.userId,
@@ -112,11 +132,15 @@ export async function sendSlackSearchOnboarding(
     slackUrl: slackUrl.href,
     createdAt: Date.now(),
   })
-  const text = reason === 'account' ? SLACK_SEARCH_CONNECT_ACCOUNT : SLACK_SEARCH_CONNECT_SOURCES
+  const { text: prompt, button, outcome } = ONBOARDING_PROMPTS[reason]
+  const text =
+    reason === 'account' && context.secret.appKind !== 'shared'
+      ? `${prompt} ${SLACK_SEARCH_OTHER_EMAIL}`
+      : prompt
   const url = slackSearchOnboardingUrl(token)
   await requireSlackSearchTurnLease(turnId, leaseId)
   if (!(await authorizeSlackSearchInstallation(principal, job)))
-    throw new OrchestrationError('forbidden', 'Slack Search is disabled')
+    throw new OrchestrationError('forbidden', 'Sim Search in Slack is disabled')
   const message = {
     channel: job.message.channelId,
     text,
@@ -127,10 +151,7 @@ export async function sendSlackSearchOnboarding(
         elements: [
           {
             type: 'button',
-            text: {
-              type: 'plain_text',
-              text: reason === 'account' ? 'Get started with Sim' : 'Connect sources',
-            },
+            text: { type: 'plain_text', text: button },
             url,
             action_id: 'slack_search_onboarding',
           },
@@ -162,7 +183,7 @@ export async function sendSlackSearchOnboarding(
   if (reason === 'sources') {
     await requireSlackSearchTurnLease(turnId, leaseId)
     if (!(await authorizeSlackSearchInstallation(principal, job)))
-      throw new OrchestrationError('forbidden', 'Slack Search is disabled')
+      throw new OrchestrationError('forbidden', 'Sim Search in Slack is disabled')
     signal.throwIfAborted()
     const reply = await postSlackMessage(
       context.secret.botToken,
@@ -178,10 +199,7 @@ export async function sendSlackSearchOnboarding(
     if (reply.status !== 200 || reply.data.ok !== true)
       throw new Error('Could not deliver the Slack sources notice')
   }
-  await recordSlackSearchOutcome(
-    context.installation,
-    reason === 'account' ? 'account_required' : 'sources_required'
-  )
+  await recordSlackSearchOutcome(context.installation, outcome)
   return { text, url }
 }
 
@@ -231,7 +249,7 @@ async function resolveOnboarding(principal: Principal, token: string) {
   if (!context)
     throw new OrchestrationError(
       'forbidden',
-      'Slack Search is disabled. Ask your administrator to reconnect it.'
+      'Sim Search in Slack is disabled. Ask an organization admin to reconnect it.'
     )
   const sender = await runWithOutboundOrganization(context.installation.organizationId, () =>
     getSlackSearchSender(
@@ -243,23 +261,27 @@ async function resolveOnboarding(principal: Principal, token: string) {
   )
   if (!sender || sender.email !== state.email)
     return { view: { status: 'identity_conflict' } as OnboardingBlocked }
+  let status: OnboardingReady['status'] = 'ready'
   try {
-    const userId = await resolveSlackSearchMember(
-      context.installation.organizationId,
-      job.message.teamId,
-      job.message.userId,
-      sender.email
-    )
+    const userId = await resolveSlackSearchMember({
+      appKind: context.secret.appKind,
+      organizationId: context.installation.organizationId,
+      teamId: job.message.teamId,
+      slackUserId: job.message.userId,
+      email: sender.email,
+    })
     if (userId !== principal.userId)
       return { view: { status: 'identity_conflict' } as OnboardingBlocked }
   } catch (error) {
     if (!(error instanceof SlackSearchIdentityError)) throw error
-    return {
-      view: {
-        status:
-          error.reason === 'membership_required' ? 'membership_required' : 'identity_conflict',
-      } as OnboardingBlocked,
-    }
+    if (error.reason !== 'slack_account_required')
+      return {
+        view: {
+          status:
+            error.reason === 'membership_required' ? 'membership_required' : 'identity_conflict',
+        } as OnboardingBlocked,
+      }
+    status = 'needs_sources'
   }
   const membership = await authorizeOrganizationOperation(
     principal,
@@ -304,7 +326,7 @@ async function resolveOnboarding(principal: Principal, token: string) {
     )
     .limit(1)
   const view: OnboardingReady = {
-    status: retried ? 'retried' : 'ready',
+    status: retried ? 'retried' : status,
     organizationId: context.installation.organizationId,
     isAdmin: isOrgAdminRole(membership.role),
     question: job.message.query,
@@ -336,6 +358,8 @@ export const retrySlackSearchOnboarding: OperationUseCase<
     const resolved = await resolveOnboarding(principal, input.token)
     if (!resolved.job || !('slackUrl' in resolved.view))
       throw new OrchestrationError('forbidden', 'Complete your Sim account setup before retrying')
+    if (resolved.view.status === 'needs_sources')
+      throw new OrchestrationError('forbidden', 'Connect your Slack account before retrying')
     let turnId = resolved.retryTurnId
     if (!turnId) {
       const now = Date.now()

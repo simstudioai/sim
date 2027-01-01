@@ -7,9 +7,7 @@ Organization owners and **Admins** open **Settings → Organization → Security
 
 ## Session policies
 
-Set session lifetime and idle limits, or use **Sign out all members** to revoke member sessions except your current session. This action does not revoke API keys.
-
-See [Session policies](/platform/enterprise/session-policies) for setup, defaults, limits, and enforcement.
+Set session lifetime and idle limits, or sign out every member. See [Session policies](/platform/enterprise/session-policies).
 
 ## Two-factor authentication
 
@@ -17,11 +15,11 @@ Turn on **Require two-factor authentication** to make every member use an authen
 
 ## Outbound IP addresses
 
-Copy your organization's configured addresses in `/32` format and allowlist **every listed address** on the destination firewall. Contact Sim support or your deployment administrator to configure dedicated IPs and confirm coverage for the connections you use.
+If your organization has dedicated IPs, this section lists them in `/32` format. Allowlist **every listed address** on the destination firewall. To set up dedicated IPs, contact Sim support or your deployment administrator.
 
 ### Connection coverage
 
-Dedicated routing supports public IPv4 destinations over HTTPS on port 443. Its coverage depends on the connection:
+Dedicated routing covers public IPv4 destinations over HTTPS on port 443, for these connections:
 
 | Connection | Routing behavior |
 | --- | --- |
@@ -30,7 +28,7 @@ Dedicated routing supports public IPv4 destinations over HTTPS on port 443. Its 
 | Google Drive, Fireflies, Google Workspace user and group discovery, and Atlassian OAuth site discovery | Don't use dedicated IPs |
 | Other provider SDKs and OAuth authorization or token refresh calls | Not guaranteed; ask Sim support or your deployment administrator to confirm |
 
-Dedicated IPs do not change permissions in connected services. If dedicated routing is unavailable, affected requests fail instead of using shared IPs. Organizations without dedicated routing are unaffected.
+If dedicated routing is unavailable, affected requests fail instead of using shared IPs.
 
 ## Self-hosted availability
 

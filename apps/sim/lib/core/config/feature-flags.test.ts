@@ -40,7 +40,6 @@ setEnv({
   APPCONFIG_APPLICATION: 'sim-staging',
   APPCONFIG_ENVIRONMENT: 'staging',
   DASHBOARDS: undefined,
-  MSHIP_MODEL_SELECTOR: undefined,
   AGENT_MEMORY_HISTORY: undefined,
   KNOWLEDGE_MEMBER_ACCESS: undefined,
   SLACK_SEARCH_SHARED_APP: undefined,

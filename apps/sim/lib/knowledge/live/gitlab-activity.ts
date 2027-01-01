@@ -1,6 +1,6 @@
 import { activityEntryKey } from '@/lib/knowledge/live/activity-page'
 import { gitLabDocumentUrl } from '@/lib/knowledge/live/gitlab'
-import { array, NativeSearchError, object, string } from '@/lib/knowledge/live/http'
+import { array, NativeRefusal, NativeSearchError, object, string } from '@/lib/knowledge/live/http'
 import type {
   NativeActivityEvent,
   NativeActivityInput,
@@ -138,7 +138,7 @@ export async function gitLabActivity(
       signal: input.signal,
     })
     if (!Array.isArray(response) || response.length > GITLAB_EVENT_PAGE_SIZE)
-      throw new NativeSearchError('unavailable', 'GitLab returned an invalid event listing.')
+      throw new NativeRefusal('invalid_response', 'GitLab returned an invalid event listing.')
     const rows = array(response)
     for (const row of rows) {
       const at = Date.parse(string(row.created_at))
@@ -175,7 +175,7 @@ export async function gitLabMemberActivity(
     object(await client.json('/api/v4/user', { memo: true, signal: input.signal })).id
   )
   if (!/^\d+$/.test(user))
-    throw new NativeSearchError('unavailable', 'GitLab did not identify the connected user.')
+    throw new NativeRefusal('invalid_response', 'GitLab did not identify the connected user.')
   const lookups = new Map<string, Promise<string | undefined>>()
   return gitLabActivity(client, input, {
     path: `/api/v4/users/${user}/events`,

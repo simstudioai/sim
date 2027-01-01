@@ -29,6 +29,6 @@ export async function lockPermissionGroupRegime(
   if (!(await isOrganizationPermissionRegimeActive(organizationId, tx)))
     throw new ForbiddenOperationError(
       'ENTERPRISE_PLAN_REQUIRED',
-      'Access Control is an Enterprise feature'
+      'Permission groups are an Enterprise feature'
     )
 }

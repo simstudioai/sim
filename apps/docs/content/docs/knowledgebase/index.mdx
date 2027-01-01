@@ -12,7 +12,7 @@ Upload files for a fixed collection, or use a [connector](/knowledgebase/connect
 1. Open **Knowledge bases** in the sidebar and select **New base**.
 2. Enter a name and, optionally, a description. Leave **Chunking strategy** on **Auto (detect from content)** unless you need different boundaries. See [chunking strategies](/knowledgebase/chunking-strategies) for the settings.
 3. Add files when creating the base, or open it and choose **New documents**.
-4. Wait for processing to finish before searching. A successful upload starts processing; it does not mean the document is indexed yet.
+4. Wait for processing to finish. A finished upload is not yet searchable.
 
 Creating a base and adding documents require workspace write access and the relevant [permission-group capabilities](/platform/enterprise/access-control).
 
@@ -30,7 +30,7 @@ Creating a base and adding documents require workspace write access and the rele
 
 Each file can be up to **100 MiB**. One upload action accepts at most **20 files**, with **500 MiB** total. Legacy `.ppt` files are not supported; convert them to `.pptx` first.
 
-Scanned PDFs need Azure-hosted Mistral OCR or [Mistral OCR](https://docs.mistral.ai/studio/document-processing/basic_ocr) configured on the deployment. Password-protected, malformed, or overly complex files can fail processing even when they meet the upload-size limit. Read the document's error to find the required change.
+Scanned PDFs need Azure-hosted Mistral OCR or [Mistral OCR](https://docs.mistral.ai/studio/document-processing/basic_ocr) configured on the deployment. Password-protected, malformed, or overly complex files can fail processing even within the size limit; the document's error says why.
 
 ## Verify processing
 
@@ -48,7 +48,7 @@ Open a completed document to inspect its chunks. For uploaded documents, you can
 
 Add a [Knowledge block](/knowledgebase/using-in-workflows) before an Agent, then reference `<knowledge.results>` in the Agent's prompt. The block can retrieve by query, by [tags](/knowledgebase/tags), or by both. Its retrieval mode controls whether a query uses semantic matching alone or combines it with keyword matching.
 
-Inspect the returned content before changing settings. Use tags to select the relevant document set, and adjust [chunking](/knowledgebase/chunking-strategies) when passages lose context or combine unrelated topics.
+Read the returned content before changing settings. Use tags to narrow the document set, and adjust [chunking](/knowledgebase/chunking-strategies) when passages lose context or combine unrelated topics.
 
 ## Embedding compatibility
 

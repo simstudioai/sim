@@ -37,11 +37,15 @@ describe('open model registry', () => {
     expect(clashes).toEqual([])
   })
 
-  it('names a lab provider only when the catalog defines it', () => {
-    const unknown = Object.entries(OPEN_MODELS).flatMap(([id, openModel]) =>
-      'labProviderId' in openModel && !PROVIDER_DEFINITIONS[openModel.labProviderId] ? [id] : []
-    )
-    expect(unknown).toEqual([])
+  it('names a lab provider only when that provider serves the model', () => {
+    const unserved = [...membersByOpenModel].filter(([id, members]) => {
+      const openModel = OPEN_MODELS[id]
+      return (
+        'labProviderId' in openModel &&
+        !members.some((member) => member.providerId === openModel.labProviderId)
+      )
+    })
+    expect(unserved.map(([id]) => id)).toEqual([])
   })
 
   it('presents a member under the lowercased id the base model list delivers', () => {

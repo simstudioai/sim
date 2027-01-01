@@ -103,11 +103,20 @@ export const formatCellsV2Tool: ToolConfig<
   GoogleSheetsV2FormatCellsResponse
 > = {
   id: 'google_sheets_format_cells_v2',
-  name: 'Format Cells V2',
+  name: 'Format Cells',
   description:
     'Format a range of cells: bold, italic, font, text and background color, alignment, wrapping, and number format. Only the formatting you set is changed.',
   version: '2.0.0',
   effect: 'write',
+
+  assistant: {
+    version: 1,
+    reviewFields: [
+      { name: 'spreadsheetId', label: 'Spreadsheet', target: true },
+      { name: 'sheetId', label: 'Sheet', target: true },
+      { name: 'range', label: 'Range', target: true },
+    ],
+  },
 
   oauth: {
     required: true,

@@ -64,12 +64,23 @@ export function mcpCredentialAuth(audience: OAuthAccessTokenOptions, organizatio
  * client's message carries its protocol version and is served by the SDK's
  * per-request handler; a 2025-era client's message goes through the stateless
  * transport it has always used, answered as JSON.
+ *
+ * The server's lists are built for this request and never change while it is served, so it never
+ * advertises `listChanged`. Advertising it (the SDK's default once a tool, resource or prompt is
+ * registered) invites a 2026-07-28 client to open a change subscription, which this server must
+ * refuse, and some clients retry that refusal without end.
  */
 export async function serveStatelessMcp(
   server: McpServer,
   request: Request,
   parsedBody: unknown
 ): Promise<Response> {
+  const { tools, resources, prompts } = server.server.getCapabilities()
+  server.server.registerCapabilities({
+    ...(tools && { tools: { listChanged: false } }),
+    ...(resources && { resources: { listChanged: false } }),
+    ...(prompts && { prompts: { listChanged: false } }),
+  })
   const legacy = await isLegacyRequest(request, parsedBody)
   const { response, served } = await dispatchMcpMessage(server, request, parsedBody, legacy)
   response.headers.set('Cache-Control', NO_STORE)

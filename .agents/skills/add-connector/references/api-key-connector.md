@@ -17,6 +17,11 @@ export const {service}ConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',                       // Shown above the input field
     placeholder: 'Enter your {Service} API key',  // Input placeholder
+    // Where the key is sent: 'fixed' for the vendor's own service. When a setting names the server,
+    // derive it, so an edit cannot send the saved key elsewhere:
+    // ({ baseUrl }) => configuredOrigin(baseUrl, 'api.{service}.com'), or configuredBaseUrl when
+    // the request keeps a path from the setting and installs can share a host.
+    keyDestination: 'fixed',
   },
 
   configFields: [ /* ... */ ],

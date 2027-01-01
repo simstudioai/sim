@@ -72,7 +72,7 @@ describe('internal execution status route projection subject', () => {
     )
   })
 
-  it("judges a workspace API key by its workspace's group alone, never its creator", async () => {
+  it("judges a workspace API key by its workspace's group and grants, never its creator", async () => {
     grantAccess({
       success: true,
       userId: 'key-creator-1',

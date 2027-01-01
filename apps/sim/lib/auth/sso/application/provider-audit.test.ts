@@ -6,6 +6,7 @@ const provider = {
   domain: 'example.com',
   jitProvisioningEnabled: true,
   jitSeatClass: 'platform' as const,
+  ownerApprovedAt: new Date(0),
   oidcConfig: null,
   samlConfig: null,
 }

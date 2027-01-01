@@ -1,10 +1,12 @@
 import type { ListAttendeeAssociationsParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  reportResourcePath,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listAttendeeAssociationsTool: InternalToolConfig<
   ListAttendeeAssociationsParams,
@@ -13,63 +15,23 @@ export const listAttendeeAssociationsTool: InternalToolConfig<
   id: 'sap_concur_list_attendee_associations',
   name: 'SAP Concur List Attendee Associations',
   description:
-    'List attendees associated with an expense (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/expenses/{expenseId}/attendees).',
+    'List attendees associated with an expense (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/expenses/{expenseId}/attendees). Leave userId empty to read as the company (system user) via GET /expensereports/v4/reports/{reportId}/expenses/{expenseId}/attendees.',
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     userId: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
-      description: 'Concur user UUID',
+      description:
+        'Concur user UUID. Omit to read with a company-level token through the system-user endpoint',
     },
     contextType: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
-      description: 'Access context: TRAVELER or PROXY',
+      description: 'Access context: TRAVELER or PROXY. Required when userId is set',
     },
     reportId: {
       type: 'string',
@@ -85,17 +47,14 @@ export const listAttendeeAssociationsTool: InternalToolConfig<
     },
   },
   operation: {
-    input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = trimRequired(params.contextType, 'contextType')
-      const reportId = trimRequired(params.reportId, 'reportId')
-      const expenseId = trimRequired(params.expenseId, 'expenseId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reports/${encodeURIComponent(reportId)}/expenses/${encodeURIComponent(expenseId)}/attendees`,
-        method: 'GET',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: reportResourcePath(
+        params,
+        `/expenses/${safeUrlPathSegment(params.expenseId, 'expenseId')}/attendees`
+      ),
+      method: 'GET',
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {

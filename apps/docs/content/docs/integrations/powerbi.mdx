@@ -1,12 +1,17 @@
 ---
 title: Power BI
-description: Query semantic models and manage reports and refreshes
+description: Query semantic models and manage reports, refreshes, and schedules
 integration:
   type: "powerbi"
   color: "#FFFFFF"
 ---
 
 import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+Power BI is Microsoft's business intelligence service for reports and semantic models. With the Power BI block, a workflow can list workspaces, their users, reports, report pages and semantic models; run DAX queries; read a model's data sources and parameters, and update its parameters; start standard or enhanced refreshes, check or cancel them; read and change refresh schedules; and export reports to PDF, PowerPoint, images or paginated formats. Connect with a Microsoft work account or a Microsoft app credential that has access to the workspace.
+{/* MANUAL-CONTENT-END */}
 
 ## OAuth scopes [#oauth-scopes]
 
@@ -29,7 +34,7 @@ Sim requests these scopes when someone connects a Power BI account. For a self-h
 
 ## Use the block [#usage-instructions]
 
-Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: action results are limited to 10 MiB. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are not supported. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.
+Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces and their users, inspect reports, report pages, and semantic models, read semantic model data sources and parameters, update parameters, execute DAX queries, request standard or enhanced refreshes, read refresh history and refresh execution details, cancel enhanced refreshes, manage refresh schedules, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Workspace listing supports a result limit, offset, and OData filter, and workspace users a limit and offset; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: action results are limited to 10 MiB. Enhanced refresh options (processing type, tables and partitions, commit mode, parallelism, retries, timeout, incremental refresh policy) need Premium, Premium Per User, or Embedded capacity; cancellation applies only to enhanced refreshes started through the API, not to scheduled or portal refreshes. Updating parameters or a refresh schedule requires owning the semantic model. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, dashboards, dataflows, and triggers are not supported. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.
 
 ## Actions
 
@@ -57,8 +62,38 @@ List accessible Power BI workspaces with optional OData filtering and pagination
 |   ↳ `isReadOnly` | boolean | Whether the workspace is read-only |
 |   ↳ `isOnDedicatedCapacity` | boolean | Whether dedicated capacity is assigned |
 |   ↳ `capacityId` | string | Assigned capacity ID, when available |
-|   ↳ `defaultDatasetStorageFormat` | string | Default semantic model storage format |
+|   ↳ `defaultDatasetStorageFormat` | string | Default semantic model storage format \(Small or Large\) on dedicated capacity |
+|   ↳ `dataflowStorageId` | string | Power BI dataflow storage account ID, when assigned |
 | `workspaceCount` | number | Number of workspaces returned by this request |
+
+</ReferenceDetails>
+
+### Power BI List Workspace Users
+
+List the users, groups, and apps with access to a Power BI workspace and their roles. Permission changes can take time to appear.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Power BI workspace ID |
+| `top` | number | No | Maximum number of users to return |
+| `skip` | number | No | Number of users to skip |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `users` | array | Principals with access to the workspace |
+|   ↳ `identifier` | string | Principal identifier: the UPN for users, otherwise the object ID |
+|   ↳ `displayName` | string | Principal display name |
+|   ↳ `emailAddress` | string | Email address, for users |
+|   ↳ `groupUserAccessRight` | string | Workspace role: Admin, Member, Contributor, Viewer, or None |
+|   ↳ `principalType` | string | Principal type: User, Group, App, or None |
+|   ↳ `userType` | string | User type, when supplied |
+| `userCount` | number | Number of users returned by this request |
 
 </ReferenceDetails>
 
@@ -126,6 +161,31 @@ Get report metadata from a Power BI workspace.
 
 </ReferenceDetails>
 
+### Power BI List Report Pages
+
+List the pages of a Power BI report with their names, display names, and order. Page names are what Export Report takes to export specific pages.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Power BI workspace ID |
+| `reportId` | string | Yes | Power BI report ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pages` | array | Report pages |
+|   ↳ `name` | string | Page name \(the ReportSection ID used by Export Report\) |
+|   ↳ `displayName` | string | Page display name |
+|   ↳ `order` | number | Page order in the report |
+| `pageCount` | number | Number of pages returned |
+
+</ReferenceDetails>
+
 ### Power BI Export Report
 
 Export a report to a file and return it in execution files: Power BI reports as PDF, PowerPoint, or PNG; paginated reports as PDF, PowerPoint, XLSX, DOCX, CSV, XML, MHTML, IMAGE (TIFF), or ACCESSIBLEPDF. Paginated report parameters and identities are not supported, so a paginated report that requires them fails. Waits for the export and its download, up to the timeout; the file can be at most 100 MB. The workspace must be on Premium, Embedded, or Fabric capacity: shared (Pro) capacity is not supported, and Premium Per User supports only paginated reports, one export per five minutes. PNG needs the tenant setting "Export reports as image files", and a multi-page PNG export arrives as a .zip of pages.
@@ -186,6 +246,10 @@ List semantic models in a Power BI workspace; available metadata depends on perm
 |   ↳ `isOnPremGatewayRequired` | boolean | Whether an on-premises gateway is required |
 |   ↳ `addRowsAPIEnabled` | boolean | Whether adding rows through the API is enabled |
 |   ↳ `webUrl` | string | Semantic model URL in Power BI, when available |
+|   ↳ `isInPlaceSharingEnabled` | boolean | Whether external users can consume the model in their own tenant, when available |
+|   ↳ `createReportEmbedURL` | string | Create-report embed URL, when available |
+|   ↳ `qnaEmbedURL` | string | Q&A embed URL, when available |
+|   ↳ `contentProviderType` | string | Content provider type, for example PbixInImportMode, when available |
 | `datasetCount` | number | Number of semantic models returned |
 
 </ReferenceDetails>
@@ -220,6 +284,95 @@ Get semantic model metadata from a Power BI workspace.
 |   ↳ `isOnPremGatewayRequired` | boolean | Whether an on-premises gateway is required |
 |   ↳ `addRowsAPIEnabled` | boolean | Whether adding rows through the API is enabled |
 |   ↳ `webUrl` | string | Semantic model URL in Power BI, when available |
+|   ↳ `isInPlaceSharingEnabled` | boolean | Whether external users can consume the model in their own tenant, when available |
+|   ↳ `createReportEmbedURL` | string | Create-report embed URL, when available |
+|   ↳ `qnaEmbedURL` | string | Q&A embed URL, when available |
+|   ↳ `contentProviderType` | string | Content provider type, for example PbixInImportMode, when available |
+
+</ReferenceDetails>
+
+### Power BI Get Data Sources
+
+List the data sources of a semantic model with their type, connection details, and bound gateway. Requires Write permission on the model.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Power BI workspace ID |
+| `datasetId` | string | Yes | Power BI semantic model ID \(dataset ID in the REST API\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `datasources` | array | Semantic model data sources |
+|   ↳ `datasourceType` | string | Data source type, for example Sql or File |
+|   ↳ `datasourceId` | string | Bound gateway data source ID; empty when not bound to a gateway |
+|   ↳ `gatewayId` | string | Bound gateway ID; empty when not bound to a gateway |
+|   ↳ `connectionDetails` | object | Connection details; which fields are set depends on the data source type |
+|     ↳ `server` | string | Connection server |
+|     ↳ `database` | string | Connection database |
+|     ↳ `url` | string | Connection URL |
+|     ↳ `path` | string | Connection path |
+|     ↳ `kind` | string | Connection kind |
+|     ↳ `account` | string | Connection account |
+|     ↳ `domain` | string | Connection domain |
+|     ↳ `emailAddress` | string | Connection email address |
+|     ↳ `loginServer` | string | Connection login server |
+|     ↳ `classInfo` | string | Connection class information |
+| `datasourceCount` | number | Number of data sources returned |
+
+</ReferenceDetails>
+
+### Power BI Get Parameters
+
+List the Power Query parameters of a semantic model with their types and current values. Models with SQL, Oracle, Teradata, or SAP HANA DirectQuery connections, and models changed through the XMLA endpoint, are not supported.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Power BI workspace ID |
+| `datasetId` | string | Yes | Power BI semantic model ID \(dataset ID in the REST API\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `parameters` | array | Semantic model parameters |
+|   ↳ `name` | string | Parameter name |
+|   ↳ `type` | string | Parameter type, for example Text, Number, DateTime, Logical, or Any |
+|   ↳ `isRequired` | boolean | Whether the parameter is required |
+|   ↳ `currentValue` | string | Current value, as text |
+|   ↳ `suggestedValues` | array | Suggested values, when defined |
+| `parameterCount` | number | Number of parameters returned |
+
+</ReferenceDetails>
+
+### Power BI Update Parameters
+
+Set new values for Power Query parameters of a semantic model, up to 100 per request. The caller must own the model; names are case-sensitive and must exist, and Any and Binary parameters cannot be updated. Refresh the model afterwards to apply the values (without enhanced metadata, wait 30 minutes first).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Power BI workspace ID |
+| `datasetId` | string | Yes | Power BI semantic model ID \(dataset ID in the REST API\) |
+| `updateDetails` | json | Yes | Parameters to update, e.g. \[\{"name":"DatabaseName","newValue":"NewDB"\},\{"name":"MaxId","newValue":"5678"\}\] |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `updated` | boolean | Whether Power BI accepted the parameter update |
 
 </ReferenceDetails>
 
@@ -258,7 +411,7 @@ Execute one DAX query returning one table. Requires workspace access, Read/Build
 
 ### Power BI Refresh Semantic Model
 
-Request a standard asynchronous semantic model refresh and return acceptance immediately. Acceptance does not mean completion; use Get Refresh History separately to inspect status. Shared capacity allows eight refresh requests per day, including scheduled refreshes.
+Request an asynchronous semantic model refresh and return acceptance immediately. Acceptance does not mean completion; use Get Refresh History or, for an enhanced refresh, Get Refresh Details to inspect status. Setting any enhanced option (type, commit mode, tables, parallelism, retries, timeout, refresh policy, effective date) starts an enhanced refresh, which needs Premium, Premium Per User, or Embedded capacity. Shared capacity allows eight refresh requests per day, including scheduled refreshes, and only one refresh can run at a time per model.
 
 <ReferenceDetails>
 
@@ -268,15 +421,23 @@ Request a standard asynchronous semantic model refresh and return acceptance imm
 | --------- | ---- | -------- | ----------- |
 | `groupId` | string | Yes | Power BI workspace ID |
 | `datasetId` | string | Yes | Power BI semantic model ID \(dataset ID in the REST API\) |
-| `notifyOption` | string | No | NoNotification, MailOnFailure, or MailOnCompletion; defaults to NoNotification |
+| `notifyOption` | string | No | NoNotification, MailOnFailure, or MailOnCompletion; defaults to NoNotification. Must be NoNotification for an enhanced refresh or an app credential |
+| `type` | string | No | Enhanced refresh processing type: Full, ClearValues, Calculate, DataOnly, Automatic, or Defragment; Power BI defaults to Automatic |
+| `commitMode` | string | No | Enhanced refresh commit mode: Transactional \(default\) or PartialBatch, which commits each command separately |
+| `objects` | json | No | Enhanced refresh tables and partitions to process, e.g. \[\{"table":"Sales"\},\{"table":"Orders","partition":"Orders-2024"\}\]; omit to refresh the whole model |
+| `applyRefreshPolicy` | boolean | No | Whether to apply an incremental refresh policy, when one is defined; Power BI defaults to true. PartialBatch supports only false, which is sent when this is left out |
+| `effectiveDate` | string | No | Date that overrides the current date when an incremental refresh policy is applied, e.g. 2024-06-30 |
+| `maxParallelism` | number | No | Maximum threads that process in parallel; Power BI defaults to 10 |
+| `retryCount` | number | No | Times to retry before failing; Power BI defaults to 0 |
+| `timeout` | string | No | Timeout for each refresh attempt as hh:mm:ss; Power BI defaults to 05:00:00, and a refresh including retries cannot exceed 24 hours |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `accepted` | boolean | Whether Power BI accepted the refresh request; does not indicate completion |
-| `requestId` | string | Provider x-ms-request-id header, when supplied |
-| `location` | string | Provider Location header, when supplied |
+| `requestId` | string | Provider x-ms-request-id header, when supplied; for an enhanced refresh this is the refresh ID that Get Refresh Details and Cancel Refresh take |
+| `location` | string | Provider Location header, when supplied; it ends with the refresh ID |
 
 </ReferenceDetails>
 
@@ -301,17 +462,139 @@ Get recent semantic model refresh history; requires Write permission on the mode
 | `refreshes` | array | Recent refresh entries returned by Power BI |
 |   ↳ `requestId` | string | Provider refresh request ID |
 |   ↳ `refreshType` | string | Provider refresh trigger type |
-|   ↳ `status` | string | Provider status; Unknown can mean unknown or in progress |
+|   ↳ `status` | string | Unknown \(unknown or in progress\), Completed, Failed, Disabled, or Cancelled |
+|   ↳ `extendedStatus` | string | Detailed status that augments status, when supplied |
 |   ↳ `startTime` | string | Refresh start timestamp in UTC |
 |   ↳ `endTime` | string | Refresh end timestamp in UTC, when available |
 |   ↳ `serviceExceptionJson` | string | Serialized provider failure details, when available |
 |   ↳ `refreshAttempts` | array | Refresh attempts supplied by the provider |
 |     ↳ `attemptId` | number | Refresh attempt index |
-|     ↳ `type` | string | Provider refresh attempt type |
+|     ↳ `type` | string | Refresh attempt type: Data or Query |
 |     ↳ `startTime` | string | Attempt start timestamp |
 |     ↳ `endTime` | string | Attempt end timestamp, when available |
 |     ↳ `serviceExceptionJson` | string | Serialized provider failure details, when available |
 | `refreshCount` | number | Number of refresh entries returned |
+
+</ReferenceDetails>
+
+### Power BI Get Refresh Details
+
+Get the status and execution details of one semantic model refresh by its request ID, including attempts and, for an enhanced refresh, per-table status and engine messages. Returns inProgress while the refresh is still running.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Power BI workspace ID |
+| `datasetId` | string | Yes | Power BI semantic model ID \(dataset ID in the REST API\) |
+| `refreshId` | string | Yes | Refresh ID: the requestId returned by Refresh Semantic Model or listed in Get Refresh History |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `refreshDetails` | object | Refresh status and execution details |
+|   ↳ `startTime` | string | Refresh start timestamp |
+|   ↳ `endTime` | string | Refresh end timestamp; empty while in progress |
+|   ↳ `type` | string | Processing type, for example Full, Calculate, DataOnly, or Automatic |
+|   ↳ `commitMode` | string | Commit mode: Transactional or PartialBatch |
+|   ↳ `status` | string | General status: Unknown \(unknown or in progress\), Completed, Failed, or Disabled; an enhanced refresh in progress can also report InProgress |
+|   ↳ `extendedStatus` | string | Detailed status: Unknown, NotStarted, InProgress, Completed, TimedOut, Failed, Disabled, or Cancelled |
+|   ↳ `currentRefreshType` | string | Processing type of the current iteration, useful with PartialBatch |
+|   ↳ `numberOfAttempts` | number | Number of attempts for the refresh request |
+|   ↳ `initiatedBy` | string | What started the refresh, for example ViaEnhancedApi, ViaApi, or Scheduled |
+|   ↳ `serviceExceptionJson` | string | Serialized service exception details, when any |
+|   ↳ `objects` | array | Tables and partitions included in the refresh, with their status |
+|     ↳ `table` | string | Table name |
+|     ↳ `partition` | string | Partition name, when one was targeted |
+|     ↳ `status` | string | Object refresh status, when supplied |
+|   ↳ `messages` | array | Engine error and warning messages |
+|     ↳ `code` | string | Error code in hex format, when supplied |
+|     ↳ `message` | string | Error or warning message text |
+|     ↳ `type` | string | Error or Warning |
+|   ↳ `refreshAttempts` | array | Refresh attempts supplied by the provider |
+|     ↳ `attemptId` | number | Refresh attempt index |
+|     ↳ `type` | string | Refresh attempt type: Data or Query |
+|     ↳ `startTime` | string | Attempt start timestamp |
+|     ↳ `endTime` | string | Attempt end timestamp, when available |
+|     ↳ `serviceExceptionJson` | string | Serialized provider failure details, when available |
+| `inProgress` | boolean | Whether Power BI reported the refresh as still in progress \(HTTP 202\) |
+
+</ReferenceDetails>
+
+### Power BI Cancel Refresh
+
+Cancel an in-progress enhanced refresh of a semantic model. Refreshes started from the Power BI portal or a schedule cannot be cancelled this way.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Power BI workspace ID |
+| `datasetId` | string | Yes | Power BI semantic model ID \(dataset ID in the REST API\) |
+| `refreshId` | string | Yes | Refresh ID: the requestId returned by Refresh Semantic Model or listed in Get Refresh History |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `cancelled` | boolean | Whether Power BI accepted the cancellation |
+
+</ReferenceDetails>
+
+### Power BI Get Refresh Schedule
+
+Get the scheduled refresh settings of an Import-mode semantic model: days, times, time zone, whether it is enabled, and the failure notification.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Power BI workspace ID |
+| `datasetId` | string | Yes | Power BI semantic model ID \(dataset ID in the REST API\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `schedule` | object | Scheduled refresh settings |
+|   ↳ `days` | array | Days the refresh runs, for example Monday |
+|   ↳ `times` | array | Times of day the refresh runs, in hh:mm |
+|   ↳ `enabled` | boolean | Whether scheduled refresh is enabled |
+|   ↳ `localTimeZoneId` | string | Time zone ID of the schedule, e.g. UTC |
+|   ↳ `notifyOption` | string | Notification on scheduled refresh failure: NoNotification or MailOnFailure |
+
+</ReferenceDetails>
+
+### Power BI Update Refresh Schedule
+
+Change the scheduled refresh of an Import-mode semantic model: enable or disable it, or set its days, times, time zone, or failure notification. Only the fields you provide change. The caller must own the semantic model, and a request that disables the schedule must contain no other changes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Power BI workspace ID |
+| `datasetId` | string | Yes | Power BI semantic model ID \(dataset ID in the REST API\) |
+| `enabled` | boolean | No | Whether scheduled refresh is enabled; omit to leave it unchanged |
+| `days` | array | No | Days to refresh on: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, or Sunday |
+| `times` | array | No | Times of day to refresh, in hh:mm, e.g. \["07:00", "16:30"\]; the number of slots allowed depends on the capacity |
+| `localTimeZoneId` | string | No | Time zone ID for the schedule, e.g. UTC or Pacific Standard Time |
+| `notifyOption` | string | No | Notification when a scheduled refresh fails: NoNotification or MailOnFailure. App credentials support only NoNotification |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `updated` | boolean | Whether Power BI accepted the schedule change |
 
 </ReferenceDetails>
 

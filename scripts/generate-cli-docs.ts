@@ -166,7 +166,7 @@ const GROUP_DOCUMENTATION: Record<string, GroupDocumentation> = {
     notes: [
       'Use the linked API request schema for the supported `--config` keys. Supplied arrays replace their entire lists; omitted settings remain unchanged on update.',
     ],
-    related: [['Permission groups', '/platform/permissions']],
+    related: [['Permission groups', '/platform/enterprise/access-control']],
   },
   profiles: {
     description: 'List profiles and add a workspace profile that shares a stored login.',

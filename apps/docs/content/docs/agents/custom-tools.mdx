@@ -5,9 +5,7 @@ description: Define reusable JavaScript tools with parameter schemas and attach 
 
 import { Callout } from '@/components/ui/callout'
 
-A custom tool combines a parameter schema with a JavaScript function body. Save the definition in your workspace, then give it to an **Agent** block as an action the model can call.
-
-Use custom tools for calculations, transformations, or API requests that several agents share. Use a [Function block](/workflows/blocks/function) for a fixed code step on a workflow path.
+A custom tool is a parameter schema plus a JavaScript function body, saved in your workspace and given to **Agent** blocks as an action the model can call. Use one for calculations, transformations, or API requests that several agents share; use a [Function block](/workflows/blocks/function) for a fixed code step on a workflow path.
 
 ## Create a custom tool
 
@@ -18,7 +16,7 @@ You need **Write** or **Admin** access to the workspace.
 3. Write the JavaScript function body in **Code**.
 4. Select **Save**.
 
-Schema and Code are sections on the same page. Each has a generation control that can draft content from a description; review the generated schema and code before saving.
+Both sections can draft their content from a description. Review it before saving.
 
 ### Define the schema
 
@@ -49,13 +47,13 @@ The schema tells the model what the tool does and which inputs it accepts. Use t
 }
 ```
 
-Function names must contain 1–64 letters, digits, underscores, or hyphens. Describe when to call the tool and mark required inputs in the schema.
+Function names are 1–64 letters, digits, underscores, or hyphens. Describe when to call the tool, and mark required inputs.
 
 ### Write the code
 
-The code runs as an async function body. Supplied parameters with valid JavaScript names are available by name, such as `city`. All inputs are also available through `params`. Read optional inputs through `params`, because an omitted parameter may have no named variable.
+The code runs as an async function body. Supplied parameters with valid JavaScript names are available by name, such as `city`, and every input is in `params`. Read optional inputs through `params`: an omitted parameter has no named variable.
 
-This example requires an OpenWeather API key saved as `OPENWEATHER_API_KEY` under **Settings → Secrets**. It handles the optional units input and returns the weather fields the agent needs:
+This example reads an OpenWeather API key saved as `OPENWEATHER_API_KEY` under **Settings → Secrets**:
 
 ```javascript
 const apiKey = {{OPENWEATHER_API_KEY}};
@@ -78,7 +76,7 @@ return {
 };
 ```
 
-The return value becomes the tool result available to the agent. The [OpenWeather API reference](https://openweathermap.org/api/current) describes its inputs and responses.
+The return value is the tool result the agent sees.
 
 ## Attach the tool to an Agent
 
@@ -87,7 +85,7 @@ The return value becomes the tool result available to the agent. The [OpenWeathe
 3. Find the saved definition under **Custom Tools** and select it.
 4. Run a task that needs the tool and inspect the Agent's tool calls.
 
-The model chooses whether to call it based on its schema and the task, subject to the tool's **Permission Mode**. See [Agent tools](/workflows/blocks/agent) for Auto, Force, and None.
+The model decides when to call it from its schema and the task, subject to the tool's **Permission Mode** ([Auto, Force, or None](/agents/choosing#agent-tool)).
 
 ## JavaScript runtime
 
@@ -96,14 +94,11 @@ Custom tools always run in Sim's isolated JavaScript runtime, never in a [remote
 | Capability | Behavior |
 | --- | --- |
 | Async code | Use `await` directly and `return` the result. |
-| Inputs | Read supplied inputs by valid JavaScript name or through `params`; use `params` for optional or non-identifier keys. |
 | HTTP requests | `fetch()` returns status, headers, and `.json()` or `.text()`. Requests must satisfy the deployment's network policy. |
 | Secrets | Use `{{KEY}}` placeholders to read saved secrets when the tool runs. |
 | File content | Pass content as an input or use supported scoped `sim.files` helpers to read an authorized file. See the [Function file reference](/workflows/blocks/function#files). |
 
-Node module loading, external packages, and a sandbox filesystem are unavailable. Do not use `require`, `process`, `Buffer`, Node crypto, or package imports such as axios or lodash. The custom-tool fetch response does not support `.blob()` or `.arrayBuffer()`.
-
-The separate **Function** tool supports additional runtimes and configured file inputs/outputs. Its controls differ from a saved custom tool and from the standalone Function block; see [Function](/workflows/blocks/function).
+There are no Node modules, packages, or filesystem: `require`, `process`, `Buffer`, Node crypto, and imports such as axios or lodash fail. The fetch response has no `.blob()` or `.arrayBuffer()`. For other runtimes or file inputs and outputs, use [Function](/workflows/blocks/function).
 
 ## Use secrets
 
@@ -113,18 +108,18 @@ For a secret used as a complete JavaScript expression, use an unquoted placehold
 const apiKey = {{MY_API_KEY}};
 ```
 
-Quoted and embedded forms are also supported, including `"Bearer {{KEY}}"`, template literals, and JavaScript regex literals. Sim inserts the exact string value when the tool runs; the saved code keeps only the placeholder.
+Quoted and embedded forms also work, including `"Bearer {{KEY}}"`, template literals, and regex literals. Sim inserts the value when the tool runs; the saved code keeps only the placeholder.
 
 <Callout type="warn">
-Exact recognized secret values are masked in the trace copy and replaced before a tool result reaches the Agent model, unless the secret's visibility setting exempts it. Encoded or transformed values can escape that protection. Runtime operations still receive the real secret. Do not return or print secrets; see [Execution log protection](/platform/credentials#execution-log-protection) for the full scope and limits.
+Sim masks exact secret values in traces and in tool results sent to the model, unless the secret's visibility setting exempts it. Encoded or transformed values are not masked, so don't return or print secrets. See [Execution log protection](/platform/credentials#execution-log-protection).
 </Callout>
 
 ## Manage tools and access
 
-Under **Settings → Custom tools**, search by tool name, function name, or description. Open a definition to edit its schema or code.
+Edit or delete tools under **Settings → Custom tools**.
 
 <Callout type="warn">
-Deleting a saved tool removes its definition and can break Agents that reference it. Review dependent workflows and remove or replace their bindings before deleting the tool.
+Deleting a tool can break Agents that use it. Remove or replace it in those Agents first.
 </Callout>
 
 | Action | Required workspace role |
@@ -132,7 +127,7 @@ Deleting a saved tool removes its definition and can break Agents that reference
 | View tools | Read, Write, or Admin |
 | Create, edit, or delete tools | Write or Admin |
 
-Organization permission groups can restrict custom-tool use. See [Permission groups](/platform/enterprise/access-control) for how restrictions apply.
+[Permission groups](/platform/enterprise/access-control) can restrict custom tools.
 
 ## Related docs
 

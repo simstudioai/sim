@@ -1,42 +1,47 @@
 import { user } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
-import { assertEmailAvailable } from '@/ee/scim/lib/identity/resolve-user'
+import { isAddressClaimed } from '@/ee/scim/lib/identity/address-claim'
+import { assertDomainOwned, assertEmailAvailable } from '@/ee/scim/lib/identity/resolve-user'
 
 /**
  * Writes the directory's view of who a person is onto their Sim account.
  *
  * Shared by an attribute update and by relinking a recreated identity, so a
  * rename that arrives as delete-and-recreate lands the same way as one that
- * arrives as a PATCH. The caller has already proven the organization owns the
- * new address's domain; this asserts nobody else holds it and applies it.
- * Returns whether the email changed so callers revoke sessions established under the old address.
+ * arrives as a PATCH. The address moves only while nobody has claimed it (see
+ * {@link isAddressClaimed}), and only to one the organization owns the domain of
+ * and nobody else holds. Returns whether it moved; there is no session or grant
+ * to revoke then, since holding one is a claim.
  */
 export async function syncAccountIdentityTx(
   tx: DbOrTx,
-  params: { userId: string; email?: string; name: string }
+  params: { userId: string; organizationId: string; email: string; name: string }
 ): Promise<boolean> {
-  let emailChanged = false
-  if (params.email !== undefined) {
-    const [current] = await tx
-      .select({ email: user.email })
-      .from(user)
-      .where(eq(user.id, params.userId))
-      .limit(1)
-    emailChanged = normalizeEmail(current?.email ?? '') !== normalizeEmail(params.email)
-    if (emailChanged) await assertEmailAvailable(tx, params.email, params.userId)
+  /** Locked before the claim is read: whatever claims an address writes this row or references it. */
+  const [diverged] = await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(
+      and(
+        eq(user.id, params.userId),
+        sql`lower(trim(${user.email})) <> ${normalizeEmail(params.email)}`
+      )
+    )
+    .limit(1)
+    .for('update')
+  const emailChanged = Boolean(diverged) && !(await isAddressClaimed(tx, params.userId))
+  if (emailChanged) {
+    await assertDomainOwned(tx, params.organizationId, params.email)
+    await assertEmailAvailable(tx, params.email, params.userId)
   }
   await tx
     .update(user)
     .set({
       name: params.name,
-      ...(params.email !== undefined && emailChanged
-        ? {
-            email: params.email,
-            normalizedEmail: normalizeEmail(params.email),
-            emailVerified: false,
-          }
+      ...(emailChanged
+        ? { email: params.email, normalizedEmail: normalizeEmail(params.email) }
         : {}),
       updatedAt: new Date(),
     })

@@ -23,9 +23,9 @@ export function ApiKeyCreatedModal({ secret, onClose }: ApiKeyCreatedModalProps)
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      srTitle='Your API key has been created'
+      srTitle='API key created'
     >
-      <ChipModalHeader onClose={onClose}>Your API key has been created</ChipModalHeader>
+      <ChipModalHeader onClose={onClose}>API key created</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField type='custom' title="Copy it now. You won't see it again.">
           {secret && <SecretReveal value={secret} />}

@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { accessGrantMember, user } from '@sim/db/schema'
+import { type AccessGrantAudience, accessGrantMember, user } from '@sim/db/schema'
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { MAX_LISTED_ACCESS_GRANT_MEMBERS } from '@/lib/access-grants/constants'
 import type { AccessGrantDirectoryGroupRef } from '@/lib/access-grants/repository'
@@ -24,8 +24,8 @@ import {
   type PermissionGroupConfig,
   type PermissionGroupConfigKey,
 } from '@/lib/permission-groups/fields'
-import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 import {
+  loadGroupAndGrants,
   mergeEnvAllowlist,
   resolveDefaultGroup,
   type ResolvedPermissionGroup,
@@ -61,6 +61,7 @@ interface EffectiveAccess {
     endsAt: Date | null
     /** The member's personal grant, which approving their own requests made. */
     personal: boolean
+    audience: AccessGrantAudience
     items: { key: string; outcome: AccessGrantItemOutcome | 'deployment_restricted' }[]
   }[]
 }
@@ -82,7 +83,11 @@ export async function readEffectiveAccess(
   workspaceId: string | null,
   executor: DbOrTx = db
 ): Promise<EffectiveAccess> {
-  const [group, items] = await loadGroupAndGrants(userId, organizationId, workspaceId, executor)
+  const {
+    group,
+    grantItems: items,
+    exempt,
+  } = await loadGroupAndGrants(userId, organizationId, workspaceId, executor)
   const applied = applyAccessGrants(group?.config ?? null, items)
   const config = mergeEnvAllowlist(applied.config)
   /** The deployment's `ALLOWED_INTEGRATIONS` still applies after a grant, as at the gates. */
@@ -100,6 +105,7 @@ export async function readEffectiveAccess(
       reason: item.reason,
       endsAt: item.endsAt,
       personal: item.personal,
+      audience: item.audience,
       items: [],
     }
     entry.items.push({ key: item.targetKey, outcome })
@@ -118,7 +124,11 @@ export async function readEffectiveAccess(
       : null,
     grants: [...grants.values()],
     settings: settingsOf(
-      config ?? DEFAULT_PERMISSION_GROUP_CONFIG,
+      {
+        ...(config ?? DEFAULT_PERMISSION_GROUP_CONFIG),
+        /** Off unless given, and an exempt person always has it (`resolvePersonalKeyAccess`). */
+        ...(exempt ? { allowSearchApi: true } : {}),
+      },
       group ? 'group' : 'none',
       lifted.map(({ item }) => item)
     ),
@@ -173,12 +183,16 @@ export interface AccessItemHolders {
     resolution: ResolvedPermissionGroup['resolution']
     state: PermissionGroupAccessState
   }[]
-  /** Live grants that hold the item and apply at the place, with the people they name. */
+  /**
+   * Live grants that hold the item and apply at the place, with the people they name; a workspace
+   * grant names none, and gives it to everyone working in its workspaces and every run there.
+   */
   grants: {
     grantId: string
     grantName: string
     reason: string
     endsAt: Date | null
+    audience: AccessGrantAudience
     appliesEverywhere: boolean
     workspaceIds: string[]
     includedForKey: string | null
@@ -208,6 +222,7 @@ export async function readAccessItemHolders(
     name: string
     reason: string
     endsAt: Date | null
+    audience: AccessGrantAudience
     appliesEverywhere: boolean
     workspaceIds: string[]
     memberCount: number
@@ -275,6 +290,7 @@ export async function readAccessItemHolders(
       grantName: grant.name,
       reason: grant.reason,
       endsAt: grant.endsAt,
+      audience: grant.audience,
       appliesEverywhere: grant.appliesEverywhere,
       workspaceIds: grant.workspaceIds,
       includedForKey: grant.items.find((entry) => entry.key === itemKey)?.includedForKey ?? null,

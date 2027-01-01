@@ -7,31 +7,27 @@ Notion Search finds pages and databases through your personal Notion MCP connect
 
 ## Connect and search
 
-An admin adds **Notion** in **Settings → Sources**. Each teammate connects Notion in **Integrations** and authorizes a workspace. Search short keywords such as `launch rollback` or one focused question such as `Why did we postpone the migration?`. Read important matches before drawing conclusions.
+An admin adds **Notion** in **Settings → Sources**. Each teammate connects Notion in **Integrations** and authorizes a workspace. Search short keywords such as `launch rollback` or one focused question such as `Why did we postpone the migration?`.
 
 Personal MCP OAuth is separate from the ordinary Notion OAuth grant for workflow blocks and knowledge-base ingestion. Search does not fall back to REST title-only search.
 
 ## Queries and available tools
 
-Sim uses Notion AI search when your connection offers it, and keyword search otherwise. Workspace plan, admin settings, and the Notion MCP tools enabled for your workspace affect availability. Notion may search connected apps, but Sim returns only Notion pages and databases; use the separate Slack, Gmail, or Drive source for those apps.
+Sim uses Notion AI search when your workspace's plan and settings offer it, and keyword search otherwise. Sim returns only Notion pages and databases, not Notion's connected apps; use the Slack, Gmail, or Drive sources for those.
 
 Page-scoped native queries accept a Notion page URL or ID when your connection supports page scope. Otherwise, Sim reports the limitation. Modification-date filters and newest sorting require a Notion plan that supports them, and date-only queries without one return an error. Sim checks exact modification times on at most ten pages per search; other keyword searches filter dates on the returned results.
 
-Bounded results do not establish exhaustive date coverage or the oldest page. Sim does not replace a missing page timestamp with search time. Notion can change what its tools support; [Notion's tool documentation](https://developers.notion.com/guides/mcp/mcp-supported-tools) describes current provider behavior.
+Results are bounded, so they can't show every page in a date range or the oldest page. See [Notion's tool documentation](https://developers.notion.com/guides/mcp/mcp-supported-tools) for current provider behavior.
 
 ## Browse sidebar pages
 
-Ask Sim to browse private, shared, favorite, or recently viewed pages without keywords. Private/shared lists match sidebar sections, not the whole workspace. Recent pages rank by visits and frequency, not modification time. Follow continuation in the same list and read a page for content.
-
-List availability depends on current tools and access. Browsing uses the same personal connection without additional credentials.
+Ask Sim to browse private, shared, favorite, or recently viewed pages without keywords. Private and shared lists match sidebar sections, not the whole workspace. Recent pages rank by visits, not modification time.
 
 ## Reads and coverage
 
-Search returns a bounded ranked selection. Pagination is used only when the advertised tool and response support it. Capped results, omitted external results, or plan restrictions produce partial-coverage guidance.
+Search returns a bounded, ranked selection, paginated only where Notion supports it. Capped results or plan restrictions are reported as partial coverage.
 
-Reads fetch the exact page or database with the member's connection. Large pages may omit subtrees; the read preserves that notice. Open Notion when content is incomplete.
-
-Search only reads from Notion; it can't create or edit pages.
+Reads fetch the exact page or database with the member's connection. Large pages may omit subtrees, with a notice. Search only reads from Notion.
 
 ## Related docs
 

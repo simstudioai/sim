@@ -23,7 +23,13 @@ import {
   listAdminGitLabAccounts,
   resolveAdminGitLabAccount,
 } from '@/lib/knowledge/live/gitlab-admin'
-import { createNativeClient, NativeSearchError, object, string } from '@/lib/knowledge/live/http'
+import {
+  createNativeClient,
+  NativeRefusal,
+  NativeSearchError,
+  object,
+  string,
+} from '@/lib/knowledge/live/http'
 import { listManagedMcpSearchAccounts } from '@/lib/knowledge/live/mcp-accounts'
 import { type LiveAccount, matchesAccountId } from '@/lib/knowledge/live/types'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
@@ -184,14 +190,19 @@ export async function resolveLiveAccount(
   owner: ResourceOwner,
   userId: string,
   accountId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** The member's accounts as listed earlier in the same request, such as by a batch of reads. */
+  listed?: Promise<LiveAccount[]>
 ) {
-  const current = (await listLiveAccounts(owner, userId)).find((row) =>
+  const current = (await (listed ?? listLiveAccounts(owner, userId))).find((row) =>
     matchesAccountId(row, accountId)
   )
   if (!current)
     throw isAdminGitLabAccountId(accountId)
-      ? new NativeSearchError('unavailable', 'This GitLab source is not available to your account.')
+      ? new NativeRefusal(
+          'source_not_listed',
+          'This GitLab source is not available to your account.'
+        )
       : new NativeSearchError('reconnect', 'This search connection is no longer available.')
   return resolveListedLiveAccount(owner, userId, current, signal)
 }

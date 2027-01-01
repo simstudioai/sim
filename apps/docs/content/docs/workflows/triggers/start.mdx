@@ -9,8 +9,6 @@ import { Tab, Tabs } from '@/components/ui/tabs'
 
 ## Input format
 
-Open Start's **Inputs** and add fields. Each field has a name, type, description, and optional default value.
-
 | Setting | Behavior |
 | --- | --- |
 | Name | Downstream reference, such as `<start.customerId>` |
@@ -59,7 +57,7 @@ These examples use a block named Start:
 | `<start.conversationId>` | Supplied conversation ID, commonly from Chat |
 | `<start.files>` | Supplied attachments normalized for the run |
 
-The built-in fields are not restricted to Chat; they are populated when the caller or configured input supplies them. Start also passes through supported additional runtime fields. Check the output panel rather than assuming a missing field is populated.
+The built-in fields are not limited to Chat; any caller can supply them. Start also passes through supported additional runtime fields.
 
 ### Run metadata
 

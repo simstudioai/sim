@@ -32,12 +32,12 @@ export async function resolveSelectorApplicationContext(input: {
 }): Promise<SelectorApplicationContext> {
   const selectorManifest = getSelectorManifestEntry(input.selectorKey)
   if (selectorManifest.classification === 'local') {
-    throw new SelectorContextUnavailableError()
+    throw new SelectorContextUnavailableError('local_selector')
   }
 
   if (input.scope.kind === 'organization') {
     if (!selectorManifest.scopeKinds.includes('organization'))
-      throw new SelectorContextUnavailableError()
+      throw new SelectorContextUnavailableError('scope_not_supported')
     const context = await resolveKnowledgeOrganizationContext({
       organizationId: input.scope.organizationId,
     })

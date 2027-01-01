@@ -65,6 +65,8 @@ interface FixtureCookie {
   path?: string
   creationUtc?: bigint
   lastUpdateUtc?: bigint
+  /** Schema 18 only: the embedding site of a partitioned (CHIPS) cookie. */
+  topFrameSiteKey?: string
 }
 
 let directory: string
@@ -96,14 +98,14 @@ async function writeCookieDatabase(
       is_secure INTEGER NOT NULL, is_httponly INTEGER NOT NULL,
       has_expires INTEGER NOT NULL, is_persistent INTEGER NOT NULL,
       samesite INTEGER NOT NULL, encrypted_value BLOB
-      ${lastUpdate ? ', last_update_utc INTEGER NOT NULL' : ''}
+      ${lastUpdate ? ', last_update_utc INTEGER NOT NULL, top_frame_site_key TEXT NOT NULL' : ''}
     )
   `)
   const insert = database.prepare(`
     INSERT INTO cookies (creation_utc, host_key, name, value, path, expires_utc,
       is_secure, is_httponly, has_expires, is_persistent, samesite, encrypted_value
-      ${lastUpdate ? ', last_update_utc' : ''})
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${lastUpdate ? ', ?' : ''})
+      ${lastUpdate ? ', last_update_utc, top_frame_site_key' : ''})
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${lastUpdate ? ', ?, ?' : ''})
   `)
   for (const cookie of cookies) {
     insert.run(
@@ -119,7 +121,7 @@ async function writeCookieDatabase(
       cookie.isPersistent ?? 1,
       cookie.sameSite ?? 1,
       cookie.encryptedValue ?? null,
-      ...(lastUpdate ? [cookie.lastUpdateUtc ?? 0n] : [])
+      ...(lastUpdate ? [cookie.lastUpdateUtc ?? 0n, cookie.topFrameSiteKey ?? ''] : [])
     )
   }
   database.close()
@@ -259,6 +261,26 @@ describe.skipIf(!sqliteAvailable)('readBrowserCookies', () => {
     })
     expect(legacy.cookies).toHaveLength(2)
     expect(legacy.newestChange).toBe(chromeTime(NOW_SECONDS - 400))
+  })
+
+  it('leaves out partitioned cookies, which belong to the site that embedded them', async () => {
+    const value = encryptV10(Buffer.from('v'))
+    const path = await writeCookieDatabase(
+      [
+        { hostKey: '.example.com', name: 'own', encryptedValue: value },
+        {
+          hostKey: '.example.com',
+          name: 'embedded',
+          encryptedValue: value,
+          topFrameSiteKey: 'https://news.test',
+        },
+      ],
+      { schema: 18 }
+    )
+    for (const scope of [undefined, { domain: 'example.com', exact: true }]) {
+      const result = await readBrowserCookies(path, KEY, { nowSeconds: NOW_SECONDS, scope })
+      expect(result.cookies.map(({ name }) => name)).toEqual(['own'])
+    }
   })
 
   it('reports an unrecognised schema rather than guessing', async () => {

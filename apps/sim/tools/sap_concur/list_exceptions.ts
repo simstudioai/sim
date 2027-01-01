@@ -2,8 +2,9 @@ import type { ListExceptionsParams, SapConcurResponse } from '@/tools/sap_concur
 import {
   baseSapConcurInput,
   buildListQuery,
+  reportResourcePath,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
@@ -11,63 +12,23 @@ export const listExceptionsTool: InternalToolConfig<ListExceptionsParams, SapCon
   id: 'sap_concur_list_exceptions',
   name: 'SAP Concur List Report Exceptions',
   description:
-    'List exceptions on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/exceptions).',
+    'List exceptions on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/exceptions). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/exceptions.',
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     userId: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
-      description: 'Concur user UUID',
+      description:
+        'Concur user UUID. Omit to call with a company-level token through the system-user endpoint',
     },
     contextType: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
-      description: 'Access context: TRAVELER, MANAGER, or PROXY',
+      description: 'Access context: TRAVELER, MANAGER, or PROXY. Required when userId is set',
     },
     reportId: {
       type: 'string',
@@ -84,24 +45,20 @@ export const listExceptionsTool: InternalToolConfig<ListExceptionsParams, SapCon
     },
   },
   operation: {
-    input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = trimRequired(params.contextType, 'contextType')
-      const reportId = trimRequired(params.reportId, 'reportId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reports/${encodeURIComponent(reportId)}/exceptions`,
-        method: 'GET',
-        query: buildListQuery({ excludeExpenses: params.excludeExpenses }),
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: reportResourcePath(params, '/exceptions'),
+      method: 'GET',
+      query: buildListQuery({ excludeExpenses: params.excludeExpenses }),
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
     status: { type: 'number', description: 'HTTP status code returned by Concur' },
     data: {
       type: 'array',
-      description: 'Array of report header exception entries',
+      description:
+        'Exceptions on the report, including expense- and allocation-level ones unless excludeExpenses is true',
       items: {
         type: 'json',
         properties: {
@@ -114,7 +71,11 @@ export const listExceptionsTool: InternalToolConfig<ListExceptionsParams, SapCon
             type: 'boolean',
             description: 'Whether the exception prevents report submission',
           },
-          message: { type: 'string', description: 'Human-readable description of the exception' },
+          message: {
+            type: 'string',
+            description: "Description of the exception in the user's language",
+            optional: true,
+          },
           expenseId: {
             type: 'string',
             description: 'Related expense entry ID',

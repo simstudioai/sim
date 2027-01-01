@@ -9,10 +9,31 @@ import {
   parseOptionalNumberInput,
   toolCallArg,
 } from '@/blocks/utils'
+import { powerBIList } from '@/tools/powerbi/utils'
 
 const WORKSPACE_FIELD = ['workspaceSelector', 'manualWorkspaceId'] as const
 const DATASET_FIELD = ['datasetSelector', 'manualDatasetId'] as const
 const REPORT_FIELD = ['reportSelector', 'manualReportId'] as const
+
+const REPORT_OPERATIONS = [
+  'powerbi_get_report',
+  'powerbi_list_report_pages',
+  'powerbi_export_report',
+]
+const DATASET_OPERATIONS = [
+  'powerbi_get_dataset',
+  'powerbi_get_datasources',
+  'powerbi_get_parameters',
+  'powerbi_update_parameters',
+  'powerbi_execute_query',
+  'powerbi_refresh_dataset',
+  'powerbi_get_refresh_history',
+  'powerbi_get_refresh_details',
+  'powerbi_cancel_refresh',
+  'powerbi_get_refresh_schedule',
+  'powerbi_update_refresh_schedule',
+]
+const REFRESH_ID_OPERATIONS = ['powerbi_get_refresh_details', 'powerbi_cancel_refresh']
 
 /** Parses resolved switch values without treating the string "false" as truthy. */
 function parseIncludeNulls(value: unknown): boolean {
@@ -27,22 +48,11 @@ function parseIncludeNulls(value: unknown): boolean {
   throw new Error('Include nulls must be true or false.')
 }
 
-/** Accepts the block's comma-separated text or a tool call's array of page names. */
-function parsePageNames(value: unknown): string[] | undefined {
-  const names = Array.isArray(value)
-    ? value.map(String)
-    : typeof value === 'string'
-      ? value.split(/[\n,]/)
-      : []
-  const trimmed = names.map((name) => name.trim()).filter(Boolean)
-  return trimmed.length > 0 ? trimmed : undefined
-}
-
 export const PowerBIBlock: BlockConfig = {
   type: 'powerbi',
   name: 'Power BI',
-  description: 'Query semantic models and manage reports and refreshes',
-  longDescription: `Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: action results are limited to 10 MiB. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are not supported. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.`,
+  description: 'Query semantic models and manage reports, refreshes, and schedules',
+  longDescription: `Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces and their users, inspect reports, report pages, and semantic models, read semantic model data sources and parameters, update parameters, execute DAX queries, request standard or enhanced refreshes, read refresh history and refresh execution details, cancel enhanced refreshes, manage refresh schedules, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Workspace listing supports a result limit, offset, and OData filter, and workspace users a limit and offset; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: action results are limited to 10 MiB. Enhanced refresh options (processing type, tables and partitions, commit mode, parallelism, retries, timeout, incremental refresh policy) need Premium, Premium Per User, or Embedded capacity; cancellation applies only to enhanced refreshes started through the API, not to scheduled or portal refreshes. Updating parameters or a refresh schedule requires owning the semantic model. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, dashboards, dataflows, and triggers are not supported. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.`,
   docsLink: 'https://docs.sim.ai/integrations/powerbi',
   category: 'tools',
   integrationType: IntegrationType.Analytics,
@@ -85,6 +95,41 @@ export const PowerBIBlock: BlockConfig = {
           { text: 'Read refresh history of', field: DATASET_FIELD, core: true },
           { text: 'in', field: WORKSPACE_FIELD, core: true },
         ],
+        powerbi_list_workspace_users: [
+          { text: 'List users of', field: WORKSPACE_FIELD, core: true },
+        ],
+        powerbi_list_report_pages: [
+          { text: 'List pages of', field: REPORT_FIELD, core: true },
+          { text: 'in', field: WORKSPACE_FIELD, core: true },
+        ],
+        powerbi_get_datasources: [
+          { text: 'Read data sources of', field: DATASET_FIELD, core: true },
+          { text: 'in', field: WORKSPACE_FIELD, core: true },
+        ],
+        powerbi_get_parameters: [
+          { text: 'Read parameters of', field: DATASET_FIELD, core: true },
+          { text: 'in', field: WORKSPACE_FIELD, core: true },
+        ],
+        powerbi_update_parameters: [
+          { text: 'Update parameters of', field: DATASET_FIELD, core: true },
+          { text: 'in', field: WORKSPACE_FIELD, core: true },
+        ],
+        powerbi_get_refresh_details: [
+          { text: 'Read refresh', field: 'refreshId', core: true },
+          { text: 'of', field: DATASET_FIELD, core: true },
+        ],
+        powerbi_cancel_refresh: [
+          { text: 'Cancel refresh', field: 'refreshId', core: true },
+          { text: 'of', field: DATASET_FIELD, core: true },
+        ],
+        powerbi_get_refresh_schedule: [
+          { text: 'Read the refresh schedule of', field: DATASET_FIELD, core: true },
+          { text: 'in', field: WORKSPACE_FIELD, core: true },
+        ],
+        powerbi_update_refresh_schedule: [
+          { text: 'Update the refresh schedule of', field: DATASET_FIELD, core: true },
+          { text: 'in', field: WORKSPACE_FIELD, core: true },
+        ],
       },
     },
   },
@@ -95,14 +140,23 @@ export const PowerBIBlock: BlockConfig = {
       type: 'dropdown',
       options: [
         { label: 'List Workspaces', id: 'powerbi_list_workspaces' },
+        { label: 'List Workspace Users', id: 'powerbi_list_workspace_users' },
         { label: 'List Reports', id: 'powerbi_list_reports' },
         { label: 'Get Report', id: 'powerbi_get_report' },
+        { label: 'List Report Pages', id: 'powerbi_list_report_pages' },
         { label: 'Export Report', id: 'powerbi_export_report' },
         { label: 'List Semantic Models', id: 'powerbi_list_datasets' },
         { label: 'Get Semantic Model', id: 'powerbi_get_dataset' },
+        { label: 'Get Data Sources', id: 'powerbi_get_datasources' },
+        { label: 'Get Parameters', id: 'powerbi_get_parameters' },
+        { label: 'Update Parameters', id: 'powerbi_update_parameters' },
         { label: 'Execute DAX Query', id: 'powerbi_execute_query' },
         { label: 'Refresh Semantic Model', id: 'powerbi_refresh_dataset' },
         { label: 'Get Refresh History', id: 'powerbi_get_refresh_history' },
+        { label: 'Get Refresh Details', id: 'powerbi_get_refresh_details' },
+        { label: 'Cancel Refresh', id: 'powerbi_cancel_refresh' },
+        { label: 'Get Refresh Schedule', id: 'powerbi_get_refresh_schedule' },
+        { label: 'Update Refresh Schedule', id: 'powerbi_update_refresh_schedule' },
       ],
       value: () => 'powerbi_execute_query',
     },
@@ -164,7 +218,7 @@ export const PowerBIBlock: BlockConfig = {
       placeholder: 'Select report',
       dependsOn: ['oauthCredential', 'groupId'],
       mode: 'basic',
-      condition: { field: 'operation', value: ['powerbi_get_report', 'powerbi_export_report'] },
+      condition: { field: 'operation', value: REPORT_OPERATIONS },
       required: true,
     },
     {
@@ -175,7 +229,7 @@ export const PowerBIBlock: BlockConfig = {
       placeholder: 'Enter report ID',
       dependsOn: ['oauthCredential', 'groupId'],
       mode: 'advanced',
-      condition: { field: 'operation', value: ['powerbi_get_report', 'powerbi_export_report'] },
+      condition: { field: 'operation', value: REPORT_OPERATIONS },
       required: true,
     },
     {
@@ -188,15 +242,7 @@ export const PowerBIBlock: BlockConfig = {
       placeholder: 'Select semantic model',
       dependsOn: ['oauthCredential', 'groupId'],
       mode: 'basic',
-      condition: {
-        field: 'operation',
-        value: [
-          'powerbi_get_dataset',
-          'powerbi_execute_query',
-          'powerbi_refresh_dataset',
-          'powerbi_get_refresh_history',
-        ],
-      },
+      condition: { field: 'operation', value: DATASET_OPERATIONS },
       required: true,
     },
     {
@@ -207,15 +253,7 @@ export const PowerBIBlock: BlockConfig = {
       placeholder: 'Enter semantic model ID',
       dependsOn: ['oauthCredential', 'groupId'],
       mode: 'advanced',
-      condition: {
-        field: 'operation',
-        value: [
-          'powerbi_get_dataset',
-          'powerbi_execute_query',
-          'powerbi_refresh_dataset',
-          'powerbi_get_refresh_history',
-        ],
-      },
+      condition: { field: 'operation', value: DATASET_OPERATIONS },
       required: true,
     },
     {
@@ -257,7 +295,7 @@ export const PowerBIBlock: BlockConfig = {
       mode: 'advanced',
       condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
       tooltip:
-        'Request a standard refresh and return immediately. Check Get Refresh History separately for completion.',
+        'Email notification for a standard refresh. Must be No Notification when any enhanced refresh option is set or when running as an app credential.',
     },
     {
       id: 'exportFormat',
@@ -289,7 +327,7 @@ export const PowerBIBlock: BlockConfig = {
       mode: 'advanced',
       condition: { field: 'operation', value: 'powerbi_export_report' },
       tooltip:
-        'Comma-separated page names (the ReportSection IDs in the report URL, not display names). Leave empty to export every visible page.',
+        'Comma-separated page names (the ReportSection IDs from List Report Pages or the report URL, not display names). Leave empty to export every visible page.',
     },
     {
       id: 'exportFilter',
@@ -377,18 +415,233 @@ export const PowerBIBlock: BlockConfig = {
       mode: 'advanced',
       condition: { field: 'operation', value: 'powerbi_get_refresh_history' },
     },
+    {
+      id: 'refreshId',
+      title: 'Refresh ID',
+      type: 'short-input',
+      placeholder: 'Enter the refresh requestId',
+      condition: { field: 'operation', value: REFRESH_ID_OPERATIONS },
+      required: true,
+      tooltip:
+        'The requestId returned by Refresh Semantic Model or listed in Get Refresh History. Cancel Refresh works only on enhanced refreshes started through the API.',
+    },
+    {
+      id: 'refreshProcessingType',
+      title: 'Enhanced Refresh Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Standard refresh', id: '' },
+        { label: 'Full', id: 'Full' },
+        { label: 'Automatic', id: 'Automatic' },
+        { label: 'Data only', id: 'DataOnly' },
+        { label: 'Calculate', id: 'Calculate' },
+        { label: 'Clear values', id: 'ClearValues' },
+        { label: 'Defragment', id: 'Defragment' },
+      ],
+      value: () => '',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
+      tooltip:
+        'Setting any enhanced option starts an enhanced refresh, which needs Premium, Premium Per User, or Embedded capacity and sends no email notification.',
+    },
+    {
+      id: 'refreshObjects',
+      title: 'Tables and Partitions',
+      type: 'long-input',
+      placeholder: '[{"table": "Sales"}, {"table": "Orders", "partition": "Orders-2024"}]',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
+      tooltip: 'Enhanced refresh only. Leave empty to refresh the whole model.',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Write a JSON array of Power BI semantic model tables and optional partitions to refresh, each as {"table": "Name"} or {"table": "Name", "partition": "Partition"}. Use only the table and partition names the user gives. Return ONLY the JSON array.',
+        placeholder: 'Describe which tables or partitions to refresh...',
+      },
+    },
+    {
+      id: 'refreshCommitMode',
+      title: 'Commit Mode',
+      type: 'dropdown',
+      options: [
+        { label: 'Default (Transactional)', id: '' },
+        { label: 'Transactional', id: 'Transactional' },
+        { label: 'Partial batch', id: 'PartialBatch' },
+      ],
+      value: () => '',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
+    },
+    {
+      id: 'refreshMaxParallelism',
+      title: 'Max Parallelism',
+      type: 'short-input',
+      placeholder: 'Defaults to 10',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
+    },
+    {
+      id: 'refreshRetryCount',
+      title: 'Retry Count',
+      type: 'short-input',
+      placeholder: 'Defaults to 0',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
+    },
+    {
+      id: 'refreshTimeout',
+      title: 'Attempt Timeout',
+      type: 'short-input',
+      placeholder: '05:00:00',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
+      tooltip: 'Timeout for each refresh attempt as hh:mm:ss. Defaults to 05:00:00.',
+    },
+    {
+      id: 'refreshApplyPolicy',
+      title: 'Apply Refresh Policy',
+      type: 'dropdown',
+      options: [
+        { label: 'Default (apply)', id: '' },
+        { label: 'Apply', id: 'true' },
+        { label: 'Do not apply', id: 'false' },
+      ],
+      value: () => '',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
+      tooltip:
+        'Whether to apply the incremental refresh policy, when one is defined. Partial batch requires Do not apply.',
+    },
+    {
+      id: 'refreshEffectiveDate',
+      title: 'Effective Date',
+      type: 'short-input',
+      placeholder: '2024-06-30',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
+      tooltip: 'Overrides the current date when an incremental refresh policy is applied.',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt:
+          'Generate the date the user describes in ISO 8601 format (YYYY-MM-DD). Return ONLY the date.',
+        placeholder: 'Describe the date, e.g. end of last month...',
+      },
+    },
+    {
+      id: 'updateDetails',
+      title: 'Parameter Updates',
+      type: 'long-input',
+      placeholder: '[{"name": "DatabaseName", "newValue": "NewDB"}]',
+      condition: { field: 'operation', value: 'powerbi_update_parameters' },
+      required: true,
+      tooltip:
+        'Names are case-sensitive and must exist. Refresh the model afterwards to apply the new values.',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Write a JSON array of Power BI semantic model parameter updates, each as {"name": "ParameterName", "newValue": "value"} with the value as a string. Use only parameter names the user gives. Return ONLY the JSON array.',
+        placeholder: 'Describe which parameters to set and to what...',
+      },
+    },
+    {
+      id: 'scheduleEnabled',
+      title: 'Scheduled Refresh',
+      type: 'dropdown',
+      options: [
+        { label: 'Leave unchanged', id: '' },
+        { label: 'Enable', id: 'true' },
+        { label: 'Disable', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'powerbi_update_refresh_schedule' },
+      tooltip: 'Disabling must be its own request, with no other schedule changes.',
+    },
+    {
+      id: 'scheduleDays',
+      title: 'Days',
+      type: 'dropdown',
+      multiSelect: true,
+      emptyIsValid: true,
+      options: [
+        { label: 'Monday', id: 'Monday' },
+        { label: 'Tuesday', id: 'Tuesday' },
+        { label: 'Wednesday', id: 'Wednesday' },
+        { label: 'Thursday', id: 'Thursday' },
+        { label: 'Friday', id: 'Friday' },
+        { label: 'Saturday', id: 'Saturday' },
+        { label: 'Sunday', id: 'Sunday' },
+      ],
+      placeholder: 'Leave unchanged',
+      condition: { field: 'operation', value: 'powerbi_update_refresh_schedule' },
+    },
+    {
+      id: 'scheduleTimes',
+      title: 'Times',
+      type: 'short-input',
+      placeholder: '07:00, 16:30',
+      condition: { field: 'operation', value: 'powerbi_update_refresh_schedule' },
+      tooltip: 'Comma-separated times of day in hh:mm. Leave empty to keep the current times.',
+    },
+    {
+      id: 'scheduleTimeZone',
+      title: 'Time Zone',
+      type: 'short-input',
+      placeholder: 'UTC',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_update_refresh_schedule' },
+      tooltip: 'Time zone ID, e.g. UTC or Pacific Standard Time.',
+    },
+    {
+      id: 'scheduleNotifyOption',
+      title: 'Failure Notification',
+      type: 'dropdown',
+      options: [
+        { label: 'Leave unchanged', id: '' },
+        { label: 'No notification', id: 'NoNotification' },
+        { label: 'Email on failure', id: 'MailOnFailure' },
+      ],
+      value: () => '',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_update_refresh_schedule' },
+    },
+    {
+      id: 'userTop',
+      title: 'Maximum Users',
+      type: 'short-input',
+      placeholder: 'Leave empty for the Power BI default',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_list_workspace_users' },
+    },
+    {
+      id: 'userSkip',
+      title: 'User Offset',
+      type: 'short-input',
+      placeholder: 'Defaults to 0',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_list_workspace_users' },
+    },
   ],
   tools: {
     access: [
       'powerbi_list_workspaces',
+      'powerbi_list_workspace_users',
       'powerbi_list_reports',
       'powerbi_get_report',
+      'powerbi_list_report_pages',
       'powerbi_export_report',
       'powerbi_list_datasets',
       'powerbi_get_dataset',
+      'powerbi_get_datasources',
+      'powerbi_get_parameters',
+      'powerbi_update_parameters',
       'powerbi_execute_query',
       'powerbi_refresh_dataset',
       'powerbi_get_refresh_history',
+      'powerbi_get_refresh_details',
+      'powerbi_cancel_refresh',
+      'powerbi_get_refresh_schedule',
+      'powerbi_update_refresh_schedule',
     ],
     config: {
       tool: (params) => params.operation,
@@ -422,7 +675,7 @@ export const PowerBIBlock: BlockConfig = {
           case 'powerbi_export_report':
             return {
               format: blockFieldOrToolArg(context, params.exportFormat, params.format) ?? 'PDF',
-              pageNames: parsePageNames(
+              pageNames: powerBIList(
                 blockFieldOrToolArg(context, params.exportPageNames, params.pageNames)
               ),
               reportLevelFilter: blockFieldOrToolArg(
@@ -448,7 +701,50 @@ export const PowerBIBlock: BlockConfig = {
           case 'powerbi_execute_query':
             return { includeNulls: parseIncludeNulls(params.includeNulls) }
           case 'powerbi_refresh_dataset':
-            return { notifyOption: params.notifyOption || 'NoNotification' }
+            return {
+              notifyOption: params.notifyOption || 'NoNotification',
+              type: blockFieldOrToolArg(context, params.refreshProcessingType, params.type),
+              commitMode: blockFieldOrToolArg(context, params.refreshCommitMode, params.commitMode),
+              objects: blockFieldOrToolArg(context, params.refreshObjects, params.objects),
+              maxParallelism: blockFieldOrToolArg(
+                context,
+                params.refreshMaxParallelism,
+                params.maxParallelism
+              ),
+              retryCount: blockFieldOrToolArg(context, params.refreshRetryCount, params.retryCount),
+              timeout: blockFieldOrToolArg(context, params.refreshTimeout, params.timeout),
+              applyRefreshPolicy: parseOptionalBooleanInput(
+                blockFieldOrToolArg(context, params.refreshApplyPolicy, params.applyRefreshPolicy)
+              ),
+              effectiveDate: blockFieldOrToolArg(
+                context,
+                params.refreshEffectiveDate,
+                params.effectiveDate
+              ),
+            }
+          case 'powerbi_update_refresh_schedule':
+            return {
+              enabled: parseOptionalBooleanInput(
+                blockFieldOrToolArg(context, params.scheduleEnabled, params.enabled)
+              ),
+              days: blockFieldOrToolArg(context, params.scheduleDays, params.days),
+              times: blockFieldOrToolArg(context, params.scheduleTimes, params.times),
+              localTimeZoneId: blockFieldOrToolArg(
+                context,
+                params.scheduleTimeZone,
+                params.localTimeZoneId
+              ),
+              notifyOption: blockFieldOrToolArg(
+                context,
+                params.scheduleNotifyOption,
+                params.notifyOption
+              ),
+            }
+          case 'powerbi_list_workspace_users':
+            return {
+              top: params.userTop ?? toolCallArg(context, params.top),
+              skip: params.userSkip ?? toolCallArg(context, params.skip),
+            }
           default:
             return {}
         }
@@ -478,6 +774,29 @@ export const PowerBIBlock: BlockConfig = {
       type: 'number',
       description: 'Seconds to wait for the export; defaults to 600',
     },
+    refreshId: { type: 'string', description: 'Refresh ID (requestId) from a refresh or history' },
+    refreshProcessingType: { type: 'string', description: 'Enhanced refresh processing type' },
+    refreshObjects: { type: 'json', description: 'Tables and partitions to refresh' },
+    refreshCommitMode: { type: 'string', description: 'Enhanced refresh commit mode' },
+    refreshMaxParallelism: { type: 'number', description: 'Maximum parallel refresh threads' },
+    refreshRetryCount: { type: 'number', description: 'Refresh retry count' },
+    refreshTimeout: { type: 'string', description: 'Timeout per refresh attempt as hh:mm:ss' },
+    refreshApplyPolicy: {
+      type: 'string',
+      description: 'Apply the incremental refresh policy: true, false, or empty for the default',
+    },
+    refreshEffectiveDate: { type: 'string', description: 'Incremental refresh effective date' },
+    updateDetails: { type: 'json', description: 'Parameter names and new values' },
+    scheduleEnabled: {
+      type: 'string',
+      description: 'Enable (true) or disable (false) scheduled refresh, or empty to leave it',
+    },
+    scheduleDays: { type: 'json', description: 'Days the scheduled refresh runs' },
+    scheduleTimes: { type: 'string', description: 'Comma-separated scheduled refresh times' },
+    scheduleTimeZone: { type: 'string', description: 'Scheduled refresh time zone ID' },
+    scheduleNotifyOption: { type: 'string', description: 'Scheduled refresh failure notification' },
+    userTop: { type: 'number', description: 'Maximum workspace users to return' },
+    userSkip: { type: 'number', description: 'Workspace users to skip' },
   },
   outputs: {
     workspaces: {
@@ -595,6 +914,76 @@ export const PowerBIBlock: BlockConfig = {
       description: 'Export format that was requested',
       condition: { field: 'operation', value: 'powerbi_export_report' },
     },
+    users: {
+      type: 'json',
+      description:
+        'Workspace principals [{identifier, displayName, emailAddress, groupUserAccessRight, principalType, userType}]',
+      condition: { field: 'operation', value: 'powerbi_list_workspace_users' },
+    },
+    userCount: {
+      type: 'number',
+      description: 'Workspace users in this response page',
+      condition: { field: 'operation', value: 'powerbi_list_workspace_users' },
+    },
+    pages: {
+      type: 'json',
+      description: 'Report pages [{name, displayName, order}]; name is what Export Report takes',
+      condition: { field: 'operation', value: 'powerbi_list_report_pages' },
+    },
+    pageCount: {
+      type: 'number',
+      description: 'Report pages returned',
+      condition: { field: 'operation', value: 'powerbi_list_report_pages' },
+    },
+    datasources: {
+      type: 'json',
+      description: 'Data sources [{datasourceType, datasourceId, gatewayId, connectionDetails}]',
+      condition: { field: 'operation', value: 'powerbi_get_datasources' },
+    },
+    datasourceCount: {
+      type: 'number',
+      description: 'Data sources returned',
+      condition: { field: 'operation', value: 'powerbi_get_datasources' },
+    },
+    parameters: {
+      type: 'json',
+      description: 'Parameters [{name, type, isRequired, currentValue, suggestedValues}]',
+      condition: { field: 'operation', value: 'powerbi_get_parameters' },
+    },
+    parameterCount: {
+      type: 'number',
+      description: 'Parameters returned',
+      condition: { field: 'operation', value: 'powerbi_get_parameters' },
+    },
+    updated: {
+      type: 'boolean',
+      description: 'Whether Power BI accepted the update',
+      condition: {
+        field: 'operation',
+        value: ['powerbi_update_parameters', 'powerbi_update_refresh_schedule'],
+      },
+    },
+    refreshDetails: {
+      type: 'json',
+      description:
+        'Refresh details (status, extendedStatus, type, commitMode, startTime, endTime, numberOfAttempts, initiatedBy, objects, messages, refreshAttempts)',
+      condition: { field: 'operation', value: 'powerbi_get_refresh_details' },
+    },
+    inProgress: {
+      type: 'boolean',
+      description: 'Whether the refresh is still in progress',
+      condition: { field: 'operation', value: 'powerbi_get_refresh_details' },
+    },
+    cancelled: {
+      type: 'boolean',
+      description: 'Whether Power BI accepted the cancellation',
+      condition: { field: 'operation', value: 'powerbi_cancel_refresh' },
+    },
+    schedule: {
+      type: 'json',
+      description: 'Refresh schedule (days, times, enabled, localTimeZoneId, notifyOption)',
+      condition: { field: 'operation', value: 'powerbi_get_refresh_schedule' },
+    },
   },
 }
 
@@ -669,6 +1058,16 @@ export const PowerBIBlockMeta = {
       category: 'operations',
       tags: ['monitoring', 'data-quality'],
       alsoIntegrations: ['microsoft_teams'],
+    },
+    {
+      icon: PowerBIIcon,
+      title: 'Power BI workspace access review',
+      prompt:
+        'Build a scheduled workflow that lists the users, groups, and apps with access to selected Power BI workspaces, records each principal and role in a Sim table, and posts a monthly Slack summary of new Admin and Member assignments since the previous review.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['governance', 'security'],
+      alsoIntegrations: ['slack'],
     },
   ],
   skills: [

@@ -1,6 +1,7 @@
 import { isUserCredentialPrincipal } from '@sim/auth/principal'
 import type { AuthResult } from '@/lib/auth/hybrid'
 import { forbiddenErrorDetails, userCredentialRefusalError } from '@/lib/core/application'
+import { withNamedAttempt } from '@/lib/permission-groups/exemption-audit'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 export interface UserCredentialRefusal {
@@ -15,14 +16,19 @@ export interface UserCredentialRefusal {
  * token in `workspaceId`, or `null` when it may proceed. Any other credential
  * passes. A workspace that is gone or archived answers not found, as the
  * funnel's context load does. Call it after the route's workspace role check.
+ * An admin exemption that lets the credential through is recorded as `attempt`.
  */
 export async function userCredentialRefusal(
   auth: AuthResult,
-  workspaceId: string
+  workspaceId: string,
+  attempt: string
 ): Promise<UserCredentialRefusal | null> {
-  if (!auth.principal || !isUserCredentialPrincipal(auth.principal)) return null
+  const { principal } = auth
+  if (!principal || !isUserCredentialPrincipal(principal)) return null
   const context = await loadActiveWorkspaceApplicationContext(workspaceId)
   if (!context) return { status: 404, message: 'Workspace not found' }
-  const error = await userCredentialRefusalError(auth.principal, context)
+  const error = await withNamedAttempt(attempt, () =>
+    userCredentialRefusalError(principal, context)
+  )
   return error && { status: 403, message: error.message, details: forbiddenErrorDetails(error) }
 }

@@ -171,7 +171,11 @@ describe('POST /api/v1/workflows/[id]/deploy', () => {
    */
   it.each([
     ['personal key', createPersonalApiKeyPrincipal({ userId: 'user-1' }), 403],
-    ['workspace key, held to the group alone', createWorkspaceApiKeyPrincipal(), 403],
+    [
+      'workspace key, held to the group and workspace grants',
+      createWorkspaceApiKeyPrincipal(),
+      403,
+    ],
   ])(
     'applies a group that withholds webhook triggers to a %s',
     async (_label, principal, status) => {

@@ -152,6 +152,7 @@ export const copyFileItems: AuthorizingUseCase<
                 name: source.originalName,
                 contentType: source.contentType,
                 content: copiedContent,
+                copiedFromStoredFile: true,
               })
             )
           )

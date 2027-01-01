@@ -21,7 +21,7 @@ import {
 const requestTarget = { requestId: accessRequestParamsSchema.shape.requestId }
 const [applyDecisionSchema, declineDecisionSchema] = v2ResolveAccessRequestBodySchema.options
 const OUTCOME_GUIDANCE =
-  'Permission requests only, and the same on preview and approve. Pass `grant` (only the requester gets the item) unless the admin asked to change the group for everyone it governs (`policy`). Omitted means `policy`.'
+  'Permission requests only, and the same on preview and approve. Pass the outcome for whoever the request is for, one of the preview’s `outcomes`: `grant` when `requestedFor` names the requester, `workspace_grant` when it is `workspace`. `grant` gives the item to each person who asked and never to automated runs, and `appliesIn` says where; `workspace_grant` gives it to everyone in the workspace and its automated runs. Pass the other one only when the admin asked for it. Trigger blocks and Public API take no `grant`. Pass `policy` only when the admin asked to change the group for everyone it governs. Omitted means `policy`.'
 const listQuerySchema = listOrganizationAccessRequestsQuerySchema.extend({
   status: z
     .enum(ACCESS_REQUEST_STATUSES)
@@ -45,11 +45,11 @@ async function resolve(
   requestId: string,
   decision: ResolveAccessRequestDecision
 ) {
-  const { request, changed } = await resolveAccessRequest.execute({
+  const { reviewed, changed } = await resolveAccessRequest.execute({
     principal: context.principal,
     input: { organizationId: settingsOrganizationId(context), requestId, decision },
   })
-  return { request, changed }
+  return { request: reviewed, changed }
 }
 
 /** Admin role, fingerprint freshness, grants, audit and the requester's notice stay in the use cases. */

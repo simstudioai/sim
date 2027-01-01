@@ -6,9 +6,7 @@ description: Sync external documents into a knowledge base and manage their acce
 import { Callout } from '@/components/ui/callout'
 import { Step, Steps } from '@/components/ui/steps'
 
-Connectors sync documents from external services into a knowledge base. New content is indexed, changed content is reprocessed, and content removed from the selected source scope leaves search after the next complete sync.
-
-This guide covers indexed knowledge bases. [Sim Search](/search) searches supported providers live and is set up separately; adding a knowledge-base connector does not add the source there.
+Connectors sync documents from external services into a knowledge base. New content is indexed, changed content is reprocessed, and content removed from the selected source scope leaves search after the next complete sync. Adding a connector does not add the source to [Sim Search](/search), which is set up separately.
 
 ## Choose a connection method
 
@@ -31,7 +29,7 @@ Open a knowledge base, choose **New connector**, and select the service.
 
 ### Authenticate
 
-For OAuth, select an accessible credential or choose **Connect &lt;service&gt; account**. The account picker can offer **Connect another &lt;service&gt; account** when accounts already exist. OAuth tokens refresh automatically while the grant remains valid.
+For OAuth, select an accessible credential or choose **Connect &lt;service&gt; account**. OAuth tokens refresh automatically while the grant remains valid.
 
 API-key and personal-access-token connections use the credential shown in their setup field. Examples:
 
@@ -55,7 +53,7 @@ API-key and personal-access-token connections use the credential shown in their 
 
 Enter a key directly or type `{{` to select an accessible secret. A reference must be the whole value, such as `{{SOURCE_API_KEY}}`. Sim reads the secret's value when you save the connection, so updating the secret later does not update that connection.
 
-If an OAuth grant is revoked, reconnect the account. API keys and PATs do not refresh automatically; a rotated directly entered key needs a replacement connection using the new key. For credentials managed as connected accounts or service accounts, update the credential through its supported account flow. Review the removal options for the old connection before replacing it.
+If an OAuth grant is revoked, reconnect the account. API keys and PATs do not refresh: a rotated key entered directly needs a new connection, so check the [removal options](#manage-a-connection) for the old one first. Update a connected-account or service-account credential through its account flow.
 
 </Step>
 <Step>
@@ -90,7 +88,7 @@ Sim validates source configuration when saving. A missing repository, inaccessib
 
 Choose a **Sync frequency**: **Live** (every 5 minutes), **Every hour**, **Every 6 hours**, **Daily** (the default), **Weekly**, or **Manual only**, which syncs only when you choose **Sync now**. On Sim Cloud, **Live** requires a Max or Enterprise plan.
 
-With a permission-aware method, permissions are still checked every hour when the content schedule is longer. With **Manual only**, documents become unavailable after 24 hours without a successful permission check. The form shows a hint when this applies.
+With a permission-aware method, permissions are still checked every hour when the content schedule is longer. With **Manual only**, documents become unavailable after 24 hours without a successful permission check.
 
 </Step>
 <Step>
@@ -124,7 +122,6 @@ Open **Connected sources** to check the connection's status and sync history. If
 | **Sync now** | Queue a manual sync. Unavailable while queued or syncing; resume paused or disabled connections first. |
 | **Settings** | Edit source configuration or sync frequency and open the Documents tab. |
 | **Pause syncing** / **Resume syncing** | Stop scheduled syncing, or resume a paused or disabled connection. Unavailable while a sync is running. |
-| **Sync history** / **Hide history** | Show or hide recent sync runs. |
 | **Remove connection** | Stop syncing and remove the connection. Whether its documents are deleted depends on the connection method; see below. |
 
 After a sync completes with no failed documents, wait **one minute** before choosing **Sync now** again. The wait doesn't apply after a partial or failed sync, or while the connection shows an error.
@@ -143,7 +140,7 @@ History shows the latest **10 runs**, with time, state, document-change counts, 
 2. Use the document-status picker to inspect **Included**, **Excluded**, **Failed**, or **Skipped** documents.
 3. Select **Exclude** on a document to remove it from search and skip it on later syncs, even if the source changes.
 
-To reverse this, select **Excluded** and choose **Restore**. Retained completed content can become available again; the next sync refreshes it from the source. For failed or skipped documents, read the reason and fix the source or configuration. Retry failed documents when offered, or sync again after correcting skipped source content.
+To reverse this, select **Excluded** and choose **Restore**; the next sync refreshes the document from the source. For failed or skipped documents, read the reason, fix the source or configuration, then retry the document or sync again.
 
 ## Sync behavior and recovery
 

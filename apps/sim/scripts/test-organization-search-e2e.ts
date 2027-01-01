@@ -424,6 +424,8 @@ try {
       const tab = views.getByRole('button', { name: mode, exact: true })
       await tab.click()
       await expect(tab).toHaveAttribute('aria-current', 'page')
+      // The URL takes the view after its state does; a navigation started before then is discarded.
+      await expect(page).toHaveURL((url) => url.searchParams.get('mode') === mode.toLowerCase())
       await page.getByRole('link', { name: 'Home', exact: true }).click()
       await expect(page).toHaveURL(`${baseUrl.origin}${root}/home`)
       await page.getByRole('link', { name: 'Search', exact: true }).click()
@@ -476,6 +478,48 @@ try {
       'Summarize launch readiness'
     )
   })
+  await check(
+    'Past chats are found by what was said, from the sidebar and the palette',
+    async () => {
+      const chatPath = `${root}/search/chat/${assistantId}`
+      await page.goto(`${baseUrl.origin}${root}/home`)
+      const sidebar = page.getByRole('complementary', { name: 'Organization sidebar' })
+      await sidebar.getByRole('button', { name: 'Search chats', exact: true }).click()
+      const input = sidebar.getByRole('textbox', { name: 'Search chats' })
+      const searchRequests = '**/chats/search?*'
+      await page.route(searchRequests, (route) =>
+        route.fulfill({ status: 400, json: { error: 'Unavailable' } })
+      )
+      await input.fill('approval')
+      const retry = sidebar.getByRole('button', { name: 'Could not load results. Retry' })
+      await expect(retry).toBeVisible()
+      await page.unroute(searchRequests)
+      await retry.click()
+      const match = sidebar.getByRole('link', { name: /Launch readiness.*ready for approval/ })
+      await expect(match).toBeVisible()
+      await expect(match.getByText('approval', { exact: true })).toBeInViewport({ ratio: 1 })
+      await capture('chat-search-sidebar')
+      await input.fill('approv oval')
+      await expect(match.locator('mark')).toHaveText(['approv', 'al'])
+      await input.press('Enter')
+      await expect(match).toBeFocused()
+      await match.press('Enter')
+      await expect(page).toHaveURL((url) => url.pathname === chatPath)
+
+      await page.goto(`${baseUrl.origin}${root}/home`)
+      await sidebar.getByRole('button', { name: 'Search', exact: true }).click()
+      const palette = page.getByPlaceholder('Search anything...')
+      await palette.fill('approval')
+      await expect(page.getByRole('option', { name: /Launch readiness/ })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+      await capture('chat-search-palette')
+      await palette.press('Enter')
+      await expect(page).toHaveURL((url) => url.pathname === chatPath)
+      await expect(palette).toHaveCount(0)
+    }
+  )
   await check('Changing Search views preserves the conversation, filters, and draft', async () => {
     const path = `${root}/search/chat/${assistantId}`
     await page.goto(`${baseUrl.origin}${path}?q=Launch&source=slack&updated=7d`)
@@ -771,7 +815,9 @@ try {
         await page.goto(`${baseUrl.origin}${root}/search?q=Launch`, { waitUntil: 'commit' })
         await expect(input).toBeVisible()
         await expect(input).toBeDisabled()
-        await expect(page.getByLabel('Search', { exact: true })).toBeDisabled()
+        await expect(
+          page.getByRole('button', { name: 'Search', exact: true, disabled: true })
+        ).toBeVisible()
       } finally {
         releaseScripts.resolve()
         await page.unrouteAll({ behavior: 'wait' })
@@ -1029,6 +1075,9 @@ try {
   await check(
     'Search-only members can reopen assistant history without access to Home chat',
     async () => {
+      /** Permission groups govern members only, so the seeded owner is restricted as a member. */
+      await sql`update member set role = 'member'
+        where organization_id = ${organizationId} and user_id = ${userId}`
       await sql`insert into permission_group (id, organization_id, name, config, created_by, is_default)
       values (${generateId()}, ${organizationId}, 'Search only',
         ${sql.json({ disableWorkspaceCreation: true })}, ${userId}, true)`
@@ -1066,6 +1115,8 @@ try {
       await capture('search-mcp-allowed-apps')
       await page.keyboard.press('Escape')
 
+      await sql`update member set role = 'owner'
+        where organization_id = ${organizationId} and user_id = ${userId}`
       await page.goto(
         `${baseUrl.origin}${root}/settings/access-control?group-id=${group.id}&group-tab=platform`
       )

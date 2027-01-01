@@ -1,5 +1,5 @@
 import type { BrexListTransfersResponse, BrexPaginationParams } from '@/tools/brex/types'
-import { BREX_MONEY_PROPERTIES } from '@/tools/brex/types'
+import { BREX_TRANSFER_ITEM_PROPERTIES } from '@/tools/brex/types'
 import {
   appendBrexPagination,
   BREX_API_BASE,
@@ -66,65 +66,7 @@ export const brexListTransfersTool: ToolConfig<BrexPaginationParams, BrexListTra
     items: {
       type: 'array',
       description: 'Transfers in the Brex account',
-      items: {
-        type: 'json',
-        properties: {
-          id: { type: 'string', description: 'Unique transfer ID' },
-          counterparty: {
-            type: 'json',
-            description: 'Transfer counterparty details',
-            optional: true,
-          },
-          description: { type: 'string', description: 'Transfer description', optional: true },
-          payment_type: {
-            type: 'string',
-            description:
-              'Payment type (ACH, DOMESTIC_WIRE, CHEQUE, INTERNATIONAL_WIRE, BOOK_TRANSFER, STABLECOIN)',
-          },
-          amount: {
-            type: 'json',
-            description: 'Transfer amount',
-            properties: BREX_MONEY_PROPERTIES,
-          },
-          process_date: {
-            type: 'string',
-            description: 'Date the transfer processes',
-            optional: true,
-          },
-          originating_account: {
-            type: 'json',
-            description: 'Account the transfer originates from',
-          },
-          status: {
-            type: 'string',
-            description:
-              'Transfer status (PROCESSING, SCHEDULED, PENDING_APPROVAL, FAILED, PROCESSED)',
-          },
-          cancellation_reason: {
-            type: 'string',
-            description: 'Reason the transfer was canceled',
-            optional: true,
-          },
-          estimated_delivery_date: {
-            type: 'string',
-            description: 'Estimated delivery date',
-            optional: true,
-          },
-          creator_user_id: {
-            type: 'string',
-            description: 'ID of the user who created the transfer',
-            optional: true,
-          },
-          created_at: { type: 'string', description: 'Creation timestamp', optional: true },
-          display_name: { type: 'string', description: 'Transfer display name', optional: true },
-          external_memo: { type: 'string', description: 'External memo', optional: true },
-          is_ppro_enabled: {
-            type: 'boolean',
-            description: 'Whether Principal Protection (PPRO) is enabled',
-            optional: true,
-          },
-        },
-      },
+      items: { type: 'json', properties: BREX_TRANSFER_ITEM_PROPERTIES },
     },
     nextCursor: {
       type: 'string',

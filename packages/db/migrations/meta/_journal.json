@@ -3795,6 +3795,90 @@
       "when": 1797911188333,
       "tag": "0542_drop_permission_group_legacy_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 543,
+      "version": "7",
+      "when": 1797961898419,
+      "tag": "0543_audit_log_organization_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 544,
+      "version": "7",
+      "when": 1798010017617,
+      "tag": "0544_oauth_rotation_cap",
+      "breakpoints": true
+    },
+    {
+      "idx": 545,
+      "version": "7",
+      "when": 1798148445461,
+      "tag": "0545_foreign_key_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 546,
+      "version": "7",
+      "when": 1798575578416,
+      "tag": "0546_sso_provider_owner_approved_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 547,
+      "version": "7",
+      "when": 1798597512781,
+      "tag": "0547_document_access_count_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 548,
+      "version": "7",
+      "when": 1798606614987,
+      "tag": "0548_workspace_grants_and_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 549,
+      "version": "7",
+      "when": 1798620019365,
+      "tag": "0549_meeting_call_notice",
+      "breakpoints": true
+    },
+    {
+      "idx": 550,
+      "version": "7",
+      "when": 1798655366374,
+      "tag": "0550_assistant_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 551,
+      "version": "7",
+      "when": 1798716296144,
+      "tag": "0551_secret_authorship",
+      "breakpoints": true
+    },
+    {
+      "idx": 552,
+      "version": "7",
+      "when": 1798744799328,
+      "tag": "0552_file_retention_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 553,
+      "version": "7",
+      "when": 1798761559320,
+      "tag": "0553_workspace_only_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 554,
+      "version": "7",
+      "when": 1798795419444,
+      "tag": "0554_usage_workflow_index",
+      "breakpoints": true
     }
   ]
 }

@@ -47,7 +47,7 @@ function BeingSaid({ partials, voices }: BeingSaidProps) {
     (track) =>
       partials[track] && (
         <div key={track} className='flex gap-3 px-4 pt-2 pb-1'>
-          <span aria-hidden className='w-12 shrink-0' />
+          <span aria-hidden className='w-14 shrink-0' />
           <div className='min-w-0 flex-1'>
             <p className='text-caption leading-5 text-[var(--text-muted)]'>
               {speakerName({ track, speakerLabel: null }, voices)}
@@ -157,6 +157,7 @@ export function TranscriptPanel({
             meeting={meeting}
             label={speakerLabel}
             name={speaker}
+            search={query}
           />
         ) : null
     : undefined
@@ -230,6 +231,7 @@ export function TranscriptPanel({
               onLineSelect={goToLine}
               loadMoreRef={loadMoreRef}
               isLoadingMore={transcript.isFetchingNextPage}
+              complete={!hasNextPage}
               follow={live && query === ''}
               renderSpeaker={renderSpeaker}
             >

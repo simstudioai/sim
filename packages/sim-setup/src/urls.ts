@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 /** Origin the wizard provisions Sim on locally, and the base for its env twins. */
 export const APP_URL = 'http://localhost:3000'
 
@@ -47,5 +48,5 @@ export function configuredAppUrl(vars: ReadonlyMap<string, string>): string {
   const configured = vars.get('NEXT_PUBLIC_APP_URL')
   if (!configured) return APP_URL
   const parsed = parsePublicUrl(configured)
-  return 'url' in parsed ? parsed.url : configured.trim().replace(/\/+$/, '')
+  return 'url' in parsed ? parsed.url : stripTrailingSlashes(configured.trim())
 }

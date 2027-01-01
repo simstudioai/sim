@@ -563,7 +563,13 @@ describe('after disconnecting', () => {
 
 describe('resolving a Slack sender for a member with several Slack accounts', () => {
   const resolve = (slackUserId: string) =>
-    resolveSlackSearchMember(organizationId, 'T1', slackUserId, email)
+    resolveSlackSearchMember({
+      appKind: 'shared',
+      organizationId,
+      teamId: 'T1',
+      slackUserId,
+      email,
+    })
 
   it('accepts each linked account and refuses a sender linked to neither', async () => {
     await connect('U1@T1', { kind: 'create' }, SLACK)

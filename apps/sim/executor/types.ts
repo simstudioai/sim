@@ -1,7 +1,8 @@
 import type { WorkflowExecutionAuthority, WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
+import type { RunPersonClaim } from '@/lib/internal/principals/run-person-claim'
 import type { TraceSpan } from '@/lib/logs/types'
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import type { PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 import type { BlockOutput } from '@/blocks/types'
 import type {
   ChildWorkflowContext,
@@ -13,6 +14,7 @@ import type {
   SerializableExecutionState,
   SideEffectPolicy,
 } from '@/executor/execution/types'
+import type { TrustedExecutionCost } from '@/executor/utils/errors'
 import type {
   ResolvedSecretTraceProvenanceV1,
   ResolvedSecretTraceRegistry,
@@ -326,6 +328,16 @@ export interface BlockLog {
   durationMs: number
   success: boolean
   output?: NormalizedBlockOutput
+  /**
+   * The output's keys were chosen outside Sim's handlers, so a `cost` or `model` among them is data
+   * and never the block's usage.
+   */
+  outputIsData?: boolean
+  /**
+   * What the handler's work cost, set only when the output's `cost` is something else: a saved
+   * Evaluator metric may have that name. Billed in its place, and left out of display logs.
+   */
+  handlerCost?: TrustedExecutionCost
   input?: Record<string, unknown>
   error?: string
   /** Whether this error was handled by an error handler path (error port) */
@@ -464,8 +476,13 @@ export interface ExecutorDelegationOrigin {
   currentWorkflow?: WorkflowExecutionAuthority
   /** Who resumed this run from a pause; absent for a run never resumed, or resumed on a timer. */
   resumedBy?: ExecutionResumer
-  /** The Slack message that started this run, when a customer's own bot received it. */
-  slackAsk?: SlackAsk
+  /**
+   * Who the run's message came from, when Sim knows that person without their own sign-in: the
+   * member who asked a customer's Slack bot, or the signed-in visitor of an SSO chat. It is kept
+   * beside the principal, never as its subject, so only an operation that accepts that proof acts
+   * as them: secrets, files and credentials do not gain their access.
+   */
+  personClaim?: RunPersonClaim
 }
 
 /**
@@ -525,10 +542,10 @@ export interface ExecutionContext {
   piiBlockOutputRedaction?: PiiBlockOutputRedaction
 
   /**
-   * Per-run memo of permission config loads, keyed by subject and workspace. A Map so the per-block
+   * Per-run memo of permission access loads, keyed by subject and workspace. A Map so the per-block
    * shallow copies of this context share it; never inherited by a child workflow's context.
    */
-  permissionConfigCache?: Map<string, Promise<PermissionGroupConfig | null>>
+  permissionConfigCache?: Map<string, Promise<PermissionAccess>>
 
   /**
    * Resolved display names for the resources an agent tool is bound to, keyed `${kind}:${id}`,

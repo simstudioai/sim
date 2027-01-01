@@ -33,7 +33,7 @@ The event policies are independent. Custom clients need `X-Sim-Stream-Protocol: 
 
 ### Output selection
 
-The picker groups fields by block. Agent fields include `content`, `model`, `tokens`, `toolCalls`, `providerTiming`, and `cost`; a successful structured response can expose different fields. Choose the values your chat should show, rather than every available field.
+The picker groups fields by block. Agent fields include `content`, `model`, `tokens`, `toolCalls`, `providerTiming`, and `cost`; a successful structured response can expose different fields.
 
 Sim's chat page also negotiates structured output frames for non-text values such as file metadata. That is separate from the thinking/tool policies.
 
@@ -47,10 +47,10 @@ Sim's chat page also negotiates structured output frames for non-text values suc
 | **SSO** | OIDC single sign-on with configured identity provider and allowed email scope; requires the deployment's enterprise SSO capability |
 
 <Callout type="warn">
-Public access allows anonymous people to run the workflow. Review what its input can trigger and what its selected outputs reveal before sharing the link.
+Public access lets anyone with the link run the workflow. Review what its input can trigger and what its outputs reveal before sharing it.
 </Callout>
 
-For **Password**, set and share the password with intended callers. For **Email**, add individual addresses such as `user@example.com` or domains such as `@example.com` to **Allowed emails**.
+For **Email**, add individual addresses such as `user@example.com` or domains such as `@example.com` to **Allowed emails**.
 
 OTP codes expire after 15 minutes. Sim's chat page uses a 30-second resend countdown; server request limits still apply. Verification creates an authentication cookie for subsequent chat requests.
 
@@ -138,7 +138,7 @@ curl -N -X POST 'https://www.sim.ai/api/chat/your-slug' \
   -d '{"input":"What does this document say?","files":[{"name":"report.pdf","type":"application/pdf","size":1048576,"data":"data:application/pdf;base64,..."}]}'
 ```
 
-Replace the illustrative data URL with the actual file contents. A request accepts at most 15 files, and each file's encoded `data` value, including its data URL prefix, is limited to 14 MiB of text, which fits a file of about 10.5 MiB. The selected model and upload policy can impose additional limits.
+A request accepts at most 15 files, and each file's encoded `data` value, including its data URL prefix, is limited to 14 MiB of text, which fits a file of about 10.5 MiB. The selected model and upload policy can impose additional limits.
 
 ### Protected chats
 
@@ -168,15 +168,15 @@ curl -N -X POST 'https://www.sim.ai/api/chat/your-slug' \
   -d '{"input":"Hello","conversationId":"order-4821"}'
 ```
 
-Use the real code from the email. Protect `cookies.txt`, which holds the verified session cookie. SSO clients must complete the deployment's SSO authentication flow instead.
+Protect `cookies.txt`, which holds the verified session cookie. SSO clients must complete the deployment's SSO authentication flow instead.
 
 ## Limits and troubleshooting
 
-- **403:** inspect the response message. The chat may be inactive, or the caller may not meet its access control. Check both before redeploying.
+- **403:** the chat may be inactive, or the caller does not meet its access control. Read the response message before redeploying.
 - **At least one output block is required:** select an output field in **Deploy → Chat**.
 - **OTP missing:** check the allowed address/domain, spam folder, and server mail setup; wait for resend limits before requesting another code.
 - **Iframe unavailable:** check your site's `frame-src` and the browser's authentication-cookie policy.
-- **Old workflow response:** deploy **Update** after changing the draft. Chat uses the active snapshot.
+- **Old workflow response:** chat runs the live version. Click **Update** after changing the draft.
 - **Message too long:** the chat API accepts at most 1,000,000 characters. The model's context window can be smaller; configured memory also contributes to context.
 
 ## Related docs

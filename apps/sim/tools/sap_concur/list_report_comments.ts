@@ -2,8 +2,9 @@ import type { ListReportCommentsParams, SapConcurResponse } from '@/tools/sap_co
 import {
   baseSapConcurInput,
   buildListQuery,
+  reportResourcePath,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
@@ -14,63 +15,23 @@ export const listReportCommentsTool: InternalToolConfig<
   id: 'sap_concur_list_report_comments',
   name: 'SAP Concur List Report Comments',
   description:
-    'List comments on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments).',
+    'List comments on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/comments.',
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     userId: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
-      description: 'Concur user UUID',
+      description:
+        'Concur user UUID. Omit to call with a company-level token through the system-user endpoint',
     },
     contextType: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
-      description: 'Access context: TRAVELER, MANAGER, or PROXY',
+      description: 'Access context: TRAVELER, MANAGER, or PROXY. Required when userId is set',
     },
     reportId: {
       type: 'string',
@@ -86,17 +47,12 @@ export const listReportCommentsTool: InternalToolConfig<
     },
   },
   operation: {
-    input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = trimRequired(params.contextType, 'contextType')
-      const reportId = trimRequired(params.reportId, 'reportId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reports/${encodeURIComponent(reportId)}/comments`,
-        method: 'GET',
-        query: buildListQuery({ includeAllComments: params.includeAllComments }),
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: reportResourcePath(params, '/comments'),
+      method: 'GET',
+      query: buildListQuery({ includeAllComments: params.includeAllComments }),
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
@@ -133,16 +89,16 @@ export const listReportCommentsTool: InternalToolConfig<
             type: 'json',
             description: 'Comment author',
             properties: {
-              employeeId: { type: 'string', description: 'Employee identifier' },
-              employeeUuid: { type: 'string', description: 'Employee UUID' },
+              employeeId: { type: 'string', description: 'Employee identifier', optional: true },
+              employeeUuid: { type: 'string', description: 'Employee UUID', optional: true },
             },
           },
           createdForEmployee: {
             type: 'json',
             description: 'Employee the comment was created for',
             properties: {
-              employeeId: { type: 'string', description: 'Employee identifier' },
-              employeeUuid: { type: 'string', description: 'Employee UUID' },
+              employeeId: { type: 'string', description: 'Employee identifier', optional: true },
+              employeeUuid: { type: 'string', description: 'Employee UUID', optional: true },
             },
           },
           stepInstanceId: {

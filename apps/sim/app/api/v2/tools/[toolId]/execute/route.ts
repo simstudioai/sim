@@ -16,7 +16,7 @@ import { v2Error } from '@/app/api/v2/lib/response'
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-/** {@link catalogErrorPolicy} plus the `402` a hosted-key call over its usage limit raises. */
+/** {@link catalogErrorPolicy} plus the `402` a call Sim would pay for raises over the usage limit. */
 const executeToolErrorPolicy = {
   render(error) {
     if (error instanceof ToolUsageLimitExceededError) {

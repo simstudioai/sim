@@ -312,7 +312,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
       if (!capabilities.add) return null
       return (
         <Chip variant='primary' onClick={() => openEditModal(provider.id)}>
-          Add Key
+          Add key
         </Chip>
       )
     }
@@ -419,13 +419,13 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         onOpenChange={(open) => {
           if (!open) closeEditModal()
         }}
-        srTitle='Add/Update API Key'
+        srTitle='Add or update API key'
       >
         <ChipModalHeader onClose={closeEditModal}>
           {editingMeta && (
             <>
               {isUpdatingExistingKey ? 'Update' : 'Add'} {editingMeta.name}{' '}
-              {editingEndpoint ? 'Endpoint' : 'API Key'}
+              {editingEndpoint ? 'endpoint' : 'API key'}
             </>
           )}
         </ChipModalHeader>
@@ -451,7 +451,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
               required
             />
           )}
-          <ChipModalField type='custom' title='API Key' required={!editingEndpoint}>
+          <ChipModalField type='custom' title='API key' required={!editingEndpoint}>
             <input
               type='text'
               name='fakeusernameremembered'
@@ -467,7 +467,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
               readOnly
             />
             <ChipInput
-              aria-label='API Key'
+              aria-label='API key'
               type={showApiKey ? 'text' : 'password'}
               value={apiKeyInput}
               onChange={(e) => {
@@ -530,8 +530,8 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         onOpenChange={(open) => {
           if (!open) setDeleteConfirm(null)
         }}
-        srTitle='Delete API Key'
-        title='Delete API Key'
+        srTitle='Delete API key'
+        title='Delete API key'
         text={[
           'Delete the ',
           { text: deleteMeta?.name ?? 'selected', bold: true },

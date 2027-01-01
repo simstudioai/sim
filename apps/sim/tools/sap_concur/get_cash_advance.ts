@@ -1,10 +1,11 @@
 import type { GetCashAdvanceParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getCashAdvanceTool: InternalToolConfig<GetCashAdvanceParams, SapConcurResponse> = {
   id: 'sap_concur_get_cash_advance',
@@ -13,48 +14,7 @@ export const getCashAdvanceTool: InternalToolConfig<GetCashAdvanceParams, SapCon
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     cashAdvanceId: {
       type: 'string',
       required: true,
@@ -63,14 +23,11 @@ export const getCashAdvanceTool: InternalToolConfig<GetCashAdvanceParams, SapCon
     },
   },
   operation: {
-    input: (params) => {
-      const cashAdvanceId = trimRequired(params.cashAdvanceId, 'cashAdvanceId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/cashadvance/v4.1/cashadvances/${encodeURIComponent(cashAdvanceId)}`,
-        method: 'GET',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/cashadvance/v4.1/cashadvances/${safeUrlPathSegment(params.cashAdvanceId, 'cashAdvanceId')}`,
+      method: 'GET',
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
@@ -107,8 +64,10 @@ export const getCashAdvanceTool: InternalToolConfig<GetCashAdvanceParams, SapCon
         },
         issuedDate: {
           type: 'string',
-          description: 'Datetime the cash advance was issued (UTC, YYYY-MM-DD hh:mm:ss)',
+          description:
+            'Datetime the cash advance was issued (UTC, YYYY-MM-DD hh:mm:ss); null until issued',
           optional: true,
+          nullable: true,
         },
         lastModifiedDate: {
           type: 'string',
@@ -169,7 +128,12 @@ export const getCashAdvanceTool: InternalToolConfig<GetCashAdvanceParams, SapCon
           description: 'Approval status of the cash advance',
           optional: true,
           properties: {
-            code: { type: 'string', description: 'Status code', optional: true },
+            code: {
+              type: 'string',
+              description:
+                'Status code (C_PEND, C_APPR, C_COMP, C_FILE, C_ISSU, C_NISU, C_NOTF, C_PECA, or C_REJE)',
+              optional: true,
+            },
             name: { type: 'string', description: 'Status display name', optional: true },
           },
         },

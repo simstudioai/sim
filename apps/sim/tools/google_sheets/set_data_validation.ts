@@ -91,7 +91,7 @@ export const setDataValidationV2Tool: ToolConfig<
   GoogleSheetsV2SetDataValidationResponse
 > = {
   id: 'google_sheets_set_data_validation_v2',
-  name: 'Set Data Validation V2',
+  name: 'Set Data Validation',
   description:
     'Add a dropdown list or checkboxes to a range of cells, or clear the validation from it',
   version: '2.0.0',

@@ -38,6 +38,10 @@
       "types": "./src/limits.ts",
       "default": "./src/limits.ts"
     },
+    "./token-patterns": {
+      "types": "./src/token-patterns.ts",
+      "default": "./src/token-patterns.ts"
+    },
     "./source-meta": {
       "types": "./src/source-meta.ts",
       "default": "./src/source-meta.ts"

@@ -1,8 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import {
   type AuditLogFilterParams,
-  type AuditLogListScope,
-  getOrgWorkspaceIds,
+  type AuditLogScope,
   queryAuditLogs,
 } from '@/lib/audit-logs/query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -25,10 +24,6 @@ export const exportAuditLogs = defineAuthorizedAuditLogUseCase({
   operation: auditLogOperations.export,
   organizationId: (input: ExportAuditLogsInput) => input.organizationId,
   execute: async ({ input, context, request }) => {
-    const workspaceIds = await getOrgWorkspaceIds(context.organizationId)
-    if (input.filters.workspaceId && !workspaceIds.includes(input.filters.workspaceId)) {
-      throw new OrchestrationError('validation', 'workspaceId does not belong to your organization')
-    }
     if (
       input.filters.actorId &&
       !input.includeDeparted &&
@@ -36,9 +31,8 @@ export const exportAuditLogs = defineAuthorizedAuditLogUseCase({
     ) {
       throw new OrchestrationError('validation', 'actorId is not a member of your organization')
     }
-    const scope: AuditLogListScope = {
+    const scope: AuditLogScope = {
       organizationId: context.organizationId,
-      orgWorkspaceIds: workspaceIds,
       orgMemberIds: context.orgMemberIds,
       includeDeparted: input.includeDeparted,
     }

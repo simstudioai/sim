@@ -368,7 +368,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: PanelLeft,
     unified: {
       id: 'desktop',
-      description: 'Manage notifications, startup, local folders, and updates.',
+      description: 'Manage notifications, startup, local files, and updates.',
       group: 'account',
       order: 2,
       requiresDesktopSurface: 'settings',
@@ -688,7 +688,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     },
   },
   {
-    label: 'Self hosting',
+    label: 'Self-hosting',
     icon: Sprout,
     unified: {
       id: 'self-host',
@@ -983,7 +983,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Grants',
-      description: 'Give people access beyond their permission group.',
+      description: 'Give people and workspaces access beyond their permission group.',
       icon: Unlock,
       group,
     }

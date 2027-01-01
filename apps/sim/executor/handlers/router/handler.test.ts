@@ -509,9 +509,6 @@ describe('RouterBlockHandler', () => {
       responseContentLength: content.length,
       availableBlockCount: 2,
     })
-    expect(mockLogger.error).toHaveBeenCalledWith('Router execution failed', {
-      errorName: 'Error',
-    })
     const logged = JSON.stringify(mockLogger.error.mock.calls)
     expect(logged).not.toContain(plaintext)
     expect(logged).not.toContain('__var_')

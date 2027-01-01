@@ -5,29 +5,24 @@ description: Choose OAuth access or an API key, and revoke access when it is no 
 
 import { Callout } from '@/components/ui/callout'
 
-Use OAuth for an app that supports browser sign-in. Use an API key for a client that needs a fixed credential. Both remain subject to the credential's current resource access and operation permissions.
+Use OAuth for an app that supports browser sign-in, and an API key for a client that needs a fixed credential.
 
 ## OAuth
 
-On first connection, your app opens Sim in the browser. Sign in and review the requested access before approving it. The app stores a one-hour access token, so you do not copy a secret. With `offline_access`, it can refresh access for up to 30 days from the initial grant; after that, sign in again. Refreshing does not extend that fixed lifetime.
+On first connection, your app opens Sim in the browser to sign in and approve its access. The app gets a one-hour access token. With `offline_access`, it refreshes access on its own. The sign-in stays active while the app refreshes at least once every 30 days, for up to 90 days from the first approval (an app that refreshes very often may need to sign in again sooner); after that, sign in again.
 
-The approval screen names the app and what it can do:
+The approval screen names the app and its access:
 
 | Access | Scope | Allows |
 | --- | --- | --- |
 | Read-only | `api:read` | Reading workspaces, workflows, runs, tables, files, knowledge bases, and logs |
 | Full | `api:write` | Everything above, plus creating, changing, running, deploying, and deleting |
 
-For reads only, configure the app to request `api:read`; changes then fail with an insufficient-scope error. A token's scope does not grant a workspace role or bypass resource permissions.
-
-Tokens are issued for the Sim MCP server itself. An app cannot take one to
-another service and use it there.
+For reads only, configure the app to request `api:read`; changes then fail with an insufficient-scope error. Scope never adds to your workspace role. Tokens work only with the Sim MCP server.
 
 ### Revoke access
 
-Open **Settings → General → Authorized apps** in Sim, find the app, and revoke
-it. The app's next request fails, and you can reconnect at any time. Revoking
-does not undo changes the app already made.
+Revoke the app under **Settings → General → Authorized apps**. Its next request fails. Revoking does not undo changes the app already made.
 
 ## API keys
 
@@ -51,21 +46,19 @@ claude mcp add --transport http sim https://mcp.sim.ai/mcp \
 }
 ```
 
-A personal key uses your current access in the workspaces you can reach. A workspace key reaches only its own workspace and follows workspace-key operation and role policies rather than its creator's human permission group. Some operations refuse workspace keys; `search_operations` marks them `personalCredentialOnly`.
+A personal key uses your current access. A workspace key reaches only its own workspace and follows workspace-key policies, not its creator's permission group. Some operations refuse workspace keys; `search_operations` marks them `personalCredentialOnly`.
 
-The Cursor process must receive `SIM_API_KEY` for its environment interpolation to work. For a self-hosted deployment, replace the Cloud URL in both examples with your server URL.
+Cursor must have `SIM_API_KEY` in its environment. For a self-hosted deployment, replace the Cloud URL with your server URL.
 
 For an agent that only reads, create a **Read only** key: it reaches the operations `api:read` allows, and a tool call that changes something or runs a workflow fails with `403` and the code `READ_ONLY_API_KEY`. Search and search chat still use credits. See [key access](/api-reference/authentication#key-access).
 
 <Callout type="warn">
-  Keys created in Sim settings never expire unless you choose an expiration. Revoke a key when it is no longer needed. Prefer OAuth for an app that
-  supports browser sign-in, and store keys in your app's secret or environment
-  settings rather than in a shared config file.
+  Keys never expire unless you set an expiration. Store them in your app's secret or environment settings, not a shared config file, and revoke them when no longer needed.
 </Callout>
 
 ## Organization policy
 
-Organization policy can restrict personal credentials in affected workspaces. Personal API keys are governed by the **Personal API Keys** policy. OAuth requests are governed by **OAuth App Access** and its list of allowed apps, which names apps such as Claude, ChatGPT, Gemini, Cursor, VS Code, and command-line apps, or adds others by their HTTPS address. These checks apply to Sim Search and the Sim MCP server alike. Restricting **Personal API Keys** leaves allowed OAuth apps working, so an organization can limit Sim to the apps it lists. OAuth approval and refresh remain subject to organization policy. See [Permission groups](/platform/enterprise/access-control) for policy resolution.
+[Permission groups](/platform/enterprise/access-control) govern personal API keys with **Personal API Keys**, and OAuth apps with **OAuth App Access** and its list of allowed apps (such as Claude, ChatGPT, Gemini, Cursor, VS Code, and command-line apps, or others by HTTPS address). Both apply to Sim Search and the Sim MCP server. Restricting **Personal API Keys** leaves allowed OAuth apps working, so an organization can limit Sim to the apps it lists.
 
 ## Related docs
 

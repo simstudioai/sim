@@ -251,6 +251,7 @@ sim workspaces access-requests create [options]
 | --- | --- | --- |
 | `--target <json\|@file>` | Yes | Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable. (JSON, or @path / @- to read a file or stdin). |
 | `--reason <value>` | No | Why the requester needs this access. Shown to reviewers. Defaults to "". |
+| `--requested-for <value>` | No | Whom to request access for, one of the item’s `choices` from discovery. Defaults to `workspace` for an item only automated runs use, such as a trigger, and to `requester` otherwise. People asking for the same workspace and item share one entry, decided once. Accepted values: `requester`, `requester_everywhere`, `workspace`. |
 | `--requester-user-id <value>` | No | User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
 | `--context <json\|@file>` | No | Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`. (JSON, or @path / @- to read a file or stdin). |
 

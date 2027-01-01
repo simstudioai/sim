@@ -137,6 +137,9 @@ export function documentProblemForLog(problemType: string): string {
 export const isGoneProblem = (problemType: string) =>
   /NOT_FOUND|DELETED|DOC_FETCH_BY_ID_FAILED/i.test(problemType)
 
+/** Whether `read_document` says it has no text for the item, as it does until it has indexed it. */
+export const isUnindexedProblem = (problemType: string) => /NO_INDEXED_CONTENT/i.test(problemType)
+
 /** Whether `read_document` would say the same of the item if asked again. */
 export const isLastingProblem = (problemType: string) =>
   isGoneProblem(problemType) || /DENIED|FORBIDDEN|PERMISSION|UNAUTHORIZED/i.test(problemType)

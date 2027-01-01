@@ -31,7 +31,7 @@ export function Inbox() {
     return (
       <SettingsPanel>
         <SettingsEmptyState>
-          {getErrorMessage(error, 'Failed to load Inbox settings')}
+          {getErrorMessage(error, 'Failed to load Sim Mailer settings')}
         </SettingsEmptyState>
       </SettingsPanel>
     )

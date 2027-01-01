@@ -94,8 +94,8 @@ export const setSsoRequirement: OperationUseCase<
       throw new ForbiddenOperationError(
         isBillingEnabled ? 'ENTERPRISE_PLAN_REQUIRED' : 'SSO_DISABLED',
         isBillingEnabled
-          ? 'Single Sign-On is available on Enterprise plans only'
-          : 'Single Sign-On is disabled. Set ENTERPRISE_ENABLED or SSO_ENABLED to enable it.'
+          ? 'Single sign-on is available on Enterprise plans only'
+          : 'Single sign-on is disabled. Set ENTERPRISE_ENABLED or SSO_ENABLED to enable it.'
       )
     }
 

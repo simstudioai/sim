@@ -40,6 +40,7 @@ vi.mock(
   })
 )
 
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import {
   getStoredFileReferenceScope,
   processExecutionFiles,
@@ -140,7 +141,6 @@ describe('workflow input files', () => {
     const files = await processExecutionFiles(
       [existing, { type: 'file', name: 'new.txt', data: 'data:text/plain;base64,YWJj' }, existing],
       scope,
-      'request',
       'actor',
       'workspace'
     )
@@ -154,14 +154,30 @@ describe('workflow input files', () => {
       'actor'
     )
   })
+  it("keeps an unreadable file attributed to the caller through the batch's rewrap", async () => {
+    const error = await processExecutionFiles(
+      [{ type: 'file', name: 'tiny.txt', data: 'not-a-data-url' }],
+      scope
+    ).catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({
+      message: 'Failed to process workflow file: Invalid data URL for file: tiny.txt',
+    })
+    expect(classifyFailure(error)).toBe('user')
+  })
+
+  it('keeps a storage failure while saving a file as an internal fault', async () => {
+    mockUploadExecutionFile.mockRejectedValueOnce(new Error('storage unavailable'))
+    const error = await processExecutionFiles(
+      [{ type: 'file', name: 'new.txt', data: 'data:text/plain;base64,YWJj' }],
+      scope
+    ).catch((caught: unknown) => caught)
+
+    expect(classifyFailure(error)).toBe('internal')
+  })
+
   it('resolves an ID-only reference against active workspace metadata', async () => {
-    const result = await processExecutionFiles(
-      { id: 'metadata-id' },
-      scope,
-      'request',
-      'actor',
-      'workspace'
-    )
+    const result = await processExecutionFiles({ id: 'metadata-id' }, scope, 'actor', 'workspace')
     expect(result[0]).toMatchObject({ id: 'metadata-id', name: 'report.pdf', size: 24 })
     expect(mockGetFileMetadataById).toHaveBeenCalledWith('metadata-id')
   })
@@ -170,7 +186,6 @@ describe('workflow input files', () => {
     const result = await processExecutionFiles(
       { ...file, url: `/api/files/serve/s3/${encodeURIComponent(key)}?context=workspace` },
       scope,
-      'request',
       'actor',
       'workspace'
     )
@@ -254,9 +269,9 @@ describe('workflow input files', () => {
     { ...stored, context: 'execution', key: 'execution/foreign/workflow/run/file.pdf' },
   ])('rejects missing, deleted, and foreign file bindings before signing', async (record) => {
     mockGetFileMetadataByKey.mockResolvedValue(record)
-    await expect(
-      processExecutionFiles([existing], scope, 'request', 'actor', 'workspace')
-    ).rejects.toThrow('File not found in this workspace')
+    await expect(processExecutionFiles([existing], scope, 'actor', 'workspace')).rejects.toThrow(
+      'File not found in this workspace'
+    )
     expect(mockGeneratePresignedDownloadUrl).not.toHaveBeenCalled()
   })
   it('grants only successfully resolved declared and reserved file inputs, not arbitrary JSON', async () => {
@@ -300,7 +315,7 @@ describe('workflow input files', () => {
 
   it('normalizes Mothership attachment storage context for downstream materialization', async () => {
     mockGetFileMetadataByKey.mockResolvedValue({ ...stored, context: 'mothership' })
-    const [file] = await processExecutionFiles([existing], scope, 'request', 'actor', 'workspace')
+    const [file] = await processExecutionFiles([existing], scope, 'actor', 'workspace')
     expect(file).toMatchObject({ id: stored.id, context: 'workspace', key: stored.key })
     expect(mockGeneratePresignedDownloadUrl).toHaveBeenCalledWith(stored.key, 'workspace', 300)
     await assertUserFileContentAccess(file, {
@@ -318,7 +333,6 @@ describe('workflow input files', () => {
     await processExecutionFiles(
       [{ name: 'new.txt', data: 'YWJj', mimeType: 'text/plain' }],
       scope,
-      'request',
       'actor',
       'workspace'
     )
@@ -426,15 +440,15 @@ describe('workflow input files', () => {
 
     it('does not reveal whether a rejected reference exists', async () => {
       mockGetFileMetadataByKey.mockResolvedValue(null)
-      await expect(
-        processExecutionFiles([{ key: priorRun.key }], scope, 'request')
-      ).rejects.toThrow('Stored file references require workspace member access')
+      await expect(processExecutionFiles([{ key: priorRun.key }], scope)).rejects.toThrow(
+        'Stored file references require workspace member access'
+      )
     })
 
     it('refuses a key from another execution before looking it up', async () => {
-      await expect(
-        processExecutionFiles([{ key: priorRun.key }], scope, 'request')
-      ).rejects.toThrow('Stored file references require workspace member access')
+      await expect(processExecutionFiles([{ key: priorRun.key }], scope)).rejects.toThrow(
+        'Stored file references require workspace member access'
+      )
       expect(mockGetFileMetadataByKey).not.toHaveBeenCalled()
     })
 
@@ -450,7 +464,6 @@ describe('workflow input files', () => {
             },
           ],
           scope,
-          'request',
           'actor'
         )
       ).rejects.toThrow('Stored file references require workspace member access')
@@ -476,7 +489,6 @@ describe('workflow input files', () => {
             },
           ],
           scope,
-          'request',
           'billing-owner',
           'workspace'
         )
@@ -495,7 +507,6 @@ describe('workflow input files', () => {
           },
         ],
         scope,
-        'request',
         'actor',
         'workspace'
       )

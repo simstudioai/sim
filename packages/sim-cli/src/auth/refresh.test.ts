@@ -8,9 +8,11 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   readStoredCredential,
+  resolveProfile,
   writeConfigProfile,
   writeCredentialsProfile,
 } from '../config/profile'
+import { SimClient } from '../http/client'
 import { refreshStoredOAuth } from './refresh'
 
 const PROFILE = { name: 'default', endpoint: 'https://sim.test', authProfile: 'default' }
@@ -81,16 +83,17 @@ describe('refreshStoredOAuth', () => {
    * winner's tokens on disk and use them instead of presenting the dead one.
    */
   it('adopts a rotation another process already wrote instead of presenting the dead token', async () => {
-    writeCredentialsProfile('default', {
-      kind: 'oauth',
+    const winner = {
+      kind: 'oauth' as const,
       oauth: {
         accessToken: 'winner-access',
         refreshToken: 'winner-refresh',
         expiresAt: 99,
         ...OAUTH_CONTEXT,
       },
-    })
-    const fetchMock = vi.fn()
+    }
+    writeCredentialsProfile('default', winner)
+    const fetchMock = vi.fn(async () => reply(400, { error: 'invalid_grant' }))
     vi.stubGlobal('fetch', fetchMock)
 
     const next = await refreshStoredOAuth(PROFILE, {
@@ -102,6 +105,7 @@ describe('refreshStoredOAuth', () => {
 
     expect(next.refreshToken).toBe('winner-refresh')
     expect(fetchMock).not.toHaveBeenCalled()
+    expect(readStoredCredential('default')).toEqual(winner)
   })
 
   describe('a refresh that fails', () => {
@@ -110,29 +114,88 @@ describe('refreshStoredOAuth', () => {
       writeCredentialsProfile('default', { kind: 'oauth', oauth: { ...current, ...OAUTH_CONTEXT } })
     })
 
-    it('asks for a new login (AUTH_REQUIRED, exit 13) when the server refuses the refresh token', async () => {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async () => reply(400, { error: 'invalid_grant' }))
-      )
+    /**
+     * SIM-2048: the rejected login used to stay stored, so every later command
+     * presented the same dead refresh token and was refused again.
+     */
+    it('asks for a new login (AUTH_REQUIRED, exit 13) and stops later commands from resending the rejected token', async () => {
+      writeConfigProfile('default', { endpoint: PROFILE.endpoint })
+      vi.stubEnv('SIM_API_KEY', undefined)
+      vi.stubEnv('SIM_ENDPOINT', undefined)
+      const fetchMock = vi.fn(async () => reply(400, { error: 'invalid_grant' }))
+      vi.stubGlobal('fetch', fetchMock)
 
       await expect(
         refreshStoredOAuth(PROFILE, { ...current, ...OAUTH_CONTEXT })
       ).rejects.toMatchObject({ status: 401, code: 'AUTH_REQUIRED', exitCode: 13 })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(readStoredCredential('default')).toBeNull()
+
+      const client = new SimClient(resolveProfile(), { refreshOAuth: refreshStoredOAuth })
+      await expect(client.request('/api/v2/workspaces')).rejects.toMatchObject({
+        code: 'AUTH_REQUIRED',
+        exitCode: 13,
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
-    it('keeps an unreachable server its own error, not a login prompt', async () => {
+    it('leaves a login another process wrote while the rejected refresh was in flight', async () => {
+      const replacement = {
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+        expiresAt: 2,
+        ...OAUTH_CONTEXT,
+      }
       vi.stubGlobal(
         'fetch',
         vi.fn(async () => {
-          throw new TypeError('fetch failed')
+          // A process that reclaimed a stale lock logs in again before this rejection arrives.
+          writeCredentialsProfile('default', { kind: 'oauth', oauth: replacement })
+          return reply(400, { error: 'invalid_grant' })
         })
       )
 
       await expect(
         refreshStoredOAuth(PROFILE, { ...current, ...OAUTH_CONTEXT })
-      ).rejects.toMatchObject({ status: 0, code: null, exitCode: 1 })
+      ).rejects.toMatchObject({ code: 'AUTH_REQUIRED' })
+      expect(readStoredCredential('default')).toEqual({ kind: 'oauth', oauth: replacement })
     })
+
+    it.each([
+      [
+        'an unreachable server',
+        async () => {
+          throw new TypeError('fetch failed')
+        },
+        { status: 0, code: null, exitCode: 1 },
+      ],
+      [
+        'a server error',
+        async () => reply(503, { error: 'temporarily_unavailable' }),
+        { code: null, exitCode: 1 },
+      ],
+    ])(
+      'keeps %s its own error and the stored login, so the next call refreshes again',
+      async (_, respond, expected) => {
+        const fetchMock = vi.fn(respond)
+        vi.stubGlobal('fetch', fetchMock)
+
+        await expect(
+          refreshStoredOAuth(PROFILE, { ...current, ...OAUTH_CONTEXT })
+        ).rejects.toMatchObject(expected)
+        expect(readStoredCredential('default')).toEqual({
+          kind: 'oauth',
+          oauth: { ...current, ...OAUTH_CONTEXT },
+        })
+
+        fetchMock.mockImplementation(async () =>
+          reply(200, { access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600 })
+        )
+        const next = await refreshStoredOAuth(PROFILE, { ...current, ...OAUTH_CONTEXT })
+        expect(next.refreshToken).toBe('new-refresh')
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+      }
+    )
   })
 })
 

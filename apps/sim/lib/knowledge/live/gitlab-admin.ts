@@ -4,12 +4,12 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { describeError } from '@sim/utils/errors'
 import { canonicalJson, omit } from '@sim/utils/object'
-import { compareStrings } from '@sim/utils/string'
+import { compareStrings, stripSurroundingSlashes } from '@sim/utils/string'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { LRUCache } from 'lru-cache'
 import { z } from 'zod'
 import { decryptApiKey } from '@/lib/api-key/crypto'
 import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-tools'
-import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { waitWithAbort } from '@/lib/core/utils/concurrency'
@@ -17,14 +17,17 @@ import { createUserKnowledgeAccessProvider } from '@/lib/knowledge/access/scope'
 import { groupToken, userTokenEmail } from '@/lib/knowledge/access/tokens'
 import {
   connectorsGrantingSubject,
+  countConnectorMetadataItems,
+  countGrantedCollections,
   hasConnectorPermissionGrant,
   readConnectorPermissionGrants,
   readConnectorPermissionMetadata,
 } from '@/lib/knowledge/connectors/permission-store'
-import { dateSortDirection, hasDateBounds } from '@/lib/knowledge/live/dates'
+import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/knowledge/live/dates'
 import {
-  GITLAB_AUTHORED_KINDS,
+  coversGitLabKind,
   GITLAB_OPT_IN_KINDS,
+  GITLAB_UNDATED_KINDS,
   type GitLabCodeScope,
   gitLabDocumentUrl,
   type GitLabPerson,
@@ -33,17 +36,20 @@ import {
   readGitLab,
   resolveGitLabPerson,
   searchGitLab,
+  undatedKindsNote,
 } from '@/lib/knowledge/live/gitlab'
 import { gitLabActivity } from '@/lib/knowledge/live/gitlab-activity'
 import {
   array,
   isCommitSha,
+  NativeRefusal,
   NativeSearchError,
   object,
   segment,
   string,
   withRequestSignal,
 } from '@/lib/knowledge/live/http'
+import { isOnHost } from '@/lib/knowledge/live/links'
 import { collectNativePages, interleaveByRank, joinMessages } from '@/lib/knowledge/live/pages'
 import {
   addPartialMatches,
@@ -127,13 +133,7 @@ async function viewerToken(owner: ResourceOwner, userId: string): Promise<string
 }
 
 /** The IDs of CSV-permission sources that grant the viewer no project. */
-async function ungrantedSources(
-  owner: ResourceOwner,
-  userId: string,
-  csv: string[]
-): Promise<Set<string>> {
-  const own = csv.length ? await viewerToken(owner, userId) : undefined
-  if (!own) return new Set()
+async function ungrantedSources(csv: string[], own: string): Promise<Set<string>> {
   const granted = await connectorsGrantingSubject(csv, own)
   return new Set(csv.filter((id) => !granted.has(id)))
 }
@@ -161,12 +161,13 @@ export async function listAdminGitLabAccounts(
       [...summaries].filter(([, summary]) => summary.mode === 'csv').map(([id]) => id)
     )
     .catch(uncheckedGrants)
+  const own = csv?.length ? await viewerToken(owner, userId).catch(uncheckedGrants) : undefined
   const hidden =
-    (csv && (await ungrantedSources(owner, userId, csv).catch(uncheckedGrants))) ??
+    (csv && own ? await ungrantedSources(csv, own).catch(uncheckedGrants) : undefined) ??
     new Set<string>()
   const listed = rows.filter((source) => !hidden.has(source.id))
   const sets = csv
-    ? await sourceSets(owner, listed, csv).catch((error: unknown) => {
+    ? await sourceSets(rows, listed, csv, own).catch((error: unknown) => {
         logger.warn('GitLab group sources could not be combined; listing each alone', {
           error: describeError(error),
         })
@@ -190,57 +191,112 @@ export async function listAdminGitLabAccounts(
   })
 }
 
+function hostOf(config: Record<string, unknown>): string {
+  return normalizeGitLabHost(config.host).toLowerCase()
+}
+
 /**
  * What a group source shares with every source it is searched together with: its host, its token
  * (compared by digest), and every setting but the group itself.
  */
 function searchedAs(config: Record<string, unknown>, token: string): string {
   return canonicalJson([
-    normalizeGitLabHost(config.host).toLowerCase(),
+    hostOf(config),
     sha256Hex(token),
     omit(config, ['host', 'group', 'includeSubgroups']),
   ])
 }
 
 /**
- * When the organization searches its GitLab groups together, each listed CSV-permission group
- * source that shares {@link searchedAs} with another, mapped to all of them, sorted by ID. The
- * first is the ID of the account that searches them. A source limited to one branch, or whose
- * host or token cannot be read, is listed alone.
+ * Listed group sources one account must merge before they are searched together. A few groups are
+ * searched exactly and cheaply one by one, while one instance-wide search would mostly return
+ * projects the viewer cannot see.
+ */
+const MIN_COMBINED_GROUPS = 5
+
+/**
+ * GitLab's multi-tenant hosted services. One instance-wide search there spans every public project
+ * the token can see, so the organization's own groups are never searched together on them.
+ */
+const SHARED_GITLAB_HOSTS = new Set(['gitlab.com', 'www.gitlab.com', 'gitlab.cn'])
+
+/**
+ * Each listed CSV-permission group source of a set of at least {@link MIN_COMBINED_GROUPS} that
+ * share {@link searchedAs}, mapped to all of them, sorted by ID. The first is the ID of the account
+ * that searches them. A source limited to one branch, on a {@link SHARED_GITLAB_HOSTS} host, or
+ * whose host or token cannot be read, is listed alone, as is every source of a set granting the
+ * viewer under {@link MIN_COMBINED_GRANTED_SHARE} of the projects the organization imported from
+ * its host. A project the set grants through several overlapping groups counts once for the
+ * viewer; the host total still counts it once per group importing it, which only lowers the share
+ * and so errs toward searching each group alone.
  */
 async function sourceSets(
-  owner: ResourceOwner,
   rows: Awaited<ReturnType<typeof sources>>,
-  csvSources: string[]
+  listed: Awaited<ReturnType<typeof sources>>,
+  csvSources: string[],
+  own: string | undefined
 ): Promise<Map<string, string[]>> {
   const sets = new Map<string, string[]>()
-  if (
-    rows.length < 2 ||
-    !(await isFeatureEnabled('gitlab-combined-group-search', {
-      orgId: owner.organizationId ?? undefined,
-    }))
-  )
-    return sets
+  if (!own || listed.length < MIN_COMBINED_GROUPS) return sets
   const csv = new Set(csvSources)
   const keyed = await Promise.all(
-    rows.map(async ({ id, config, encryptedApiKey }) => {
+    listed.map(async ({ id, config, encryptedApiKey }) => {
       const settings = object(config)
       if (settings.scope !== 'group' || string(settings.ref) || !csv.has(id) || !encryptedApiKey)
         return undefined
       try {
+        const host = hostOf(settings)
+        if (SHARED_GITLAB_HOSTS.has(host.split(':')[0])) return undefined
         const { decrypted } = await decryptApiKey(encryptedApiKey)
-        return { id, key: searchedAs(settings, decrypted) }
+        return { id, key: searchedAs(settings, decrypted), host }
       } catch {
         return undefined
       }
     })
   )
-  const byKey = groupBy(
-    keyed.filter((entry) => entry !== undefined),
-    (entry) => entry.key
-  )
-  for (const entries of byKey.values()) {
-    if (entries.length < 2) continue
+  const candidates = [
+    ...groupBy(
+      keyed.filter((entry) => entry !== undefined),
+      (entry) => entry.key
+    ).values(),
+  ].filter((entries) => entries.length >= MIN_COMBINED_GROUPS)
+  if (!candidates.length) return sets
+  const groupSources = rows.filter(({ config }) => object(config).scope === 'group')
+  const [imported, granted] = await Promise.all([
+    countConnectorMetadataItems(
+      groupSources.map(({ id }) => id),
+      'projects'
+    ),
+    Promise.all(
+      candidates.map((entries) =>
+        countGrantedCollections(
+          entries.map(({ id }) => id),
+          own
+        )
+      )
+    ),
+  ])
+  const hostProjects = new Map<string, number>()
+  /** Hosts with a group source whose catalog size is unknown, so their total cannot be trusted. */
+  const uncounted = new Set<string>()
+  for (const { id, config } of groupSources) {
+    try {
+      const host = hostOf(object(config))
+      const projects = imported.get(id)
+      if (projects === undefined) uncounted.add(host)
+      hostProjects.set(host, (hostProjects.get(host) ?? 0) + (projects ?? 0))
+    } catch {}
+  }
+  for (const [index, entries] of candidates.entries()) {
+    const viewerProjects = granted[index]
+    const host = entries[0].host
+    const hostTotal = hostProjects.get(host) ?? 0
+    if (
+      uncounted.has(host) ||
+      !hostTotal ||
+      viewerProjects / hostTotal < MIN_COMBINED_GRANTED_SHARE
+    )
+      continue
     const ids = entries.map((entry) => entry.id).sort(compareStrings)
     for (const id of ids) sets.set(id, ids)
   }
@@ -262,16 +318,68 @@ export function isAdminGitLabAccountId(accountId: string): boolean {
   return accountId.startsWith(PREFIX)
 }
 
+/** The source IDs an admin GitLab account searches: its members when combined, else itself. */
+function sourceIds(account: LiveAccount): string[] {
+  return (account.memberAccountIds ?? [account.id]).map((id) => id.slice(PREFIX.length))
+}
+
+/**
+ * The administrator GitLab accounts among `accounts` whose sources imported one of `projects`,
+ * matched by host and case-insensitive path in one read of their stored permission imports. It
+ * only decides which accounts a link read tries first, since each still checks the reader's
+ * grants, so a failed read answers none.
+ */
+export async function adminGitLabAccountsHolding(
+  accounts: readonly LiveAccount[],
+  projects: readonly { host: string; path: string }[]
+): Promise<Set<string>> {
+  const admin = accounts.filter((account) => isAdminGitLabAccountId(account.id))
+  if (!admin.length || !projects.length) return new Set()
+  const rows = await readConnectorPermissionMetadata(admin.flatMap(sourceIds), [
+    'host',
+    'projects',
+    'projectPath',
+  ]).catch((error: unknown) => {
+    logger.warn('GitLab source catalogs could not be read; trying sources in listing order', {
+      error: describeError(error),
+    })
+    return []
+  })
+  const holding = new Set(
+    rows
+      .filter(({ metadata }) => {
+        const stored = object(metadata)
+        let origin: string
+        try {
+          origin = `https://${normalizeGitLabHost(stored.host)}`
+        } catch {
+          return false
+        }
+        const paths = [
+          string(stored.projectPath),
+          ...array(stored.projects).map((project) => string(project.path)),
+        ].map((path) => path.toLowerCase())
+        return projects.some(
+          (project) => isOnHost(project, origin) && paths.includes(project.path.toLowerCase())
+        )
+      })
+      .map(({ connectorId }) => connectorId)
+  )
+  return new Set(
+    admin.filter((account) => sourceIds(account).some((id) => holding.has(id))).map(({ id }) => id)
+  )
+}
+
 /**
  * The account's token, host and sources. Sources searched together must still share
  * {@link searchedAs}, as they did when listed; one removed or unreadable since is left out.
  */
 export async function resolveAdminGitLabAccount(owner: ResourceOwner, account: LiveAccount) {
-  const ids = (account.memberAccountIds ?? [account.id]).map((id) => id.slice(PREFIX.length))
+  const ids = sourceIds(account)
   const rows = new Map((await sources(owner, ids)).map((row) => [row.id, row]))
   const unavailable = () =>
-    new NativeSearchError(
-      'unavailable',
+    new NativeRefusal(
+      'source_unavailable',
       'Ask an organization admin to check the GitLab connection.'
     )
   if (!isAdminGitLabAccountId(account.id)) throw unavailable()
@@ -313,20 +421,37 @@ export async function resolveAdminGitLabAccount(owner: ResourceOwner, account: L
 type Reference = Pick<NativeDocument, 'id' | 'container' | 'kind' | 'revision'>
 type AdminSource = { id: string; config: Record<string, unknown> }
 
+type KindSearch = Pick<NativeSearchInput, 'native' | 'involving' | 'filters'>
+
 /**
  * The source's kinds a search covers: the one it names, or all but the opt-in kinds, and for a
- * person filter only the kinds whose items have an author.
+ * person filter only the kinds whose items have an author, for a date filter only dated ones.
  */
-function defaultKinds(
-  kinds: GitLabSearchKind[],
-  search: Pick<NativeSearchInput, 'native' | 'involving'>
-): GitLabSearchKind[] {
+function defaultKinds(kinds: GitLabSearchKind[], search: KindSearch): GitLabSearchKind[] {
   const requested = search.native?.kind
   if (requested) return kinds.filter((kind) => kind === requested)
   return kinds.filter(
     (kind) =>
-      !GITLAB_OPT_IN_KINDS.includes(kind) && (!search.involving || GITLAB_AUTHORED_KINDS.has(kind))
+      !GITLAB_OPT_IN_KINDS.includes(kind) &&
+      coversGitLabKind(kind, search.involving, search.filters)
   )
+}
+
+/** Why a search naming no kind left out the undated kinds the source serves, when dates did. */
+function sourceUndatedNote(kinds: GitLabSearchKind[], search: KindSearch): string | undefined {
+  return kinds.some((kind) => GITLAB_UNDATED_KINDS.has(kind))
+    ? undatedKindsNote(search, search.involving)
+    : undefined
+}
+
+/** The page with a note added to its message. */
+const withNote = (page: NativePage, note: string | undefined): NativePage =>
+  note ? { ...page, message: joinMessages([page.message, note]) } : page
+
+/** The answer to a search that covers none of the source's kinds. */
+function noKindsSearched(search: KindSearch, undatedNote: string | undefined): NativePage {
+  if (search.native?.kind) return kindNotServed(search.native.kind)
+  return undatedNote ? { documents: [], outOfScope: true, message: undatedNote } : { documents: [] }
 }
 
 /**
@@ -347,7 +472,8 @@ async function gitLabPerson(
 /** The viewer's GitLab user, found by their verified organization email, never the token's. */
 function viewerGitLabPerson(client: NativeClient, own: string): Promise<GitLabPerson> {
   const email = userTokenEmail(own)
-  if (!email) throw new NativeSearchError('unavailable', 'GitLab search requires a verified email.')
+  if (!email)
+    throw new NativeRefusal('no_verified_email', 'GitLab search requires a verified email.')
   return resolveGitLabPerson(client, email)
 }
 
@@ -415,7 +541,7 @@ function namedProjectPath(named: string, host: string): string {
     )
       path = url.pathname.split('/-/')[0] ?? ''
   } catch {}
-  return path.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '')
+  return stripSurroundingSlashes(path).replace(/\.git$/i, '')
 }
 
 /**
@@ -473,8 +599,8 @@ interface GitLabSessionInput {
 export async function createAdminGitLabSession(input: GitLabSessionInput) {
   const own = await viewerToken(input.owner, input.userId)
   if (!own)
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'no_verified_identity',
       'GitLab search requires a verified organization identity.'
     )
   const session =
@@ -497,7 +623,12 @@ export async function createAdminGitLabSession(input: GitLabSessionInput) {
 async function createProjectSession(
   input: GitLabSessionInput,
   own: string,
-  groupProject?: { identity: GitLabCsvSyncContext; csv: boolean }
+  groupProject?: {
+    identity: GitLabCsvSyncContext
+    csv: boolean
+    /** Refuses unless GitLab still has the project's group as imported. */
+    checkGroup: () => Promise<void>
+  }
 ) {
   const { source, token, client, signal } = input
   const { config } = source
@@ -511,23 +642,26 @@ async function createProjectSession(
   /** Starts the project read early; a malformed reference rejects it instead of throwing first. */
   const readProject = async (options?: { memo: true }) =>
     client.json(gitLabProjectPath(string(config.project)), options)
+  /** Indexed ACL rewrites do not govern current CSV grants for provider-backed reads. */
+  if (
+    csv &&
+    !(await hasConnectorPermissionGrant(
+      source.id,
+      groupProject ? `project:${groupProject.identity.projectId}` : 'project',
+      own
+    ))
+  )
+    throw new NativeRefusal('not_granted', 'This GitLab source is not available to your account.')
+  // Asked once a grant allows GitLab requests, alongside the reads below, and still checked first.
+  const groupChecked = groupProject?.checkGroup()
+  groupChecked?.catch(() => {})
   if (csv) {
-    /** Indexed ACL rewrites do not govern current CSV grants for provider-backed reads. */
-    if (
-      !(await hasConnectorPermissionGrant(
-        source.id,
-        groupProject ? `project:${groupProject.identity.projectId}` : 'project',
-        own
-      ))
-    )
-      throw new NativeSearchError(
-        'unavailable',
-        'This GitLab source is not available to your account.'
-      )
     const viewerRead = client.json('/api/v4/user', { memo: true })
     const recordRead = readProject({ memo: true })
     // Read together; the token's identity is still checked first.
+    viewerRead.catch(() => {})
     recordRead.catch(() => {})
+    await groupChecked
     const viewer = object(await viewerRead)
     if (viewer.state !== 'active' || viewer.locked === true || !Number.isSafeInteger(viewer.id))
       throw new NativeSearchError(
@@ -540,8 +674,8 @@ async function createProjectSession(
       record.id !== csv.projectId ||
       record.path_with_namespace !== csv.projectPath
     )
-      throw new NativeSearchError(
-        'unavailable',
+      throw new NativeRefusal(
+        'project_identity_changed',
         'An admin must update permissions for this GitLab source.'
       )
     project = String(csv.projectId)
@@ -551,12 +685,16 @@ async function createProjectSession(
     // Read alongside the membership checks, which still fail first.
     const currentRead = readProject()
     currentRead.catch(() => {})
+    await groupChecked
     const directory = await openGitLabDirectory(token, config, context, signal)
     for (const group of await directory.listGroups()) {
       signal.throwIfAborted()
       const membership = await directory.listGroupMembers(group)
       if (!membership.complete)
-        throw new NativeSearchError('unavailable', 'GitLab permissions could not be verified.')
+        throw new NativeRefusal(
+          'membership_incomplete',
+          'GitLab permissions could not be verified.'
+        )
       if (membership.memberTokens.includes(own)) {
         const grant = groupToken({
           providerId: directory.providerId,
@@ -575,12 +713,15 @@ async function createProjectSession(
     (project !== String(groupProject.identity.projectId) ||
       projectPath !== groupProject.identity.projectPath)
   )
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'project_identity_changed',
       'An admin must refresh permissions for this GitLab project.'
     )
   if (!project || !projectPath)
-    throw new NativeSearchError('unavailable', 'GitLab project identity could not be verified.')
+    throw new NativeRefusal(
+      'project_identity_missing',
+      'GitLab project identity could not be verified.'
+    )
   signal.throwIfAborted()
   const kinds = gitLabSourceKinds(config)
   const ref = string(config.ref)
@@ -592,7 +733,7 @@ async function createProjectSession(
       path.split('/').some((part) => !part || part === '..' || part === '.')
     )
       return false
-    const prefix = string(config.pathPrefix).replace(/^\/+|\/+$/g, '')
+    const prefix = stripSurroundingSlashes(string(config.pathPrefix))
     if (prefix && !path.startsWith(`${prefix}/`)) return false
     const extensions = string(config.fileExtensions)
       .split(',')
@@ -611,8 +752,11 @@ async function createProjectSession(
     : null
   /** Commits a ref-scoped search returned, or a merge-base check placed, in the source's ref. */
   const onRef = new Set<string>()
+  /** Whether an ID or path names this project; GitLab routes project paths in any case. */
+  const namesProject = (named: string) =>
+    named === project || named.toLowerCase() === projectPath.toLowerCase()
   const permittedReference = (reference: Reference) => {
-    if (![project, projectPath].includes(reference.container ?? '')) return false
+    if (!namesProject(reference.container ?? '')) return false
     if (reference.kind === 'commits') return isCommitSha(reference.id)
     if (reference.kind !== 'code') return true
     if (!permittedPath(reference.id)) return false
@@ -628,9 +772,14 @@ async function createProjectSession(
     let metadata: Record<string, unknown> = {}
     if (reference.kind === 'issues' || reference.kind === 'merge_requests') {
       if (!/^[1-9]\d*$/.test(reference.id)) return false
+      // Memoized: the read that follows a check returns this same response, never a newer one.
       const row =
         evidence ??
-        object(await client.json(`${gitLabProjectPath(project)}/${reference.kind}/${reference.id}`))
+        object(
+          await client.json(`${gitLabProjectPath(project)}/${reference.kind}/${reference.id}`, {
+            memo: true,
+          })
+        )
       if (!evidence && (string(row.project_id) !== project || string(row.iid) !== reference.id))
         return false
       metadata = evidence ?? {
@@ -685,16 +834,14 @@ async function createProjectSession(
     async search(search: NativeSearchInput): Promise<NativePage> {
       const named = search.native?.project
       if (named !== undefined) {
-        const path = namedProjectPath(named, normalizeGitLabHost(config.host))
-        // GitLab project paths are case-insensitive.
-        if (path !== project && path.toLowerCase() !== projectPath.toLowerCase())
+        if (!namesProject(namedProjectPath(named, normalizeGitLabHost(config.host))))
           return projectNotSearched()
         if (named !== project && named !== projectPath)
           recordSearchProviderSignal('gitlab.project_normalized')
       }
       const selected = defaultKinds(kinds, search)
-      if (!selected.length)
-        return search.native?.kind ? kindNotServed(search.native.kind) : { documents: [] }
+      const undatedNote = sourceUndatedNote(kinds, search)
+      if (!selected.length) return noKindsSearched(search, undatedNote)
       const person = await gitLabPerson(client, own, search.involving)
       const request = (kind: GitLabSearchKind) =>
         searchGitLab(
@@ -718,12 +865,12 @@ async function createProjectSession(
               selected.map(request),
               'Searched administrator-configured GitLab sources with source ACLs.'
             )
-      return page
+      return withNote(page, undatedNote)
     },
     async read(reference: Reference) {
       if (!(await verify(reference)))
-        throw new NativeSearchError(
-          'unavailable',
+        throw new NativeRefusal(
+          'document_not_permitted',
           'This document is no longer available to your account.'
         )
       const document = await readGitLab(
@@ -735,8 +882,8 @@ async function createProjectSession(
         codeScope
       )
       if (!(await verify(document, document.accessMetadata)))
-        throw new NativeSearchError(
-          'unavailable',
+        throw new NativeRefusal(
+          'document_not_permitted',
           'This document is no longer available to your account.'
         )
       return document
@@ -781,6 +928,12 @@ const ANY_TERM_MAX_PROJECTS = 5
  */
 const MAX_PROJECT_CHECKS = 5
 
+/** A granted row a collection's search confirmed beyond its share, and where its page resumes after it. */
+interface SurplusRow {
+  document: NativeDocument
+  resume?: number
+}
+
 /**
  * What a page leaves out: groups that could not be searched, and results that went unchecked.
  * It also counts the projects the page opened toward {@link MAX_PROJECT_CHECKS}.
@@ -800,6 +953,27 @@ const ANY_TERM_SEARCH_MS = 1500
  */
 const ANY_TERM_RESERVE_MS = ANY_TERM_BUDGET_MS + 1000
 
+/**
+ * How many times its share of the page a combined search asks GitLab for in each collection's one
+ * request: most instance-wide results lie in projects the viewer cannot see (a viewer of the
+ * fewest groups combined may see about a tenth of them), and the extra rows refill the page
+ * without another request.
+ */
+const COMBINED_OVERFETCH = 10
+/**
+ * The most rows one combined request asks for. Issue and merge request rows carry their whole
+ * description, so a larger page risks the response size limit, which would drop the collection.
+ */
+const COMBINED_MAX_FETCH = 40
+/**
+ * The least share of the projects an organization imported from a GitLab host that a viewer must
+ * be granted across group sources before they are searched as one. A combined page keeps only the
+ * viewer's rows of {@link COMBINED_OVERFETCH} times its share, so below this share it is expected
+ * to come back short of even one page, assuming matching rows spread across projects as the
+ * projects do. Searching each group alone answers that viewer better.
+ */
+const MIN_COMBINED_GRANTED_SHARE = 1 / COMBINED_OVERFETCH
+
 const groupCursorSchema = z
   .object({
     revision: z.number().int().nonnegative(),
@@ -814,6 +988,11 @@ const groupCursorSchema = z
      * absent on cursors issued when every collection read a full page.
      */
     collectionPageSize: z.number().int().min(1).max(100).optional(),
+    /**
+     * The rows each collection's GitLab page holds, when a combined search asks for more than its
+     * share; its page numbers count pages of this size. Absent, they count shares.
+     */
+    fetchSize: z.number().int().min(2).max(COMBINED_MAX_FETCH).optional(),
     positions: z
       .array(
         z
@@ -824,6 +1003,8 @@ const groupCursorSchema = z
             cursor: z.string().max(512).optional(),
             /** A page number, as cursors issued before collection cursors carried it. */
             page: z.number().int().min(1).max(10_000).optional(),
+            /** Rows of the GitLab page at `cursor` an earlier page already read past. */
+            skip: z.number().int().min(1).max(99).optional(),
           })
           .strict()
           .transform(({ page, ...position }) => ({
@@ -854,6 +1035,48 @@ function combinedRevision(members: readonly GroupMember[]): number {
   return Number.parseInt(sha256Hex(imports.join(',')).slice(0, 12), 16)
 }
 
+/**
+ * Single-group sources whose group GitLab reported under another ID or path in the last ten
+ * minutes, by source, import revision and imported group. Their searches refuse without asking
+ * GitLab again, and an import that records the group as it now is searches at once.
+ */
+const MOVED_GROUPS = new LRUCache<string, true>({ max: 10_000, ttl: 10 * 60 * 1000 })
+
+/**
+ * Collections whose group search a GitLab backend refused in the last hour, keyed
+ * `${backend}:${kind}`. Group search of wikis, commits and code needs advanced search, so without
+ * it every search would spend a refused request against the token's search rate limit before
+ * searching the collection project by project; a confirmed collection starts there instead. A
+ * refusal is confirmed by a second, different query: the first records that query's hash, so one
+ * query GitLab rejects for itself is never taken for the backend's. Once an instance turns
+ * advanced search on, its group searches of these collections resume within the hour, as with the
+ * fork option in `gitlab.ts`.
+ */
+const REFUSED_GROUP_SEARCH = new LRUCache<string, { query: string } | true>({
+  max: 1000,
+  ttl: 60 * 60 * 1000,
+})
+
+/** Words and basic punctuation only: no quotes, wildcards, grouping or other syntax characters. */
+const PLAIN_QUERY = /^[\p{L}\p{M}\p{N}\s'’_.,?!-]*$/u
+/** GitLab's word operators (`AND`, `OR`, `NOT`) and a term excluded with a leading `-`. */
+const QUERY_OPERATOR = /(?:^|\s)(?:AND|OR|NOT)(?:\s|$)|(?:^|\s)-\S/u
+
+/**
+ * A non-empty native query with no search syntax. GitLab may refuse a query with operators or
+ * syntax characters for its own syntax, so only a plain query's refusal counts toward
+ * `REFUSED_GROUP_SEARCH`.
+ */
+const isPlainQuery = (query: string) =>
+  query.trim() !== '' && PLAIN_QUERY.test(query) && !QUERY_OPERATOR.test(query)
+
+/** Collections whose group search only advanced search answers; any other refusal is the query's. */
+const ADVANCED_GROUP_SEARCH_KINDS: ReadonlySet<GitLabSearchKind> = new Set([
+  'code',
+  'wiki',
+  'commits',
+])
+
 /** A project of a group source's imported catalog, with the source it belongs to. */
 type GroupProject = GitLabGroupScope['projects'][number] & { member: GroupMember }
 
@@ -864,8 +1087,13 @@ type GroupProject = GitLabGroupScope['projects'][number] & { member: GroupMember
  * it. One of them whose permissions or group no longer match is left out, and its pages say so.
  */
 async function createGroupSession(input: GitLabSessionInput, own: string) {
-  const { source, client } = input
+  const { source } = input
   const combined = Boolean(input.combined)
+  /** Stops a single group's other GitLab requests once its check fails, as they run alongside it. */
+  const groupRefused = new AbortController()
+  const client = combined
+    ? input.client
+    : withRequestSignal(input.client, AbortSignal.any([input.signal, groupRefused.signal]))
   const memberSources = [source, ...(input.combined?.sources ?? [])]
   const stored = await readConnectorPermissionMetadata(memberSources.map(({ id }) => id))
   /** Groups left out of every page of this session, each by its source's ID. */
@@ -898,7 +1126,10 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   })
   const [first] = members
   if (!first)
-    throw new NativeSearchError('unavailable', 'An admin must update this GitLab group connection.')
+    throw new NativeRefusal(
+      'group_not_imported',
+      'An admin must update this GitLab group connection.'
+    )
   const { csv, host } = first
   const catalog: GroupProject[] = members.flatMap((member) =>
     member.projects.map((project) => ({ ...project, member }))
@@ -906,6 +1137,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   const revision = combined ? combinedRevision(members) : first.revision
   const projectsById = groupBy(catalog, (project) => String(project.id))
   const projectsByPath = groupBy(catalog, (project) => project.path)
+  /** The catalog's paths by their lowercase form, since GitLab routes project paths in any case. */
+  const pathsByLowercase = groupBy([...projectsByPath.keys()], (path) => path.toLowerCase())
   /**
    * The candidates the viewer is granted, each through its own source. A project several sources'
    * catalogs hold is kept under every one that grants it, in member order.
@@ -969,9 +1202,60 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       return matches
     })())
   const groupMoved = () =>
-    new NativeSearchError('unavailable', 'An admin must refresh the GitLab group connection.')
-  // Combined groups are checked lazily, when their projects are returned or opened.
-  if (!combined && !(await groupMatches(first))) throw groupMoved()
+    new NativeRefusal('group_moved', 'An admin must refresh the GitLab group connection.')
+  const checkGroup = async (member: GroupMember) => {
+    if (!(await groupMatches(member))) throw groupMoved()
+  }
+  const movedKey = `${source.id}:${first.revision}:${first.group.id}:${first.group.path}`
+  let singleGroupChecked: Promise<void> | undefined
+  /**
+   * A single group is checked before its activity is listed or a project it holds opens, and
+   * alongside its searches. A failed check stops the session's other GitLab requests, and a moved
+   * group is remembered so the source's next searches refuse without asking GitLab. Combined
+   * groups are checked lazily, when their projects are returned or opened.
+   */
+  const checkSingleGroup = () => {
+    if (combined) return Promise.resolve()
+    singleGroupChecked ??= (async () => {
+      try {
+        if (MOVED_GROUPS.has(movedKey)) throw groupMoved()
+        if (!(await groupMatches(first))) {
+          MOVED_GROUPS.set(movedKey, true)
+          throw groupMoved()
+        }
+      } catch (error) {
+        groupRefused.abort()
+        throw error
+      }
+    })()
+    return singleGroupChecked
+  }
+  /**
+   * Runs a single group's search alongside its check. The check is still answered first: its
+   * refusal or error replaces whatever the search returned or threw, and a group already known to
+   * have moved or failed its check is not searched.
+   */
+  const alongsideGroupCheck = async <T>(run: () => Promise<T>): Promise<T> => {
+    if (combined) return run()
+    const checked = checkSingleGroup()
+    if (groupRefused.signal.aborted) await checked
+    checked.catch(() => {})
+    const outcome = run().then(
+      (value) => ({ value }),
+      (error: unknown) => ({ error })
+    )
+    // Waits for the search too, so nothing it started outlives a refusal.
+    const [check, settled] = await Promise.all([
+      checked.then(
+        () => undefined,
+        (error: unknown) => ({ error })
+      ),
+      outcome,
+    ])
+    if (check) throw check.error
+    if ('error' in settled) throw settled.error
+    return settled.value
+  }
   const sessions = new Map<string, ReturnType<typeof createProjectSession>>()
   const sessionKey = (project: GroupProject) => `${project.member.source.id}:${project.id}`
   /** A combined account's project session, whose documents name the source they came through. */
@@ -997,39 +1281,38 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   const session = (project: GroupProject) => {
     const { member } = project
     if (!gitLabProjectInGroup(project.path, member.group))
-      throw new NativeSearchError(
-        'unavailable',
+      throw new NativeRefusal(
+        'project_outside_group',
         'This project is outside the configured GitLab group.'
       )
     let result = sessions.get(sessionKey(project))
     if (!result) {
-      result = groupMatches(member).then((matches) => {
-        if (!matches) throw groupMoved()
-        return createProjectSession(
-          {
-            ...input,
-            source: {
-              ...member.source,
-              config: {
-                ...member.source.config,
-                scope: undefined,
-                group: undefined,
-                project: String(project.id),
-              },
+      result = createProjectSession(
+        {
+          ...input,
+          client,
+          source: {
+            ...member.source,
+            config: {
+              ...member.source.config,
+              scope: undefined,
+              group: undefined,
+              project: String(project.id),
             },
           },
-          own,
-          {
-            csv,
-            identity: {
-              connectorId: member.source.id,
-              host,
-              projectId: project.id,
-              projectPath: project.path,
-            },
-          }
-        ).then((opened) => (combined ? owned(opened, member) : opened))
-      })
+        },
+        own,
+        {
+          csv,
+          identity: {
+            connectorId: member.source.id,
+            host,
+            projectId: project.id,
+            projectPath: project.path,
+          },
+          checkGroup: () => (combined ? checkGroup(member) : checkSingleGroup()),
+        }
+      ).then((opened) => (combined ? owned(opened, member) : opened))
       const key = sessionKey(project)
       const opening = result
       sessions.set(key, opening)
@@ -1062,9 +1345,22 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     }
     throw refusal
   }
+  /**
+   * GitLab picks a group's code search backend by instance and top-level group, so every group
+   * under one top-level group shares what it refuses. The owner keeps a private host name one
+   * tenant uses from answering for another's.
+   */
+  const topLevelGroup = first.group.path.split('/')[0]?.toLowerCase()
+  const tenant = input.owner.organizationId ?? input.owner.workspaceId
   const searchScope = combined
     ? { instance: true as const, backend: `${input.combined?.accountId}/instance` }
-    : { groupId: first.group.id, backend: `${source.id}/${first.group.id}` }
+    : {
+        groupId: first.group.id,
+        backend:
+          topLevelGroup && tenant
+            ? `${tenant}/${host.toLowerCase()}/${topLevelGroup}`
+            : `${source.id}/${first.group.id}`,
+      }
   /**
    * The project's current path an issue or merge request's URL carries, if it carries one: a
    * project moved out of its group stays in the catalog until the next import. Other results are
@@ -1092,6 +1388,11 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   /**
    * One group search of one collection, keeping only projects the viewer is granted. The rows it
    * returns and keeps are counted under the search's own pass: the query as written, or any word.
+   * With a `window`, it reads GitLab's rows from `skip` on and keeps the first `keep` the viewer
+   * may see, in GitLab's order; `resume` is where the rest of GitLab's page begins, if any remains.
+   * `surplus` holds the granted rows after those, in GitLab's order, that the kept rows' own checks
+   * already confirmed, each with where GitLab's page resumes once it is shown. It stops at the
+   * first granted row those checks did not cover, so a later page reads that row again.
    */
   const searchCollection = async (
     client: NativeClient,
@@ -1099,16 +1400,47 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     kind: GitLabSearchKind,
     gaps: PageGaps,
     pass: 'all_terms' | 'any_term',
-    person?: GitLabPerson
-  ): Promise<NativePage> => {
+    person?: GitLabPerson,
+    window?: { keep: number; skip: number }
+  ): Promise<NativePage & { resume?: number; surplus?: SurplusRow[] }> => {
     const result = await searchGitLab(client, query, { ...searchScope, person })
+    const rows = result.documents
     recordSearchProviderSignal(
       pass === 'any_term' ? 'gitlab.any_term_rows_returned' : 'gitlab.rows_returned',
-      result.documents.length
+      rows.length
     )
-    const byId = new Set(result.documents.map((document) => document.container))
+    const byId = new Set(rows.map((document) => document.container))
     const candidates = [...byId].flatMap((id) => (id && projectsById.get(id)) || [])
-    const permitted = await permittedProjects(candidates)
+    let permitted = await permittedProjects(candidates)
+    const grantedById = groupBy(permitted, (project) => String(project.id))
+    /** Whether the viewer may see the row through a granted project, before any GitLab check. */
+    const grantedRow = (document: NativeDocument) => {
+      if (!maySee(document)) return false
+      const path = urlProjectPath(document)
+      return Boolean(
+        grantedById
+          .get(document.container ?? '')
+          ?.some(
+            (project) => path === undefined || gitLabProjectInGroup(path, project.member.group)
+          )
+      )
+    }
+    let resume: number | undefined
+    if (window) {
+      const kept: NativeDocument[] = []
+      for (const [index, document] of rows.entries()) {
+        if (index < window.skip || !grantedRow(document)) continue
+        kept.push(document)
+        if (kept.length === window.keep) {
+          if (index + 1 < rows.length) resume = index + 1
+          break
+        }
+      }
+      result.documents = kept
+      const containers = new Set(kept.map((document) => document.container))
+      // Only the kept rows' groups are checked and their projects opened.
+      permitted = permitted.filter((project) => containers.has(String(project.id)))
+    }
     const owners = [...new Set(permitted.map((project) => project.member))]
     const matches = await Promise.all(
       owners.map((member) =>
@@ -1139,6 +1471,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         ?.find((project) => path === undefined || gitLabProjectInGroup(path, project.member.group))
       if (owner) placed.set(document, owner)
     }
+    /** Projects opened to confirm results without a current path, under the source that opened each. */
+    const opened = new Map<string, GroupProject>()
     if (combined) {
       /**
        * Results without a current path are kept only from projects that still open where they
@@ -1161,7 +1495,6 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           return true
         }
       )
-      const opened = new Map<string, GroupProject>()
       await Promise.all(
         ids.map(async (id) => {
           for (const project of allowed.get(id) ?? []) {
@@ -1193,9 +1526,45 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       }
     }
     result.documents = result.documents.filter((document) => placed.has(document))
-    if (pass === 'all_terms')
-      recordSearchProviderSignal('gitlab.rows_granted', result.documents.length)
-    for (const document of result.documents) {
+    recordSearchProviderSignal(
+      pass === 'any_term' ? 'gitlab.any_term_rows_granted' : 'gitlab.rows_granted',
+      result.documents.length
+    )
+    const confirmed: Array<{ document: NativeDocument; index: number }> = []
+    /** The first granted row the kept rows' checks did not cover. */
+    let unconfirmed: number | undefined
+    if (resume !== undefined) {
+      const checked = new Set(owners)
+      for (const [index, document] of rows.entries()) {
+        if (index < resume || !grantedRow(document)) continue
+        const id = document.container ?? ''
+        const path = urlProjectPath(document)
+        const granting = grantedById.get(id) ?? []
+        // Only the kept rows' checks are reused: a project they opened, or groups they asked about.
+        // A group that didn't match may only have failed to answer, so its row waits for the next page.
+        const project =
+          path === undefined
+            ? opened.get(id)
+            : granting.every((granted) => checked.has(granted.member))
+              ? granting.find(
+                  (granted) =>
+                    matching.has(granted.member) && gitLabProjectInGroup(path, granted.member.group)
+                )
+              : undefined
+        if (!project) {
+          unconfirmed = index
+          break
+        }
+        placed.set(document, project)
+        confirmed.push({ document, index })
+      }
+    }
+    // Rows the viewer may not see are passed over, as between kept rows.
+    const surplus = confirmed.map(({ document }, at): SurplusRow => ({
+      document,
+      resume: confirmed[at + 1]?.index ?? unconfirmed,
+    }))
+    for (const document of [...result.documents, ...surplus.map(({ document }) => document)]) {
       const project = placed.get(document)
       if (!project) continue
       if (!document.url)
@@ -1207,7 +1576,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         )
       if (combined) document.accountId = `${PREFIX}${project.member.source.id}`
     }
-    return result
+    return resume === undefined ? result : { ...result, resume, surplus }
   }
   /**
    * The documents the reader may open, checked as results are, each project opened once. A project
@@ -1331,6 +1700,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     kinds: GitLabSearchKind[],
     raw?: string
   ): Promise<NativePage> => {
+    if (combined) recordSearchProviderSignal('gitlab.combined_members', members.length)
     const person = await gitLabPerson(client, own, search.involving)
     const gaps: PageGaps = { groups: new Set(unavailable), unchecked: false, opened: new Set() }
     /**
@@ -1343,6 +1713,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         ((hasDateBounds(search.filters) || dateSortDirection(search.filters)) &&
           !(combined && (kind === 'issues' || kind === 'merge_requests')))
       )
+    const refusedKey = (kind: GitLabSearchKind) => `${searchScope.backend}:${kind}`
     let cursor: z.output<typeof groupCursorSchema>
     if (raw) {
       try {
@@ -1351,12 +1722,20 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           JSON.parse(Buffer.from(raw.slice(3), 'base64url').toString('utf8'))
         )
       } catch {
-        throw new NativeSearchError('unavailable', 'Invalid GitLab group page.')
+        throw new NativeRefusal('invalid_cursor', 'Invalid GitLab group page.')
       }
+      const cursorShare = cursor.collectionPageSize ?? cursor.pageSize
+      const cursorFetch = cursor.fetchSize
       if (
         cursor.revision !== revision ||
         cursor.pageSize !== search.limit ||
-        (cursor.collectionPageSize ?? cursor.pageSize) > cursor.pageSize ||
+        cursorShare > cursor.pageSize ||
+        (cursorFetch !== undefined && (!combined || person || cursorFetch <= cursorShare)) ||
+        cursor.positions.some(
+          (position) =>
+            position?.skip !== undefined &&
+            (position.mode !== 'group' || position.skip >= (cursorFetch ?? 0))
+        ) ||
         cursor.kinds.join(',') !== kinds.join(',') ||
         cursor.positions.length !== kinds.length ||
         cursor.nextKind >= kinds.length ||
@@ -1364,20 +1743,27 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           (position, index) => position?.mode === 'group' && fallback(kinds[index] ?? '')
         )
       )
-        throw new NativeSearchError(
-          'unavailable',
+        throw new NativeRefusal(
+          'cursor_stale',
           'GitLab permissions or search options changed. Restart the search.'
         )
     } else {
+      const collectionPageSize = Math.max(1, Math.floor(search.limit / kinds.length))
+      const fetchSize = Math.min(COMBINED_MAX_FETCH, collectionPageSize * COMBINED_OVERFETCH)
       cursor = {
         revision,
         pageSize: search.limit,
-        collectionPageSize: Math.max(1, Math.floor(search.limit / kinds.length)),
+        collectionPageSize,
+        // A person search merges several listings, whose cursor cannot stop partway through a page.
+        ...(combined && !person && fetchSize > collectionPageSize ? { fetchSize } : {}),
         kinds,
         nextKind: 0,
         capped: false,
         positions: kinds.map((kind) => ({
-          mode: fallback(kind) ? 'project' : 'group',
+          mode:
+            fallback(kind) || (!person && REFUSED_GROUP_SEARCH.get(refusedKey(kind)) === true)
+              ? 'project'
+              : 'group',
           projectIndex: 0,
           cursor: undefined,
         })),
@@ -1389,16 +1775,46 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     let searched = false
     /** Collections a group search answered, rather than refused or failed. */
     const answered = new Set<GitLabSearchKind>()
+    /** Collections whose group search GitLab refused on this page. */
+    const refused = new Set<GitLabSearchKind>()
     let firstError: unknown
     let stopped: unknown
     const documents: NativeDocument[] = []
     /** Each collection's page size; cursors issued before shares existed read a full page each. */
     const share = cursor.collectionPageSize ?? search.limit
+    const fetchSize = cursor.fetchSize ?? share
+    /**
+     * Moves a collection's position past the rows its page used: to `resume` within GitLab's page
+     * while rows remain there, else to GitLab's next page, or the next project.
+     */
+    const advance = (index: number, result: NativePage, resume: number | undefined) => {
+      const position = cursor.positions[index]
+      if (!position) return
+      if (resume !== undefined) {
+        position.skip = resume
+        return
+      }
+      position.skip = undefined
+      cursor.capped ||= Boolean(result.hasMore && !result.nextCursor)
+      if (result.nextCursor) position.cursor = result.nextCursor
+      else if (position.mode === 'project') {
+        position.projectIndex += 1
+        position.cursor = undefined
+      } else cursor.positions[index] = null
+    }
+    /** One collection's rows for the page, and the confirmed rows it can add after them. */
+    interface Collected {
+      documents: NativeDocument[]
+      surplus: SurplusRow[]
+      /** Advances the collection past the first `count` surplus rows, once the page shows them. */
+      use?: (count: number) => void
+    }
+    const nothing: Collected = { documents: [], surplus: [] }
     /** Searches one collection's next page and advances its position past what it read. */
-    const step = async (index: number): Promise<NativeDocument[]> => {
+    const step = async (index: number): Promise<Collected> => {
       const position = cursor.positions[index]
       const kind = kinds[index]
-      if (!position || !kind) return []
+      if (!position || !kind) return nothing
       const query: NativeSearchInput = {
         ...search,
         limit: share,
@@ -1411,16 +1827,24 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         },
       }
       try {
-        let result: NativePage
+        let result: NativePage & { resume?: number; surplus?: SurplusRow[] }
         if (position.mode === 'group') {
-          result = await searchCollection(client, query, kind, gaps, 'all_terms', person)
+          result = await searchCollection(
+            client,
+            fetchSize > share ? { ...query, limit: fetchSize } : query,
+            kind,
+            gaps,
+            'all_terms',
+            person,
+            fetchSize > share ? { keep: share, skip: position.skip ?? 0 } : undefined
+          )
           answered.add(kind)
         } else {
           const permitted = await fallbackProjects()
           const project = permitted[position.projectIndex]
           if (!project) {
             cursor.positions[index] = null
-            return []
+            return nothing
           }
           result = await (
             await openOwned(await grantedOwners(project))
@@ -1438,16 +1862,17 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           recordSearchProviderSignal('gitlab.rows_granted', result.documents.length)
         }
         partial ||= Boolean(result.partial)
-        cursor.capped ||= Boolean(result.hasMore && !result.nextCursor)
-        if (result.nextCursor) position.cursor = result.nextCursor
-        else if (position.mode === 'project') {
-          position.projectIndex += 1
-          position.cursor = undefined
-        } else cursor.positions[index] = null
+        // Rows left on GitLab's page are read from that same page next.
+        advance(index, result, result.resume)
         searched = true
         const visible = result.documents.filter(maySee)
         recordSearchProviderSignal('gitlab.rows_visible', visible.length)
-        return visible
+        const surplus = result.surplus ?? []
+        return {
+          documents: visible,
+          surplus,
+          use: (count) => advance(index, result, surplus[count - 1]?.resume),
+        }
       } catch (error) {
         input.signal.throwIfAborted()
         if (
@@ -1455,11 +1880,13 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           position.mode === 'group' &&
           (error.httpStatus === 400 || error.httpStatus === 422)
         ) {
+          if (ADVANCED_GROUP_SEARCH_KINDS.has(kind)) refused.add(kind)
           position.mode = 'project'
           position.cursor = undefined
+          position.skip = undefined
           // A refused group search searched nothing, so it leaves its attempt to a project.
           attempts -= 1
-          return []
+          return nothing
         }
         if (isTransientGroupError(error)) throw error
         if (position.mode === 'group' || isReconnect(error)) {
@@ -1471,7 +1898,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         failures.push(failureMessage(error))
         position.projectIndex += 1
         position.cursor = undefined
-        return []
+        return nothing
       }
     }
     // Each round searches the remaining collections at once, starting after the last one searched,
@@ -1502,7 +1929,30 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       if (failed.length) cursor.skipped = true
       partial ||= errors.length > failed.length
       failures.push(...errors.map(failureMessage))
-      documents.push(...interleaveByRank(pages))
+      documents.push(...interleaveByRank(pages.map((page) => page.documents)))
+      // Slots a refused or short collection left empty take the others' confirmed rows, in turn.
+      const fill = interleaveByRank(
+        pages.map((page) => page.surplus.map((row) => ({ page, document: row.document })))
+      ).slice(0, Math.max(0, search.limit - documents.length))
+      for (const page of pages) {
+        const count = fill.filter((row) => row.page === page).length
+        if (count) page.use?.(count)
+      }
+      documents.push(...fill.map(({ document }) => document))
+      if (fill.length) recordSearchProviderSignal('gitlab.rows_filled', fill.length)
+    }
+    // A collection answered on the same page shows the query reached GitLab; a second query's
+    // refusal confirms the backend's. Person searches and queries with search syntax are left out:
+    // GitLab refuses those for the filter or the syntax, not the backend.
+    const text = nativeText(search)
+    if (answered.size && !person && isPlainQuery(text)) {
+      const query = sha256Hex(text)
+      for (const kind of refused) {
+        const seen = REFUSED_GROUP_SEARCH.get(refusedKey(kind))
+        if (seen === undefined) REFUSED_GROUP_SEARCH.set(refusedKey(kind), { query })
+        else if (seen !== true && seen.query !== query)
+          REFUSED_GROUP_SEARCH.set(refusedKey(kind), true)
+      }
     }
     // A rate limit or deadline with nothing found is the page's answer; otherwise it is partial.
     if (stopped !== undefined && !documents.length) throw stopped
@@ -1544,26 +1994,25 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     return withAnyTermMatches(page, search, answered, gaps)
   }
   /**
-   * The catalog's key for the project a search filter names: its ID or path as given, else the
-   * path its URL on the source's host names or its path in another case, when exactly one catalog
-   * path matches; otherwise the filter as given.
+   * The catalog's key for the project a search filter or a reference's container names: its ID or
+   * path as given, else the path its URL on the source's host names or its path in another case,
+   * when exactly one catalog path matches; otherwise the name as given.
    */
   const catalogKey = (named: string) => {
     if (projectsById.has(named) || projectsByPath.has(named)) return named
-    const path = namedProjectPath(named, host).toLowerCase()
-    const matches = [...projectsByPath.keys()].filter((key) => key.toLowerCase() === path)
+    const matches = pathsByLowercase.get(namedProjectPath(named, host).toLowerCase()) ?? []
     return matches.length === 1 ? (matches[0] ?? named) : named
   }
-  /** The sources that grant the project a reference names, in member order. */
+  /** The sources that grant the project a reference or filter names, in member order. */
   const referencedOwners = async (container?: string) => {
-    const owners = container
-      ? (projectsById.get(container) ?? projectsByPath.get(container))
-      : undefined
+    const key = container && catalogKey(container)
+    const owners = key ? (projectsById.get(key) ?? projectsByPath.get(key)) : undefined
     return owners ? permittedProjects(owners) : []
   }
   return {
     /** The viewer's own contributions to the group's projects; each entry is verified later. */
     async activity(request: NativeActivityInput): Promise<NativeActivityPage> {
+      await checkSingleGroup()
       const person = await viewerGitLabPerson(client, own)
       const projects = await fallbackProjects()
       const byId = new Map(projects.map((project) => [String(project.id), project]))
@@ -1590,8 +2039,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     async read(reference: Reference) {
       const owners = await referencedOwners(reference.container)
       if (!owners.length)
-        throw new NativeSearchError(
-          'unavailable',
+        throw new NativeRefusal(
+          'not_granted',
           'This GitLab document is not available to your account.'
         )
       return (await openOwned(owners)).read(reference)
@@ -1600,7 +2049,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       if (search.native?.project) {
         const project = catalogKey(search.native.project)
         const owners = await referencedOwners(project)
+        // A group that holds no granted project of that name asks GitLab nothing.
         if (!owners.length) return projectNotSearched()
+        await checkSingleGroup()
         if (project !== search.native.project)
           recordSearchProviderSignal('gitlab.project_normalized')
         return (await openOwned(owners)).search({
@@ -1608,68 +2059,87 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           native: { ...search.native, project },
         })
       }
-      const kinds = defaultKinds(gitLabSourceKinds(source.config), search)
-      if (!kinds.length)
-        return search.native?.kind ? kindNotServed(search.native.kind) : { documents: [] }
-      const raw = search.native?.cursor
-      if (csv && (!raw || raw.startsWith('g1.'))) return searchGroup(search, kinds, raw)
-      const projects = await fallbackProjects()
-      const legacyCursor = raw ?? `${revision}:${search.limit}:0:0:1`
-      const parts = legacyCursor.split(':')
-      // The last part is the collection's own cursor: a page, or a person search's continuation.
-      const collectionCursor = parts[4] ?? ''
-      if (
-        !/^\d{1,10}:\d{1,3}:\d{1,5}:\d:/.test(legacyCursor) ||
-        parts.length !== 5 ||
-        !(/^[1-9]\d{0,3}$/.test(collectionCursor) || isGitLabMergedCursor(collectionCursor))
-      )
-        throw new NativeSearchError('unavailable', 'Invalid GitLab group page.')
-      const [cursorRevision, pageSize, startProject = 0, startKind = 0] = parts
-        .slice(0, 4)
-        .map(Number)
-      if (cursorRevision !== revision || pageSize !== search.limit)
-        throw new NativeSearchError(
-          'unavailable',
-          'GitLab permissions or page size changed. Restart the search.'
+      return alongsideGroupCheck(async () => {
+        const sourceKinds = gitLabSourceKinds(source.config)
+        const kinds = defaultKinds(sourceKinds, search)
+        const undatedNote = sourceUndatedNote(sourceKinds, search)
+        if (!kinds.length) return noKindsSearched(search, undatedNote)
+        const raw = search.native?.cursor
+        if (csv && (!raw || raw.startsWith('g1.')))
+          return withNote(await searchGroup(search, kinds, raw), undatedNote)
+        const projects = await fallbackProjects()
+        const legacyCursor = raw ?? `${revision}:${search.limit}:0:0:1`
+        const parts = legacyCursor.split(':')
+        // The last part is the collection's own cursor: a page, or a person search's continuation.
+        const collectionCursor = parts[4] ?? ''
+        if (
+          !/^\d{1,10}:\d{1,3}:\d{1,5}:\d:/.test(legacyCursor) ||
+          parts.length !== 5 ||
+          !(/^[1-9]\d{0,3}$/.test(collectionCursor) || isGitLabMergedCursor(collectionCursor))
         )
-      let projectIndex = startProject
-      let kindIndex = startKind
-      let page = collectionCursor
-      if (projectIndex > projects.length || (kinds.length && kindIndex >= kinds.length))
-        throw new NativeSearchError('unavailable', 'Invalid GitLab group page.')
-      const documents: NativeDocument[] = []
-      const failures: string[] = []
-      let partial = false
-      let collections = 0
-      while (
-        projectIndex < projects.length &&
-        kinds.length &&
-        collections < 4 &&
-        documents.length === 0
-      ) {
-        input.signal.throwIfAborted()
-        const project = projects[projectIndex]
-        const kind = kinds[kindIndex]
-        if (!project || !kind) break
-        try {
-          const current = await (
-            await session(project)
-          ).search({
-            ...search,
-            limit: search.limit,
-            native: {
-              provider: 'gitlab',
-              query: search.query,
-              ...search.native,
-              project: String(project.id),
-              kind,
-              cursor: page === '1' ? undefined : page,
-            },
-          })
-          documents.push(...current.documents)
-          partial ||= Boolean(current.partial)
-          if (current.nextCursor) page = current.nextCursor
-          else {
+          throw new NativeRefusal('invalid_cursor', 'Invalid GitLab group page.')
+        const [cursorRevision, pageSize, startProject = 0, startKind = 0] = parts
+          .slice(0, 4)
+          .map(Number)
+        if (cursorRevision !== revision || pageSize !== search.limit)
+          throw new NativeRefusal(
+            'cursor_stale',
+            'GitLab permissions or page size changed. Restart the search.'
+          )
+        let projectIndex = startProject
+        let kindIndex = startKind
+        let page = collectionCursor
+        if (projectIndex > projects.length || (kinds.length && kindIndex >= kinds.length))
+          throw new NativeRefusal('invalid_cursor', 'Invalid GitLab group page.')
+        const documents: NativeDocument[] = []
+        const failures: string[] = []
+        let partial = false
+        let collections = 0
+        while (
+          projectIndex < projects.length &&
+          kinds.length &&
+          collections < 4 &&
+          documents.length === 0
+        ) {
+          input.signal.throwIfAborted()
+          const project = projects[projectIndex]
+          const kind = kinds[kindIndex]
+          if (!project || !kind) break
+          try {
+            const current = await (
+              await session(project)
+            ).search({
+              ...search,
+              limit: search.limit,
+              native: {
+                provider: 'gitlab',
+                query: search.query,
+                ...search.native,
+                project: String(project.id),
+                kind,
+                cursor: page === '1' ? undefined : page,
+              },
+            })
+            documents.push(...current.documents)
+            partial ||= Boolean(current.partial)
+            if (current.nextCursor) page = current.nextCursor
+            else {
+              page = '1'
+              kindIndex += 1
+              if (kindIndex >= kinds.length) {
+                kindIndex = 0
+                projectIndex += 1
+              }
+            }
+          } catch (error) {
+            input.signal.throwIfAborted()
+            if (
+              error instanceof NativeSearchError &&
+              ['reconnect', 'rate_limited'].includes(error.status)
+            )
+              throw error
+            partial = true
+            failures.push(failureMessage(error))
             page = '1'
             kindIndex += 1
             if (kindIndex >= kinds.length) {
@@ -1677,37 +2147,23 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
               projectIndex += 1
             }
           }
-        } catch (error) {
-          input.signal.throwIfAborted()
-          if (
-            error instanceof NativeSearchError &&
-            ['reconnect', 'rate_limited'].includes(error.status)
-          )
-            throw error
-          partial = true
-          failures.push(failureMessage(error))
-          page = '1'
-          kindIndex += 1
-          if (kindIndex >= kinds.length) {
-            kindIndex = 0
-            projectIndex += 1
-          }
+          collections += 1
         }
-        collections += 1
-      }
-      return {
-        documents,
-        partial,
-        ...(projectIndex < projects.length && kinds.length
-          ? {
-              nextCursor: `${revision}:${search.limit}:${projectIndex}:${kindIndex}:${page}`,
-            }
-          : {}),
-        message: joinMessages([
-          'Searched configured GitLab group projects with per-project permissions. Continue with the cursor for remaining projects and results.',
-          ...failures,
-        ]),
-      }
+        return {
+          documents,
+          partial,
+          ...(projectIndex < projects.length && kinds.length
+            ? {
+                nextCursor: `${revision}:${search.limit}:${projectIndex}:${kindIndex}:${page}`,
+              }
+            : {}),
+          message: joinMessages([
+            'Searched configured GitLab group projects with per-project permissions. Continue with the cursor for remaining projects and results.',
+            ...failures,
+            undatedNote,
+          ]),
+        }
+      })
     },
   }
 }

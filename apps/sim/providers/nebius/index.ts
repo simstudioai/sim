@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import OpenAI from 'openai'
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import {
@@ -44,7 +45,7 @@ export const nebiusProvider: ProviderConfig = {
   executeRequest: async (
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
-    if (!request.apiKey) throw new Error('API key is required for Nebius')
+    if (!request.apiKey) throw new UserFailure('API key is required for Nebius')
     const client = new OpenAI({
       ...openAICompatTransport(),
       fetch: outboundFetch,

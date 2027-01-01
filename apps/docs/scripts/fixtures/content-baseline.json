@@ -71435,8 +71435,8 @@
           "depth": 2
         },
         {
-          "title": "Read from Google Sheets V2",
-          "url": "#read-from-google-sheets-v2",
+          "title": "Read from Google Sheets",
+          "url": "#read-from-google-sheets",
           "depth": 3
         },
         {
@@ -71450,8 +71450,8 @@
           "depth": 4
         },
         {
-          "title": "Write to Google Sheets V2",
-          "url": "#write-to-google-sheets-v2",
+          "title": "Write to Google Sheets",
+          "url": "#write-to-google-sheets",
           "depth": 3
         },
         {
@@ -71465,8 +71465,8 @@
           "depth": 4
         },
         {
-          "title": "Update Google Sheets V2",
-          "url": "#update-google-sheets-v2",
+          "title": "Update Google Sheets",
+          "url": "#update-google-sheets",
           "depth": 3
         },
         {
@@ -71480,8 +71480,8 @@
           "depth": 4
         },
         {
-          "title": "Append to Google Sheets V2",
-          "url": "#append-to-google-sheets-v2",
+          "title": "Append to Google Sheets",
+          "url": "#append-to-google-sheets",
           "depth": 3
         },
         {
@@ -71495,8 +71495,8 @@
           "depth": 4
         },
         {
-          "title": "Clear Google Sheets Range V2",
-          "url": "#clear-google-sheets-range-v2",
+          "title": "Clear Google Sheets Range",
+          "url": "#clear-google-sheets-range",
           "depth": 3
         },
         {
@@ -71510,8 +71510,8 @@
           "depth": 4
         },
         {
-          "title": "Get Spreadsheet Info V2",
-          "url": "#get-spreadsheet-info-v2",
+          "title": "Get Spreadsheet Info",
+          "url": "#get-spreadsheet-info",
           "depth": 3
         },
         {
@@ -71525,8 +71525,8 @@
           "depth": 4
         },
         {
-          "title": "Create Spreadsheet V2",
-          "url": "#create-spreadsheet-v2",
+          "title": "Create Spreadsheet",
+          "url": "#create-spreadsheet",
           "depth": 3
         },
         {
@@ -71540,8 +71540,8 @@
           "depth": 4
         },
         {
-          "title": "Batch Read Google Sheets V2",
-          "url": "#batch-read-google-sheets-v2",
+          "title": "Batch Read Google Sheets",
+          "url": "#batch-read-google-sheets",
           "depth": 3
         },
         {
@@ -71555,8 +71555,8 @@
           "depth": 4
         },
         {
-          "title": "Batch Update Google Sheets V2",
-          "url": "#batch-update-google-sheets-v2",
+          "title": "Batch Update Google Sheets",
+          "url": "#batch-update-google-sheets",
           "depth": 3
         },
         {
@@ -71570,8 +71570,8 @@
           "depth": 4
         },
         {
-          "title": "Batch Clear Google Sheets V2",
-          "url": "#batch-clear-google-sheets-v2",
+          "title": "Batch Clear Google Sheets",
+          "url": "#batch-clear-google-sheets",
           "depth": 3
         },
         {
@@ -71585,8 +71585,8 @@
           "depth": 4
         },
         {
-          "title": "Copy Sheet V2",
-          "url": "#copy-sheet-v2",
+          "title": "Copy Sheet",
+          "url": "#copy-sheet",
           "depth": 3
         },
         {
@@ -71600,8 +71600,8 @@
           "depth": 4
         },
         {
-          "title": "Delete Rows from Google Sheets V2",
-          "url": "#delete-rows-from-google-sheets-v2",
+          "title": "Delete Rows from Google Sheets",
+          "url": "#delete-rows-from-google-sheets",
           "depth": 3
         },
         {
@@ -71615,8 +71615,8 @@
           "depth": 4
         },
         {
-          "title": "Delete Sheet V2",
-          "url": "#delete-sheet-v2",
+          "title": "Delete Sheet",
+          "url": "#delete-sheet",
           "depth": 3
         },
         {
@@ -71630,8 +71630,8 @@
           "depth": 4
         },
         {
-          "title": "Delete Spreadsheet V2",
-          "url": "#delete-spreadsheet-v2",
+          "title": "Delete Spreadsheet",
+          "url": "#delete-spreadsheet",
           "depth": 3
         },
         {
@@ -99978,8 +99978,8 @@
           "depth": 4
         },
         {
-          "title": "Read from Microsoft Excel V2",
-          "url": "#read-from-microsoft-excel-v2",
+          "title": "Read from Microsoft Excel",
+          "url": "#read-from-microsoft-excel",
           "depth": 3
         },
         {
@@ -99993,8 +99993,8 @@
           "depth": 4
         },
         {
-          "title": "Write to Microsoft Excel V2",
-          "url": "#write-to-microsoft-excel-v2",
+          "title": "Write to Microsoft Excel",
+          "url": "#write-to-microsoft-excel",
           "depth": 3
         },
         {

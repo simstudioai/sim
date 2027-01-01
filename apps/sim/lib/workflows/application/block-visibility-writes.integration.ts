@@ -327,6 +327,7 @@ check(
       replaceState(hiddenFrom, workflowId, stored, { ...stored.blocks, [added.id]: added })
     ).rejects.toMatchObject({
       code: 'forbidden',
+      detailCode: 'BLOCK_TYPE_NOT_AVAILABLE',
       message: expect.stringContaining('Block type "api" is not available to you'),
     })
     expect(await storedTypes(workflowId)).not.toContain('api')

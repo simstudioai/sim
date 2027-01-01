@@ -15,8 +15,6 @@ import {
 } from '@/hooks/use-composer-submission'
 import type { ChatContext } from '@/stores/panel'
 
-const MODEL_SELECTOR_OPTIONS = { showModelPicker: false, fastModeDescription: 'Fast mode' } as const
-
 /** Adds ephemeral captures to either shared chat composer at its submission boundary. */
 export function useExtensionComposer(scopeKey: string) {
   const { origins } = useExtensionIdentity()
@@ -154,7 +152,6 @@ export function useExtensionComposer(scopeKey: string) {
     attachments,
     resourceActions,
     toolbarActions,
-    modelSelectorOptions: MODEL_SELECTOR_OPTIONS,
     prepareSubmission,
     onSubmitted: clearSnapshots,
     captureError,

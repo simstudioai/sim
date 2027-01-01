@@ -66,6 +66,7 @@ export interface FreshserviceListTicketsParams
 export interface FreshserviceSearchTicketsParams extends FreshserviceAuthParams {
   query: string
   page?: number
+  perPage?: number
   workspaceId?: number
 }
 
@@ -80,6 +81,7 @@ export interface FreshserviceMoveTicketParams extends FreshserviceAuthParams {
   workspaceId: number
   groupId?: number
   responderId?: number
+  requesterId?: number
 }
 
 export interface FreshserviceDeleteTicketParams extends FreshserviceAuthParams {
@@ -110,6 +112,8 @@ export interface FreshserviceListTicketActivitiesParams extends FreshserviceAuth
 export interface FreshserviceListConversationsParams
   extends FreshserviceAuthParams, FreshservicePageParams {
   ticketId: string
+  orderBy?: string
+  orderType?: string
 }
 
 export interface FreshserviceReplyToTicketParams extends FreshserviceAuthParams {
@@ -184,7 +188,8 @@ export interface FreshserviceGetServiceItemParams extends FreshserviceAuthParams
   serviceItemId: string
 }
 
-export interface FreshserviceListServiceCategoriesParams extends FreshserviceAuthParams {
+export interface FreshserviceListServiceCategoriesParams
+  extends FreshserviceAuthParams, FreshservicePageParams {
   workspaceId?: number
 }
 
@@ -197,9 +202,13 @@ export interface FreshserviceCreateServiceRequestParams extends FreshserviceAuth
   childItems?: unknown[] | string
   parentTicketId?: string
   workspaceId?: number
+  subject?: string
+  fromDate?: string
+  toDate?: string
 }
 
-export interface FreshserviceListRequestedItemsParams extends FreshserviceAuthParams {
+export interface FreshserviceListRequestedItemsParams
+  extends FreshserviceAuthParams, FreshservicePageParams {
   ticketId: string
 }
 
@@ -207,6 +216,7 @@ export interface FreshserviceAddRequestedItemParams extends FreshserviceAuthPara
   ticketId: string
   serviceItemId: string
   customFields?: Record<string, unknown> | string
+  quantity?: number
 }
 
 export interface FreshserviceUpdateRequestedItemParams extends FreshserviceAuthParams {
@@ -215,6 +225,10 @@ export interface FreshserviceUpdateRequestedItemParams extends FreshserviceAuthP
   quantity?: number
   stage?: number
   customFields?: Record<string, unknown> | string
+  remarks?: string
+  fromDate?: string
+  toDate?: string
+  locationId?: number
 }
 
 export interface FreshserviceListApprovalsParams extends FreshserviceAuthParams {
@@ -346,6 +360,7 @@ export interface FreshserviceServiceItemResponse extends ToolResponse {
 export interface FreshserviceServiceCategoriesResponse extends ToolResponse {
   output: {
     serviceCategories: FreshserviceRecord[]
+    nextPage: number | null
   }
 }
 
@@ -358,6 +373,7 @@ export interface FreshserviceServiceRequestResponse extends ToolResponse {
 export interface FreshserviceRequestedItemsResponse extends ToolResponse {
   output: {
     requestedItems: FreshserviceRecord[]
+    nextPage: number | null
   }
 }
 
@@ -413,7 +429,7 @@ export interface FreshserviceCreateProblemParams extends FreshserviceAuthParams 
   priority: number
   status: number
   impact: number
-  dueBy: string
+  dueBy?: string
   knownError?: boolean
   agentId?: number
   groupId?: number
@@ -431,6 +447,10 @@ export interface FreshserviceGetProblemParams extends FreshserviceAuthParams {
 }
 
 export interface FreshserviceListProblemsParams extends FreshserviceAuthParams {
+  filterName?: string
+  requesterId?: number
+  email?: string
+  updatedSince?: string
   workspaceId?: number
   page?: number
   perPage?: number
@@ -463,7 +483,7 @@ export interface FreshserviceCreateChangeParams extends FreshserviceAuthParams {
   email?: string
   requesterId?: number
   priority: number
-  status: number
+  status?: number
   impact: number
   risk: number
   changeType: number
@@ -486,6 +506,9 @@ export interface FreshserviceGetChangeParams extends FreshserviceAuthParams {
 export interface FreshserviceListChangesParams extends FreshserviceAuthParams {
   query?: string
   view?: string
+  filterName?: string
+  requesterId?: number
+  email?: string
   updatedSince?: string
   orderBy?: string
   orderType?: string
@@ -541,6 +564,7 @@ export interface FreshserviceGetReleaseParams extends FreshserviceAuthParams {
 }
 
 export interface FreshserviceListReleasesParams extends FreshserviceAuthParams {
+  filterName?: string
   workspaceId?: number
   page?: number
   perPage?: number
@@ -617,6 +641,8 @@ export interface FreshserviceCreateAssetParams extends FreshserviceAuthParams {
   locationId?: number
   assignedOn?: string
   typeFields?: Record<string, unknown> | string
+  userEmail?: string
+  endOfLife?: string
   workspaceId?: number
 }
 
@@ -635,6 +661,8 @@ export interface FreshserviceUpdateAssetParams extends FreshserviceAuthParams {
   locationId?: number
   assignedOn?: string
   typeFields?: Record<string, unknown> | string
+  userEmail?: string
+  endOfLife?: string
 }
 
 export interface FreshserviceDeleteAssetParams extends FreshserviceAuthParams {
@@ -696,6 +724,10 @@ export interface FreshserviceListRequestersParams extends FreshserviceAuthParams
   email?: string
   query?: string
   includeAgents?: boolean
+  active?: boolean
+  externalId?: string
+  orderBy?: string
+  orderType?: string
   page?: number
   perPage?: number
 }
@@ -714,6 +746,11 @@ export interface FreshserviceCreateRequesterParams extends FreshserviceAuthParam
   timeZone?: string
   language?: string
   address?: string
+  timeFormat?: string
+  backgroundInformation?: string
+  vipUser?: boolean
+  externalId?: string
+  canSeeDepartmentTickets?: boolean
   customFields?: Record<string, unknown> | string
 }
 
@@ -732,6 +769,11 @@ export interface FreshserviceUpdateRequesterParams extends FreshserviceAuthParam
   timeZone?: string
   language?: string
   address?: string
+  timeFormat?: string
+  backgroundInformation?: string
+  vipUser?: boolean
+  externalId?: string
+  canSeeDepartmentTickets?: boolean
   customFields?: Record<string, unknown> | string
 }
 
@@ -739,6 +781,7 @@ export interface FreshserviceListAgentsParams extends FreshserviceAuthParams {
   email?: string
   active?: boolean
   state?: string
+  externalId?: string
   query?: string
   page?: number
   perPage?: number
@@ -777,6 +820,115 @@ export interface FreshserviceRequesterIdParams extends FreshserviceAuthParams {
 
 export interface FreshserviceAgentIdParams extends FreshserviceAuthParams {
   agentId: string
+}
+
+export interface FreshserviceAgentFields {
+  firstName?: string
+  lastName?: string
+  email?: string
+  occasional?: boolean
+  jobTitle?: string
+  workPhone?: string
+  mobilePhone?: string
+  departmentIds?: string
+  canSeeDepartmentTickets?: boolean
+  reportingManagerId?: number
+  locationId?: number
+  timeZone?: string
+  timeFormat?: string
+  language?: string
+  address?: string
+  backgroundInformation?: string
+  signature?: string
+  externalId?: string
+  memberOf?: string
+  observerOf?: string
+  roles?: unknown[] | string
+  workspaceIds?: string
+  customFields?: Record<string, unknown> | string
+}
+
+export interface FreshserviceCreateAgentParams
+  extends FreshserviceAuthParams, FreshserviceAgentFields {
+  firstName: string
+  email: string
+}
+
+export interface FreshserviceUpdateAgentParams
+  extends FreshserviceAuthParams, FreshserviceAgentFields {
+  agentId: string
+}
+
+export interface FreshserviceListRolesParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceDeleteTaskParams extends FreshserviceAuthParams {
+  recordType?: string
+  recordId: string
+  taskId: string
+}
+
+export interface FreshserviceDeleteConversationParams extends FreshserviceAuthParams {
+  conversationId: string
+}
+
+export interface FreshserviceRecordActionParams extends FreshserviceAuthParams {
+  recordType: string
+  recordId: string
+}
+
+export interface FreshserviceGetCsatResponseParams extends FreshserviceAuthParams {
+  ticketId: string
+}
+
+export interface FreshserviceListCannedResponseFoldersParams extends FreshserviceAuthParams {
+  workspaceId?: number
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceListCannedResponsesParams extends FreshserviceAuthParams {
+  folderId?: string
+  workspaceId?: number
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceGetCannedResponseParams extends FreshserviceAuthParams {
+  cannedResponseId: string
+}
+
+export interface FreshserviceListCustomObjectsParams extends FreshserviceAuthParams {
+  workspaceId?: number
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceGetCustomObjectParams extends FreshserviceAuthParams {
+  customObjectId: string
+}
+
+export interface FreshserviceListCustomObjectRecordsParams extends FreshserviceAuthParams {
+  customObjectId: string
+  query?: string
+  pageSize?: number
+  nextPageLink?: string
+}
+
+export interface FreshserviceCustomObjectRecordParams extends FreshserviceAuthParams {
+  customObjectId: string
+  recordData: Record<string, unknown> | string
+}
+
+export interface FreshserviceUpdateCustomObjectRecordParams extends FreshserviceCustomObjectRecordParams {
+  customObjectRecordId: string
+}
+
+export interface FreshserviceDeleteCustomObjectRecordParams extends FreshserviceAuthParams {
+  customObjectId: string
+  customObjectRecordId: string
 }
 
 export interface FreshserviceListDepartmentsParams extends FreshserviceAuthParams {
@@ -972,6 +1124,7 @@ export interface FreshserviceJobResponse extends ToolResponse {
 export interface FreshserviceRelationshipIdsResponse extends ToolResponse {
   output: {
     relationshipIds: string
+    failed?: FreshserviceRecord[]
   }
 }
 
@@ -1139,7 +1292,8 @@ export interface FreshserviceListTimeEntriesParams extends FreshserviceAuthParam
 export interface FreshserviceCreateTimeEntryParams extends FreshserviceAuthParams {
   ticketId: string
   agentId: number
-  timeSpent: string
+  timeSpent?: string
+  timerRunning?: boolean
   note?: string
   billable?: boolean
   executedAt?: string
@@ -1167,6 +1321,7 @@ export interface FreshserviceTimeEntryIdParams extends FreshserviceAuthParams {
 export interface FreshserviceUpdateTimeEntryParams extends FreshserviceTimeEntryIdParams {
   agentId: number
   timeSpent?: string
+  timerRunning?: boolean
   note?: string
   billable?: boolean
   executedAt?: string
@@ -1182,5 +1337,90 @@ export interface FreshserviceTimeEntryIdResponse extends ToolResponse {
 export interface FreshserviceAgentIdResponse extends ToolResponse {
   output: {
     agentId: string
+  }
+}
+
+export interface FreshserviceRolesResponse extends ToolResponse {
+  output: {
+    roles: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceTaskIdResponse extends ToolResponse {
+  output: {
+    taskId: string
+  }
+}
+
+export interface FreshserviceConversationIdResponse extends ToolResponse {
+  output: {
+    conversationId: string
+  }
+}
+
+export interface FreshserviceRecordIdResponse extends ToolResponse {
+  output: {
+    recordType: string
+    recordId: string
+  }
+}
+
+export interface FreshserviceCsatResponse extends ToolResponse {
+  output: {
+    csatResponse: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceCannedResponseFoldersResponse extends ToolResponse {
+  output: {
+    cannedResponseFolders: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceCannedResponsesResponse extends ToolResponse {
+  output: {
+    cannedResponses: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceCannedResponseResponse extends ToolResponse {
+  output: {
+    cannedResponse: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceCustomObjectsResponse extends ToolResponse {
+  output: {
+    customObjects: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceCustomObjectResponse extends ToolResponse {
+  output: {
+    customObject: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceCustomObjectRecordsResponse extends ToolResponse {
+  output: {
+    records: FreshserviceRecord[]
+    totalRecords: number | null
+    nextPageLink: string | null
+  }
+}
+
+export interface FreshserviceCustomObjectRecordResponse extends ToolResponse {
+  output: {
+    record: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceCustomObjectRecordIdResponse extends ToolResponse {
+  output: {
+    customObjectRecordId: string
   }
 }

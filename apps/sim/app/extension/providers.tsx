@@ -19,7 +19,6 @@ const ExtensionIdentityContext = createContext<ExtensionIdentity | null>(null)
 
 interface ExtensionProvidersProps extends ExtensionIdentity {
   children: ReactNode
-  modelSelectorEnabled: boolean
   planModeEnabled: boolean
 }
 
@@ -27,7 +26,6 @@ export function ExtensionProviders({
   children,
   origins,
   userId,
-  modelSelectorEnabled,
   planModeEnabled,
 }: ExtensionProvidersProps) {
   const focusComposer = useRef<ChatInputFocusHandle | null>(null)
@@ -53,7 +51,6 @@ export function ExtensionProviders({
           dashboards: false,
           'workflow-tests': false,
           changelog: false,
-          'mothership-model-selector': modelSelectorEnabled,
           'mothership-plan-mode': planModeEnabled,
         }}
       >

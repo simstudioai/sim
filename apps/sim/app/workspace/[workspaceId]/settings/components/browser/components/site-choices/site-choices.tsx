@@ -44,7 +44,7 @@ export function SiteChoices() {
   return (
     <>
       {agentSignIns.length > 0 && revokeAgentSignIn && (
-        <SettingsSection label='Sites the agent can sign in to'>
+        <SettingsSection label='Sites Chat can sign in to'>
           <div className={RESOURCE_LIST_STACK}>
             {agentSignIns.map((grant) => {
               const key = `${grant.origin}\u0000${grant.credentialId}`

@@ -43,13 +43,7 @@ export const freshserviceListServiceItemsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Workspace ID; the primary workspace when omitted',
     },
-    page: FRESHSERVICE_PAGE_PARAMS.page,
-    perPage: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Results per page, from 1 to 30 (default 30)',
-    },
+    ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_READ,
@@ -57,7 +51,7 @@ export const freshserviceListServiceItemsTool: ToolConfig<
       freshserviceUrl(params.domain, '/service_catalog/items', {
         category_id: freshserviceNumber(params.categoryId, 'categoryId'),
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
-        ...freshservicePage(params, 30),
+        ...freshservicePage(params),
       }),
   },
   transformResponse: async (response) => {

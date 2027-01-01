@@ -3,6 +3,7 @@ import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import OpenAI from 'openai'
 import type { ChatCompletionChunk } from 'openai/resources/chat/completions'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
@@ -66,7 +67,12 @@ const THINKING_TOGGLE_MODELS = new Set(
  * The K3 series, which accepts `tool_choice: "required"` (Kimi's Model Parameter Reference), so a
  * named tool is forced by offering only that tool.
  */
-const REQUIRED_TOOL_CHOICE_MODELS = new Set(['kimi-k3', 'kimi-k3.1-pro'])
+const REQUIRED_TOOL_CHOICE_MODELS = new Set([
+  'kimi-k3',
+  'kimi-k3.1-pro',
+  'kimi-k3.1-pro-highspeed',
+  'kimi-k3.2-flash',
+])
 
 function buildRequiredToolPayload(
   tools: OpenAI.Chat.Completions.ChatCompletionTool[],
@@ -123,7 +129,7 @@ export const kimiProvider: ProviderConfig = {
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
     if (!request.apiKey) {
-      throw new Error('API key is required for Kimi')
+      throw new UserFailure('API key is required for Kimi')
     }
 
     const providerStartTime = Date.now()

@@ -24,6 +24,7 @@ import {
 export const organizationConnectionRequestOperations = {
   read: defineOrganizationOperation({
     id: 'organization_accounts.connection_requests.read',
+    pageRead: true,
     contentDelivery: 'none',
     minimumRole: 'admin',
     principalKinds: ['session', 'organization_delegated'],

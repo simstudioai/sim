@@ -82,6 +82,11 @@ export interface NativeDocument {
    * never projected into a search or read result.
    */
   contributors?: readonly LiveContributor[] | undefined
+  /**
+   * The provider's metadata says it will refuse this account an export or download of the item.
+   * Server-only: never projected into a search or read result.
+   */
+  downloadBlocked?: true
 }
 
 /** What a person did on an item, as its source records it. */
@@ -143,6 +148,11 @@ export interface NativePage {
   hasMore?: boolean
   /** Coverage is degraded: a collection failed, a cap applied, or evidence was dropped. */
   partial?: boolean
+  /**
+   * The documents are one sequence the provider returned in the requested date order, on the date
+   * `sourceDate` reads, so later pages hold only matches past the last of them.
+   */
+  dateOrdered?: true
   message?: string
   /**
    * The account holds nothing the query names, such as its project or collection, so it searched
@@ -163,9 +173,18 @@ export interface NativeRequestOptions {
   service?: NativeService
   /** Cancels this request alongside the client's own signal. */
   signal?: AbortSignal
+  /** Milliseconds to wait for the response headers and each body chunk; defaults to ten seconds. */
+  timeoutMs?: number
 }
 
 export interface NativeClient {
+  /**
+   * Charges one request to the budget, as sending a request would, throwing when the budget is
+   * spent. Clients without a budget omit it.
+   */
+  charge?(): void
+  /** Requests the budget can still charge; clients without a budget omit it. */
+  remaining?(): number
   json(
     path: string,
     options?: NativeRequestOptions & {
@@ -173,6 +192,11 @@ export interface NativeClient {
       body?: unknown
       /** Reuse this client's earlier response to the same GET instead of requesting it again. */
       memo?: boolean
+      /**
+       * Send without charging the request budget: the caller {@link NativeClient.charge}s it once
+       * its answer is used and discards it otherwise, and bounds how many it sends.
+       */
+      uncharged?: boolean
     }
   ): Promise<unknown>
   text(
@@ -208,6 +232,11 @@ export interface NativeSearchInput {
   signal?: AbortSignal
   /** Asks for who worked on each item, which some providers fetch only on request. */
   contributors?: boolean | undefined
+  /**
+   * The searched connection's stable ID, never its credential. Keys hints a provider checks
+   * against a fresh answer before using, such as the calendars Calendar listed recently.
+   */
+  accountId?: string
 }
 
 /**

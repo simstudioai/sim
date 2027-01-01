@@ -76,7 +76,7 @@ export function useSecretValue({ workspaceId, credential }: UseSecretValueParams
         const { data: latest } = await refetchPersonal()
         if (!latest) {
           toast.error("Couldn't save value", {
-            description: 'Could not load your latest secrets. Please try again in a moment.',
+            description: 'Could not load your latest secrets. Try again in a moment.',
           })
           logger.warn('Aborted personal secret save: latest environment unavailable')
           return false
@@ -92,7 +92,7 @@ export function useSecretValue({ workspaceId, credential }: UseSecretValueParams
       return true
     } catch (error) {
       toast.error("Couldn't save value", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+        description: getErrorMessage(error, 'Try again in a moment.'),
       })
       logger.error('Failed to save secret value', error)
       return false

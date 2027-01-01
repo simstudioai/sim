@@ -1,23 +1,14 @@
 import { AuditAction, AuditResourceType, recordAccessDenied, servedRequest } from '@sim/audit'
-import {
-  type Principal,
-  resolvePrincipalAuditAttribution,
-  resolvePrincipalSubjectUserId,
-} from '@sim/auth/principal'
+import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { organization } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import { getMemberOrganizationId } from '@/lib/auth/security-policy'
+import { isAppRead, namedCaller } from '@/lib/core/application/audited-caller'
 import { type ForbiddenDetailCode, ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { ApplicationOperation } from '@/lib/core/application/operation'
-import { OrganizationApiKeyNotPermittedError } from '@/lib/core/application/organization-api-key-authorization'
-import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
-import {
-  DelegatedWorkspaceAuthorizationError,
-  NoWorkspaceAccessError,
-  WorkspaceApiKeyScopeAuthorizationError,
-} from '@/lib/core/application/workspace-authorization'
+import { hasNoReach, isRefusalError, refusalReason } from '@/lib/core/application/refusal-reason'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const logger = createLogger('RefusalAudit')
@@ -38,6 +29,7 @@ const NOT_ABOUT_THE_CALLER: ReadonlySet<ForbiddenDetailCode> = new Set<Forbidden
   'CONNECTOR_MANAGED_RESOURCE_READ_ONLY',
   'SCIM_MANAGED_MEMBERSHIP',
   'TRANSCRIPT_UNAVAILABLE',
+  'BLOCK_TYPE_NOT_AVAILABLE',
 ])
 
 /** The tenant a refused caller reached for; a null workspace means the organization itself. */
@@ -77,19 +69,12 @@ export function recordOperationRefusal(refusal: OperationRefusal): void {
   })
 }
 
-/**
- * Whether the app read something a permission group hides from the person using it. Pages ask for
- * tables, skills, and connections as they load, so opening one is not an attempt to reach them. A
- * write, and any read by a key or a connected app, is.
- */
+/** Whether the app read something a permission group hides from the person using it. */
 function isHiddenFeatureRead({ error, principal, operation }: OperationRefusal): boolean {
   return (
-    principal.kind === 'session' &&
     error instanceof ForbiddenOperationError &&
     error.detailCode === 'PERMISSION_GROUP_CAPABILITY_BLOCKED' &&
-    !('mutates' in operation && operation.mutates) &&
-    (operation.oauthScope === 'api:read' ||
-      ('minimumRole' in operation && operation.minimumRole === 'read'))
+    isAppRead(principal, operation)
   )
 }
 
@@ -106,20 +91,9 @@ function isUnsupportedForRun({ error, principal }: OperationRefusal): boolean {
   )
 }
 
-/** Refused for having no reach into the target at all, which most surfaces answer as a 404. */
-function hasNoReach(error: OrchestrationError): boolean {
-  return (
-    error instanceof NoWorkspaceAccessError ||
-    error instanceof WorkspaceApiKeyScopeAuthorizationError ||
-    error instanceof DelegatedWorkspaceAuthorizationError ||
-    error instanceof OrganizationMembershipNotFoundError ||
-    error instanceof OrganizationApiKeyNotPermittedError
-  )
-}
-
 function isRefusal(error: unknown): error is OrchestrationError {
   if (error instanceof ForbiddenOperationError) return !NOT_ABOUT_THE_CALLER.has(error.detailCode)
-  return error instanceof OrchestrationError && (error.code === 'forbidden' || hasNoReach(error))
+  return error instanceof OrchestrationError && isRefusalError(error)
 }
 
 async function writeRefusal(
@@ -139,12 +113,7 @@ async function writeRefusal(
   /** An outsider's organization id is only what they typed, so it may name no organization. */
   if (isOutsider && target?.workspaceId === null && !(await organizationExists(target))) return
 
-  const reason =
-    error instanceof ForbiddenOperationError
-      ? error.detailCode
-      : hasNoReach(error)
-        ? 'NO_ACCESS'
-        : 'FORBIDDEN'
+  const reason = refusalReason(error)
   const caller = isOutsider
     ? { actorId: null, actor: { kind: principal.kind } }
     : namedCaller(principal)
@@ -170,19 +139,6 @@ async function writeRefusal(
       ...(isOutsider ? { request: servedRequest() } : {}),
     },
   })
-}
-
-/** The usual audit attribution, without the id minted for each delegated call. */
-function namedCaller(principal: Principal): {
-  actorId: string | null
-  actorName?: string
-  actor: object
-} {
-  const attribution = resolvePrincipalAuditAttribution(principal)
-  const { actor } = attribution
-  if (!('delegationId' in actor)) return attribution
-  const { delegationId, ...sharedActor } = actor
-  return { ...attribution, actor: sharedActor }
 }
 
 /** The workspace or organization that issued the credential, or that its user is a member of. */

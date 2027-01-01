@@ -131,7 +131,7 @@ export const updateCredentialGroupSettings = defineAuthorizedWorkspaceUseCase({
       validateUpdateCredentialGroupInput(input.update)
     )
     if (!credentialGroup) {
-      throw new OrchestrationError('not_found', 'Connected accounts not found')
+      throw new OrchestrationError('not_found', 'Credential group not found')
     }
     return { credentialGroup }
   },

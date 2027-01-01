@@ -15,7 +15,7 @@ import {
 } from '@/lib/billing/core/attribution'
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
 import { closeSearchAnswer, linkSearchAnswerCost } from '@/lib/billing/search-requests/record'
-import { endsWithUsageUpgradeTag } from '@/lib/billing/usage-upgrade'
+import { usageUpgradeMessage } from '@/lib/billing/usage-upgrade'
 import { env } from '@/lib/core/config/env'
 import { isCopilotToolPermissionsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { withFileOwnerContext } from '@/lib/mothership/application/file-owner-context'
@@ -36,7 +36,6 @@ import {
   type CopilotEnvironmentContext,
   prepareCopilotEnvironmentContext,
 } from '@/lib/mothership/environment-context'
-import { isMothershipModelSelectorEnabled } from '@/lib/mothership/feature-flags'
 import {
   MothershipStreamV1CompletionStatus,
   MothershipStreamV1EventType,
@@ -279,10 +278,30 @@ function nonBlankString(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined
 }
 
+/**
+ * An interactive turn's answer text, with a blank line where a main-lane tool call split it (none
+ * where either side already breaks the line). Whitespace-only segments are dropped;
+ * `accumulatedContent` stays unjoined because stream reconciliation relies on its length.
+ */
+function segmentedAnswerContent(context: StreamingContext): string {
+  const text = context.accumulatedContent
+  let joined = ''
+  let start = 0
+  for (const end of [...context.answerBreaks.values(), text.length]) {
+    const segment = text.slice(start, end)
+    start = end
+    if (!segment.trim()) continue
+    const direct = !joined || joined.endsWith('\n') || segment.startsWith('\n')
+    joined += direct ? segment : `\n\n${segment}`
+  }
+  return joined || text
+}
+
 function resultContent(context: StreamingContext, options: CopilotLifecycleOptions): string {
   if (options.interactive === false && context.sawMainToolCall) {
     return context.finalAssistantContent
   }
+  if (options.interactive === true) return segmentedAnswerContent(context)
   return context.accumulatedContent
 }
 
@@ -691,7 +710,7 @@ export async function runCopilotLifecycle(
         succeeded &&
         execContext.requestMode === 'assistant' &&
         context.messageId &&
-        endsWithUsageUpgradeTag(context.accumulatedContent)
+        usageUpgradeMessage(context.accumulatedContent) !== undefined
       )
         await closeSearchAnswer(context.messageId, 'refused')
 
@@ -763,7 +782,10 @@ export async function runCopilotLifecycle(
       const result: OrchestratorResult = {
         success: false,
         cancelled: wasCancelled,
-        content: context.accumulatedContent,
+        content:
+          lifecycleOptions.interactive === true
+            ? segmentedAnswerContent(context)
+            : context.accumulatedContent,
         contentBlocks: context.contentBlocks,
         toolCalls: buildToolCallSummaries(context),
         chatId: context.chatId,
@@ -1457,8 +1479,8 @@ async function withEnterpriseByokKey(
   const byokApiKey = await resolveEnterpriseByokKey(workspaceId)
   const refreshed = omit(payload, [
     'byokApiKey',
-    /** The hidden hosted default must not override the customer-key provider pin. */
-    ...(byokApiKey && !(await isMothershipModelSelectorEnabled()) ? ['modelSelection'] : []),
+    /** A hosted model pick must not override the customer-key provider pin. */
+    ...(byokApiKey ? ['modelSelection'] : []),
   ])
   return byokApiKey ? { ...refreshed, byokApiKey } : refreshed
 }

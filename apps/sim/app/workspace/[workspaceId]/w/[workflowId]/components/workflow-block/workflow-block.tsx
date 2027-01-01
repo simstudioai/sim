@@ -23,7 +23,7 @@ import {
   SubBlockRowView,
   WorkflowBlockView,
 } from '@sim/workflow-renderer'
-import { wouldCreateCycle } from '@sim/workflow-types/workflow'
+import { isWorkflowBlockProtected, wouldCreateCycle } from '@sim/workflow-types/workflow'
 import {
   type Node,
   type NodeProps,
@@ -822,6 +822,9 @@ export const WorkflowBlock = memo(function WorkflowBlock({
    * deployment snapshot, a copilot edit).
    */
   const errorOutputEnabled = Boolean(currentBlock?.errorEnabled || hasErrorConnection)
+  const isProtected = useWorkflowStore(
+    useCallback((state) => isWorkflowBlockProtected(id, state.blocks), [id])
+  )
   const handleToggleErrorOutput = useCallback(
     (next: boolean) => {
       const store = useWorkflowStore.getState()
@@ -1361,7 +1364,9 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       hasErrorConnection={hasErrorConnection}
       errorOutputEnabled={errorOutputEnabled}
       onToggleErrorOutput={
-        canEditWorkflow && data.onSetErrorOutputEnabled ? handleToggleErrorOutput : undefined
+        canEditWorkflow && !isProtected && data.onSetErrorOutputEnabled
+          ? handleToggleErrorOutput
+          : undefined
       }
       highlightedHandles={highlightedHandles}
     />

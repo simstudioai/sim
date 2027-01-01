@@ -1,4 +1,4 @@
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import { buildMailchimpUrl, MAILCHIMP_ERROR_EXTRACTOR } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -24,6 +24,7 @@ export const mailchimpDeleteInterestTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -65,12 +66,7 @@ export const mailchimpDeleteInterestTool: ToolConfig<
     }),
   },
 
-  transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'delete_interest')
-    }
-
+  transformResponse: async () => {
     return {
       success: true,
     }

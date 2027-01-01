@@ -21,7 +21,6 @@ import {
   usageBucketTimestamps,
   usageWindowBounds,
 } from '@/lib/billing/core/usage-analytics'
-import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   type AuthorizedOrganizationUsageContext,
@@ -67,21 +66,17 @@ async function resolveActivityScope(
 }
 
 /**
- * Reads through the hourly rollup when the organization's flag is on and the rollup can serve the
- * window, and through the legacy queries otherwise. The rollup reproduces the legacy results
- * exactly, so the fallback is invisible; a rollup read that fails falls back too, so turning the
- * flag on can never fail a request the legacy read would answer.
+ * Reads through the hourly rollup when it can serve the window, and through the source queries
+ * otherwise (before the backfill finishes, while maintenance lags, or when too many hours are
+ * being recounted). The rollup reproduces the source results exactly, so the fallback is
+ * invisible; a rollup read that fails falls back too, so the rollup can never fail a request the
+ * source read would answer.
  */
 async function readThroughRollup<T>(
   scope: ActivityScope,
   rollup: () => Promise<T | null>,
-  legacy: () => Promise<T>
+  source: () => Promise<T>
 ): Promise<T> {
-  if (
-    !(await isFeatureEnabled('organization-activity-rollup-reads', { orgId: scope.organizationId }))
-  ) {
-    return legacy()
-  }
   try {
     const result = await rollup()
     if (result !== null) return result
@@ -91,7 +86,7 @@ async function readThroughRollup<T>(
       error: getErrorMessage(error),
     })
   }
-  return legacy()
+  return source()
 }
 
 export const getOrganizationActivitySummary = defineAuthorizedOrganizationUsageUseCase({

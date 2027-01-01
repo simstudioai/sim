@@ -30,7 +30,7 @@ export const PATCH = withRouteHandler(
   )(
     async (
       request: NextRequest,
-      { userId, userName, userEmail, workspaceId, requestId, permission },
+      { userId, userName, userEmail, personUserId, workspaceId, requestId, permission },
       { params }
     ) => {
       try {
@@ -54,6 +54,7 @@ export const PATCH = withRouteHandler(
         const result = await performUpdateMcpServer({
           workspaceId,
           userId,
+          configuredBy: personUserId,
           actorName: userName,
           actorEmail: userEmail,
           serverId,

@@ -160,6 +160,11 @@ export interface ProviderToolConfig {
    * alone does not stop a model from emitting one anyway.
    */
   modelBlockedParams?: string[]
+  /**
+   * The params the block's password fields fill, masked in the tool-call record
+   * (`toolCalls[].arguments`) a run returns whatever they are named.
+   */
+  passwordParams?: readonly string[]
   /** Block-level params transformer — converts SubBlock values to tool-ready params */
   paramsTransform?: (params: Record<string, any>) => Record<string, any>
   /**

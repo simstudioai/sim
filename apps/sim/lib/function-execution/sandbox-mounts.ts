@@ -269,8 +269,8 @@ export function planUserFileMounts(
  * tool-file check used by ordinary integrations. For an `execution/` key the
  * latter grants on workspace membership alone, which would let a Function block
  * mount any execution file from any past run of any workflow in the workspace;
- * this one additionally requires the workflow to match and the key to be in the
- * execution's allowlist. It is asserted before the transport branches, because
+ * this one additionally requires the file to come from a run this one may read, or
+ * its key to be in the execution's allowlist. It is asserted before the transport branches, because
  * the URL path never reads the bytes and so never reaches the check embedded in
  * the reader.
  */

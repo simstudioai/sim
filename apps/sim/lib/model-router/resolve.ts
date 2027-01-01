@@ -11,6 +11,7 @@ import type {
 } from '@/lib/mothership/generated/model-router'
 import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import { validateModelProvider } from '@/lib/permission-groups/permission-check'
 import type { ExecutionContext } from '@/executor/types'
 import type { ModelCost } from '@/providers/cost-policy'
@@ -224,13 +225,16 @@ function writeDecisionCache(key: string, tier: AutoTierId): void {
  * (`hasHostedModelKey`, which resolves no key). Only a confirmed refusal rules a model out: a
  * key check that fails (a database blip, a payer balance that cannot be read) leaves the choice
  * to the provider call instead of walking every candidate into the fallback. A run without a
- * workspace resolves its key at the provider.
+ * workspace resolves its key at the provider. A candidate is only asked about here: the caller
+ * validates the model it goes on to run, which is when an exemption counts as used.
  */
 async function canServeModel(model: string, ctx: ExecutionContext): Promise<boolean> {
   let providerId: string
   try {
     providerId = getProviderFromModel(model)
-    await validateModelProvider(ctx.userId, ctx.workspaceId ?? undefined, model, ctx)
+    await withoutExemptionListener(() =>
+      validateModelProvider(ctx.userId, ctx.workspaceId ?? undefined, model, ctx)
+    )
   } catch {
     logger.info('sim-auto candidate not permitted, trying the next one', { model })
     return false

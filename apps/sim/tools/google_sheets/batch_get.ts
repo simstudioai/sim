@@ -11,7 +11,7 @@ export const batchGetV2Tool: ToolConfig<
   GoogleSheetsV2BatchGetResponse
 > = {
   id: 'google_sheets_batch_get_v2',
-  name: 'Batch Read Google Sheets V2',
+  name: 'Batch Read Google Sheets',
   description: 'Read multiple ranges from a Google Sheets spreadsheet in a single request',
   version: '2.0.0',
   effect: 'read',

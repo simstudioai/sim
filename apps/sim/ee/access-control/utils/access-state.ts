@@ -4,6 +4,7 @@ import {
   getAccessRequestTargetKey,
   type PermissionGroupAccessState,
 } from '@/lib/access-requests/targets'
+import { isSameAccessItem, parseAccessItemKey } from '@/lib/permission-groups/access-items'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { withAllowlistRows } from '@/ee/access-control/utils/integration-allowlist-rows'
@@ -86,7 +87,10 @@ export function withPermissionGroupAccessState(
       return config
   }
   const key = getAccessRequestTargetKey(target)
-  next.deniedAccessRequests = config.deniedAccessRequests.filter((value) => value !== key)
+  next.deniedAccessRequests = config.deniedAccessRequests.filter((value) => {
+    const denied = parseAccessItemKey(value)
+    return denied === null || !isSameAccessItem(denied, target)
+  })
   if (state === 'unavailable') next.deniedAccessRequests.push(key)
   return next
 }

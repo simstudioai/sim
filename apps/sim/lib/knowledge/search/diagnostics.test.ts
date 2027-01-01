@@ -8,7 +8,7 @@ import { ResponseAborted } from 'next/dist/server/web/spec-extension/adapters/ne
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { NativeRefusal, NativeSearchError } from '@/lib/knowledge/live/http'
 import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
   describeSearchRequest,
@@ -20,6 +20,7 @@ import {
   withSearchProviderDiagnostics,
   withSearchRequestDiagnostics,
 } from '@/lib/knowledge/search/diagnostics'
+import { AbortReason } from '@/lib/mothership/request/session/abort-reason'
 
 const logs = getMockLogger('KnowledgeSearchDiagnostics')
 
@@ -296,7 +297,35 @@ describe('search pipeline diagnostics', () => {
     for (const error of failures) expect(logged).not.toContain(error.message)
   })
 
-  it('tells a caller disconnect, a cancellation, a timeout, and an egress refusal apart', async () => {
+  it('names a request that outlasted its own timeout, and why Sim refused one, never their messages', async () => {
+    const failures = [
+      Object.assign(new Error('private socket text'), { code: 'ETIMEDOUT' }),
+      new TypeError('fetch failed', {
+        cause: Object.assign(new Error('private'), { code: 'UND_ERR_HEADERS_TIMEOUT' }),
+      }),
+      new NativeRefusal('group_moved', 'private refusal text'),
+      new NativeSearchError('timeout', 'private provider timeout text'),
+    ]
+    for (const error of failures)
+      await expect(
+        withSearchDiagnostics({ operation: 'read_document' }, async () => {
+          throw error
+        })
+      ).rejects.toBe(error)
+    const summaries = logs.info.mock.calls
+      .filter(([message]) => message === 'Knowledge search completed')
+      .slice(-failures.length)
+      .map(([, fields]) => fields?.failure)
+    expect(summaries).toEqual([
+      { reason: 'timeout', code: 'ETIMEDOUT' },
+      { reason: 'timeout', causeCode: 'UND_ERR_HEADERS_TIMEOUT' },
+      { reason: 'provider_validation', refusal: 'group_moved' },
+      { reason: 'timeout' },
+    ])
+    expect(JSON.stringify(logs.info.mock.calls)).not.toContain('private')
+  })
+
+  it('tells a caller disconnect, a stop, a cancellation, a timeout, and an egress refusal apart', async () => {
     /** A real MCP request to a server that never answers, ended by `end`. */
     const mcpFailure = async (end: { reason?: unknown; timeout?: number }) => {
       const server = new Server({ name: 'stalled', version: '1' }, { capabilities: { tools: {} } })
@@ -325,6 +354,9 @@ describe('search pipeline diagnostics', () => {
     const failures = [
       new ResponseAborted(),
       await mcpFailure({ reason: new ResponseAborted() }),
+      AbortReason.UserStop,
+      await mcpFailure({ reason: AbortReason.UserStop }),
+      await mcpFailure({ reason: AbortReason.RedisPoller }),
       await mcpFailure({ reason: new DOMException('private', 'AbortError') }),
       await mcpFailure({ reason: new DOMException('private', 'TimeoutError') }),
       await mcpFailure({ timeout: 1 }),
@@ -344,6 +376,9 @@ describe('search pipeline diagnostics', () => {
       .map(([, fields]) => fields?.failure)
     expect(summaries).toEqual([
       { reason: 'cancelled' },
+      { reason: 'cancelled', code: -32001 },
+      { reason: 'cancelled' },
+      { reason: 'cancelled', code: -32001 },
       { reason: 'cancelled', code: -32001 },
       { reason: 'aborted', code: -32001 },
       { reason: 'timeout', code: -32001 },

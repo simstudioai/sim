@@ -9,7 +9,7 @@ import {
 } from '@sim/testing/mocks/providers-conversation-history.mock'
 import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { isNonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import type { StreamingExecution } from '@/executor/types'
@@ -140,6 +140,7 @@ describe('Vertex Gemini request compatibility', () => {
   /** Omitting thinkingConfig leaves Gemini 3 thinking at its default, so 'none' must send a level. */
   it.each([
     ['vertex/gemini-3.6-flash', 'MINIMAL'],
+    ['vertex/gemini-helium', 'MINIMAL'],
     ['vertex/gemini-3.8-flash', 'LOW'],
     ['vertex/projects/p/locations/global/publishers/google/models/gemini-3.8-flash', 'LOW'],
   ])("sends the lowest thinking level for 'none' on %s", async (model, thinkingLevel) => {
@@ -206,50 +207,61 @@ describe('Vertex Gemini request compatibility', () => {
     }
   })
 
-  it('prices Vertex-only catalog entries using the namespaced model ID', async () => {
-    const generateContent = vi.fn().mockResolvedValue(textTurn())
-    const result = await run('vertex/gemini-3.8-flash', generateContent)
+  describe('pricing', () => {
+    /** After the last scheduled Gemini Flash price change, so the result does not depend on the day. */
+    beforeEach(() => {
+      vi.setSystemTime(new Date('2027-02-01T00:00:00Z'))
+    })
 
-    expect(result.cost?.input).toBeCloseTo((800 * 0.75 + 200 * 0.075) / 1e6, 10)
-    expect(result.cost?.output).toBeCloseTo((100 * 3.75) / 1e6, 10)
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('prices Vertex-only catalog entries using the namespaced model ID', async () => {
+      const generateContent = vi.fn().mockResolvedValue(textTurn())
+      const result = await run('vertex/gemini-3.8-flash', generateContent)
+
+      expect(result.cost?.input).toBeCloseTo((800 * 1.5 + 200 * 0.15) / 1e6, 10)
+      expect(result.cost?.output).toBeCloseTo((100 * 7.5) / 1e6, 10)
+    })
+
+    it.each([false, true])(
+      'retains Vertex pricing when streaming with tools enabled: %s',
+      async (withTools) => {
+        const generateContentStream = vi.fn().mockImplementation(async function* () {
+          yield textTurn()
+        })
+        const result = (await executeGeminiRequest({
+          ai: { models: { generateContentStream } } as never,
+          model: 'gemini-3.8-flash',
+          providerType: 'vertex',
+          request: {
+            model: 'vertex/gemini-3.8-flash',
+            messages: [{ role: 'user', content: 'Hello' }],
+            stream: true,
+            ...(withTools
+              ? {
+                  tools: [
+                    {
+                      id: 'lookup',
+                      name: 'lookup',
+                      description: 'Look up a query',
+                      parameters: { type: 'object', properties: {}, required: [] },
+                    },
+                  ],
+                }
+              : {}),
+          },
+        })) as StreamingExecution
+        const reader = result.stream.getReader()
+        while (!(await reader.read()).done) {}
+        reader.releaseLock()
+
+        expect(result.execution.output.cost?.input).toBeCloseTo((800 * 1.5 + 200 * 0.15) / 1e6, 10)
+        expect(result.execution.output.cost?.output).toBeCloseTo((100 * 7.5) / 1e6, 10)
+      }
+    )
   })
-
-  it.each([false, true])(
-    'retains Vertex pricing when streaming with tools enabled: %s',
-    async (withTools) => {
-      const generateContentStream = vi.fn().mockImplementation(async function* () {
-        yield textTurn()
-      })
-      const result = (await executeGeminiRequest({
-        ai: { models: { generateContentStream } } as never,
-        model: 'gemini-3.8-flash',
-        providerType: 'vertex',
-        request: {
-          model: 'vertex/gemini-3.8-flash',
-          messages: [{ role: 'user', content: 'Hello' }],
-          stream: true,
-          ...(withTools
-            ? {
-                tools: [
-                  {
-                    id: 'lookup',
-                    name: 'lookup',
-                    description: 'Look up a query',
-                    parameters: { type: 'object', properties: {}, required: [] },
-                  },
-                ],
-              }
-            : {}),
-        },
-      })) as StreamingExecution
-      const reader = result.stream.getReader()
-      while (!(await reader.read()).done) {}
-      reader.releaseLock()
-
-      expect(result.execution.output.cost?.input).toBeCloseTo((800 * 0.75 + 200 * 0.075) / 1e6, 10)
-      expect(result.execution.output.cost?.output).toBeCloseTo((100 * 3.75) / 1e6, 10)
-    }
-  )
 
   it('echoes IDs and thought signatures for parallel same-name function calls', async () => {
     const functionCalls = [

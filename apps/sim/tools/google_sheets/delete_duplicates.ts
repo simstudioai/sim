@@ -33,7 +33,7 @@ export const deleteDuplicatesV2Tool: ToolConfig<
   GoogleSheetsV2DeleteDuplicatesResponse
 > = {
   id: 'google_sheets_delete_duplicates_v2',
-  name: 'Remove Duplicates V2',
+  name: 'Remove Duplicates',
   description:
     'Remove duplicate rows from a range, keeping the first occurrence. Start the range below a header row so the header is never compared.',
   version: '2.0.0',

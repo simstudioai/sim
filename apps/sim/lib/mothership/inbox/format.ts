@@ -136,6 +136,14 @@ function decodeHtmlEntities(text: string): string {
 }
 
 /**
+ * Each pattern's last group is an opener that never closes, captured with the text after it so it is
+ * kept. That keeps a run of unclosed openers linear: each would otherwise scan the email for a closer.
+ */
+const STYLE_ELEMENT = /<style[^>]*>[\s\S]*?<\/style\s*>|(<style[\s\S]*)/gi
+const SCRIPT_ELEMENT = /<script[^>]*>[\s\S]*?<\/script\s*>|(<script[\s\S]*)/gi
+const TAG = /<[^>]+>|(<[^>]*$)/g
+
+/**
  * Basic HTML to text extraction.
  */
 function extractTextFromHtml(html: string | null): string | null {
@@ -145,8 +153,8 @@ function extractTextFromHtml(html: string | null): string | null {
 
   text = decodeHtmlEntities(text)
 
-  text = replaceUntilStable(text, /<style[^>]*>[\s\S]*?<\/style\s*>/gi, '')
-  text = replaceUntilStable(text, /<script[^>]*>[\s\S]*?<\/script\s*>/gi, '')
+  text = replaceUntilStable(text, STYLE_ELEMENT, '$1')
+  text = replaceUntilStable(text, SCRIPT_ELEMENT, '$1')
 
   text = text
     .replace(/<br\s*\/?>/gi, '\n')
@@ -154,7 +162,7 @@ function extractTextFromHtml(html: string | null): string | null {
     .replace(/<\/div>/gi, '\n')
     .replace(/<\/li>/gi, '\n')
 
-  text = replaceUntilStable(text, /<[^>]+>/g, '')
+  text = replaceUntilStable(text, TAG, '$1')
 
   text = text.replace(/\n{3,}/g, '\n\n').trim()
 

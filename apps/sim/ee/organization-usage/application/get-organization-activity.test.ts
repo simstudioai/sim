@@ -30,6 +30,11 @@ vi.mock('@/lib/core/application/organization-authorization', async (importOrigin
 }))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
+/** The rollup declines every window, so these tests cover the source read it falls back to. */
+vi.mock('@/lib/billing/core/organization-activity-rollup-queries', () => ({
+  readRollupActivityDays: async () => null,
+  readRollupActivityBreakdown: async () => null,
+}))
 vi.mock('@/lib/billing/core/organization-activity-queries', () => ({
   readActivityDays: hoisted.summary,
   readActivityBreakdown: hoisted.breakdown,

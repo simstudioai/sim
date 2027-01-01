@@ -26,7 +26,7 @@ export const freshserviceListAgentsTool: ToolConfig<
   id: 'freshservice_list_agents',
   name: 'Freshservice List Agents',
   description:
-    'List agents, or find them with a query. Queries return 30 per page and stop at page 40. Needs the Manage Agents permission.',
+    'List agents, or find them with a query. A query ignores email, state and externalId and stops at page 40. Needs the Manage Agents permission.',
   version: '1.0.0',
   effect: 'read',
   oauth: FRESHSERVICE_OAUTH,
@@ -51,6 +51,12 @@ export const freshserviceListAgentsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'fulltime or occasional',
     },
+    externalId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only the agent with this ID from another system',
+    },
     query: {
       type: 'string',
       required: false,
@@ -62,13 +68,19 @@ export const freshserviceListAgentsTool: ToolConfig<
   request: {
     ...FRESHSERVICE_READ,
     url: (params) =>
-      freshserviceUrl(params.domain, '/agents', {
-        email: params.email?.trim(),
-        active: params.active,
-        state: params.state,
-        query: freshserviceFilter(params.query),
-        ...freshservicePage(params.query?.trim() ? { page: params.page } : params),
-      }),
+      params.query?.trim()
+        ? freshserviceUrl(params.domain, '/agents', {
+            query: freshserviceFilter(params.query),
+            active: params.active,
+            ...freshservicePage(params),
+          })
+        : freshserviceUrl(params.domain, '/agents', {
+            email: params.email?.trim(),
+            active: params.active,
+            state: params.state,
+            external_id: params.externalId?.trim() || undefined,
+            ...freshservicePage(params),
+          }),
   },
   transformResponse: async (response, params) => {
     const data = toRecord(await response.json())
@@ -81,6 +93,7 @@ export const freshserviceListAgentsTool: ToolConfig<
           ? freshserviceFilteredNextPage(response, {
               count: entries.length,
               page: params.page,
+              perPage: params.perPage,
               lastPage: 40,
             })
           : freshserviceNextPage(response),

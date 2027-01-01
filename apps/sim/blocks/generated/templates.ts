@@ -50,6 +50,7 @@ import {
   BitbucketIcon,
   BoxCompanyIcon,
   BrandfetchIcon,
+  BrevoIcon,
   BrexIcon,
   BrightDataIcon,
   BrowserUseIcon,
@@ -98,14 +99,18 @@ import {
   EnrichmentIcon,
   EnrichSoIcon,
   ExaAIIcon,
+  ExpensifyIcon,
   ExtendIcon,
   FathomIcon,
+  FigmaIcon,
   FindymailIcon,
   FirecrawlIcon,
   FirefliesIcon,
   FivetranIcon,
   FlintIcon,
   FlowIcon,
+  FreshdeskIcon,
+  FreshsalesIcon,
   FreshserviceIcon,
   GammaIcon,
   GaugeIcon,
@@ -162,6 +167,7 @@ import {
   JupyterIcon,
   KalshiIcon,
   KetchIcon,
+  KlaviyoIcon,
   LambdaIcon,
   LangsmithIcon,
   LatexIcon,
@@ -173,6 +179,7 @@ import {
   LinqIcon,
   LogfireIcon,
   LogRocketIcon,
+  LookerIcon,
   LoopsIcon,
   LumaIcon,
   MailchimpIcon,
@@ -190,12 +197,14 @@ import {
   MicrosoftTeamsIcon,
   MicrosoftWordIcon,
   MintlifyIcon,
+  MiroIcon,
   MistralIcon,
   ModalIcon,
   MonacoIcon,
   MondayIcon,
   MongoDBIcon,
   Neo4jIcon,
+  NetlifyIcon,
   NetSuiteIcon,
   NewRelicIcon,
   NotionIcon,
@@ -209,6 +218,7 @@ import {
   PagerDutyIcon,
   PalantirIcon,
   ParallelIcon,
+  PayPalIcon,
   PeopleDataLabsIcon,
   PerplexityIcon,
   PersonaIcon,
@@ -275,6 +285,7 @@ import {
   StripeIcon,
   STSIcon,
   SupabaseIcon,
+  TableauIcon,
   TailscaleIcon,
   TavilyIcon,
   TelegramIcon,
@@ -284,6 +295,7 @@ import {
   TikTokIcon,
   TinybirdIcon,
   TinyFishIcon,
+  TodoistIcon,
   TrelloIcon,
   TriggerDevIcon,
   TwilioIcon,
@@ -1914,6 +1926,85 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       alsoIntegrations: ['docusign'],
     },
   ],
+  brevo: [
+    {
+      icon: BrevoIcon,
+      title: 'Brevo signup sync',
+      prompt:
+        'Build a workflow that runs when a Typeform response arrives, creates or updates the person as a Brevo contact with their first name, last name and company as attributes, and adds them to the newsletter list.',
+      modules: ['workflows'],
+      category: 'marketing',
+      tags: ['automation', 'sync'],
+      alsoIntegrations: ['typeform'],
+      featured: true,
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo order confirmation',
+      prompt:
+        'Create a workflow that runs on a new Shopify order, sends the customer a Brevo transactional email from our order confirmation template with the order number, items and total as params, and stores the message ID on the order row in a Sim table.',
+      modules: ['tables', 'workflows'],
+      category: 'sales',
+      tags: ['automation', 'communication'],
+      alsoIntegrations: ['shopify'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo campaign report to Slack',
+      prompt:
+        'Build a scheduled workflow that lists Brevo email campaigns sent in the last week with global statistics, has an agent summarize opens, clicks, bounces and unsubscriptions per campaign, and posts the summary to a Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'marketing',
+      tags: ['reporting', 'analysis'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo bounce cleanup',
+      prompt:
+        'Create a scheduled workflow that lists Brevo hard bounce and spam events from the last day, removes those contacts from every marketing list, blocks email campaigns to them, and logs each address and reason to a Sim table.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['automation', 'monitoring'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo newsletter drafting',
+      prompt:
+        'Build a workflow that takes this week’s blog posts, has an agent write a newsletter in HTML with a subject line and preview text, creates a Brevo email campaign for the newsletter list, and sends a test to the marketing team for review.',
+      modules: ['agent', 'workflows'],
+      category: 'marketing',
+      tags: ['content', 'communication'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo SMS appointment reminders',
+      prompt:
+        'Create a scheduled workflow that reads tomorrow’s appointments from a Sim table and sends each customer a Brevo transactional SMS reminder with the time and address, then records the SMS message ID and credits used on the row.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'support',
+      tags: ['automation', 'communication'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo delivery lookup for support',
+      prompt:
+        'Build an agent that answers "did my email arrive?" support questions by finding the transactional emails sent to the customer in Brevo, reading the delivery events of the latest one, and replying with when it was sent, delivered or why it bounced.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['customer-support', 'communication'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo CRM list import',
+      prompt:
+        'Create a scheduled workflow that pulls new HubSpot contacts created since the last run, maps them to Brevo attributes, and imports them in one batch into a Brevo list, saving the import process ID for follow-up.',
+      modules: ['scheduled', 'workflows'],
+      category: 'sales',
+      tags: ['sync', 'automation'],
+      alsoIntegrations: ['hubspot'],
+    },
+  ],
   brex: [
     {
       icon: BrexIcon,
@@ -1989,6 +2080,25 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
         'Build an agent that answers questions about company spend and team structure by looking up Brex users, departments, locations, and their expenses on demand.',
       modules: ['agent'],
       category: 'productivity',
+      tags: ['automation'],
+    },
+    {
+      icon: BrexIcon,
+      title: 'Brex employee offboarding',
+      prompt:
+        'Build a workflow triggered by a webhook from the HR system when an employee leaves: look up their Brex user by email, list their cards, terminate each one, and suspend the user, then post a summary of what was changed to Slack.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: BrexIcon,
+      title: 'Brex vendor card issuance',
+      prompt:
+        'Build a workflow that takes an approved software purchase request (vendor name, requester email, and monthly amount), finds the requester in Brex, and issues them a virtual vendor card limited to that vendor with a monthly spend limit.',
+      modules: ['workflows'],
+      category: 'operations',
       tags: ['automation'],
     },
     {
@@ -5496,6 +5606,83 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       alsoIntegrations: ['slack'],
     },
   ],
+  expensify: [
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify accounting export',
+      prompt:
+        'Build a scheduled weekly workflow that exports approved Expensify reports not yet marked with the "Sim Export" label to CSV, marks them with that label, downloads the file, and saves it to workspace files for the accounting team.',
+      modules: ['scheduled', 'files', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify payroll reimbursement sync',
+      prompt:
+        'Create a workflow that takes the list of report IDs paid in this payroll run, marks those Expensify reports as reimbursed with the payroll provider as the payment source, and posts skipped or failed reports to the finance Slack channel.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify new hire provisioning',
+      prompt:
+        'Build a workflow that runs when a new hire is added to the HR table, adds them to the right Expensify policy with their manager and employee ID using Update Employees, and reports any skipped employees back to the HR channel.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'automation'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify chart of accounts sync',
+      prompt:
+        'Create a scheduled monthly workflow that reads the expense accounts and GL codes from a finance table and merges them into the categories of each Expensify policy, so employees always code expenses to current accounts.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify receipt to expense agent',
+      prompt:
+        'Build an agent that reads a forwarded receipt, pulls out the merchant, date, amount, and currency, picks a category from the Expensify policy, and creates the expense in the sender’s Expensify account.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['finance', 'automation'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify card reconciliation report',
+      prompt:
+        'Create a scheduled monthly workflow that exports last month’s unreported company card transactions for the company domain, downloads the file, and emails the finance team a summary of who has unreported spend.',
+      modules: ['scheduled', 'files', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify offboarding cleanup',
+      prompt:
+        'Build a workflow that takes a departing employee from the HR system, marks them as terminated with Update Employees after a dry run review, and lists their domain cards so the card team can cancel them.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+    },
+    {
+      icon: ExpensifyIcon,
+      title: 'Expensify spend by category digest',
+      prompt:
+        'Create a scheduled weekly workflow that exports the past week’s approved and reimbursed Expensify reports as JSON, downloads the file, totals spend by category and policy, and posts the digest to Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'reporting'],
+      alsoIntegrations: ['slack'],
+    },
+  ],
   extend: [
     {
       icon: ExtendIcon,
@@ -5633,6 +5820,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'sales',
       tags: ['sales', 'meeting', 'automation'],
       alsoIntegrations: ['gmail'],
+    },
+  ],
+  figma: [
+    {
+      icon: FigmaIcon,
+      title: 'Figma comments to tickets',
+      prompt:
+        'Build a scheduled workflow that lists the comments on a Figma file every hour, skips resolved comments and ones already logged in a Sim table, has an agent turn each new comment into a Linear issue with the commenter, message and a link to the file, and records the comment ID in the table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['design', 'automation'],
+      alsoIntegrations: ['linear'],
+      featured: true,
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma frame export to Slack',
+      prompt:
+        'Create a workflow that takes a Figma file key and a list of frame node IDs, renders each frame as a PNG at 2x, and posts the image links to a Slack channel with the file name so the team can review the latest designs.',
+      modules: ['workflows'],
+      category: 'productivity',
+      tags: ['design', 'notifications'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma version changelog',
+      prompt:
+        'Build a scheduled workflow that reads the version history of a Figma file each morning, keeps only named versions created since the last run, has an agent summarize the labels and descriptions into a short changelog, and emails it to the product team.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['design', 'reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma design system inventory',
+      prompt:
+        'Create a workflow that lists every component, component set and style published to a Figma team library and writes each one, with its name, description, file and last update, into a Sim table to keep an up-to-date inventory of the design system.',
+      modules: ['tables', 'workflows'],
+      category: 'engineering',
+      tags: ['design-system', 'documentation'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma design review assistant',
+      prompt:
+        'Build an agent workflow that reads a Figma frame with Get File Nodes, checks the text layers against our writing guidelines in a knowledge base, and posts one comment on the frame listing any wording that breaks the guidelines.',
+      modules: ['agent', 'knowledge-base', 'workflows'],
+      category: 'productivity',
+      tags: ['design', 'review'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma design token sync',
+      prompt:
+        'Create a workflow that reads the local variables of a Figma design system file, turns each color and number variable into a design token with its value in every mode, and saves the tokens as a JSON file in workspace files for the engineering team.',
+      modules: ['files', 'workflows'],
+      category: 'engineering',
+      tags: ['design-system', 'tokens'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma dev resource linker',
+      prompt:
+        'Build a workflow that takes a merged GitHub pull request, finds the Figma file key and node ID named in its description, and adds a dev resource on that node linking to the pull request so developers can jump from the design to the code.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['design', 'developer-handoff'],
+      alsoIntegrations: ['github'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma library publish webhook',
+      prompt:
+        'Create a workflow that registers a Figma LIBRARY_PUBLISH webhook for our team pointing at a Sim workflow URL, and checks its recent deliveries every day, posting to Slack when a delivery failed.',
+      modules: ['scheduled', 'workflows'],
+      category: 'engineering',
+      tags: ['webhooks', 'monitoring'],
+      alsoIntegrations: ['slack'],
     },
   ],
   findymail: [
@@ -6053,6 +6320,163 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['agent', 'workflows'],
       category: 'engineering',
       tags: ['project-management'],
+    },
+  ],
+  freshdesk: [
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk ticket triage agent',
+      prompt:
+        'Build a scheduled workflow that finds new open Freshdesk tickets with no agent assigned, reads each description, sets the priority, type and group, and adds a private note explaining the choice.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+      featured: true,
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk knowledge base answer drafts',
+      prompt:
+        'Create a workflow that takes a Freshdesk ticket, searches knowledge base articles for the question, and adds a private note with a suggested reply and links to the best articles for the agent to review.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'content'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk overdue ticket alerts',
+      prompt:
+        'Build a scheduled hourly workflow that searches Freshdesk for open urgent and high priority tickets past their due time and posts each one, with its requester and assignee, to the support Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'support',
+      tags: ['monitoring', 'support'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk resolved ticket to article',
+      prompt:
+        'Create a workflow that takes a resolved Freshdesk ticket, reads its conversations, and creates a draft knowledge base article with the problem, the cause and the fix.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'content'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk weekly support report',
+      prompt:
+        'Build a scheduled weekly workflow that searches Freshdesk for tickets created and closed in the past week, groups them by type, priority and group, and emails a summary with trends to the support lead.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'support'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk CRM contact sync',
+      prompt:
+        'Create a scheduled daily workflow that lists Freshdesk contacts updated since the last run and creates or updates the matching contacts and companies in HubSpot.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['sync', 'automation'],
+      alsoIntegrations: ['hubspot'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk billable time report',
+      prompt:
+        'Build a scheduled monthly workflow that lists billable Freshdesk time entries for the past month, totals the hours by company and agent, and writes the results to a table for invoicing.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'automation'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk duplicate ticket merger',
+      prompt:
+        'Create a scheduled workflow that lists Freshdesk tickets from the last day, finds tickets from the same requester about the same issue, and merges each set into the oldest ticket with a private note.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+    },
+  ],
+  freshsales: [
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales inbound lead capture',
+      prompt:
+        'Build a workflow that takes a website form submission, looks up the email in Freshsales contacts, upserts the contact with the form details, and creates a follow-up task for the owner due the next business day.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'automation'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales meeting logger',
+      prompt:
+        'Create a workflow that runs after each Google Calendar sales meeting, finds the attendee in Freshsales, logs a sales activity with an AI summary of the meeting notes, and adds a note to the related deal.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'meeting'],
+      alsoIntegrations: ['google_calendar'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales stale deal digest',
+      prompt:
+        'Build a scheduled weekly workflow that lists Freshsales open deals from the Open Deals view, flags those whose expected close date has passed, and posts them with their owners to the sales Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales overdue task nudges',
+      prompt:
+        'Create a scheduled daily workflow that lists overdue Freshsales tasks, groups them by owner, and emails each owner a short list of what to follow up on.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'productivity'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales account research',
+      prompt:
+        'Build an agent that takes a company name, searches Freshsales for the account, researches the company on the web, and updates the account website, industry notes and a research note for the account owner.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'research'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales pipeline to table',
+      prompt:
+        'Create a scheduled workflow that pages through Freshsales deals in a view, writes each deal amount, stage and expected close date to a Sim table, and summarizes pipeline value by stage.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'reporting'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales demo scheduler',
+      prompt:
+        'Build a workflow that takes a demo request email, creates or updates the contact in Freshsales, schedules an appointment with the assigned rep and the contact, and replies with the confirmed time.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'scheduling'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales won deal handoff',
+      prompt:
+        'Create a workflow that takes a Freshsales deal ID when it is marked won, reads the deal and its account, and opens an onboarding project in Linear with the account details and deal notes.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'automation'],
+      alsoIntegrations: ['linear'],
     },
   ],
   freshservice: [
@@ -10137,6 +10561,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       tags: ['legal', 'reporting'],
     },
   ],
+  klaviyo: [
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo signup sync',
+      prompt:
+        'Build a workflow that takes a new signup from a web form, creates or updates their Klaviyo profile, subscribes them to email marketing with the Newsletter list and the form name as the consent source, and saves the profile ID to a signups table.',
+      modules: ['agent', 'workflows', 'tables'],
+      category: 'marketing',
+      tags: ['marketing', 'automation'],
+      featured: true,
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo order events',
+      prompt:
+        'Create a workflow that receives a Stripe payment webhook, tracks a Placed Order event in Klaviyo for the customer email with the order total as the value and the order ID as the unique ID, so post-purchase flows run.',
+      modules: ['workflows'],
+      category: 'marketing',
+      tags: ['ecommerce', 'automation'],
+      alsoIntegrations: ['stripe'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo weekly revenue digest',
+      prompt:
+        'Build a scheduled weekly workflow that finds the Placed Order metric in Klaviyo, queries the last seven days of summed order value grouped by campaign and flow message, and posts the top performers to a Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'marketing',
+      tags: ['reporting', 'marketing'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo product catalog sync',
+      prompt:
+        'Create a scheduled daily workflow that reads products from a Shopify store, then creates or updates each one as a Klaviyo catalog item with its title, price, URL, and image so product blocks stay current.',
+      modules: ['scheduled', 'workflows'],
+      category: 'marketing',
+      tags: ['ecommerce', 'automation'],
+      alsoIntegrations: ['shopify'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo unsubscribe handler',
+      prompt:
+        'Build a workflow that reads support emails asking to stop marketing messages, finds the sender in Klaviyo, unsubscribes them from email marketing, and replies to confirm.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'compliance'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo CRM profile sync',
+      prompt:
+        'Create a workflow that runs when a HubSpot contact changes, then creates or updates the matching Klaviyo profile with their name, company, and lifecycle stage as a custom property.',
+      modules: ['workflows'],
+      category: 'sales',
+      tags: ['crm', 'automation'],
+      alsoIntegrations: ['hubspot'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo flow audit',
+      prompt:
+        'Build a scheduled monthly workflow that lists every Klaviyo flow, flags flows that are still in draft or manual and have not been updated in 90 days, and writes them to a review table for the marketing team.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'marketing',
+      tags: ['reporting', 'operations'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo campaign send guard',
+      prompt:
+        'Create an agent that takes a Klaviyo campaign ID and the ID of its email template, renders the template with sample data, checks the copy for broken variables and missing links, and only sends the campaign when the check passes.',
+      modules: ['agent', 'workflows'],
+      category: 'marketing',
+      tags: ['marketing', 'quality'],
+    },
+  ],
   lambda: [
     {
       icon: LambdaIcon,
@@ -10914,6 +11418,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'engineering',
       tags: ['automation', 'ci-cd'],
       alsoIntegrations: ['github', 'slack'],
+    },
+  ],
+  looker: [
+    {
+      icon: LookerIcon,
+      title: 'Looker KPI digest',
+      prompt:
+        'Build a scheduled weekday workflow that runs a Looker Look of yesterday’s key metrics, has an agent summarize what changed and why it matters, and posts the summary to a Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'analytics'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: LookerIcon,
+      title: 'Ask Looker a question',
+      prompt:
+        'Create an agent that answers data questions by reading a Looker Explore’s fields, running an inline query with the right fields, filters, and sorts, and explaining the results in plain words.',
+      modules: ['agent', 'workflows'],
+      category: 'popular',
+      tags: ['analytics', 'agentic'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker metric threshold alert',
+      prompt:
+        'Build a scheduled hourly workflow that runs a saved Looker query, checks whether a metric crossed a threshold, and opens a PagerDuty incident with the numbers when it did.',
+      modules: ['scheduled', 'workflows'],
+      category: 'engineering',
+      tags: ['monitoring', 'alerting'],
+      alsoIntegrations: ['pagerduty'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker results to a table',
+      prompt:
+        'Create a scheduled daily workflow that runs a Looker Look as JSON rows and writes them into a Sim table so other workflows and agents can use the data.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['sync', 'analytics'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker report on request',
+      prompt:
+        'Build a workflow that takes a Slack request for a report, finds the matching Looker scheduled plan, and delivers it now to the requester’s email with Run Scheduled Plan Once.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker content catalog',
+      prompt:
+        'Create a scheduled weekly workflow that searches Looker dashboards and Looks, records each title, folder, owner, view count, and last viewed date in a table, and flags content nobody has opened in 90 days.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['governance', 'reporting'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker dashboard explainer',
+      prompt:
+        'Build an agent that reads a Looker dashboard, runs the query behind each tile, and writes a short narrative of the dashboard’s numbers for an executive email.',
+      modules: ['agent', 'workflows'],
+      category: 'popular',
+      tags: ['reporting', 'analytics'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker access review',
+      prompt:
+        'Create a scheduled monthly workflow that searches Looker users, lists disabled accounts and service accounts with their groups and roles, and sends the list to the security team for review.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['security', 'governance'],
+      alsoIntegrations: ['gmail'],
     },
   ],
   loops: [
@@ -12111,6 +12695,85 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       tags: ['sync', 'knowledge-base'],
     },
   ],
+  miro: [
+    {
+      icon: MiroIcon,
+      title: 'Miro retro board from template',
+      prompt:
+        'Build a scheduled workflow that runs at the end of each sprint, copies our Miro retrospective template board with the sprint name, invites the team by email as editors, and posts the board link to the team Slack channel.',
+      modules: ['scheduled', 'workflows'],
+      category: 'productivity',
+      tags: ['automation', 'collaboration'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: MiroIcon,
+      title: 'Form responses to sticky notes',
+      prompt:
+        'Create a workflow triggered by each new Typeform response that turns the answer into a Miro sticky note on our research board, colored by the respondent’s segment and placed in that segment’s frame.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['research', 'automation'],
+      alsoIntegrations: ['typeform'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Jira issues as Miro cards',
+      prompt:
+        'Build a workflow that lists the Jira issues in the current sprint and adds each one to a Miro planning board as a card with its title, description, due date, and a tag for its status, laid out in a grid.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['planning', 'sync'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Cluster brainstorm sticky notes',
+      prompt:
+        'Create an agent that reads every sticky note on a Miro brainstorming board, groups the ideas into themes, creates a frame for each theme, moves each sticky note into its frame, and tags it with the theme.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['analysis', 'collaboration'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Meeting notes to a Miro board',
+      prompt:
+        'Build a workflow that takes the action items from a meeting transcript, creates a Miro card for each with an owner and due date, and connects each card to the decision it came from.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['meetings', 'automation'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Flowchart from a process description',
+      prompt:
+        'Create an agent that reads a written process description, adds a Miro flowchart shape for each step and decision, and draws connectors with Yes and No captions between them on a new board.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['diagrams', 'documentation'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Board inventory to a table',
+      prompt:
+        'Build a scheduled weekly workflow that lists the Miro boards in our team, records each board’s name, owner, last modified and last opened dates, and link in a table, and flags boards nobody has opened in 90 days.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'governance'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Customer feedback wall',
+      prompt:
+        'Create a workflow triggered by new Zendesk tickets tagged as feedback that summarizes each ticket into a Miro sticky note on the product feedback board and tags it with the product area.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['feedback', 'automation'],
+      alsoIntegrations: ['zendesk'],
+    },
+  ],
   mistral_parse: [
     {
       icon: MistralIcon,
@@ -12690,6 +13353,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['agent', 'workflows'],
       category: 'engineering',
       tags: ['analysis', 'research', 'automation'],
+    },
+  ],
+  netlify: [
+    {
+      icon: NetlifyIcon,
+      title: 'Netlify failed deploy alerts',
+      prompt:
+        'Build a scheduled workflow that runs every 15 minutes, lists the latest Netlify deploys for each production site, and posts any deploy in the error state to Slack with the branch, commit, error message, and a link to the deploy. Skip deploys already reported by keeping their IDs in a Sim table.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'engineering',
+      tags: ['monitoring', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Rebuild on CMS publish',
+      prompt:
+        'Build a workflow triggered by a webhook from my headless CMS that starts a Netlify production build with a title naming the content that changed, waits by checking the build until it is done, and posts the result and deploy URL to Slack.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['automation', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Form submissions to a table',
+      prompt:
+        'Create a scheduled workflow that lists new Netlify form submissions for my site page by page, stops at the last submission already saved, and adds each new one to a Sim table with the form fields, email, and submission time.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'marketing',
+      tags: ['forms', 'sync'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Netlify spam cleanup',
+      prompt:
+        'Build a daily workflow where an agent reads the latest Netlify form submissions, classifies each as a real inquiry or spam from its fields, deletes the spam submissions, and emails a summary of what it removed and what it kept.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['forms', 'automation'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Roll back a bad release',
+      prompt:
+        'Build a workflow that, when my uptime check reports the production site is down right after a deploy, rolls the Netlify site back to the previous production deploy, locks it so the next deploy does not publish automatically, and opens an incident message in Slack with the deploy IDs involved.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['incident-management', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Environment variable sync',
+      prompt:
+        'Create a workflow that reads environment variables from a Sim table with a name, value, and deploy context on each row, and creates or updates each one on my Netlify team so every site gets the same configuration. Report which variables changed.',
+      modules: ['tables', 'workflows'],
+      category: 'engineering',
+      tags: ['automation', 'sync'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Weekly Netlify site report',
+      prompt:
+        'Build a weekly workflow that lists every Netlify site in my team, reads each site’s recent deploys and the team’s build minutes, and has an agent write a short report of failed deploys, sites that have not deployed in a month, and build minutes used. Post it to Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['reporting', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Netlify DNS audit',
+      prompt:
+        'Create a monthly workflow that lists my Netlify DNS zones and their records, and has an agent flag records that point at IP addresses outside an approved list from a Sim table, duplicate records, and zones with errors. Save the findings to a table.',
+      modules: ['scheduled', 'agent', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['cloud', 'monitoring'],
     },
   ],
   netsuite: [
@@ -13836,6 +14579,85 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       alsoIntegrations: ['gmail'],
     },
   ],
+  paypal: [
+    {
+      icon: PayPalIcon,
+      title: 'PayPal refund approvals',
+      prompt:
+        'Build a workflow that takes a refund request from a support ticket, reads the PayPal capture, checks the amount and date against our refund policy, and either refunds it in PayPal or posts the case to Slack for a manager to approve.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['payments', 'support'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal invoice follow-up',
+      prompt:
+        'Create a scheduled weekday workflow that searches PayPal for sent and unpaid invoices past their due date, sends a reminder for each, and writes the invoice number, customer and amount due to an overdue invoices table.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal daily sales digest',
+      prompt:
+        'Build a scheduled daily workflow that lists yesterday’s PayPal transactions and current balances, totals sales, fees and refunds by currency, and posts a short finance summary to Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'reporting'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal dispute triage',
+      prompt:
+        'Create a scheduled workflow that lists PayPal disputes needing my response, reads each dispute with its messages and due date, drafts a suggested reply and evidence list, and opens a task for the support team with the seller response deadline.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'support',
+      tags: ['payments', 'support'],
+      alsoIntegrations: ['linear'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal affiliate payouts',
+      prompt:
+        'Build a monthly workflow that reads affiliate commissions from a table, sends one PayPal payout batch to every affiliate by email with a batch ID for the month, then checks the batch and records each item status back in the table.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal invoices from deals',
+      prompt:
+        'Create a workflow that, when a deal is marked won in HubSpot, creates a PayPal draft invoice for the customer with the deal line items and Net 30 terms, sends it, and posts the payer link to the deal.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['finance', 'sales'],
+      alsoIntegrations: ['hubspot'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal failed subscription alerts',
+      prompt:
+        'Build a scheduled workflow that reads each active PayPal subscription from a customer table, flags any with failed payments or an outstanding balance, and emails the account owner with the next billing date and amount owed.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['subscriptions', 'monitoring'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: PayPalIcon,
+      title: 'PayPal order fulfillment sync',
+      prompt:
+        'Create a workflow that, when an order ships, adds the carrier tracking number to the matching PayPal order capture and emails the tracking details to the payer.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['commerce', 'automation'],
+    },
+  ],
   peopledatalabs: [
     {
       icon: PeopleDataLabsIcon,
@@ -14698,6 +15520,16 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       tags: ['monitoring', 'data-quality'],
       alsoIntegrations: ['microsoft_teams'],
     },
+    {
+      icon: PowerBIIcon,
+      title: 'Power BI workspace access review',
+      prompt:
+        'Build a scheduled workflow that lists the users, groups, and apps with access to selected Power BI workspaces, records each principal and role in a Sim table, and posts a monthly Slack summary of new Admin and Member assignments since the previous review.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['governance', 'security'],
+      alsoIntegrations: ['slack'],
+    },
   ],
   profound: [
     {
@@ -15486,6 +16318,15 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       title: 'Accounting Close Review',
       prompt:
         'Before month end, list Ramp transactions with accounting sync status SYNC_READY and reimbursements ready to sync, and produce a checklist with IDs and amounts for the accounting team.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['automation'],
+    },
+    {
+      icon: RampIcon,
+      title: 'Missing Memo Follow-up',
+      prompt:
+        'Every Monday, list Ramp transactions from the past week that require a memo but have none, group them by cardholder, and draft a reminder for each employee listing merchant, amount, and transaction date.',
       modules: ['agent', 'workflows'],
       category: 'operations',
       tags: ['automation'],
@@ -16569,6 +17410,15 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['tables', 'agent', 'workflows'],
       category: 'operations',
       tags: ['finance', 'enterprise'],
+    },
+    {
+      icon: SapConcurIcon,
+      title: 'SAP Concur invoice vendor check',
+      prompt:
+        'Build a scheduled workflow that lists newly submitted SAP Concur invoices, looks up each vendor with Search Vendors to confirm it is approved and matches the invoice address, and writes any mismatches to a table for accounts payable review.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['finance', 'automation'],
     },
     {
       icon: SapConcurIcon,
@@ -18811,6 +19661,96 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       alsoIntegrations: ['algolia'],
     },
   ],
+  tableau: [
+    {
+      icon: TableauIcon,
+      title: 'Tableau dashboard digest',
+      prompt:
+        'Build a scheduled weekday workflow that exports a Tableau sales dashboard view as a PNG image and its data as CSV, has an agent summarize the changes since yesterday, and posts the summary with the image to a Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['analytics', 'reporting'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau refresh after load',
+      prompt:
+        'Create a workflow that starts a Tableau data source extract refresh when a nightly data load finishes, checks the refresh job until it completes, and posts to Slack whether it succeeded or failed.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['analytics', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau failed refresh monitor',
+      prompt:
+        'Build a scheduled hourly workflow that lists failed Tableau refresh jobs, reads the details of each one, and opens a Jira ticket for every data source whose refresh failed.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['monitoring', 'analytics'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau report by email',
+      prompt:
+        'Create a scheduled monthly workflow that exports a Tableau finance view as a landscape PDF filtered to each region and emails each regional PDF to that region’s manager with Gmail.',
+      modules: ['scheduled', 'files', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'analytics'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau content inventory',
+      prompt:
+        'Build a scheduled weekly workflow that lists every Tableau project, workbook, and published data source, and writes them with their owners and last-updated dates to a table for content governance.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'sync'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau stale content cleanup',
+      prompt:
+        'Create a scheduled monthly workflow that lists Tableau views with usage statistics, finds workbooks whose views were barely seen and have not been updated in six months, and sends the owners a Slack message asking whether to archive them.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['analytics', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau license review',
+      prompt:
+        'Build a scheduled monthly workflow that lists Tableau users with their site roles and last sign-in, flags licensed users who have not signed in for 90 days, and writes the list to a table for the admin team.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau data question answerer',
+      prompt:
+        'Create an agent that answers questions about business metrics by finding the right Tableau view, exporting its data as CSV with filters that match the question, and replying with the numbers and a link to the view.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['analytics', 'agent'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau lineage impact check',
+      prompt:
+        'Build a workflow that, given a database table name, queries the Tableau Metadata API for the published data sources and workbooks built on it, and posts the affected dashboards and their owners to Slack before a schema change.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['analytics', 'governance'],
+      alsoIntegrations: ['slack'],
+    },
+  ],
   tailscale: [
     {
       icon: TailscaleIcon,
@@ -19414,6 +20354,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'operations',
       tags: ['research', 'monitoring'],
       alsoIntegrations: ['gmail'],
+    },
+  ],
+  todoist: [
+    {
+      icon: TodoistIcon,
+      title: 'Starred email to Todoist',
+      prompt:
+        'Build a workflow that when I star an email in Gmail, summarizes it with an agent and creates a Todoist task named after the action needed, with the email link in the description and a due date taken from the email.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['email', 'automation'],
+      alsoIntegrations: ['gmail'],
+      featured: true,
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Slack message to task',
+      prompt:
+        'Create a workflow that when I react to a Slack message with a :memo: emoji, turns it into a Todoist task with Quick Add, keeping any date, #project and @label the agent can infer, and replies in the thread with the task name and due date.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['messaging', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Todoist morning agenda',
+      prompt:
+        'Build a scheduled workflow that every weekday at 8am filters Todoist for today | overdue, groups the tasks by project and priority, and sends me a short plan for the day in Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting', 'team'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Overdue task rescheduler',
+      prompt:
+        'Create a scheduled workflow that runs at midnight, finds overdue Todoist tasks that are not recurring, and moves their due date to today, then posts a count of what moved.',
+      modules: ['scheduled', 'workflows'],
+      category: 'productivity',
+      tags: ['automation'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Weekly Todoist review',
+      prompt:
+        'Build a scheduled workflow that every Friday lists the Todoist tasks I completed this week and the ones still open, summarizes wins and slipped work with an agent, and emails me the weekly review.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Meeting action items to Todoist',
+      prompt:
+        'Create a workflow that reads meeting notes, extracts each action item with its owner and due date, and creates a Todoist task for each in the team project, assigned to the matching collaborator.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['meeting', 'team'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Completed tasks to a table',
+      prompt:
+        'Build a scheduled workflow that each night lists the Todoist tasks completed that day and appends them to a table with project, labels and completion time, for monthly productivity reports.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'automation'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'GitHub issues to Todoist',
+      prompt:
+        'Create a workflow that when a GitHub issue is opened with me as an assignee, adds a Todoist task in my Engineering project with the issue link, a p2 priority and a github label, and completes that task when the issue is closed.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['engineering', 'automation'],
+      alsoIntegrations: ['github'],
     },
   ],
   trello: [
@@ -20060,7 +21080,7 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       icon: VercelIcon,
       title: 'Vercel failed deploy recovery',
       prompt:
-        'Build a workflow that watches Vercel for failed production deployments, identifies the last known good production deployment, promotes it back to production for an instant rollback, and posts a Slack incident summary with the failure cause and rollback confirmation.',
+        'Build a workflow that watches Vercel for failed production deployments, identifies the last known good production deployment, rolls production back to it instantly without a rebuild, and posts a Slack incident summary with the failure cause and rollback confirmation.',
       modules: ['agent', 'workflows'],
       category: 'engineering',
       tags: ['devops', 'monitoring', 'automation'],

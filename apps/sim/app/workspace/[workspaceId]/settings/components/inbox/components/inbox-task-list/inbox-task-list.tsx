@@ -34,7 +34,7 @@ const STATUS_BADGES: Record<
 > = {
   received: { label: 'Received', variant: 'gray' },
   processing: { label: 'Processing', variant: 'amber' },
-  completed: { label: 'Complete', variant: 'green' },
+  completed: { label: 'Completed', variant: 'green' },
   failed: { label: 'Failed', variant: 'red' },
   rejected: { label: 'Rejected', variant: 'gray-secondary' },
 }
@@ -115,7 +115,7 @@ export function InboxTaskList() {
           ) : (
             <SettingsEmptyState>
               {config?.address
-                ? `No email tasks yet. Send an email to ${config.address} to get started.`
+                ? `No email tasks yet. Send an email to ${config.address}.`
                 : 'No email tasks yet'}
             </SettingsEmptyState>
           )

@@ -9,7 +9,7 @@ Lucid Search finds Lucidchart diagrams and Lucidspark boards through Lucid's rea
 
 An admin adds **Lucid → Member accounts** in **Settings → Sources**. Each person then connects Lucid in **Integrations** and authorizes their account.
 
-The server supports Free, Individual, Team, and Enterprise plans, excluding FedRAMP accounts. Team/Enterprise admins may need to enable MCP. Documents owned outside the Lucid account boundary are excluded even when shared with you. [Lucid access rules](https://help.lucid.co/hc/en-us/articles/53780064823188-For-admins-Lucid-MCP-server-security-and-authorization).
+Free, Individual, Team, and Enterprise plans are supported; FedRAMP accounts are not. Team and Enterprise admins may need to enable MCP. Documents owned outside the Lucid account boundary are excluded even when shared with you. [Lucid access rules](https://help.lucid.co/hc/en-us/articles/53780064823188-For-admins-Lucid-MCP-server-security-and-authorization).
 
 ## Find documents or text
 
@@ -21,9 +21,7 @@ Title queries allow 400 characters; document-text queries allow 200. Boolean and
 
 ## Browse folders
 
-Ask Sim to browse Lucid folders without search terms. It can list the root or a selected child folder. Each request returns one page of direct children; folder entries are navigation references, not document content. Follow continuation for the same folder or select a child folder.
-
-Browsing uses the same connection. It does not recursively scan the account or follow shortcuts. Date filters and sorting apply to the current page's document metadata, not all folders.
+Ask Sim to browse Lucid folders without search terms, starting at the root or a child folder. Each request returns one page of direct children; follow continuation for more. Browsing doesn't scan subfolders or follow shortcuts, and date filters and sorting apply only to the current page.
 
 ## Read diagram content
 

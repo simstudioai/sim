@@ -307,7 +307,7 @@ async function run() {
       await sql`update subscription set status = 'canceled' where reference_id = ${primary.orgId}`
       try {
         const denied = await admin(primary, '', { expected: 403 })
-        assert.match(string(denied.body.error), /active enterprise subscription/)
+        assert.match(string(denied.body.error), /requires an active Enterprise plan/)
         await request(`/api/organizations/${primary.orgId}/people/import`, {
           method: 'POST',
           fixture: primary,
@@ -942,7 +942,7 @@ async function run() {
   )
 
   await check(
-    'Address changes and directory removal retire OAuth grants instead of restoring them after suspension',
+    'An address change leaves an account in use alone, and directory removal retires its OAuth grants',
     async () => {
       const carolEmail = `carol@${primary.domain}`
       const created = await scim(token, '/Users', {
@@ -968,13 +968,15 @@ async function run() {
       values (${clientId}, ${clientId}, 'SCIM E2E OAuth client', true, 'none',
         ${['authorization_code', 'refresh_token']}, ${['http://127.0.0.1/callback']})`
       try {
+        const rawToken = generateShortId(32)
+        const bearer = `sim_oat_${rawToken}`
         await sql`insert into oauth_consent (id, client_id, user_id, scopes, created_at, updated_at)
         values (${generateId()}, ${clientId}, ${userId}, ${['api:read']}, now(), now())`
         await sql`insert into oauth_token_family (id, client_id, user_id, session_id, created_at, expires_at)
         values (${generateId()}, ${clientId}, ${userId}, ${sessionId}, now(), now() + interval '1 day')`
         await sql`insert into oauth_access_token (id, token, client_id, user_id, scopes, created_at, expires_at)
-        values (${generateId()}, ${generateShortId()}, ${clientId}, ${userId}, ${['api:read']},
-          now(), now() + interval '1 hour')`
+        values (${generateId()}, ${createHash('sha256').update(rawToken).digest('hex')},
+          ${clientId}, ${userId}, ${['api:read']}, now(), now() + interval '1 hour')`
 
         await patch(token, `/Users/${carolId}`, [
           { op: 'replace', path: 'name.givenName', value: 'Caroline' },
@@ -984,7 +986,7 @@ async function run() {
           1
         )
 
-        await patch(token, `/Users/${carolId}`, [
+        const renamed = await patch(token, `/Users/${carolId}`, [
           {
             op: 'replace',
             path: 'emails[type eq "work"].value',
@@ -992,23 +994,16 @@ async function run() {
           },
         ])
 
-        assert.equal((await sql`select id from session where user_id = ${userId}`).length, 0)
+        assert(Array.isArray(renamed.body.emails))
+        assert.equal(record(renamed.body.emails[0]).value, carolEmail)
+        const [kept] = await sql`select email from "user" where id = ${userId}`
+        assert.equal(kept.email, carolEmail)
+        assert.equal((await sql`select id from session where user_id = ${userId}`).length, 1)
         assert.equal(
           (await sql`select id from oauth_token_family where user_id = ${userId}`).length,
-          0
-        )
-        assert.equal(
-          (await sql`select id from oauth_access_token where user_id = ${userId}`).length,
-          0
+          1
         )
 
-        const rawToken = generateShortId(32)
-        const bearer = `sim_oat_${rawToken}`
-        await sql`insert into oauth_token_family (id, client_id, user_id, created_at, expires_at)
-        values (${generateId()}, ${clientId}, ${userId}, now(), now() + interval '1 day')`
-        await sql`insert into oauth_access_token (id, token, client_id, user_id, scopes, created_at, expires_at)
-        values (${generateId()}, ${createHash('sha256').update(rawToken).digest('hex')},
-          ${clientId}, ${userId}, ${['api:read']}, now(), now() + interval '1 hour')`
         await request('/api/v2/workspaces', { token: bearer })
         await patch(token, `/Users/${carolId}`, [{ op: 'replace', path: 'active', value: false }])
         await request('/api/v2/workspaces', { token: bearer, expected: 401 })

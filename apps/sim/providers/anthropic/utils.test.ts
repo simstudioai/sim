@@ -112,6 +112,7 @@ describe('createReadableStreamFromAnthropicStream', () => {
         }
         yield {
           type: 'message_delta',
+          delta: { stop_reason: 'end_turn', stop_sequence: null },
           usage: {
             input_tokens: 10,
             output_tokens: 40,

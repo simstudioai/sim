@@ -198,14 +198,18 @@ export function createPolicyVerifier(
       }
       if (!restricted) return true
       if (provider === 'jira') {
-        const row = object(
-          await json(
-            `/ex/jira/${segment(document.container)}/rest/api/3/issue/${segment(document.id)}`,
-            { fields: 'project' }
+        /** The search response names each hit's project; only reads without that evidence look it up. */
+        let projectKey = string(providerMetadata?.projectKey)
+        if (!projectKey) {
+          const row = object(
+            await json(
+              `/ex/jira/${segment(document.container)}/rest/api/3/issue/${segment(document.id)}`,
+              { fields: 'project' }
+            )
           )
-        )
-        const project = object(object(row.fields).project)
-        return Boolean(project.key) && permitsResources(policy, [string(project.key)])
+          projectKey = string(object(object(row.fields).project).key)
+        }
+        return Boolean(projectKey) && permitsResources(policy, [projectKey])
       }
       /** v2 reads, like document reads, so the check needs only the granular read scopes. */
       const api = `/ex/confluence/${segment(document.container)}/wiki/api/v2`

@@ -82,23 +82,12 @@ interface StreamedFunctionCall {
 function buildNextConfig(
   baseConfig: GenerateContentConfig,
   currentToolConfig: ToolConfig | undefined,
-  usedForcedTools: string[],
-  forcedTools: string[],
   request: ProviderRequest,
-  logger: Logger,
   model: string
 ): GenerateContentConfig {
   const nextConfig = { ...baseConfig }
-  const allForcedToolsUsed = forcedTools.length > 0 && usedForcedTools.length === forcedTools.length
-
-  if (allForcedToolsUsed && request.responseFormat) {
-    nextConfig.tools = undefined
-    nextConfig.toolConfig = undefined
-    logger.info('Using structured output for final response after tool execution')
-  } else if (currentToolConfig) {
-    nextConfig.toolConfig = currentToolConfig
-  } else {
-    nextConfig.toolConfig = { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } }
+  nextConfig.toolConfig = currentToolConfig ?? {
+    functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO },
   }
 
   applyGeminiResponseFormat(nextConfig, request.responseFormat, model)
@@ -294,15 +283,7 @@ export function createGeminiStreamingToolLoopStream(
             const finalSynthesis = iterationCount >= MAX_TOOL_ITERATIONS
             const turnConfig = finalSynthesis
               ? { ...baseConfig, tools: undefined, toolConfig: undefined }
-              : buildNextConfig(
-                  baseConfig,
-                  currentToolConfig,
-                  usedForcedTools,
-                  forcedTools,
-                  request,
-                  logger,
-                  model
-                )
+              : buildNextConfig(baseConfig, currentToolConfig, request, model)
 
             applyGeminiResponseFormat(turnConfig, request.responseFormat, model)
 

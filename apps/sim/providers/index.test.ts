@@ -1,4 +1,5 @@
-import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
+import { BedrockRuntimeServiceException } from '@aws-sdk/client-bedrock-runtime'
+import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import {
@@ -35,6 +36,7 @@ vi.mock(
 
 vi.mock('@/tools', () => toolsMock)
 
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import type { AgentTurnState } from '@/lib/memory/conversation-types'
 import { AgentTurnStateMachine } from '@/lib/memory/turn-state'
 import type { ExecutionContext, NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
@@ -49,7 +51,12 @@ import {
 import { getModelCapabilities, getModelSuccessor, PROVIDER_DEFINITIONS } from '@/providers/models'
 import { executeProviderTool } from '@/providers/runtime-context'
 import type { AgentStreamEvent } from '@/providers/stream-events'
-import type { ProviderRequest, ProviderResponse, ProviderToolConfig } from '@/providers/types'
+import {
+  ProviderError,
+  type ProviderRequest,
+  type ProviderResponse,
+  type ProviderToolConfig,
+} from '@/providers/types'
 import { prepareToolExecution } from '@/providers/utils'
 
 const mockGetApiKeyWithBYOK = apiKeyByokMockFns.mockGetApiKeyWithBYOK
@@ -917,6 +924,106 @@ describe('executeProviderRequest — retired models', () => {
 
     expect(mockGetApiKeyWithBYOK.mock.calls[0][1]).toBe(successor)
     expect(mockExecuteRequest.mock.calls[0][0]).toMatchObject({ model: successor, maxTokens: cap })
+  })
+})
+
+describe('executeProviderRequest — rejected key attribution', () => {
+  afterEach(resetEnvFlagsMock)
+
+  const keyRejection = () =>
+    Object.assign(new Error('Incorrect API key provided'), {
+      name: 'ProviderError',
+      cause: Object.assign(new Error('Incorrect API key provided'), { status: 401 }),
+    })
+
+  async function rejectionOn(source: string, hosted: boolean, rejection: unknown = keyRejection()) {
+    setEnvFlags({ isHosted: hosted })
+    mockGetApiKeyWithBYOK.mockResolvedValueOnce({ apiKey: 'sk-key', isBYOK: false, source })
+    mockExecuteRequest.mockRejectedValueOnce(rejection)
+    return executeProviderRequest('openai', { model: 'gpt-4o', workspaceId: 'ws-1' }).catch(
+      (error: unknown) => error
+    )
+  }
+
+  it.each([
+    ['a workspace BYOK key', 'workspace', true],
+    ['a key from the block field', 'caller', true],
+    ["a self-hosted deployment's env key", 'deployment', false],
+  ])("logs the provider's rejection of %s as the author's failure", async (_, source, hosted) => {
+    expect(classifyFailure(await rejectionOn(source, hosted))).toBe('user')
+  })
+
+  it.each([
+    ["Sim's hosted key", 'hosted'],
+    ["the deployment's own key on hosted Sim", 'deployment'],
+  ])("keeps the provider's rejection of %s internal so it pages", async (_, source) => {
+    expect(classifyFailure(await rejectionOn(source, true))).toBe('internal')
+  })
+
+  it.each([
+    ['workspace', false, 'user'],
+    ['hosted', true, 'internal'],
+  ])(
+    'attributes a %s key rejected mid-stream, after the provider call returned',
+    async (source, hosted, kind) => {
+      setEnvFlags({ isHosted: hosted })
+      mockGetApiKeyWithBYOK.mockResolvedValueOnce({ apiKey: 'sk-key', isBYOK: false, source })
+      const rejection = keyRejection()
+      let reads = 0
+      mockExecuteRequest.mockResolvedValueOnce({
+        stream: new ReadableStream({
+          pull(controller) {
+            if (reads++ === 0) controller.enqueue('partial')
+            else controller.error(rejection)
+          },
+        }),
+        execution: {
+          success: true,
+          output: { content: '', model: 'gpt-4o', tokens: { input: 0, output: 0, total: 0 } },
+          logs: [],
+        },
+      })
+
+      const response = (await executeProviderRequest('openai', {
+        model: 'gpt-4o',
+        workspaceId: 'ws-1',
+        stream: true,
+      })) as StreamingExecution
+      const reader = response.stream.getReader()
+      await reader.read()
+      const error = await reader.read().catch((caught: unknown) => caught)
+
+      expect(error).toBe(rejection)
+      expect(classifyFailure(error)).toBe(kind)
+    }
+  )
+
+  /** The AWS SDK's shape: the status is only in `$metadata`, under the provider's own wrapper. */
+  const bedrockKeyRejection = () =>
+    new ProviderError(
+      'The security token included in the request is invalid.',
+      { startTime: '', endTime: '', duration: 0 },
+      {
+        cause: new BedrockRuntimeServiceException({
+          name: 'UnrecognizedClientException',
+          $fault: 'client',
+          $metadata: { httpStatusCode: 403 },
+          message: 'The security token included in the request is invalid.',
+        }),
+      }
+    )
+
+  it.each([
+    ["the author's AWS keys", 'caller', true, 'user'],
+    ["a self-hosted deployment's AWS credentials", 'deployment', false, 'user'],
+    ["Sim's own AWS credentials on hosted Sim", 'deployment', true, 'internal'],
+  ])("attributes Bedrock's rejection of %s by who owns them", async (_, source, hosted, kind) => {
+    expect(classifyFailure(await rejectionOn(source, hosted, bedrockKeyRejection()))).toBe(kind)
+  })
+
+  it('leaves a provider failure that is not a key rejection to its own status', async () => {
+    const outage = Object.assign(new Error('Service unavailable'), { status: 503 })
+    expect(classifyFailure(await rejectionOn('workspace', true, outage))).toBe('third_party_server')
   })
 })
 

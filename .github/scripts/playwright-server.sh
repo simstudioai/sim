@@ -29,7 +29,7 @@ process.stdout.write(state)
 JS
 )
 state_key=$(node -e 'process.stdout.write(require("node:crypto").createHash("sha256").update(process.argv[1]).digest("hex"))' "$state")
-image='mcr.microsoft.com/playwright@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f'
+image='mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199'
 starting=false
 
 stop_container() {
@@ -88,9 +88,9 @@ const path = require('node:path')
 const packagePath = require.resolve('playwright-core/package.json', { paths: [process.argv[2]] })
 const root = fs.realpathSync(path.dirname(packagePath))
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'browsers.json'), 'utf8'))
-if (JSON.parse(fs.readFileSync(packagePath, 'utf8')).version !== '1.64.1' ||
-    manifest.browsers.find(browser => browser.name === 'webkit')?.revision !== '2370')
-  throw new Error('The pinned WebKit image requires Playwright 1.64.1, revision 2370')
+if (JSON.parse(fs.readFileSync(packagePath, 'utf8')).version !== '1.66.1' ||
+    manifest.browsers.find(browser => browser.name === 'webkit')?.revision !== '2413')
+  throw new Error('The pinned WebKit image requires Playwright 1.66.1, revision 2413')
 process.stdout.write(root)
 JS
 )

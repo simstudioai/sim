@@ -1,5 +1,5 @@
 import { createLogger, type Logger } from '@sim/logger'
-import { canonicalJson, omit } from '@sim/utils/object'
+import { canonicalJson, isPlainRecord, omit } from '@sim/utils/object'
 import {
   buildCanonicalIndex,
   type CanonicalGroup,
@@ -13,7 +13,6 @@ import {
 import type OpenAI from 'openai'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
-import { isHosted } from '@/lib/core/config/env-flags'
 import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import {
   normalizeRecord,
@@ -28,6 +27,7 @@ import {
   omitConditionHiddenParams,
 } from '@/lib/workflows/tool-input/hidden-params'
 import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
+import { getPasswordParamIds } from '@/lib/workflows/tool-input/password-params'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockToolParamsContext, SubBlockConfig } from '@/blocks/types'
 import { isCustomTool } from '@/executor/constants'
@@ -62,9 +62,12 @@ import {
   getProviderToolModelInputRegistry,
   registerPreparedProviderToolInputProvenance,
 } from '@/providers/tool-input-provenance'
+import { toolOutputCost } from '@/providers/tool-output-cost'
 import { mapToolCallParams } from '@/providers/tool-params-error'
 import type { ModelPricing, ProviderId, ProviderToolConfig } from '@/providers/types'
+import { projectBoundFunctionParams } from '@/tools/function/bound-code'
 import { isNonEmpty, mergeToolParameters, stripModelBlockedParams } from '@/tools/merge-params'
+import { maskParamSecrets, SecretScanDepthError } from '@/tools/param-secrets'
 import { buildToolParamShapes, decodeToolParams, encodeToolParamValue } from '@/tools/param-shape'
 import type { WorkflowToolExecutionContext } from '@/tools/types'
 
@@ -1017,7 +1020,8 @@ export async function transformBlockTool(
 
   // The model is offered only the tool's own params. A block-only field it sends anyway (one the
   // mapper prefers over a tool param the person pinned) would steer the transform past that value.
-  const blockOnlyFieldIds = ((blockDef?.subBlocks ?? []) as SubBlockConfig[])
+  const blockSubBlocks = (blockDef?.subBlocks ?? []) as SubBlockConfig[]
+  const blockOnlyFieldIds = blockSubBlocks
     .map(({ id }) => id)
     .filter((id) => !Object.hasOwn(toolConfig.params, id))
 
@@ -1027,6 +1031,7 @@ export async function transformBlockTool(
     params: userProvidedParams,
     parameters: llmSchema,
     modelBlockedParams: [...new Set([...(modelBlockedParams ?? []), ...blockOnlyFieldIds])],
+    passwordParams: [...getPasswordParamIds(blockSubBlocks)],
     paramsTransform,
     ...(jsonShapedParamKeys.length > 0 && { jsonShapedParamKeys }),
   }
@@ -1166,13 +1171,7 @@ export function enforceStrictSchema(schema: Record<string, unknown>): Record<str
  * Tool results may carry a `cost` object injected by `applyHostedKeyCostToResult`.
  */
 export function sumToolCosts(toolResults?: Record<string, unknown>[]): number {
-  if (!toolResults?.length) return 0
-  let total = 0
-  for (const tr of toolResults) {
-    const cost = tr?.cost as Record<string, unknown> | undefined
-    if (cost?.total && typeof cost.total === 'number') total += cost.total
-  }
-  return total
+  return (toolResults ?? []).reduce((total, output) => total + toolOutputCost(output), 0)
 }
 
 export function getModelPricing(modelId: string): ModelPricing | null {
@@ -1207,73 +1206,6 @@ export function shouldBillModelUsage(model: string): boolean {
  * Must be truthy so upstream key-presence checks don't reject it.
  */
 export const PROVIDER_PLACEHOLDER_KEY = 'provider-uses-own-credentials'
-
-/**
- * Get an API key for a specific provider, handling rotation and fallbacks
- * For use server-side only
- */
-export function getApiKey(provider: string, model: string, userProvidedKey?: string): string {
-  const hasUserKey = !!userProvidedKey
-
-  if (provider === 'ollama') {
-    return 'empty'
-  }
-
-  if (provider === 'vllm') {
-    return userProvidedKey || 'empty'
-  }
-
-  if (provider === 'litellm') {
-    return userProvidedKey || 'empty'
-  }
-
-  /** Bedrock authenticates through its configured AWS credentials. */
-  if (provider === 'bedrock') {
-    return PROVIDER_PLACEHOLDER_KEY
-  }
-
-  const isOpenAIModel = provider === 'openai'
-  const isClaudeModel = provider === 'anthropic'
-  const isGeminiModel = provider === 'google'
-  const isZaiModel = provider === 'zai'
-  const isXaiModel = provider === 'xai'
-  const isKimiModel = provider === 'kimi'
-  const isTypeSafeModel = provider === 'typesafe'
-
-  if (
-    isHosted &&
-    (isOpenAIModel ||
-      isClaudeModel ||
-      isGeminiModel ||
-      isZaiModel ||
-      isXaiModel ||
-      isKimiModel ||
-      isTypeSafeModel)
-  ) {
-    const hostedModels = getHostedModels()
-    const isModelHosted = hostedModels.some((m) => m.toLowerCase() === model.toLowerCase())
-
-    if (isModelHosted) {
-      try {
-        const { getRotatingApiKey } = require('@/lib/core/config/api-keys')
-        const serverKey = getRotatingApiKey(isGeminiModel ? 'gemini' : provider)
-        return serverKey
-      } catch (_error) {
-        if (hasUserKey) {
-          return userProvidedKey!
-        }
-
-        throw new Error(`No API key available for ${provider} ${model}`)
-      }
-    }
-  }
-
-  if (!hasUserKey) {
-    throw new Error(`API key is required for ${provider} ${model}`)
-  }
-
-  return userProvidedKey!
-}
 
 /**
  * Prepares tool configuration for provider requests with consistent tool usage control behavior
@@ -1620,13 +1552,39 @@ export function toBareGeminiModelId(model: string): string {
     )
 }
 
+/** Gemini models released after Gemini 4 whose IDs carry no version number. */
+const UNVERSIONED_GEMINI_MODELS = /^gemini-helium(?:-|$)/
+
 /** Accepts bare Gemini IDs, google/ or vertex/ prefixes, and Google publisher resource names. */
 export function isGemini3OrLaterModel(model: string): boolean {
-  return Number(toBareGeminiModelId(model).match(/^gemini-(\d+)(?:[.-]|$)/)?.[1]) >= 3
+  const id = toBareGeminiModelId(model)
+  return UNVERSIONED_GEMINI_MODELS.test(id) || Number(id.match(/^gemini-(\d+)(?:[.-]|$)/)?.[1]) >= 3
 }
 
 /**
- * Prepare tool execution parameters, separating tool parameters from system parameters
+ * The copy of a tool call's params a run reports in `toolCalls[].arguments`, which every caller of
+ * the workflow receives. `params` already shows each resolved secret as its `{{NAME}}`; this masks
+ * credential and password fields, their values and the secrets resolved into this call wherever
+ * they reappear, as a dry run's request record does, but leaves text that only looks like a credential
+ * as the model wrote it. Params too
+ * deeply nested to vouch for are recorded as nothing.
+ */
+function recordToolParams(
+  params: Record<string, unknown>,
+  secrets: Parameters<typeof maskParamSecrets>[1]
+): Record<string, unknown> {
+  try {
+    const masked = maskParamSecrets(params, secrets)
+    return isPlainRecord(masked) ? masked : {}
+  } catch (error) {
+    if (error instanceof SecretScanDepthError) return {}
+    throw error
+  }
+}
+
+/**
+ * Prepares one model tool call: `executionParams` is what the tool runs with, and `toolParams`
+ * is the copy providers record in the block's `toolCalls` output, which holds no secret value.
  */
 export function prepareToolExecution(
   tool: {
@@ -1634,6 +1592,7 @@ export function prepareToolExecution(
     params?: Record<string, any>
     parameters?: Record<string, any>
     modelBlockedParams?: string[]
+    passwordParams?: readonly string[]
     paramsTransform?: (params: Record<string, any>) => Record<string, any>
   },
   llmArgs: Record<string, any>,
@@ -1694,7 +1653,7 @@ export function prepareToolExecution(
     throw new Error('Agent tool input environment references could not be safely resolved')
   }
   const resolvedModelParams = modelReferenceResolution?.value ?? modelParams
-  let toolParams = mergeToolParameters(tool.params || {}, resolvedModelParams)
+  const mergedParams = mergeToolParameters(tool.params || {}, resolvedModelParams)
   const inputProvenance = getProviderToolInputProvenance(tool)
   let inputRegistry = inputProvenance?.registry.forkForInputPaths([inputProvenance.sourcePath])
   if (modelReferenceResolution?.matched) {
@@ -1711,7 +1670,7 @@ export function prepareToolExecution(
     ? mergeToolParameters(inputProvenance?.projectedParams ?? tool.params ?? {}, modelParams)
     : undefined
 
-  toolParams = mapToolCallParams(tool, toolParams)
+  const toolParams = mapToolCallParams(tool, mergedParams)
   if (tool.paramsTransform && projectedToolParams && inputRegistry) {
     try {
       projectedToolParams = tool.paramsTransform(projectedToolParams)
@@ -1774,7 +1733,17 @@ export function prepareToolExecution(
     })
   }
 
-  return { toolParams, executionParams }
+  return {
+    toolParams: recordToolParams(
+      projectBoundFunctionParams(inputRegistry ? (projectedToolParams ?? modelParams) : toolParams),
+      {
+        sources: [mergedParams, toolParams],
+        passwordFields: new Set(tool.passwordParams),
+        knownSecrets: inputRegistry?.getActiveMatches().map(({ plaintext }) => plaintext),
+      }
+    ),
+    executionParams,
+  }
 }
 
 /**

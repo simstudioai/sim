@@ -5,6 +5,7 @@ import {
   mothershipOrganizationChatsMockFns,
 } from '@sim/testing/mocks/mothership-organization-chats.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 const hoisted = vi.hoisted(() => ({
   search: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('@/lib/knowledge/live/application', () => ({
   },
 }))
 
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { collectRetrievalCitationEvidence } from '@/lib/mothership/chat/citation-evidence'
 import { compactRetrievalCitations } from '@/lib/mothership/chat/retrieval-citations'
@@ -179,6 +181,70 @@ describe('Assistant retrieval tools', () => {
       })
     }
   )
+
+  it.each([
+    {
+      name: 'a read of a link no connected account reaches at info',
+      tool: readDocumentServerTool,
+      input: { documentId: 'doc' },
+      failure: new OrchestrationError('not_found', 'unreachable'),
+      level: 'info',
+    },
+    {
+      name: 'a read with invalid tool arguments at info',
+      tool: readDocumentServerTool,
+      input: {},
+      failure: undefined,
+      level: 'info',
+    },
+    {
+      name: 'a read failing on Sim’s own fault at error',
+      tool: readDocumentServerTool,
+      input: { documentId: 'doc' },
+      failure: new OrchestrationError('internal', 'broken'),
+      level: 'error',
+    },
+    {
+      name: 'a read failing on stored data Sim cannot parse at error',
+      tool: readDocumentServerTool,
+      input: { documentId: 'doc' },
+      failure: new z.ZodError([]),
+      level: 'error',
+    },
+    {
+      name: 'a search refused for arguments the asker can fix at info',
+      tool: searchWorkspaceServerTool,
+      input: { query: 'orion' },
+      failure: new OrchestrationError('validation', 'too many queries'),
+      level: 'info',
+    },
+    {
+      name: 'a search the organization has disabled at error',
+      tool: searchWorkspaceServerTool,
+      input: { query: 'orion' },
+      failure: new OrchestrationError('forbidden', 'Search is not enabled for this organization'),
+      level: 'error',
+    },
+    {
+      name: 'a search failing on Sim’s own fault at error',
+      tool: searchWorkspaceServerTool,
+      input: { query: 'orion' },
+      failure: new Error('broken'),
+      level: 'error',
+    },
+  ] as const)('logs $name', async ({ tool, input, failure, level }) => {
+    const logger = getMockLogger('WorkspaceSearchTool')
+    if (failure)
+      mocks[tool === readDocumentServerTool ? 'read' : 'search'].mockRejectedValueOnce(failure)
+    expect(await tool.execute(input, context)).toMatchObject({ success: false })
+    const message =
+      tool === readDocumentServerTool ? 'Document read failed' : 'Workspace search failed'
+    expect(logger[level]).toHaveBeenCalledWith(message, expect.anything())
+    expect(logger[level === 'info' ? 'error' : 'info']).not.toHaveBeenCalledWith(
+      message,
+      expect.anything()
+    )
+  })
 
   it('rejects a removed member or another private chat before reading documents', async () => {
     mocks.authorizeChat.mockRejectedValueOnce(new Error('Conversation not found'))

@@ -32,6 +32,7 @@ import {
   toBedrockConversationUsage,
 } from '@/providers/bedrock/usage'
 import {
+  bedrockFailureLogLevel,
   checkForForcedToolUsage,
   generateToolUseId,
   getBedrockReasoningText,
@@ -703,7 +704,7 @@ export function createBedrockStreamingToolLoopStream(
           consumerCancelled,
           error,
           onUnexpectedError: (cause, level) =>
-            logger[level]('Bedrock streaming tool loop failed', {
+            logger[bedrockFailureLogLevel(cause, level)]('Bedrock streaming tool loop failed', {
               error: toError(cause).message,
             }),
         })

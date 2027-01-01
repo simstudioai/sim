@@ -1,6 +1,8 @@
+import { BedrockRuntimeServiceException } from '@aws-sdk/client-bedrock-runtime'
 import { describe, expect, it, vi } from 'vitest'
 import { toBedrockConversationUsage } from '@/providers/bedrock/usage'
 import {
+  bedrockFailureLogLevel,
   createReadableStreamFromBedrockStream,
   getBedrockInferenceProfileId,
   supportsToolResultStatus,
@@ -62,9 +64,26 @@ describe('getBedrockInferenceProfileId', () => {
     ['anthropic.claude-haiku-5-5', 'ca-west-1', 'ca'],
     ['amazon.nova-lite-v1:0', 'ca-central-1', 'ca'],
     ['anthropic.claude-opus-5-5', 'ca-central-1', 'us'],
+    ['openai.gpt-6.2-sol', 'ca-central-1', 'us'],
+    ['anthropic.claude-sonnet-5-6', 'ap-south-1', 'in'],
+    ['anthropic.claude-haiku-4-5-20251001-v1:0', 'ap-south-2', 'in'],
     ['anthropic.claude-sonnet-5-5', 'us-east-1', 'us'],
+    ['anthropic.claude-sonnet-5-5', 'ap-northeast-1', 'jp'],
+    ['amazon.nova-2-lite-v1:0', 'ap-northeast-1', 'jp'],
+    ['anthropic.claude-sonnet-4-6', 'ap-southeast-6', 'au'],
+    ['anthropic.claude-fable-5-2', 'eu-west-1', 'eu'],
   ])('routes %s in %s through its %s profile', (model, region, prefix) => {
     expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(`${prefix}.${model}`)
+  })
+
+  it.each([
+    ['anthropic.claude-opus-4-5-20251101-v1:0', 'ap-southeast-2'],
+    ['anthropic.claude-sonnet-4-5-20250929-v1:0', 'me-central-1'],
+    ['amazon.nova-2-lite-v1:0', 'ap-northeast-3'],
+  ])('refuses %s in %s, where AWS lists no geographic profile', (model, region) => {
+    expect(() => getBedrockInferenceProfileId(`bedrock/${model}`, region)).toThrow(
+      'No geographic inference profile'
+    )
   })
 
   /**
@@ -74,6 +93,7 @@ describe('getBedrockInferenceProfileId', () => {
   it.each([
     ['anthropic.claude-sonnet-5-5', 'us-gov-west-1', 'us-gov.anthropic.claude-sonnet-5-5'],
     ['anthropic.claude-fable-5-2', 'us-gov-east-1', 'us-gov.anthropic.claude-fable-5-2'],
+    ['anthropic.claude-opus-5-6', 'us-gov-west-1', 'us-gov.anthropic.claude-opus-5-6'],
     ['openai.gpt-5.6-terra', 'us-gov-east-1', 'us-gov.openai.gpt-5.6-terra'],
     ['amazon.nova-pro-v1:0', 'us-gov-west-1', 'amazon.nova-pro-v1:0'],
   ])('calls %s in %s as %s', (model, region, expected) => {
@@ -287,5 +307,26 @@ describe('createReadableStreamFromBedrockStream', () => {
     )
 
     await expect(collectEvents(stream)).rejects.toThrow('Model stream failed')
+  })
+})
+
+describe('bedrockFailureLogLevel', () => {
+  /** The AWS SDK keeps the HTTP status only in `$metadata`, never on `status`. */
+  it.each([
+    [
+      'logs a rejected AWS key as a client error, not Sim failing',
+      'AccessDeniedException',
+      403,
+      'warn',
+    ],
+    ['keeps a throttle at the level the shared rules gave it', 'ThrottlingException', 429, 'error'],
+  ])('%s', (_, name, httpStatusCode, level) => {
+    const error = new BedrockRuntimeServiceException({
+      name,
+      $fault: 'client',
+      $metadata: { httpStatusCode },
+      message: name,
+    })
+    expect(bedrockFailureLogLevel(error, 'error')).toBe(level)
   })
 })

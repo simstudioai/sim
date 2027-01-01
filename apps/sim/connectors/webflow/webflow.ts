@@ -3,7 +3,7 @@ import { getErrorMessage, toError } from '@sim/utils/errors'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
-import { htmlToPlainText, parseMultiValue, parseTagDate } from '@/connectors/utils'
+import { htmlToPlainText, looksLikeHtml, parseMultiValue, parseTagDate } from '@/connectors/utils'
 import { webflowConnectorMeta } from '@/connectors/webflow/meta'
 
 const logger = createLogger('WebflowConnector')
@@ -88,7 +88,7 @@ function itemToPlainText(item: WebflowItem, collectionName: string): string {
       lines.push(`${key}: ${items.join(', ')}`)
     } else if (typeof value === 'object') {
       lines.push(`${key}: ${JSON.stringify(value)}`)
-    } else if (typeof value === 'string' && /<[a-z][^>]*>/i.test(value)) {
+    } else if (typeof value === 'string' && looksLikeHtml(value)) {
       lines.push(`${key}: ${htmlToPlainText(value)}`)
     } else {
       lines.push(`${key}: ${String(value)}`)

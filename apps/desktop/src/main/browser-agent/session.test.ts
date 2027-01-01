@@ -3,6 +3,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -82,13 +83,6 @@ interface MockView {
     capturePage: ReturnType<typeof vi.fn>
     findInPage: ReturnType<typeof vi.fn>
     stopFindInPage: ReturnType<typeof vi.fn>
-    navigationHistory: {
-      canGoBack: ReturnType<typeof vi.fn>
-      canGoForward: ReturnType<typeof vi.fn>
-      getActiveIndex: ReturnType<typeof vi.fn>
-      goBack: ReturnType<typeof vi.fn>
-      goForward: ReturnType<typeof vi.fn>
-    }
   }
   setBackgroundColor: ReturnType<typeof vi.fn>
   setBounds: ReturnType<typeof vi.fn>
@@ -183,6 +177,14 @@ function tabContents(tab: { view: unknown } | null | undefined): MockView['webCo
   return (tab.view as MockView).webContents
 }
 
+/** The user's click on a page, the activation it needs to open a popup. */
+function clickPage(contents: { on: { mock: { calls: unknown[][] } } }): void {
+  const handler = contents.on.mock.calls.find(([event]) => event === 'before-mouse-event')?.[1] as
+    ((_event: unknown, mouse: { type: string }) => void) | undefined
+  if (!handler) throw new Error('no mouse listener bound')
+  handler({}, { type: 'mouseDown' })
+}
+
 function mainFrameNavigationStarted(
   contents: MockView['webContents'],
   isSameDocument = false,
@@ -256,6 +258,7 @@ interface MockDownloadHarness {
     pause: ReturnType<typeof vi.fn>
     resume: ReturnType<typeof vi.fn>
     cancel: ReturnType<typeof vi.fn>
+    canResume: ReturnType<typeof vi.fn>
     on: ReturnType<typeof vi.fn>
     once: ReturnType<typeof vi.fn>
   }
@@ -301,6 +304,7 @@ function mockDownloadItem({
     pause: vi.fn(),
     resume: vi.fn(),
     cancel: vi.fn(),
+    canResume: vi.fn(() => false),
     on: vi.fn(),
     once: vi.fn(),
   }
@@ -901,40 +905,6 @@ describe('browser-agent session', () => {
     expect(restoredTab?.pendingRestoreUrl).toBe('https://retained.example/')
   })
 
-  it('treats a failed navigation as a synthetic Back and Forward history entry', async () => {
-    const mockContents = (session.ensureTab().view as unknown as MockView).webContents
-    const contents = mockContents as unknown as WebContents
-    mockContents.getURL.mockReturnValue('https://example.com/committed')
-    mockContents.navigationHistory.getActiveIndex.mockReturnValue(3)
-    session.recordPageLoadFailure(contents, {
-      kind: 'load-error',
-      code: -102,
-      description: 'ERR_CONNECTION_REFUSED',
-      url: 'https://example.com/failed',
-    })
-
-    expect(session.canGoBack(contents)).toBe(true)
-    expect(session.listTabs()[0]).toMatchObject({
-      url: 'https://example.com/failed',
-      issue: { kind: 'load-error' },
-    })
-
-    expect(session.goBack(contents)).toBe(true)
-    expect(session.listTabs()[0]).toMatchObject({ url: 'https://example.com/committed' })
-    expect(session.listTabs()[0]).not.toHaveProperty('issue')
-    expect(session.canGoForward(contents)).toBe(true)
-
-    mockContents.navigationHistory.getActiveIndex.mockReturnValue(2)
-    mockContents.navigationHistory.canGoForward.mockReturnValue(true)
-    expect(session.goForward(contents)).toBe(true)
-    expect(mockContents.navigationHistory.goForward).toHaveBeenCalledTimes(1)
-    mainFrameNavigationStarted(mockContents)
-
-    mockContents.navigationHistory.getActiveIndex.mockReturnValue(3)
-    expect(session.goForward(contents)).toBe(true)
-    expect(mockContents.loadURL).toHaveBeenCalledWith('https://example.com/failed')
-  })
-
   it('recovers unresponsive tabs and clears the issue when Chromium responds again', () => {
     const mockContents = (session.ensureTab().view as unknown as MockView).webContents
     const contents = mockContents as unknown as WebContents
@@ -1230,6 +1200,7 @@ describe('browser-agent session', () => {
     expect(contents.session.setPermissionCheckHandler).toHaveBeenCalled()
 
     const openHandler = contents.setWindowOpenHandler.mock.calls[0][0] as PopupHandler
+    clickPage(contents)
     const popup = openHandler({ url: 'https://example.com/popup' })
     expect(popup).toMatchObject({ action: 'allow', outlivesOpener: true })
     const adopted = popup.createWindow?.({ webContents: {} as never })
@@ -1255,6 +1226,7 @@ describe('browser-agent session', () => {
     const source = (session.ensureTab().view as unknown as MockView).webContents
     const openWindow = source.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
 
+    clickPage(source)
     openWindow({ url: 'https://example.com/later' }).createWindow?.({})
     const popup = tabContents(session.activeTab())
     expect(popup).not.toBe(source)
@@ -1273,6 +1245,7 @@ describe('browser-agent session', () => {
     )
     try {
       const url = 'https://other.example/?p=picked-secret'
+      clickPage(source)
       openWindow({ url }).createWindow?.({})
       const opened = tabContents(session.activeTab())
       expect(opened).not.toBe(source)
@@ -2107,10 +2080,14 @@ describe('browser-agent session', () => {
     const clearStorageData = vi.fn(async () => {})
     const clearCache = vi.fn(async () => {})
     const clearAuthCache = vi.fn(async () => {})
+    const flushStorageData = vi.fn()
+    const flushStore = vi.fn(async () => {})
     vi.mocked(electronSession.fromPartition).mockReturnValue({
       clearStorageData,
       clearCache,
       clearAuthCache,
+      flushStorageData,
+      cookies: { flushStore },
     } as unknown as ReturnType<typeof electronSession.fromPartition>)
     const { persistence, snapshots } = memoryBrowserPersistence()
     session = freshSession(win, {}, persistence)
@@ -2131,6 +2108,41 @@ describe('browser-agent session', () => {
     expect(clearCache).toHaveBeenCalled()
     // Chromium keeps typed HTTP sign-in credentials outside storage and cache.
     expect(clearAuthCache).toHaveBeenCalled()
+    // Written to disk before sign-out reports done, so a crash cannot restore the sign-ins.
+    expect(flushStore.mock.invocationCallOrder[0]).toBeGreaterThan(
+      clearStorageData.mock.invocationCallOrder[0]
+    )
+    expect(flushStorageData).toHaveBeenCalled()
+  })
+
+  it("refuses repeated popups from the agent's page after one agent input", () => {
+    const tab = session.addAutomationTab('https://example.com/agent')
+    const contents = tabContents(tab)
+    session.setAutomationActive(true)
+    try {
+      const openWindow = contents.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
+      expect(openWindow({ url: 'https://example.com/unprompted' })).toEqual({ action: 'deny' })
+      // The agent's click, as its input dispatch records it.
+      tab.lastAgentInputAt = Date.now()
+      expect(openWindow({ url: 'https://example.com/sign-in' })).toMatchObject({ action: 'allow' })
+      expect(openWindow({ url: 'https://example.com/again' })).toEqual({ action: 'deny' })
+    } finally {
+      session.setAutomationActive(false)
+    }
+  })
+
+  it('refuses a popup the page opens without a click or key', () => {
+    const source = tabContents(session.ensureTab())
+    const openWindow = source.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
+    for (let index = 0; index < 5; index++) {
+      expect(openWindow({ url: `https://example.com/ad-${index}` })).toEqual({ action: 'deny' })
+    }
+    expect(session.listTabs()).toHaveLength(1)
+
+    clickPage(source)
+    expect(openWindow({ url: 'https://example.com/sign-in' })).toMatchObject({ action: 'allow' })
+    // The click is spent on the first popup, as in Chrome.
+    expect(openWindow({ url: 'https://example.com/ad' })).toEqual({ action: 'deny' })
   })
 
   it('hides the panel when the renderer stops renewing its bounds lease', async () => {
@@ -2399,6 +2411,33 @@ describe('browser-agent session', () => {
     ])
   })
 
+  it('stops a download Chromium leaves interrupted for the user, freeing its slot and files', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => directory,
+      getFreeDiskBytes: () => Number.MAX_SAFE_INTEGER,
+    })
+    const contents = (session.ensureTab().view as unknown as MockView).webContents
+    const stalled = mockDownloadItem({ filename: 'stalled.bin', totalBytes: 100 })
+    startMockDownload(contents, stalled)
+    await vi.waitFor(() => expect(stalled.item.resume).toHaveBeenCalledOnce())
+    writeFileSync(expectOnlyStagingSavePath(stalled.item, directory), 'partial')
+
+    // A network or server failure: resumable, so Electron never emits 'done' by itself.
+    stalled.item.canResume.mockReturnValue(true)
+    stalled.emitUpdated('interrupted')
+    expect(stalled.item.cancel).toHaveBeenCalledOnce()
+    stalled.emitDone('cancelled')
+
+    await vi.waitFor(() => expect(readdirSync(directory)).toEqual([]))
+    expect(session.getBrowserDownloadsState('chat-test').downloads).toEqual([
+      expect.objectContaining({ filename: 'stalled.bin', state: 'interrupted' }),
+    ])
+    const next = [mockDownloadItem({ filename: 'a.bin' }), mockDownloadItem({ filename: 'b.bin' })]
+    for (const download of next) startMockDownload(contents, download)
+    for (const download of next) expect(download.item.cancel).not.toHaveBeenCalled()
+  })
+
   it('rejects a declared download above the byte cap with safe visible metadata', () => {
     const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
     session = freshSession(win, {}, undefined, {
@@ -2520,6 +2559,34 @@ describe('browser-agent session', () => {
     secondProbe.resolve(Number.MAX_SAFE_INTEGER)
     await vi.waitFor(() => expect(first.item.resume).toHaveBeenCalledOnce())
     await vi.waitFor(() => expect(second.item.resume).toHaveBeenCalledOnce())
+  })
+
+  it('resumes a download whose progress update arrives while its destination is being claimed', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+    const claim = deferred<void>()
+    const claimFile = vi.fn(() => claim.promise)
+    const probes: ReturnType<typeof deferred<number>>[] = []
+    const getFreeDiskBytes = vi.fn(() => {
+      const probe = deferred<number>()
+      probes.push(probe)
+      return probe.promise
+    })
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => directory,
+      getFreeDiskBytes,
+      claimFile,
+    })
+    const contents = (session.ensureTab().view as unknown as MockView).webContents
+    const download = mockDownloadItem({ filename: 'claimed-late.pdf', totalBytes: 100 })
+
+    startMockDownload(contents, download)
+    await vi.waitFor(() => expect(claimFile).toHaveBeenCalledOnce())
+    download.emitUpdated()
+    claim.resolve()
+    await vi.waitFor(() => expect(getFreeDiskBytes).toHaveBeenCalledOnce())
+    probes[0].resolve(Number.MAX_SAFE_INTEGER)
+
+    await vi.waitFor(() => expect(download.item.resume).toHaveBeenCalledOnce())
   })
 
   it('stops an unknown-size download immediately when its received bytes cross the cap', async () => {
@@ -3032,10 +3099,13 @@ describe('first-party browser sessions', () => {
 
   it("opens a deferred blank popup in its opener's session", () => {
     const session = initialize()
-    const opener = session.addAutomationTab(`${origin}/home`).view.webContents
+    const openerTab = session.addAutomationTab(`${origin}/home`)
+    const opener = openerTab.view.webContents
     Object.assign(opener, { session: appSession })
     const openWindow = vi.mocked(opener.setWindowOpenHandler).mock.calls[0]?.[0] as PopupHandler
 
+    session.switchTab(openerTab.id)
+    clickPage(opener as unknown as MockView['webContents'])
     const popup = openWindow({ url: 'about:blank', disposition: 'background-tab' }).createWindow?.(
       {}
     ) as WebContents
@@ -3043,6 +3113,78 @@ describe('first-party browser sessions', () => {
     expect(agentAppOrigin(popup)).toBe(origin)
     expect(popup.loadURL).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['an account export', [`${origin}/api/table/t1/export`], 'https://example.com/', true],
+    [
+      'an account export reached by a redirect',
+      ['https://example.com/go', `${origin}/api/logs/export`],
+      'https://example.com/',
+      true,
+    ],
+    [
+      'a file an account page built itself',
+      [`blob:${origin}/1b2c`],
+      `${origin}/workspace/w1/settings/api-keys`,
+      true,
+    ],
+    [
+      'a file built beside a workspace file, as a workflow export is',
+      [`blob:${origin}/1b2c`],
+      `${origin}/workspace/w1/files/f1`,
+      true,
+    ],
+    [
+      "a shared file's download",
+      [`${origin}/api/files/public/token/content`],
+      `${origin}/f/token`,
+      false,
+    ],
+    ["another site's file", ['https://example.com/a.csv'], 'https://example.com/', false],
+    [
+      'a file built by an account page inside a chat',
+      [`blob:${origin}/1b2c`],
+      `${origin}/chat/c1`,
+      true,
+      `${origin}/workspace/w1/logs`,
+    ],
+    ['a file a chat built itself', [`blob:${origin}/1b2c`], `${origin}/chat/c1`, false],
+  ])(
+    'remembers across a restart whether a download holds account data: %s',
+    async (_name, urlChain, pageUrl, accountData, embeddedUrl = 'about:blank') => {
+      const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+      try {
+        const { persistence, snapshots } = memoryBrowserPersistence()
+        const session = freshSession(
+          null,
+          {},
+          persistence,
+          { getDirectory: () => directory, getFreeDiskBytes: () => Number.MAX_SAFE_INTEGER },
+          { origin, session: appSession }
+        )
+        const contents = tabContents(session.ensureTab())
+        const isDestroyed = () => false
+        Object.assign(contents, {
+          getURL: () => pageUrl,
+          mainFrame: {
+            isDestroyed,
+            framesInSubtree: [pageUrl, embeddedUrl].map((url) => ({ url, isDestroyed })),
+          },
+        })
+        const download = mockDownloadItem()
+        Object.assign(download.item, { getURLChain: () => urlChain })
+        startMockDownload(contents, download)
+        await vi.waitFor(() => expect(download.item.resume).toHaveBeenCalled())
+        download.emitDone('completed')
+        const saved = () => [...snapshots.values()].flatMap((snapshot) => snapshot.downloads)
+        await vi.waitFor(() => expect(saved()).toHaveLength(1))
+
+        expect(saved()[0].accountData).toBe(accountData)
+      } finally {
+        rmSync(directory, { recursive: true, force: true })
+      }
+    }
+  )
 
   it('keeps a populated tab and its history when crossing the session boundary', () => {
     const session = initialize()
@@ -3058,15 +3200,36 @@ describe('first-party browser sessions', () => {
     expect(original.close).not.toHaveBeenCalled()
     expect(session.navigationTarget(original)).toBe(destination)
     expect(session.automationTab()?.view.webContents).toBe(destination)
-    session.recordPageLoadFailure(original, {
-      kind: 'load-error',
-      code: -2,
-      description: 'ERR_FAILED',
-      url: 'https://example.com/',
-    })
-    expect(session.pageIssueForContents(original)).toBeUndefined()
     expect(routeAgentNavigation(original, `${origin}/home`)).toBe(false)
     expect(session.navigationTarget(original)).toBe(original)
+  })
+
+  it("leaves the agent's view of the page in front alone when a background tab changes session", () => {
+    const onActiveTabChanged = vi.fn()
+    const onTabsChanged = vi.fn()
+    const session = freshSession(
+      null,
+      { onActiveTabChanged, onTabsChanged },
+      undefined,
+      undefined,
+      {
+        origin,
+        session: appSession,
+      }
+    )
+    const front = session.addAutomationTab('https://example.com/')
+    const background = session.addTab()
+    session.switchTab(front.id)
+    const original = background.view.webContents
+    vi.mocked(original.getURL).mockReturnValue('about:blank')
+    onActiveTabChanged.mockClear()
+    onTabsChanged.mockClear()
+
+    const moved = session.tabForNavigation(original, `${origin}/home`)
+
+    expect(moved).not.toBe(original)
+    expect(onActiveTabChanged).not.toHaveBeenCalled()
+    expect(onTabsChanged).toHaveBeenCalled()
   })
 
   it('keeps a muted blank tab muted when it moves into the app session', () => {

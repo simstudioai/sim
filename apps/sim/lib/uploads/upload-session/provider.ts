@@ -32,6 +32,7 @@ import {
   createBlobConfig,
   createGcsConfig,
   createS3Config,
+  downloadFileStream,
 } from '@/lib/uploads/core/storage-service'
 import type { StorageContext } from '@/lib/uploads/shared/types'
 import type { UploadStorageProvider } from '@/lib/uploads/upload-session/types'
@@ -448,6 +449,23 @@ export async function headProviderObject(params: {
     uploadId: head.uploadId,
     version: head.version,
   }
+}
+
+/** The first `length` bytes of an uploaded object, read without fetching the rest. */
+export async function readProviderObjectHead(params: {
+  key: string
+  context: StorageContext
+  length: number
+}): Promise<Buffer> {
+  if (params.length <= 0) return Buffer.alloc(0)
+  const stream = await downloadFileStream({
+    key: params.key,
+    context: params.context,
+    range: { start: 0, end: params.length - 1 },
+  })
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks)
 }
 
 export async function deleteProviderObjectVersion(params: {

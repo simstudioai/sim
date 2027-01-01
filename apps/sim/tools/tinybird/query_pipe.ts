@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { TINYBIRD_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { TinybirdQueryPipeParams, TinybirdQueryPipeResponse } from '@/tools/tinybird/types'
 import type { ToolConfig } from '@/tools/types'
@@ -89,7 +90,7 @@ export const queryPipeTool: ToolConfig<TinybirdQueryPipeParams, TinybirdQueryPip
 
   request: {
     url: (params) => {
-      const baseUrl = params.base_url.trim().replace(/\/+$/, '')
+      const baseUrl = stripTrailingSlashes(params.base_url.trim())
       const url = new URL(`${baseUrl}/v0/pipes/${encodeURIComponent(params.pipe.trim())}.json`)
       if (params.q) {
         url.searchParams.set('q', params.q)

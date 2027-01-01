@@ -12,6 +12,7 @@ export const incidentioConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your incident.io API key',
+    keyDestination: 'fixed',
   },
 
   supportsIncrementalSync: true,

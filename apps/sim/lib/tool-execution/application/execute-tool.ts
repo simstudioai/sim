@@ -2,10 +2,14 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { authorizeCredentialUseForAuth } from '@/lib/auth/credential-access'
+import {
+  authorizeCredentialUseForAuth,
+  NOT_A_CONNECTION_MEMBER,
+} from '@/lib/auth/credential-access'
 import { resolveBillingAttribution, toBillingContext } from '@/lib/billing/core/attribution'
 import { checkExecutionUsageLimits } from '@/lib/billing/core/usage-gate-cache'
 import { recordUsage } from '@/lib/billing/core/usage-log'
+import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
 import {
   isBlockTypeAllowed,
   loadCatalogWorkspaceContext,
@@ -408,13 +412,19 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
     if (input.credentialId) {
       const access = await authorizeCredentialUseForAuth(
         { success: true, userId },
-        { credentialId: input.credentialId, workspaceId: context.workspaceId }
+        {
+          credentialId: input.credentialId,
+          workspaceId: context.workspaceId,
+          direct: true,
+        }
       )
       if (!access.ok) {
-        throw new OrchestrationError(
-          'forbidden',
-          'credentialId is not a credential you can use in this workspace'
-        )
+        throw access.error === NOT_A_CONNECTION_MEMBER
+          ? new ForbiddenOperationError('CONNECTION_MEMBERSHIP_REQUIRED', NOT_A_CONNECTION_MEMBER)
+          : new ForbiddenOperationError(
+              'CREDENTIAL_NOT_USABLE',
+              'credentialId is not a credential you can use in this workspace'
+            )
       }
     }
 
@@ -428,11 +438,11 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
     })
 
     /**
-     * Admission before Sim's key is spent: metering runs only after the provider
-     * has charged it. A BYOK workspace is gated too, since only the registry can
-     * see that key — the same standing every workflow run is held to.
+     * Admission before Sim's money is spent: metering runs only after the provider
+     * has charged it. A BYOK workspace is gated too, since that key is resolved
+     * only after dispatch — the same standing every workflow run is held to.
      */
-    if (hostedKeyParamFor(tool, resolvedCallerParams)) {
+    if (tool.callerBillsCost || hostedKeyParamFor(tool, resolvedCallerParams)) {
       const usage = await checkExecutionUsageLimits(billingAttribution)
       if (usage.isExceeded) {
         throw new ToolUsageLimitExceededError(
@@ -490,27 +500,14 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
     })
 
     /**
-     * Only a successful call that spent Sim's key — and that verdict is the
-     * registry's, not re-derived here.
-     *
-     * The registry decides whether Sim's key was used inside
-     * `injectHostedKeyIfNeeded`, and a workspace or organization BYOK key is
-     * one of the ways it decides *no*: the org's own key is injected and
-     * `isUsingHostedKey` is false. A pre-dispatch derivation cannot see that
-     * (it would need the BYOK lookup), so an earlier version of this gate
-     * treated every omitted key as Sim's and was wrong for BYOK.
-     *
-     * The verdict does propagate, by one path: on a tool with `hosting`,
-     * `output.cost` has a single writer, `applyHostedKeyCostToResult`, and it
-     * runs only under `hostedKeyInfo.isUsingHostedKey && finalResult.success`.
-     * So `hosting` present + success + cost present *is* "Sim's key paid".
-     * `hosting` is checked because tools without it — `knowledge_upload_chunk`,
-     * the enrichment runner — report their own cost in that field and are
-     * metered elsewhere. That no hosted tool does the same is what
-     * `check-tool-param-reachability` now pins.
+     * On a tool with `hosting`, `output.cost` is present only when the registry spent Sim's key: a
+     * BYOK call leaves it absent, and `check-tool-param-reachability` keeps hosted tools from
+     * reporting their own. `callerBillsCost` marks the tools without `hosting` whose reported cost is
+     * Sim's spend. They are billed on failure too, since a Function whose code threw still used the
+     * sandbox. Any other `output.cost` is not Sim's: an MCP server can put one in its result.
      */
-    if (result.success && tool.hosting) {
-      await meterHostedKeySpend({
+    if (tool.callerBillsCost || (result.success && tool.hosting)) {
+      await meterToolSpend({
         callId,
         toolId,
         userId,
@@ -564,21 +561,13 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
 })
 
 /**
- * Charges hosted-key spend this call incurred.
+ * Records what this call spent on Sim's accounts, from the `output.cost.total` it reported.
  *
- * `@/tools` computes the cost and hands it back on `output.cost.total`, but it
- * writes no ledger row: a workflow run bills through the execution ledger and
- * Copilot bills through service receipts recorded by `recordServiceCost`, and
- * this surface is neither. Its own doc comment says so — "any new caller of
- * executeTool that is not Copilot must arrange its own metering" — and this is
- * that arrangement.
- *
- * The provider already ran and already charged Sim's key by the time this runs,
- * so a metering failure must not destroy the caller's result: it is logged for
- * reconciliation and the call still answers, the same choice
- * `applyHostedKeyCostToResult` makes one layer down.
+ * A workflow run bills that through its execution ledger and Chat through service receipts; a direct
+ * call has neither. The money is already spent by now, so a metering failure is logged for
+ * reconciliation and the caller still gets the result.
  */
-async function meterHostedKeySpend(args: {
+async function meterToolSpend(args: {
   callId: string
   toolId: string
   userId: string
@@ -606,8 +595,9 @@ async function meterHostedKeySpend(args: {
         },
       ],
     })
+    await checkAndBillPayerOverageThreshold(billingEntity)
   } catch (error) {
-    logger.error('Hosted-key metering failed; tool call succeeded unbilled', {
+    logger.error('Direct tool call metering failed', {
       toolId: args.toolId,
       workspaceId: args.workspaceId,
       cost,

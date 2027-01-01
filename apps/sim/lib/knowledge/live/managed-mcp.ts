@@ -1,13 +1,16 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
+import { LRUCache } from 'lru-cache'
 import type { ResourceOwner } from '@/lib/core/resource-scope'
 import { MANAGED_MCP_CONNECTORS } from '@/lib/credential-groups/managed-mcp-connectors'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import {
   MANAGED_SEARCH_MCP_READ_TOOLS,
+  MANAGED_SEARCH_MCP_REQUESTS_PER_SECOND,
   type ManagedSearchMcpProvider,
 } from '@/lib/knowledge/live/managed-mcp-config'
 import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
 import { loadOwnManagedMcpRuntime } from '@/lib/knowledge/live/mcp-accounts'
+import { createRequestPacer } from '@/lib/knowledge/live/pacing'
 import { withSearchRequestDiagnostics } from '@/lib/knowledge/search/diagnostics'
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import { mcpService } from '@/lib/mcp/service'
@@ -23,6 +26,8 @@ export interface ManagedSearchMcpClient {
   /** Optional provider features are used only when the current server advertises them. */
   hasTool?(name: string): boolean
   hasArgument?(name: string, path: string): boolean
+  /** Calls this client may still make before its request budget refuses one. */
+  remaining?(): number
 }
 
 interface ManagedSearchMcpClientOptions {
@@ -33,6 +38,25 @@ interface ManagedSearchMcpClientOptions {
    * answers are still used only once the list confirms the tool and its schema.
    */
   callWhileListing?: boolean
+}
+
+/**
+ * One pace per connected account in this process, shared by every search and read on it, since
+ * the provider limits the user rather than one connection. An evicted pace only restarts the
+ * rolling second.
+ */
+const accountPacers = new LRUCache<string, ReturnType<typeof createRequestPacer>>({ max: 1000 })
+
+function accountPacer(provider: ManagedSearchMcpProvider, credentialId: string) {
+  const perSecond = MANAGED_SEARCH_MCP_REQUESTS_PER_SECOND[provider]
+  if (perSecond === undefined) return undefined
+  const key = `${provider}:${credentialId}`
+  let pace = accountPacers.get(key)
+  if (!pace) {
+    pace = createRequestPacer(perSecond)
+    accountPacers.set(key, pace)
+  }
+  return pace
 }
 
 /** Fixed provider, member grant, read allowlist, current schemas, and bounded calls share one owner. */
@@ -58,11 +82,15 @@ export async function createManagedSearchMcpClient(
       throw new NativeSearchError('reconnect', `${label} connection changed. Search again.`)
     return current
   }
-  const loadProvider = async () => createManagedMcpAuthProvider(await loadCurrent())
   const session = await mcpService.openManagedMcpSession(
     initial.mcpServerId,
     initial.scope,
-    { credentialId, loadProvider },
+    {
+      credentialId,
+      // The grant just loaded authenticates the connect; a challenge reloads it fresh.
+      initialProvider: await createManagedMcpAuthProvider(initial),
+      loadProvider: async () => createManagedMcpAuthProvider(await loadCurrent()),
+    },
     signal
   )
   /** Closing cancels what is still in flight, so an unused early request isn't logged as a failure. */
@@ -70,7 +98,12 @@ export async function createManagedSearchMcpClient(
   const requestSignal = AbortSignal.any([signal, closed.signal])
   const allowed: readonly string[] = MANAGED_SEARCH_MCP_READ_TOOLS[provider]
   let byName: Map<string, McpTool> | undefined
-  const listing = session.listTools(requestSignal, { requireComplete: true }).then((tools) => {
+  /** The list and every call take a slot; only the connect itself is unpaced. */
+  const pace = accountPacer(provider, credentialId)
+  const listing = (async () => {
+    await pace?.(requestSignal)
+    return session.listTools(requestSignal, { requireComplete: true })
+  })().then((tools) => {
     byName = new Map(
       tools.filter((tool) => allowed.includes(tool.name)).map((tool) => [tool.name, tool])
     )
@@ -103,8 +136,36 @@ export async function createManagedSearchMcpClient(
         'mcp_schema_incompatible'
       )
   }
-  const send = async (name: string, args: Record<string, unknown>) => {
-    await loadCurrent()
+  let checking: ReturnType<typeof loadCurrent> | undefined
+  const check = () => {
+    const current = loadCurrent()
+    checking = current
+    const settle = () => {
+      if (checking === current) checking = undefined
+    }
+    current.then(settle, settle)
+    return current
+  }
+  /**
+   * A call about to be sent joins a check already in flight, so concurrent calls share one
+   * connection lookup; a call with none in flight checks afresh. Every answer gets its own check.
+   */
+  const checkBeforeSend = () => checking ?? check()
+  const send = async (
+    name: string,
+    args: Record<string, unknown>,
+    record: (outcome: { pacedMs: number }) => void
+  ) => {
+    if (pace) {
+      const waitStarted = performance.now()
+      try {
+        await pace(requestSignal)
+      } finally {
+        record({ pacedMs: Math.round(performance.now() - waitStarted) })
+      }
+    }
+    // The grant is checked after any wait for a slot, so a revocation meanwhile is still caught.
+    await checkBeforeSend()
     return session.callTool({ name, arguments: args }, { signal: requestSignal, timeoutMs: 10_000 })
   }
   const budget = 12 * Math.min(4, Math.max(1, searches))
@@ -116,6 +177,7 @@ export async function createManagedSearchMcpClient(
       return session.disconnect()
     },
     listed: () => listing,
+    remaining: () => Math.max(0, budget - requests),
     hasTool: (name) => byName?.has(name) ?? false,
     hasArgument(name, path) {
       let schema: Record<string, unknown> = toRecord(byName?.get(name)?.inputSchema)
@@ -129,7 +191,7 @@ export async function createManagedSearchMcpClient(
     async call(name, args) {
       return withSearchRequestDiagnostics(
         { transport: 'mcp', tool: allowed.includes(name) ? name : undefined },
-        async () => {
+        async (record) => {
           signal.throwIfAborted()
           if (!allowed.includes(name))
             throw new NativeSearchError('unavailable', `${label} Search permits read-only tools.`)
@@ -143,7 +205,7 @@ export async function createManagedSearchMcpClient(
             )
           const known = byName !== undefined
           if (known) requireCompatible(name, args)
-          const sent = send(name, args)
+          const sent = send(name, args, record)
           if (!known) {
             // The listing decides first, so its failure wins and the early answer is dropped.
             sent.catch(() => {})
@@ -151,7 +213,7 @@ export async function createManagedSearchMcpClient(
             requireCompatible(name, args)
           }
           const result = await sent
-          await loadCurrent()
+          await check()
           try {
             return managedMcpPayload(result, label)
           } catch (error) {

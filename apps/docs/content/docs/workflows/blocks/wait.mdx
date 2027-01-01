@@ -35,13 +35,13 @@ An async wait can't run inside a workflow that another workflow calls; see [Work
 | `<wait.waitDuration>` | Requested duration in milliseconds |
 | `<wait.resumeAt>` | Scheduled ISO resume timestamp for an async wait |
 
-Stopping a run cancels an active wait. A delay extends the workflow's wall-clock completion time; log duration and resumed execution records describe execution separately.
+Stopping a run cancels an active wait.
 
 ## Send a delayed follow-up
 
 <WorkflowPreview workflow={WAIT_FOLLOWUP_WORKFLOW} />
 
-Enable Async and select two days to suspend the run before the follow-up step. Configure that step's messaging tool to send the notification.
+Enable Async and select two days to suspend the run before the follow-up step.
 
 ## Related docs
 

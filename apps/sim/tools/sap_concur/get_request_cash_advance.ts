@@ -1,10 +1,11 @@
 import type { GetRequestCashAdvanceParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
-  transformSapConcurResponse,
-  trimRequired,
+  SAP_CONCUR_AUTH_PARAMS,
+  transformSapConcurSingleResourceResponse,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getRequestCashAdvanceTool: InternalToolConfig<
   GetRequestCashAdvanceParams,
@@ -17,66 +18,23 @@ export const getRequestCashAdvanceTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     cashAdvanceUuid: {
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Cash advance UUID (returned as part of a travel request)',
+      description:
+        'Cash advance UUID (the id from List Travel Request Cash Advances, or from the cashAdvances link of a travel request)',
     },
   },
   operation: {
-    input: (params) => {
-      const cashAdvanceUuid = trimRequired(params.cashAdvanceUuid, 'cashAdvanceUuid')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/travelrequest/v4/cashadvances/${encodeURIComponent(cashAdvanceUuid)}`,
-        method: 'GET',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/travelrequest/v4/cashadvances/${safeUrlPathSegment(params.cashAdvanceUuid, 'cashAdvanceUuid')}`,
+      method: 'GET',
+    }),
   },
-  transformResponse: transformSapConcurResponse,
+  transformResponse: transformSapConcurSingleResourceResponse,
   outputs: {
     status: { type: 'number', description: 'HTTP status code returned by Concur' },
     data: {
@@ -111,7 +69,12 @@ export const getRequestCashAdvanceTool: InternalToolConfig<
           description: 'Approval status',
           optional: true,
           properties: {
-            code: { type: 'string', description: 'Status code', optional: true },
+            code: {
+              type: 'string',
+              description:
+                'Status code (C_PEND, C_APPR, C_COMP, C_FILE, C_ISSU, C_NISU, C_NOTF, C_PECA, or C_REJE)',
+              optional: true,
+            },
             name: { type: 'string', description: 'Status name', optional: true },
           },
         },

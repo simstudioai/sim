@@ -3,9 +3,8 @@ import { db } from '@sim/db'
 import { workflow as workflowTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { findCause, getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import type { BlockState } from '@sim/workflow-types/workflow'
 import { eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { READ_ONLY_API_KEY_DENIED, WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
@@ -27,7 +26,7 @@ import {
   requireBillingAttributionHeader,
 } from '@/lib/billing/core/attribution'
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
-import { logFailureOnce } from '@/lib/core/errors/failure-log'
+import { classifyFailure, logFailureOnce } from '@/lib/core/errors/failure-log'
 import {
   createTimeoutAbortController,
   getTimeoutErrorMessage,
@@ -46,6 +45,7 @@ import {
 } from '@/lib/core/utils/stream-limits'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { personalEnvLender } from '@/lib/environment/utils'
 import {
   buildNextCallChain,
   parseCallChain,
@@ -171,9 +171,14 @@ import type {
   SerializableExecutionState,
 } from '@/executor/execution/types'
 import type { BlockLog, NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
-import { getExecutionErrorStatus, hasExecutionResult } from '@/executor/utils/errors'
+import {
+  getExecutionErrorStatus,
+  hasExecutionResult,
+  readStatusCode,
+} from '@/executor/utils/errors'
 import type { ResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-secret-trace-registry'
 import { emptyRunFromBlockSnapshot } from '@/executor/utils/run-from-block'
+import { RunUsageLimitError } from '@/providers/run-usage-limit'
 import { CORE_TRIGGER_TYPES, type CoreTriggerType } from '@/stores/logs/filters/types'
 
 const logger = createLogger('WorkflowExecuteAPI')
@@ -289,6 +294,24 @@ async function readExecuteRequestBody(req: NextRequest): Promise<unknown> {
   return JSON.parse(buffer.toString('utf-8'))
 }
 
+/**
+ * The status a failed synchronous run answers with. A status Sim set itself wins, and a usage limit
+ * reached mid-run is the same 402 as one reached before it. Otherwise the failure's attribution
+ * decides: the author's own mistake is 422 and an external service rejecting a request is 424. An
+ * outage, a transient upstream rate limit or timeout, or anything unattributed stays 500, never the
+ * provider's own status.
+ */
+function syncExecutionFailureStatus(error: unknown): number {
+  if (readStatusCode(error) !== undefined) return getExecutionErrorStatus(error)
+  if (findCause(error, (link): link is RunUsageLimitError => link instanceof RunUsageLimitError)) {
+    return 402
+  }
+  const failureKind = classifyFailure(error)
+  if (failureKind === 'user') return 422
+  if (failureKind === 'third_party_client') return 424
+  return 500
+}
+
 function clientCancelledResponse(): NextResponse {
   return NextResponse.json({ success: false, error: 'Client cancelled request' }, { status: 499 })
 }
@@ -305,16 +328,6 @@ function payloadTooLargeResponse(message = 'Workflow execution response exceeds 
     { success: false, error: message, code: 'workflow_response_too_large' },
     { status: 413 }
   )
-}
-
-async function resolveOutputIds(
-  selectedOutputs: string[] | undefined,
-  blocks: Record<string, BlockState>
-): Promise<string[] | undefined> {
-  return resolveOutputSelectors({
-    selectedOutputs,
-    currentBlocks: blocks,
-  })
 }
 
 function bindRequestAbort(
@@ -779,6 +792,14 @@ async function handleExecutePost(
       )
     }
 
+    /** Starting or stopping at a chosen block can make its output the run's result. */
+    if (isPublicApiAccess && (triggerBlockId || stopAfterBlockId)) {
+      return NextResponse.json(
+        { error: 'Public API callers cannot choose the block a run starts or stops at' },
+        { status: 400 }
+      )
+    }
+
     if (inputFromExecutionId && (isPublicApiAccess || auth.authType !== AuthType.SESSION)) {
       return NextResponse.json(
         { error: 'Stored execution input can only be reused by an authenticated session' },
@@ -942,6 +963,7 @@ async function handleExecutePost(
               workflowStateOverride,
               deploymentVersionId: _deploymentVersionId,
               triggerBlockId: _triggerBlockId,
+              startBlockId: _startBlockId,
               stopAfterBlockId: _stopAfterBlockId,
               runFromBlock: _runFromBlock,
               copilotToolCallId: _copilotToolCallId,
@@ -955,7 +977,6 @@ async function handleExecutePost(
         : validatedInput
 
     // Public API callers must not inject arbitrary workflow state overrides (code injection risk).
-    // stopAfterBlockId and runFromBlock are safe — they control execution flow within the deployed state.
     const sanitizedWorkflowStateOverride = isPublicApiAccess ? undefined : workflowStateOverride
 
     // Public API callers always execute the deployed state, never the draft.
@@ -964,8 +985,16 @@ async function handleExecutePost(
       : isAsyncMode
         ? false
         : (useDraftState ?? auth.authType === AuthType.SESSION)
+    /**
+     * Choosing the start block skips every block before it, and at a trigger block makes the input
+     * that trigger's event, so it needs the role that could edit the workflow to do the same. A
+     * session also picks a trigger type, and all but `api` and `chat` can resolve to a trigger block.
+     */
+    const choosesStartBlock =
+      Boolean(triggerBlockId) ||
+      (auth.authType === AuthType.SESSION && triggerType !== 'api' && triggerType !== 'chat')
     const requiresWriteExecutionAccess = Boolean(
-      shouldUseDraftState || workflowStateOverride || rawRunFromBlock
+      shouldUseDraftState || workflowStateOverride || rawRunFromBlock || choosesStartBlock
     )
 
     if (req.signal.aborted) {
@@ -1062,7 +1091,11 @@ async function handleExecutePost(
     ) {
       return NextResponse.json({ error: WORKSPACE_KEY_SCOPE_DENIED }, { status: 403 })
     }
-    const credentialRefusal = await userCredentialRefusal(auth, workflowWorkspaceId)
+    const credentialRefusal = await userCredentialRefusal(
+      auth,
+      workflowWorkspaceId,
+      'workflows.execute'
+    )
     if (credentialRefusal) {
       return NextResponse.json(
         { error: credentialRefusal.message, details: credentialRefusal.details },
@@ -1431,6 +1464,7 @@ async function handleExecutePost(
       (sanitizedWorkflowStateOverride as unknown as ExecutionMetadata['workflowStateOverride']) ||
       cachedWorkflowData ||
       undefined
+    const publicAccess = isPublicApiAccess ? { edges: cachedWorkflowData?.edges ?? [] } : undefined
     const largeValueExecutionIds = [executionId]
     const largeValueKeys: string[] = []
     const fileKeys: string[] = []
@@ -1449,7 +1483,7 @@ async function handleExecutePost(
         principal: executionPrincipal,
         billingAttribution,
         sessionUserId: isClientSession ? userId : undefined,
-        workflowUserId: workflow.userId,
+        workflowUserId: personalEnvLender(workflow),
         triggerType,
         triggerBlockId,
         useDraftState: shouldUseDraftState,
@@ -1470,14 +1504,15 @@ async function handleExecutePost(
       /**
        * The executor reads only the internal selector form; a public `block.path` reaching
        * a child-workflow block would read as `workflow.block`. The sync response has never
-       * refused a stale selector, so one that names no block is dropped, not answered with 400.
+       * refused a stale selector, so one that cannot be resolved is dropped, not answered with 400.
        */
       const syncSelection = resolveOutputSelectorsLeniently({
         selectedOutputs,
         currentBlocks: effectiveWorkflowStateOverride?.blocks ?? {},
+        publicAccess,
       })
       if (syncSelection.rejected.length > 0) {
-        reqLogger.warn('Ignoring selected outputs that name no block', {
+        reqLogger.warn('Ignoring selected outputs that cannot be resolved', {
           rejected: syncSelection.rejected,
         })
       }
@@ -1657,7 +1692,7 @@ async function handleExecutePost(
         })
 
         const executionResult = hasExecutionResult(error) ? error.executionResult : undefined
-        const status = executionTimedOut ? 408 : getExecutionErrorStatus(error)
+        const status = executionTimedOut ? 408 : syncExecutionFailureStatus(error)
         let compactErrorOutput: NormalizedBlockOutput | undefined
         if (executionResult && Object.hasOwn(executionResult, 'output')) {
           try {
@@ -1720,10 +1755,11 @@ async function handleExecutePost(
 
       let resolvedSelectedOutputs: string[] | undefined
       try {
-        resolvedSelectedOutputs = await resolveOutputIds(
+        resolvedSelectedOutputs = resolveOutputSelectors({
           selectedOutputs,
-          cachedWorkflowData?.blocks || {}
-        )
+          currentBlocks: cachedWorkflowData?.blocks ?? {},
+          publicAccess,
+        })
       } catch (error) {
         await releaseExecutionSlot(executionId)
         return NextResponse.json(
@@ -1741,6 +1777,7 @@ async function handleExecutePost(
          * resolve the actor where the JSON path resolves the owner.
          */
         userId: workflow.userId,
+        ownerIsStandIn: workflow.ownerIsStandIn,
         workspaceId,
         isDeployed: workflow.isDeployed,
         variables: streamVariables,
@@ -2230,7 +2267,7 @@ async function handleExecutePost(
             principal: executionPrincipal,
             billingAttribution,
             sessionUserId: isClientSession ? userId : undefined,
-            workflowUserId: workflow.userId,
+            workflowUserId: personalEnvLender(workflow),
             triggerType,
             triggerBlockId,
             useDraftState: shouldUseDraftState,

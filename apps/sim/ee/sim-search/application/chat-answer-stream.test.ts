@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { stripInteractiveCards } from '@/lib/mothership/chat/answer-text'
 import type { StreamEvent } from '@/lib/mothership/request/types'
 import {
   createSearchChatAnswerStream,
@@ -7,7 +8,6 @@ import {
 import {
   resolveSearchChatCitations,
   searchChatEvidence,
-  stripInteractiveCards,
 } from '@/ee/sim-search/application/chat-citations'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 

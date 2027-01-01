@@ -14,6 +14,7 @@ import type { OperationUseCase } from '@/lib/core/application/operation'
 import { requireOrganizationMembership } from '@/lib/core/application/organization-authorization'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
+import { principalHasNoCaller } from '@/lib/mothership/auth/run-authority'
 import { type CredentialAuditRequest, recordCredentialAccess } from '@/lib/oauth/token-resolution'
 import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
@@ -25,7 +26,11 @@ import {
   type SelectorApplicationContext,
   type WorkspaceSelectorApplicationContext,
 } from '@/lib/selectors/application/resolve-scope'
-import { isSelectorReady, type ServerSelectorKey } from '@/lib/selectors/manifest'
+import {
+  getMissingSelectorReadiness,
+  isSelectorReady,
+  type ServerSelectorKey,
+} from '@/lib/selectors/manifest'
 import { authorizeSelectorCredential } from '@/lib/selectors/server/credentials'
 import {
   SelectorConnectionUnavailableError,
@@ -67,26 +72,32 @@ function validateAuthorizedInput(
 ): void {
   const manifest = context.selectorManifest
   if (!manifest.scopeKinds.includes(input.scope.kind)) {
-    throw new SelectorContextUnavailableError()
+    throw new SelectorContextUnavailableError('scope_not_supported')
   }
 
   if (input.request.kind !== 'list' && !manifest.supportsDetail) {
-    throw new SelectorContextUnavailableError()
+    throw new SelectorContextUnavailableError('detail_not_supported')
   }
-  if (
-    input.request.kind === 'list' &&
-    ((input.request.search !== undefined && !manifest.supportsSearch) ||
-      (input.request.cursor !== undefined && manifest.listMode !== 'paginated'))
-  ) {
-    throw new SelectorContextUnavailableError()
+  if (input.request.kind === 'list') {
+    if (input.request.search !== undefined && !manifest.supportsSearch) {
+      throw new SelectorContextUnavailableError('search_not_supported')
+    }
+    if (input.request.cursor !== undefined && manifest.listMode !== 'paginated') {
+      throw new SelectorContextUnavailableError('cursor_not_supported')
+    }
   }
 
   const allowedContext = new Set<string>(manifest.context.allowed)
-  if (Object.keys(input.context).some((field) => !allowedContext.has(field))) {
-    throw new SelectorContextUnavailableError()
+  const unknownFields = Object.keys(input.context).filter((field) => !allowedContext.has(field))
+  if (unknownFields.length > 0) {
+    throw new SelectorContextUnavailableError('context_field_not_allowed', unknownFields)
   }
-  if (!isSelectorReady(input.selectorKey, input.context)) {
-    throw new SelectorContextUnavailableError()
+  const missing = getMissingSelectorReadiness(input.selectorKey, input.context)
+  if (missing.required.length > 0) {
+    throw new SelectorContextUnavailableError('context_field_required', missing.required)
+  }
+  if (missing.oneOf.length > 0) {
+    throw new SelectorContextUnavailableError('context_field_one_of_required', missing.oneOf)
   }
 }
 
@@ -395,7 +406,15 @@ const executeWorkspaceSelector = defineAuthorizedWorkspaceUseCase<
   authorizationOptions: {
     delegation: { audience: SELECTOR_DELEGATION_AUDIENCE, isWithinScope: () => true },
   },
-  authorizeResource: ({ input, context }) => validateAuthorizedInput(input, context),
+  authorizeResource: ({ principal, input, context }) => {
+    /** A selector resolves connections and secret references as the principal's user. */
+    if (principalHasNoCaller(principal))
+      throw new OrchestrationError(
+        'forbidden',
+        'Selectors are available only when a workspace member asks.'
+      )
+    validateAuthorizedInput(input, context)
+  },
   execute: executeAuthorizedSelectorRequest,
 })
 

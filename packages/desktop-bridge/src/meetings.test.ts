@@ -40,6 +40,34 @@ describe('describeRecording', () => {
     expect(message?.text).toMatch(text)
   })
 
+  it.each([
+    [{ me: 'silent', others: 'live' }, /can't hear your microphone/, 'microphone'],
+    [{ me: 'silent', others: 'reconnecting' }, /hasn't heard anything/, 'microphone'],
+    // The call is quiet too: the meeting is, and no microphone setting would change that.
+    [{ me: 'silent', others: 'silent' }, /hasn't heard anything/, undefined],
+  ] as const)(
+    'points to the microphone settings only where they may help: %o',
+    (tracks, text, settings) => {
+      const message = describeRecording({ ...RECORDING, tracks })
+      expect(message?.text).toMatch(text)
+      expect(message?.settings).toBe(settings)
+    }
+  )
+
+  it.each([
+    [{ me: 'live', others: 'untranscribed' }, 'others'],
+    // The other track failing must not make it "only your microphone": nothing is transcribed.
+    [{ me: 'untranscribed', others: 'failed' }, 'me'],
+  ] as const)(
+    'offers a retry, not privacy settings, for a track heard but never transcribed: %o',
+    (tracks, track) => {
+      expect(describeRecording({ ...RECORDING, tracks })).toEqual({
+        text: expect.stringMatching(/can't transcribe/),
+        remedy: { type: 'retry', track },
+      })
+    }
+  )
+
   it('says transcription will pick up again while only speech-to-text is out of reach', () => {
     const tracks = { me: 'live', others: 'reconnecting' } as const
     expect(describeRecording({ ...RECORDING, tracks })?.text).toMatch(/pick up/)

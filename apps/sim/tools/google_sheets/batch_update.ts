@@ -15,7 +15,7 @@ export const batchUpdateV2Tool: ToolConfig<
   GoogleSheetsV2BatchUpdateResponse
 > = {
   id: 'google_sheets_batch_update_v2',
-  name: 'Batch Update Google Sheets V2',
+  name: 'Batch Update Google Sheets',
   description: 'Update multiple ranges in a Google Sheets spreadsheet in a single request',
   version: '2.0.0',
   effect: 'write',

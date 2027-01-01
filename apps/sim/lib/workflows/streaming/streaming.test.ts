@@ -1,7 +1,10 @@
+import { createLogger } from '@sim/logger'
 import { loggerMock } from '@sim/testing'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { logFailureOnce } from '@/lib/core/errors/failure-log'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { readSSEStream } from '@/lib/core/utils/sse'
 import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import {
@@ -325,16 +328,64 @@ describe('createStreamingResponse', () => {
 
     expect(events).toContainEqual({ event: 'error', error: message })
     expect(events.some((event) => event.event === 'final')).toBe(false)
-    expect(workflowStreamingLogger.error).toHaveBeenCalledWith(
-      'Stream error',
-      { errorType: 'error', hasStack: true },
-      { requestId: 'request-secret-failure' }
-    )
+    expect(workflowStreamingLogger.error).toHaveBeenCalledWith('Stream error', {
+      executionId: 'execution-1',
+      requestId: 'request-secret-failure',
+      errorName: 'Error',
+      failureKind: 'internal',
+    })
     const loggerPayload = JSON.stringify(workflowStreamingLogger.error.mock.calls)
     expect(loggerPayload).not.toContain(secret)
     expect(loggerPayload).not.toContain('__var_')
     expect(loggerPayload).not.toContain('__sim_')
     expect(rawError.message).toBe(message)
+  })
+
+  it('logs a run failure the execution already logged only once, not again as a stream error', async () => {
+    const runFailure = new Error('Block failed')
+    logFailureOnce(createLogger('ExecutionCore'), 'Execution failed', runFailure, {
+      executionId: 'execution-logged',
+    })
+    const stream = await createStreamingResponse({
+      requestId: 'request-logged-failure',
+      executionId: 'execution-logged',
+      streamConfig: {},
+      executeFn: async () => {
+        throw runFailure
+      },
+    })
+
+    const events = await collectSSEEvents(stream)
+
+    expect(events).toContainEqual({ event: 'error', error: 'Block failed' })
+    const streamErrorLines = [
+      ...workflowStreamingLogger.info.mock.calls,
+      ...workflowStreamingLogger.warn.mock.calls,
+      ...workflowStreamingLogger.error.mock.calls,
+    ].filter(([message]) => message === 'Stream error')
+    expect(streamErrorLines).toEqual([])
+  })
+
+  it("logs an author's mistake that reaches the stream at info, not as Sim's error", async () => {
+    const stream = await createStreamingResponse({
+      requestId: 'request-user-failure',
+      executionId: 'execution-user',
+      streamConfig: {},
+      executeFn: async () => {
+        throw new UserFailure('Conversation ID is required')
+      },
+    })
+
+    await collectSSEEvents(stream)
+
+    expect(workflowStreamingLogger.info).toHaveBeenCalledWith(
+      'Stream error',
+      expect.objectContaining({ failureKind: 'user' })
+    )
+    expect(workflowStreamingLogger.error).not.toHaveBeenCalledWith(
+      'Stream error',
+      expect.anything()
+    )
   })
 
   it('fails closed when a block stream reader rejects while preserving the raw stream frame', async () => {

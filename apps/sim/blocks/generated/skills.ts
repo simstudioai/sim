@@ -723,6 +723,49 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Collect Brand Assets For Personalization\n\nBuild a usable brand kit for a target company.\n\n## Steps\n1. Resolve the company domain (use Search Brands first if you only have a name).\n2. Use Get Brand to retrieve logos, colors, and fonts.\n3. Select assets fit for purpose: a high-contrast logo for a deck cover, the primary and secondary colors, and the brand font names.\n\n## Output\nReturn a brand kit object: logo URLs by theme (light/dark), an ordered color palette with hex values, and font names. Note any missing asset so the design step can fall back to a neutral default.',
     },
   ],
+  brevo: [
+    {
+      name: 'send-brevo-transactional-email',
+      description:
+        'Send a transactional email such as an order confirmation or password reset through Brevo, from a template with params or from inline HTML.',
+      content:
+        '# Send a Brevo Transactional Email\n\nSend one-to-one emails triggered by something a customer did.\n\n## Steps\n1. Prefer a Brevo template: pass its ID and the values for its placeholders in Template Params; the template supplies the sender and subject.\n2. Without a template, give a verified From Email, a Subject and HTML content.\n3. Put the recipients in To; use Message Versions to send personalized variants in one call (up to 99 recipients per version).\n4. Attach files from earlier blocks in Attachments (up to 14 MB in total).\n5. Add tags so the emails can be found later in List Transactional Emails and List Email Events.\n6. Keep the returned message ID with the record that triggered the email.\n\n## Output\nThe message ID, or the batch ID for a scheduled send.\n\nReference: https://developers.brevo.com/docs/send-a-transactional-email',
+    },
+    {
+      name: 'sync-contacts-to-brevo-list',
+      description:
+        'Create or update Brevo contacts from a signup, form or CRM and keep them in the right lists.',
+      content:
+        '# Sync Contacts to a Brevo List\n\nKeep Brevo contacts and lists current from another source.\n\n## Steps\n1. Check the attribute names in the account with List Attributes; attribute names are in capitals, such as FIRSTNAME.\n2. For one contact, use Create Contact with Update If Exists on, its attributes, and the list IDs to add it to.\n3. For many contacts, use Import Contacts with a JSON array or CSV and the target list IDs; it runs in the background.\n4. To move a contact between lists, use Update Contact with List IDs and Remove from List IDs.\n\n## Output\nThe contact ID, or the import process ID.\n\nReference: https://developers.brevo.com/docs/synchronise-contact-lists',
+    },
+    {
+      name: 'report-brevo-campaign-performance',
+      description:
+        'Summarize how Brevo email campaigns performed: delivery, opens, clicks, bounces and unsubscriptions.',
+      content:
+        '# Report Brevo Campaign Performance\n\nTurn campaign statistics into a short report.\n\n## Steps\n1. List email campaigns with status sent, a date range, and global statistics.\n2. For a campaign that needs detail, use Get Email Campaign with link or device statistics.\n3. Compare delivered, unique views, unique clicks, hard and soft bounces, complaints and unsubscriptions across campaigns.\n4. Call out campaigns with unusual bounce or unsubscription rates.\n\n## Output\nA per-campaign summary with the key rates and anything that needs attention.\n\nReference: https://developers.brevo.com/reference/get-email-campaigns',
+    },
+    {
+      name: 'investigate-brevo-email-delivery',
+      description:
+        'Find out whether a transactional email reached a recipient and why it may have failed.',
+      content:
+        '# Investigate Brevo Email Delivery\n\nAnswer "did the email arrive?" with evidence.\n\n## Steps\n1. Find the emails sent to the address with List Transactional Emails (the last 30 days by default).\n2. Read the latest one with Get Transactional Email to see its events.\n3. For a wider view, use List Email Events for that address, filtered by event such as hardBounces, blocked or spam.\n4. Report when it was sent and delivered, or the bounce reason.\n\n## Output\nThe delivery status of the email and, if it failed, the reason.\n\nReference: https://developers.brevo.com/reference/get-email-event-report',
+    },
+    {
+      name: 'send-brevo-sms-notification',
+      description:
+        'Send a transactional SMS such as an appointment reminder or order update with Brevo.',
+      content:
+        '# Send a Brevo SMS Notification\n\nReach a customer by text message.\n\n## Steps\n1. Use a sender name of up to 11 letters and digits, or a number of up to 15 digits.\n2. Put the mobile number with its country code in Recipient.\n3. Keep the text under 160 characters, or it is sent as several messages and uses more credits.\n4. Leave the type as transactional for service messages; a STOP code makes it a marketing SMS.\n5. Record the message ID and the credits used.\n\n## Output\nThe SMS message ID, the number of SMS sent, and the credits used and left.\n\nReference: https://developers.brevo.com/reference/send-transac-sms',
+    },
+    {
+      name: 'clean-brevo-lists-after-bounces',
+      description: 'Remove hard-bounced and spam-reporting addresses from Brevo marketing lists.',
+      content:
+        '# Clean Brevo Lists After Bounces\n\nProtect sender reputation by dropping addresses that should not be mailed.\n\n## Steps\n1. List Email Events for hardBounces and spam over the period to review.\n2. For each address, remove it from its lists with Remove Contacts from List (up to 150 per call).\n3. Block email campaigns to the contact with Update Contact.\n4. Keep a log of each address, event and date.\n\n## Output\nThe addresses removed and blocked, with the reason for each.\n\nReference: https://developers.brevo.com/reference/remove-contact-from-list',
+    },
+  ],
   brex: [
     {
       name: 'spend-report',
@@ -765,7 +808,13 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       name: 'pay-vendor',
       description: 'Pay a vendor from a Brex cash account, creating the vendor first if needed.',
       content:
-        "# Pay a Vendor\n\nSend a payment to a vendor through Brex.\n\n## Steps\n1. List vendors and check if the target vendor already exists by name.\n2. If not, use Create Vendor with the company name (and email/phone if known).\n3. Use the vendor's payment_accounts entry to get the payment_instrument_id, then use Create Transfer with that ID, the cash account to pay from, the amount (in cents), a description, and an external memo.\n4. Confirm the transfer was created and note its status.\n\n## Output\nReturn the vendor used, the transfer ID and status, and the amount sent. Flag anything that requires manual approval (PENDING_APPROVAL status).",
+        "# Pay a Vendor\n\nSend a payment to a vendor through Brex.\n\n## Steps\n1. List vendors and check if the target vendor already exists by name.\n2. If not, use Create Vendor with the company name (and email/phone and bank details as payment accounts if known).\n3. Use the vendor's payment_accounts entry to get the payment_instrument_id, then use Create Transfer with that ID, the cash account to pay from, the amount (in cents), a description, and an external memo.\n4. Confirm the transfer was created and note its status.\n\n## Output\nReturn the vendor used, the transfer ID and status, and the amount sent. Flag anything that requires manual approval (PENDING_APPROVAL status).",
+    },
+    {
+      name: 'offboard-employee',
+      description: "Shut off a departing employee's Brex cards and access.",
+      content:
+        "# Offboard an Employee\n\nRemove a departing employee's ability to spend through Brex.\n\n## Steps\n1. List users with the employee's exact email to get their user ID.\n2. List cards filtered to that user ID.\n3. Terminate each active or locked card with a reason of OTHER and a short description (or lock it instead if the company wants to review spend first).\n4. Update the user's status to DISABLED to suspend them.\n\n## Output\nReturn the user, every card and the action taken on it, and the user's new status. Flag any card that could not be changed.",
     },
   ],
   brightdata: [
@@ -2233,6 +2282,54 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Run Deep Research with Exa\n\nAnswer a question that needs many searches and cross-referencing, using the Exa Agent operation.\n\n## Steps\n1. Use the Agent operation and write the query as a full instruction, not a keyword phrase — say what to find and what to report.\n2. Pick an effort level: minimal or low for quick lookups, medium for normal research, high or xhigh for exhaustive list building. Auto lets Exa choose.\n3. Supply an output schema when you need rows or fields back rather than prose; the result arrives in the structured output alongside field-level citations.\n4. To ask a follow-up against the same research, pass the previous run ID.\n\n## Output\nReturn the agent text answer, the structured result when a schema was used, and the grounding citations. Agent runs take longer than a search — expect seconds to minutes depending on effort.',
     },
   ],
+  expensify: [
+    {
+      name: 'export-expenses-for-accounting',
+      description:
+        'Export approved Expensify reports to a file for the accounting system, once each.',
+      content:
+        '# Export Expenses for Accounting\n\nGet approved expense data out of Expensify for the books without exporting a report twice.\n\n## Steps\n1. Run Export Reports with a start date, the report states APPROVED and REIMBURSED, "Skip reports exported with label" set to your label, and "Mark exported with label" set to the same label.\n2. Run Download Export File with the file name the export returned.\n3. Hand the file to the accounting step or save it.\n\n## Output\nThe file, how many reports it covers, and the label used.',
+    },
+    {
+      name: 'mark-reports-reimbursed',
+      description: 'Mark approved Expensify reports as reimbursed after they are paid outside it.',
+      content:
+        '# Mark Reports Reimbursed\n\nKeep Expensify in step with payments made in payroll or another system.\n\n## Steps\n1. Collect the IDs of the reports that were paid.\n2. Run Mark Reports Reimbursed with those IDs and the payment source.\n3. Review skippedReports (not in Approved status) and failedReports.\n\n## Output\nThe reports marked, and each skipped or failed report with its reason.',
+    },
+    {
+      name: 'provision-expensify-employees',
+      description:
+        'Add, update, or remove Expensify policy members from an HR employee list, with a dry run first.',
+      content:
+        '# Provision Expensify Employees\n\nMirror the HR roster in Expensify policies.\n\n## Steps\n1. Build the employee list: employeeEmail, managerEmail, policyID, employeeID, and isTerminated for leavers.\n2. Run Update Employees with Dry run on and review diff, skippedEmployees, and roleAdjustments.\n3. Run it again with Dry run off to apply the changes.\n\n## Output\nWho was invited or removed per policy, and anyone skipped with the reason.',
+    },
+    {
+      name: 'sync-expense-categories',
+      description:
+        'Keep Expensify policy categories and GL codes in step with the chart of accounts.',
+      content:
+        '# Sync Expense Categories\n\nMake expense categories match the accounts finance books to.\n\n## Steps\n1. Run Get Policy with the categories field to see what exists.\n2. Build the category list with name, enabled, and glCode from the chart of accounts.\n3. Run Update Policy with the categories and the merge action; use replace only to remove every category not listed.\n\n## Output\nThe policies updated and the categories added, changed, or disabled.',
+    },
+    {
+      name: 'log-expense-from-receipt',
+      description: 'Create an Expensify expense from the details on a receipt.',
+      content:
+        '# Log Expense from Receipt\n\nTurn a receipt into an expense without typing it in.\n\n## Steps\n1. Read the merchant, date, total, and currency from the receipt.\n2. Run Get Policy with the categories field and pick the best category.\n3. Run Create Expenses for the employee with the amount in cents.\n\n## Output\nThe created expense ID, amount, and category.',
+    },
+    {
+      name: 'reconcile-company-cards',
+      description:
+        'Export company card transactions for a domain to find spend that was never reported.',
+      content:
+        '# Reconcile Company Cards\n\nFind card spend that is missing from expense reports.\n\n## Steps\n1. Run Export Card Reconciliation for the domain and date range with Card transactions set to Unreported only.\n2. Run Download Export File with the returned file name, made by Export Card Reconciliation.\n3. Group the rows by card owner and total them.\n\n## Output\nEach cardholder with unreported spend and the total.',
+    },
+    {
+      name: 'route-approvals-by-tag',
+      description: 'Send expenses with a given tag, such as a department, to that tag’s approver.',
+      content:
+        '# Route Approvals by Tag\n\nHave each department or project lead approve its own expenses.\n\n## Steps\n1. Run Get Policy with the tags field to list the tags.\n2. Match each tag to its owner’s email.\n3. Run Update Tag Approvers with the tag names and approvers; single-level tag lists only.\n\n## Output\nThe policy updated and the approver set for each tag.',
+    },
+  ],
   extend: [
     {
       name: 'extract-invoice-fields',
@@ -2277,6 +2374,45 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Pull a Fathom call summary and CRM matches, then format a CRM-ready note with next steps.',
       content:
         '# Log Sales Call to CRM\n\nUse Fathom to capture a sales call and prepare it for the CRM.\n\n## Steps\n1. Get the summary for the meeting recording ID, including CRM matches so the linked contact or deal is known.\n2. Extract the customer pain points, objections, commitments, and agreed next steps.\n3. Format a concise call note suitable for logging against the matched CRM record.\n\n## Output\nReturn the matched CRM contact or deal identifier, a formatted call note, and a list of follow-up next steps with owners and dates so they can be written into the CRM.',
+    },
+  ],
+  figma: [
+    {
+      name: 'export-figma-frames',
+      description: 'Export frames or layers from a Figma file as images and share the links.',
+      content:
+        '# Export Figma Frames\n\nTurn Figma frames into shareable image links.\n\n## Steps\n1. Take the file key from the file URL (figma.com/design/{fileKey}/...).\n2. Take the node IDs from the node-id parameter of the frame links, writing 1-2 as 1:2.\n3. Use Render Images with the node IDs, choosing png or jpg for previews and svg or pdf for vector output; raise scale for sharper images.\n4. Treat a null URL as a node that could not be rendered and report it.\n5. Share the URLs soon: they expire after 30 days.\n\n## Output\nThe image URL for each node, plus any node that failed to render.\n\nReference: https://developers.figma.com/docs/rest-api/file-endpoints/',
+    },
+    {
+      name: 'triage-figma-comments',
+      description: 'Collect open comments on a Figma file and route them to the right people.',
+      content:
+        '# Triage Figma Comments\n\nFind design feedback that still needs an answer.\n\n## Steps\n1. Use List Comments on the file.\n2. Keep comments whose resolvedAt is null; group replies under their parent by parentId.\n3. Summarize each open thread with its author, message and the node it is pinned to (clientMeta.node_id).\n4. Reply with Add Comment, passing the top-level comment ID, when an answer is clear.\n\n## Output\nA list of open threads with a suggested owner and next step.\n\nReference: https://developers.figma.com/docs/rest-api/comments-endpoints/',
+    },
+    {
+      name: 'audit-figma-design-system',
+      description:
+        'List the published components and styles of a Figma team library and flag gaps.',
+      content:
+        '# Audit a Figma Design System\n\nCheck a team library for missing documentation and stale assets.\n\n## Steps\n1. Use List Team Components, List Team Component Sets and List Team Styles, paging with cursor.after until it is null.\n2. Flag assets with an empty description.\n3. Flag assets whose updatedAt is older than the review window.\n4. Group findings by file and by the page in containingFrame.\n\n## Output\nA table of assets with name, type, file, last update and the issues found.\n\nReference: https://developers.figma.com/docs/rest-api/component-endpoints/',
+    },
+    {
+      name: 'summarize-figma-changes',
+      description: 'Summarize what changed in a Figma file from its version history.',
+      content:
+        '# Summarize Figma Changes\n\nWrite a short changelog for a design file.\n\n## Steps\n1. Use Get File Versions on the file; page back with before set to the last version ID while versions are newer than the start date.\n2. Keep versions with a label or description, which designers save on purpose.\n3. Summarize them newest first with who saved each one.\n4. Use Get File Metadata for the file name and link.\n\n## Output\nA dated changelog with the file name and link.\n\nReference: https://developers.figma.com/docs/rest-api/version-history-endpoints/',
+    },
+    {
+      name: 'sync-figma-variables',
+      description: 'Read Figma variables as design tokens for code (Enterprise plans).',
+      content:
+        '# Sync Figma Variables\n\nExport Figma variables as design tokens.\n\n## Steps\n1. Use Get Local Variables on the design system file.\n2. Map each variable to its collection and read its value in every mode from valuesByMode, using the collection modes for mode names.\n3. Resolve aliases (type VARIABLE_ALIAS) to the variable they point to.\n4. Convert colors from 0-1 RGBA to hex for code.\n\n## Output\nA token list with name, collection, type and value per mode.\n\nReference: https://developers.figma.com/docs/rest-api/variables/',
+    },
+    {
+      name: 'link-code-to-figma',
+      description: 'Attach links to code, docs or tickets to Figma nodes as Dev Mode resources.',
+      content:
+        '# Link Code to Figma\n\nGive developers a link from a design to its code.\n\n## Steps\n1. Find the file key and node ID of the component or frame.\n2. Use List Dev Resources on the node to avoid adding a duplicate URL.\n3. Use Create Dev Resources with a clear name, the URL, the file key and the node ID. A node holds at most 10.\n4. Check the errors list for entries Figma refused.\n\n## Output\nThe dev resources created and any that failed.\n\nReference: https://developers.figma.com/docs/rest-api/dev-resources/',
     },
   ],
   findymail: [
@@ -2451,6 +2587,79 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Audit Requirement Changes\n\n## Steps\n1. Identify the project, branch, and entity IDs.\n2. Read history pages, preserving the same scope and passing each nextCursor.\n3. If a rebase invalidates the cursor, restart from the first page.\n4. Correlate changes with the current entity values.\n\n## Output\nReport actors, timestamps, and field or relationship changes without treating a partial history page as complete.',
     },
   ],
+  freshdesk: [
+    {
+      name: 'triage-ticket',
+      description: 'Read a Freshdesk ticket, set its priority, type and group, and note why.',
+      content:
+        '# Triage Ticket\n\nRoute a new Freshdesk ticket to the right team.\n\n## Steps\n1. Run Get Ticket to read the subject, description and requester.\n2. Run List Groups to find the group that owns this kind of issue.\n3. Run Update Ticket to set the priority (1 low to 4 urgent), the ticket type and the group ID.\n4. Run Add Note with a short private note that explains the choice.\n\n## Output\nThe priority, type and group set, and the reason.',
+    },
+    {
+      name: 'suggest-reply-from-knowledge-base',
+      description:
+        'Find knowledge base articles that answer a Freshdesk ticket and leave a suggested reply for the agent.',
+      content:
+        '# Suggest Reply From Knowledge Base\n\nHelp an agent answer a ticket with existing articles.\n\n## Steps\n1. Run Get Ticket to read the question.\n2. Run Search Articles with the key terms from the question.\n3. Run Get Article on the best matches to read their content.\n4. Run Add Note with a private draft reply that links to the articles.\n\n## Output\nThe draft reply and the articles it is based on.',
+    },
+    {
+      name: 'summarize-ticket-thread',
+      description: 'Summarize the replies and notes on a Freshdesk ticket for a handoff.',
+      content:
+        '# Summarize Ticket Thread\n\nSum up a long Freshdesk ticket so another agent can pick it up.\n\n## Steps\n1. Run Get Ticket for the subject, status and requester.\n2. Run List Conversations, following nextPage until it is null, to read every reply and note.\n3. Write a summary of the problem, what has been tried, and what the customer is waiting for.\n4. Optionally run Add Note to keep the summary on the ticket as a private note.\n\n## Output\nA short summary with the open question and the next step.',
+    },
+    {
+      name: 'find-overdue-tickets',
+      description: 'List open Freshdesk tickets that are past their due time.',
+      content:
+        "# Find Overdue Tickets\n\nFind tickets that missed their resolution target.\n\n## Steps\n1. Run Search Tickets with a query such as status:2 AND due_by:<'YYYY-MM-DD' using today's date.\n2. Follow nextPage until it is null (at most 10 pages of 30).\n3. For each ticket note the priority, group and responder.\n\n## Output\nThe overdue tickets grouped by group, with the oldest first.",
+    },
+    {
+      name: 'merge-duplicate-contacts',
+      description: 'Find and merge duplicate Freshdesk contacts for the same person.',
+      content:
+        "# Merge Duplicate Contacts\n\nClean up contacts that belong to one person.\n\n## Steps\n1. Run Search Contacts with the person's name, or List Contacts with their email.\n2. Run Get Contact on each match and confirm they are the same person.\n3. Run Merge Contacts with the contact to keep and the others, giving the email, phone or mobile to keep when both have one.\n\n## Output\nThe contact kept and the contacts merged into it.",
+    },
+    {
+      name: 'log-billable-time',
+      description: 'Log billable time worked on a Freshdesk ticket.',
+      content:
+        '# Log Billable Time\n\nRecord time spent on a customer ticket.\n\n## Steps\n1. Run Get Current Agent to find your agent ID, or use the agent named.\n2. Run Create Time Entry on the ticket with timeSpent as hh:mm, billable set to true, and a note on the work.\n\n## Output\nThe time entry ID and the time logged.',
+    },
+  ],
+  freshsales: [
+    {
+      name: 'log-sales-call',
+      description:
+        'Log a sales call or meeting in Freshsales as a sales activity on the right contact or deal.',
+      content:
+        '# Log Sales Call\n\nRecord a conversation with a prospect in Freshsales.\n\n## Steps\n1. Run Lookup Contacts on the email, or Search, to find the contact or deal ID.\n2. Run List Fields for sales activities to find the sales activity type ID, such as a call or meeting.\n3. Run Create Sales Activity with a title, start and end time, owner, the related record, and notes summarizing what was discussed.\n4. If next steps were agreed, run Create Task with a due date for the owner.\n\n## Output\nThe activity and any task created, with their IDs.',
+    },
+    {
+      name: 'capture-inbound-lead',
+      description:
+        'Create or update a Freshsales contact from an inbound lead without making duplicates.',
+      content:
+        '# Capture Inbound Lead\n\nAdd a new lead to Freshsales, matching existing contacts by email.\n\n## Steps\n1. Run Upsert Contact matching on emails with the lead email, and set name, phone, job title and source fields.\n2. If the lead names a company, run Search for the account and, if found, link it through Accounts on the contact.\n3. Run Create Task for the contact owner to follow up.\n\n## Output\nThe contact ID, whether it was new, and the follow-up task.',
+    },
+    {
+      name: 'update-deal-stage',
+      description: 'Move a Freshsales deal to a new stage and record why.',
+      content:
+        '# Update Deal Stage\n\nAdvance or close a deal in Freshsales.\n\n## Steps\n1. Run Search for the deal by name, or Get Deal with its ID.\n2. Run List Fields for deals to find the stage ID for the target stage and, for a lost deal, the lost reason ID.\n3. Run Update Deal with the new deal stage ID, and the lost reason when the stage is Lost.\n4. Run Create Note on the deal explaining the change.\n\n## Output\nThe deal with its new stage and the note.',
+    },
+    {
+      name: 'pipeline-review',
+      description: 'Summarize open Freshsales deals for a pipeline review.',
+      content:
+        '# Pipeline Review\n\nPrepare a summary of the open pipeline.\n\n## Steps\n1. Run List Views for deals and pick the Open Deals view.\n2. Run List Deals for that view, following nextPage until it is empty.\n3. Group deals by stage and owner, totalling amounts, and flag deals whose expected close date has passed.\n\n## Output\nPipeline value by stage, deals at risk, and their owners.',
+    },
+    {
+      name: 'schedule-customer-meeting',
+      description: 'Book a Freshsales appointment with a contact and the account owner.',
+      content:
+        '# Schedule Customer Meeting\n\nPut a meeting on the Freshsales calendar.\n\n## Steps\n1. Run Lookup Contacts on the email to find the contact ID and owner.\n2. Run Create Appointment with a title, start and end time, time zone, the contact as the related record, and the owner and contact as attendees.\n\n## Output\nThe appointment ID and time.',
+    },
+  ],
   freshservice: [
     {
       name: 'triage-ticket',
@@ -2469,6 +2678,24 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Find stalled Freshservice approvals and remind the approvers.',
       content:
         '# Chase Approvals\n\nMove stalled approvals forward in Freshservice.\n\n## Steps\n1. Run List Approvals filtered to requested status.\n2. For each approval waiting too long, run Send Approval Reminder.\n3. Only run Cancel Approval when the request is no longer needed.\n\n## Output\nA list of approvals with how long each has waited and the action taken.',
+    },
+    {
+      name: 'reply-with-canned-response',
+      description: 'Answer a Freshservice ticket with the best-matching canned response.',
+      content:
+        '# Reply with Canned Response\n\nAnswer a common request with an approved canned response.\n\n## Steps\n1. Run Get Ticket to read the subject and description.\n2. Run List Canned Responses, in a folder when one is known, and pick the response that fits.\n3. Run Get Canned Response for its HTML content.\n4. Run Reply to Ticket with that content, filling in names or details from the ticket.\n\n## Output\nThe canned response used and the reply sent.',
+    },
+    {
+      name: 'onboard-service-desk-agent',
+      description: 'Add a new Freshservice agent with the right roles and groups.',
+      content:
+        '# Onboard Service Desk Agent\n\nGive a new IT team member agent access in Freshservice.\n\n## Steps\n1. Run List Agents with their email to make sure they are not an agent already; if they are a requester, use Convert Requester to Agent instead.\n2. Run List Roles and List Agent Groups to find the role and group IDs.\n3. Run Create Agent with their name, email, roles and groups, as occasional when they only sign in now and then.\n\n## Output\nThe new agent ID with the roles and groups given.',
+    },
+    {
+      name: 'sync-custom-object-records',
+      description: 'Keep a Freshservice custom object in step with a list from another system.',
+      content:
+        '# Sync Custom Object Records\n\nMirror reference data, such as vendors or approvers, into a Freshservice custom object.\n\n## Steps\n1. Run List Custom Objects to find the object, then Get Custom Object for its field names.\n2. Run List Custom Object Records with a query to find existing records.\n3. Run Create Custom Object Record for new entries and Update Custom Object Record for changed ones, using bo_display_id as the record ID.\n4. Run Delete Custom Object Record only for entries removed at the source.\n\n## Output\nCounts of records created, updated and deleted.',
     },
   ],
   gamma: [
@@ -4157,6 +4384,51 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Sync Subscription Preferences\n\nKeep a user communication preferences accurate in Ketch when they opt in or out of a channel or topic.\n\n## Steps\n1. Identify the user and get their current subscription topics and controls.\n2. Determine the requested change (e.g. opt out of the newsletter, set a global unsubscribe).\n3. Set the subscription topics and controls to the new state for that user.\n4. Read the subscriptions back to confirm the change applied.\n\n## Output\nReturn the topics and controls that changed and the resulting opt-in or opt-out state per channel. Confirm any global unsubscribe was honored.',
     },
   ],
+  klaviyo: [
+    {
+      name: 'subscribe-klaviyo-signup',
+      description:
+        'Subscribe a new signup to Klaviyo email or SMS marketing with consent recorded.',
+      content:
+        '# Subscribe Klaviyo Signup\n\nRecord marketing consent for a new signup.\n\n## Steps\n1. Confirm the person agreed to marketing; never subscribe without consent.\n2. Run Subscribe Profiles with their email (and phone number for SMS), the list to add them to, and the form or page as the consent source.\n3. If the list uses double opt-in, tell the user a confirmation message was sent.\n\n## Output\nThe email or phone number subscribed, the list, and the channels.',
+    },
+    {
+      name: 'track-klaviyo-order',
+      description: 'Send a Placed Order event to Klaviyo so post-purchase flows run.',
+      content:
+        '# Track Klaviyo Order\n\nRecord a purchase for the customer.\n\n## Steps\n1. Run Create Event with the metric name Placed Order and the customer email.\n2. Put the order items and totals in the event properties, the total in Value, and the order ID in Unique ID so a retry is recorded once.\n3. For an old order being backfilled, turn on Backfill so flows do not fire.\n\n## Output\nConfirm the event was accepted and which customer it was for.',
+    },
+    {
+      name: 'report-klaviyo-revenue',
+      description: 'Report attributed revenue by flow over a date range from Klaviyo metrics.',
+      content:
+        '# Report Klaviyo Revenue\n\nSummarize attributed revenue for a period.\n\n## Steps\n1. Run List Metrics and pick the Placed Order metric ID.\n2. Run Query Metric Aggregates with sum_value and count, the date range, and Group By $attributed_flow.\n3. Rank the rows by revenue and name each flow ID with Get Flow.\n\n## Output\nA ranked table of flows with orders and revenue for the period.',
+    },
+    {
+      name: 'process-klaviyo-opt-out',
+      description: 'Unsubscribe a person from Klaviyo marketing after an opt-out request.',
+      content:
+        '# Process Klaviyo Opt-Out\n\nHonor a request to stop marketing messages.\n\n## Steps\n1. Run List Profiles filtered by the email to confirm the profile exists.\n2. Run Unsubscribe Profiles with the email and the channels asked for. Leave the list empty to unsubscribe globally.\n3. Run Get Profile with consent data to confirm the new status once the job finishes.\n\n## Output\nThe email, the channels unsubscribed, and the confirmed consent status.',
+    },
+    {
+      name: 'sync-klaviyo-catalog-item',
+      description: 'Create or update a product in the Klaviyo catalog from store data.',
+      content:
+        '# Sync Klaviyo Catalog Item\n\nKeep a product current in the Klaviyo catalog.\n\n## Steps\n1. Run Get Catalog Item with $custom:::$default::: followed by the product ID.\n2. If it exists, run Update Catalog Item with the new price, title, or images; otherwise run Create Catalog Item with the product ID, title, description, URL, and price.\n\n## Output\nThe catalog item ID and the fields that changed.',
+    },
+    {
+      name: 'audit-klaviyo-flows',
+      description: 'List Klaviyo flows and flag ones that are paused or stale.',
+      content:
+        '# Audit Klaviyo Flows\n\nReview automation health.\n\n## Steps\n1. Run List Flows, paging with the next cursor until done.\n2. Flag flows in draft or manual status and flows not updated recently.\n3. Only change a flow with Update Flow Status when the user asks, since a live flow sends messages.\n\n## Output\nA table of flows with status, trigger type, last update, and a recommendation.',
+    },
+    {
+      name: 'preview-klaviyo-template',
+      description: 'Render a Klaviyo email template with sample data to check it before sending.',
+      content:
+        '# Preview Klaviyo Template\n\nCheck a template renders correctly.\n\n## Steps\n1. Run Render Template with the template ID and sample values for its variables.\n2. Check the rendered HTML and text for empty variables, broken links, and missing unsubscribe text.\n\n## Output\nThe issues found, or confirmation that the template renders cleanly.',
+    },
+  ],
   lambda: [
     {
       name: 'invoke-lambda-function',
@@ -4474,6 +4746,44 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Collect Exported Sessions\n\nGather the session export files LogRocket has produced.\n\n## Steps\n1. List exported sessions, optionally starting from a timestamp and choosing a page size of up to 100.\n2. Note that results come back oldest first, and follow the returned cursor to page forward.\n3. Collect the download URL for each export file. Each file is JSON Lines.\n\n## Output\nThe list of export URLs, the range they cover, and the cursor to resume from next run.',
     },
   ],
+  looker: [
+    {
+      name: 'answer-data-question',
+      description: 'Answer a business question with a Looker query on the right Explore.',
+      content:
+        '# Answer Data Question\n\nAnswer a question with live Looker data.\n\n## Steps\n1. Run List LookML Models to find the model and Explore that covers the topic.\n2. Run Get Explore for its dimensions and measures, and pick the field names the question needs.\n3. Call Run Inline Query with those fields, filters such as {"orders.created_date": "last 30 days"}, sorts, and a small row limit.\n4. Explain the result, naming the fields and filters used.\n\n## Output\nThe answer, the numbers behind it, and the query used.',
+    },
+    {
+      name: 'summarize-look',
+      description: 'Run a saved Looker Look and summarize its results.',
+      content:
+        '# Summarize Look\n\nTurn a saved Look into a short summary.\n\n## Steps\n1. If only a name is known, run Search Looks with the title to find the Look ID.\n2. Run Get Look to see its model, Explore, fields, and filters.\n3. Call Run Look with the JSON format.\n4. Summarize the highest and lowest values and any notable change.\n\n## Output\nA few sentences on what the Look shows, with the key numbers.',
+    },
+    {
+      name: 'explain-dashboard',
+      description: 'Explain what a Looker dashboard shows, tile by tile.',
+      content:
+        '# Explain Dashboard\n\nDescribe a Looker dashboard and its current numbers.\n\n## Steps\n1. Run Search Dashboards with the title to find the dashboard ID.\n2. Run Get Dashboard for its tiles and filters.\n3. For each tile with a query, call Run Inline Query with the JSON format, a small row limit, and the tile query model, view, fields, pivots, sorts, filters, filter expression, dynamic fields, and time zone. Run Query on a tile query ID applies only the saved query filters, not the dashboard filters, so for each entry in the tile filterListens whose dashboard filter has a default value, add that value to the filters keyed by the entry field. Apply no other dashboard filter to the tile, even one on the same Explore.\n4. Describe each tile in one or two sentences.\n\n## Output\nThe dashboard title, the dashboard filter values applied, and a short explanation of each tile.',
+    },
+    {
+      name: 'deliver-report-now',
+      description: 'Send a Looker scheduled report now, optionally to someone else.',
+      content:
+        "# Deliver Report Now\n\nDeliver an existing Looker schedule on demand.\n\n## Steps\n1. Run List Scheduled Plans (with All Users' Schedules on if allowed) and find the plan by name or content title.\n2. Run Get Scheduled Plan to confirm what it sends and where.\n3. Call Run Scheduled Plan Once, with Changes for This Run setting scheduled_plan_destination when it should go to a different address.\n\n## Output\nConfirm which plan ran and where it was delivered.",
+    },
+    {
+      name: 'find-stale-content',
+      description: 'Find Looker dashboards and Looks nobody has viewed recently.',
+      content:
+        '# Find Stale Content\n\nList Looker content that may be unused.\n\n## Steps\n1. Run Search Dashboards and Search Looks a page at a time with a limit and offset.\n2. Keep items whose lastViewedAt is older than the cutoff or empty.\n3. Group them by folder and creator.\n\n## Output\nA list of stale dashboards and Looks with folder, owner, and last viewed date.',
+    },
+    {
+      name: 'audit-looker-users',
+      description: 'List disabled Looker accounts and service accounts for an access review.',
+      content:
+        '# Audit Looker Users\n\nReview who has Looker access.\n\n## Steps\n1. Run Search Users with Account Status set to only disabled.\n2. Run Search Users with Account Type set to only service accounts.\n3. List each account with its email, groups, and roles.\n\n## Output\nTwo lists, disabled accounts and service accounts, ready for review.',
+    },
+  ],
   loops: [
     {
       name: 'onboard-new-contact',
@@ -4580,6 +4890,27 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Pull Mailchimp campaign reports and summarize open, click, and bounce performance.',
       content:
         '# Report Campaign Performance\n\nTurn Mailchimp report data into a readable summary.\n\n## Steps\n1. Get Campaign Reports for the recent window, or Get Campaign Report for a specific campaign ID.\n2. Extract opens, clicks, bounces, and unsubscribes per campaign.\n3. Compute open rate, click rate, and bounce rate and flag campaigns that underperformed.\n\n## Output\nA per-campaign metrics summary with rates and a short list of underperformers worth revisiting.',
+    },
+    {
+      name: 'record-outside-activity',
+      description:
+        'Record product or CRM activity on a Mailchimp contact as events and notes so automations and the team can act on it.',
+      content:
+        '# Record Outside Activity\n\nBring activity from your app or CRM into Mailchimp.\n\n## Steps\n1. Find the contact with Search Members, or address them by email.\n2. Add Member Event with a short event name (2-30 characters) and string properties, such as a plan upgrade; leave Sync Only off so automations can trigger on it.\n3. Add Member Note for context a marketer should read, such as a sales call summary.\n4. Optionally Trigger Customer Journey Step when the contact should enter a journey that starts from an API trigger.\n\n## Output\nThe events and notes added per contact, and any journey steps triggered.',
+    },
+    {
+      name: 'preflight-campaign-send',
+      description:
+        'Check a Mailchimp campaign send checklist, send a test email, and only then schedule or send it.',
+      content:
+        '# Preflight Campaign Send\n\nCatch problems before a campaign reaches the audience.\n\n## Steps\n1. Get Campaign Send Checklist and stop if is_ready is false, listing every error and warning item.\n2. Send Test Email to the reviewers, in HTML or plain text.\n3. After approval, Schedule Campaign on a quarter-hour UTC time, or Send Campaign.\n\n## Output\nThe checklist result, who received the test, and the final send or schedule time.',
+    },
+    {
+      name: 'analyze-campaign-engagement',
+      description:
+        'Break a sent Mailchimp campaign down by link clicks, recipient activity, and unsubscribe reasons.',
+      content:
+        '# Analyze Campaign Engagement\n\nGo deeper than the campaign report totals.\n\n## Steps\n1. Get Campaign Click Details sorted by unique clicks to rank links.\n2. Get Campaign Email Activity, with bot filtering on, to find recipients who opened or clicked.\n3. Get Campaign Unsubscribes to collect the reasons people gave.\n4. Page through each list with count and offset instead of fetching everything at once.\n\n## Output\nTop links, engaged recipients worth following up, and a summary of unsubscribe reasons.',
     },
   ],
   mailgun: [
@@ -5082,6 +5413,44 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Report Docs Traffic\n\nSummarize how a documentation site is being read.\n\n## Steps\n1. Export page views and unique visitors for the date range, paginating while `hasMore` is true.\n2. Export the top search queries for the same range.\n3. Compare human and AI traffic per page and flag pages where AI traffic dominates.\n4. Flag search queries with a low click-through rate — they point at missing or poorly titled pages.\n\n## Output\nSite-wide totals, the top pages by traffic, and the search terms that are not finding a good result.',
     },
   ],
+  miro: [
+    {
+      name: 'add-ideas-as-sticky-notes',
+      description: 'Add a list of ideas to a Miro board as sticky notes laid out in a grid.',
+      content:
+        '# Add Ideas as Sticky Notes\n\nPut a list of ideas on a Miro board.\n\n## Steps\n1. Split the input into one short idea per sticky note.\n2. For each idea, run Create Sticky Note on the board with the idea as its text, stepping X and Y so the notes form a grid (for example 250 pixels apart).\n3. Pick one sticky note color per theme when the ideas have themes.\n\n## Output\nThe IDs of the sticky notes created.',
+    },
+    {
+      name: 'create-board-from-template',
+      description: 'Copy a Miro template board for a new project and share it with the team.',
+      content:
+        '# Create Board From Template\n\nStart a project board from a template.\n\n## Steps\n1. Run Copy Board with the template board ID and the new board name.\n2. Run Share Board with the team emails and the editor role.\n3. Report the new board’s view link.\n\n## Output\nThe new board ID, its link, and any invitations that failed.',
+    },
+    {
+      name: 'summarize-board',
+      description: 'Read the sticky notes and cards on a Miro board and summarize them.',
+      content:
+        '# Summarize Board\n\nSummarize what is on a Miro board.\n\n## Steps\n1. Run List Items with type sticky_note, passing the cursor until it is empty, then again with type card.\n2. Read each item’s data for its text, title, and description.\n3. Group the items into themes and count how many fall in each.\n\n## Output\nA summary of the themes, with the most common ideas and any cards with due dates.',
+    },
+    {
+      name: 'cluster-sticky-notes-into-frames',
+      description: 'Group a board’s sticky notes into themed frames and tag them.',
+      content:
+        '# Cluster Sticky Notes Into Frames\n\nAffinity-map the sticky notes on a board.\n\n## Steps\n1. Run List Items with type sticky_note to read every note.\n2. Decide the themes, then run Create Frame for each theme and Create Tag for each theme name.\n3. For each note, run Move Item with the theme frame as its frame ID, then Attach Tag with the theme tag.\n\n## Output\nThe frames created and how many notes went into each.',
+    },
+    {
+      name: 'draw-process-flowchart',
+      description: 'Draw a flowchart of a process on a Miro board with shapes and connectors.',
+      content:
+        '# Draw Process Flowchart\n\nTurn a process description into a Miro flowchart.\n\n## Steps\n1. List the steps and decisions in order.\n2. Run Create Shape for each one: flow_chart_terminator for start and end, flow_chart_process for steps, and flow_chart_decision for decisions, placing them top to bottom.\n3. Run Create Connector between consecutive shapes, with Yes or No captions on decision branches.\n\n## Output\nThe shape and connector IDs, and the board link.',
+    },
+    {
+      name: 'tag-board-items',
+      description: 'Find the sticky notes and cards that carry a Miro tag, or tag new ones.',
+      content:
+        '# Tag Board Items\n\nUse Miro tags to sort board items.\n\n## Steps\n1. Run List Tags to find the tag, or Create Tag when it does not exist.\n2. Run Attach Tag on each sticky note or card that matches; an item holds up to 8 tags.\n3. Run List Items by Tag to confirm which items now carry it.\n\n## Output\nThe tag ID and the items that carry it.',
+    },
+  ],
   mistral_parse: [
     {
       name: 'pdf-to-markdown',
@@ -5287,6 +5656,54 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Traverse the Neo4j graph from a starting node to find related entities.',
       content:
         '# Find Connected Nodes\n\nExplore the neighborhood of a node to find connected entities.\n\n## Steps\n1. Introspect Schema to know the relationship types available.\n2. Build a Cypher MATCH that starts at the given node and traverses the relevant relationships to the desired depth.\n3. Run the Query operation and collect the connected nodes.\n\n## Output\nA list of connected nodes grouped by relationship type, with the traversal path described in one line.',
+    },
+  ],
+  netlify: [
+    {
+      name: 'start-netlify-build',
+      description:
+        'Start a Netlify build for a site after content or code changes and report when it finishes.',
+      content:
+        '# Start Netlify Build\n\nRebuild a site when its content or code changes.\n\n## Steps\n1. Identify the site by ID or domain, such as mysite.netlify.app.\n2. Start a build. Leave the branch empty for production, set a branch for a branch deploy, or a pull request number for a deploy preview. Add a title that says what changed.\n3. Use the returned build ID with Get Build until done is true, or read the deploy with Get Deploy.\n4. Report the deploy state, and the error message if it failed.\n\n## Output\nThe build ID, its deploy ID, and whether it succeeded.\n\nReference: https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/',
+    },
+    {
+      name: 'check-netlify-deploys',
+      description: 'Check recent Netlify deploys for a site and explain any that failed.',
+      content:
+        '# Check Netlify Deploys\n\nFind out whether a site’s recent deploys succeeded.\n\n## Steps\n1. List the site’s deploys, optionally only production ones or one branch.\n2. Group them by state: ready, building, error and others.\n3. For each failed deploy, read it to get the branch, commit, and error message.\n4. Follow nextPage only when older deploys are needed.\n\n## Output\nA short summary of recent deploys with the failures and their causes.\n\nReference: https://open-api.netlify.com/#tag/deploy/operation/listSiteDeploys',
+    },
+    {
+      name: 'roll-back-netlify-site',
+      description:
+        'Put a previous Netlify deploy back live when the current one is broken, and stop new deploys from publishing.',
+      content:
+        '# Roll Back Netlify Site\n\nRecover quickly from a bad release.\n\n## Steps\n1. List the site’s production deploys and pick the last ready one before the bad deploy.\n2. Restore that deploy so it becomes the live version, or roll back to the deploy the current one replaced.\n3. Lock the restored deploy if new deploys should not publish until the problem is fixed.\n4. Unlock it once a fixed deploy is ready.\n\n## Output\nThe restored deploy ID, its URL, and whether publishing is locked.\n\nReference: https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/',
+    },
+    {
+      name: 'export-netlify-form-submissions',
+      description: 'Collect Netlify form submissions and save or forward them, page by page.',
+      content:
+        '# Export Netlify Form Submissions\n\nMove form submissions into a table, CRM, or inbox.\n\n## Steps\n1. List the site’s forms to find the form ID and its fields.\n2. List the form’s submissions, up to 100 per page, following nextPage until you reach submissions you already have.\n3. Save each submission’s data, email, name, and created time.\n4. Delete submissions only when asked, for example spam or an erasure request.\n\n## Output\nThe number of submissions exported and any skipped.\n\nReference: https://docs.netlify.com/manage/forms/submissions/',
+    },
+    {
+      name: 'manage-netlify-environment-variables',
+      description:
+        'Read, create, and update Netlify environment variables for a team or site by deploy context.',
+      content:
+        '# Manage Netlify Environment Variables\n\nKeep build and runtime configuration correct across deploy contexts.\n\n## Steps\n1. List the team’s variables, or a site’s, to see what exists.\n2. Create a missing variable with a value for each context, such as production and deploy-preview.\n3. Use Set Value to change one context without touching the others, or Update to replace all of a variable’s values.\n4. Mark keys and tokens as secret. Only the local development values of a secret variable can be read back.\n5. Start a build afterwards so the new values take effect.\n\n## Output\nThe variables created or changed, by context.\n\nReference: https://docs.netlify.com/build/environment-variables/get-started/',
+    },
+    {
+      name: 'purge-netlify-cache',
+      description:
+        'Clear a Netlify site’s CDN cache, or only the responses with given cache tags, after content changes.',
+      content:
+        '# Purge Netlify Cache\n\nMake content changes visible without a new deploy.\n\n## Steps\n1. Identify the site ID.\n2. Purge by cache tags when only some content changed; purge the whole site otherwise.\n3. The purge is queued and spreads across the CDN over a short time; there is nothing to poll.\n\n## Output\nConfirmation that the purge was queued and which tags it covered.\n\nReference: https://docs.netlify.com/build/caching/caching-overview/',
+    },
+    {
+      name: 'audit-netlify-dns',
+      description: 'Review the records in Netlify DNS zones for mistakes and stale entries.',
+      content:
+        '# Audit Netlify DNS\n\nFind DNS records that need attention.\n\n## Steps\n1. List the team’s DNS zones and note any zone errors.\n2. List each zone’s records.\n3. Flag duplicate records, records pointing at unexpected addresses, and unmanaged records that may be stale.\n4. Add or delete records only when asked.\n\n## Output\nA list of findings by zone and record.\n\nReference: https://docs.netlify.com/manage/domains/set-up-netlify-dns/',
     },
   ],
   netsuite: [
@@ -5778,6 +6195,55 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Search Parallel AI for recent announcements from named competitors and summarize the changes.',
       content:
         '# Monitor Competitor News\n\nTrack what rivals shipped or announced recently.\n\n## Steps\n1. Use the Search operation with keyword Search Queries naming each competitor, plus an Objective describing the timeframe of interest.\n2. Optionally restrict Include Domains to the competitors official sites and reputable news outlets.\n3. For high-signal hits, follow up with the Extract operation to pull the specific details from each announcement URL.\n\n## Output\nA dated digest grouped by competitor, each item a one-line summary with its source URL and why it matters.',
+    },
+  ],
+  paypal: [
+    {
+      name: 'refund-paypal-payment',
+      description:
+        'Refund a PayPal payment in full or in part from its capture ID, safely and only once.',
+      content:
+        '# Refund PayPal Payment\n\nRefund a captured PayPal payment.\n\n## Steps\n1. Run Get Capture with the capture ID and check its status is COMPLETED or PARTIALLY_REFUNDED and how much was captured.\n2. Run Refund Capture with the capture ID. Leave the amount empty for a full refund, or give an amount and currency for a partial one. Set an Idempotency Key, such as the support ticket ID, so a retry never refunds twice. Add a note to payer with the reason.\n3. Confirm the refund status with Get Refund if it is PENDING.\n\n## Output\nReturn the refund ID, its status, the amount refunded, and the capture ID it came from.',
+    },
+    {
+      name: 'chase-unpaid-paypal-invoices',
+      description:
+        'Find overdue PayPal invoices and send reminders, respecting the two-reminders-a-day limit.',
+      content:
+        '# Chase Unpaid PayPal Invoices\n\nRemind customers about invoices that are past due.\n\n## Steps\n1. Run Search Invoices with status SENT,UNPAID,PARTIALLY_PAID and a due_date_range ending today in More Filters.\n2. For each invoice, run Remind Invoice once. PayPal allows an API caller only two reminders a day, so stop and report the rest if a reminder is refused.\n3. Use Get Invoice when you need the amount due or the payer link (detail.metadata.recipient_view_url).\n\n## Output\nList each invoice number, recipient, amount due, due date, and whether the reminder was sent.',
+    },
+    {
+      name: 'bill-with-paypal-invoice',
+      description: 'Create and send a PayPal invoice with line items and payment terms.',
+      content:
+        '# Bill With a PayPal Invoice\n\nInvoice a customer through PayPal.\n\n## Steps\n1. Run Create Draft Invoice with the currency, the recipient email, line items (name, quantity, unit_amount), and a payment term such as NET_30.\n2. Check the draft total in the returned invoice.amount.\n3. Run Send Invoice with the new invoice ID. A future invoice date schedules it instead.\n\n## Output\nReturn the invoice ID, invoice number, total, due date, and the recipient view link.',
+    },
+    {
+      name: 'reconcile-paypal-transactions',
+      description:
+        'Pull PayPal transactions for a period and summarize gross, fees and net by type for bookkeeping.',
+      content:
+        '# Reconcile PayPal Transactions\n\nSummarize PayPal activity for a period.\n\n## Steps\n1. Run List Transactions with a start and end date no more than 31 days apart. Page through with the page input until the page equals totalPages.\n2. Group transactions by transaction_info.transaction_event_code and currency, and total transaction_amount and fee_amount.\n3. Run List Balances for the closing balance.\n\n## Output\nReturn totals per event code and currency, total fees, the net movement, and the closing balance per currency.',
+    },
+    {
+      name: 'collect-paypal-payment',
+      description:
+        'Create a PayPal checkout order, send the buyer the approval link, and capture once approved.',
+      content:
+        '# Collect a PayPal Payment\n\nTake a one-off payment with PayPal Checkout.\n\n## Steps\n1. Run Create Order with intent CAPTURE, the amount and currency, and a return URL. Send the buyer the approveUrl.\n2. After the buyer approves, run Get Order and check the status is APPROVED.\n3. Run Capture Order with an Idempotency Key. The capture ID is in purchase_units[0].payments.captures[0].id.\n\n## Output\nReturn the order ID, the capture ID, its status, and the amount captured.',
+    },
+    {
+      name: 'respond-to-paypal-disputes',
+      description:
+        'Review PayPal disputes that need a response and answer them with evidence, a message or an offer before the deadline.',
+      content:
+        '# Respond to PayPal Disputes\n\nKeep on top of disputes waiting for you.\n\n## Steps\n1. Run List Disputes with dispute state REQUIRED_ACTION.\n2. For each, run Get Dispute and read the reason, disputed_transactions, messages, seller_response_due_date and allowed_response_options.\n3. Pick the response the dispute allows now, from its links and allowed_response_options: Send Dispute Message or Make Dispute Offer while it is an INQUIRY, Provide Dispute Evidence (such as PROOF_OF_FULFILLMENT with the carrier and tracking number) when it waits for you, or Accept Dispute Claim when the buyer is right.\n4. Before any action that refunds money (Accept Dispute Claim, or an offer the buyer accepts), get a person to approve it.\n\n## Output\nFor each dispute return its ID, amount, reason, response deadline, the action taken or recommended, and the evidence sent or still needed.',
+    },
+    {
+      name: 'pay-out-with-paypal',
+      description: 'Send money to one or many people with a PayPal payout and confirm it landed.',
+      content:
+        '# Pay Out With PayPal\n\nSend payouts from the PayPal balance.\n\n## Steps\n1. Run Create Payout with a receiver, amount and currency, or an items array for many recipients. Set a Batch ID unique to this run so it is never paid twice.\n2. Run Get Payout Batch with the returned payout_batch_id until batch_status is SUCCESS.\n3. Check each item transaction_status. An UNCLAIMED item can be cancelled with Cancel Payout Item.\n\n## Output\nReturn the batch ID, batch status, and each recipient with amount and item status.',
     },
   ],
   peopledatalabs: [
@@ -6536,6 +7002,12 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Summarize the business card balance and remaining spending capacity.',
       content:
         '# Inspect Credit Availability\n\nSummarize the business card balance and remaining spending capacity.\n\n## Steps\n1. Fetch the business identity and balance.\n2. Compare card_limit_amount and available_card_limit_amount, respecting currency codes and minor_unit_conversion_rate.\n3. Include statement_balance_amount and next_billing_date in the summary.\n\n## Output\nReturn a dated balance snapshot, retaining null amounts as unavailable.',
+    },
+    {
+      name: 'chase-missing-memos',
+      description: 'Find card transactions that still need a memo and group them by cardholder.',
+      content:
+        '# Chase Missing Memos\n\nFind card transactions that still need a memo and group them by cardholder.\n\n## Steps\n1. Use list_transactions with requires_memo on and the requested from_date and to_date.\n2. Read additional pages only within an explicit page budget, passing nextCursor as start.\n3. Group the results by card_holder.user_id and list merchant_name, entity_amount, and user_transaction_time.\n\n## Output\nReturn one list per cardholder with transaction IDs, and say whether more pages remain. Do not write memos on behalf of employees.',
     },
   ],
   rb2b: [
@@ -8139,6 +8611,42 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Invoke a Supabase Edge Function\n\nRun server-side logic deployed as a Supabase Edge Function and feed its result into the workflow.\n\n## Steps\n1. Use the Invoke Edge Function operation with the project ID, secret key, and the function name (for example hello-world).\n2. Choose the HTTP Method (defaults to POST) and provide a JSON Request Body the function expects.\n3. Add optional custom Headers as a JSON object when the function reads specific headers.\n4. This is different from Call RPC Function, which runs a PostgreSQL function inside the database rather than deployed function code.\n\n## Output\nReturn the function response body as JSON so downstream steps can branch on or transform the result.',
     },
   ],
+  tableau: [
+    {
+      name: 'summarize-tableau-view',
+      description:
+        'Export a Tableau view as CSV and summarize the key numbers and trends in plain language.',
+      content:
+        '# Summarize Tableau View\n\nTurn a Tableau view into a short written summary.\n\n## Steps\n1. If only a name is given, run List Views with a filter such as name:eq:<name> to find the view ID.\n2. Run Get View Data for the view, adding view filters when the request names a region, period, or other field value.\n3. Read the CSV and pick out totals, the largest changes, and anything unusual.\n\n## Output\nA few sentences with the key figures, plus the view name.',
+    },
+    {
+      name: 'refresh-tableau-extract',
+      description:
+        'Start an extract refresh of a Tableau data source or workbook and report whether it succeeded.',
+      content:
+        '# Refresh Tableau Extract\n\nRefresh a Tableau extract on demand.\n\n## Steps\n1. Find the data source with List Data Sources (or the workbook with List Workbooks) using a name filter.\n2. Run Refresh Data Source or Refresh Workbook and keep the returned job ID.\n3. Run Get Job with that ID until finishCode is set: 0 succeeded, 1 failed, 2 canceled. For a data source refreshed through Tableau Bridge, 0 only means a Bridge client took the job; keep polling until finishCode is 3 (completed). Read statusNotes when it failed.\n\n## Output\nWhat was refreshed, the job ID, and the result.',
+    },
+    {
+      name: 'share-tableau-dashboard-snapshot',
+      description: 'Render a Tableau view as an image or PDF to share with people outside Tableau.',
+      content:
+        '# Share Tableau Dashboard Snapshot\n\nCapture a Tableau view to share.\n\n## Steps\n1. Find the view with List Views or List Workbook Views.\n2. Run Get View Image for a PNG, or Get View PDF for a PDF (choose page size and orientation), with view filters if the request names a subset.\n3. Attach the file where it is needed.\n\n## Output\nThe rendered file and the view it came from.',
+    },
+    {
+      name: 'audit-tableau-licenses',
+      description:
+        'List Tableau users by site role and flag licensed users who have not signed in recently.',
+      content:
+        '# Audit Tableau Licenses\n\nFind unused Tableau licenses. Needs a site administrator token.\n\n## Steps\n1. Run List Users with pageSize 1000, raising pageNumber until every user is read.\n2. Group users by siteRole and find licensed users whose lastLogin is empty or older than the cutoff.\n\n## Output\nCounts by site role and the list of inactive licensed users.',
+    },
+    {
+      name: 'trace-tableau-lineage',
+      description:
+        'Use the Tableau Metadata API to find which workbooks and data sources depend on a database table.',
+      content:
+        '# Trace Tableau Lineage\n\nFind what breaks if a table changes.\n\n## Steps\n1. Run Metadata Query with a query such as { databaseTables(filter: {name: "orders"}) { name downstreamDatasources { name } downstreamWorkbooks { name owner { name } } } }.\n2. Collect the data sources and workbooks, with their owners.\n\n## Output\nThe affected data sources and workbooks, and who owns them.',
+    },
+  ],
   tailscale: [
     {
       name: 'synchronize-device-posture',
@@ -8410,6 +8918,57 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Queue And Track Long Runs\n\nUse Start Agent Run, then Get Run, Cancel Run, and List Runs to manage work asynchronously.\n\n## Steps\n1. Start Agent Run with the URL and Goal. It returns a `runId` immediately. Set a Webhook URL if something should be notified on completion.\n2. Store the `runId`, then call Get Run to read `status`, `result`, and the step history. `numOfSteps` stays null while the run is in progress.\n3. Call Cancel Run to stop a queued or running automation. It is idempotent — a run that already finished comes back with its terminal status and a message saying so.\n4. Use List Runs with a status or goal filter to find runs you did not record the ID for.\n\n## Output\nReport the run status and, once COMPLETED, the extracted `result`. Note that these operations always need your own TinyFish API key — they are not covered by Sim’s hosted key.',
     },
   ],
+  todoist: [
+    {
+      name: 'capture-task-from-message',
+      description:
+        'Turn an email, chat message or note into a Todoist task with a due date, project and labels. Use when someone asks to remember or follow up on something.',
+      content:
+        '# Capture Task from Message\n\nTurn a request into one well-formed Todoist task.\n\n## Steps\n1. Work out the action needed, written as a short task name that starts with a verb.\n2. Pull out any due date or time in plain words (such as "Friday at 3pm"), a project, and labels.\n3. Build one Quick Add line: the task name, then the due words, then #Project and @label (escape spaces in project names as #My\\ Project).\n4. Run Quick Add Task with that line, and put the source link or key details in the note.\n\n## Output\nThe task name, its ID, project and due date as Todoist parsed them.',
+    },
+    {
+      name: 'plan-my-day',
+      description:
+        'List what is due today or overdue in Todoist and turn it into a prioritized plan. Use for morning check-ins and daily standups.',
+      content:
+        '# Plan My Day\n\n## Steps\n1. Run Filter Tasks with the query "today | overdue".\n2. Page through with the cursor until nextCursor is null.\n3. Sort by priority (4 is p1, the most urgent), then by due time; flag overdue tasks.\n4. Suggest at most three focus tasks and note anything that should move to another day.\n\n## Output\nA short plan: focus tasks, the rest by project, and overdue items with their original due date.',
+    },
+    {
+      name: 'weekly-review',
+      description:
+        'Summarize the Todoist tasks completed this week and what is still open. Use for weekly reviews, status updates and retros.',
+      content:
+        '# Weekly Review\n\n## Steps\n1. Run List Completed Tasks with since at the start of the week and until now (by completion date).\n2. Run Filter Tasks with "overdue | 7 days" for what is still open.\n3. Group completed work by project and call out what slipped or is overdue.\n\n## Output\nCompleted work by project, open and overdue items, and two or three priorities for next week.',
+    },
+    {
+      name: 'reschedule-overdue-tasks',
+      description:
+        'Move overdue Todoist tasks to today or another day. Use when a backlog of overdue tasks needs clearing.',
+      content:
+        '# Reschedule Overdue Tasks\n\n## Steps\n1. Run Filter Tasks with the query "overdue".\n2. Skip tasks whose due.isRecurring is true, so their repeat pattern is kept.\n3. For each remaining task, run Update Task with dueString "today" (or the day the user asked for).\n\n## Output\nHow many tasks moved, and any task that was skipped and why.',
+    },
+    {
+      name: 'action-items-to-tasks',
+      description:
+        'Turn meeting notes into Todoist tasks, one per action item, assigned to the right person. Use after meetings.',
+      content:
+        '# Action Items to Tasks\n\n## Steps\n1. Extract each action item with its owner and due date from the notes.\n2. If the project is named, run Search Projects to find its ID.\n3. Run List Project Collaborators to match owners to user IDs.\n4. Run Create Task for each item with the project, dueString and assigneeId.\n\n## Output\nA list of created tasks with owner and due date, plus any item whose owner could not be matched.',
+    },
+    {
+      name: 'set-up-project-from-outline',
+      description:
+        'Create a Todoist project with sections and starter tasks from an outline. Use to kick off a new project or event plan.',
+      content:
+        '# Set Up Project from Outline\n\n## Steps\n1. Run Create Project with the project name (and a parent project if given).\n2. Run Create Section for each phase in the outline.\n3. Run Create Task for each item with its projectId and sectionId, in outline order.\n\n## Output\nThe project ID, its sections, and the number of tasks created in each.',
+    },
+    {
+      name: 'archive-finished-projects',
+      description:
+        'Find Todoist projects with no open tasks and archive them. Use for periodic cleanup.',
+      content:
+        '# Archive Finished Projects\n\n## Steps\n1. Run List Projects and page through all of them.\n2. For each project that is not the Inbox, run List Tasks with its projectId and limit 1.\n3. Confirm with the user, then run Archive Project for each project with no open tasks.\n\n## Output\nThe projects archived and the ones kept.',
+    },
+  ],
   trello: [
     {
       name: 'create-card',
@@ -8675,9 +9234,9 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
     {
       name: 'rollback-deployment',
       description:
-        'Promote the last known good Vercel deployment to instantly roll back a bad release.',
+        'Instantly roll production back to the last known good Vercel deployment after a bad release.',
       content:
-        '# Roll Back a Vercel Deployment\n\nRecover production by instantly promoting a previous good deployment back to production.\n\n## Steps\n1. Use List Deployments filtered to the project, Target production, and State READY to find the last good deployment.\n2. Use the Promote Deployment operation with the Project ID and that good deployment ID to restore it to production instantly, with no rebuild.\n3. Optionally use Cancel Deployment on the broken build that is still running.\n\n## Output\nReturn the promoted deployment ID and confirmation so the rollback can be announced.',
+        '# Roll Back a Vercel Deployment\n\nRecover production by pointing traffic back to a previous production deployment, with no rebuild.\n\n## Steps\n1. Use List Deployments filtered to the project, Target production, and State READY to find the last good deployment (its isRollbackCandidate is true).\n2. Use Roll Back Deployment with the Project ID, that deployment ID, and a short Reason.\n3. Optionally use Cancel Deployment on a broken build that is still running.\n4. Once a fix ships, use Promote Deployment on the new production deployment to move traffic forward again.\n\n## Output\nReturn the deployment production now serves and the rollback reason so the incident can be announced.',
     },
     {
       name: 'manage-env-vars',
@@ -8690,6 +9249,24 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Inventory Vercel domains and DNS records and manage records for a domain.',
       content:
         '# Audit Vercel Domains and DNS\n\nTrack domains and DNS so changes never go unnoticed.\n\n## Steps\n1. Use List Domains for the account inventory, and List DNS Records with a Domain to see its records.\n2. To add a record, use Create DNS Record with the Domain, Record Name, Record Type (A, CNAME, TXT, etc.), and Value.\n3. To remove one, use Delete DNS Record with the Domain and Record ID.\n4. Use Get Domain Config to verify a domain is correctly configured.\n\n## Output\nReturn the domain and DNS record inventory, or confirmation of any record change, for the tracking log.',
+    },
+    {
+      name: 'manage-team-access',
+      description: 'Invite, re-role, or remove members of a Vercel team.',
+      content:
+        '# Manage Vercel Team Access\n\nKeep team membership in line with who should have access. The access token must belong to a team owner.\n\n## Steps\n1. Use List Team Members with the Team ID to see current members, roles, and pending access requests.\n2. To add someone, use Invite Team Member with the Team ID, Email, and Role (for example DEVELOPER or VIEWER).\n3. To change a role or approve a pending request, use Update Team Member with the Member User ID and the new Role, or turn on Approve Access Request.\n4. To offboard someone, use Remove Team Member with the Member User ID.\n\n## Output\nReturn each membership change with the user, old role, and new role so it can be logged.',
+    },
+    {
+      name: 'read-edge-config-flags',
+      description: 'Read and flip feature flags stored in a Vercel Edge Config.',
+      content:
+        '# Read and Update Edge Config Flags\n\nEdge Config stores low-latency settings such as feature flags that deployed apps read at the edge.\n\n## Steps\n1. Use List Edge Configs to find the store, then Get Edge Config Item with its ID and the flag key to read the current value.\n2. To change flags, use Update Edge Config Items with items like [{"operation":"upsert","key":"new-checkout","value":true}].\n3. Read the item again to confirm the new value.\n\n## Output\nReturn each flag key with its previous and new value.',
+    },
+    {
+      name: 'audit-account-activity',
+      description: 'Review recent Vercel account or team activity for an audit trail.',
+      content:
+        '# Audit Vercel Activity\n\nSee who changed what across projects, domains, and members.\n\n## Steps\n1. Use List Activity Events, setting the Team ID scope for team activity, and optionally Event Types, Project IDs, or a User ID.\n2. Page back with Until set to the oldest createdAt returned.\n3. Group events by user and type and flag unexpected changes, such as deletions or role changes.\n\n## Output\nReturn a dated summary of notable events with who made each change.',
     },
   ],
   wealthbox: [

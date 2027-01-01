@@ -109,7 +109,7 @@ export function ForkSyncDetailView({
     <>
       <SettingsPanel
         back={{
-          text: 'Workspace Forks',
+          text: 'Workspace forks',
           icon: ArrowLeft,
           onSelect: () =>
             guard.guardBack(() => {

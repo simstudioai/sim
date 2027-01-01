@@ -109,7 +109,10 @@ export interface DesktopSettings {
   meetingWindowDocked?: boolean
   /** The microphone meetings hear the person through; absent is this Mac's default. */
   meetingMicrophone?: Microphone
-  /** Whether a call in another app brings the offer to record it; absent is on. */
+  /**
+   * Whether a call in another app, or a meeting on the person's calendar as it begins, brings the
+   * offer to record it; absent is on.
+   */
   meetingCallPrompt?: boolean
   /** The apps, by name, whose calls never bring that offer. */
   meetingCallPromptMuted?: string[]
@@ -139,6 +142,12 @@ export interface DesktopSettings {
    * are persisted here.
    */
   browserKnownSites?: BrowserKnownSiteSetting[]
+  /** The user the built-in browser's profile belongs to; see `browser-profile-owner.ts`. */
+  browserProfileOwner?: string | null
+  /** The profile was kept when its owner's session ended, and waits for the next sign-in. */
+  browserProfileAwaitsOwner?: boolean
+  /** A check of who signed in with a new session was under way; the next launch finishes it. */
+  browserProfileCheckPending?: boolean
 }
 
 export type OriginValidation = { ok: true; origin: string } | { ok: false; error: string }

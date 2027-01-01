@@ -59,6 +59,21 @@ import {
 } from './utils'
 
 /**
+ * A non-OK `/v1/responses` answer. `status` is the upstream HTTP status, kept as a number so the
+ * failure can be attributed (a rejected key, a provider outage) without parsing the message.
+ */
+class ResponsesApiError extends Error {
+  constructor(
+    providerLabel: string,
+    readonly status: number,
+    detail: string
+  ) {
+    super(`${providerLabel} API error (${status}): ${detail}`)
+    this.name = 'ResponsesApiError'
+  }
+}
+
+/**
  * Rejects a `/v1/responses` body reporting a generation that did not succeed — the
  * endpoint answers HTTP 200 for both `status: 'failed'` and `status: 'incomplete'`.
  *
@@ -146,6 +161,11 @@ export interface ResponsesProviderConfig {
    * (DNS-rebinding/SSRF protection), or the global `fetch` for Sim's own deployment.
    */
   fetch: typeof fetch
+  /**
+   * Asks the vendor not to store the response. Reasoning then travels encrypted in the output
+   * items each tool turn sends back, so no turn depends on a stored one.
+   */
+  stateless?: boolean
 }
 
 /**
@@ -202,6 +222,7 @@ export async function executeResponsesProviderRequest(
   const basePayload: Record<string, unknown> = {
     model: config.modelName,
     stream: false,
+    ...(config.stateless ? { store: false } : {}),
   }
 
   /**
@@ -229,7 +250,7 @@ export async function executeResponsesProviderRequest(
    * request helpers below.
    */
   if (supportsReasoningEffort(config.capabilityModel ?? config.modelName)) {
-    if (isProviderConversationCaptureEnabled(request)) {
+    if (config.stateless || isProviderConversationCaptureEnabled(request)) {
       basePayload.include = ['reasoning.encrypted_content']
     }
     const hasExplicitEffort =
@@ -497,7 +518,7 @@ export async function executeResponsesProviderRequest(
       ? stripReasoningSummary(body)
       : null
     if (!strippedBody) {
-      throw new Error(`${config.providerLabel} API error (${response.status}): ${message}`)
+      throw new ResponsesApiError(config.providerLabel, response.status, message)
     }
 
     reasoningSummariesUnavailable = true
@@ -508,9 +529,7 @@ export async function executeResponsesProviderRequest(
     const retryResponse = await post(strippedBody, abortSignal, startedAt)
     if (!retryResponse.ok) {
       const retryMessage = await parseErrorResponse(retryResponse, startedAt)
-      throw new Error(
-        `${config.providerLabel} API error (${retryResponse.status}): ${retryMessage}`
-      )
+      throw new ResponsesApiError(config.providerLabel, retryResponse.status, retryMessage)
     }
     return retryResponse
   }

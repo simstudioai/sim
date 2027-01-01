@@ -447,14 +447,14 @@ describe('the speech request fal receives', () => {
 
     expect(submitted).toEqual([
       {
-        url: `https://queue.fal.run/${model ?? 'fal-ai/gemini-3.1-flash-tts'}`,
+        url: `https://queue.fal.run/${model ?? 'google/gemini-3.8-flash-tts'}`,
         body: expectedBody,
       },
     ])
   })
 
   it.each([
-    ['an explicit Gemini TTS', 'fal-ai/gemini-3.1-flash-tts'],
+    ['an explicit Gemini TTS', 'google/gemini-3.8-flash-tts'],
     ['the default speech', undefined],
   ])(
     'refuses a voice %s model does not offer without submitting, naming the voices it does',

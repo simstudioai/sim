@@ -204,8 +204,11 @@ const customBlockCandidatesQuery = async (
 const mcpServerCandidatesQuery = (
   executor: DbOrTx,
   workspaceId: string,
-  ids?: string[],
-  page?: { after?: string; limit: number }
+  {
+    ids,
+    page,
+    copyableOnly = false,
+  }: { ids?: string[]; page?: { after?: string; limit: number }; copyableOnly?: boolean } = {}
 ) => {
   const query = executor
     .select({ id: mcpServers.id, label: mcpServers.name })
@@ -215,7 +218,9 @@ const mcpServerCandidatesQuery = (
         eq(mcpServers.workspaceId, workspaceId),
         isNull(mcpServers.deletedAt),
         page?.after ? gt(mcpServers.id, page.after) : undefined,
-        ids ? inArray(mcpServers.id, ids) : undefined
+        ids ? inArray(mcpServers.id, ids) : undefined,
+        // A server a Credential Group manages belongs to that group, so it is never copied.
+        copyableOnly ? isNull(mcpServers.managedConnectorId) : undefined
       )
     )
   return page
@@ -498,7 +503,7 @@ async function loadForkResourceRows(
           ),
     mcpIds.length === 0
       ? Promise.resolve([] as ForkResourceRow[])
-      : mcpServerCandidatesQuery(executor, workspaceId, mcpIds),
+      : mcpServerCandidatesQuery(executor, workspaceId, { ids: mcpIds }),
     toolIds.length === 0
       ? Promise.resolve([] as ForkResourceRow[])
       : customToolCandidatesQuery(executor, workspaceId, toolIds),
@@ -673,8 +678,8 @@ export async function listForkCopyableResources(
       knowledgeBaseCandidatesQuery(executor, workspaceId),
       customToolCandidatesQuery(executor, workspaceId),
       skillCandidatesQuery(executor, workspaceId),
-      // External MCP servers copy as config rows (same filter as the mapping candidates).
-      mcpServerCandidatesQuery(executor, workspaceId),
+      // External MCP servers copy as config rows.
+      mcpServerCandidatesQuery(executor, workspaceId, { copyableOnly: true }),
       executor
         .select({ id: workflowMcpServer.id, label: workflowMcpServer.name })
         .from(workflowMcpServer)
@@ -772,7 +777,7 @@ export async function listForkCopyableSourceResources(
     knowledgeBaseCandidatesQuery(executor, sourceWorkspaceId),
     customToolCandidatesQuery(executor, sourceWorkspaceId),
     skillCandidatesQuery(executor, sourceWorkspaceId),
-    mcpServerCandidatesQuery(executor, sourceWorkspaceId),
+    mcpServerCandidatesQuery(executor, sourceWorkspaceId, { copyableOnly: true }),
   ])
   const flat = (
     kind: ForkCopyableKind,
@@ -841,7 +846,7 @@ export async function loadForkCopyableResourceLabels(
       : skillCandidatesQuery(executor, sourceWorkspaceId, skillIds),
     mcpIds.length === 0
       ? Promise.resolve([] as Array<{ id: string; label: string }>)
-      : mcpServerCandidatesQuery(executor, sourceWorkspaceId, mcpIds),
+      : mcpServerCandidatesQuery(executor, sourceWorkspaceId, { ids: mcpIds, copyableOnly: true }),
     fileKeys.length === 0
       ? Promise.resolve(
           [] as Array<{
@@ -907,7 +912,7 @@ export async function listForkCopyableResourcePage(
     case 'skills':
       return skillCandidatesQuery(executor, workspaceId, undefined, page)
     case 'mcpServers':
-      return mcpServerCandidatesQuery(executor, workspaceId, undefined, page)
+      return mcpServerCandidatesQuery(executor, workspaceId, { page, copyableOnly: true })
     case 'workflowMcpServers':
       return executor
         .select({ id: workflowMcpServer.id, label: workflowMcpServer.name })

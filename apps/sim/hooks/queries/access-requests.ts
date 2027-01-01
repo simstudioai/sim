@@ -2,7 +2,10 @@
 
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ACCESS_REQUEST_LIST_PAGE_SIZE } from '@/lib/access-requests/constants'
-import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
+import type {
+  AccessRequestApplyOutcome,
+  AccessRequestGrantPlace,
+} from '@/lib/access-requests/schemas'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type AccessRequestRecord,
@@ -141,20 +144,22 @@ export function useOrganizationAccessRequests(
 
 /**
  * What approving a request would do. `outcome` only shapes a permission request's preview, as
- * `grant` (the requester alone) or `policy` (their whole group); other requests ignore it. Switching
- * outcome keeps the previous preview on screen until the new one answers.
+ * `grant` (the people who asked, where `appliesIn` says), `workspace_grant` (the workspace) or
+ * `policy` (their whole group); other requests ignore it. Switching outcome keeps the previous
+ * preview on screen until the new one answers.
  */
 export function useAccessRequestPreview(
   organizationId: string,
   requestId: string,
-  outcome: AccessRequestApplyOutcome
+  outcome: AccessRequestApplyOutcome,
+  appliesIn?: AccessRequestGrantPlace
 ) {
   return useQuery({
-    queryKey: accessRequestKeys.previewFor(organizationId, requestId, outcome),
+    queryKey: accessRequestKeys.previewFor(organizationId, requestId, outcome, appliesIn),
     queryFn: ({ signal }) =>
       requestJson(previewAccessRequestContract, {
         params: { id: organizationId, requestId },
-        query: { outcome },
+        query: { outcome, ...(appliesIn ? { appliesIn } : {}) },
         signal,
       }),
     enabled: Boolean(organizationId && requestId),
@@ -173,6 +178,7 @@ export function useCreateAccessRequest() {
       requestJson(createAccessRequestContract, { body }),
     onSuccess: ({ request }) => {
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
+      void queryClient.invalidateQueries({ queryKey: accessRequestKeys.details() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       invalidateBudgetOfRequest(queryClient, request)
     },

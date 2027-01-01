@@ -21,6 +21,9 @@ const logger = createLogger('RegexChunker')
 
 const MAX_PATTERN_LENGTH = 500
 
+/** Longest one document may take to split. An 80 MB document needs about 12s. */
+const SPLIT_TIMEOUT_MS = 30_000
+
 const NAMED_GROUP_PREFIX = /^\(\?<(?![=!])[^>]+>/
 
 /**
@@ -108,7 +111,8 @@ export class RegexChunker {
     }
 
     const source = toNonCapturing(pattern)
-    const compiled = compileLinearRegex(source) ?? compileLookaroundSplit(source)
+    const options = { timeoutMs: SPLIT_TIMEOUT_MS }
+    const compiled = compileLinearRegex(source, options) ?? compileLookaroundSplit(source, options)
     if (compiled) return compiled
 
     throw new Error(

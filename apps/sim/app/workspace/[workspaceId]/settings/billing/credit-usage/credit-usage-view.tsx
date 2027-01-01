@@ -108,7 +108,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
     // boundary-raw-fetch: downloads a CSV blob and reads a response header before saving — a plain anchor navigation can't do either
     const response = await fetch(`/api/users/me/usage-logs/export?${params.toString()}`)
     if (!response.ok) {
-      toast.error('Failed to export usage logs')
+      toast.error('Failed to export credit usage')
       return
     }
     if (response.headers.get('X-Export-Truncated') === '1') {
@@ -172,7 +172,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
         },
       ]}
       title='Credit usage'
-      description='Every credit-consuming event behind your usage.'
+      description='Each event that used credits.'
     >
       <div className='flex items-center justify-between'>
         <span className='text-small text-[var(--text-muted)]'>Total: {totalCreditsLabel}</span>

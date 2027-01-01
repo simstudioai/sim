@@ -192,7 +192,10 @@ export const PIPEDRIVE_SERVICE_ACCOUNT_PROVIDER_ID = 'pipedrive-service-account'
 export const CLAUDE_PLATFORM_SERVICE_ACCOUNT_PROVIDER_ID =
   'claude-platform-service-account' as const
 export const SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID = 'snowflake-service-account' as const
+export const FRESHSALES_SERVICE_ACCOUNT_PROVIDER_ID = 'freshsales-service-account' as const
+export const FRESHDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'freshdesk-service-account' as const
 export const FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID = 'freshservice-service-account' as const
+export const FIGMA_SERVICE_ACCOUNT_PROVIDER_ID = 'figma-service-account' as const
 export const BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID = 'bamboohr-service-account' as const
 export const FLOW_SERVICE_ACCOUNT_PROVIDER_ID = 'flow-service-account' as const
 export const CODA_SERVICE_ACCOUNT_PROVIDER_ID = 'coda-service-account' as const
@@ -227,6 +230,7 @@ export const LOGFIRE_SERVICE_ACCOUNT_PROVIDER_ID = 'logfire-service-account' as 
 export const NEW_RELIC_SERVICE_ACCOUNT_PROVIDER_ID = 'new-relic-service-account' as const
 export const DYNATRACE_SERVICE_ACCOUNT_PROVIDER_ID = 'dynatrace-service-account' as const
 export const TINYBIRD_SERVICE_ACCOUNT_PROVIDER_ID = 'tinybird-service-account' as const
+export const TODOIST_SERVICE_ACCOUNT_PROVIDER_ID = 'todoist-service-account' as const
 export const CONVEX_SERVICE_ACCOUNT_PROVIDER_ID = 'convex-service-account' as const
 export const JUPYTER_SERVICE_ACCOUNT_PROVIDER_ID = 'jupyter-service-account' as const
 export const GRAFANA_SERVICE_ACCOUNT_PROVIDER_ID = 'grafana-service-account' as const
@@ -234,6 +238,7 @@ export const GITLAB_SERVICE_ACCOUNT_PROVIDER_ID = 'gitlab-service-account' as co
 export const GITHUB_SERVICE_ACCOUNT_PROVIDER_ID = 'github-service-account' as const
 export const BITBUCKET_SERVICE_ACCOUNT_PROVIDER_ID = 'bitbucket-service-account' as const
 export const WHATSAPP_SERVICE_ACCOUNT_PROVIDER_ID = 'whatsapp-service-account' as const
+export const NETLIFY_SERVICE_ACCOUNT_PROVIDER_ID = 'netlify-service-account' as const
 export const VERCEL_SERVICE_ACCOUNT_PROVIDER_ID = 'vercel-service-account' as const
 export const TYPEFORM_SERVICE_ACCOUNT_PROVIDER_ID = 'typeform-service-account' as const
 export const TELEGRAM_SERVICE_ACCOUNT_PROVIDER_ID = 'telegram-service-account' as const
@@ -303,6 +308,7 @@ export const BUFFER_SERVICE_ACCOUNT_PROVIDER_ID = 'buffer-service-account' as co
 export const BROWSER_USE_SERVICE_ACCOUNT_PROVIDER_ID = 'browser-use-service-account' as const
 export const BRIGHTDATA_SERVICE_ACCOUNT_PROVIDER_ID = 'brightdata-service-account' as const
 export const BREX_SERVICE_ACCOUNT_PROVIDER_ID = 'brex-service-account' as const
+export const BREVO_SERVICE_ACCOUNT_PROVIDER_ID = 'brevo-service-account' as const
 export const APOLLO_SERVICE_ACCOUNT_PROVIDER_ID = 'apollo-service-account' as const
 export const APIFY_SERVICE_ACCOUNT_PROVIDER_ID = 'apify-service-account' as const
 export const AHREFS_SERVICE_ACCOUNT_PROVIDER_ID = 'ahrefs-service-account' as const
@@ -312,12 +318,15 @@ export const AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID = 'affinity-service-account' a
 export const TAVILY_SERVICE_ACCOUNT_PROVIDER_ID = 'tavily-service-account' as const
 export const AMPLITUDE_SERVICE_ACCOUNT_PROVIDER_ID = 'amplitude-service-account' as const
 export const KALSHI_SERVICE_ACCOUNT_PROVIDER_ID = 'kalshi-service-account' as const
+export const KLAVIYO_SERVICE_ACCOUNT_PROVIDER_ID = 'klaviyo-service-account' as const
 export const DUO_SERVICE_ACCOUNT_PROVIDER_ID = 'duo-service-account' as const
 export const SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID = 'splunk-service-account' as const
 export const CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID = 'cbinsights-service-account' as const
 export const RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID = 'railway-service-account' as const
 export const QDRANT_SERVICE_ACCOUNT_PROVIDER_ID = 'qdrant-service-account' as const
 export const IRU_SERVICE_ACCOUNT_PROVIDER_ID = 'iru-service-account' as const
+export const MIRO_SERVICE_ACCOUNT_PROVIDER_ID = 'miro-service-account' as const
+export const EXPENSIFY_SERVICE_ACCOUNT_PROVIDER_ID = 'expensify-service-account' as const
 
 const SHOPIFY_DOMAIN_HINT_REGEX = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i
 
@@ -370,6 +379,7 @@ export type TokenServiceAccountProviderId =
   | typeof NEW_RELIC_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DYNATRACE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof TINYBIRD_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof TODOIST_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CONVEX_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof JUPYTER_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GRAFANA_SERVICE_ACCOUNT_PROVIDER_ID
@@ -377,6 +387,7 @@ export type TokenServiceAccountProviderId =
   | typeof GITHUB_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof BITBUCKET_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof WHATSAPP_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof NETLIFY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof VERCEL_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof TYPEFORM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof TELEGRAM_SERVICE_ACCOUNT_PROVIDER_ID
@@ -400,7 +411,10 @@ export type TokenServiceAccountProviderId =
   | typeof PULSE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof INTERCOM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FIREFLIES_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof FRESHSALES_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof FRESHDESK_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof FIGMA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof EXTEND_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DUB_SERVICE_ACCOUNT_PROVIDER_ID
@@ -448,6 +462,7 @@ export type TokenServiceAccountProviderId =
   | typeof BROWSER_USE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof BRIGHTDATA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof BREX_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof BREVO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof APOLLO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof APIFY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AHREFS_SERVICE_ACCOUNT_PROVIDER_ID
@@ -457,6 +472,7 @@ export type TokenServiceAccountProviderId =
   | typeof TAVILY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AMPLITUDE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof KALSHI_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof KLAVIYO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DUO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID
@@ -464,6 +480,8 @@ export type TokenServiceAccountProviderId =
   | typeof QDRANT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FLOW_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof IRU_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof MIRO_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof EXPENSIFY_SERVICE_ACCOUNT_PROVIDER_ID
 
 export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
   TokenServiceAccountProviderId,
@@ -807,6 +825,75 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     helpText:
       'Copy your API key, API host, and workspace identifier from Settings → API & MCP in Flow.',
   },
+  [FIGMA_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: FIGMA_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Figma',
+    tokenNoun: 'access token',
+    connectNoun: 'access token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'Access token',
+        placeholder: 'Paste your Figma personal access token',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/figma',
+    helpText:
+      'In Figma, open Settings, then Security, and generate a personal access token with the read and write scopes your workflows need, such as file_content:read to read and export files, file_comments:write for comments, folders:read, webhooks:write and current_user:read. The variables and library analytics scopes need an Enterprise plan. Note when the token expires.',
+    invalidCredentialsHelp:
+      'Figma rejected this token. Check that it was copied in full and has not expired or been revoked.',
+  },
+  [FRESHSALES_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: FRESHSALES_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Freshsales',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your Freshsales API key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'Bundle alias',
+        placeholder: 'acme.myfreshworks.com/crm/sales',
+        secret: false,
+      },
+    ],
+    docsUrl: 'https://developers.freshworks.com/crm/api/#authentication',
+    helpText:
+      'In Freshsales, open your profile picture, then Profile Settings, then API Settings. Copy Your API key and the Bundle alias shown below it. The key acts as the user it belongs to and sees only what they can.',
+    invalidCredentialsHelp:
+      'Freshsales rejected this connection. Check the API key, and that the bundle alias is your account, such as acme.myfreshworks.com/crm/sales.',
+  },
+  [FRESHDESK_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: FRESHDESK_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Freshdesk',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your Freshdesk API key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'Freshdesk domain',
+        placeholder: 'acme.freshdesk.com',
+        secret: false,
+      },
+    ],
+    docsUrl: 'https://support.freshdesk.com/support/solutions/articles/215517',
+    helpText:
+      'In Freshdesk, open your profile picture, then Profile settings, and copy the API key under View API key. The key acts with the role of the agent it belongs to, so use a dedicated agent; listing agents, groups, products and canned responses needs an admin. Custom domains do not work.',
+    invalidCredentialsHelp:
+      'Freshdesk rejected this connection. Check the API key, and that the domain is your account at freshdesk.com, such as acme.freshdesk.com.',
+  },
   [FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'Freshservice',
@@ -1043,6 +1130,20 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     ],
     docsUrl: 'https://docs.sim.ai/integrations/apollo',
     helpText: 'Account, bulk, deal creation, and email account operations need a master API key.',
+  },
+  [BREVO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: BREVO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Brevo',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      { id: 'apiToken', label: 'API key', placeholder: 'Paste your Brevo API key', secret: true },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/brevo',
+    helpText:
+      'In Brevo, open SMTP & API, then the API keys tab, and generate a new API key. Use an API key, not an SMTP key. If your account blocks unknown IP addresses, authorize the address Sim connects from.',
+    invalidCredentialsHelp:
+      'Brevo rejected this key. Paste a Brevo API key (not an SMTP key), and check that it has not been deleted and that IP security is not blocking the request.',
   },
   [BREX_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: BREX_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -2126,6 +2227,25 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     invalidCredentialsHelp:
       'Typeform rejected this token. Check that it has not been revoked and that it includes the forms:read scope.',
   },
+  [NETLIFY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: NETLIFY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Netlify',
+    tokenNoun: 'personal access token',
+    connectNoun: 'personal access token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'Personal access token',
+        placeholder: 'Paste your Netlify personal access token',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/netlify',
+    helpText:
+      'In Netlify, open User settings > Applications > Personal access tokens and create a token. It acts as you in every team you belong to; for a team that requires SSO, grant the token access to that team when you create it. Resetting your Netlify password revokes it.',
+    invalidCredentialsHelp:
+      'Netlify rejected this token. Check that it was copied in full, has not expired, and was created after your last password reset.',
+  },
   [VERCEL_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: VERCEL_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'Vercel',
@@ -2312,6 +2432,25 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       "Copy a token from Tokens in your Tinybird workspace. Enter the API base URL for your workspace's region (for example https://api.us-east.aws.tinybird.co), or your self-managed URL. Give the token the scopes your workflows need, such as DATASOURCES:APPEND or PIPES:READ.",
     invalidCredentialsHelp:
       'Tinybird rejected this token. Check that it was copied in full and that the base URL is the region your workspace lives in; a token only works in its own region.',
+  },
+  [TODOIST_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: TODOIST_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Todoist',
+    tokenNoun: 'API token',
+    connectNoun: 'API token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API token',
+        placeholder: 'Paste your Todoist API token',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/todoist',
+    helpText:
+      'In the Todoist web app, open Settings > Integrations > Developer and click Copy API token. The token acts as you, so workflows see and change what you can.',
+    invalidCredentialsHelp:
+      'Todoist rejected this token. Copy it again from Settings > Integrations > Developer in the Todoist web app.',
   },
   [DYNATRACE_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: DYNATRACE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -2883,6 +3022,25 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     invalidCredentialsHelp:
       'Kalshi rejected this key. Check that the key ID and private key belong to the same API key, that the key has not been deleted, and that you pasted the whole private key file.',
   },
+  [KLAVIYO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: KLAVIYO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Klaviyo',
+    tokenNoun: 'private API key',
+    connectNoun: 'private API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'Private API key',
+        placeholder: 'Enter your private API key',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/klaviyo',
+    helpText:
+      'In Klaviyo, open Settings > API keys and click Create Private API Key. Choose Full Access, Read-Only, or a Custom key with access to the areas your workflows use. Klaviyo shows the full key only once, so copy it before leaving the page.',
+    invalidCredentialsHelp:
+      'Klaviyo rejected this key. Check that it is a private API key (not the public site ID) and that it has not been revoked in Settings > API keys.',
+  },
   [DUO_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: DUO_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'Duo',
@@ -3063,6 +3221,50 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'In Iru (formerly Kandji), open Access > API tokens, create a token, and tick the endpoints this workflow needs, including Device list. Enter the API URL shown on the same page, such as https://yourcompany.api.kandji.io, https://yourcompany.api.eu.kandji.io, or https://yourcompany.api.iru.com.',
     invalidCredentialsHelp:
       'Iru rejected this token. Check that the token is active and that the API URL is the one shown with it under Access > API tokens: a wrong subdomain is refused the same way as a wrong token.',
+  },
+  [MIRO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: MIRO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Miro',
+    tokenNoun: 'access token',
+    connectNoun: 'access token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'Access token',
+        placeholder: 'Paste your Miro access token',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/miro',
+    helpText:
+      'In Miro, open Settings > Your apps and create an app in your Developer team with Expire user authorization token left unticked. Give it the boards:read and boards:write scopes, click Install app and get OAuth token, choose the team whose boards your workflows use, and paste the token shown.',
+    invalidCredentialsHelp:
+      'Miro rejected this token. Copy the access token shown after Install app and get OAuth token, not the app’s client ID or secret, and use an app created without expiring tokens: an expiring token stops working after an hour.',
+  },
+  [EXPENSIFY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: EXPENSIFY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Expensify',
+    tokenNoun: 'partner user secret',
+    connectNoun: 'API credentials',
+    fields: [
+      {
+        id: 'providerWorkspaceId',
+        label: 'Partner user ID',
+        placeholder: 'aa_api_yourcompany_com',
+        secret: false,
+      },
+      {
+        id: 'apiToken',
+        label: 'Partner user secret',
+        placeholder: 'Paste your partner user secret',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/expensify',
+    helpText:
+      'Sign in to Expensify and open expensify.com/tools/integrations to generate a partner user ID and secret; the secret is shown only once. Calls run as that account, so it needs access to the policies, reports, and domains your workflows use.',
+    invalidCredentialsHelp:
+      'Expensify rejected this partner user ID and secret. Check that both come from the same pair on expensify.com/tools/integrations and that the pair has not been regenerated.',
   },
 }
 

@@ -332,7 +332,7 @@ jobs:
   #
   # All groups reuse the production build; compiling routes is not part of HTTP acceptance.
   # Starts beside build (e2e) rather than after it: checkout, install, services and migrations
-  # (about a minute on a hosted runner) overlap the build, and the job then waits for the build's
+  # (about a minute) overlap the build, and the job then waits for the build's
   # artifact. The wait and the suite each carry their own bound, so a slow build never shortens
   # the suite's: the job's bound is their sum plus a typical setup, download and teardown. The
   # download's own 5-minute bound only names a stalled download; the job budget does not reserve it.
@@ -340,7 +340,9 @@ jobs:
     name: e2e (${{ matrix.group }})
     needs: changes
     if: needs.changes.outputs.http == 'true'
-    runs-on: ubuntu-24.04
+    # Blacksmith: on hosted runners about 1 in 1,300 build downloads received its headers and then
+    # no body until the step timed out (actions/download-artifact), ejecting merge-queue entries.
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # Wait 9 + suite 11 + about 4 for setup (p95 1.3), download (p99 1.1) and teardown. Measured:
     # p95 9.0 min, slowest 13.3 apart from the stalled download.
     timeout-minutes: 24
@@ -386,17 +388,14 @@ jobs:
       ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
 
     steps:
-      - name: Checkout code
-        id: checkout
-        timeout-minutes: 2 # slowest healthy run 44 s
-        continue-on-error: true
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - *checkout-mirror
+      - *checkout-plain
       - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: github
+          provider: ${{ vars.CI_PROVIDER }}
 
       # No suite survives a database crash; see the script for what this does and does not change.
       - name: Turn off Postgres crash durability
@@ -561,7 +560,7 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
-      # WebKit runs from a container on Blacksmith.
+      # Mobile WebKit runs from a container on Blacksmith.
       - name: Install the browser's system packages
         if: matrix.browser == 'chromium' || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith')
         uses: ./.github/actions/apt-snapshot
@@ -971,6 +970,16 @@ jobs:
       - name: Migration safety (zero-downtime) audit
         run: bun run check:migrations "${{ steps.audit_base.outputs.ref }}"
 
+      # A release applies every migration staging has and main lacks in one run, so a COMMIT in an
+      # earlier one makes each later one replay on failure. Only a diff against main sees them all.
+      - name: Migration safety audit against main
+        if: >-
+          github.base_ref == 'staging' ||
+          github.event.merge_group.base_ref == 'refs/heads/staging'
+        run: |
+          .github/scripts/git-fetch.sh 30 --depth=1 origin main
+          bun run check:migrations origin/main
+
       # A builder name is public API once a workflow file uses it, so blocks/sdk-names is add-only.
       - name: Frozen SDK names audit
         run: bun run check:sdk-names-frozen "${{ steps.audit_base.outputs.ref }}"
@@ -1036,6 +1045,7 @@ jobs:
       - *checkout-plain-depth-2-again
 
       - name: Setup workspace
+        id: setup
         uses: ./.github/actions/setup
         with:
           provider: ${{ vars.CI_PROVIDER }}
@@ -1062,8 +1072,8 @@ jobs:
       # apps/desktop and apps/docs had no type check in CI at all; apps/sim's
       # source was covered only as a side effect of `next build` in the separate
       # `build` job. This does NOT cover apps/sim's tests — its tsconfig
-      # excludes *.test.ts(x), which carry ~2.2k errors; the `test-types` job
-      # ratchets those per file instead.
+      # excludes *.test.ts(x), which carry ~2.2k errors; the test-types step
+      # below ratchets those per file instead.
       - name: Type-check affected workspaces
         env:
           TYPECHECK_PACKAGES: ${{ needs.changes.outputs.typecheck_packages }}
@@ -1079,36 +1089,22 @@ jobs:
         if: always() && (contains(fromJSON(needs.changes.outputs.typecheck_packages), 'docs') || contains(fromJSON(needs.changes.outputs.typecheck_packages), '*'))
         run: bash .github/actions/docs-content-cache/prune.sh content
 
-  # Type errors in apps/sim's unit tests, ratcheted per file and TS code against a committed
-  # baseline (scripts/check-test-types.ts). It type-checks the whole app with its ~3.4k test files
-  # in one `bun check`, so it gets its own job beside lint rather than a place in check:audits,
-  # which also runs on laptops. Gated like `test`.
-  # On failure the compiler output and its exit status are uploaded, so a fix can shrink the
-  # existing baseline from them (`--diagnostics <file> --update`) without a local compile; nothing
-  # ever raises the baseline.
-  test-types:
-    name: test-types
-    needs: changes
-    if: needs.changes.outputs.test_app == 'true'
-    # For its memory: compiling every test file at once outgrew the 4 vCPU runner's.
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 8
-
-    steps:
-      - *checkout-mirror
-      - *checkout-plain
-      - *checkout-plain-again
-
-      - name: Setup workspace
-        uses: ./.github/actions/setup
-        with:
-          provider: ${{ vars.CI_PROVIDER }}
-
+      # Type errors in apps/sim's unit tests, ratcheted per file and TS code against a committed
+      # baseline (scripts/check-test-types.ts). It type-checks the whole app with its ~3.4k test
+      # files in one `bun check`, so it is not one of check:audits, which also run on laptops. A
+      # step here rather than its own job: the compile takes seconds and peaks under 4 GB, while a
+      # job of its own paid about 17 s of checkout and setup for it. Gated like `test`, and it
+      # runs after a failed type-check step so a pull request sees both findings at once.
+      # On failure the compiler output and its exit status are uploaded, so a fix can shrink the
+      # existing baseline from them (`--diagnostics <file> --update`) without a local compile;
+      # nothing ever raises the baseline.
       - name: Ratchet type errors in apps/sim tests
+        id: test_types
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.test_app == 'true' }}
         run: bun run scripts/check-test-types.ts --report "$RUNNER_TEMP/test-types"
 
       - name: Upload compiler output and counts
-        if: failure()
+        if: ${{ !cancelled() && steps.test_types.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-types
@@ -1393,7 +1389,7 @@ jobs:
   ci:
     name: ci
     needs:
-      [changes, integration, e2e, e2e-production, desktop-live, lint, docs-content, type-check, test-types, test, build, e2e-build]
+      [changes, integration, e2e, e2e-production, desktop-live, lint, docs-content, type-check, test, build, e2e-build]
     if: ${{ always() }}
     runs-on: *runner-2vcpu
     timeout-minutes: 3 # p95 0.1 min, slowest 0.4

@@ -22,6 +22,9 @@ export interface VercelListDeploymentsParams {
   since?: number
   until?: number
   limit?: number
+  branch?: string
+  sha?: string
+  rollbackCandidate?: boolean
   teamId?: string
   slug?: string
 }
@@ -39,6 +42,7 @@ export interface VercelListProjectsParams {
   search?: string
   limit?: number
   from?: string
+  repo?: string
   teamId?: string
   slug?: string
 }
@@ -57,6 +61,10 @@ export interface VercelCreateDeploymentParams {
   deploymentId?: string
   target?: string
   gitSource?: string
+  customEnvironmentSlugOrId?: string
+  withLatestCommit?: boolean
+  meta?: unknown
+  projectSettings?: unknown
   forceNew?: string
   teamId?: string
   slug?: string
@@ -65,6 +73,8 @@ export interface VercelCreateDeploymentParams {
 export interface VercelListDomainsParams {
   apiKey: string
   limit?: number
+  since?: number
+  until?: number
   teamId?: string
   slug?: string
 }
@@ -92,6 +102,8 @@ export interface VercelListDeploymentsResponse extends ToolResponse {
       inspectorUrl: string
       checksState: string | null
       checksConclusion: string | null
+      readySubstate: string | null
+      isRollbackCandidate: boolean | null
       errorMessage: string | null
       creator: {
         uid: string
@@ -102,6 +114,7 @@ export interface VercelListDeploymentsResponse extends ToolResponse {
     }>
     count: number
     hasMore: boolean
+    nextTimestamp: number | null
   }
 }
 
@@ -132,6 +145,9 @@ export interface VercelGetDeploymentResponse extends ToolResponse {
     } | null
     meta: Record<string, string>
     gitSource: Record<string, unknown> | null
+    readySubstate: string | null
+    checksState: string | null
+    checksConclusion: string | null
     errorCode: string | null
     errorMessage: string | null
     aliasAssigned: boolean | null
@@ -146,6 +162,7 @@ export interface VercelListProjectsResponse extends ToolResponse {
       framework: string | null
       rootDirectory: string | null
       nodeVersion: string | null
+      paused: boolean | null
       createdAt: number
       updatedAt: number
     }>
@@ -162,12 +179,18 @@ export interface VercelGetProjectResponse extends ToolResponse {
     framework: string | null
     rootDirectory: string | null
     nodeVersion: string | null
+    buildCommand: string | null
+    devCommand: string | null
+    installCommand: string | null
+    outputDirectory: string | null
+    paused: boolean | null
     createdAt: number
     updatedAt: number
     link: {
       type: string
       repo: string
       org: string
+      productionBranch: string | null
     } | null
   }
 }
@@ -211,6 +234,7 @@ export interface VercelListDomainsResponse extends ToolResponse {
     }>
     count: number
     hasMore: boolean
+    nextTimestamp: number | null
   }
 }
 
@@ -302,6 +326,7 @@ export interface VercelCreateEnvVarParams {
   type?: string
   gitBranch?: string
   comment?: string
+  upsert?: boolean
   teamId?: string
   slug?: string
 }
@@ -387,13 +412,16 @@ export interface VercelCreateProjectParams {
   apiKey: string
   name: string
   framework?: string
-  gitRepository?: { type: string; repo: string }
+  gitRepository?: { type: string; repo: string } | string
+  environmentVariables?: unknown
   buildCommand?: string
   outputDirectory?: string
   installCommand?: string
   rootDirectory?: string
   nodeVersion?: string
   devCommand?: string
+  commandForIgnoringBuildStep?: string
+  serverlessFunctionRegion?: string
   teamId?: string
   slug?: string
 }
@@ -419,6 +447,8 @@ export interface VercelUpdateProjectParams {
   rootDirectory?: string
   nodeVersion?: string
   devCommand?: string
+  commandForIgnoringBuildStep?: string
+  serverlessFunctionRegion?: string
   teamId?: string
   slug?: string
 }
@@ -454,8 +484,8 @@ export interface VercelPauseProjectParams {
 
 export interface VercelPauseProjectResponse extends ToolResponse {
   output: {
-    id: string
-    name: string
+    id: string | null
+    name: null
     paused: boolean
   }
 }
@@ -469,8 +499,8 @@ export interface VercelUnpauseProjectParams {
 
 export interface VercelUnpauseProjectResponse extends ToolResponse {
   output: {
-    id: string
-    name: string
+    id: string | null
+    name: null
     paused: boolean
   }
 }
@@ -481,6 +511,10 @@ export interface VercelListProjectDomainsParams {
   teamId?: string
   slug?: string
   limit?: number
+  target?: string
+  verified?: boolean
+  since?: number
+  until?: number
 }
 
 export interface VercelListProjectDomainsResponse extends ToolResponse {
@@ -492,6 +526,7 @@ export interface VercelListProjectDomainsResponse extends ToolResponse {
       redirectStatusCode: number | null
       verified: boolean
       gitBranch: string | null
+      customEnvironmentId: string | null
       createdAt: number
       updatedAt: number
       projectId: string
@@ -499,6 +534,7 @@ export interface VercelListProjectDomainsResponse extends ToolResponse {
     }>
     count: number
     hasMore: boolean
+    nextTimestamp: number | null
   }
 }
 
@@ -506,6 +542,7 @@ export interface VercelAddProjectDomainParams {
   apiKey: string
   projectId: string
   domain: string
+  customEnvironmentId?: string
   redirect?: string
   redirectStatusCode?: number
   gitBranch?: string
@@ -519,6 +556,7 @@ export interface VercelAddProjectDomainResponse extends ToolResponse {
     apexName: string
     verified: boolean
     gitBranch: string | null
+    customEnvironmentId: string | null
     redirect: string | null
     redirectStatusCode: number | null
     createdAt: number
@@ -532,6 +570,7 @@ export interface VercelRemoveProjectDomainParams {
   apiKey: string
   projectId: string
   domain: string
+  removeRedirects?: boolean
   teamId?: string
   slug?: string
 }
@@ -612,6 +651,7 @@ export interface VercelDeleteDomainResponse extends ToolResponse {
 export interface VercelGetDomainConfigParams {
   apiKey: string
   domain: string
+  projectIdOrName?: string
   teamId?: string
   slug?: string
 }
@@ -657,6 +697,8 @@ export interface VercelListDnsRecordsParams {
   apiKey: string
   domain: string
   limit?: number
+  since?: number
+  until?: number
   teamId?: string
   slug?: string
 }
@@ -679,6 +721,7 @@ export interface VercelListDnsRecordsResponse extends ToolResponse {
     }>
     count: number
     hasMore: boolean
+    nextTimestamp: number | null
   }
 }
 
@@ -826,6 +869,8 @@ export interface VercelListAliasesParams {
   projectId?: string
   domain?: string
   limit?: number
+  since?: number
+  until?: number
   teamId?: string
   slug?: string
 }
@@ -845,6 +890,7 @@ export interface VercelListAliasesResponse extends ToolResponse {
     }>
     count: number
     hasMore: boolean
+    nextTimestamp: number | null
   }
 }
 
@@ -989,6 +1035,7 @@ export interface VercelUpdateEdgeConfigItemsParams {
 export interface VercelUpdateEdgeConfigItemsResponse extends ToolResponse {
   output: {
     status: string
+    digest: string | null
   }
 }
 
@@ -1274,5 +1321,180 @@ export interface VercelPromoteDeploymentParams {
 export interface VercelPromoteDeploymentResponse extends ToolResponse {
   output: {
     promoted: boolean
+  }
+}
+
+export interface VercelRollbackDeploymentParams {
+  apiKey: string
+  projectId: string
+  deploymentId: string
+  description?: string
+  teamId?: string
+  slug?: string
+}
+
+export interface VercelRollbackDeploymentResponse extends ToolResponse {
+  output: {
+    rolledBack: boolean
+    deploymentId: string | null
+  }
+}
+
+export interface VercelListDeploymentAliasesParams {
+  apiKey: string
+  deploymentId: string
+  teamId?: string
+  slug?: string
+}
+
+export interface VercelListDeploymentAliasesResponse extends ToolResponse {
+  output: {
+    aliases: Array<{
+      uid: string | null
+      alias: string | null
+      created: string | null
+      redirect: string | null
+    }>
+    count: number
+  }
+}
+
+export interface VercelGetProjectDomainParams {
+  apiKey: string
+  projectId: string
+  domain: string
+  teamId?: string
+  slug?: string
+}
+
+export interface VercelGetProjectDomainResponse extends ToolResponse {
+  output: {
+    name: string
+    apexName: string
+    projectId: string
+    verified: boolean
+    redirect: string | null
+    redirectStatusCode: number | null
+    gitBranch: string | null
+    customEnvironmentId: string | null
+    verification: VercelDomainVerification[]
+    createdAt: number | null
+    updatedAt: number | null
+  }
+}
+
+export interface VercelGetEnvVarParams {
+  apiKey: string
+  projectId: string
+  envId: string
+  teamId?: string
+  slug?: string
+}
+
+export interface VercelGetEnvVarResponse extends ToolResponse {
+  output: {
+    id: string | null
+    key: string
+    value: string | null
+    decrypted: boolean | null
+    type: string
+    target: string[]
+    gitBranch: string | null
+    comment: string | null
+    createdAt: number | null
+    updatedAt: number | null
+  }
+}
+
+export interface VercelGetEdgeConfigItemParams {
+  apiKey: string
+  edgeConfigId: string
+  itemKey: string
+  teamId?: string
+  slug?: string
+}
+
+export interface VercelGetEdgeConfigItemResponse extends ToolResponse {
+  output: {
+    exists: boolean
+    key: string
+    value: unknown
+    description: string | null
+    edgeConfigId: string
+    createdAt: number | null
+    updatedAt: number | null
+  }
+}
+
+export interface VercelInviteTeamMemberParams {
+  apiKey: string
+  teamId: string
+  email: string
+  role?: string
+  projects?: unknown
+}
+
+export interface VercelInviteTeamMemberResponse extends ToolResponse {
+  output: {
+    uid: string
+    username: string
+    email: string
+    role: string
+    teamRoles: string[]
+    teamPermissions: string[]
+  }
+}
+
+export interface VercelUpdateTeamMemberParams {
+  apiKey: string
+  teamId: string
+  uid: string
+  role?: string
+  confirmed?: boolean
+  projects?: unknown
+}
+
+export interface VercelUpdateTeamMemberResponse extends ToolResponse {
+  output: {
+    id: string
+  }
+}
+
+export interface VercelRemoveTeamMemberParams {
+  apiKey: string
+  teamId: string
+  uid: string
+}
+
+export interface VercelRemoveTeamMemberResponse extends ToolResponse {
+  output: {
+    id: string
+    removed: boolean
+  }
+}
+
+export interface VercelListEventsParams {
+  apiKey: string
+  limit?: number
+  since?: number
+  until?: number
+  types?: string
+  principalId?: string
+  projectIds?: string
+  teamId?: string
+  slug?: string
+}
+
+export interface VercelListEventsResponse extends ToolResponse {
+  output: {
+    events: Array<{
+      id: string | null
+      type: string | null
+      text: string | null
+      createdAt: number | null
+      principalId: string | null
+      userId: string | null
+    }>
+    count: number
   }
 }

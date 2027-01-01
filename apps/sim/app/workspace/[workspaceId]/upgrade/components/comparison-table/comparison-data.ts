@@ -210,7 +210,7 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
         values: [false, false, SLACK, SLACK],
       },
       {
-        label: 'Access Control',
+        label: 'Permission groups',
         values: [false, false, false, true],
       },
       {

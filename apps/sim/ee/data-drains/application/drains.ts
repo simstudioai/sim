@@ -7,7 +7,7 @@ import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { omit } from '@sim/utils/object'
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ne, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
@@ -76,9 +76,9 @@ export async function authorizeDataDrainOperation(
     else throw error
   }
   if (!isBillingEnabled && !isDataDrainsEnabled)
-    throw new OrchestrationError('not_found', 'Data Drains are not enabled on this deployment')
+    throw new OrchestrationError('not_found', 'Data drains are not enabled on this deployment')
   if (isBillingEnabled && !(await isOrganizationOnEnterprisePlan(input.organizationId)))
-    throw new OrchestrationError('forbidden', 'Data Drains are available on Enterprise plans only')
+    throw new OrchestrationError('forbidden', 'Data drains are available on Enterprise plans only')
   if (roleError) {
     const read =
       operation === dataDrainOperations.list ||
@@ -286,10 +286,27 @@ export const updateDataDrain = defineDrainUseCase({
     if (body.scheduleCadence !== undefined) updates.scheduleCadence = body.scheduleCadence
     if (body.enabled !== undefined) updates.enabled = body.enabled
     const destination = getDestination(drain.destinationType)
-    if (body.destinationConfig !== undefined)
-      updates.destinationConfig = z
-        .record(z.string(), z.unknown())
-        .parse(destination.configSchema.parse(body.destinationConfig))
+    const changesConfig = body.destinationConfig !== undefined
+    const changesCredentials = body.destinationCredentials !== undefined
+    /** An update of only the address or only the credentials applies to the other half as read. */
+    let unchangedHalf: SQL | undefined
+    if (changesConfig && !changesCredentials)
+      unchangedHalf = eq(dataDrains.destinationCredentials, drain.destinationCredentials)
+    if (changesCredentials && !changesConfig)
+      unchangedHalf = eq(dataDrains.destinationConfig, drain.destinationConfig)
+    if (body.destinationConfig !== undefined) {
+      const config = destination.configSchema.parse(body.destinationConfig)
+      if (
+        !changesCredentials &&
+        destination.credentialDestination(config) !==
+          destination.credentialDestination(drain.destinationConfig)
+      )
+        throw new OrchestrationError(
+          'validation',
+          'Enter the destination credentials again to change where this drain sends data.'
+        )
+      updates.destinationConfig = z.record(z.string(), z.unknown()).parse(config)
+    }
     if (body.destinationCredentials !== undefined)
       updates.destinationCredentials = await encryptCredentials(
         destination.credentialsSchema.parse(body.destinationCredentials)
@@ -300,14 +317,25 @@ export const updateDataDrain = defineDrainUseCase({
         .update(dataDrains)
         .set(updates)
         .where(
-          and(eq(dataDrains.id, input.drainId), eq(dataDrains.organizationId, input.organizationId))
+          and(
+            eq(dataDrains.id, input.drainId),
+            eq(dataDrains.organizationId, input.organizationId),
+            unchangedHalf
+          )
         )
         .returning()
     } catch (error) {
       if (getPostgresErrorCode(error) === '23505') duplicateName()
       throw error
     }
-    if (!updated) throw new OrchestrationError('not_found', 'Data drain not found')
+    if (!updated) {
+      if (unchangedHalf)
+        throw new OrchestrationError(
+          'conflict',
+          'This data drain changed while it was being saved. Try again.'
+        )
+      throw new OrchestrationError('not_found', 'Data drain not found')
+    }
     return {
       ...publicDrain(updated),
       changes: auditChanges(auditedDrain(drain), auditedDrain(updated)),

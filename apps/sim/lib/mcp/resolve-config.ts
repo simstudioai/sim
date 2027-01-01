@@ -7,11 +7,18 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { omit } from '@sim/utils/object'
+import { pick } from 'es-toolkit'
 import {
   type EnvironmentResolutionSnapshot,
   getEffectiveEnvironmentSnapshot,
+  loadWorkspaceSecretGrant,
+  toWorkspaceOnlySnapshot,
 } from '@/lib/environment/utils'
-import type { McpServerConfig } from '@/lib/mcp/types'
+import {
+  type AuthoredMcpServerConfig,
+  type McpCredentialIdentity,
+  McpMissingEnvVarsError,
+} from '@/lib/mcp/types'
 import { recordSecretUsage } from '@/lib/secrets/usage/record'
 import { createEnvVarPattern, resolveEnvVarReferences } from '@/executor/utils/reference-validation'
 import {
@@ -30,32 +37,77 @@ export interface ResolveMcpConfigOptions {
 }
 
 /**
+ * The secrets `config` may resolve for `identity`: only ones its author may use too.
+ *
+ * Any member with write access can point a server at their own host and name a secret in its
+ * headers, so whoever set them must not receive, through the people who open the server, a secret
+ * they could not read themselves. Personal secrets therefore reach only a server their owner set up.
+ * A server a workspace API key set up has no author to check and uses workspace secrets.
+ */
+async function loadMcpEnvironment(
+  config: AuthoredMcpServerConfig,
+  { userId, workspaceSecretsOnly }: McpCredentialIdentity,
+  workspaceId: string | undefined
+): Promise<EnvironmentResolutionSnapshot> {
+  const { configuredBy } = config
+  if (configuredBy === userId) {
+    const snapshot = await getEffectiveEnvironmentSnapshot(userId, workspaceId)
+    return workspaceSecretsOnly ? toWorkspaceOnlySnapshot(snapshot) : snapshot
+  }
+  const [snapshot, authorMayUse] = await Promise.all([
+    getEffectiveEnvironmentSnapshot(userId, workspaceId),
+    configuredBy !== null && workspaceId && referencesVariables(config)
+      ? loadWorkspaceSecretGrant(configuredBy, workspaceId)
+      : undefined,
+  ])
+  if (!authorMayUse) return toWorkspaceOnlySnapshot(snapshot)
+  const usable = Object.keys(snapshot.workspaceEncrypted).filter(authorMayUse)
+  return toWorkspaceOnlySnapshot({
+    ...snapshot,
+    workspaceEncrypted: pick(snapshot.workspaceEncrypted, usable),
+    workspaceDecrypted: pick(snapshot.workspaceDecrypted, usable),
+    workspaceUnredactedKeys: snapshot.workspaceUnredactedKeys.filter(authorMayUse),
+  })
+}
+
+function templatedValues(config: AuthoredMcpServerConfig): string[] {
+  return [config.url, ...Object.values(config.headers ?? {})].filter(
+    (value): value is string => typeof value === 'string'
+  )
+}
+
+function referencesVariables(config: AuthoredMcpServerConfig): boolean {
+  return templatedValues(config).some((value) => createEnvVarPattern().test(value))
+}
+
+/**
  * Resolve environment variables in MCP server config (url, headers).
  * Shared utility used by both MCP service and test-connection endpoint.
  *
- * @param config - MCP server config with potential {{ENV_VAR}} patterns
- * @param userId - User ID to fetch environment variables for
+ * @param config - MCP server config with potential {{ENV_VAR}} patterns, and who set them
+ * @param identity - Whose environment variables to use, and whether their personal ones count
  * @param workspaceId - Workspace ID for workspace-specific env vars
  * @param options - Resolution options (strict mode throws on missing vars)
  * @returns Resolved config with env vars replaced
  */
 export async function resolveMcpConfigEnvVars(
-  config: McpServerConfig,
-  userId: string,
+  config: AuthoredMcpServerConfig,
+  identity: McpCredentialIdentity,
   workspaceId?: string,
   options: ResolveMcpConfigOptions = {}
 ): Promise<{
-  config: McpServerConfig
+  config: AuthoredMcpServerConfig
   missingVars: string[]
   resolvedSecretTraceProvenance: ResolvedSecretTraceProvenanceV1
 }> {
+  const { userId } = identity
   const { strict = true } = options
   const allMissingVars: string[] = []
   const scope = { userId, ...(workspaceId ? { workspaceId } : {}) }
 
   let env: EnvironmentResolutionSnapshot
   try {
-    env = await getEffectiveEnvironmentSnapshot(userId, workspaceId)
+    env = await loadMcpEnvironment(config, identity, workspaceId)
   } catch (error) {
     logger.error('Failed to fetch environment variables for MCP config:', error)
     const resolvedSecretTraceRegistry = createIncompleteResolvedSecretTraceRegistry(scope)
@@ -121,10 +173,7 @@ export async function resolveMcpConfigEnvVars(
     const uniqueMissing = Array.from(new Set(allMissingVars))
 
     if (strict) {
-      throw new Error(
-        `Missing required environment variable${uniqueMissing.length > 1 ? 's' : ''}: ${uniqueMissing.join(', ')}. ` +
-          `Please set ${uniqueMissing.length > 1 ? 'these variables' : 'this variable'} in your workspace or personal environment settings.`
-      )
+      throw new McpMissingEnvVarsError(uniqueMissing, config, identity)
     }
     uniqueMissing.forEach((envKey) => {
       logger.warn(`Environment variable "${envKey}" not found in MCP config`)
@@ -152,20 +201,17 @@ export async function resolveMcpConfigEnvVars(
 }
 
 /**
- * The variables `config` references (url, headers) that `userId` has no value for in this
+ * The variables `config` references (url, headers) that `identity` has no value for in this
  * workspace. Read-only: it records no secret usage, so it can check whether a requester can
  * authenticate to a server before anything connects.
  */
 export async function findMissingMcpConfigEnvVars(
-  config: McpServerConfig,
-  userId: string,
+  config: AuthoredMcpServerConfig,
+  identity: McpCredentialIdentity,
   workspaceId?: string
 ): Promise<string[]> {
-  const values = [config.url, ...Object.values(config.headers ?? {})].filter(
-    (value): value is string => typeof value === 'string'
-  )
-  if (!values.some((value) => createEnvVarPattern().test(value))) return []
-  const env = await getEffectiveEnvironmentSnapshot(userId, workspaceId)
+  if (!referencesVariables(config)) return []
+  const env = await loadMcpEnvironment(config, identity, workspaceId)
   const merged = { ...env.personalDecrypted, ...env.workspaceDecrypted }
   /**
    * A value that failed to decrypt arrives as '' and is named in `decryptionFailures`; an
@@ -180,6 +226,7 @@ export async function findMissingMcpConfigEnvVars(
     Object.keys(merged).filter((key) => failed.has(key) && merged[key] === '')
   )
   const missingKeys: string[] = []
-  for (const value of values) resolveEnvVarReferences(value, envVars, { missingKeys })
+  for (const value of templatedValues(config))
+    resolveEnvVarReferences(value, envVars, { missingKeys })
   return [...new Set(missingKeys)]
 }

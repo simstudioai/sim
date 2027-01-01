@@ -826,6 +826,7 @@ describe('copyForkResourceContainers custom-tool code env rewrite', () => {
       sourceWorkspaceId: 'src-ws',
       childWorkspaceId: 'child-ws',
       userId: 'user-1',
+      userHoldsGrants: true,
       now: new Date(),
       selection: customToolSelection,
       workflowIdMap: new Map(),
@@ -860,6 +861,7 @@ describe('copyForkResourceContainers external MCP server copy', () => {
         id: 'mcp-1',
         workspaceId: 'src-ws',
         createdBy: 'src-user',
+        configuredBy: 'src-author',
         name: 'Linear MCP',
         transport: 'streamable-http',
         url: 'https://mcp.linear.app/mcp',
@@ -882,6 +884,7 @@ describe('copyForkResourceContainers external MCP server copy', () => {
       sourceWorkspaceId: 'src-ws',
       childWorkspaceId: 'child-ws',
       userId: 'user-1',
+      userHoldsGrants: true,
       now: new Date(),
       selection: {
         customTools: [],
@@ -900,6 +903,8 @@ describe('copyForkResourceContainers external MCP server copy', () => {
     expect(child.id).not.toBe('mcp-1')
     expect(child.workspaceId).toBe('child-ws')
     expect(child.createdBy).toBe('user-1')
+    // Whoever forks must not vouch for headers they did not write.
+    expect(child.configuredBy).toBe('src-author')
     // Config copies verbatim - url/headers ({{ENV}} refs resolve against the child's env).
     expect(child.url).toBe('https://mcp.linear.app/mcp')
     expect(child.headers).toEqual({ Authorization: 'Bearer {{LINEAR_KEY}}' })
@@ -983,6 +988,7 @@ describe('copyForkResourceContainers skill copy', () => {
       sourceWorkspaceId: 'src-ws',
       childWorkspaceId: 'child-ws',
       userId: 'user-1',
+      userHoldsGrants: true,
       now: new Date(),
       selection: skillSelection,
       workflowIdMap: new Map(),
@@ -1077,6 +1083,7 @@ describe('copyForkResourceContainers knowledge-base tag definitions', () => {
       sourceWorkspaceId: 'src-ws',
       childWorkspaceId: 'child-ws',
       userId: 'user-1',
+      userHoldsGrants: true,
       now: new Date(),
       selection: kbSelection,
       workflowIdMap: new Map(),

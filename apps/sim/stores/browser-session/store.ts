@@ -88,7 +88,12 @@ function pageIssueEqual(a: BrowserPageIssue | undefined, b: BrowserPageIssue | u
   if (a === b) return true
   if (!a || !b || a.kind !== b.kind || a.url !== b.url) return false
   if (a.kind === 'load-error') {
-    return b.kind === 'load-error' && a.code === b.code && a.description === b.description
+    return (
+      b.kind === 'load-error' &&
+      a.code === b.code &&
+      a.description === b.description &&
+      a.refusal === b.refusal
+    )
   }
   if (a.kind === 'crashed') return b.kind === 'crashed' && a.reason === b.reason
   return true

@@ -58,12 +58,7 @@ export async function processChatFiles(
     }
   })
 
-  const userFiles = await processExecutionFiles(
-    transformedFiles,
-    executionContext,
-    requestId,
-    userId
-  )
+  const userFiles = await processExecutionFiles(transformedFiles, executionContext, userId)
 
   logger.info(`Successfully processed ${userFiles.length} chat files`, {
     requestId,

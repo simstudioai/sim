@@ -659,16 +659,15 @@ export function General() {
       <ChipModal
         open={showResetPasswordModal}
         onOpenChange={setShowResetPasswordModal}
-        srTitle='Reset Password'
+        srTitle='Reset password'
       >
         <ChipModalHeader onClose={() => setShowResetPasswordModal(false)}>
-          Reset Password
+          Reset password
         </ChipModalHeader>
         <ChipModalBody>
           <p className='px-2 text-sm text-[var(--text-secondary)]'>
-            A password reset link will be sent to{' '}
-            <span className='text-[var(--text-primary)]'>{profile?.email}</span>. Click the link in
-            the email to create a new password.
+            We'll send a password reset link to{' '}
+            <span className='text-[var(--text-primary)]'>{profile?.email}</span>.
           </p>
           <ChipModalError>{resetPassword.error?.message}</ChipModalError>
         </ChipModalBody>
@@ -680,7 +679,7 @@ export function General() {
               ? 'Sending...'
               : resetPassword.isSuccess
                 ? 'Sent'
-                : 'Send Reset Email',
+                : 'Send reset email',
             onClick: handleResetPasswordConfirm,
             disabled: resetPassword.isPending || resetPassword.isSuccess,
           }}

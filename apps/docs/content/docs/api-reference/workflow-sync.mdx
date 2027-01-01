@@ -3,7 +3,7 @@ title: Workflow imports and workspace sync
 description: Preview destination choices, apply imports or workspace sync, and check their operations.
 ---
 
-Import an exported workflow as a draft, or fork and synchronize workspaces through the v2 preview-and-apply protocol. Preview the destination bindings, apply those exact choices, then poll the returned operation to verify copies and deployment readiness. The [CLI workflow guide](/cli/workflow-sync) uses the same protocol.
+Import an exported workflow as a draft, or fork and sync workspaces, with the v2 preview-and-apply protocol: preview the destination bindings, apply those exact choices, then poll the returned operation to check copies and deployment readiness. The [CLI workflow guide](/cli/workflow-sync) uses the same protocol.
 
 ## Choose the interface [#cli-and-http-interfaces]
 
@@ -27,7 +27,7 @@ The [sync reference](/api-reference/workspace-sync/previewWorkspacePull) documen
 
 ## Prerequisites and access [#permissions]
 
-Set `BASE_URL` to your deployment origin, without `/api/v2`. Use a personal API key in `X-API-Key`, or an OAuth token in `Authorization: Bearer`. Examples use separate authorized source/destination keys where applicable. Replace all example resource IDs with IDs from your export and destination.
+Set `BASE_URL` to your deployment origin, without `/api/v2`. Use a personal API key in `X-API-Key`, or an OAuth token in `Authorization: Bearer`. Examples use separate source and destination keys where applicable.
 
 | Operation | Required access |
 | --- | --- |

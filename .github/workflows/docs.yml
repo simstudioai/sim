@@ -73,7 +73,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           node-version: '24'
 
       # Database IP restrictions admit the tailnet's app connector; see migrate.yml.

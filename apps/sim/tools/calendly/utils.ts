@@ -1,4 +1,5 @@
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
@@ -14,14 +15,14 @@ const CALENDLY_API_BASE = 'https://api.calendly.com'
  * path segment, so a value like `abc?x=1` or `..` cannot change the request path or query.
  */
 export function toUuid(value: string, paramName: string): string {
-  const trimmed = value.trim().replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(value.trim())
   const uuid = trimmed.includes('/') ? (trimmed.split('/').pop() ?? '') : trimmed
   return safeUrlPathSegment(uuid, paramName)
 }
 
 /** Expands a bare UUID into a canonical resource URI, or returns an already-full URI unchanged. */
 export function toResourceUri(value: string, collection: string): string {
-  const trimmed = value.trim().replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(value.trim())
   return trimmed.startsWith('http') ? trimmed : `${CALENDLY_API_BASE}/${collection}/${trimmed}`
 }
 

@@ -130,7 +130,7 @@ beforeAll(async () => {
     { id: generateId(), permissionGroupId: allowingGroupId, workspaceId: allowed, organizationId },
   ])
   await db.insert(permissions).values(
-    [granted, archived, foreign].map((entityId) => ({
+    [granted, archived, foreign, withheld, allowed].map((entityId) => ({
       id: generateId(),
       userId: memberId,
       entityType: 'workspace',
@@ -168,16 +168,17 @@ afterAll(async () => {
 })
 
 describe('listOrganizationSkillsUseCase', () => {
-  it('gives a member the skills of the organization workspaces they can open, names only', async () => {
+  it('gives a member the skills of the organization workspaces they can open and whose group allows skills, names only', async () => {
     const result = await listAs(memberId)
 
     expect(result).toEqual([
+      { id: skills[6].id, name: 'allowed-skill', workspaceId: allowed, workspaceName: 'Allowed' },
       { id: skills[0].id, name: 'review', workspaceId: granted, workspaceName: 'Granted' },
       { id: skills[1].id, name: 'summarize', workspaceId: granted, workspaceName: 'Granted' },
     ])
   })
 
-  it('gives an organization admin every active workspace whose group allows skills, never another organization', async () => {
+  it('gives an organization admin every active workspace whatever its group withholds, never another organization', async () => {
     const result = await listAs(adminId)
 
     expect(result.map(({ name, workspaceId }) => ({ name, workspaceId }))).toEqual([
@@ -185,6 +186,7 @@ describe('listOrganizationSkillsUseCase', () => {
       { name: 'forecast', workspaceId: ungranted },
       { name: 'review', workspaceId: granted },
       { name: 'summarize', workspaceId: granted },
+      { name: 'withheld-skill', workspaceId: withheld },
     ])
   })
 
@@ -199,7 +201,7 @@ describe('listOrganizationSkillsUseCase', () => {
       isDefault: true,
     })
     try {
-      const result = await listAs(adminId)
+      const result = await listAs(memberId)
 
       expect(result.map(({ name }) => name)).toEqual(['allowed-skill'])
     } finally {

@@ -23,6 +23,7 @@ import {
   toolText,
 } from '@/lib/glean/__integration__/fake-glean.test-helpers'
 import type { GleanDiscoverResult } from '@/lib/glean/types'
+import { ago, HOUR_MS } from '@/lib/meetings/fixtures.test-helpers'
 
 useFakeGlean()
 
@@ -558,11 +559,21 @@ describe('meetings', () => {
       ['d', '15', 'DOC_ID_NOT_FOUND', 1],
       ['e', '17', 'UNKNOWN_ERROR_LINK', 2],
       ['f', '19', 'DOC_FETCH_BY_ID_FAILED', 2],
+      ['g', '21', 'NO_INDEXED_CONTENT', 2],
     ] as const) {
       glean.transcripts = [...glean.transcripts, recording(digit, hour, [])]
       problems[id(digit)] = problem
       expect([problem, await unopened()]).toEqual([problem, expected])
     }
+
+    // Glean may still be indexing one that ended this morning.
+    const endedAt = ago(HOUR_MS).toISOString()
+    glean.transcripts = [
+      ...glean.transcripts,
+      { ...recording('h', '23', []), created: endedAt, updated: endedAt },
+    ]
+    problems[id('h')] = 'NO_INDEXED_CONTENT'
+    expect(await unopened()).toBe(3)
   })
 
   it('keeps notes that read as a summary private under a title of their own', async () => {
@@ -575,6 +586,20 @@ describe('meetings', () => {
     const result = await session.read(ref)
     if (result.status !== 'ok' || result.item.kind !== 'meeting') throw new Error(result.status)
     expect(Object.keys(result.item.parts)).toEqual(['notes'])
+  })
+
+  it('joins the summary and notes of a recording Glean never indexed, as of one that is gone', async () => {
+    glean.artifacts = [{ ...summaryPart(), untouched: true }, notesPart()]
+    glean.transcripts = [{ ...transcript([SUMMARY, NOTES]), problem: 'NO_INDEXED_CONTENT' }]
+    const page = await openSession().discover('meeting', {})
+
+    expect(page).toMatchObject({ coverage: 'since', unopened: 0 })
+    expect(page.refs.map((ref) => asMeeting(ref).parts)).toEqual([
+      {
+        summary: expect.objectContaining({ externalId: SUMMARY }),
+        notes: expect.objectContaining({ externalId: NOTES }),
+      },
+    ])
   })
 
   it('keeps lone notes private when they were opened with a recording, also in a new session', async () => {
@@ -708,7 +733,6 @@ describe('meetings', () => {
   })
 
   describe('a long history', () => {
-    const HOUR_MS = 60 * 60 * 1000
     const start = Date.parse('2026-01-01T09:00:00Z')
     const at = (ms: number) => new Date(ms).toISOString()
     const idOf = (sort: 'a' | 'b' | 'c', index: number) => sort + String(index).padStart(31, '0')
@@ -772,9 +796,11 @@ describe('meetings', () => {
       glean.transcripts[0].problem = 'NO_INDEXED_CONTENT'
       glean.artifacts[1].unlisted = true
       const page = await openSession().discover('meeting', {})
-      expect(page).toMatchObject({ coverage: 'since', unopened: 1 })
-      expect(pairsOf(page)).toEqual([pair(1)])
-      expect(glean.callsTo('list_artifact_versions')).toHaveLength(0)
+      expect(page).toMatchObject({ coverage: 'since', unopened: 0 })
+      expect(pairsOf(page)).toContainEqual(pair(1))
+      expect(
+        glean.callsTo('list_artifact_versions').map(({ args }) => args.artifact_id)
+      ).not.toContain(idOf('b', 0))
     })
 
     it('keeps a returned transcript when another URL is missing from the reply', async () => {

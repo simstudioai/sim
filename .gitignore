@@ -99,6 +99,7 @@ start-collector.sh
 
 # Python (apps/pii tests/tooling)
 __pycache__/
+.venv/
 .pytest_cache/
 
 # Local file-upload spill directory. `UPLOAD_DIR_SERVER` is

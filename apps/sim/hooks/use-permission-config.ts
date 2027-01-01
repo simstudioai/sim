@@ -65,9 +65,8 @@ export interface PermissionConfigResult {
   isInvitationsDisabled: boolean
   /**
    * Whether inviting people to this workspace is withheld: only when no invitation could succeed.
-   * Where the viewer's group requires approval, invitations become requests, except that an
-   * organization owner or admin adds existing members directly; their inviting anyone else still
-   * depends on `invitations.send`, checked per address.
+   * Where the viewer's group requires approval, invitations become requests. No group governs an
+   * organization owner or admin, so theirs never do.
    */
   isWorkspaceInvitationsDisabled: boolean
   isPublicApiDisabled: boolean

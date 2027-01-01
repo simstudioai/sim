@@ -205,6 +205,13 @@ describe('organization workspace helpers', () => {
           : await db.transaction((tx) => detachOrganizationWorkspacesTx(tx, 'org-1'))
 
       expect(result.detachedWorkspaceIds).toEqual(['ws-1'])
+      expect(result.auditEntries).toEqual([
+        expect.objectContaining({
+          workspaceId: null,
+          resourceId: 'ws-1',
+          metadata: expect.objectContaining({ organizationId: 'org-1' }),
+        }),
+      ])
       expect(result.billedAccountUserId).toBe('owner-1')
       expect(mockAcquireInvitationMutationLocks).toHaveBeenCalledExactlyOnceWith(
         expect.anything(),

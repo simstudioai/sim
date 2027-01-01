@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import {
   meeting,
+  type MeetingCallSurface,
   meetingPassage,
   meetingSegment,
   meetingShare,
@@ -47,6 +48,9 @@ import { currentRealtimeSpeechModel } from '@/lib/speech/realtime'
 
 const logger = createLogger('MeetingRecording')
 
+/** A recording this long that heard nothing is likely one whose Mac could not hear the meeting. */
+const SILENT_RECORDING_MS = 60_000
+
 const ACTIVE_STATUSES = ['recording', 'paused'] as const
 /** Far more recordings than go silent in the minute between sweeps. */
 const WATCHDOG_BATCH_SIZE = 100
@@ -74,6 +78,7 @@ const recordingColumns = {
   recorderDeviceId: meeting.recorderDeviceId,
   sttModel: meeting.sttModel,
   deletedAt: meeting.deletedAt,
+  callNoticePostedAt: meeting.callNoticePostedAt,
 } as const
 
 export type Recording = Pick<typeof meeting.$inferSelect, keyof typeof recordingColumns>
@@ -320,6 +325,31 @@ async function billSoFar(tx: DbTransaction, row: Recording): Promise<void> {
 }
 
 /**
+ * Tells of a long recording its owner stopped without any speech transcribed, in any of its
+ * captures. Only the owner's Stop comes after the Mac has sent its lines; a recording that ended
+ * otherwise may still get them.
+ */
+async function warnIfNothingSaid(
+  tx: DbTransaction,
+  closed: Recording,
+  refines: boolean
+): Promise<void> {
+  const { id, capture, recordedMs } = closed
+  const [line] = await tx
+    .select({ seq: meetingSegment.seq })
+    .from(meetingSegment)
+    .where(and(eq(meetingSegment.meetingId, id), eq(meetingSegment.kind, 'speech')))
+    .limit(1)
+  if (line) return
+  logger.warn('A recording ended without a single line of speech', {
+    meetingId: id,
+    capture,
+    recordedMs,
+    refines,
+  })
+}
+
+/**
  * Ends the current capture of a meeting the caller has locked, and leaves it waiting for its
  * summary. Recorded time not yet billed is billed now, so a capture that ends, reopens and ends
  * again is billed for each stretch once.
@@ -346,9 +376,12 @@ async function endCapture(
     })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
-  await assignAppNames(tx, row.id)
   // Only the owner's Stop takes no later lines, so only then can the capture's lines be replaced.
   const refines = endedBy === 'owner' && audio.length > 0 && row.transcriptFullAtMs === null
+  if (endedBy === 'owner' && closed.recordedMs > SILENT_RECORDING_MS) {
+    await warnIfNothingSaid(tx, closed, refines)
+  }
+  await assignAppNames(tx, row.id)
   const summaryRequestId = await requestSummary(tx, closed, {
     delayMs: refines ? REFINE_BACKSTOP_MS : NOTES_SAVED_AFTER_MS,
   })
@@ -394,6 +427,8 @@ interface StartInput {
   timeZone: string
   deviceId: string
   takeover: boolean
+  /** Where the recorder posted the organization's notice before it started, if it did. */
+  callNoticePostedIn?: MeetingCallSurface
 }
 
 interface Started {
@@ -435,6 +470,10 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Started
         status: 'recording',
         startedAt: now,
         lastHeartbeatAt: now,
+        ...(input.callNoticePostedIn && {
+          callNoticePostedAt: now,
+          callNoticePostedIn: input.callNoticePostedIn,
+        }),
       })
       .returning(recordingColumns)
     return { recording: started, isNew: true }
@@ -881,6 +920,8 @@ async function endByOwner(
     .set({ endedBy: 'owner', updatedAt: now })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
+  // The Mac's Stop comes after its lines, so the watchdog's end is now final.
+  if (confirmed.recordedMs > SILENT_RECORDING_MS) await warnIfNothingSaid(tx, confirmed, false)
   return confirmed
 }
 
@@ -985,7 +1026,12 @@ export async function freeNumbers(
 /** Continues a meeting just ended, on the Mac that recorded it, as its next capture. */
 export async function resumeRecording(
   reader: MeetingReader,
-  input: { meetingId: string; capture: number; deviceId: string }
+  input: {
+    meetingId: string
+    capture: number
+    deviceId: string
+    callNoticePostedIn?: MeetingCallSurface
+  }
 ): Promise<Recording> {
   try {
     return await db.transaction(async (tx) => {
@@ -1018,6 +1064,11 @@ export async function resumeRecording(
           statusReason: null,
           lastHeartbeatAt: now,
           updatedAt: now,
+          ...(input.callNoticePostedIn &&
+            row.callNoticePostedAt === null && {
+              callNoticePostedAt: now,
+              callNoticePostedIn: input.callNoticePostedIn,
+            }),
         })
         .where(eq(meeting.id, row.id))
         .returning(recordingColumns)

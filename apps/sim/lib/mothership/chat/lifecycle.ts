@@ -33,6 +33,7 @@ import {
   transcriptBefore,
   type TranscriptPosition,
 } from '@/lib/mothership/chat/transcript-cursor'
+import { startsTurn } from '@/lib/mothership/chat/turn-start'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { selectedMemorySpaceForNewChat } from '@/lib/mothership/memory/spaces'
 import type { MothershipEffort } from '@/lib/mothership/model-options'
@@ -114,13 +115,29 @@ function messageArrayElements(field: string, alias: string): SQL {
   ) with ordinality as ${sql.identifier(alias)}(value, ordinal)`
 }
 
+interface StoredMessage {
+  content: unknown
+  streamId: string | null
+}
+
+/**
+ * A stored row as a message, with the stream its turn is keyed by. Stripped on read too: rows
+ * written before the backfill still carry tool outputs.
+ */
+function toMessage(row: StoredMessage): PersistedMessage {
+  return stripToolResultOutput({
+    ...(row.content as PersistedMessage),
+    streamId: row.streamId ?? undefined,
+  })
+}
+
 /**
  * Load a chat's transcript from the normalized `copilot_messages` table in
  * canonical order (`seq` first, then `created_at`/`id` as a deterministic
  * tiebreak; `NULLS LAST` so any not-yet-sequenced row sorts after sequenced
  * ones). Each row's `content` is the full message object — identical in shape
- * to a legacy JSONB array element — so the downstream normalize/transcript
- * pipeline is unchanged. `projection: 'display'` reads the chat UI's projection
+ * to a legacy JSONB array element, plus its row's `streamId` — so the downstream
+ * normalize/transcript pipeline is unchanged. `projection: 'display'` reads the chat UI's projection
  * instead, whose tool-call params arrive already compacted wherever it is stored.
  */
 export async function loadCopilotChatMessages(
@@ -135,14 +152,7 @@ export async function loadCopilotChatMessages(
     .from(copilotMessages)
     .where(and(eq(copilotMessages.chatId, chatId), isNull(copilotMessages.deletedAt)))
     .orderBy(...TRANSCRIPT_ORDER)
-  // Also strip on read: rows written before the backfill still carry outputs.
-  return rows.map((row) =>
-    stripToolResultOutput(
-      options?.projection === 'display'
-        ? { ...(row.content as PersistedMessage), streamId: row.streamId ?? undefined }
-        : (row.content as PersistedMessage)
-    )
-  )
+  return rows.map(toMessage)
 }
 
 /** Messages in the newest window the chat UI opens on. */
@@ -153,10 +163,10 @@ const TRANSCRIPT_OLDER_PAGE_SIZE = 200
 
 /**
  * Which part of a transcript to read:
- * - `latest`: the newest {@link TRANSCRIPT_PAGE_SIZE} messages, cut to start at a user message.
+ * - `latest`: the newest {@link TRANSCRIPT_PAGE_SIZE} messages, cut to start a turn.
  * - `from`: every message at or after `position`, so a reload extends what the reader holds.
  * - `before`: up to {@link TRANSCRIPT_OLDER_PAGE_SIZE} messages before `position`, cut to start
- *   at a user message.
+ *   a turn.
  */
 type TranscriptWindow =
   | { kind: 'latest' }
@@ -174,8 +184,8 @@ interface TranscriptPage {
 /**
  * One window of a chat's transcript in the chat UI's projection, in one read: the limit sits
  * above the ordered index scan, so only the window's rows are detoasted however long the chat
- * is. A page reading backwards starts at a user message whenever older messages exist, so a
- * turn is never split across pages; it holds every message when the window has no user message.
+ * is. A page reading backwards starts at a message that starts a turn whenever older messages
+ * exist, so a turn is never split across pages; it holds every message when the window has none.
  */
 async function loadCopilotChatTranscriptPage(
   chatId: string,
@@ -186,12 +196,13 @@ async function loadCopilotChatTranscriptPage(
     id: copilotMessages.id,
     seq: copilotMessages.seq,
     createdAt: preciseTimestampText(copilotMessages.createdAt),
+    messageId: copilotMessages.messageId,
     role: copilotMessages.role,
     content: displayMessageContent,
     streamId: copilotMessages.streamId,
   }
 
-  let rows: Array<TranscriptPosition & { role: string; content: unknown; streamId: string | null }>
+  let rows: Array<TranscriptPosition & StoredMessage & { messageId: string; role: string }>
   let hasOlder: boolean
   if (window.kind === 'from') {
     const [page, older] = await Promise.all([
@@ -218,8 +229,8 @@ async function loadCopilotChatTranscriptPage(
       .limit(limit + 1)
     hasOlder = newestFirst.length > limit
     rows = newestFirst.slice(0, limit).reverse()
-    const firstUser = rows.findIndex((row) => row.role === 'user')
-    if (hasOlder && firstUser > 0) rows = rows.slice(firstUser)
+    const firstTurn = rows.findIndex((row) => startsTurn({ ...row, id: row.messageId }))
+    if (hasOlder && firstTurn > 0) rows = rows.slice(firstTurn)
   }
 
   const first = rows[0]
@@ -230,12 +241,7 @@ async function loadCopilotChatTranscriptPage(
       : window.position
   const windowStartCursor = windowStart ? encodeTranscriptCursor(windowStart) : null
   return {
-    messages: rows.map((row) =>
-      stripToolResultOutput({
-        ...(row.content as PersistedMessage),
-        streamId: row.streamId ?? undefined,
-      })
-    ),
+    messages: rows.map(toMessage),
     olderCursor: hasOlder ? windowStartCursor : null,
     windowStartCursor,
   }

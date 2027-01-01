@@ -21,6 +21,7 @@ const guardrailsMaskBatchBodySchema = z.object({
   entityTypes: z.array(z.string().min(1, 'Entity type cannot be empty')).max(200),
   language: z.string().min(1).max(20).optional(),
   customPatterns: z.array(customPatternSchema).max(20).optional(),
+  priority: z.enum(['interactive', 'background']).optional(),
 })
 
 const guardrailsMaskBatchResponseSchema = z.object({
@@ -75,6 +76,12 @@ export const guardrailsMaskBatchContract = defineRouteContract({
 })
 
 export type GuardrailsMaskBatchResult = z.output<typeof guardrailsMaskBatchResponseSchema>
+
+/**
+ * How Presidio schedules a mask request: `background` work (the execution log,
+ * masked after the run) yields to `interactive` work that a run is waiting on.
+ */
+export type PiiMaskPriority = NonNullable<z.input<typeof guardrailsMaskBatchBodySchema>['priority']>
 
 /**
  * Internal single-text PII validation. The workflow executor can run outside

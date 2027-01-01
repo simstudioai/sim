@@ -111,6 +111,8 @@ export interface CreateForkParams {
   source: WorkspaceWithOwner
   policy: WorkspaceCreationPolicy
   userId: string
+  /** Whether `userId` is the person acting, so their access grants count. */
+  userHoldsGrants: boolean
   /** Display name of the user forking, recorded on the activity entry. */
   actorName?: string
   name?: string
@@ -381,7 +383,9 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
       tx,
       sourceWorkspaceId: source.id,
       childWorkspaceId,
+      newWorkspaceOrganizationId: policy.organizationId,
       userId,
+      userHoldsGrants: params.userHoldsGrants,
       now,
       selection: {
         customTools: selection.customTools,
@@ -443,6 +447,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
         targetWorkflowId,
         targetWorkspaceId: childWorkspaceId,
         userId,
+        ownerIsStandIn: !params.userHoldsGrants,
         mode: 'create',
         now,
         sourceState,
@@ -505,6 +510,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
       await insertNewWorkflowRow(tx, {
         id: defaultWorkflowId,
         userId,
+        ownerIsStandIn: !params.userHoldsGrants,
         workspaceId: childWorkspaceId,
         folderId: null,
         name: 'default-agent',

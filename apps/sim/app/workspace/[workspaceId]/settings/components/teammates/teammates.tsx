@@ -315,7 +315,7 @@ export function Teammates() {
                                         toast.error("Couldn't remove teammate", {
                                           description: getErrorMessage(
                                             error,
-                                            'Please try again in a moment.'
+                                            'Try again in a moment.'
                                           ),
                                         })
                                       },

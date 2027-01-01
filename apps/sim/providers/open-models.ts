@@ -13,8 +13,8 @@ interface OpenModelDefinition {
   /** The lab that publishes the weights. */
   lab: string
   /**
-   * The lab's own provider. Its member is tagged with the lab name; every other
-   * member is tagged `via <host>`.
+   * The lab's own provider, set only when it serves this model. Its member is tagged
+   * with the lab name; every other member is tagged `via <host>`.
    */
   labProviderId?: ProviderId
 }
@@ -25,16 +25,32 @@ interface OpenModelDefinition {
  * family is a different model and stays ungrouped.
  */
 export const OPEN_MODELS = {
+  'kimi-k3.2-flash': { name: 'Kimi K3.2 Flash', lab: 'Moonshot', labProviderId: 'kimi' },
+  'nemotron-3.5-super-vl': { name: 'Nemotron 3.5 Super VL', lab: 'NVIDIA' },
+  'inkling-2-small': {
+    name: 'Inkling 2 Small',
+    lab: 'Thinking Machines',
+    labProviderId: 'thinkingmachines',
+  },
+  'inkling-2-mini': {
+    name: 'Inkling 2 Mini',
+    lab: 'Thinking Machines',
+    labProviderId: 'thinkingmachines',
+  },
+  'glm-5.4': { name: 'GLM 5.4', lab: 'Z.ai', labProviderId: 'zai' },
   'glm-5.3': { name: 'GLM 5.3', lab: 'Z.ai', labProviderId: 'zai' },
   'glm-5.3-flash': { name: 'GLM 5.3 Flash', lab: 'Z.ai', labProviderId: 'zai' },
   'glm-5.2': { name: 'GLM 5.2', lab: 'Z.ai', labProviderId: 'zai' },
   'glm-5': { name: 'GLM 5', lab: 'Z.ai', labProviderId: 'zai' },
   'kimi-k3.1-pro': { name: 'Kimi K3.1 Pro', lab: 'Moonshot', labProviderId: 'kimi' },
   'kimi-k3': { name: 'Kimi K3', lab: 'Moonshot', labProviderId: 'kimi' },
+  'minimax-m4': { name: 'MiniMax M4', lab: 'MiniMax', labProviderId: 'minimax' },
   'minimax-m3.1-flash': { name: 'MiniMax M3.1 Flash', lab: 'MiniMax', labProviderId: 'minimax' },
   'minimax-m3': { name: 'MiniMax M3', lab: 'MiniMax', labProviderId: 'minimax' },
+  'deepseek-v4.1-flash-1214': { name: 'DeepSeek V4.1 Flash 1214', lab: 'DeepSeek' },
   'deepseek-v4.1-flash-1017': { name: 'DeepSeek V4.1 Flash 1017', lab: 'DeepSeek' },
   'deepseek-v4.1-flash': { name: 'DeepSeek V4.1 Flash', lab: 'DeepSeek' },
+  'muse-spark-open': { name: 'Muse Spark Open', lab: 'Meta' },
   'gpt-oss-120b': { name: 'gpt-oss-120b', lab: 'OpenAI' },
   'gpt-oss-20b': { name: 'gpt-oss-20b', lab: 'OpenAI' },
   'qwen3.8-27b': { name: 'Qwen3.8 27B', lab: 'Qwen', labProviderId: 'alibaba' },

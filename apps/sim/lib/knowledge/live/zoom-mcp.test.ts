@@ -1,7 +1,14 @@
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { matchesSourceDates } from '@/lib/knowledge/live/dates'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
+import type { NativePage, NativeSearchInput } from '@/lib/knowledge/live/types'
 import { readZoomMcp, searchZoomMcp } from '@/lib/knowledge/live/zoom-mcp'
+import {
+  withSearchDiagnostics,
+  withSearchProviderDiagnostics,
+} from '@/lib/knowledge/search/diagnostics'
 
 const IDS = ['fixtureMeetingAAA1', 'fixtureMeetingBBB2', 'fixtureMeetingCCC3']
 
@@ -189,6 +196,260 @@ describe('searchZoomMcp', () => {
         INPUT
       )
     ).rejects.toBe(aborted)
+  })
+})
+
+describe('searchZoomMcp refusals', () => {
+  const refusalOf = (client: ManagedSearchMcpClient, input: NativeSearchInput) =>
+    searchZoomMcp(client, input).catch((error: unknown) => error)
+
+  it('names a selector Zoom cannot apply as unsupported', async () => {
+    const refusal = await refusalOf(
+      zoomClient(() => undefined),
+      {
+        ...INPUT,
+        native: { provider: 'zoom', query: 'roadmap', project: 'team' },
+      }
+    )
+    expect(refusal).toMatchObject({ status: 'unavailable', refusal: 'selector_unsupported' })
+  })
+
+  it('names a meeting page it cannot use as an invalid response', async () => {
+    const client: ManagedSearchMcpClient = { call: async () => ({ meetings: 'unexpected' }) }
+    expect(await refusalOf(client, INPUT)).toMatchObject({ refusal: 'invalid_response' })
+  })
+})
+
+describe('searchZoomMcp date filters', () => {
+  const DATES = { startDate: '2026-11-01T00:00:00Z', endDate: '2026-11-02T00:00:00Z' }
+  const listedInDates = (page: NativePage) =>
+    page.documents
+      .filter((document) => matchesSourceDates(document, 'zoom', DATES))
+      .map(({ id }) => id)
+
+  /** Search rows and assets that report each meeting's start, as `search_meetings` rows do. */
+  function datedClient(
+    starts: Record<string, { row?: string; assets: string; refused?: boolean }>,
+    rowExtra: Record<string, unknown> = {}
+  ) {
+    const reads: string[] = []
+    const client: ManagedSearchMcpClient = {
+      async call(name, args) {
+        if (name === 'search_meetings')
+          return {
+            meetings: Object.entries(starts).map(([id, { row }]) => ({
+              meeting_uuid: id,
+              meeting_category: 'history',
+              ...(row === undefined ? {} : { meeting_start_time: row }),
+              ...rowExtra,
+            })),
+            next_page_token: 'page-2',
+          }
+        const id = String(args.meetingId)
+        reads.push(id)
+        if (starts[id]?.refused) throw toolError
+        return assetsFor(id, { start_time: starts[id]?.assets })
+      },
+    }
+    return { client, reads }
+  }
+
+  /** The search's page and the fixed event counts it reported on its provider summary. */
+  async function searchWithSignals(client: ManagedSearchMcpClient) {
+    const diagnostics = getMockLogger('KnowledgeSearchDiagnostics')
+    diagnostics.info.mockClear()
+    const page = await withSearchDiagnostics({ surface: 'copilot' }, () =>
+      withSearchProviderDiagnostics({ provider: 'zoom' }, () =>
+        searchZoomMcp(client, { ...INPUT, filters: DATES })
+      )
+    )
+    const summary = diagnostics.info.mock.calls.find(
+      ([message]) => message === 'Live search provider completed'
+    )?.[1] as { signals?: Record<string, number> } | undefined
+    return { page, signals: summary?.signals ?? {} }
+  }
+
+  it('counts the rows a start-date skip would drop but still reads every meeting', async () => {
+    const [inside, before, after] = IDS
+    const { client, reads } = datedClient({
+      [inside]: { row: '2026-11-01T12:00:00Z', assets: '2026-11-01T12:00:00Z' },
+      [before]: { row: '2026-10-20T12:00:00Z', assets: '2026-10-20T12:00:00Z' },
+      [after]: { row: '2026-11-09T12:00:00Z', assets: '2026-11-09T12:00:00Z' },
+    })
+    const { page, signals } = await searchWithSignals(client)
+    expect(reads).toEqual(IDS)
+    expect(page.documents.map(({ id }) => id)).toEqual(IDS)
+    expect(listedInDates(page)).toEqual([inside])
+    expect(page).toMatchObject({ partial: false, nextCursor: 'page-2' })
+    expect(signals).toMatchObject({
+      'zoom.row_start_zoned': 3,
+      'zoom.rows_would_skip': 2,
+      'zoom.would_skip_checked': 2,
+    })
+    expect(signals['zoom.would_skip_in_window']).toBeUndefined()
+  })
+
+  it('counts a skip its assets prove wrong, such as a row carrying a series start', async () => {
+    const [occurrence] = IDS
+    const { client, reads } = datedClient({
+      [occurrence]: { row: '2026-09-01T12:00:00Z', assets: '2026-11-01T12:00:00Z' },
+    })
+    const { page, signals } = await searchWithSignals(client)
+    expect(reads).toEqual([occurrence])
+    expect(listedInDates(page)).toEqual([occurrence])
+    expect(signals).toMatchObject({
+      'zoom.rows_would_skip': 1,
+      'zoom.would_skip_checked': 1,
+      'zoom.would_skip_in_window': 1,
+      'zoom.row_start_mismatch': 1,
+    })
+  })
+
+  it('leaves a skip unchecked when its meeting refuses the read', async () => {
+    const [refused, inside] = IDS
+    const { client } = datedClient({
+      [refused]: { row: '2026-10-20T12:00:00Z', assets: '2026-11-01T12:00:00Z', refused: true },
+      [inside]: { row: '2026-11-01T12:00:00Z', assets: '2026-11-01T12:00:00Z' },
+    })
+    const { page, signals } = await searchWithSignals(client)
+    expect(listedInDates(page)).toEqual([inside])
+    expect(signals['zoom.rows_would_skip']).toBe(1)
+    expect(signals['zoom.would_skip_checked']).toBeUndefined()
+  })
+
+  it('would not skip a row under a day outside the dates or without an offset', async () => {
+    const [nearEdge, unzoned, missing] = IDS
+    const { client } = datedClient({
+      [nearEdge]: { row: '2026-10-31T20:00:00Z', assets: '2026-11-01T09:00:00Z' },
+      [unzoned]: { row: '2026-10-20T12:00:00', assets: '2026-11-01T10:00:00Z' },
+      [missing]: { assets: '2026-11-01T11:00:00Z' },
+    })
+    const { page, signals } = await searchWithSignals(client)
+    expect(listedInDates(page)).toEqual(IDS)
+    expect(signals['zoom.row_start_zoned']).toBe(1)
+    expect(signals['zoom.rows_would_skip']).toBeUndefined()
+  })
+
+  it('counts recurrence hint keys by presence only', async () => {
+    const { client } = datedClient(
+      { [IDS[0]]: { row: '2026-11-01T12:00:00Z', assets: '2026-11-01T12:00:00Z' } },
+      { type: 8, occurrence_id: 'fixture-occurrence' }
+    )
+    const { signals } = await searchWithSignals(client)
+    expect(signals).toMatchObject({ 'zoom.row_has_type': 1, 'zoom.row_has_occurrence_id': 1 })
+    expect(signals['zoom.row_has_recurrence']).toBeUndefined()
+  })
+  /**
+   * Zoom pages keyed by the token that fetches them (`''` for the first). Each meeting's assets
+   * start at its given time; `refuse` rejects that page's search, `abort` one meeting's read.
+   */
+  function pagedClient(
+    pages: Record<
+      string,
+      { starts: Record<string, string>; next?: string; refuse?: Error; abort?: string }
+    >
+  ) {
+    const searches: string[] = []
+    const client: ManagedSearchMcpClient = {
+      async call(name, args) {
+        if (name === 'search_meetings') {
+          const token = String(args.next_page_token ?? '')
+          searches.push(token)
+          const page = pages[token]
+          if (page?.refuse) throw page.refuse
+          return {
+            meetings: Object.keys(page?.starts ?? {}).map((id) => ({
+              meeting_uuid: id,
+              meeting_category: 'history',
+            })),
+            ...(page?.next ? { next_page_token: page.next } : {}),
+          }
+        }
+        const id = String(args.meetingId)
+        if (Object.values(pages).some((page) => page.abort === id)) throw aborted
+        const start = Object.values(pages).find((page) => id in page.starts)?.starts[id]
+        return assetsFor(id, { start_time: start })
+      },
+    }
+    return { client, searches }
+  }
+  const [inside, before, after] = IDS
+  const OUTSIDE = { [before]: '2026-10-20T12:00:00Z', [after]: '2026-11-09T12:00:00Z' }
+  /** A Zoom-only search, given `left` milliseconds to look again; `null` for a search of more sources. */
+  const search = (client: ManagedSearchMcpClient, left: number | null = 12_000) =>
+    searchZoomMcp(
+      client,
+      { ...INPUT, filters: DATES },
+      left === null ? undefined : Date.now() + left
+    )
+
+  it('follows the continuation past a page with no meeting inside the dates, and stops at one', async () => {
+    const { client, searches } = pagedClient({
+      '': { starts: OUTSIDE, next: 'p2' },
+      p2: { starts: { [inside]: '2026-11-01T12:00:00Z' }, next: 'p3' },
+    })
+    const page = await search(client)
+    expect(searches).toEqual(['', 'p2'])
+    expect(listedInDates(page)).toEqual([inside])
+    expect(page).toMatchObject({ partial: false, nextCursor: 'p3' })
+  })
+
+  it.each([
+    ['no deadline is given', null],
+    ['less than a page of time is left', 4000],
+  ])('reads one page when %s', async (_, left) => {
+    const { client, searches } = pagedClient({ '': { starts: OUTSIDE, next: 'p2' } })
+    const page = await search(client, left)
+    expect(searches).toEqual([''])
+    expect(page.nextCursor).toBe('p2')
+  })
+
+  it.each([
+    ['cannot fit a search and a full page of reads', INPUT.limit, ['']],
+    ['fits a search and a full page of reads', INPUT.limit + 1, ['', 'p2']],
+  ])('follows a page only when the request budget %s', async (_, left, expected) => {
+    const { client, searches } = pagedClient({
+      '': { starts: OUTSIDE, next: 'p2' },
+      p2: { starts: { [inside]: '2026-11-01T12:00:00Z' } },
+    })
+    await search({ ...client, remaining: () => left })
+    expect(searches).toEqual(expected)
+  })
+
+  it('stops after three pages and hands back the cursor to the fourth', async () => {
+    const { client, searches } = pagedClient({
+      '': { starts: { [before]: OUTSIDE[before] }, next: 'p2' },
+      p2: { starts: { [after]: OUTSIDE[after] }, next: 'p3' },
+      p3: { starts: { [before]: OUTSIDE[before] }, next: 'p4' },
+    })
+    const page = await search(client)
+    expect(searches).toEqual(['', 'p2', 'p3'])
+    expect(page.nextCursor).toBe('p4')
+  })
+
+  it('hands back the cursor that repeats a followed page the deadline cut short', async () => {
+    const { client } = pagedClient({
+      '': { starts: OUTSIDE, next: 'p2' },
+      p2: {
+        starts: { [inside]: '2026-11-01T12:00:00Z', fixtureMeetingDDD4: '2026-11-01T13:00:00Z' },
+        abort: 'fixtureMeetingDDD4',
+        next: 'p3',
+      },
+    })
+    const page = await search(client)
+    expect(listedInDates(page)).toEqual([inside])
+    // 'p3' would skip the meeting that was never read.
+    expect(page).toMatchObject({ nextCursor: 'p2', hasMore: true, partial: true })
+  })
+
+  it('keeps the earlier page and its cursor when a followed page fails', async () => {
+    const { client } = pagedClient({
+      '': { starts: OUTSIDE, next: 'p2' },
+      p2: { starts: {}, refuse: limited },
+    })
+    const page = await search(client)
+    expect(page).toMatchObject({ nextCursor: 'p2', partial: true })
+    expect(page.message).toContain(limited.message)
   })
 })
 

@@ -32,6 +32,7 @@ import {
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -330,8 +331,9 @@ describe('a run gate subject', () => {
     await expect(
       assertMcpIn(await cellRunAfterWriteBy(editorRun(granteeId)))
     ).resolves.toBeUndefined()
+    /** The whole message: a person's own run is not told that automated runs ignore grants. */
     await expect(assertMcpIn(await cellRunAfterWriteBy(editorRun(bystanderId)))).rejects.toThrow(
-      MCP_REFUSAL
+      new RegExp(`^${MCP_REFUSAL} based on your permission group settings$`)
     )
   })
 
@@ -341,7 +343,82 @@ describe('a run gate subject', () => {
     const cellRun = await cellRunAfterWriteBy(scheduleRun())
 
     expect(cellRun.metadata.capabilityGovernedUserId).toBe(billedId)
-    await expect(assertMcpIn(cellRun)).rejects.toThrow(MCP_REFUSAL)
+    await expect(assertMcpIn(cellRun)).rejects.toThrow(
+      new RegExp(`^${MCP_REFUSAL}.*Ask an admin to grant this to the workspace\\.$`)
+    )
+  })
+
+  it('tells a scheduled run to ask for a workspace grant only when one could be given', async () => {
+    const [group] = await db
+      .select({ config: permissionGroup.config })
+      .from(permissionGroup)
+      .where(eq(permissionGroup.organizationId, organizationId))
+    const setConfig = (config: unknown) =>
+      db
+        .update(permissionGroup)
+        .set({ config })
+        .where(eq(permissionGroup.organizationId, organizationId))
+    const refusalUnder = async (
+      config: Record<string, unknown>,
+      call: { blockType: string } | { model: string } | { toolId: string }
+    ) => {
+      await setConfig(config)
+      const error = await failureOf(
+        assertPermissionsAllowed({ userId: billedId, workspaceId, ctx: scheduleRun(), ...call })
+      )
+      const message = getErrorMessage(error, '')
+      expect(message).toContain('not allowed based on your permission group settings')
+      return message.endsWith('Ask an admin to grant this to the workspace.') ? 'advised' : 'plain'
+    }
+    const retired = 'bedrock/amazon.titan-text-premier-v1:0'
+    const noMcpTools = {
+      allowedIntegrations: [],
+      disableMcpTools: true,
+      deniedAccessRequests: ['feature:disableMcpTools'],
+    }
+
+    try {
+      expect({
+        block: await refusalUnder({ allowedIntegrations: [] }, { blockType: 'mcp' }),
+        blockWithPrerequisiteWithheld: await refusalUnder(noMcpTools, { blockType: 'mcp' }),
+        legacyBlockWithPrerequisiteWithheld: await refusalUnder(
+          {
+            allowedIntegrations: [],
+            hideTablesTab: true,
+            deniedAccessRequests: ['feature:hideTablesTab'],
+          },
+          { blockType: 'table' }
+        ),
+        customBlock: await refusalUnder(
+          { allowedIntegrations: [] },
+          { blockType: 'custom_block_fixture' }
+        ),
+        model: await refusalUnder({ deniedModels: ['gpt-4o'] }, { model: 'gpt-4o' }),
+        automaticModel: await refusalUnder({ deniedModels: ['sim-auto'] }, { model: 'sim-auto' }),
+        retiredModel: await refusalUnder({ deniedModels: [retired] }, { model: retired }),
+        discoveredModel: await refusalUnder(
+          { deniedModels: ['openrouter/fixture/model'] },
+          { model: 'openrouter/fixture/model' }
+        ),
+        tool: await refusalUnder({ deniedTools: ['slack_canvas'] }, { toolId: 'slack_canvas' }),
+        legacyTool: await refusalUnder({ deniedTools: ['github_pr'] }, { toolId: 'github_pr' }),
+        unlistedTool: await refusalUnder({ deniedTools: ['fixture'] }, { toolId: 'fixture' }),
+      }).toEqual({
+        block: 'advised',
+        blockWithPrerequisiteWithheld: 'plain',
+        legacyBlockWithPrerequisiteWithheld: 'plain',
+        customBlock: 'plain',
+        model: 'advised',
+        automaticModel: 'plain',
+        retiredModel: 'plain',
+        discoveredModel: 'plain',
+        tool: 'advised',
+        legacyTool: 'plain',
+        unlistedTool: 'plain',
+      })
+    } finally {
+      await setConfig(group.config)
+    }
   })
 
   it('counts the person’s grants for an MCP call in a cell run their own edit started', async () => {

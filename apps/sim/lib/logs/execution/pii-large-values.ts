@@ -1,14 +1,17 @@
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
+import type { PiiMaskPriority } from '@/lib/api/contracts'
 import { env, envNumber } from '@/lib/core/config/env'
 import type { LargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
-import {
-  appendLargeArrayManifest,
-  createLargeArrayManifest,
-  readLargeArrayManifestSlice,
-} from '@/lib/execution/payloads/large-array-manifest'
+import { mapLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
+import {
+  collectLargeExecutionValues,
+  collectLargeExecutionValuesInto,
+  type LargeExecutionValue,
+  replaceLargeExecutionValues,
+} from '@/lib/execution/payloads/large-execution-value'
 import { isLargeValueRef, type LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import {
   MAX_DURABLE_LARGE_VALUE_BYTES,
@@ -49,6 +52,11 @@ export interface RedactLargeValueRefsOptions {
    * (see `PiiRedactionOptions.replaceEncodedBinary`). Callers never set it.
    */
   replaceEncodedBinary?: boolean
+  /**
+   * @internal Set to `background` by {@link redactLargeValueRefs}, the execution
+   * log's entry point (see `PiiRedactionOptions.priority`). Callers never set it.
+   */
+  priority?: PiiMaskPriority
   /**
    * @internal Shared across every nested invocation spawned from one entry-point
    * call, so oversized hydrations serialize globally — not just within their own
@@ -106,21 +114,26 @@ export async function redactLargeValueRefs(
   payload: RedactablePayload,
   options: RedactLargeValueRefsOptions
 ): Promise<RedactablePayload> {
-  const gatedOptions = withOversizedGate({ ...options, replaceEncodedBinary: true })
+  const gatedOptions = withOversizedGate({
+    ...options,
+    replaceEncodedBinary: true,
+    priority: 'background',
+  })
   // Collect refs across the WHOLE payload first (shared `seen`), so every ref is
   // hydrated+masked+re-stored in one bounded-concurrency pass instead of one
   // sequential pass per key. A ref shared across keys is walked/masked once.
-  const refs: object[] = []
+  const refs: LargeExecutionValue[] = []
   const seen = new WeakSet<object>()
   for (const key of Object.keys(payload) as (keyof RedactablePayload)[]) {
-    if (payload[key] !== undefined) collectRefs(payload[key], refs, seen)
+    if (payload[key] !== undefined) collectLargeExecutionValuesInto(payload[key], refs, seen)
   }
   if (refs.length === 0) return payload
 
   const replacements = await resolveReplacements(refs, gatedOptions)
   const result: RedactablePayload = { ...payload }
   for (const key of Object.keys(payload) as (keyof RedactablePayload)[]) {
-    if (payload[key] !== undefined) result[key] = substituteRefs(payload[key], replacements)
+    if (payload[key] !== undefined)
+      result[key] = replaceLargeExecutionValues(payload[key], replacements)
   }
   return result
 }
@@ -143,12 +156,11 @@ async function redactValueRefs(
   value: unknown,
   options: RedactLargeValueRefsOptions
 ): Promise<unknown> {
-  const refs: object[] = []
-  collectRefs(value, refs, new WeakSet())
+  const refs = collectLargeExecutionValues(value)
   if (refs.length === 0) return value
 
   const replacements = await resolveReplacements(refs, options)
-  return substituteRefs(value, replacements)
+  return replaceLargeExecutionValues(value, replacements)
 }
 
 /**
@@ -178,7 +190,7 @@ function requiresSerialHydration(ref: object): boolean {
 }
 
 /**
- * Dedupe the collected refs by identity, then replace each in parallel (bounded by
+ * Replace each collected ref in parallel (bounded by
  * {@link REF_CONCURRENCY}); refs needing an oversized hydration run serially after
  * the pool drains (see {@link requiresSerialHydration}). `Map.set` is synchronous,
  * so concurrent workers writing the shared map do not race.
@@ -193,9 +205,8 @@ async function resolveReplacements(
   refs: object[],
   options: RedactLargeValueRefsOptions
 ): Promise<Map<object, unknown>> {
-  const unique = [...new Set(refs)]
-  const pooled = unique.filter((ref) => !requiresSerialHydration(ref))
-  const oversized = unique.filter(requiresSerialHydration)
+  const pooled = refs.filter((ref) => !requiresSerialHydration(ref))
+  const oversized = refs.filter(requiresSerialHydration)
   const replacements = new Map<object, unknown>()
   let firstError: unknown
   const resolveOne = async (ref: object, opts: RedactLargeValueRefsOptions): Promise<void> => {
@@ -218,38 +229,6 @@ async function resolveReplacements(
   }
   if (firstError !== undefined) throw firstError
   return replacements
-}
-
-/** Depth-first sync walk collecting ref/manifest nodes (not recursing into them). */
-function collectRefs(value: unknown, out: object[], seen: WeakSet<object>): void {
-  if (isLargeValueRef(value) || isLargeArrayManifest(value)) {
-    out.push(value as object)
-    return
-  }
-  if (value === null || typeof value !== 'object') return
-  if (seen.has(value)) return
-  seen.add(value)
-  if (Array.isArray(value)) {
-    for (const item of value) collectRefs(item, out, seen)
-    return
-  }
-  for (const v of Object.values(value)) collectRefs(v, out, seen)
-}
-
-/** Sync rebuild of `value` with each collected ref swapped for its replacement (by identity). */
-function substituteRefs(value: unknown, replacements: Map<object, unknown>): unknown {
-  if (isLargeValueRef(value) || isLargeArrayManifest(value)) {
-    return replacements.has(value as object) ? replacements.get(value as object) : value
-  }
-  if (value === null || typeof value !== 'object') return value
-  if (Array.isArray(value)) {
-    return value.map((item) => substituteRefs(item, replacements))
-  }
-  const out: Record<string, unknown> = {}
-  for (const [key, v] of Object.entries(value)) {
-    out[key] = substituteRefs(v, replacements)
-  }
-  return out
 }
 
 async function replaceRef(ref: object, options: RedactLargeValueRefsOptions): Promise<unknown> {
@@ -276,6 +255,7 @@ async function maskMaterializedValue(
     customPatterns: options.customPatterns,
     onFailure: options.onFailure ?? 'scrub',
     replaceEncodedBinary: options.replaceEncodedBinary,
+    priority: options.priority,
   })
   return redactValueRefs(masked, options)
 }
@@ -346,32 +326,21 @@ async function redactManifest(
   options: RedactLargeValueRefsOptions
 ): Promise<unknown> {
   try {
-    const readContext = {
-      ...options.store,
-      trackReference: false,
-      // Chunks target ~8MB, but a single item larger than the target still
-      // occupies its own chunk — allow those up to the durable cap since they
-      // hydrate one at a time.
-      maxBytes: MAX_DURABLE_LARGE_VALUE_BYTES,
-    }
-    let masked: LargeArrayManifest | undefined
-    let cursor = 0
-    for (const chunk of manifest.chunks) {
-      const slice = await readLargeArrayManifestSlice(manifest, cursor, chunk.count, readContext)
-      cursor += chunk.count
-      const items = (await maskMaterializedValue(slice, options)) as unknown[]
-      masked =
-        masked === undefined
-          ? await createLargeArrayManifest(items, { ...options.store })
-          : await appendLargeArrayManifest(masked, items, { ...options.store })
-    }
-    if (masked === undefined) {
-      return createLargeArrayManifest([], { ...options.store })
-    }
-    if (masked.totalCount !== manifest.totalCount) {
-      throw new Error('Masked manifest item count does not match the source manifest.')
-    }
-    return masked
+    return await mapLargeArrayManifest(
+      manifest,
+      async (items) => (await maskMaterializedValue(items, options)) as unknown[],
+      {
+        read: {
+          ...options.store,
+          trackReference: false,
+          // Chunks target ~8MB, but a single item larger than the target still
+          // occupies its own chunk — allow those up to the durable cap since they
+          // hydrate one at a time.
+          maxBytes: MAX_DURABLE_LARGE_VALUE_BYTES,
+        },
+        write: { ...options.store },
+      }
+    )
   } catch (error) {
     return onRefFailure(error, options, 'Failed to redact large array manifest')
   }

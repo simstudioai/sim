@@ -1,4 +1,5 @@
 import { interruptibleSleep } from '@sim/utils/helpers'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type { EgressProfile } from '@/lib/core/security/egress/profiles'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import { validateExternalUrl } from '@/lib/core/security/input-validation'
@@ -31,7 +32,7 @@ export interface WebsiteSite {
  * the connection to it.
  */
 export function resolveSite(rawUrl: unknown): WebsiteSite {
-  let url = (typeof rawUrl === 'string' ? rawUrl : '').trim().replace(/\/+$/, '')
+  let url = stripTrailingSlashes((typeof rawUrl === 'string' ? rawUrl : '').trim())
   if (!url) throw new Error('Website URL is required')
   if (/^[a-z][a-z\d+.-]*:\/\//i.test(url) && !/^https?:\/\//i.test(url))
     throw new Error('Website URL must use http or https')
@@ -45,8 +46,8 @@ export function resolveSite(rawUrl: unknown): WebsiteSite {
     origin: parsed.origin,
     protocol: parsed.protocol,
     port: parsed.port,
-    baseUrl: `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`,
-    basePath: normalizePath(parsed.pathname).replace(/\/+$/, ''),
+    baseUrl: `${parsed.origin}${stripTrailingSlashes(parsed.pathname)}`,
+    basePath: stripTrailingSlashes(normalizePath(parsed.pathname)),
     hostKey: parsed.hostname.replace(/^www\./, '').toLowerCase(),
   }
 }
@@ -93,7 +94,7 @@ export function pathPatterns(value: unknown): ((path: string) => boolean)[] {
     .filter(Boolean)
     .map((pattern) => {
       const prefix = normalizePath(
-        (pattern.startsWith('/') ? pattern : `/${pattern}`).replace(/\/+$/, '')
+        stripTrailingSlashes(pattern.startsWith('/') ? pattern : `/${pattern}`)
       )
       if (!prefix.includes('*')) return (path: string) => isUnderPath(path, prefix)
       return (path: string) =>
@@ -257,6 +258,7 @@ async function siteGet(
       return secureFetchWithRetry(url, fetchOptions, {
         timeout,
         maxResponseBytes: maxBytes,
+        readAheadBytes: backoff.readAheadBytes,
         maxRetries: 0,
         signal: deadline,
       })
@@ -348,7 +350,7 @@ export async function fetchRobotsText({
         url,
         headers: requestHeaders,
         accept: 'text/plain',
-        retryOptions,
+        retryOptions: { ...retryOptions, readAheadBytes: ROBOTS_PARSE_BYTES },
         profile: onSite ? 'configuredEndpoint' : 'contentFetch',
       },
       // Uncapped in transport, which would fail the fetch: the read stops at ROBOTS_PARSE_BYTES.

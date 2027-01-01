@@ -71,9 +71,7 @@ export function Copilot() {
     const trimmedName = newKeyName.trim()
     const isDuplicate = keys.some((k) => k.name === trimmedName)
     if (isDuplicate) {
-      setCreateError(
-        `A Chat API key named "${trimmedName}" already exists. Please choose a different name.`
-      )
+      setCreateError(`A Chat key named "${trimmedName}" already exists.`)
       return
     }
 
@@ -89,7 +87,7 @@ export function Copilot() {
       }
     } catch (error) {
       logger.error('Failed to generate copilot API key', { error })
-      setCreateError('Failed to create API key. Please check your connection and try again.')
+      setCreateError('Failed to create Chat key. Check your connection and try again.')
     }
   }
 
@@ -112,7 +110,7 @@ export function Copilot() {
 
   const actions: SettingsAction[] = [
     {
-      text: 'Create API key',
+      text: 'Create Chat key',
       icon: Plus,
       variant: 'primary',
       onSelect: () => {
@@ -129,18 +127,18 @@ export function Copilot() {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search API keys...',
+          placeholder: 'Search Chat keys...',
         }}
         actions={actions}
       >
         {isLoading ? null : showEmptyState ? (
-          <SettingsEmptyState>No API keys yet</SettingsEmptyState>
+          <SettingsEmptyState>No Chat keys yet</SettingsEmptyState>
         ) : (
           <div className={RESOURCE_LIST_STACK}>
             {filteredKeys.map((key) => (
               <SettingsResourceRow
                 key={key.id}
-                title={key.name || 'Unnamed Key'}
+                title={key.name || 'Unnamed key'}
                 description={key.displayKey}
                 badge={
                   <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
@@ -149,7 +147,7 @@ export function Copilot() {
                 }
                 trailing={
                   <RowActionsMenu
-                    label={`Actions for ${key.name || 'Unnamed Key'}`}
+                    label={`Actions for ${key.name || 'Unnamed key'}`}
                     actions={[
                       {
                         label: 'Delete',
@@ -166,7 +164,7 @@ export function Copilot() {
             ))}
             {showNoResults && (
               <SettingsEmptyState variant='inline'>
-                No API keys found matching "{searchTerm}"
+                No Chat keys found matching "{searchTerm}"
               </SettingsEmptyState>
             )}
           </div>
@@ -176,10 +174,10 @@ export function Copilot() {
       <ChipModal
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}
-        srTitle='Create new API key'
+        srTitle='Create Chat key'
       >
         <ChipModalHeader onClose={() => setIsCreateDialogOpen(false)}>
-          Create new API key
+          Create Chat key
         </ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
@@ -217,7 +215,7 @@ export function Copilot() {
             setNewKey(null)
           }
         }}
-        srTitle='Your API key has been created'
+        srTitle='Chat key created'
       >
         <ChipModalHeader
           onClose={() => {
@@ -225,7 +223,7 @@ export function Copilot() {
             setNewKey(null)
           }}
         >
-          Your API key has been created
+          Chat key created
         </ChipModalHeader>
         <ChipModalBody>
           <ChipModalField type='custom' title="Copy it now. You won't see it again.">
@@ -255,13 +253,13 @@ export function Copilot() {
             setDeleteKey(null)
           }
         }}
-        srTitle='Delete API key'
-        title='Delete API key'
+        srTitle='Delete Chat key'
+        title='Delete Chat key'
         text={[
-          'Deleting ',
-          { text: deleteKey?.name || 'Unnamed Key', bold: true },
-          ' ',
-          { text: 'will immediately revoke access for any integrations using it.', error: true },
+          'Delete ',
+          { text: deleteKey?.name || 'Unnamed key', bold: true },
+          '? ',
+          { text: 'Anything using it loses access immediately.', error: true },
           ' This cannot be undone.',
         ]}
         confirm={{

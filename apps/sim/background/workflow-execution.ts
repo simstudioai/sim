@@ -34,6 +34,7 @@ import {
 import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import type { RequestAttribution } from '@/lib/core/utils/request-attribution'
 import { withDatabaseReadRetry } from '@/lib/db/read-retry'
+import { personalEnvLender } from '@/lib/environment/utils'
 import {
   isWorkflowStateRejection,
   preprocessExecution,
@@ -314,7 +315,7 @@ export async function executeWorkflowJob(
           principal,
           billingAttribution: preprocessResult.billingAttribution,
           sessionUserId: undefined,
-          workflowUserId: workflow.userId,
+          workflowUserId: personalEnvLender(workflow),
           triggerType: payload.triggerType || 'api',
           triggerBlockId: payload.triggerBlockId,
           useDraftState: false,

@@ -17,7 +17,6 @@ export default async function AccountSettingsLayout({ children }: { children: Re
         dashboards: false,
         'workflow-tests': false,
         changelog: false,
-        'mothership-model-selector': false,
         'mothership-plan-mode': false,
       }}
     >

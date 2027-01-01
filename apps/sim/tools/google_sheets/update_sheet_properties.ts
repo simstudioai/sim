@@ -73,7 +73,7 @@ export const updateSheetPropertiesV2Tool: ToolConfig<
   GoogleSheetsV2UpdateSheetPropertiesResponse
 > = {
   id: 'google_sheets_update_sheet_properties_v2',
-  name: 'Update Sheet Properties V2',
+  name: 'Update Sheet Properties',
   description:
     'Rename a sheet (tab), move it, freeze rows or columns, set its tab color, or hide it. Only the properties you set are changed.',
   version: '2.0.0',

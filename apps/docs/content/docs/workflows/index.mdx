@@ -7,7 +7,7 @@ import { WorkflowPreview, CLASSIFY_WORKFLOW } from '@/components/workflow-previe
 
 A workflow connects blocks into a reusable procedure. A trigger supplies the input, blocks perform the work, and connections determine when each block runs.
 
-Ask Sim to build or refine a workflow in [Chat](/chat/workflows), then inspect it in the side panel. You can also add and configure blocks directly in the workflow builder.
+Build one by asking Sim in [Chat](/chat/workflows), or add and configure blocks yourself in the workflow builder.
 
 This example classifies a customer message by category and urgency. Its Agent requests structured output through **Response Format**:
 
@@ -25,9 +25,7 @@ A **trigger** starts a run and supplies its input. A workflow can have several t
 
 A **block** performs a step. An [Agent](/workflows/blocks/agent) calls a model and can use tools; a [Function](/workflows/blocks/function) runs code; a [Condition](/workflows/blocks/condition) chooses a branch.
 
-A **tool** is an action an Agent can call within its step, such as searching a knowledge base or sending a Slack message. The block fixes that step's place in the workflow; the Agent chooses when to call its configured tools.
-
-Function and Condition behavior is determined by the code or rule you supply. Model-driven blocks can produce different answers across runs.
+A **tool** is an action an Agent can call within its step, such as searching a knowledge base or sending a Slack message. The block's place in the workflow is fixed; the Agent decides when to call its tools.
 
 ### Connection
 
@@ -37,19 +35,15 @@ Read an earlier output with a **connection tag**, such as `<start.input>` or `<a
 
 ### Output
 
-Each block produces its own output. A successful structured response in this example exposes `<agent.category>` and `<agent.urgency>`; ordinary Agent text appears in `content`. Check the output panel to confirm the actual shape.
+Each block produces its own output. In this example, the structured response exposes `<agent.category>` and `<agent.urgency>`; plain Agent text is in `content`.
 
-In a simple chain, the workflow returns its last block's output. If several branches end independently, the last terminal block to finish supplies the default result. Join the branches into a final block or use [Response](/workflows/blocks/response) to choose a deliberate result.
-
-Callers can select individual block fields for chat responses, table workflow columns, or API output projection. The v2 API keeps its run-resource envelope: a Response block's result appears inside `data.output`, without changing the endpoint's HTTP status or headers.
+In a simple chain, the workflow returns its last block's output. See [Choose the workflow result](/workflows/data-flow#choose-the-workflow-result) for branches and the [Response](/workflows/blocks/response) block.
 
 ## Kinds of blocks [#blocks]
 
 - **Work:** [Agent](/workflows/blocks/agent), [Function](/workflows/blocks/function), [API](/workflows/blocks/api), and [integrations](/integrations).
 - **Control flow:** [Condition](/workflows/blocks/condition), [Router](/workflows/blocks/router), [Loop](/workflows/blocks/loop), and [Parallel](/workflows/blocks/parallel).
 - **Run behavior:** [Response](/workflows/blocks/response), [Guardrails](/workflows/blocks/guardrails), [Wait](/workflows/blocks/wait), and other core blocks.
-
-An output can feed several downstream blocks without duplicating the source block.
 
 ## How a workflow starts [#triggers]
 
@@ -63,13 +57,11 @@ An output can feed several downstream blocks without duplicating the source bloc
 | [Sim Workspace Events](/workflows/triggers/sim) | Run events, deployments, or workspace alert conditions |
 | Integration trigger | An event in a connected service, such as a GitHub push or new email |
 
-Editor runs use the draft. Automatic triggers use deployed configuration, so deploy an updated version after changing their blocks, connections, or settings.
+Editor runs use the draft. Automatic triggers use the deployed version, so redeploy after changing the workflow.
 
 ## Run and deploy [#how-it-runs]
 
-Use **Run** in the workflow builder to test a draft and inspect its block outputs. Open [Logs](/logs-debugging) to inspect recorded runs.
-
-[Deploy](/workflows/deployment) creates a versioned snapshot for API, chat, MCP, and automatic trigger runs. Editing the draft does not change the live version; **Update** deploys a new snapshot.
+**Run** in the workflow builder tests the draft; [Logs](/logs-debugging) records each run. [Deploy](/workflows/deployment) creates a versioned snapshot for API, chat, MCP, and automatic trigger runs. Editing the draft does not change the live version until you **Update** the deployment.
 
 ## Related docs [#next]
 

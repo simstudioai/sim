@@ -48,7 +48,7 @@ async function authorizeSlackConfiguration(
     await authorizeWorkspaceOperation(principal, operation, context)
   }
   if (!(await isScopedCredentialGroupsAvailable(scope))) {
-    throw new OrchestrationError('not_found', 'Connected accounts are not available')
+    throw new OrchestrationError('not_found', 'Credential Groups are not available')
   }
 }
 
@@ -63,7 +63,7 @@ async function resolveCredentialGroup(groupId: string, assertedScope: ResourceSc
     .where(eq(credentialGroup.id, groupId))
     .limit(1)
   if (!group || !sameResourceScope(resourceScopeFromOwner(group), assertedScope)) {
-    throw new OrchestrationError('not_found', 'Connected accounts not found')
+    throw new OrchestrationError('not_found', 'Credential group not found')
   }
   return resourceScopeFromOwner(group)
 }

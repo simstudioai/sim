@@ -1,0 +1,404 @@
+---
+title: Expensify
+description: Create expenses and reports, manage policies and members, and export Expensify data
+integration:
+  type: "expensify"
+  color: "#03D47C"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Expensify](https://www.expensify.com/) is expense management software for receipts, expense reports, approvals, reimbursements, and company cards. With the Expensify block you can create expenses and expense reports, mark approved reports as reimbursed, and export reports or card reconciliations to files you can download. You can also read and update policies (categories, tags, report fields, tag approvers) and add, update, or remove policy members from an employee list. To connect, generate a partner user ID and secret at expensify.com/tools/integrations and save them as an Expensify credential. Some actions need admin rights, or need Expensify to turn them on for your domain.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Create expenses and expense reports in Expensify, mark approved reports as reimbursed, and export reports or company card reconciliations to CSV, Excel, JSON, text, or XML files you can download. Read and update policies: list them, read their categories, tags, report fields, tax rates, and members, create a policy, add or replace categories, tags, and report fields, and set tag approvers. Provision, update, and remove policy members from an employee list, with a dry run to preview the changes. Connects with an Expensify partner user ID and secret; some calls need admin rights or features Expensify must turn on for your account.
+
+## Actions
+
+### Expensify List Policies
+
+List the Expensify policies (workspaces) the account belongs to, with each one’s type, role, owner, and currency.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `adminOnly` | boolean | No | Only return policies the account is an admin of |
+| `userEmail` | string | No | List the policies of this user instead; requires third-party access to their account or domain |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `policies` | array | Policies the account belongs to |
+|   ↳ `id` | string | Policy ID |
+|   ↳ `name` | string | Policy name |
+|   ↳ `type` | string | Policy type, such as corporate or team |
+|   ↳ `role` | string | The account’s role on the policy, such as admin, auditor, or user |
+|   ↳ `owner` | string | Email of the policy owner |
+|   ↳ `outputCurrency` | string | Default currency of the policy |
+
+</ReferenceDetails>
+
+### Expensify Get Policy
+
+Get the categories, tags, report fields, tax rates, and members of one or more Expensify policies.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `policyIds` | string | Yes | Policy ID, or several separated by commas |
+| `fields` | string | No | Comma-separated policy fields to return: categories, reportFields, tags, tax, employees. Defaults to all of them |
+| `userEmail` | string | No | Read the policies as this user instead; requires third-party access to their account or domain |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `policyDetails` | array | One entry per requested policy |
+|   ↳ `policyId` | string | Policy ID |
+|   ↳ `categories` | array | Categories, when requested |
+|     ↳ `name` | string | Category name |
+|     ↳ `enabled` | boolean | Whether the category is enabled |
+|     ↳ `areCommentsRequired` | boolean | Whether expenses in the category need a comment |
+|   ↳ `tags` | array | Tags \(name, enabled, glCode\), or tag levels \(name, tags\) on a multi-level policy, when requested |
+|   ↳ `reportFields` | array | Report fields, when requested |
+|     ↳ `name` | string | Report field name |
+|     ↳ `type` | string | Field type, such as dropdown or formula |
+|     ↳ `values` | array | Dropdown values |
+|   ↳ `tax` | object | Tax settings, when requested; empty when the policy has none |
+|     ↳ `name` | string | Tax name |
+|     ↳ `default` | string | Default tax rate ID |
+|     ↳ `rates` | array | Tax rates \(rate, name, rateID\) |
+|   ↳ `employees` | array | Members, with employeeID and custom fields when set, when requested |
+|     ↳ `email` | string | Member email |
+|     ↳ `role` | string | Member role, such as admin or user |
+|     ↳ `submitsTo` | string | Email the member submits reports to |
+
+</ReferenceDetails>
+
+### Expensify Create Policy
+
+Create an Expensify policy (workspace) on the team or corporate plan.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `policyName` | string | Yes | Name of the new policy |
+| `plan` | string | No | Plan of the policy: team or corporate. Defaults to team |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `policyId` | string | ID of the new policy |
+| `policyName` | string | Name of the new policy |
+
+</ReferenceDetails>
+
+### Expensify Update Policy
+
+Add, update, or replace the categories, tags, and report fields of one or more Expensify policies. Needs policy admin access.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `policyIds` | string | Yes | Policy ID, or several separated by commas to update them all the same way |
+| `categoriesAction` | string | No | merge \(default\) keeps the policy’s other categories and adds or updates these; replace removes every category not listed |
+| `categories` | json | No | JSON array of categories. Each needs name and enabled, and may set glCode, payrollCode, areCommentsRequired, commentHint, and maxExpenseAmount \(in cents\) |
+| `tags` | json | No | JSON array of tag levels that replaces the policy’s tags. Each level has name, optional setRequired, and tags: an array of \{ name, enabled, glCode \}. Use one level for a single tag list |
+| `reportFieldsAction` | string | No | merge \(default\) keeps the policy’s other report fields and adds or updates these; replace removes every report field not listed |
+| `reportFields` | json | No | JSON array of report fields. Each needs name and type \(text, dropdown, or date\), and may set defaultValue; a dropdown also needs values, all strings or all objects with name and optional enabled and externalID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `policyIds` | array | IDs of the policies updated |
+
+</ReferenceDetails>
+
+### Expensify Update Tag Approvers
+
+Set who approves expenses with each tag on an Expensify policy. Only single-level tag lists are supported, and the account must be a policy admin.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `policyId` | string | Yes | ID of the policy |
+| `tagApprovers` | json | Yes | JSON array of \{ name, approver \}: an existing tag name and the email of the policy member who approves it. An empty approver clears it |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `policyId` | string | ID of the policy updated |
+
+</ReferenceDetails>
+
+### Expensify Update Employees
+
+Add, update, or remove policy members in Expensify from an employee list (the Advanced Employee Updater): set managers, roles, and extra policies, and remove terminated employees. Use a dry run to preview the changes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employees` | json | Yes | JSON array of employees. Each needs employeeEmail, managerEmail, policyID, and employeeID \(a constant ID used to detect email changes\), and may set firstName, lastName, role, approvesTo, approvalLimit, overLimitApprover, additionalPolicyIDs, additionalPolicyIDsRole, crossPolicyApproversRole, customField1, customField2, workerStatus, isTerminated, domainGroupID, defaultTags, and shouldRemoveFromUnassignedPolicies |
+| `dryRun` | boolean | No | Preview the changes without making them |
+| `setEmployeePrimaryPolicy` | string | No | When to make policyID the employee’s primary policy: none \(default\), new_employees, or all_employees |
+| `shouldFixApprovalChains` | boolean | No | Invite managers, and their managers, to the policies where they approve reports. Defaults to true |
+| `shouldSkipNotificationEmail` | boolean | No | Do not email employees who are invited to a policy |
+| `fixFirstLevelManagersOnly` | boolean | No | When fixing approval chains, invite only direct managers |
+| `isPartialData` | boolean | No | Set when the list holds only some employees, so their managers are added even without their own rows |
+| `defaultAdditionalPolicyIDRole` | string | No | Role on additionalPolicyIDs policies for employees without additionalPolicyIDsRole: user, auditor, admin, cardAdmin, integrationAdmin, paymentsAdmin, peopleAdmin, approveOnly, or guest |
+| `defaultCrossPolicyApproverRole` | string | No | Role of approvers added to other policies when they have no crossPolicyApproversRole; same values as above |
+| `terminatedGracePeriodDays` | number | No | Days to wait before removing an employee marked isTerminated, from 0 \(default, at once\) to 90 |
+| `emailRecipients` | string | No | Comma-separated emails to send a summary of the changes to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dryRun` | boolean | Whether this was a dry run that changed nothing |
+| `updatedEmployeesCount` | number | Employees updated, or that would be in a dry run |
+| `diff` | object | Employee emails invited to or removed from policies |
+|   ↳ `diffToAdd` | object | Emails invited, keyed by policy ID |
+|   ↳ `diffToRemove` | object | Emails removed, keyed by policy ID |
+| `securityGroupEmployeesMap` | object | Emails assigned to domain groups, keyed by domain group ID |
+| `skippedEmployees` | array | Employees that could not be updated |
+|   ↳ `email` | string | Employee email |
+|   ↳ `reason` | string | Why the employee was skipped |
+| `roleAdjustments` | array | Memberships given another role than the one requested |
+|   ↳ `email` | string | Employee email |
+|   ↳ `policyID` | string | Policy ID |
+|   ↳ `requestedRole` | string | Role requested |
+|   ↳ `effectiveRole` | string | Role given |
+|   ↳ `reason` | string | Why the role changed |
+| `skippedMemberships` | array | Memberships skipped, such as on a personal policy |
+|   ↳ `email` | string | Employee email |
+|   ↳ `policyID` | string | Policy ID |
+|   ↳ `reason` | string | Why the membership was skipped |
+| `pendingRemovals` | array | Terminated employees not yet removed; empty when there are none |
+|   ↳ `email` | string | Employee email |
+|   ↳ `policyID` | string | Policy ID |
+|   ↳ `removeAfter` | string | When the employee will be removed |
+|   ↳ `reason` | string | Why the employee was not removed yet |
+
+</ReferenceDetails>
+
+### Expensify Create Expenses
+
+Create one or more expenses in an Expensify account, optionally on a report and with a category, tag, and tax rate. Creating expenses in another user’s account needs advanced permissions from Expensify.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeEmail` | string | Yes | Email of the Expensify account to create the expenses in |
+| `expenses` | json | Yes | JSON array of expenses. Each needs merchant, created \(yyyy-mm-dd\), amount \(whole cents, such as 1234 for 12.34\), and currency \(three-letter code\), and may set externalID, category, tag, billable, reimbursable, comment, reportID, policyID, and tax \(\{ rateID, amount \}\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `transactions` | array | The expenses created |
+|   ↳ `transactionId` | string | Expense ID |
+|   ↳ `amount` | number | Amount in cents |
+|   ↳ `currency` | string | Three-letter currency code |
+|   ↳ `merchant` | string | Merchant name |
+|   ↳ `created` | string | Expense date \(yyyy-mm-dd\) |
+
+</ReferenceDetails>
+
+### Expensify Create Report
+
+Create an expense report with its expenses in a user’s Expensify account. Expensify must first enable this for your domain (ask concierge@expensify.com), and the account must be a domain and policy admin.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeEmail` | string | Yes | Email of the Expensify account to create the report in |
+| `policyId` | string | Yes | ID of the policy to create the report in |
+| `title` | string | Yes | Report title |
+| `reportFields` | json | No | JSON object of the policy’s report field values, keyed by field name with every non-alphanumeric character replaced by an underscore, such as \{ "reason_of_trip": "Business trip" \} |
+| `expenses` | json | Yes | JSON array of expenses for the report. Each needs date \(yyyy-mm-dd\), currency \(three-letter code\), merchant, and amount \(whole cents, such as 1234 for 12.34\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reportId` | string | ID of the new report |
+| `reportName` | string | Name of the new report |
+
+</ReferenceDetails>
+
+### Expensify Mark Reports Reimbursed
+
+Mark approved Expensify reports as reimbursed, by report ID or by date range. Reports in any other status are skipped and listed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `reportIds` | string | No | Comma-separated report IDs to mark. Required unless a start date is given |
+| `startDate` | string | No | Mark reports submitted or created on or after this date \(yyyy-mm-dd\). Required unless report IDs are given |
+| `endDate` | string | No | Mark reports submitted or created on or before this date \(yyyy-mm-dd\) |
+| `paymentSource` | string | No | Where the payment was made, such as ADP \(1 to 100 characters\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reportIds` | array | IDs of the reports marked as reimbursed |
+| `skippedReports` | array | Reports skipped because of their status; empty when none were |
+|   ↳ `reportId` | string | Report ID |
+|   ↳ `reason` | string | Why the report was not updated |
+| `failedReports` | array | Reports that failed to update for another reason; empty when none did |
+|   ↳ `reportId` | string | Report ID |
+|   ↳ `reason` | string | Why the report was not updated |
+
+</ReferenceDetails>
+
+### Expensify Export Reports
+
+Export Expensify reports and their expenses to a CSV, Excel, text, JSON, or XML file, chosen by report ID or by date range, and get the file name to download. Can also mark the reports as exported or email a link to the file.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `reportIds` | string | No | Comma-separated report IDs to export. Required unless a start date or approved-after date is given |
+| `startDate` | string | No | Export reports submitted or created on or after this date \(yyyy-mm-dd\). Required unless report IDs or an approved-after date are given |
+| `endDate` | string | No | Export reports submitted or created on or before this date \(yyyy-mm-dd\). Required when the start or approved-after date is over a year ago; the range cannot exceed one year |
+| `approvedAfter` | string | No | Export only reports approved on or after this date \(yyyy-mm-dd\) |
+| `policyIds` | string | No | Comma-separated policy IDs the reports must belong to |
+| `reportStates` | string | No | Comma-separated report states to export: OPEN, SUBMITTED, APPROVED, REIMBURSED, ARCHIVED |
+| `markedAsExported` | string | No | Skip reports already marked as exported with this label |
+| `limit` | number | No | Most reports to export |
+| `employeeEmail` | string | No | Export the reports of this account instead; restricted to certain domains, and Open reports are then left out |
+| `fileExtension` | string | No | File format: csv \(default\), xls, xlsx, txt, json, or xml |
+| `fileBasename` | string | No | Start of the file name; Expensify adds a random part to keep it unique. Defaults to export |
+| `template` | string | No | FreeMarker template that formats the file. Defaults to one row per expense \(report, submitter, date, merchant, amount, currency, category, tag, comment\) for every format but xml, which needs a template |
+| `markAsExportedLabel` | string | No | After the export, mark the reports as exported with this label |
+| `emailRecipients` | string | No | Comma-separated emails to send a link to the file to |
+| `emailMessage` | string | No | Message of the email sent to the recipients: plain text or FreeMarker, where the filenames list names the generated files |
+| `test` | boolean | No | Make the file without marking the reports or sending the email |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fileName` | string | Name of the generated file; pass it to Download Export File |
+
+</ReferenceDetails>
+
+### Expensify Export Card Reconciliation
+
+Export a domain’s company card transactions for a date range to a CSV, text, JSON, or XML file, all of them or only unreported ones, and get the file name to download. Needs credentials of a domain admin.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Domain to reconcile, such as example.com |
+| `startDate` | string | Yes | First day of card transactions to include \(yyyy-mm-dd\) |
+| `endDate` | string | Yes | Last day of card transactions to include \(yyyy-mm-dd\) |
+| `cardScope` | string | Yes | Which card transactions to include: unreported or all |
+| `feed` | string | No | Card feed to include; defaults to all feeds \(export_all_feeds\) |
+| `fileExtension` | string | No | File format: csv \(default\), txt, json, or xml |
+| `template` | string | No | FreeMarker reconciliation template that formats the file. Defaults to Expensify’s own reconciliation template for csv and txt, and a JSON version of it for json; xml needs a template |
+| `emailRecipients` | string | No | Comma-separated emails to send a link to the file to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fileName` | string | Name of the generated file; pass it to Download Export File with the reconciliation file system |
+
+</ReferenceDetails>
+
+### Expensify Download Export File
+
+Download a file made by Export Reports or Export Card Reconciliation, by the file name the export returned.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileName` | string | Yes | File name returned by the export |
+| `fileSystem` | string | No | Where the file was made: integrationServer \(default\) for Export Reports, or reconciliation for Export Card Reconciliation |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | The downloaded export file |
+
+</ReferenceDetails>
+
+### Expensify List Domain Cards
+
+List the company cards assigned at the domain level in Expensify, with each card’s holder, bank, and last import.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Domain whose cards to list, such as example.com |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `cards` | array | Cards assigned at the domain level |
+|   ↳ `cardId` | number | Card ID |
+|   ↳ `cardName` | string | Card name |
+|   ↳ `cardNumber` | string | Masked card number, such as 1234XXXXXXXX1979 |
+|   ↳ `bank` | string | Bank or card feed |
+|   ↳ `email` | string | Email of the cardholder |
+|   ↳ `externalEmployeeId` | string | External employee ID of the cardholder |
+|   ↳ `created` | string | When the card was added \(yyyy-mm-dd hh:mm:ss\) |
+|   ↳ `lastImport` | string | When transactions were last imported; empty if never |
+|   ↳ `lastImportResult` | number | Result code of the last import, 200 on success |
+|   ↳ `reimbursable` | boolean | Whether expenses on the card are reimbursable |
+|   ↳ `scrapeMinDate` | string | Earliest transaction date imported; empty if not set |
+
+</ReferenceDetails>
+
+

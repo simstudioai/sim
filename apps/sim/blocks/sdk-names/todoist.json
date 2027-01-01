@@ -1,0 +1,50 @@
+{
+  "namespace": "todoist",
+  "methods": {
+    "todoist_archive_project": "archiveProject",
+    "todoist_archive_section": "archiveSection",
+    "todoist_close_task": "completeTask",
+    "todoist_create_comment": "createComment",
+    "todoist_create_label": "createLabel",
+    "todoist_create_project": "createProject",
+    "todoist_create_section": "createSection",
+    "todoist_create_task": "createTask",
+    "todoist_delete_comment": "deleteComment",
+    "todoist_delete_label": "deleteLabel",
+    "todoist_delete_project": "deleteProject",
+    "todoist_delete_section": "deleteSection",
+    "todoist_delete_task": "deleteTask",
+    "todoist_filter_tasks": "filterTasks",
+    "todoist_get_comment": "getComment",
+    "todoist_get_label": "getLabel",
+    "todoist_get_project": "getProject",
+    "todoist_get_section": "getSection",
+    "todoist_get_task": "getTask",
+    "todoist_list_archived_projects": "listArchivedProjects",
+    "todoist_list_comments": "listComments",
+    "todoist_list_completed_tasks": "listCompletedTasks",
+    "todoist_list_labels": "listLabels",
+    "todoist_list_project_collaborators": "listProjectCollaborators",
+    "todoist_list_projects": "listProjects",
+    "todoist_list_sections": "listSections",
+    "todoist_list_tasks": "listTasks",
+    "todoist_move_task": "moveTask",
+    "todoist_quick_add_task": "quickAddTask",
+    "todoist_reopen_task": "reopenTask",
+    "todoist_search_labels": "searchLabels",
+    "todoist_search_projects": "searchProjects",
+    "todoist_search_sections": "searchSections",
+    "todoist_unarchive_project": "unarchiveProject",
+    "todoist_unarchive_section": "unarchiveSection",
+    "todoist_update_comment": "updateComment",
+    "todoist_update_label": "updateLabel",
+    "todoist_update_project": "updateProject",
+    "todoist_update_section": "updateSection",
+    "todoist_update_task": "updateTask"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

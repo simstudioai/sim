@@ -1,6 +1,9 @@
 {
   "title": "Azure OpenAI",
   "pages": [
+    "gpt-6-3-astra",
+    "gpt-6-2-astra",
+    "gpt-6-2-sol",
     "gpt-6-1-sol",
     "gpt-6-1-terra",
     "gpt-6-sol",
@@ -30,6 +33,9 @@
     "model-router"
   ],
   "labels": {
+    "gpt-6-3-astra": "GPT-6.3 Astra",
+    "gpt-6-2-astra": "GPT-6.2 Astra",
+    "gpt-6-2-sol": "GPT-6.2 Sol",
     "gpt-6-1-sol": "GPT-6.1 Sol",
     "gpt-6-1-terra": "GPT-6.1 Terra",
     "gpt-6-sol": "GPT-6 Sol",

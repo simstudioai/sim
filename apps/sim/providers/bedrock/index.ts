@@ -41,6 +41,7 @@ import {
   toBedrockConversationUsage,
 } from '@/providers/bedrock/usage'
 import {
+  bedrockFailureLogLevel,
   checkForForcedToolUsage,
   createReadableStreamFromBedrockStream,
   generateToolUseId,
@@ -651,9 +652,9 @@ export const bedrockProvider: ProviderConfig = {
 
     try {
       const initialCallTime = Date.now()
-      const originalToolChoice = toolChoice
       const forcedTools = preparedTools?.forcedTools || []
       let usedForcedTools: string[] = []
+      let nextToolChoice = toolChoice
 
       const command = new ConverseCommand(
         await prepareConversationGeneration(request, 'bedrock', {
@@ -727,7 +728,7 @@ export const bedrockProvider: ProviderConfig = {
 
       const firstCheckResult = checkForForcedToolUsage(
         toolUseBlocks,
-        originalToolChoice,
+        toolChoice,
         forcedTools,
         usedForcedTools
       )
@@ -952,8 +953,7 @@ export const bedrockProvider: ProviderConfig = {
         const thisToolsTime = Date.now() - toolsStartTime
         toolsTime += thisToolsTime
 
-        let nextToolChoice = toolChoice
-        if (typeof originalToolChoice === 'object' && hasUsedForcedTool && forcedTools.length > 0) {
+        if (typeof nextToolChoice === 'object' && hasUsedForcedTool) {
           const remainingTools = forcedTools.filter((tool) => !usedForcedTools.includes(tool))
 
           if (remainingTools.length > 0) {
@@ -963,9 +963,6 @@ export const bedrockProvider: ProviderConfig = {
             nextToolChoice = { auto: {} }
             logger.info('All forced tools have been used, switching to auto')
           }
-        } else if (hasUsedForcedTool && typeof originalToolChoice === 'object') {
-          nextToolChoice = { auto: {} }
-          logger.info('Switching to auto tool choice after forced tool was used')
         }
 
         const nextModelStartTime = Date.now()
@@ -1165,7 +1162,11 @@ export const bedrockProvider: ProviderConfig = {
       const providerEndTimeISO = new Date(providerEndTime).toISOString()
       const totalDuration = providerEndTime - providerStartTime
 
-      logger[providerFailureLogLevel(error, request.abortSignal)]('Error in Bedrock request:', {
+      const level = bedrockFailureLogLevel(
+        error,
+        providerFailureLogLevel(error, request.abortSignal)
+      )
+      logger[level]('Error in Bedrock request:', {
         error,
         duration: totalDuration,
       })

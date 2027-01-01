@@ -75,8 +75,7 @@ v1LogsMetaMockFns.mockCreateApiResponse.mockImplementation((body: unknown) => ({
   headers: {},
 }))
 
-const mockSaveWorkflowToNormalizedTables =
-  workflowsPersistenceUtilsMockFns.mockSaveWorkflowToNormalizedTables
+const mockSaveAdmittedWorkflowState = workflowsPersistenceUtilsMockFns.mockSaveAdmittedWorkflowState
 const mockAssertFolderMutable = workflowAuthzMockFns.mockAssertFolderMutable
 const mockAssertFolderInWorkspace = workflowAuthzMockFns.mockAssertFolderInWorkspace
 const mockDbDelete = dbChainMockFns.delete
@@ -141,7 +140,7 @@ describe('POST /api/v1/workflows/import', () => {
       warnings: [],
     }))
     mockParseWorkflowJson.mockReturnValue({ data: { ...PARSED_STATE }, errors: [] })
-    mockSaveWorkflowToNormalizedTables.mockResolvedValue({ success: true })
+    mockSaveAdmittedWorkflowState.mockResolvedValue({ success: true })
     mockPerformCreateWorkflow.mockResolvedValue({
       success: true,
       workflow: {
@@ -201,7 +200,7 @@ describe('POST /api/v1/workflows/import', () => {
   it('deletes the created row and returns 500 when persisting state fails', async () => {
     const whereSpy = vi.fn().mockResolvedValue(undefined)
     mockDbDelete.mockReturnValue({ where: whereSpy })
-    mockSaveWorkflowToNormalizedTables.mockResolvedValue({ success: false, error: 'boom' })
+    mockSaveAdmittedWorkflowState.mockResolvedValue({ success: false, error: 'boom' })
 
     const response = await POST(makeRequest(validBody()))
 

@@ -1,3 +1,4 @@
+import { markFailureKind } from '@/lib/core/errors/failure-log'
 import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import {
   type PinnedConnectionPool,
@@ -15,6 +16,7 @@ import {
 } from '@/lib/knowledge/search/diagnostics'
 import {
   isGoogleDownloadPolicyReason,
+  isGoogleExportSizeReason,
   isGoogleQuotaReason,
   safeGoogleErrorReasons,
 } from '@/connectors/google-workspace/api-errors'
@@ -64,8 +66,46 @@ export class NativeSearchError extends Error {
   }
 }
 
+/**
+ * Sim's own refusal of a search or read, with `refusal`, a static snake_case code naming why, so
+ * diagnostics can tell refusals apart without logging their message.
+ */
+export class NativeRefusal extends NativeSearchError {
+  constructor(
+    readonly refusal: string,
+    message: string,
+    httpStatus?: number
+  ) {
+    super('unavailable', message, undefined, httpStatus)
+  }
+}
+
+/**
+ * Google's refusal to export or download a file whose owner, shared drive or data-loss policy
+ * disabled downloading for this user, with the provider's HTTP status when Google itself refused.
+ * Attributed to the provider: Google decided it from the file's own settings, never Sim.
+ */
+export function googleDownloadRefusal(httpStatus?: number): NativeSearchError {
+  return markFailureKind(
+    new NativeSearchError(
+      'unavailable',
+      'The file owner has disabled downloading for viewers. Open the source.',
+      undefined,
+      httpStatus,
+      'provider_policy'
+    ),
+    'third_party_client'
+  )
+}
+
 /** Provider requests one native search may make, including discovery and verification. */
 export const NATIVE_SEARCH_REQUEST_BUDGET = 30
+/**
+ * Response timeout for a request whose body the provider renders before it responds, such as a
+ * Google Docs export: a large document can take longer than ten seconds to start, and the read's
+ * own deadline already bounds the wait.
+ */
+export const NATIVE_DOCUMENT_BODY_TIMEOUT_MS = 15_000
 /** Decoded bytes allowed in any native provider response, including file downloads. */
 export const NATIVE_RESPONSE_MAX_BYTES = 4 * 1024 * 1024
 
@@ -109,10 +149,25 @@ export function createNativeClient(input: {
   requestBudget?: number
 }): NativeClient {
   let requests = 0
+  const budget = input.requestBudget ?? NATIVE_SEARCH_REQUEST_BUDGET
+  const charge = () => {
+    if (++requests > budget)
+      throw new NativeSearchError(
+        'unavailable',
+        'Request budget reached. Narrow the query.',
+        undefined,
+        undefined,
+        'request_budget_exceeded'
+      )
+  }
   async function request<T>(
     path: string,
     options:
-      | (NativeRequestOptions & { query?: Record<string, string | string[]>; body?: unknown })
+      | (NativeRequestOptions & {
+          query?: Record<string, string | string[]>
+          body?: unknown
+          uncharged?: boolean
+        })
       | undefined,
     read: (response: Awaited<ReturnType<typeof secureFetchWithValidation>>) => Promise<T>
   ) {
@@ -121,14 +176,7 @@ export function createNativeClient(input: {
       { transport: 'native_http', method: options?.body ? 'POST' : 'GET' },
       async (record) => {
         signal.throwIfAborted()
-        if (++requests > (input.requestBudget ?? NATIVE_SEARCH_REQUEST_BUDGET))
-          throw new NativeSearchError(
-            'unavailable',
-            'Request budget reached. Narrow the query.',
-            undefined,
-            undefined,
-            'request_budget_exceeded'
-          )
+        if (!options?.uncharged) charge()
         const url = new URL(input.origin)
         const service = options?.service ? NATIVE_SERVICES[options.service] : undefined
         if (service) {
@@ -156,7 +204,7 @@ export function createNativeClient(input: {
           method: options?.body ? 'POST' : 'GET',
           ...(options?.body ? { body: JSON.stringify(options.body) } : {}),
           signal,
-          timeout: 10_000,
+          timeout: options?.timeoutMs ?? 10_000,
           maxResponseBytes: NATIVE_RESPONSE_MAX_BYTES,
           maxRedirects: service?.maxRedirects ?? 0,
           ...(service?.maxRedirects
@@ -180,6 +228,7 @@ export function createNativeClient(input: {
           /** Reading the small error body also returns a pooled connection for reuse. */
           let quotaExceeded = false
           let downloadRestricted = false
+          let exportTooLarge = false
           let providerMessages: string[] = []
           if (response.status === 403 && url.hostname.endsWith('.googleapis.com')) {
             const body = await response.json().catch(() => null)
@@ -191,6 +240,7 @@ export function createNativeClient(input: {
             quotaExceeded =
               error.status === 'RESOURCE_EXHAUSTED' || reasons.some(isGoogleQuotaReason)
             downloadRestricted = reasons.some(isGoogleDownloadPolicyReason)
+            exportTooLarge = reasons.some(isGoogleExportSizeReason)
             record({ providerReasons: safeGoogleErrorReasons(reasons) })
           } else if (
             (response.status === 400 || response.status === 422) &&
@@ -217,13 +267,14 @@ export function createNativeClient(input: {
               'provider_rate_limited'
             )
           }
-          if (downloadRestricted)
+          if (downloadRestricted) throw googleDownloadRefusal(response.status)
+          if (exportTooLarge)
             throw new NativeSearchError(
               'unavailable',
-              'The file owner has disabled downloading for viewers. Open the source.',
+              'This file is too large for Google to export (over 10 MB). Open the source.',
               undefined,
               response.status,
-              'provider_policy'
+              'provider_http_error'
             )
           if (response.status === 401 || response.status === 403)
             throw new NativeSearchError(
@@ -251,15 +302,15 @@ export function createNativeClient(input: {
     )
   }
   return withJsonMemo({
+    charge,
+    remaining: () => Math.max(0, budget - requests),
     async json(path, options) {
       return request(path, options, (response) => response.json())
     },
     async bytes(path, query, options) {
       try {
-        return await request(
-          path,
-          { query, service: options?.service, signal: options?.signal },
-          async (response) => Buffer.from(await response.arrayBuffer())
+        return await request(path, { ...options, query }, async (response) =>
+          Buffer.from(await response.arrayBuffer())
         )
       } catch (error) {
         input.signal.throwIfAborted()
@@ -267,11 +318,7 @@ export function createNativeClient(input: {
       }
     },
     async text(path, query, options) {
-      return request(
-        path,
-        { query, service: options?.service, signal: options?.signal },
-        (response) => response.text()
-      )
+      return request(path, { ...options, query }, (response) => response.text())
     },
   })
 }
@@ -284,6 +331,7 @@ export function createNativeClient(input: {
 export function withRequestSignal(client: NativeClient, signal: AbortSignal): NativeClient {
   const scoped = (own?: AbortSignal) => (own ? AbortSignal.any([own, signal]) : signal)
   return {
+    ...client,
     json: (path, options) =>
       client.json(
         path,

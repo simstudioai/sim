@@ -23,7 +23,6 @@ import { DropOverlay } from '@/app/workspace/[workspaceId]/home/components/user-
 import { InputToolbar } from '@/app/workspace/[workspaceId]/home/components/user-input/components/input-toolbar'
 import { MicButton } from '@/app/workspace/[workspaceId]/home/components/user-input/components/mic-button/mic-button'
 import { MicrophonePermissionHelp } from '@/app/workspace/[workspaceId]/home/components/user-input/components/microphone-permission-help/microphone-permission-help'
-import type { ModelSelectorOptions } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
 import {
   PromptEditor,
   usePromptEditor,
@@ -66,7 +65,6 @@ interface ComposerProps {
   attachments?: ReactNode
   resourceActions?: ReactNode
   toolbarActions?: ReactNode
-  modelSelectorOptions?: ModelSelectorOptions
 }
 
 /** Organization composer with scoped resources, attachments, voice, and draft restoration. */
@@ -89,7 +87,6 @@ export function Composer({
   attachments,
   resourceActions,
   toolbarActions,
-  modelSelectorOptions,
 }: ComposerProps) {
   const attachedFilesRef = useRef(files.attachedFiles)
   attachedFilesRef.current = files.attachedFiles
@@ -362,8 +359,7 @@ export function Composer({
       ) : (
         <InputToolbar
           plan={requestMode === 'plan'}
-          showModelSelector={!imagesOnly}
-          modelSelectorOptions={imagesOnly ? undefined : modelSelectorOptions}
+          showEffortSelector={!imagesOnly}
           leadingControls={leadingControls}
           voiceControl={voiceControl}
           submitControl={submitControl}

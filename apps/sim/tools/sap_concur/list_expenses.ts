@@ -1,10 +1,11 @@
 import type { ListExpensesParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listExpensesTool: InternalToolConfig<ListExpensesParams, SapConcurResponse> = {
   id: 'sap_concur_list_expenses',
@@ -14,48 +15,7 @@ export const listExpensesTool: InternalToolConfig<ListExpensesParams, SapConcurR
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     userId: {
       type: 'string',
       required: true,
@@ -76,16 +36,11 @@ export const listExpensesTool: InternalToolConfig<ListExpensesParams, SapConcurR
     },
   },
   operation: {
-    input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = trimRequired(params.contextType, 'contextType')
-      const reportId = trimRequired(params.reportId, 'reportId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reports/${encodeURIComponent(reportId)}/expenses`,
-        method: 'GET',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/expensereports/v4/users/${safeUrlPathSegment(params.userId, 'userId')}/context/${safeUrlPathSegment(params.contextType, 'contextType')}/reports/${safeUrlPathSegment(params.reportId, 'reportId')}/expenses`,
+      method: 'GET',
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
@@ -215,7 +170,20 @@ export const listExpensesTool: InternalToolConfig<ListExpensesParams, SapConcurR
             description: 'Expense source identifiers',
             optional: true,
           },
-          links: { type: 'array', description: 'HATEOAS links', optional: true },
+          links: {
+            type: 'array',
+            description: 'HATEOAS links',
+            optional: true,
+            items: {
+              type: 'json',
+              properties: {
+                rel: { type: 'string', description: 'Link relation' },
+                href: { type: 'string', description: 'Link URL' },
+                method: { type: 'string', description: 'HTTP method' },
+                isTemplated: { type: 'boolean', description: 'Whether href is a URI template' },
+              },
+            },
+          },
         },
       },
     },

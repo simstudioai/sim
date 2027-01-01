@@ -60,6 +60,7 @@ async function resolveZoomChallengeSecrets(
     .select({
       providerConfig: webhook.providerConfig,
       userId: workflow.userId,
+      ownerIsStandIn: workflow.ownerIsStandIn,
       workspaceId: workflow.workspaceId,
     })
     .from(webhook)
@@ -77,7 +78,7 @@ async function resolveZoomChallengeSecrets(
          * answer, so an owner who left the workspace would take the webhook down
          * at the provider rather than drop one request.
          */
-        const envVars = await resolveBackgroundWebhookEnv(row.userId, row.workspaceId ?? undefined)
+        const envVars = await resolveBackgroundWebhookEnv(row, row.workspaceId ?? undefined)
         const config = await resolveEnvVarsInObject(
           rawConfig,
           row.userId,

@@ -2,6 +2,7 @@ import type { GetTravelProfileParams, SapConcurResponse } from '@/tools/sap_conc
 import {
   baseSapConcurInput,
   buildListQuery,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
@@ -19,48 +20,7 @@ export const getTravelProfileTool: InternalToolConfig<GetTravelProfileParams, Sa
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     useridType: {
       type: 'string',
       required: false,

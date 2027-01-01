@@ -11,6 +11,7 @@ import {
   initialOmniboxHighlight,
   mergeSuggestionSources,
   rankSuggestions,
+  resolveUrlBarInput,
   SUGGESTION_TIER,
   type SuggestionTier,
   type UrlSuggestion,
@@ -229,5 +230,22 @@ describe('hostFirstUrl', () => {
   it('leaves anything that is not a web address alone', () => {
     expect(hostFirstUrl('about:blank')).toBeNull()
     expect(hostFirstUrl('not a url')).toBeNull()
+  })
+})
+
+describe('resolveUrlBarInput', () => {
+  it('opens an internationalised domain rather than searching for it', () => {
+    expect(resolveUrlBarInput('bücher.de')).toBe('https://bücher.de')
+    expect(resolveUrlBarInput('пример.рф/путь')).toBe('https://пример.рф/путь')
+    expect(resolveUrlBarInput('例え.jp')).toBe('https://例え.jp')
+    // Thai vowel signs are combining marks, not letters.
+    expect(resolveUrlBarInput('ตัวอย่าง.ไทย')).toBe('https://ตัวอย่าง.ไทย')
+  })
+
+  it('opens a *.localhost dev server over http, like localhost itself', () => {
+    expect(resolveUrlBarInput('app.localhost:5173')).toBe('http://app.localhost:5173')
+    expect(resolveUrlBarInput('bücher.localhost:5173')).toBe('http://bücher.localhost:5173')
+    expect(resolveUrlBarInput('localhost:3000/x')).toBe('http://localhost:3000/x')
+    expect(resolveUrlBarInput('notlocalhost.com')).toBe('https://notlocalhost.com')
   })
 })

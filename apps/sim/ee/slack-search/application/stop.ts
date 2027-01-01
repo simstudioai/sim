@@ -94,12 +94,13 @@ export const stopSlackSearchThread: OperationUseCase<
       AbortSignal.timeout(10_000)
     )
     if (!sender) throw new SlackSearchIdentityError()
-    const userId = await resolveSlackSearchMember(
-      installation.organizationId,
-      installation.teamId,
-      input.event.user,
-      sender.email
-    )
+    const userId = await resolveSlackSearchMember({
+      appKind: secret.appKind,
+      organizationId: installation.organizationId,
+      teamId: installation.teamId,
+      slackUserId: input.event.user,
+      email: sender.email,
+    })
     const issuedAt = new Date()
     await authorizeOrganizationOperation(
       {

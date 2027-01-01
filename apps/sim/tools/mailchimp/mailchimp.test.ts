@@ -2,8 +2,11 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
+import { MailchimpBlock } from '@/blocks/blocks/mailchimp'
+import { extractErrorMessage } from '@/tools/error-extractors'
 import { mailchimpAddMemberTagsTool } from '@/tools/mailchimp/add_member_tags'
 import { mailchimpCreateBatchOperationTool } from '@/tools/mailchimp/create_batch_operation'
+import { mailchimpCreateCampaignTool } from '@/tools/mailchimp/create_campaign'
 import { mailchimpGetMemberTool } from '@/tools/mailchimp/get_member'
 import { mailchimpGetSegmentTool } from '@/tools/mailchimp/get_segment'
 import { mailchimpRemoveMemberTagsTool } from '@/tools/mailchimp/remove_member_tags'
@@ -116,5 +119,103 @@ describe('Mailchimp campaign and audience requests', () => {
       bodyOf(mailchimpUpdateAudienceTool, { apiKey, listId: 'list1', emailTypeOption })
     expect(update(' True ')).toMatchObject({ email_type_option: true })
     expect(() => update('yes')).toThrow('emailTypeOption must be "true" or "false"')
+  })
+})
+
+describe('Mailchimp API host', () => {
+  it('refuses a key whose data center suffix would point the request at another host', () => {
+    for (const key of ['abc-evil.example#', 'abc-us1.evil.example', 'abc-us1/../x', 'abc']) {
+      expect(() =>
+        urlOf(mailchimpGetMemberTool, { apiKey: key, listId: 'l', subscriberEmail: 'h' })
+      ).toThrow(/Invalid Mailchimp API key format/)
+    }
+  })
+})
+
+describe('Mailchimp JSON inputs', () => {
+  it('sends settings that arrive already parsed from another block', () => {
+    expect(
+      bodyOf(mailchimpCreateCampaignTool, {
+        apiKey,
+        campaignType: 'regular',
+        campaignSettings: { subject_line: 'Hi' } as unknown as string,
+      })
+    ).toEqual({ type: 'regular', settings: { subject_line: 'Hi' } })
+  })
+
+  it('refuses invalid JSON instead of creating the campaign without it', () => {
+    expect(() =>
+      bodyOf(mailchimpCreateCampaignTool, {
+        apiKey,
+        campaignType: 'regular',
+        campaignSettings: '{"subject_line": ',
+      })
+    ).toThrow('Campaign settings must be valid JSON')
+  })
+})
+
+describe('Mailchimp block params', () => {
+  const buildParams = MailchimpBlock.tools.config?.params
+  if (!buildParams) throw new Error('Mailchimp block has no params builder')
+
+  it('filters campaigns and automations by their own status, not a leftover member status', () => {
+    expect(
+      buildParams({
+        operation: 'get_campaigns',
+        apiKey,
+        status: 'subscribed',
+        campaignStatus: 'sent',
+      })
+    ).toMatchObject({ status: 'sent' })
+    expect(
+      buildParams({
+        operation: 'get_automations',
+        apiKey,
+        status: 'subscribed',
+        automationStatus: '',
+      })
+    ).not.toHaveProperty('status')
+  })
+
+  it('never sends a value left in a shared field by another operation', () => {
+    const upsert = buildParams({
+      operation: 'add_or_update_member',
+      apiKey,
+      status: 'subscribed',
+      tags: '[{"name": "Old", "status": "inactive"}]',
+    })
+    expect(upsert).not.toHaveProperty('status')
+    expect(upsert).not.toHaveProperty('tags')
+    expect(buildParams({ operation: 'get_campaigns', apiKey, listId: 'old' })).not.toHaveProperty(
+      'listId'
+    )
+    expect(
+      buildParams({ operation: 'add_member', apiKey, memberTags: 'VIP', listId: 'l' })
+    ).toMatchObject({ tags: 'VIP', listId: 'l' })
+    expect(
+      buildParams({ operation: 'get_member_tags', apiKey, count: '5', offset: '100' })
+    ).not.toHaveProperty('offset')
+    expect(
+      buildParams({ operation: 'get_member_tags', apiKey, offset: '100', memberTagsOffset: '10' })
+    ).toMatchObject({ offset: '10' })
+  })
+})
+
+describe('Mailchimp errors', () => {
+  it('reports the detail and each rejected field', () => {
+    const message = extractErrorMessage(
+      {
+        status: 400,
+        statusText: 'Bad Request',
+        data: {
+          title: 'Invalid Resource',
+          detail: 'The resource submitted could not be validated.',
+          errors: [{ field: 'email_address', message: 'This value should be a valid email.' }],
+        },
+      },
+      'mailchimp-errors'
+    )
+    expect(message).toContain('The resource submitted could not be validated.')
+    expect(message).toContain('email_address: This value should be a valid email.')
   })
 })

@@ -1,3 +1,4 @@
+import { MICROSOFT_CLOUDS } from '@sim/deployment-config/microsoft-clouds'
 import { MICROSOFT_DATAVERSE_PROVIDER_ID } from './microsoft-dataverse'
 import { OAUTH_PROVIDERS } from './oauth'
 import type {
@@ -1005,6 +1006,55 @@ export function getMissingRequiredScopes(
   }
 
   return missing
+}
+
+const MICROSOFT_GRAPH_SCOPE_PREFIXES = Object.values(MICROSOFT_CLOUDS).map(
+  (cloud) => `${cloud.graphOrigin}/`
+)
+
+/**
+ * A Microsoft Graph scope without its resource prefix: a token response may report
+ * `https://graph.microsoft.com/Mail.Read` for the `Mail.Read` Sim asked for.
+ */
+function unqualifiedGraphScope(scope: string): string {
+  const prefix = MICROSOFT_GRAPH_SCOPE_PREFIXES.find((graphPrefix) => scope.startsWith(graphPrefix))
+  return prefix ? scope.slice(prefix.length) : scope
+}
+
+/** A Graph `X.ReadWrite[.All]` grant includes `X.Read[.All]`, which a token may not list. */
+function withImpliedGraphReads(scopes: string[]): string[] {
+  const implied = scopes.flatMap((scope) => {
+    const match = /^(.+)\.ReadWrite(\..+)?$/.exec(scope)
+    return match ? [`${match[1]}.Read${match[2] ?? ''}`] : []
+  })
+  return [...scopes, ...implied]
+}
+
+/**
+ * Scopes Sim's connect flow requests for `providerId` today that a connection's stored grant lacks:
+ * what reconnecting would grant. Informational: a connection keeps working for the tools its
+ * grant covers. A service's `optionalScopes` are left out, since adding one never asks a connected
+ * account to reconnect.
+ *
+ * Empty when the answer is unknown, never "missing everything": a grant stored without a scope
+ * list (the provider reports none), a provider with no service config, or Microsoft Dataverse,
+ * whose connect scopes depend on the environment each connection binds. `grantedScope` is the
+ * account's stored scope string, space- or comma-separated.
+ */
+export function getMissingConnectionScopes(
+  providerId: string | null | undefined,
+  grantedScope: string | null | undefined
+): string[] {
+  if (!providerId || providerId === MICROSOFT_DATAVERSE_PROVIDER_ID) return []
+  const granted = grantedScope?.split(/[\s,]+/).filter(Boolean) ?? []
+  if (granted.length === 0) return []
+  const service = getServiceConfigByProviderId(providerId)
+  if (!service) return []
+  const optionalScopes = new Set(service.optionalScopes ?? [])
+  return getMissingRequiredScopes(
+    { scopes: withImpliedGraphReads(granted.map(unqualifiedGraphScope)) },
+    service.scopes.filter((scope) => !optionalScopes.has(scope))
+  )
 }
 
 /**

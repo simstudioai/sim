@@ -256,6 +256,7 @@ export const gcsDestination: DrainDestination<GCSDestinationConfig, GCSDestinati
   displayName: 'Google Cloud Storage',
   configSchema: gcsConfigSchema,
   credentialsSchema: gcsCredentialsSchema,
+  credentialDestination: () => 'fixed',
 
   async test({ config, credentials, signal }) {
     const account = parseServiceAccount(credentials.serviceAccountJson)

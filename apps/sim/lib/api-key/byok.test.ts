@@ -57,7 +57,7 @@ import {
 import { useProvidersStore } from '@/stores/providers/store'
 
 const mockDecryptSecret = encryptionMockFns.mockDecryptSecret
-const { mockGetHostedModels } = providersModelsMockFns
+const { mockGetHostedModels, mockIsBYOKOnlyModel } = providersModelsMockFns
 
 setEnvFlags({ isHosted: true })
 setEnv({
@@ -358,29 +358,15 @@ describe('getApiKeyWithBYOK provider classification', () => {
   beforeEach(() => {
     resetDbChainMock()
     setEnvFlags({ isHosted: true })
-    setEnv({ AZURE_OPENAI_API_KEY: 'azure-env-key', VLLM_API_KEY: 'vllm-env-key' })
+    setEnv({
+      AZURE_OPENAI_API_KEY: 'azure-env-key',
+      AZURE_ANTHROPIC_API_KEY: 'azure-anthropic-env-key',
+      VLLM_API_KEY: 'vllm-env-key',
+    })
     dbChainMockFns.orderBy.mockResolvedValue([storedKey('other-provider-key')])
     mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
       decrypted: encrypted.replace('encrypted-', 'decrypted-'),
     }))
-  })
-
-  it('keeps Azure credentials when dynamic discovery contains the same model ID', async () => {
-    const model = 'AZURE/CustomDeployment'
-    vi.mocked(useProvidersStore.getState).mockReturnValue({
-      providers: Object.fromEntries(
-        dynamicProviders.map((provider) => [
-          provider,
-          { models: provider === 'ollama' ? [model] : [] },
-        ])
-      ),
-    } as ReturnType<typeof useProvidersStore.getState>)
-
-    const result = await getApiKeyWithBYOK('azure-openai', model, uniqueWorkspaceId())
-
-    expect(result).toEqual({ apiKey: 'azure-env-key', isBYOK: false })
-    expect(dbChainMockFns.where).not.toHaveBeenCalled()
-    expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
   })
 
   it.each([['vertex', 'vertex/CustomDeployment', 'vertex-access-token']])(
@@ -393,32 +379,44 @@ describe('getApiKeyWithBYOK provider classification', () => {
       expect(await getApiKeyWithBYOK(provider, model, uniqueWorkspaceId(), apiKey)).toEqual({
         apiKey,
         isBYOK: false,
+        source: 'caller',
       })
       expect(dbChainMockFns.where).not.toHaveBeenCalled()
     }
   )
 
   it.each([
-    ['ollama', undefined, 'empty'],
-    ['vllm', undefined, ''],
-    ['vllm', 'caller-key', 'caller-key'],
+    ['ollama', undefined, 'empty', 'deployment'],
+    ['vllm', undefined, '', 'deployment'],
+    ['vllm', 'caller-key', 'caller-key', 'caller'],
+    ['azure-openai', undefined, '', 'deployment'],
+    ['azure-anthropic', undefined, '', 'deployment'],
   ])(
     'resolves %s auth for a custom unprefixed model (caller key %s)',
-    async (provider, callerKey, apiKey) => {
+    async (provider, callerKey, apiKey, source) => {
       expect(
         await getApiKeyWithBYOK(provider, 'MyCustomModel', uniqueWorkspaceId(), callerKey)
       ).toEqual({
         apiKey,
         isBYOK: false,
+        source,
       })
       expect(dbChainMockFns.where).not.toHaveBeenCalled()
     }
   )
 
-  it('uses Bedrock credentials for an uncataloged inference profile', async () => {
+  it.each([
+    ['the author on hosted Sim, which never lends its AWS account', true, 'caller'],
+    ['the deployment where self-hosted may lend its own', false, 'deployment'],
+  ])('attributes Bedrock credentials to %s', async (_, hosted, source) => {
+    setEnvFlags({ isHosted: hosted })
     expect(
       await getApiKeyWithBYOK('bedrock', 'BEDROCK/MyInferenceProfile', uniqueWorkspaceId())
-    ).toEqual({ apiKey: providersUtilsMock.PROVIDER_PLACEHOLDER_KEY, isBYOK: false })
+    ).toEqual({
+      apiKey: providersUtilsMock.PROVIDER_PLACEHOLDER_KEY,
+      isBYOK: false,
+      source,
+    })
     expect(dbChainMockFns.where).not.toHaveBeenCalled()
   })
 })
@@ -439,6 +437,7 @@ describe('getApiKeyWithBYOK for TypeSafe', () => {
     await expect(getApiKeyWithBYOK('typesafe', model, uniqueWorkspaceId())).resolves.toEqual({
       apiKey: 'hosted-typesafe-key',
       isBYOK: false,
+      source: 'hosted',
     })
     expect(mockGetRotatingApiKey).toHaveBeenCalledWith('typesafe')
   })
@@ -451,6 +450,7 @@ describe('getApiKeyWithBYOK for TypeSafe', () => {
       {
         apiKey: 'decrypted-organization-key',
         isBYOK: true,
+        source: 'workspace',
         scope: 'organization',
       }
     )
@@ -477,7 +477,7 @@ describe('getApiKeyWithBYOK for TypeSafe', () => {
     setEnvFlags({ isHosted: false })
     await expect(
       getApiKeyWithBYOK('typesafe', 'jev-latest', uniqueWorkspaceId(), 'caller-key')
-    ).resolves.toEqual({ apiKey: 'caller-key', isBYOK: false })
+    ).resolves.toEqual({ apiKey: 'caller-key', isBYOK: false, source: 'caller' })
     await expect(getApiKeyWithBYOK('typesafe', 'jev-latest', uniqueWorkspaceId())).rejects.toThrow(
       'API key is required'
     )
@@ -516,7 +516,7 @@ describe('getApiKeyWithBYOK for a payer without paid access', () => {
   it("serves the caller's own key as BYOK so its usage is never billed", async () => {
     await expect(
       getApiKeyWithBYOK('anthropic', HOSTED_MODEL, uniqueWorkspaceId(), 'caller-key')
-    ).resolves.toEqual({ apiKey: 'caller-key', isBYOK: true })
+    ).resolves.toEqual({ apiKey: 'caller-key', isBYOK: true, source: 'caller' })
     expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
   })
 
@@ -528,7 +528,12 @@ describe('getApiKeyWithBYOK for a payer without paid access', () => {
 
     await expect(
       getApiKeyWithBYOK('anthropic', HOSTED_MODEL, uniqueWorkspaceId())
-    ).resolves.toEqual({ apiKey: 'decrypted-own-key', isBYOK: true, scope: 'workspace' })
+    ).resolves.toEqual({
+      apiKey: 'decrypted-own-key',
+      isBYOK: true,
+      scope: 'workspace',
+      source: 'workspace',
+    })
     expect(mockMayUseHostedKey).not.toHaveBeenCalled()
   })
 
@@ -569,7 +574,12 @@ describe('getApiKeyWithBYOK for Fireworks', () => {
 
     const result = await getApiKeyWithBYOK('fireworks', HOSTED_POOL_MODEL, uniqueWorkspaceId())
 
-    expect(result).toEqual({ apiKey: 'decrypted-key-1', isBYOK: true, scope: 'workspace' })
+    expect(result).toEqual({
+      apiKey: 'decrypted-key-1',
+      isBYOK: true,
+      scope: 'workspace',
+      source: 'workspace',
+    })
     expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
   })
 
@@ -589,7 +599,11 @@ describe('getApiKeyWithBYOK for Fireworks', () => {
       uniqueWorkspaceId()
     )
 
-    expect(result).toEqual({ apiKey: 'platform-fireworks-key', isBYOK: false })
+    expect(result).toEqual({
+      apiKey: 'platform-fireworks-key',
+      isBYOK: false,
+      source: 'deployment',
+    })
   })
 })
 
@@ -620,6 +634,7 @@ describe.each([
     await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).resolves.toEqual({
       apiKey: 'platform-env-key',
       isBYOK: false,
+      source: 'deployment',
     })
   })
 })
@@ -657,8 +672,36 @@ describe.each([
     dbChainMockFns.orderBy.mockResolvedValue([])
     await expect(
       getApiKeyWithBYOK(provider, model, uniqueWorkspaceId(), 'caller-key')
-    ).resolves.toEqual({ apiKey: 'caller-key', isBYOK: false })
+    ).resolves.toEqual({ apiKey: 'caller-key', isBYOK: false, source: 'caller' })
     await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).rejects.toThrow(
+      'Add one under Settings → BYOK'
+    )
+    expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
+  })
+})
+
+describe('getApiKeyWithBYOK for a BYOK-only model of a hosted provider', () => {
+  beforeEach(() => {
+    resetDbChainMock()
+    setEnvFlags({ isHosted: true })
+    mockGetHostedModels.mockReturnValue(['grok-4.7'])
+    mockIsBYOKOnlyModel.mockImplementation((model) => model === 'grok-5-beta')
+    mockGetRotatingApiKey.mockReturnValue('platform-key')
+    mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
+      decrypted: encrypted.replace('encrypted-', 'decrypted-'),
+    }))
+  })
+
+  afterEach(() => mockIsBYOKOnlyModel.mockReturnValue(false))
+
+  it("runs on the workspace's key, and never on Sim's", async () => {
+    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey('xai-workspace')])
+    await expect(
+      getApiKeyWithBYOK('xai', 'grok-5-beta', uniqueWorkspaceId())
+    ).resolves.toMatchObject({ apiKey: 'decrypted-xai-workspace', isBYOK: true })
+
+    dbChainMockFns.orderBy.mockResolvedValue([])
+    await expect(getApiKeyWithBYOK('xai', 'grok-5-beta', uniqueWorkspaceId())).rejects.toThrow(
       'Add one under Settings → BYOK'
     )
     expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
@@ -693,6 +736,7 @@ describe.each([
     ).resolves.toEqual({
       apiKey: `decrypted-${provider}-workspace`,
       isBYOK: true,
+      source: 'workspace',
       scope: 'workspace',
     })
   })
@@ -739,6 +783,7 @@ describe('getApiKeyWithBYOK for LiteLLM', () => {
     await expect(getApiKeyWithBYOK('litellm', MODEL, uniqueWorkspaceId())).resolves.toEqual({
       apiKey: 'decrypted-litellm-1',
       isBYOK: true,
+      source: 'workspace',
       scope: 'workspace',
       baseUrl: 'https://litellm.example.com',
     })
@@ -761,6 +806,7 @@ describe('getApiKeyWithBYOK for LiteLLM', () => {
     await expect(getApiKeyWithBYOK('litellm', MODEL, uniqueWorkspaceId())).resolves.toEqual({
       apiKey: '',
       isBYOK: false,
+      source: 'deployment',
     })
   })
 })

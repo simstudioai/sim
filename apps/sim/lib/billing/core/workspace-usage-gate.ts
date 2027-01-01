@@ -77,7 +77,7 @@ export async function checkWorkspaceUsageGate({
       scope === 'actor'
         ? 'Your account is blocked from running workflows.'
         : scope === 'member'
-          ? 'Member usage limit exceeded.'
+          ? 'Member credit limit exceeded.'
           : scope === 'workspace'
             ? 'Workspace credit budget reached.'
             : 'Workspace usage limit exceeded.'

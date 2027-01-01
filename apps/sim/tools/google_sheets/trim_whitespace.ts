@@ -31,7 +31,7 @@ export const trimWhitespaceV2Tool: ToolConfig<
   GoogleSheetsV2TrimWhitespaceResponse
 > = {
   id: 'google_sheets_trim_whitespace_v2',
-  name: 'Trim Whitespace V2',
+  name: 'Trim Whitespace',
   description:
     'Trim leading and trailing whitespace in every cell of a range and collapse runs of inner whitespace to one space',
   version: '2.0.0',

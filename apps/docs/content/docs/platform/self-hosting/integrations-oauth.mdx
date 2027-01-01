@@ -135,7 +135,7 @@ Under **Identifying and authorizing users → Redirect URI (callback URL)**, ent
 <NEXT_PUBLIC_APP_URL>/api/auth/oauth2/callback/github-repositories
 ```
 
-Replace `<NEXT_PUBLIC_APP_URL>` with your configured public origin, such as `https://sim.example.com`, without a trailing slash. The scheme, hostname, port, and path must match exactly; `www` and non-`www` hosts are different. See GitHub's [callback matching rules](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-user-authorization-callback-url).
+Match it exactly, as in [Set up an OAuth client](#setup); `www` and non-`www` hosts differ. See GitHub's [callback matching rules](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-user-authorization-callback-url).
 
 | GitHub setting | Value for Sim Search |
 |---|---|
@@ -147,7 +147,7 @@ Replace `<NEXT_PUBLIC_APP_URL>` with your configured public origin, such as `htt
 | Post installation → Redirect on update | Enabled |
 | Webhook → Active | Disabled |
 
-Authorization starts from Sim so the callback can finish the pending connection. The **Setup URL** returns installation approval to that same setup attempt. Keep **Request user authorization (OAuth) during installation** disabled: Sim starts account authorization when it is needed, before installation. See GitHub's [Setup URL guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-setup-url).
+Sim starts account authorization itself, before installation, so keep **Request user authorization (OAuth) during installation** disabled. The **Setup URL** returns installation approval to the setup attempt that started it; see GitHub's [Setup URL guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-setup-url).
 
 Use a separate GitHub App per deployment origin so installation approval returns to the instance that started it.
 
@@ -171,7 +171,7 @@ Sim uses **Members** to verify that the person connecting an organization instal
 
 GitHub App user tokens use these permissions rather than OAuth scopes. An empty `scope` value in the token response is expected; see GitHub's [user token reference](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app).
 
-Set **Where can this GitHub App be installed? → Any account** to support connections from accounts outside the App owner. This lets any GitHub account install and authorize the App, subject to that account's organization policies. Making the App public does not make repositories public or grant anyone Search access. See GitHub's [App visibility rules](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private).
+Set **Where can this GitHub App be installed? → Any account** so accounts other than the App owner can connect, subject to their organization policies. This does not make repositories public or grant Search access. See GitHub's [App visibility rules](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private).
 
 Select **Create GitHub App**.
 
@@ -193,8 +193,6 @@ GITHUB_APP_PRIVATE_KEY=<complete RSA PEM private key>
 ```
 
 The private key must include its PEM header, footer, and contents. Sim accepts actual newlines or escaped `\n` sequences. When storing it in a JSON secret, use the plaintext JSON editor and encode each line break as `\n` inside the string. Single-line key/value fields can remove line breaks; replacing them with spaces makes the PEM invalid.
-
-Keep the private key and client secret in the deployment's server configuration; organization **Admins** select installations in Sim without entering these secrets.
 
 The **Client ID** differs from the numeric **App ID**. `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` belong to the separate GitHub sign-in integration.
 
@@ -269,18 +267,18 @@ Some providers need more setup than a client ID, secret, and redirect URI:
 | Service | Extra setup |
 |---|---|
 | Airtable | Enable every scope on the [Airtable page](/integrations/airtable#oauth-scopes) in the OAuth integration's settings, or connecting Airtable fails with `invalid_scope`. |
+| Asana | Sim requests the `default` scope. Enable **Full permissions** under the app's OAuth settings, or Asana rejects the authorization. |
+| Attio | Enable the scopes listed on the [Attio page](/integrations/attio#oauth-scopes) in the app's Developer console; Attio grants scopes from the app, not the authorization request. |
 | BambooHR | Optional. Without an app, workspaces connect with a [BambooHR API key and company domain](/integrations/bamboohr-service-account). |
 | Bitbucket | Permissions are fixed on the OAuth consumer. Enable Account read, Repositories, Pull requests, Pipelines, and Webhooks read/write; webhooks let triggers manage their subscriptions. |
+| Cal.com | Sim does not send a `scope` parameter, so connecting works only with a legacy Cal.com OAuth client: one with no scopes configured, or only `READ_BOOKING` and `READ_PROFILE`. Cal.com requires at least one scope on new clients and rejects their authorization without a `scope` parameter. |
+| DocuSign | `DOCUSIGN_AUTH_HOST` defaults to the demo host `account-d.docusign.com`. Set it to `account.docusign.com` for production accounts. |
 | Help Scout | Create the app under **Your Profile → My Apps**; its App ID and App Secret are the client ID and secret. Help Scout has no scopes. |
 | Instagram | Use the Instagram App ID and secret from the Meta App Dashboard (Instagram API setup with Instagram login). Publishing needs [object storage](/platform/self-hosting/storage#object-storage): Meta fetches media from a public HTTPS URL. |
+| Notion | Enable the integration's **Read content**, **Update content**, **Insert content**, **Read comments**, **Insert comments**, and **User information with email addresses** capabilities. |
 | QuickBooks | No deployment variables: the client ID, secret, and environment are entered in Sim for each connection. Register `/api/auth/oauth2/callback/quickbooks`. |
 | Shopify | Each shop installs the app. |
 | Trello | Uses an API key, not OAuth 2.0. Add your Sim origin to the key's allowed origins, or Trello does not redirect back. |
-| Asana | Sim requests the `default` scope. Enable **Full permissions** under the app's OAuth settings, or Asana rejects the authorization. |
-| Attio | Enable the scopes listed on the [Attio page](/integrations/attio#oauth-scopes) in the app's Developer console; Attio grants scopes from the app, not the authorization request. |
-| Cal.com | Sim does not send a `scope` parameter, so connecting works only with a legacy Cal.com OAuth client: one with no scopes configured, or only `READ_BOOKING` and `READ_PROFILE`. Cal.com requires at least one scope on new clients and rejects their authorization without a `scope` parameter. |
-| DocuSign | `DOCUSIGN_AUTH_HOST` defaults to the demo host `account-d.docusign.com`. Set it to `account.docusign.com` for production accounts. |
-| Notion | Enable the integration's **Read content**, **Update content**, **Insert content**, **Read comments**, **Insert comments**, and **User information with email addresses** capabilities. |
 | Zoho Desk and ManageEngine | Both use one Zoho client. Register both `zoho-desk` and `manageengine-sdp` redirect URIs on it if you use both. |
 
 ## API-key integrations
@@ -291,7 +289,7 @@ Integrations that authenticate with an API key take the key a member enters in S
 
 Slack triggers on a self-hosted deployment use a [custom bot](#slack), which stores its own signing secret. `SLACK_SIGNING_SECRET` configures Sim Cloud's own Slack app; leave it unset. `SLACK_EXTENDED_SCOPES` adds `assistant:write`, `app_mentions:read`, and `im:history` to the Slack OAuth app's connect request; turn it on only after adding those bot scopes to your Slack app, or Slack rejects every connect.
 
-Your deployment must also be reachable from the provider's servers for webhook triggers to fire — a Sim instance on a private network can use polling triggers but not webhook triggers. Polling triggers need the [scheduler](/platform/self-hosting/scaling#background-jobs).
+Webhook triggers fire only when the provider's servers can reach your deployment. On a private network, use polling triggers, which need the [scheduler](/platform/self-hosting/scaling#background-jobs).
 
 ## Troubleshooting
 

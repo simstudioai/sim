@@ -123,8 +123,8 @@ export function TransferOwnershipDialog({
     <ChipConfirmModal
       open={open}
       onOpenChange={handleClose}
-      srTitle='Leave organization'
-      title='Leave organization'
+      srTitle='Transfer ownership'
+      title='Transfer ownership'
       defaultAction='none'
       confirm={{
         label: 'Transfer & leave',
@@ -160,14 +160,14 @@ export function TransferOwnershipDialog({
           />
         ) : !hasCandidates ? (
           <p className='px-2 text-sm text-[var(--text-secondary)]'>
-            You're the only member of this organization. Invite another admin before leaving.
+            You're the only member of this organization. Invite someone before transferring
+            ownership.
           </p>
         ) : (
           <div className='space-y-3'>
             <p className='px-2 text-sm text-[var(--text-secondary)]'>
-              As the owner, you need to hand off the organization before you can leave. Pick a
-              member to become the new owner. They'll inherit billing access, seat management, and
-              all owner-only permissions.{' '}
+              Pick a member to become the new owner. They get billing, seat management, and all
+              owner-only permissions.{' '}
               {staysAsAdmin
                 ? "Your identity provider manages your membership, so you'll stay on as an admin."
                 : "You'll lose access to every shared workspace in this organization."}
@@ -187,8 +187,7 @@ export function TransferOwnershipDialog({
                   <>
                     <span className='block'>Your payment method stays on this organization</span>
                     <span className='block text-[var(--text-secondary)]'>
-                      Future charges will keep hitting the card you added. Open the Stripe billing
-                      portal to remove it before you leave.
+                      Future charges go to the card you added. Remove it in Stripe before you leave.
                     </span>
                   </>
                 }

@@ -24,6 +24,7 @@ import { getProviderRuntimeContext } from '@/providers/runtime-context'
 import type { ProviderRequest, ProviderToolConfig } from '@/providers/types'
 
 setEnv({
+  AZURE_ANTHROPIC_ENDPOINT: undefined,
   AZURE_OPENAI_API_VERSION: undefined,
   AZURE_OPENAI_ENDPOINT: undefined,
   LITELLM_BASE_URL: undefined,
@@ -62,6 +63,23 @@ describe('native history request binding', () => {
       getConversationBinding('azure-openai', { ...request, azureEndpoint: 'https://other.example' })
     ).not.toBe(initial)
   })
+
+  it.each([
+    ['azure-openai', 'AZURE_OPENAI_ENDPOINT'],
+    ['azure-anthropic', 'AZURE_ANTHROPIC_ENDPOINT'],
+  ] as const)(
+    "binds the deployment's own %s endpoint when the block leaves its endpoint and key empty",
+    (providerId, endpointVar) => {
+      const keyless = { ...request, apiKey: '', azureEndpoint: '' }
+      setEnv({ [endpointVar]: 'https://first.example' })
+      const first = getConversationBinding(providerId, keyless)
+      setEnv({ [endpointVar]: 'https://second.example' })
+      const second = getConversationBinding(providerId, keyless)
+      setEnv({ [endpointVar]: undefined })
+
+      expect(second).not.toBe(first)
+    }
+  )
 
   it('binds a saved AWS credential, not the session it resolved to for one run', () => {
     const session = (credentialId: string, accessKeyId: string) => ({

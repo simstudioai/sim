@@ -180,6 +180,7 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
         )
       )
     }
+    await db.delete(schema.auditLog).where(inArray(schema.auditLog.organizationId, organizations))
     await db
       .delete(schema.permissionGroup)
       .where(inArray(schema.permissionGroup.organizationId, organizations))
@@ -469,15 +470,24 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
     /** The detach records its audit after commit without awaiting it; let it land before cleanup. */
     await vi.waitFor(async () => {
       const audits = await rt.db
-        .select({ id: rt.schema.auditLog.id })
+        .select({
+          workspaceId: rt.schema.auditLog.workspaceId,
+          metadata: rt.schema.auditLog.metadata,
+        })
         .from(rt.schema.auditLog)
         .where(
           rt.and(
-            rt.eq(rt.schema.auditLog.workspaceId, workspace.id),
+            rt.eq(rt.schema.auditLog.organizationId, organizationId),
+            rt.eq(rt.schema.auditLog.resourceId, workspace.id),
             rt.eq(rt.schema.auditLog.action, 'workspace.updated')
           )
         )
-      expect(audits).toHaveLength(1)
+      expect(audits).toEqual([
+        {
+          workspaceId: null,
+          metadata: expect.objectContaining({ organizationId, workspaceId: workspace.id }),
+        },
+      ])
     })
 
     expect(await readWorkspace(workspace.id)).toMatchObject({

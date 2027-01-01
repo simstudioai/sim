@@ -1,6 +1,8 @@
 {
   "title": "Together AI",
   "pages": [
+    "deepseek-ai-deepseek-v4-1-flash-1214",
+    "meta-models-muse-spark-open-816b-a42b",
     "moonshotai-kimi-k3-1-pro",
     "minimaxai-minimax-m3-1-flash",
     "deepseek-ai-deepseek-v4-1-flash-1017",
@@ -9,6 +11,8 @@
     "zai-org-glm-5-3-flash"
   ],
   "labels": {
+    "deepseek-ai-deepseek-v4-1-flash-1214": "DeepSeek AI DeepSeek V4.1 Flash 1214",
+    "meta-models-muse-spark-open-816b-a42b": "Meta Models Muse Spark Open 816B A42B",
     "moonshotai-kimi-k3-1-pro": "Moonshot AI Kimi K3.1 Pro",
     "minimaxai-minimax-m3-1-flash": "MiniMaxAI MiniMax M3.1 Flash",
     "deepseek-ai-deepseek-v4-1-flash-1017": "DeepSeek AI DeepSeek V4.1 Flash 1017",

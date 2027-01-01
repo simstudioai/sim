@@ -234,8 +234,8 @@ export type UpdateGleanImportSelectionBody = z.input<
  * Starts a run. A `preview` lists the person's Glean without reading or writing anything, an `import`
  * brings everything ticked, and a `retry` tries again the items whose last attempt failed, whose name
  * was taken in Sim, or of which Glean gave only a part of a chat: all of them, or the ones named. A
- * retry never touches an unticked item or one deleted in Sim. Answers with the run already going if that does what was asked, and is refused
- * with 409 if it does not.
+ * retry never touches an unticked item or one deleted in Sim. Answers with the run already going if
+ * that does what was asked, and is refused with 409 if it does not.
  */
 export const startGleanImportRunContract = defineRouteContract({
   method: 'POST',

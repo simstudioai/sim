@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
 import { parse as csvParse } from 'csv-parse/sync'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { executeCopilotReplaceProjectedWireRows } from '@/lib/mothership/application/table-commands'
 import { messageForCopilotTableError } from '@/lib/mothership/auth/table-delegation'
 import { Read as ReadTool, RunFunction } from '@/lib/mothership/generated/tool-catalog-v1'
@@ -198,7 +199,7 @@ export async function maybeWriteOutputToTable(
         logger.warn('Failed to write tool output to table', {
           toolName,
           outputTable,
-          error: projectedMessage,
+          error: getSafeErrorDiagnostics(err),
         })
         span.setAttribute(TraceAttr.CopilotTableOutcome, CopilotTableOutcome.Failed)
         span.addEvent(TraceEvent.CopilotTableError, {
@@ -304,10 +305,8 @@ export async function maybeWriteReadCsvToTable(
         logger.info('Read output written to table', {
           toolName,
           tableId: outputTable,
-          tableName: replaceResult.table.name,
           rowCount: replaceResult.insertedCount,
           deletedCount: replaceResult.deletedCount,
-          filePath,
         })
         span.setAttribute(TraceAttr.CopilotTableOutcome, CopilotTableOutcome.Imported)
         return {
@@ -328,7 +327,7 @@ export async function maybeWriteReadCsvToTable(
         logger.warn('Failed to write read output to table', {
           toolName,
           outputTable,
-          error: projectedMessage,
+          error: getSafeErrorDiagnostics(err),
         })
         span.setAttribute(TraceAttr.CopilotTableOutcome, CopilotTableOutcome.Failed)
         span.addEvent(TraceEvent.CopilotTableError, {

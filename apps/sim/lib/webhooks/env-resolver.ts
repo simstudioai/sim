@@ -1,11 +1,20 @@
 import { isRecordLike } from '@sim/utils/object'
 import { getWorkspaceBilledAccountUserId } from '@/lib/billing/core/attribution'
-import { getEffectiveDecryptedEnv, getExecutionEnvironment } from '@/lib/environment/utils'
+import {
+  getEffectiveDecryptedEnv,
+  getExecutionEnvironment,
+  personalEnvLender,
+} from '@/lib/environment/utils'
 import { resolveEnvVarReferences } from '@/executor/utils/reference-validation'
 
 export interface WebhookEnvResolutionOptions {
   envVars?: Record<string, string>
   onResolved?: (name: string, value: string) => void
+}
+
+/** The owner on an untyped workflow record. One that does not say who its owner is lends nobody's. */
+export function webhookOwnerOf(userId: string, workflow: Record<string, unknown>) {
+  return { userId, ownerIsStandIn: workflow.ownerIsStandIn !== false }
 }
 
 /**
@@ -30,7 +39,7 @@ export interface WebhookEnvResolutionOptions {
  * those cases produced before while putting them behind the same gate.
  */
 export async function resolveBackgroundWebhookEnv(
-  workflowOwnerUserId: string,
+  workflow: { userId: string; ownerIsStandIn: boolean },
   workspaceId?: string
 ): Promise<Record<string, string>> {
   const billedAccountUserId = workspaceId
@@ -38,8 +47,8 @@ export async function resolveBackgroundWebhookEnv(
     : null
 
   const snapshot = await getExecutionEnvironment(
-    workflowOwnerUserId,
-    billedAccountUserId ?? workflowOwnerUserId,
+    personalEnvLender(workflow),
+    billedAccountUserId ?? workflow.userId,
     workspaceId
   )
   return { ...snapshot.personalDecrypted, ...snapshot.workspaceDecrypted }

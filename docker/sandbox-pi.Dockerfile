@@ -22,17 +22,17 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && rm -rf /var/lib/apt/lists/*
 
 RUN case "$TARGETARCH" in \
-    amd64) node_arch=x64; node_sha256=cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8 ;; \
-    arm64) node_arch=arm64; node_sha256=2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09 ;; \
+    amd64) node_arch=x64; node_sha256=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2 ;; \
+    arm64) node_arch=arm64; node_sha256=2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152 ;; \
     *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && archive="node-v22.23.5-linux-$node_arch.tar.xz" \
-    && curl -fsSL --retry 3 --retry-all-errors "https://nodejs.org/dist/v22.23.5/$archive" -o "/tmp/$archive" \
+    && archive="node-v22.24.0-linux-$node_arch.tar.xz" \
+    && curl -fsSL --retry 3 --retry-all-errors "https://nodejs.org/dist/v22.24.0/$archive" -o "/tmp/$archive" \
     && echo "$node_sha256  /tmp/$archive" | sha256sum -c - \
     && tar -xJf "/tmp/$archive" -C /usr/local --strip-components=1 \
     && rm -f "/tmp/$archive" \
     && node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major < 22 || (major === 22 && minor < 19)) process.exit(1)" \
-    && test "$(node --version)" = "v22.23.5"
+    && test "$(node --version)" = "v22.24.0"
 
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     git \
@@ -45,10 +45,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
 
 RUN npm install -g \
     bun@1.5.0 \
-    @earendil-works/pi-coding-agent@1.5.0 \
-    @earendil-works/pi-agent-core@1.5.0 \
-    @earendil-works/pi-ai@1.5.0 \
-    @earendil-works/pi-tui@1.5.0
+    @earendil-works/pi-coding-agent@1.10.0 \
+    @earendil-works/pi-agent-core@1.10.0 \
+    @earendil-works/pi-ai@1.10.0 \
+    @earendil-works/pi-tui@1.10.0
 
 RUN test "$(bun --version)" = "1.5.0"
 

@@ -111,6 +111,7 @@ export const projectFileOperations = {
   downloadItems: defineProjectFileOperation({
     ...POLICY,
     id: 'project_files.download_items',
+    pageRead: false,
     capability: 'files.use',
     access: 'read',
     target: 'project',
@@ -119,6 +120,7 @@ export const projectFileOperations = {
   exportSnapshot: defineProjectFileOperation({
     ...POLICY,
     id: 'project_files.export_snapshot',
+    pageRead: false,
     capability: 'files.use',
     access: 'read',
     target: 'file',

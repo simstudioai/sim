@@ -56,6 +56,8 @@ const ssoProviderListEntrySchema = z.object({
   jitProvisioningEnabled: z.boolean(),
   /** Optional while older instances serve the API. */
   jitSeatClass: memberSeatClassSchema.optional(),
+  /** Whether an owner approved its current settings, so it can sign in the organization's owner. Optional while older instances serve the API. */
+  ownerApproved: z.boolean().optional(),
   /** The domain as sign-in compares it: trimmed, lower-cased, a leading `*.` dropped. Providers sharing it share a primary. */
   domainKey: z.string(),
   /** Whether this provider's domain is verified, so it can sign people in. */

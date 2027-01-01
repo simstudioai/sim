@@ -1,17 +1,19 @@
-import { createLogger } from '@sim/logger'
 import type { MailchimpSegment } from '@/tools/mailchimp/types'
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import {
+  buildMailchimpUrl,
+  buildSegmentBody,
+  MAILCHIMP_ERROR_EXTRACTOR,
+} from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
-
-const logger = createLogger('MailchimpCreateSegment')
 
 export interface MailchimpCreateSegmentParams {
   apiKey: string
   listId: string
   segmentName: string
   segmentOptions?: string
+  staticSegment?: string
 }
 
 export interface MailchimpCreateSegmentResponse {
@@ -33,6 +35,7 @@ export const mailchimpCreateSegmentTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -60,6 +63,13 @@ export const mailchimpCreateSegmentTool: ToolConfig<
       description:
         'JSON object of segment options for saved segments (e.g., {"match": "all", "conditions": [...]})',
     },
+    staticSegment: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Emails for a static segment, comma-separated or a JSON array (e.g., "a@example.com, b@example.com"). Cannot be combined with segment options',
+    },
   },
 
   request: {
@@ -73,30 +83,10 @@ export const mailchimpCreateSegmentTool: ToolConfig<
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
-    body: (params) => {
-      const body: Record<string, unknown> = {
-        name: params.segmentName,
-      }
-
-      if (params.segmentOptions) {
-        try {
-          const options = JSON.parse(params.segmentOptions)
-          body.options = options
-        } catch (error) {
-          logger.warn('Failed to parse segment options', { error })
-        }
-      }
-
-      return body
-    },
+    body: (params) => buildSegmentBody(params),
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'create_segment')
-    }
-
     const data = await response.json()
 
     return {

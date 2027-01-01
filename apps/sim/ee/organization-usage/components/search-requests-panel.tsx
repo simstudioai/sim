@@ -43,7 +43,7 @@ const VALUE_LABELS: Record<string, string> = {
   pending: 'In progress',
   success: 'Succeeded',
   error: 'Failed',
-  cancelled: 'Cancelled',
+  cancelled: 'Canceled',
   rate_limited: 'Rate limited',
   refused: 'Refused',
 }

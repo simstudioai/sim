@@ -5,13 +5,13 @@ description: Trace a workflow failure through the inputs, outputs, and errors re
 
 import { Image } from '@/components/ui/image'
 
-Open **Logs** to inspect a recorded workflow run. Start with its error, then follow the resolved inputs back to the block that supplied an unexpected value. The [Run logs reference](/logs-debugging/logging) explains filters, refresh, the editor console, and snapshots.
+Open **Logs** to inspect a recorded workflow run. Start with its error, then follow the resolved inputs back to the block that supplied the unexpected value. See [Run logs](/logs-debugging/logging) for filters, the editor console, and snapshots.
 
 ## Read a run trace
 
-Each run has a unique execution ID, a trigger, status, duration, and recorded cost in credits. Triggers include manual, API, schedule, webhook, MCP, and **Sim agent** for runs started through Chat.
+Each run records an execution ID, trigger, status, duration, and cost in credits. Runs started from Chat show the **Sim agent** trigger.
 
-Select a run to open **Log Details**. **Overview** contains run metadata and available workflow input, output, cost, and files. **Trace** shows timed spans for blocks, nested workflows, model requests, and tool calls. Access settings can hide trace, snapshot, or cost details.
+A run's **Trace** shows timed spans for blocks, nested workflows, model requests, and tool calls. Permission groups can hide trace, snapshot, or cost details.
 
 <Image
   variant="detail"
@@ -22,11 +22,9 @@ Select a run to open **Log Details**. **Overview** contains run metadata and ava
   height={650}
 />
 
-Select a span to read its collapsible **Input**, **Output** or **Error**, and any **Thinking** or **Error message** sections. Input shows the values after references resolve; output shows what that step returned. Compare these values with the [data references](/workflows/data-flow) in your workflow.
+A span's **Input** shows the values after references resolve; **Output** shows what the step returned. Secret values are masked; see [Execution log protection](/platform/credentials#execution-log-protection).
 
-Protected resolved secret values are masked in the log-facing copy. Workspace **Unredacted** exceptions and transformed values have different boundaries; see [Execution log protection](/platform/credentials#execution-log-protection).
-
-A handled block error can appear in a successful run. For a failed run, find the unhandled error rather than assuming every error span caused the final status.
+A successful run can contain a handled block error, so in a failed run look for the unhandled one.
 
 ## Trace a failure backward
 
@@ -34,8 +32,7 @@ A handled block error can appear in a successful run. For a failed run, find the
 2. Expand **Input** to see what the step received after references resolved.
 3. Check required fields, types, and nested keys against the block's expected input.
 4. Find the upstream block referenced by the incorrect input. Inspect its output and confirm that it ran.
-5. Correct the reference, configuration, or upstream behavior, then run the workflow again.
-6. Compare the new trace with the failed run. Confirm that the input is correct and the step completes successfully.
+5. Correct the reference, configuration, or upstream block, then run the workflow again and compare traces.
 
 ### Common failures
 
@@ -52,11 +49,11 @@ Use a [Function](/workflows/blocks/function) block to reshape a value when the n
 
 ## Troubleshoot in Chat
 
-When available on a failed run, select **Troubleshoot in Chat** to give Sim its debugging context. This action depends on Chat being enabled and the run supporting troubleshooting. Verify any proposed fix by rerunning the workflow and comparing traces.
+On a failed run, **Troubleshoot in Chat** hands the run to Sim to diagnose, when Chat is enabled.
 
 ## Retention
 
-Sim Cloud Free defaults to 30 days of log retention. Paid plans and billing-disabled deployments have no plan-based default expiry; configured policies can still remove older logs. See [Data retention](/platform/enterprise/data-retention) for the effective policy and cleanup behavior.
+Sim Cloud Free keeps logs for 30 days by default; see [Run logs](/logs-debugging/logging#retention).
 
 ## Related docs
 

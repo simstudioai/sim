@@ -2,18 +2,27 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { toArray } from '@sim/utils/object'
 import { compareStrings, truncate } from '@sim/utils/string'
 import { zonedWallClockToUtc } from '@sim/utils/timezone'
+import { LRUCache } from 'lru-cache'
 import { collaboratorNames, oldestInstant } from '@/lib/knowledge/live/activity-page'
-import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/knowledge/live/dates'
+import {
+  dateSortDirection,
+  hasDateBounds,
+  inSourceDateOrder,
+  nativeText,
+} from '@/lib/knowledge/live/dates'
 import { readDiscussionSection } from '@/lib/knowledge/live/discussion'
 import { driveDownloadExtension, readDriveFileContent } from '@/lib/knowledge/live/drive-content'
 import {
   array,
+  googleDownloadRefusal,
+  NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
   NativeSearchError,
   object,
   segment,
   string,
   withRequestSignal,
 } from '@/lib/knowledge/live/http'
+import { mailAddress, mailParticipants } from '@/lib/knowledge/live/mail-headers'
 import { interleaveByRank } from '@/lib/knowledge/live/pages'
 import { permitsResources } from '@/lib/knowledge/live/policy'
 import {
@@ -33,7 +42,7 @@ import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
 import { withoutStopwords } from '@/lib/knowledge/search/text-match'
 
 const DRIVE_FIELDS =
-  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress,me)'
+  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress,me),capabilities(canDownload)'
 /** The last editor, which only an expert search asks for. */
 const DRIVE_CONTRIBUTOR_FIELDS = ',lastModifyingUser(displayName,emailAddress)'
 const GOOGLE_NATIVE_MIME = 'application/vnd.google-apps.'
@@ -85,6 +94,7 @@ function driveDocument(row: Record<string, unknown>): NativeDocument {
       .map((owner) => string(owner.displayName) || string(owner.emailAddress))
       .join(', '),
     contributors: driveContributors(row),
+    ...(object(row.capabilities).canDownload === false ? { downloadBlocked: true as const } : {}),
   }
 }
 
@@ -98,6 +108,7 @@ export async function searchDrive(
     (text ? `fullText contains '${escapeDriveLiteral(text)}'` : 'trashed = false')
   const person = input.involving && `'${escapeDriveLiteral(input.involving)}'`
   const dates = nativeDateBounds(input)
+  const direction = dateSortDirection(input.filters)
   const data = object(
     await client.json('/drive/v3/files', {
       query: {
@@ -107,11 +118,7 @@ export async function searchDrive(
           ...(dates.start ? [`modifiedTime >= '${dates.start}'`] : []),
           ...(dates.end ? [`modifiedTime <= '${dates.end}'`] : []),
         ].join(' and '),
-        ...(dateSortDirection(input.filters)
-          ? {
-              orderBy: `modifiedTime${dateSortDirection(input.filters) === 'asc' ? '' : ' desc'}`,
-            }
-          : {}),
+        ...(direction ? { orderBy: `modifiedTime${direction === 'asc' ? '' : ' desc'}` } : {}),
         fields: `nextPageToken,incompleteSearch,files(${DRIVE_FIELDS}${input.contributors ? DRIVE_CONTRIBUTOR_FIELDS : ''})`,
         pageSize: String(input.limit),
         spaces: 'drive',
@@ -124,8 +131,15 @@ export async function searchDrive(
       },
     })
   )
+  const documents = array(data.files).map(driveDocument)
   return {
-    documents: array(data.files).map(driveDocument),
+    documents,
+    // Drive keeps relevance order for a fullText query, whatever orderBy asks.
+    ...(direction &&
+    !/\bfullText\s+contains\b/i.test(query) &&
+    inSourceDateOrder(documents, 'google_drive', direction)
+      ? { dateOrdered: true as const }
+      : {}),
     nextCursor: string(data.nextPageToken) || undefined,
     partial: data.incompleteSearch === true,
     message:
@@ -243,7 +257,7 @@ export async function previewDrive(
   client: NativeClient,
   document: NativeDocument
 ): Promise<string | undefined> {
-  if (!PREVIEW_EXPORT_KINDS.has(document.kind ?? '')) return undefined
+  if (!PREVIEW_EXPORT_KINDS.has(document.kind ?? '') || document.downloadBlocked) return undefined
   return client.text(`/drive/v3/files/${segment(document.id)}/export`, { mimeType: 'text/plain' })
 }
 
@@ -252,39 +266,68 @@ export async function readDrive(
   id: string,
   signal?: AbortSignal
 ): Promise<NativeDocument> {
-  const row = object(
-    await client.json(`/drive/v3/files/${segment(id)}`, {
-      query: {
-        fields: `${DRIVE_FIELDS},size,capabilities(canDownload)`,
-        supportsAllDrives: 'true',
-      },
-    })
-  )
-  const document = driveDocument(row)
-  const download =
-    document.kind === 'application/pdf' ||
-    document.kind === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-      ? driveDownloadExtension(id, row, signal)
-      : undefined
   const stopDiscussion = new AbortController()
-  /** Never rejects: a failed comment read becomes a coverage warning, not a failed read. */
-  const discussionRead = readDriveDiscussion(withRequestSignal(client, stopDiscussion.signal), id)
+  /**
+   * Starts with the file's metadata rather than after it. Never rejects: a failed comment read
+   * becomes a coverage warning, and a failed file read stops it and reports only its own error. A
+   * folder or shortcut holds no discussion of its own, so its comment read is stopped and left out.
+   */
+  const discussionRead = readDriveDiscussion(
+    withRequestSignal(
+      client,
+      signal ? AbortSignal.any([stopDiscussion.signal, signal]) : stopDiscussion.signal
+    ),
+    id
+  )
+  let document: NativeDocument
   try {
+    const row = object(
+      await client.json(`/drive/v3/files/${segment(id)}`, {
+        query: { fields: `${DRIVE_FIELDS},size`, supportsAllDrives: 'true' },
+      })
+    )
+    document = driveDocument(row)
+    const download =
+      document.kind === 'application/pdf' ||
+      document.kind === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ? driveDownloadExtension(id, row, signal)
+        : undefined
     document.content = await readDriveBody(client, id, document, download, signal)
   } catch (error) {
     stopDiscussion.abort()
     throw error
   }
-  const discussion = await discussionRead
+  const discussion = HOLDS_NO_WORK.has(document.kind ?? '') ? undefined : await discussionRead
+  stopDiscussion.abort()
   document.content = [
-    discussion.warning,
+    discussion?.warning,
     document.content,
     `Source: ${document.url}`,
-    discussion.content,
+    discussion?.content,
   ]
     .filter(Boolean)
     .join('\n\n')
   return document
+}
+
+/** Sheets one spreadsheet read covers, and the rows and columns it reads of each. */
+const SHEET_MAX_READ = 20
+const SHEET_MAX_ROWS = 1000
+const SHEET_MAX_COLUMNS = 52
+
+/** A sheet's row or column count, at most `max`; `max` when Sheets reports none. */
+function gridBound(count: unknown, max: number): number {
+  return typeof count === 'number' && Number.isInteger(count) && count > 0
+    ? Math.min(count, max)
+    : max
+}
+
+/** A 1-based column number as its A1 letters (`1` is `A`, `27` is `AA`). */
+function columnLetters(column: number): string {
+  let letters = ''
+  for (let rest = column; rest > 0; rest = Math.floor((rest - 1) / 26))
+    letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters
+  return letters
 }
 
 /** The text a Drive read returns for the file's kind, without its comments. */
@@ -299,25 +342,38 @@ async function readDriveBody(
     document.kind === 'application/vnd.google-apps.document' ||
     document.kind === 'application/vnd.google-apps.presentation'
   ) {
-    return client.text(`/drive/v3/files/${segment(id)}/export`, {
-      mimeType: 'text/plain',
-    })
+    if (document.downloadBlocked) throw googleDownloadRefusal()
+    return client.text(
+      `/drive/v3/files/${segment(id)}/export`,
+      { mimeType: 'text/plain' },
+      { timeoutMs: NATIVE_DOCUMENT_BODY_TIMEOUT_MS }
+    )
   }
   if (document.kind === 'application/vnd.google-apps.spreadsheet') {
     const metadata = object(
       await client.json(`/v4/spreadsheets/${segment(id)}`, {
         service: 'sheets',
-        query: { fields: 'sheets.properties.title' },
+        query: {
+          fields: 'sheets.properties(title,sheetType,gridProperties(rowCount,columnCount))',
+        },
       })
     )
-    const titles = array(metadata.sheets).map((sheet) => string(object(sheet.properties).title))
+    // Chart and data source sheets hold no cells, and a range past a sheet's grid is refused.
+    const ranges = array(metadata.sheets)
+      .map((sheet) => object(sheet.properties))
+      .filter((properties) => properties.sheetType === undefined || properties.sheetType === 'GRID')
+      .slice(0, SHEET_MAX_READ)
+      .map((properties) => {
+        const grid = object(properties.gridProperties)
+        const rows = gridBound(grid.rowCount, SHEET_MAX_ROWS)
+        const columns = gridBound(grid.columnCount, SHEET_MAX_COLUMNS)
+        return `'${string(properties.title).replace(/'/g, "''")}'!A1:${columnLetters(columns)}${rows}`
+      })
+    if (!ranges.length) return 'This spreadsheet has no sheets with cell values. Open the source.'
     const values = object(
       await client.json(`/v4/spreadsheets/${segment(id)}/values:batchGet`, {
         service: 'sheets',
-        query: {
-          ranges: titles.slice(0, 20).map((title) => `'${title.replace(/'/g, "''")}'!A1:AZ1000`),
-          valueRenderOption: 'FORMATTED_VALUE',
-        },
+        query: { ranges, valueRenderOption: 'FORMATTED_VALUE' },
       })
     )
     return `Spreadsheet values (up to 20 sheets, first 1,000 rows and 52 columns each; formulas are shown as formatted values):\n${array(
@@ -330,6 +386,7 @@ async function readDriveBody(
     return readDriveFileContent(client, id, download, signal)
   }
   if (document.kind?.startsWith('text/') || document.kind === 'application/json') {
+    if (document.downloadBlocked) throw googleDownloadRefusal()
     return client.text(`/drive/v3/files/${segment(id)}`, {
       alt: 'media',
       supportsAllDrives: 'true',
@@ -375,13 +432,16 @@ function* driveDiscussionEntries(comments: Record<string, unknown>[]): Generator
   }
 }
 
+/** The most comments Drive returns in one page; it coerces larger values to this. */
+const DRIVE_COMMENTS_PAGE_SIZE = 100
+
 function readDriveDiscussion(client: NativeClient, id: string) {
   return readDiscussionSection('Drive comments and replies', async (cursor) => {
     const data = object(
       await client.json(`/drive/v3/files/${segment(id)}/comments`, {
         query: {
           fields: `nextPageToken,comments(${DRIVE_COMMENT_FIELDS})`,
-          pageSize: '20',
+          pageSize: String(DRIVE_COMMENTS_PAGE_SIZE),
           includeDeleted: 'false',
           ...(cursor ? { pageToken: cursor } : {}),
         },
@@ -415,11 +475,6 @@ function gmailDateClauses(start?: string, end?: string): string[] {
     start ? `after:${Math.floor(Date.parse(start) / 1000) - 1}` : '',
     end ? `before:${Math.ceil(Date.parse(end) / 1000) + 1}` : '',
   ].filter(Boolean)
-}
-
-/** The address in a From header, such as `Ada <ada@example.com>`. */
-function mailAddress(from: string): string {
-  return (from.match(/<([^>]+)>/)?.[1] ?? from).trim()
 }
 
 /**
@@ -537,15 +592,6 @@ export async function searchGmail(
 
 /** Gmail lists at most this many sent messages per activity page; each costs a metadata read. */
 const GMAIL_ACTIVITY_PAGE_SIZE = 20
-
-/** The display name, or else the address, of each mailbox in an address-list header. */
-function mailParticipants(value: string): string[] {
-  return (value.match(/(?:"[^"]*"|[^,])+/g) ?? []).flatMap((entry) => {
-    const named = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/)
-    const label = named ? named[1].trim() || named[2].trim() : entry.trim()
-    return label ? [label] : []
-  })
-}
 
 /**
  * Mail the connected member sent, newest first. A message answering another (it carries
@@ -682,6 +728,7 @@ function mailText(value: unknown): GmailBodyText {
 
 /** Eight messages leave room for fresh per-message scope checks in the member request budget. */
 const GMAIL_CONVERSATION_MESSAGE_LIMIT = 8
+const GMAIL_CONVERSATION_READ_CONCURRENCY = 4
 /** Per-message bounds retain the anchor even when earlier messages contain large bodies. */
 const GMAIL_MESSAGE_CHARACTER_LIMIT = 24_000
 
@@ -766,39 +813,43 @@ export async function readGmail(
     return document
   }
   const document = append(anchor)
-  for (const candidate of latest) {
-    options.signal.throwIfAborted()
-    const candidateId = string(candidate.id)
-    let row: Record<string, unknown>
-    try {
-      if (
-        !(await options.verify({
-          id: candidateId,
-          accessMetadata: { id: candidateId, labelIds: candidate.labelIds },
-        }))
-      ) {
-        warnings.add('messages outside the source search scope were omitted')
-        continue
-      }
-      row = object(
-        await client.json(`/gmail/v1/users/me/messages/${segment(candidateId)}`, {
-          query: { format: 'full' },
-        })
-      )
-    } catch (error) {
+  const siblings = await mapWithConcurrency(
+    latest,
+    GMAIL_CONVERSATION_READ_CONCURRENCY,
+    async (candidate): Promise<{ row: Record<string, unknown> } | { omitted: string }> => {
       options.signal.throwIfAborted()
-      if (error instanceof NativeSearchError && error.httpStatus === 404) {
-        warnings.add('some messages are no longer available')
-        continue
+      const candidateId = string(candidate.id)
+      let row: Record<string, unknown>
+      try {
+        if (
+          !(await options.verify({
+            id: candidateId,
+            accessMetadata: { id: candidateId, labelIds: candidate.labelIds },
+          }))
+        )
+          return { omitted: 'messages outside the source search scope were omitted' }
+        row = object(
+          await client.json(`/gmail/v1/users/me/messages/${segment(candidateId)}`, {
+            query: { format: 'full' },
+          })
+        )
+      } catch (error) {
+        options.signal.throwIfAborted()
+        if (error instanceof NativeSearchError && error.httpStatus === 404)
+          return { omitted: 'some messages are no longer available' }
+        throw error
       }
-      throw error
+      if (row.id !== candidateId || row.threadId !== threadId)
+        throw new NativeSearchError(
+          'unavailable',
+          'Gmail returned inconsistent conversation membership.'
+        )
+      return { row }
     }
-    if (row.id !== candidateId || row.threadId !== threadId)
-      throw new NativeSearchError(
-        'unavailable',
-        'Gmail returned inconsistent conversation membership.'
-      )
-    append(row)
+  )
+  for (const sibling of siblings) {
+    if ('row' in sibling) append(sibling.row)
+    else warnings.add(sibling.omitted)
   }
   options.signal.throwIfAborted()
   documents.sort(
@@ -914,6 +965,19 @@ function eventStartTime(document: NativeDocument): number {
  */
 const CALENDAR_RETRY_LIMIT = 4
 
+/** The calendars an account's last calendar list named, and which of them is its primary. */
+interface ListedCalendars {
+  ids: string[]
+  primaryId: string | undefined
+}
+
+/**
+ * The calendars each connection listed in the last few minutes, by connection ID, so its next
+ * search can start reading them while the current list loads. A hint only: results come only
+ * from calendars the current list names.
+ */
+const RECENT_CALENDARS = new LRUCache<string, ListedCalendars>({ max: 10_000, ttl: 5 * 60_000 })
+
 export async function searchCalendar(
   client: NativeClient,
   input: NativeSearchInput
@@ -936,116 +1000,181 @@ export async function searchCalendar(
           ).toLowerCase())()
       : undefined
   primaryAddress?.catch(() => {})
-  const calendars = input.native?.project
-    ? { items: [{ id: input.native.project }] }
-    : object(
-        await client.json('/calendar/v3/users/me/calendarList', { query: { maxResults: '20' } })
+  const select = <Row extends Record<string, unknown>>(items: Row[]) =>
+    items
+      .filter(
+        (row) =>
+          !input.policy ||
+          permitsResources(input.policy, [
+            string(row.id),
+            ...(row.primary === true ? ['primary'] : []),
+          ])
       )
-  const rows = array(calendars.items)
-    .filter(
-      (row) =>
-        !input.policy ||
-        permitsResources(input.policy, [
-          string(row.id),
-          ...(row.primary === true ? ['primary'] : []),
-        ])
-    )
-    .filter((row) => !onlyPrimary || row.primary === true)
-    .slice(0, 20)
-    .sort((left, right) => Number(right.primary === true) - Number(left.primary === true))
+      .filter((row) => !onlyPrimary || row.primary === true)
+      .slice(0, 20)
+      .sort((left, right) => Number(right.primary === true) - Number(left.primary === true))
   const chronological = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
-  const person = primaryAddress ? await primaryAddress : input.involving
-  if (input.involving && !person?.includes('@'))
-    throw new NativeSearchError('unavailable', 'Calendar did not return your account address.')
   const text = nativeText(input)
+  /** Another person's email narrows the provider search to events they are invited to. */
+  const personWords = input.involving === 'me' ? '' : input.involving
+  const searchOne = async (calendarId: string, words: string, early?: AbortSignal) => {
+    const q = [words, personWords].filter(Boolean).join(' ')
+    try {
+      return object(
+        await client.json(`/calendar/v3/calendars/${segment(calendarId)}/events`, {
+          query: {
+            ...(q ? { q } : {}),
+            ...(input.filters?.startDate
+              ? {
+                  timeMin: new Date(
+                    Math.floor(Date.parse(input.filters.startDate) / 1000) * 1000 - 1000
+                  ).toISOString(),
+                }
+              : {}),
+            ...(input.filters?.endDate
+              ? {
+                  timeMax: new Date(
+                    Math.ceil(Date.parse(input.filters.endDate) / 1000) * 1000
+                  ).toISOString(),
+                }
+              : {}),
+            ...(input.filters?.modifiedAfter ? { updatedMin: input.filters.modifiedAfter } : {}),
+            ...(chronological ? { singleEvents: 'true', orderBy: 'startTime' } : {}),
+            maxResults: String(input.limit),
+            showDeleted: 'false',
+            ...(input.native?.cursor && oneCalendar ? { pageToken: input.native.cursor } : {}),
+          },
+          ...(early ? { signal: early, uncharged: true } : {}),
+        })
+      )
+    } catch (error) {
+      if (input.native?.project) throw error
+      return null
+    }
+  }
   /**
-   * Every listed calendar (at most 20) is searched at once. Calendar rate-limits requests per user
-   * and per calendar over time, not concurrent ones, and each request reads a different calendar,
-   * so this sends the same requests sooner.
+   * The first searches of the calendars the connection listed recently start before the current
+   * list arrives, uncharged. Those the current list still names are charged in its order, as
+   * today's requests would be, so the budget sees exactly the same spend; the rest are cancelled
+   * without ever counting. At most 20 start, one per calendar the recent list allows, and only
+   * while the budget could charge them all. A policy naming `primary` starts none, since the
+   * recent list's primary may no longer be the account's.
    */
-  const searchEach = async (listed: typeof rows, words: string) => {
-    /** Another person's email narrows the provider search to events they are invited to. */
-    const q = [words, input.involving === 'me' ? '' : input.involving].filter(Boolean).join(' ')
-    const pages = await mapWithConcurrency(listed, 20, async (row) => {
-      const calendarId = string(row.id)
+  const policyNamesPrimary = [
+    ...(input.policy?.included ?? []),
+    ...(input.policy?.excluded ?? []),
+  ].includes('primary')
+  const recent =
+    client.charge &&
+    client.remaining &&
+    input.accountId &&
+    !input.native?.project &&
+    !policyNamesPrimary
+      ? RECENT_CALENDARS.get(input.accountId)
+      : undefined
+  const unused = new AbortController()
+  try {
+    const listing = input.native?.project
+      ? undefined
+      : client.json('/calendar/v3/users/me/calendarList', {
+          query: { maxResults: '20' },
+          memo: true,
+        })
+    const recentRows = select(
+      recent?.ids.map((id) => ({ id, primary: id === recent.primaryId })) ?? []
+    )
+    const affordable = recentRows.length <= (client.remaining?.() ?? 0)
+    const started = new Map(
+      (affordable ? recentRows : []).map(
+        ({ id }) => [id, searchOne(id, text, unused.signal)] as const
+      )
+    )
+    const calendars = listing ? object(await listing) : { items: [{ id: input.native?.project }] }
+    const listed = array(calendars.items)
+    if (input.accountId && listing)
+      RECENT_CALENDARS.set(input.accountId, {
+        ids: listed.map((row) => string(row.id)),
+        primaryId: string(listed.find((row) => row.primary === true)?.id) || undefined,
+      })
+    const rows = select(listed)
+    const person = primaryAddress ? await primaryAddress : input.involving
+    if (input.involving && !person?.includes('@'))
+      throw new NativeSearchError('unavailable', 'Calendar did not return your account address.')
+    /** An early search now used as today's request: charged here, or refused as that request would be. */
+    const used = (page: Promise<Record<string, unknown> | null>) => {
       try {
-        const data = object(
-          await client.json(`/calendar/v3/calendars/${segment(calendarId)}/events`, {
-            query: {
-              ...(q ? { q } : {}),
-              ...(input.filters?.startDate
-                ? {
-                    timeMin: new Date(
-                      Math.floor(Date.parse(input.filters.startDate) / 1000) * 1000 - 1000
-                    ).toISOString(),
-                  }
-                : {}),
-              ...(input.filters?.endDate
-                ? {
-                    timeMax: new Date(
-                      Math.ceil(Date.parse(input.filters.endDate) / 1000) * 1000
-                    ).toISOString(),
-                  }
-                : {}),
-              ...(input.filters?.modifiedAfter ? { updatedMin: input.filters.modifiedAfter } : {}),
-              ...(chronological ? { singleEvents: 'true', orderBy: 'startTime' } : {}),
-              maxResults: String(input.limit),
-              showDeleted: 'false',
-              ...(input.native?.cursor && oneCalendar ? { pageToken: input.native.cursor } : {}),
-            },
-          })
-        )
-        return { data, calendarId, timeZone: string(data.timeZone) || string(row.timeZone) }
-      } catch (error) {
-        if (input.native?.project) throw error
+        client.charge?.()
+        return page
+      } catch {
         return null
       }
-    })
-    return pages.filter((page) => page !== null)
-  }
-  let searched = await searchEach(rows, text)
-  const eventsOf = ({ data }: (typeof searched)[number]) =>
-    array(data.items).filter((event) => event.status !== 'cancelled' && attendedBy(event, person))
-  /**
-   * Calendar requires every word, `when` and `the` included, so a plain question that found nothing
-   * is searched once more without them. Never sooner: `on call` without `on` finds every call.
-   */
-  const keywords = input.native ? text : withoutStopwords(text)
-  const foundNothing = searched.every((page) => !eventsOf(page).length && !page.data.nextPageToken)
-  let reworded = false
-  let retryCutShort = false
-  if (keywords !== text && searched.length && foundNothing) {
-    const retried = rows.slice(0, CALENDAR_RETRY_LIMIT)
-    const again = await searchEach(retried, keywords)
-    reworded = again.some((page) => eventsOf(page).length > 0)
-    retryCutShort =
-      again.length < retried.length || again.some(({ data }) => Boolean(data.nextPageToken))
-    if (reworded) searched = again
-  }
-  if (rows.length > 0 && searched.length === 0)
-    throw new NativeSearchError(
-      'unavailable',
-      'None of the calendars could be searched. Check calendar permissions.'
+    }
+    /**
+     * Every listed calendar (at most 20) is searched at once. Calendar rate-limits requests per user
+     * and per calendar over time, not concurrent ones, and each request reads a different calendar,
+     * so this sends the same requests sooner.
+     */
+    const searchEach = async (
+      calendars: typeof rows,
+      words: string,
+      early?: ReadonlyMap<string, Promise<Record<string, unknown> | null>>
+    ) => {
+      const pages = await mapWithConcurrency(calendars, 20, async (row) => {
+        const calendarId = string(row.id)
+        const started = early?.get(calendarId)
+        const data = await (started ? used(started) : searchOne(calendarId, words))
+        return data && { data, calendarId, timeZone: string(data.timeZone) || string(row.timeZone) }
+      })
+      return pages.filter((page) => page !== null)
+    }
+    let searched = await searchEach(rows, text, started)
+    const eventsOf = ({ data }: (typeof searched)[number]) =>
+      array(data.items).filter((event) => event.status !== 'cancelled' && attendedBy(event, person))
+    /**
+     * Calendar requires every word, `when` and `the` included, so a plain question that found nothing
+     * is searched once more without them. Never sooner: `on call` without `on` finds every call.
+     */
+    const keywords = input.native ? text : withoutStopwords(text)
+    const foundNothing = searched.every(
+      (page) => !eventsOf(page).length && !page.data.nextPageToken
     )
-  const perCalendar = searched.map((page) => {
-    const { calendarId, timeZone } = page
-    return eventsOf(page).map((event) => ({
-      ...eventDocument(event, calendarId, input.policy?.includeAttendees, timeZone),
-      dedupeKey: calendarOccurrenceKey(event),
-    }))
-  })
-  const documents = chronological
-    ? perCalendar.flat().sort((left, right) => eventStartTime(left) - eventStartTime(right))
-    : interleaveByRank(perCalendar)
-  /** A page token continues the words it was issued for, which a reworded search's caller lacks. */
-  const single = oneCalendar && !reworded ? searched[0] : undefined
-  return {
-    documents,
-    partial: Boolean(calendars.nextPageToken) || searched.length < rows.length || retryCutShort,
-    hasMore: searched.some(({ data }) => Boolean(data.nextPageToken)),
-    nextCursor: single ? string(single.data.nextPageToken) || undefined : undefined,
-    message:
-      'Calendar supports text and date-only searches across up to 20 calendars. startDate/endDate filter scheduled starts; recurring events expand within the window. sourceDate is scheduled start and sourceModifiedAt is last edit. Use project = calendar ID to paginate; reverse ordering is limited to the fetched page.',
+    let reworded = false
+    let retryCutShort = false
+    if (keywords !== text && searched.length && foundNothing) {
+      const retried = rows.slice(0, CALENDAR_RETRY_LIMIT)
+      const again = await searchEach(retried, keywords)
+      reworded = again.some((page) => eventsOf(page).length > 0)
+      retryCutShort =
+        again.length < retried.length || again.some(({ data }) => Boolean(data.nextPageToken))
+      if (reworded) searched = again
+    }
+    if (rows.length > 0 && searched.length === 0)
+      throw new NativeSearchError(
+        'unavailable',
+        'None of the calendars could be searched. Check calendar permissions.'
+      )
+    const perCalendar = searched.map((page) => {
+      const { calendarId, timeZone } = page
+      return eventsOf(page).map((event) => ({
+        ...eventDocument(event, calendarId, input.policy?.includeAttendees, timeZone),
+        dedupeKey: calendarOccurrenceKey(event),
+      }))
+    })
+    const documents = chronological
+      ? perCalendar.flat().sort((left, right) => eventStartTime(left) - eventStartTime(right))
+      : interleaveByRank(perCalendar)
+    /** A page token continues the words it was issued for, which a reworded search's caller lacks. */
+    const single = oneCalendar && !reworded ? searched[0] : undefined
+    return {
+      documents,
+      partial: Boolean(calendars.nextPageToken) || searched.length < rows.length || retryCutShort,
+      hasMore: searched.some(({ data }) => Boolean(data.nextPageToken)),
+      nextCursor: single ? string(single.data.nextPageToken) || undefined : undefined,
+      message:
+        'Calendar supports text and date-only searches across up to 20 calendars. startDate/endDate filter scheduled starts; recurring events expand within the window. sourceDate is scheduled start and sourceModifiedAt is last edit. Use project = calendar ID to paginate; reverse ordering is limited to the fetched page.',
+    }
+  } finally {
+    unused.abort()
   }
 }
 

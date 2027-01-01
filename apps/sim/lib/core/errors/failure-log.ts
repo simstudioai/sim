@@ -4,18 +4,24 @@ import { ExecutionScopeDeletedError } from '@/lib/core/errors/execution-scope-de
 import { isRetryableSetupError } from '@/lib/core/errors/retryable-infrastructure'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import { HttpError } from '@/lib/core/utils/http-error'
+import { isExplicitStopReason } from '@/lib/mothership/request/session/abort-reason'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 
 /**
  * Who a failure is attributable to, which decides how loudly the server logs it. The user
- * sees every failure in full in the run log and trace spans regardless; this only governs
- * server log severity.
+ * sees every failure in full in the run log and trace spans regardless. When Sim set no status of
+ * its own, it is also the fallback status a failed synchronous run answers the legacy execute API
+ * with (422 for `user`, 424 for `third_party_client`), so attributing a failure is a public API
+ * decision too.
  *
- * - `user`: the workflow author's input, configuration, or code. Expected, logged at info.
+ * - `user`: the workflow author's input, configuration, or code, or a user stopping the run.
+ *   Expected, logged at info.
  * - `third_party_client`: an external service rejected the request (4xx), usually because of
  *   the author's input or credentials. Logged at warn.
- * - `third_party_server`: an external service failed (5xx). Not Sim's to fix, so warn. Sim's own
- *   in-process operations are attributed explicitly at their boundary and never land here.
+ * - `third_party_server`: an external service failed (5xx) or turned the request away for now (a
+ *   408 or 429 that is not an exhausted quota). Not Sim's to fix, so warn. Sim's own in-process
+ *   operations are attributed explicitly at their boundary; only a 408 or 429 they pass through
+ *   lands here.
  * - `internal`: Sim's own fault, or a cause nothing attributed. Always logged at error.
  */
 type FailureKind = 'user' | 'third_party_client' | 'third_party_server' | 'internal'
@@ -64,14 +70,20 @@ export function markFailureKind<T>(error: T, kind: FailureKind): T {
 
 /**
  * Attributes `error` from its cause chain. A database or retryable setup failure is always
- * internal, then the outermost link with an explicit mark, a {@link UserFailure}, revoked
- * credential, or deleted run scope, a Sim `HttpError` status, or an upstream `status`
- * decides. Anything unattributed is internal.
+ * internal, and a user's explicit stop is always theirs. Then the outermost link with an explicit
+ * mark, a {@link UserFailure}, revoked credential, or deleted run scope, a Sim `HttpError`
+ * status, or an upstream `status` decides. Anything unattributed is internal.
  */
 export function classifyFailure(error: unknown): FailureKind {
   if (findDatabaseQueryError(error)) return 'internal'
   const chain = causeChain(error)
   if (chain.some(isRetryableSetupError)) return 'internal'
+  /** An aborted call rejects with the stop's reason string, bare or as a wrapper's `cause`. */
+  if (
+    isExplicitStopReason(error) ||
+    chain.some((link) => 'cause' in link && isExplicitStopReason(link.cause))
+  )
+    return 'user'
 
   for (const link of chain) {
     const marked = failureKinds.get(link)
@@ -87,7 +99,10 @@ export function classifyFailure(error: unknown): FailureKind {
 
     const status = 'status' in link ? link.status : undefined
     if (typeof status === 'number' && status >= 400 && status < 600) {
-      return status >= 500 ? 'third_party_server' : 'third_party_client'
+      const transient =
+        (status === 408 || status === 429) &&
+        !chain.some((cause) => 'quotaExhausted' in cause && cause.quotaExhausted === true)
+      return status >= 500 || transient ? 'third_party_server' : 'third_party_client'
     }
   }
 
@@ -143,6 +158,11 @@ const LOG_LEVEL_BY_KIND = {
   third_party_server: 'warn',
   internal: 'error',
 } as const satisfies Record<FailureKind, 'info' | 'warn' | 'error'>
+
+/** The level a failure is logged at: info for the user's, warn for a third party's, else error. */
+export function failureLogLevel(error: unknown): 'info' | 'warn' | 'error' {
+  return LOG_LEVEL_BY_KIND[classifyFailure(error)]
+}
 
 interface LogFailureOptions {
   /** Built only when the line is logged, so a skipped boundary does no projection work. */

@@ -1,6 +1,10 @@
 import { countWithheldContent } from '@/lib/core/application'
+import { workspaceFreeEngine } from '@/lib/mothership/agent-cli/engines'
 import { executeFileCopyCliRequest } from '@/lib/mothership/agent-cli/file-copy'
-import { executeAgentCliService } from '@/lib/mothership/agent-cli/services'
+import {
+  executeAgentCliService,
+  executeWorkspaceFreeAugmentation,
+} from '@/lib/mothership/agent-cli/services'
 import { executeWorkspaceCliRequest } from '@/lib/mothership/agent-cli/workspace'
 import { withRunCallerScopes } from '@/lib/mothership/auth/run-authority'
 import { describeWithheldContent } from '@/lib/mothership/content-delivery/telemetry'
@@ -51,12 +55,16 @@ async function executeUncountedAgentCliRequest(
       owner
     )
   }
-  if (
-    request.invocation.kind === 'stdout' &&
+  const organizationChat =
     request.workspaceId === undefined &&
-    (context.chatOrganizationId || context.organizationId)
-  ) {
+    Boolean(context.chatOrganizationId || context.organizationId)
+  if (request.invocation.kind === 'stdout' && organizationChat) {
     return executeAgentCliService(request, context)
+  }
+  if (request.invocation.kind === 'augmentation' && organizationChat) {
+    const engine = workspaceFreeEngine(request.invocation.name)
+    if (engine)
+      return executeWorkspaceFreeAugmentation(request.invocation, engine, request.sink, context)
   }
   return executeWorkspaceCliRequest(request, context)
 }

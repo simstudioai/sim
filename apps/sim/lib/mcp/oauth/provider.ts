@@ -1,4 +1,7 @@
-import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
+import type {
+  OAuthClientProvider,
+  OAuthDiscoveryState,
+} from '@modelcontextprotocol/sdk/client/auth.js'
 import type {
   OAuthClientInformationMixed,
   OAuthClientMetadata,
@@ -25,6 +28,7 @@ import {
 } from '@/lib/mcp/oauth/origin-pin'
 import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 import { getSharedHubSpotMcpClient, getSharedZoomMcpClient } from '@/lib/mcp/oauth/shared-clients'
+import { type McpAuthorizationResponse, McpSignInBinding } from '@/lib/mcp/oauth/sign-in-binding'
 import {
   clearClient,
   clearState,
@@ -36,6 +40,7 @@ import {
   saveState,
   saveTokens as saveTokensDb,
 } from '@/lib/mcp/oauth/storage'
+import { createEnvVarPattern } from '@/executor/utils/reference-validation'
 
 const logger = createLogger('SimMcpOauthProvider')
 
@@ -112,6 +117,7 @@ export class SimMcpOauthProvider implements PinnableOauthProvider {
   private readonly scope?: string
   private readonly preregistered?: PreregisteredClient
   private readonly preserveGrant: boolean
+  private readonly signIn: McpSignInBinding
   readonly isOriginPinned: boolean
   /** Defined only for a pinned registration, so every other client keeps the SDK's own handling. */
   addClientAuthentication?: OAuthClientProvider['addClientAuthentication']
@@ -128,6 +134,7 @@ export class SimMcpOauthProvider implements PinnableOauthProvider {
     this.scope = preregistered?.scope ?? scope
     this.preregistered = preregistered
     this.preserveGrant = preserveGrant
+    this.signIn = new McpSignInBinding(serverUrl)
     this.isOriginPinned = preregistered?.authorizationOrigin !== undefined
     this.addClientAuthentication = pinnedClientAuthentication(preregistered)
   }
@@ -168,9 +175,18 @@ export class SimMcpOauthProvider implements PinnableOauthProvider {
     return meta
   }
 
+  saveDiscoveryState(discovery: OAuthDiscoveryState): void {
+    this.signIn.discovered(discovery)
+  }
+
+  /** Must be called before exchanging the code this response carries. */
+  expectAuthorizationResponse(response: McpAuthorizationResponse): void {
+    this.signIn.expectResponse(response)
+  }
+
   async state(): Promise<string> {
     this.assertMayChangeGrant('authorization')
-    const state = generateId()
+    const state = this.signIn.bind(generateId())
     await saveState(this.row.id, state, 'provider.state')
     return state
   }
@@ -200,12 +216,13 @@ export class SimMcpOauthProvider implements PinnableOauthProvider {
   }
 
   tokens(): OAuthTokens | undefined {
-    return withPinnedIssuer(this.row.tokens ?? undefined, this.preregistered)
+    return withPinnedIssuer(this.signIn.usable(this.row.tokens ?? undefined), this.preregistered)
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
-    await saveTokensDb(this.row.id, tokens)
-    this.row.tokens = tokens
+    const grant = this.signIn.stamp(tokens)
+    await saveTokensDb(this.row.id, grant)
+    this.row.tokens = grant
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
@@ -263,8 +280,15 @@ async function decryptClientSecret(serverId: string, encrypted: string): Promise
   }
 }
 
+/**
+ * The OAuth client registered for a server, for use at `serverUrl`: the URL the caller read
+ * earlier and is about to connect to. A server moved since then is refused, so a secret entered for
+ * its new URL is never sent to the old one. A stored URL holding env references cannot be compared
+ * with the resolved one a caller holds, so it is not checked.
+ */
 export async function loadPreregisteredClient(
-  serverId: string
+  serverId: string,
+  serverUrl: string
 ): Promise<PreregisteredClient | undefined> {
   const [row] = await db
     .select({
@@ -283,6 +307,8 @@ export async function loadPreregisteredClient(
     .where(eq(mcpServers.id, serverId))
     .limit(1)
   if (!row) return undefined
+  if (row.url && row.url !== serverUrl && !createEnvVarPattern().test(row.url))
+    throw new Error('The MCP server URL changed; reload and try again')
   if (row.connectorId === 'zoom') {
     if (
       row.url !== MANAGED_MCP_CONNECTORS.zoom.url ||

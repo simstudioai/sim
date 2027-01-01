@@ -1,3 +1,4 @@
+import { createDeferred, flushMacrotask } from '@sim/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readGitLab, resolveGitLabPerson, searchGitLab } from '@/lib/knowledge/live/gitlab'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
@@ -243,6 +244,44 @@ describe('GitLab text search', () => {
   })
 })
 
+describe('GitLab date filters', () => {
+  it('leaves undated code out of a dated search without a kind, rather than failing on it', async () => {
+    const { client } = gitlab({
+      '/api/v4/projects/42/issues': () => [],
+      '/api/v4/projects/42/merge_requests': () => [],
+    })
+    const page = await searchGitLab(client, {
+      query: 'cache',
+      limit: 10,
+      scopes: [],
+      filters: { startDate: '2026-11-15T00:00:00Z' },
+      native: { provider: 'gitlab', query: 'cache', project: '42' },
+    })
+    expect(page.partial).toBe(false)
+    expect(page.message).toContain('no dates')
+  })
+
+  it('says once why code was left out, however many projects it searched', async () => {
+    const issue = (iid: number, project_id: number) => [
+      { iid, project_id, title: `Issue ${iid}`, updated_at: '2026-11-20T00:00:00Z' },
+    ]
+    const { client } = gitlab({
+      '/api/v4/projects': () => [{ id: 42 }, { id: 43 }],
+      '/api/v4/projects/42/issues': () => issue(1, 42),
+      '/api/v4/projects/43/issues': () => issue(2, 43),
+      '/api/v4/projects/42/merge_requests': () => [],
+      '/api/v4/projects/43/merge_requests': () => [],
+    })
+    const page = await searchGitLab(client, {
+      query: 'cache',
+      limit: 1,
+      scopes: [],
+      filters: { startDate: '2026-11-15T00:00:00Z' },
+    })
+    expect(page.message?.split('GitLab code and wiki have no dates')).toHaveLength(2)
+  })
+})
+
 describe('GitLab merge request reads', () => {
   const MR = {
     iid: 9,
@@ -469,6 +508,22 @@ describe('GitLab commit reads', () => {
   })
 })
 
+describe('GitLab issue reads', () => {
+  it('asks for the discussion while the issue is still loading, not one round trip after', async () => {
+    const issue = createDeferred<unknown>()
+    const base = '/api/v4/projects/42/issues/7'
+    const { client, requests } = gitlab({
+      [base]: () => issue.promise,
+      [`${base}/discussions`]: () => [{ id: 'd1', notes: [{ id: 1, body: 'Ship it' }] }],
+    })
+    const reading = readGitLab(client, '7', '42', 'issues')
+    await flushMacrotask()
+    expect(requests).toEqual([`${base}/discussions`, base])
+    issue.resolve({ project_id: 42, iid: 7, title: 'Launch', confidential: false })
+    expect((await reading).content).toContain('Ship it')
+  })
+})
+
 describe('GitLab person filters', () => {
   const ADA = {
     id: 7,
@@ -683,7 +738,7 @@ describe('GitLab group code search', () => {
     }
   }
   /** Moves past the time a refused fork option is left out for. */
-  const waitOutRefusal = () => vi.advanceTimersByTimeAsync(60_001)
+  const waitOutRefusal = () => vi.advanceTimersByTimeAsync(60 * 60 * 1000 + 1)
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
@@ -696,7 +751,7 @@ describe('GitLab group code search', () => {
   const paths = (page: { documents: Array<{ title?: string }> }) =>
     page.documents.map((document) => document.title)
 
-  it('leaves out a fork option the backend just refused, then sends both searches at once', async () => {
+  it('leaves out a fork option the backend refused within the hour, then sends both searches at once', async () => {
     const gitlabGroup = backend(7, { accepts: () => false })
     const first = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
       groupId: 7,
@@ -711,6 +766,14 @@ describe('GitLab group code search', () => {
     expect(gitlabGroup.sent).toEqual([false])
     expect(paths(recent)).toEqual(paths(first))
     expect(gitlabGroup.takeMostInFlight()).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(59 * 60 * 1000)
+    gitlabGroup.sent.length = 0
+    await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 7,
+      backend: 'source-a/7',
+    })
+    expect(gitlabGroup.sent).toEqual([false])
 
     await waitOutRefusal()
     gitlabGroup.sent.length = 0

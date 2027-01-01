@@ -2,6 +2,7 @@ import { db, webhook, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { and, eq, isNull, ne } from 'drizzle-orm'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'
@@ -52,7 +53,7 @@ function readCredentials(
 
 /** Compares callback URLs without letting a trailing slash decide the outcome. */
 function sameUrl(a: string, b: string): boolean {
-  return a.replace(/\/+$/, '') === b.replace(/\/+$/, '')
+  return stripTrailingSlashes(a) === stripTrailingSlashes(b)
 }
 
 /**

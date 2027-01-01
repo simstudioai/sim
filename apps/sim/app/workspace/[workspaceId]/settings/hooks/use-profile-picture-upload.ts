@@ -54,7 +54,7 @@ export function useProfilePictureUpload({
       return `File "${file.name}" is too large. Maximum size is 5MB.`
     }
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      return `File "${file.name}" is not a supported image format. Please use PNG, JPEG, SVG, or WebP.`
+      return `File "${file.name}" is not a supported image format. Use PNG, JPEG, SVG, or WebP.`
     }
     return null
   }, [])

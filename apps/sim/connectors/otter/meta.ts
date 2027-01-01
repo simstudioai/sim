@@ -12,6 +12,7 @@ export const otterConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your Otter API key',
+    keyDestination: 'fixed',
   },
 
   /**

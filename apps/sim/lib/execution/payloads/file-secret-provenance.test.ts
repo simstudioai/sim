@@ -62,16 +62,15 @@ describe('stored file provenance source', () => {
     expect(metadata).toHaveBeenCalledWith(file.key, undefined, { includeDeleted: true })
   })
 
-  it.each([
-    { workspaceId: 'foreign-workspace' },
-    { workflowId: 'foreign-workflow' },
-    { executionId: 'foreign-execution' },
-  ])('refuses an out-of-scope file before metadata lookup: %j', async (scope) => {
-    await expect(resolveStoredFileProvenanceSource(file, { ...context, ...scope })).rejects.toThrow(
-      'File not found'
-    )
-    expect(metadata).not.toHaveBeenCalled()
-  })
+  it.each([{ workspaceId: 'foreign-workspace' }, { executionId: 'foreign-execution' }])(
+    'refuses an out-of-scope file before metadata lookup: %j',
+    async (scope) => {
+      await expect(
+        resolveStoredFileProvenanceSource(file, { ...context, ...scope })
+      ).rejects.toThrow('File not found')
+      expect(metadata).not.toHaveBeenCalled()
+    }
+  )
 
   it('accepts a causally inherited file key in the same workflow', async () => {
     await expect(

@@ -8,7 +8,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { setChatEffort } from '@/lib/mothership/chat/application/set-effort'
 import { getAccessibleCopilotChatWithMessages } from '@/lib/mothership/chat/lifecycle'
-import { resolveMothershipModelSettings } from '@/lib/mothership/model-options'
+import { resolveMothershipEffort } from '@/lib/mothership/model-options'
 
 const planFlag = vi.hoisted(() => {
   const previous = process.env.MOTHERSHIP_BENCHMARK_ENABLED
@@ -37,8 +37,7 @@ async function loadEffort(chatId: string) {
 
 /** What the next turn of this chat runs at when the send names no effort. */
 async function nextTurnEffort(chatId: string) {
-  return resolveMothershipModelSettings({ effort: (await loadEffort(chatId)) ?? undefined }, false)
-    .effort
+  return resolveMothershipEffort(await loadEffort(chatId))
 }
 
 beforeAll(async () => {
@@ -94,7 +93,7 @@ describe('a chat keeps the effort its owner picked', () => {
     await setChatEffort.execute({ principal: owner, input: { chatId: picked, effort: 'low' } })
 
     expect(await loadEffort(untouched)).toBeNull()
-    expect(await nextTurnEffort(untouched)).toBe('high')
+    expect(await nextTurnEffort(untouched)).toBe('medium')
     expect(await nextTurnEffort(picked)).toBe('low')
     const [row] = await db
       .select({ config: copilotChats.config })
@@ -112,7 +111,7 @@ describe('a chat keeps the effort its owner picked', () => {
   it('reads a stored value outside the effort range as no pick', async () => {
     const chatId = await createChat({ effort: 'turbo' })
     expect(await loadEffort(chatId)).toBeNull()
-    expect(await nextTurnEffort(chatId)).toBe('high')
+    expect(await nextTurnEffort(chatId)).toBe('medium')
   })
 
   it('runs a chat whose stored pick is the retired none effort at low', async () => {

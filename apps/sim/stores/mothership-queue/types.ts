@@ -45,6 +45,20 @@ export type QueuedMothershipMessage = QueuedMessage & {
    * deduplicates too.
    */
   resumeUserMessageId?: string
+  /**
+   * Set once Send now steered it: the steeringId it goes out under (its `resumeUserMessageId`).
+   * The transcript holds a row under it only once a run applied it or a turn was admitted under it.
+   */
+  steeringId?: string
+  /**
+   * The run it was steered into, which has not yet answered for it. It is shown in that run's
+   * turn instead of the queue and held out of the drain; once the run ends its disposition is read
+   * and it is dropped (applied) or goes out as a turn under `steeringId`. Kept across reloads with
+   * the rest of the queue.
+   */
+  steeredInto?: string
+  /** The run reported applying it; it stays shown until the transcript holds its row. */
+  steerApplied?: boolean
 }
 
 /** A message's next automatic retry: which attempt it is, and when it may go out. */

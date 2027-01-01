@@ -14,6 +14,7 @@ import type {
 } from 'openai/resources/chat/completions'
 import type { ReasoningEffort } from 'openai/resources/shared'
 import { env } from '@/lib/core/config/env'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { createPinnedFetch, validateUrlWithDNS } from '@/lib/core/security/input-validation.server'
 import type { StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
@@ -81,6 +82,7 @@ const logger = createLogger('AzureOpenAIProvider')
  */
 async function executeChatCompletionsRequest(
   request: ProviderRequest,
+  apiKey: string,
   azureEndpoint: string,
   azureApiVersion: string,
   deploymentName: string,
@@ -100,7 +102,7 @@ async function executeChatCompletionsRequest(
   })
 
   const azureOpenAI = new AzureOpenAI({
-    apiKey: request.apiKey!,
+    apiKey,
     apiVersion: azureApiVersion,
     endpoint: azureEndpoint,
     ...openAICompatTransport(),
@@ -258,7 +260,7 @@ async function executeChatCompletionsRequest(
     }
 
     const initialCallTime = Date.now()
-    const originalToolChoice = payload.tool_choice
+    let toolChoice = payload.tool_choice
     const forcedTools = preparedTools?.forcedTools || []
     let usedForcedTools: string[] = []
 
@@ -306,7 +308,7 @@ async function executeChatCompletionsRequest(
 
     const firstCheckResult = checkForForcedToolUsageOpenAI(
       currentResponse,
-      originalToolChoice ?? 'auto',
+      toolChoice ?? 'auto',
       'Azure OpenAI',
       forcedTools,
       usedForcedTools,
@@ -493,24 +495,25 @@ async function executeChatCompletionsRequest(
       const thisToolsTime = Date.now() - toolsStartTime
       toolsTime += thisToolsTime
 
-      const nextPayload = {
-        ...payload,
-        messages: currentMessages,
-      }
-
-      if (typeof originalToolChoice === 'object' && hasUsedForcedTool && forcedTools.length > 0) {
+      if (typeof toolChoice === 'object' && hasUsedForcedTool && forcedTools.length > 0) {
         const remainingTools = forcedTools.filter((tool) => !usedForcedTools.includes(tool))
 
         if (remainingTools.length > 0) {
-          nextPayload.tool_choice = {
+          toolChoice = {
             type: 'function',
             function: { name: remainingTools[0] },
           }
           logger.info(`Forcing next tool: ${remainingTools[0]}`)
         } else {
-          nextPayload.tool_choice = 'auto'
+          toolChoice = 'auto'
           logger.info('All forced tools have been used, switching to auto tool_choice')
         }
+      }
+
+      const nextPayload = {
+        ...payload,
+        messages: currentMessages,
+        tool_choice: toolChoice,
       }
 
       const nextModelStartTime = Date.now()
@@ -529,7 +532,7 @@ async function executeChatCompletionsRequest(
 
       const nextCheckResult = checkForForcedToolUsageOpenAI(
         currentResponse,
-        nextPayload.tool_choice ?? 'auto',
+        toolChoice ?? 'auto',
         'Azure OpenAI',
         forcedTools,
         usedForcedTools,
@@ -742,9 +745,10 @@ export const azureOpenAIProvider: ProviderConfig = {
     // egress-direct: without a user endpoint this is Sim's own Azure deployment
     const responsesFetch = pinnedFetch ?? fetch
 
-    const apiKey = request.apiKey
+    /** The deployment's own key goes only to its own endpoint, never to a caller's. */
+    const apiKey = request.apiKey || (userProvidedEndpoint ? undefined : env.AZURE_OPENAI_API_KEY)
     if (!apiKey) {
-      throw new Error('API key is required for Azure OpenAI.')
+      throw new UserFailure('API key is required for Azure OpenAI.')
     }
 
     // Check if the endpoint is a full chat completions URL
@@ -775,6 +779,7 @@ export const azureOpenAIProvider: ProviderConfig = {
 
       return executeChatCompletionsRequest(
         request,
+        apiKey,
         baseUrl,
         azureApiVersion,
         deploymentName,

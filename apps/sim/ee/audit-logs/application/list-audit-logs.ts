@@ -1,7 +1,6 @@
 import {
   type AuditLogFilterParams,
   decodeAuditLogCursor,
-  getOrgWorkspaceIds,
   queryAuditLogs,
 } from '@/lib/audit-logs/query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -26,10 +25,6 @@ export const listAuditLogs = defineAuthorizedAuditLogUseCase({
     if (input.cursor && !decodeAuditLogCursor(input.cursor)) {
       throw new OrchestrationError('validation', 'Invalid audit-log cursor')
     }
-    const orgWorkspaceIds = await getOrgWorkspaceIds(context.organizationId)
-    if (input.filters.workspaceId && !orgWorkspaceIds.includes(input.filters.workspaceId)) {
-      throw new OrchestrationError('validation', 'workspaceId does not belong to your organization')
-    }
     if (
       context.workspaceId &&
       input.filters.workspaceId &&
@@ -39,7 +34,6 @@ export const listAuditLogs = defineAuthorizedAuditLogUseCase({
     return queryAuditLogs(
       {
         organizationId: context.organizationId,
-        orgWorkspaceIds,
         orgMemberIds: context.orgMemberIds,
         includeDeparted: input.includeDeparted,
       },

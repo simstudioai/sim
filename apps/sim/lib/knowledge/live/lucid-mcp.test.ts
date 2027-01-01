@@ -1,5 +1,5 @@
 import { createDeferred, flushMacrotask } from '@sim/testing'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { readLucidMcp, searchLucidMcp } from '@/lib/knowledge/live/lucid-mcp'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
@@ -126,6 +126,23 @@ const SEARCH_IDS = [1, 2, 3, 4].map((n) => `0b6a3f0e-5a52-4c55-9d8c-6d2f2a1b9c2$
 const aborted = new DOMException('The operation timed out.', 'TimeoutError')
 
 describe('searchLucidMcp', () => {
+  describe('refusals', () => {
+    const refusalOf = (query: string, client = searchClient([], () => undefined)) =>
+      searchLucidMcp(client, { query, limit: 10, scopes: [] }).catch((error: unknown) => error)
+
+    it.each([
+      ['a search without terms', '', 'query_required'],
+      ['terms over 400 characters', 'x'.repeat(401), 'query_too_long'],
+    ])('names why it refuses %s', async (_, query, refusal) => {
+      expect(await refusalOf(query)).toMatchObject({ status: 'unavailable', refusal })
+    })
+
+    it('names a search answer it cannot use as an invalid response', async () => {
+      const client: ManagedSearchMcpClient = { call: async () => ({ results: 'unexpected' }) }
+      expect(await refusalOf('roadmap', client)).toMatchObject({ refusal: 'invalid_response' })
+    })
+  })
+
   it('keeps the documents already read when the deadline aborts a metadata read', async () => {
     const page = await searchLucidMcp(
       searchClient(SEARCH_IDS, (id) => (id === SEARCH_IDS[2] ? aborted : undefined)),
@@ -137,6 +154,66 @@ describe('searchLucidMcp', () => {
       SEARCH_IDS[3],
     ])
     expect(page.partial).toBe(true)
+  })
+
+  describe('coverage', () => {
+    const ELEVEN_IDS = Array.from(
+      { length: 11 },
+      (_, n) => `0b6a3f0e-5a52-4c55-9d8c-6d2f2a1b9c${String(n + 30)}`
+    )
+    const search = (ids: string[], filters?: { startDate?: string; endDate?: string }) =>
+      searchLucidMcp(
+        searchClient(ids, () => undefined),
+        { query: 'roadmap', limit: 10, scopes: [], filters }
+      )
+
+    it('reports more candidates than were read as more results, not a coverage gap', async () => {
+      const page = await search(ELEVEN_IDS)
+      expect(page.documents).toHaveLength(10)
+      expect(page.hasMore).toBe(true)
+      expect(page.partial).toBe(false)
+    })
+
+    it('reads every candidate it lists in one round, not one slow read after another', async () => {
+      const client = searchClient(ELEVEN_IDS, () => undefined)
+      const answer = client.call.bind(client)
+      const metadataStarted = vi.fn()
+      const release = createDeferred<void>()
+      client.call = async (name, args) => {
+        if (name === 'lucid_get_document_metadata') {
+          metadataStarted()
+          await release.promise
+        }
+        return answer(name, args)
+      }
+      const page = searchLucidMcp(client, { query: 'roadmap', limit: 10, scopes: [] })
+      await flushMacrotask()
+      expect(metadataStarted).toHaveBeenCalledTimes(10)
+      release.resolve()
+      expect((await page).documents).toHaveLength(10)
+    })
+
+    it('treats a start date as complete, since Lucid applies it to the search itself', async () => {
+      const client = searchClient(ELEVEN_IDS, () => undefined)
+      const call = vi.spyOn(client, 'call')
+      const page = await searchLucidMcp(client, {
+        query: 'roadmap',
+        limit: 10,
+        scopes: [],
+        filters: { startDate: '2026-09-01T00:00:00Z' },
+      })
+      expect(call).toHaveBeenCalledWith(
+        'search',
+        expect.objectContaining({ last_modified_after: expect.any(String) })
+      )
+      expect(page.hasMore).toBe(true)
+      expect(page.partial).toBe(false)
+    })
+
+    it('reports an end date checked only on a capped candidate list as a coverage gap', async () => {
+      const page = await search(ELEVEN_IDS, { endDate: '2026-12-01T00:00:00Z' })
+      expect(page.partial).toBe(true)
+    })
   })
 
   it('reports a provider rate limit instead of a partial page', async () => {

@@ -63,6 +63,8 @@ export async function createImportedWorkflow({
   const created = await createWorkflowWithState({
     id: workflowId,
     userId,
+    /** The operator picks the owner, who did not make this workflow. */
+    ownerIsStandIn: true,
     workspaceId,
     folderId,
     name,

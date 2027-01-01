@@ -128,13 +128,13 @@ export async function summarizeLateLines(tx: DbTransaction, meetingId: string): 
 }
 
 /**
- * Summarizes a meeting again for lines, notes or a change of calendar event that came while its
- * summary was being written, once they have had time to settle. Notes are the reason at most once
- * for each ending.
+ * Summarizes a meeting again for lines, notes, a change of calendar event or a voice's new name
+ * that came while its summary was being written, once they have had time to settle. Notes are the
+ * reason at most once for each ending.
  */
 export async function summarizeNewMaterial(
   request: SummaryRequest,
-  reason: 'transcript_changed' | 'event_changed' | 'notes_changed'
+  reason: 'transcript_changed' | 'event_changed' | 'notes_changed' | 'names_changed'
 ): Promise<void> {
   await summarizeAgain(awaitingSummary(request), {
     delayMs: SETTLE_MS,

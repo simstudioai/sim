@@ -1,11 +1,14 @@
 import { db } from '@sim/db'
 import {
   accessGrant,
+  type AccessGrantAudience,
   accessGrantDirectoryGroup,
   accessGrantItem,
   accessGrantMember,
   accessGrantScope,
   member,
+  permissionAccessRequest,
+  permissions,
   scimConnection,
   scimGroup,
   scimGroupMember,
@@ -69,6 +72,7 @@ const GRANT_COLUMNS = {
   organizationId: accessGrant.organizationId,
   name: accessGrant.name,
   reason: accessGrant.reason,
+  audience: accessGrant.audience,
   endsAt: accessGrant.endsAt,
   appliesEverywhere: accessGrant.appliesEverywhere,
   personalUserId: accessGrant.personalUserId,
@@ -88,6 +92,8 @@ export interface AccessGrantSummary {
   organizationId: string
   name: string
   reason: string
+  /** Whether it gives its items to people, or to its workspaces and every run there. */
+  audience: AccessGrantAudience
   endsAt: Date | null
   createdBy: string | null
   createdAt: Date
@@ -115,6 +121,16 @@ interface AccessGrantMemberRecord {
 export interface AccessGrantDetail extends AccessGrantSummary {
   /** The first {@link MAX_LISTED_ACCESS_GRANT_MEMBERS} hand-added people by email. */
   members: AccessGrantMemberRecord[]
+  /** Whose approved requests a workspace grant holds, by name; empty for a grant made by hand. */
+  requestedBy: AccessGrantRequester[]
+}
+
+interface AccessGrantRequester {
+  userId: string
+  name: string | null
+  email: string
+  /** Whether they are no longer in the organization or any of the grant's workspaces. */
+  left: boolean
 }
 
 function actorUserId(actor: AccessGrantActor): string | null {
@@ -302,7 +318,7 @@ export async function readAccessGrantRecord(
     .where(and(eq(accessGrant.id, grantId), eq(accessGrant.organizationId, organizationId)))
     .limit(1)
   if (!grant) return null
-  const [[summary], members] = await Promise.all([
+  const [[summary], members, requestedBy] = await Promise.all([
     attachGrantParts([grant], executor),
     executor
       .select({
@@ -318,8 +334,52 @@ export async function readAccessGrantRecord(
       .where(eq(accessGrantMember.grantId, grantId))
       .orderBy(asc(user.email), asc(accessGrantMember.userId))
       .limit(MAX_LISTED_ACCESS_GRANT_MEMBERS),
+    grant.audience === 'workspaces' ? loadGrantRequesters(organizationId, grantId, executor) : [],
   ])
-  return { ...summary, members }
+  return { ...summary, members, requestedBy }
+}
+
+/** The people whose approved requests put items on a workspace grant. */
+function loadGrantRequesters(
+  organizationId: string,
+  grantId: string,
+  executor: DbOrTx
+): Promise<AccessGrantRequester[]> {
+  return executor
+    .selectDistinct({
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      left: sql<boolean>`NOT ${exists(
+        executor
+          .select({ id: member.id })
+          .from(member)
+          .where(and(eq(member.organizationId, organizationId), eq(member.userId, user.id)))
+      )} AND NOT ${exists(
+        executor
+          .select({ id: permissions.id })
+          .from(permissions)
+          .innerJoin(accessGrantScope, eq(accessGrantScope.workspaceId, permissions.entityId))
+          .where(
+            and(
+              eq(permissions.entityType, 'workspace'),
+              eq(permissions.userId, user.id),
+              eq(accessGrantScope.grantId, grantId)
+            )
+          )
+      )}`,
+    })
+    .from(permissionAccessRequest)
+    .innerJoin(user, eq(user.id, permissionAccessRequest.requesterId))
+    .where(
+      and(
+        eq(permissionAccessRequest.organizationId, organizationId),
+        eq(permissionAccessRequest.status, 'fulfilled'),
+        sql`${permissionAccessRequest.decision} #>> '{grant,id}' = ${grantId}`
+      )
+    )
+    .orderBy(asc(user.name), asc(user.id))
+    .limit(MAX_LISTED_ACCESS_GRANT_MEMBERS)
 }
 
 async function attachGrantParts(
@@ -489,14 +549,29 @@ async function requireOrganizationDirectoryGroup(
 }
 
 export interface AccessGrantWrite {
+  audience: AccessGrantAudience
   /** Set only by access-request approval, for a personal grant; see `access_grant`. */
   personalUserId?: string
+  /** Set only by access-request approval, for a workspace grant it can reuse. */
+  fromRequests?: boolean
   name: string
   reason: string
   endsAt: Date | null
   items: AccessGrantItemWrite[]
   workspaceIds: string[]
   directoryGroupId: string | null
+}
+
+/** Whether the organization holds as many grants as it may, personal ones aside. */
+export async function isAtSharedAccessGrantCap(
+  executor: DbOrTx,
+  organizationId: string
+): Promise<boolean> {
+  const [{ total }] = await executor
+    .select({ total: count() })
+    .from(accessGrant)
+    .where(and(eq(accessGrant.organizationId, organizationId), isNull(accessGrant.personalUserId)))
+  return total >= MAX_ACCESS_GRANTS_PER_ORGANIZATION
 }
 
 /** Inserts a grant with its items, workspaces and directory group, and announces it. */
@@ -510,20 +585,16 @@ export async function insertAccessGrantRecord(
   if (write.personalUserId) {
     if (await isAtPersonalAccessGrantCap(tx, organizationId, write.personalUserId))
       throw new OrchestrationError('conflict', PERSONAL_ACCESS_GRANT_CAP_MESSAGE)
-  } else {
-    const [{ total }] = await tx
-      .select({ total: count() })
-      .from(accessGrant)
-      .where(
-        and(eq(accessGrant.organizationId, organizationId), isNull(accessGrant.personalUserId))
-      )
-    if (total >= MAX_ACCESS_GRANTS_PER_ORGANIZATION)
-      throw new OrchestrationError(
-        'validation',
-        `An organization can hold at most ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants; add people to an existing grant instead`
-      )
+  } else if (await isAtSharedAccessGrantCap(tx, organizationId)) {
+    throw write.fromRequests
+      ? new OrchestrationError('conflict', REQUESTED_WORKSPACE_GRANT_CAP_MESSAGE)
+      : new OrchestrationError(
+          'validation',
+          `An organization can hold at most ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants; add people to an existing grant instead`
+        )
   }
   if (write.personalUserId && write.directoryGroupId) throw personalDirectoryGroupError()
+  requireAudienceShape(write.audience, write)
   await requireOrganizationWorkspaces(tx, organizationId, write.workspaceIds)
   if (write.directoryGroupId)
     await requireOrganizationDirectoryGroup(tx, organizationId, write.directoryGroupId)
@@ -533,9 +604,11 @@ export async function insertAccessGrantRecord(
     organizationId,
     name: write.name,
     reason: write.reason,
+    audience: write.audience,
     endsAt: write.endsAt,
     appliesEverywhere: write.workspaceIds.length === 0,
     personalUserId: write.personalUserId ?? null,
+    fromRequests: write.fromRequests ?? false,
     createdBy: actorUserId(actor),
     createdAt: now,
     updatedAt: now,
@@ -557,17 +630,21 @@ export async function insertAccessGrantRecord(
   return grantId
 }
 
-/** Changes the named parts of a grant, and announces the change when there is one. */
+/**
+ * Changes the named parts of a grant, and announces the change when there is one. Whom it is for
+ * never changes: automated runs would silently gain or lose what it gives.
+ */
 export async function updateAccessGrantRecord(
   tx: DbOrTx,
   organizationId: string,
   grantId: string,
   actor: AccessGrantActor,
-  changes: Partial<AccessGrantWrite>,
+  changes: Partial<Omit<AccessGrantWrite, 'audience' | 'personalUserId' | 'fromRequests'>>,
   now: Date = new Date()
 ): Promise<void> {
-  const { personalUserId } = await requireGrantForUpdate(tx, organizationId, grantId)
+  const { personalUserId, audience } = await requireGrantForUpdate(tx, organizationId, grantId)
   if (personalUserId && changes.directoryGroupId) throw personalDirectoryGroupError()
+  requireAudienceShape(audience, changes)
   if (changes.workspaceIds)
     await requireOrganizationWorkspaces(tx, organizationId, changes.workspaceIds)
   if (changes.directoryGroupId)
@@ -601,7 +678,7 @@ export async function updateAccessGrantRecord(
   })
 }
 
-/** Deletes a grant and announces it; its people lose what it gave at their next request. */
+/** Deletes a grant and announces it; what it gave stops at the next request or run. */
 export async function deleteAccessGrantRecord(
   tx: DbOrTx,
   organizationId: string,
@@ -629,7 +706,8 @@ export async function insertAccessGrantMembers(
   people: readonly { userId: string; endsAt: Date | null }[],
   now: Date = new Date()
 ): Promise<string[]> {
-  const { personalUserId } = await requireGrantForUpdate(tx, organizationId, grantId)
+  const { personalUserId, audience } = await requireGrantForUpdate(tx, organizationId, grantId)
+  if (audience === 'workspaces') throw workspaceGrantNamesNobodyError()
   if (personalUserId && people.some((person) => person.userId !== personalUserId))
     throw new OrchestrationError(
       'validation',
@@ -730,8 +808,10 @@ export async function deleteAccessGrantMember(
 }
 
 /**
- * Takes a departing member off every grant of the organization they leave. Grants already apply
- * only to current members; this keeps a rejoining member from silently regaining them.
+ * Takes a departing member off every grant of the organization they leave, and deletes their
+ * personal grants, which name no one else. Grants already apply only to current members; this
+ * keeps a rejoining member from silently regaining them, and from finding their personal-grant
+ * allowance spent.
  */
 export async function removeOrganizationMemberFromAccessGrants(
   tx: DbOrTx,
@@ -739,6 +819,20 @@ export async function removeOrganizationMemberFromAccessGrants(
   userId: string,
   now: Date = new Date()
 ): Promise<void> {
+  const deleted = await tx
+    .delete(accessGrant)
+    .where(
+      and(eq(accessGrant.organizationId, organizationId), eq(accessGrant.personalUserId, userId))
+    )
+    .returning({ id: accessGrant.id })
+  await emitOrganizationWebhookEventsTx(
+    tx,
+    organizationId,
+    deleted.map(({ id }) => ({
+      type: 'access_grant.deleted' as const,
+      data: { accessGrantId: id, changedBy: null },
+    }))
+  )
   const removed = await tx
     .delete(accessGrantMember)
     .where(
@@ -770,20 +864,22 @@ export async function removeOrganizationMemberFromAccessGrants(
 }
 
 /**
- * Drops a workspace from the grants of the organization it leaves. A grant never applies outside
- * its organization anyway; this keeps the old organization's grants from naming it.
+ * Drops workspaces from the grants of the organization they leave. A grant never applies outside
+ * its organization anyway; this keeps the old organization's grants from naming them, and from
+ * applying there again should they return.
  */
-export async function removeWorkspaceFromAccessGrants(
+export async function removeWorkspacesFromAccessGrants(
   tx: DbOrTx,
   organizationId: string,
-  workspaceId: string,
+  workspaceIds: readonly string[],
   now: Date = new Date()
 ): Promise<void> {
+  if (workspaceIds.length === 0) return
   const removed = await tx
     .delete(accessGrantScope)
     .where(
       and(
-        eq(accessGrantScope.workspaceId, workspaceId),
+        inArray(accessGrantScope.workspaceId, [...workspaceIds]),
         inArray(
           accessGrantScope.grantId,
           tx
@@ -795,7 +891,7 @@ export async function removeWorkspaceFromAccessGrants(
     )
     .returning({ grantId: accessGrantScope.grantId })
   if (removed.length === 0) return
-  const grantIds = removed.map(({ grantId }) => grantId)
+  const grantIds = [...new Set(removed.map(({ grantId }) => grantId))]
   /** `applies_everywhere` stays false, so a grant that loses its last workspace applies nowhere. */
   await touchAccessGrants(tx, grantIds, now)
   await emitOrganizationWebhookEventsTx(
@@ -828,14 +924,37 @@ function personalDirectoryGroupError(): OrchestrationError {
   )
 }
 
+function workspaceGrantNamesNobodyError(): OrchestrationError {
+  return new OrchestrationError(
+    'validation',
+    'A workspace grant is for everyone working in its workspaces, so it takes no people or directory group'
+  )
+}
+
+/**
+ * Refuses a workspace grant that names a directory group or no workspace; no places leave it as is.
+ */
+function requireAudienceShape(
+  audience: AccessGrantAudience,
+  shape: Partial<Pick<AccessGrantWrite, 'workspaceIds' | 'directoryGroupId'>>
+): void {
+  if (audience !== 'workspaces') return
+  if (shape.directoryGroupId) throw workspaceGrantNamesNobodyError()
+  if (shape.workspaceIds?.length === 0)
+    throw new OrchestrationError(
+      'validation',
+      'A workspace grant applies only in the workspaces it names, so it cannot apply everywhere'
+    )
+}
+
 /** Locks the grant row so concurrent writes to one grant apply one after the other. */
 async function requireGrantForUpdate(
   tx: DbOrTx,
   organizationId: string,
   grantId: string
-): Promise<{ personalUserId: string | null }> {
+): Promise<{ personalUserId: string | null; audience: AccessGrantAudience }> {
   const [grant] = await tx
-    .select({ id: accessGrant.id, personalUserId: accessGrant.personalUserId })
+    .select({ personalUserId: accessGrant.personalUserId, audience: accessGrant.audience })
     .from(accessGrant)
     .where(and(eq(accessGrant.id, grantId), eq(accessGrant.organizationId, organizationId)))
     .for('update')
@@ -880,6 +999,9 @@ async function replaceGrantScope(
     )
 }
 
+/** Why approving for a workspace cannot make the grant it needs: the organization is at its cap. */
+export const REQUESTED_WORKSPACE_GRANT_CAP_MESSAGE = `The organization already holds ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants, the most it may hold. Delete one, or change the group instead.`
+
 /** Why approval can't make another personal grant for a member at the cap. */
 export const PERSONAL_ACCESS_GRANT_CAP_MESSAGE = `The requester already holds ${MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER} personal grants, the most a member may hold. Delete one of their personal grants, or add them to a shared grant.`
 
@@ -898,20 +1020,15 @@ export async function isAtPersonalAccessGrantCap(
   return total >= MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER
 }
 
-/**
- * The personal grant approval reuses for `userId` at a place: created for them alone, applying
- * exactly there (everywhere for `workspaceId` null), with their access through it ending at
- * `endsAt` (any end, when `endsAt` is undefined), so items approved later end when theirs do,
- * and with room for what `fits` asks. Null when there is none yet, or every one is full.
- */
-export async function findPersonalAccessGrant(
-  executor: DbOrTx,
-  organizationId: string,
-  userId: string,
-  workspaceId: string | null,
-  endsAt: Date | null | undefined,
-  fits: (itemKeys: readonly string[]) => boolean
-): Promise<{ id: string; name: string; itemKeys: string[] } | null> {
+/** A grant approvals reuse, with the item keys it holds. */
+interface ReusableAccessGrant {
+  id: string
+  name: string
+  itemKeys: string[]
+}
+
+/** Matches grants whose workspaces are exactly `workspaceId`, or everywhere when it is null. */
+function appliesExactlyIn(executor: DbOrTx, workspaceId: string | null): SQL | undefined {
   const scopeAt = (condition: SQL | undefined) =>
     exists(
       executor
@@ -919,33 +1036,21 @@ export async function findPersonalAccessGrant(
         .from(accessGrantScope)
         .where(and(eq(accessGrantScope.grantId, accessGrant.id), condition))
     )
-  const candidates = await executor
-    .select({ id: accessGrant.id, name: accessGrant.name })
-    .from(accessGrant)
-    .innerJoin(
-      accessGrantMember,
-      and(eq(accessGrantMember.grantId, accessGrant.id), eq(accessGrantMember.userId, userId))
-    )
-    .where(
-      and(
-        eq(accessGrant.organizationId, organizationId),
-        eq(accessGrant.personalUserId, userId),
-        isNull(accessGrant.endsAt),
-        endsAt === undefined
-          ? undefined
-          : endsAt === null
-            ? isNull(accessGrantMember.endsAt)
-            : eq(accessGrantMember.endsAt, endsAt),
-        workspaceId === null
-          ? and(eq(accessGrant.appliesEverywhere, true), not(scopeAt(undefined)))
-          : and(
-              eq(accessGrant.appliesEverywhere, false),
-              scopeAt(eq(accessGrantScope.workspaceId, workspaceId)),
-              not(scopeAt(ne(accessGrantScope.workspaceId, workspaceId)))
-            )
+  return workspaceId === null
+    ? and(eq(accessGrant.appliesEverywhere, true), not(scopeAt(undefined)))
+    : and(
+        eq(accessGrant.appliesEverywhere, false),
+        scopeAt(eq(accessGrantScope.workspaceId, workspaceId)),
+        not(scopeAt(ne(accessGrantScope.workspaceId, workspaceId)))
       )
-    )
-    .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id))
+}
+
+/** The first of `candidates` whose items leave room, by `fits`. */
+async function firstWithRoom(
+  executor: DbOrTx,
+  candidates: readonly { id: string; name: string }[],
+  fits: (itemKeys: readonly string[]) => boolean
+): Promise<ReusableAccessGrant | null> {
   if (candidates.length === 0) return null
   const items = await executor
     .select({ grantId: accessGrantItem.grantId, key: accessGrantItem.targetKey })
@@ -966,8 +1071,78 @@ export async function findPersonalAccessGrant(
   return null
 }
 
-/** Adds items to a personal grant; ones it already holds are left as they are. */
-export async function addPersonalAccessGrantItems(
+/**
+ * The personal grant approval reuses for `userId` at a place: created for them alone, applying
+ * exactly there (everywhere for `workspaceId` null), with their access through it ending at
+ * `endsAt` (any end, when `endsAt` is undefined), so items approved later end when theirs do,
+ * and with room for what `fits` asks. Null when there is none yet, or every one is full.
+ */
+export async function findPersonalAccessGrant(
+  executor: DbOrTx,
+  organizationId: string,
+  userId: string,
+  workspaceId: string | null,
+  endsAt: Date | null | undefined,
+  fits: (itemKeys: readonly string[]) => boolean
+): Promise<ReusableAccessGrant | null> {
+  const candidates = await executor
+    .select({ id: accessGrant.id, name: accessGrant.name })
+    .from(accessGrant)
+    .innerJoin(
+      accessGrantMember,
+      and(eq(accessGrantMember.grantId, accessGrant.id), eq(accessGrantMember.userId, userId))
+    )
+    .where(
+      and(
+        eq(accessGrant.organizationId, organizationId),
+        eq(accessGrant.personalUserId, userId),
+        isNull(accessGrant.endsAt),
+        endsAt === undefined
+          ? undefined
+          : endsAt === null
+            ? isNull(accessGrantMember.endsAt)
+            : eq(accessGrantMember.endsAt, endsAt),
+        appliesExactlyIn(executor, workspaceId)
+      )
+    )
+    .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id))
+  return firstWithRoom(executor, candidates, fits)
+}
+
+/**
+ * The workspace grant earlier approvals made for exactly this workspace and end date, oldest
+ * first, with room by `fits`. `undefined` accepts any end date still ahead. One an administrator
+ * made is never returned, so approving a request never changes it.
+ */
+export async function findRequestedWorkspaceGrant(
+  executor: DbOrTx,
+  organizationId: string,
+  workspaceId: string,
+  endsAt: Date | null | undefined,
+  fits: (itemKeys: readonly string[]) => boolean
+): Promise<ReusableAccessGrant | null> {
+  const candidates = await executor
+    .select({ id: accessGrant.id, name: accessGrant.name })
+    .from(accessGrant)
+    .where(
+      and(
+        eq(accessGrant.organizationId, organizationId),
+        eq(accessGrant.audience, 'workspaces'),
+        eq(accessGrant.fromRequests, true),
+        endsAt === undefined
+          ? or(isNull(accessGrant.endsAt), gt(accessGrant.endsAt, new Date()))
+          : endsAt === null
+            ? isNull(accessGrant.endsAt)
+            : eq(accessGrant.endsAt, endsAt),
+        appliesExactlyIn(executor, workspaceId)
+      )
+    )
+    .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id))
+  return firstWithRoom(executor, candidates, fits)
+}
+
+/** Adds items to a grant approvals reuse; ones it already holds are left as they are. */
+export async function addApprovedAccessGrantItems(
   tx: DbOrTx,
   organizationId: string,
   grantId: string,

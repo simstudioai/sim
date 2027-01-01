@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2027-01-01",
   "integrations": [
     {
       "type": "onepassword",
@@ -870,7 +870,7 @@
       "category": "tools",
       "integrationType": "databases",
       "tags": ["spreadsheet", "automation"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "algolia_v2",
@@ -1946,7 +1946,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-12-02"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "athena_v2",
@@ -2387,7 +2387,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement", "enrichment"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "appconfig_v2",
@@ -3394,7 +3394,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "microsoft-365"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "azure_data_explorer_v2",
@@ -3572,7 +3572,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd", "project-management"],
-      "updatedAt": "2026-11-12"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "bamboohr",
@@ -3777,7 +3777,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring", "automation"],
-      "updatedAt": "2026-12-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "bitbucket",
@@ -4014,7 +4014,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd", "automation"],
-      "updatedAt": "2026-08-21"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "box_v2",
@@ -4126,18 +4126,219 @@
       "updatedAt": "2026-10-14"
     },
     {
+      "type": "brevo",
+      "slug": "brevo",
+      "name": "Brevo",
+      "description": "Manage contacts and send email campaigns, transactional email and SMS with Brevo",
+      "longDescription": "Create, find, update and delete Brevo contacts, import them in bulk, and organize them in lists, folders and segments with custom attributes. Send transactional emails from HTML or templates, look up what was sent and its delivery events, and manage email templates. Create, test and send email campaigns, read their statistics, and send transactional or marketing SMS.",
+      "bgColor": "#0B996E",
+      "iconName": "BrevoIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/brevo",
+      "operations": [
+        {
+          "name": "List Contacts",
+          "description": "List contacts, newest first, one page at a time. Filter by segment, by creation or change date, or by an attribute value."
+        },
+        {
+          "name": "Get Contact",
+          "description": "Get a contact by email, contact ID, SMS number or ext_id, with its attributes, lists and campaign activity (sends, opens, clicks, bounces, unsubscriptions)."
+        },
+        {
+          "name": "Create Contact",
+          "description": "Create a contact from an email address, an SMS number (the SMS attribute) or an ext_id, optionally adding it to lists. With Update If Exists on, an existing contact is updated instead."
+        },
+        {
+          "name": "Update Contact",
+          "description": "Update a contact: change attributes (pass EMAIL or SMS in attributes to change them), add it to or remove it from lists, and block or allow email and SMS campaigns."
+        },
+        {
+          "name": "Delete Contact",
+          "description": "Permanently delete a contact by email address, contact ID, ext_id or phone number."
+        },
+        {
+          "name": "Import Contacts",
+          "description": "Import contacts in bulk into lists from a JSON array, CSV text or a file URL. Brevo runs the import in the background and returns its process ID."
+        },
+        {
+          "name": "List Lists",
+          "description": "List contact lists with their folder and number of contacts, one page at a time."
+        },
+        {
+          "name": "Get List",
+          "description": "Get a contact list with its folder, number of contacts, and statistics of the campaigns sent to it."
+        },
+        {
+          "name": "Create List",
+          "description": "Create an empty contact list in a folder."
+        },
+        {
+          "name": "Update List",
+          "description": "Rename a contact list or move it to another folder."
+        },
+        {
+          "name": "Delete List",
+          "description": "Permanently delete a contact list. Its contacts are kept, only removed from the list."
+        },
+        {
+          "name": "List Contacts in List",
+          "description": "List the contacts in a list, newest first, one page at a time."
+        },
+        {
+          "name": "Add Contacts to List",
+          "description": "Add up to 150 existing contacts to a list by email, contact ID or ext_id (one kind per call)."
+        },
+        {
+          "name": "Remove Contacts from List",
+          "description": "Remove up to 150 contacts from a list by email, contact ID or ext_id (one kind per call), or remove every contact. The contacts themselves are kept."
+        },
+        {
+          "name": "List Folders",
+          "description": "List the folders that group contact lists, one page at a time."
+        },
+        {
+          "name": "Create Folder",
+          "description": "Create a folder to group contact lists."
+        },
+        {
+          "name": "Update Folder",
+          "description": "Rename a folder."
+        },
+        {
+          "name": "Delete Folder",
+          "description": "Permanently delete a folder and every contact list in it. This cannot be undone."
+        },
+        {
+          "name": "List Lists in Folder",
+          "description": "List the contact lists in a folder, one page at a time."
+        },
+        {
+          "name": "List Attributes",
+          "description": "List every contact attribute in the account with its category, type, and the values or options it allows."
+        },
+        {
+          "name": "Create Attribute",
+          "description": "Create a contact attribute. Normal, transactional and category attributes take a type; category attributes take their values; calculated and global attributes take a value formula."
+        },
+        {
+          "name": "Update Attribute",
+          "description": "Update a contact attribute: the values of a category attribute, the formula of a calculated or global attribute, or the options of a multiple-choice attribute."
+        },
+        {
+          "name": "Delete Attribute",
+          "description": "Permanently delete a contact attribute."
+        },
+        {
+          "name": "List Segments",
+          "description": "List contact segments, one page at a time."
+        },
+        {
+          "name": "List Senders",
+          "description": "List the email senders (from name and address) set up in the account, for use in campaigns and templates."
+        },
+        {
+          "name": "Send Email",
+          "description": "Send a transactional email now or at a scheduled time, from inline HTML or text or from a template with params. Supports cc, bcc, reply-to, tags, attached files or attachments by URL or base64, and personalized message versions."
+        },
+        {
+          "name": "List Transactional Emails",
+          "description": "Find sent transactional emails by recipient, template or message ID. Covers the last 30 days unless a date range of up to one month is given."
+        },
+        {
+          "name": "Get Transactional Email",
+          "description": "Get the personalized content of a sent transactional email and its delivery events, by the uuid that List Transactional Emails returns."
+        },
+        {
+          "name": "List Email Events",
+          "description": "List transactional email events (delivered, opened, clicked, bounced, blocked, spam, unsubscribed and more), newest first. Covers the last 30 days unless dates or a number of days (up to 90) are given."
+        },
+        {
+          "name": "List Templates",
+          "description": "List transactional email templates with their subject, sender, status and HTML, one page at a time."
+        },
+        {
+          "name": "Get Template",
+          "description": "Get a transactional email template by its numeric ID or custom ID, with its subject, sender, status and HTML."
+        },
+        {
+          "name": "Create Template",
+          "description": "Create a transactional email template from HTML or an HTML URL. New templates are inactive unless Active is set."
+        },
+        {
+          "name": "Update Template",
+          "description": "Update a transactional email template; only the fields given change. Use it to activate or deactivate a template."
+        },
+        {
+          "name": "Delete Template",
+          "description": "Permanently delete an inactive transactional email template. Deactivate an active template with Update Template first."
+        },
+        {
+          "name": "Send Test Template",
+          "description": "Send a test email of a transactional template to the given addresses, or to the whole test list when none are given. Brevo limits test sends per day."
+        },
+        {
+          "name": "List Email Campaigns",
+          "description": "List email campaigns, newest first, one page at a time. Filter by type, status or send date, and ask for global, link or domain statistics."
+        },
+        {
+          "name": "Get Email Campaign",
+          "description": "Get an email campaign report: its settings, recipients, content and statistics (opens, clicks, bounces, unsubscriptions)."
+        },
+        {
+          "name": "Create Email Campaign",
+          "description": "Create an email campaign for lists or segments from HTML, an HTML URL or an active template. It stays a draft unless a send time is given; send it with Send Email Campaign Now."
+        },
+        {
+          "name": "Update Email Campaign",
+          "description": "Update a draft or scheduled email campaign: its name, subject, sender, content, recipients, send time or A/B test. Only the fields given change."
+        },
+        {
+          "name": "Send Email Campaign Now",
+          "description": "Send an email campaign to its recipients now. The campaign needs recipients and content, and the account enough credits."
+        },
+        {
+          "name": "Send Test Email Campaign",
+          "description": "Send a test of an email campaign to up to 50 addresses (100 on Enterprise), or to the whole test list when none are given. Brevo limits test sends per day."
+        },
+        {
+          "name": "Update Email Campaign Status",
+          "description": "Change the status of an email campaign: suspend, cancel, archive or unarchive it, return it to draft, or replicate it."
+        },
+        {
+          "name": "Delete Email Campaign",
+          "description": "Delete an email campaign that has not been scheduled."
+        },
+        {
+          "name": "Send SMS",
+          "description": "Send a transactional or marketing SMS to one mobile number, from text or an SMS template. Uses SMS credits; text over 160 characters is sent as several messages."
+        },
+        {
+          "name": "Get Account",
+          "description": "Get the Brevo account: owner, company, plans and remaining credits, and the SMTP relay settings."
+        }
+      ],
+      "operationCount": 45,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "brevo",
+      "category": "tools",
+      "integrationType": "email",
+      "tags": ["email-marketing", "marketing", "messaging", "automation"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "brex_v2",
       "slug": "brex",
       "name": "Brex",
-      "description": "Manage expenses, receipts, transactions, and team data in Brex",
-      "longDescription": "List and update expenses, upload and match receipts, view card and cash transactions, accounts, budgets, spend limits, vendors, transfers, and team data.",
-      "bgColor": "#171717",
+      "description": "Manage expenses, cards, receipts, transactions, budgets, and team data in Brex",
+      "longDescription": "List and update expenses, upload and match receipts, view card and cash transactions, accounts, and statements, issue, update, lock, and terminate cards, invite and update users, create and update budgets and spend limits, manage vendors and transfers, and look up team data and travel trips.",
+      "bgColor": "#15191E",
       "iconName": "BrexIcon",
       "docsUrl": "https://docs.sim.ai/integrations/brex",
       "operations": [
         {
           "name": "List Expenses",
-          "description": "List expenses in the Brex account with optional filters for user, status, payment status, and purchase date range"
+          "description": "List expenses in the Brex account with optional filters for user, budget, type, status, payment status, compliance status, and purchase or update date range"
         },
         {
           "name": "Get Expense",
@@ -4185,7 +4386,7 @@
         },
         {
           "name": "List Users",
-          "description": "List users in the Brex account, optionally filtered by email"
+          "description": "List users in the Brex account, optionally filtered by name, status, department, location, or manager, or looked up by exact email"
         },
         {
           "name": "Get User",
@@ -4194,6 +4395,14 @@
         {
           "name": "Get Current User",
           "description": "Get the Brex user associated with the API token"
+        },
+        {
+          "name": "Invite User",
+          "description": "Invite a new user to Brex with an optional role, manager, department, location, and title"
+        },
+        {
+          "name": "Update User",
+          "description": "Update a Brex user's status (suspend, reactivate, archive, or delete), role, manager, department, location, title, or cost center"
         },
         {
           "name": "List Departments",
@@ -4208,12 +4417,44 @@
           "description": "List job titles in the Brex account, optionally filtered by name"
         },
         {
-          "name": "List Cards",
-          "description": "List cards in the Brex account, optionally filtered by card owner"
+          "name": "List Cost Centers",
+          "description": "List cost centers in the Brex account, optionally filtered by name"
+        },
+        {
+          "name": "List Legal Entities",
+          "description": "List the legal entities in the Brex account"
         },
         {
           "name": "Get Company",
           "description": "Get the Brex company associated with the API token"
+        },
+        {
+          "name": "List Cards",
+          "description": "List cards in the Brex account, optionally filtered by card owner"
+        },
+        {
+          "name": "Get Card",
+          "description": "Get a Brex card by its ID, including status, spend controls, and owner"
+        },
+        {
+          "name": "Create Card",
+          "description": "Issue a new virtual or physical Brex card to a user, optionally as a vendor card with its own spend limit"
+        },
+        {
+          "name": "Update Card",
+          "description": "Update a Brex vendor card's spend limit, reset period, lock date, merchant controls, or metadata"
+        },
+        {
+          "name": "Lock Card",
+          "description": "Lock an active Brex card so it cannot be used; the card owner is notified"
+        },
+        {
+          "name": "Unlock Card",
+          "description": "Unlock a locked Brex card"
+        },
+        {
+          "name": "Terminate Card",
+          "description": "Permanently terminate a Brex card; the card owner is notified"
         },
         {
           "name": "List Budgets",
@@ -4226,6 +4467,10 @@
         {
           "name": "Create Budget",
           "description": "Create a new budget in the Brex account"
+        },
+        {
+          "name": "Update Budget",
+          "description": "Update a Brex budget's name, description, amount, period, owners, parent, or dates"
         },
         {
           "name": "Archive Budget",
@@ -4244,6 +4489,14 @@
           "description": "Create a new spend limit (hard-authorization card program) in the Brex account"
         },
         {
+          "name": "Update Spend Limit",
+          "description": "Update a Brex spend limit's name, amount, period, authorization settings, members, owners, or policy"
+        },
+        {
+          "name": "Archive Spend Limit",
+          "description": "Archive a Brex spend limit so it can no longer be used for future expenses and is removed from the UI"
+        },
+        {
           "name": "List Vendors",
           "description": "List vendors in the Brex account, optionally filtered by name"
         },
@@ -4260,6 +4513,10 @@
           "description": "Update an existing vendor in the Brex account"
         },
         {
+          "name": "Delete Vendor",
+          "description": "Delete a vendor from the Brex account"
+        },
+        {
           "name": "List Transfers",
           "description": "List money transfers in the Brex account"
         },
@@ -4270,9 +4527,17 @@
         {
           "name": "Create Transfer",
           "description": "Create a money transfer from a Brex cash account to a vendor"
+        },
+        {
+          "name": "List Trips",
+          "description": "List Brex Travel trips, optionally only those updated after a given time"
+        },
+        {
+          "name": "Get Trip",
+          "description": "Get a Brex Travel trip by its ID, including its traveler, status, and dates"
         }
       ],
-      "operationCount": 34,
+      "operationCount": 50,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -4280,7 +4545,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "brightdata_v2",
@@ -4574,7 +4839,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["scheduling", "calendar", "meeting"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "calendly_v2",
@@ -4692,7 +4957,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["scheduling", "calendar", "meeting"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "cbinsights_v2",
@@ -5214,7 +5479,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring", "identity", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "circleback_v2",
@@ -5331,7 +5596,7 @@
       "category": "tools",
       "integrationType": "ai",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "managed_agent",
@@ -5648,7 +5913,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "clickhouse",
@@ -6091,7 +6356,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing", "automation"],
-      "updatedAt": "2026-11-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "cloudflare_v2",
@@ -7298,7 +7563,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["knowledge-base", "content-management", "note-taking"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "context_dev",
@@ -9768,7 +10033,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["sales-engagement", "email-marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "enrich_v2",
@@ -9988,6 +10253,79 @@
       "updatedAt": "2026-10-14"
     },
     {
+      "type": "expensify",
+      "slug": "expensify",
+      "name": "Expensify",
+      "description": "Create expenses and reports, manage policies and members, and export Expensify data",
+      "longDescription": "Create expenses and expense reports in Expensify, mark approved reports as reimbursed, and export reports or company card reconciliations to CSV, Excel, JSON, text, or XML files you can download. Read and update policies: list them, read their categories, tags, report fields, tax rates, and members, create a policy, add or replace categories, tags, and report fields, and set tag approvers. Provision, update, and remove policy members from an employee list, with a dry run to preview the changes. Connects with an Expensify partner user ID and secret; some calls need admin rights or features Expensify must turn on for your account.",
+      "bgColor": "#03D47C",
+      "iconName": "ExpensifyIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/expensify",
+      "operations": [
+        {
+          "name": "List Policies",
+          "description": "List the Expensify policies (workspaces) the account belongs to, with each one’s type, role, owner, and currency."
+        },
+        {
+          "name": "Get Policy",
+          "description": "Get the categories, tags, report fields, tax rates, and members of one or more Expensify policies."
+        },
+        {
+          "name": "Create Policy",
+          "description": "Create an Expensify policy (workspace) on the team or corporate plan."
+        },
+        {
+          "name": "Update Policy",
+          "description": "Add, update, or replace the categories, tags, and report fields of one or more Expensify policies. Needs policy admin access."
+        },
+        {
+          "name": "Update Tag Approvers",
+          "description": "Set who approves expenses with each tag on an Expensify policy. Only single-level tag lists are supported, and the account must be a policy admin."
+        },
+        {
+          "name": "Update Employees",
+          "description": "Add, update, or remove policy members in Expensify from an employee list (the Advanced Employee Updater): set managers, roles, and extra policies, and remove terminated employees. Use a dry run to preview the changes."
+        },
+        {
+          "name": "Create Expenses",
+          "description": "Create one or more expenses in an Expensify account, optionally on a report and with a category, tag, and tax rate. Creating expenses in another user’s account needs advanced permissions from Expensify."
+        },
+        {
+          "name": "Create Report",
+          "description": "Create an expense report with its expenses in a user’s Expensify account. Expensify must first enable this for your domain (ask concierge@expensify.com), and the account must be a domain and policy admin."
+        },
+        {
+          "name": "Mark Reports Reimbursed",
+          "description": "Mark approved Expensify reports as reimbursed, by report ID or by date range. Reports in any other status are skipped and listed."
+        },
+        {
+          "name": "Export Reports",
+          "description": "Export Expensify reports and their expenses to a CSV, Excel, text, JSON, or XML file, chosen by report ID or by date range, and get the file name to download. Can also mark the reports as exported or email a link to the file."
+        },
+        {
+          "name": "Export Card Reconciliation",
+          "description": "Export a domain’s company card transactions for a date range to a CSV, text, JSON, or XML file, all of them or only unreported ones, and get the file name to download. Needs credentials of a domain admin."
+        },
+        {
+          "name": "Download Export File",
+          "description": "Download a file made by Export Reports or Export Card Reconciliation, by the file name the export returned."
+        },
+        {
+          "name": "List Domain Cards",
+          "description": "List the company cards assigned at the domain level in Expensify, with each card’s holder, bank, and last import."
+        }
+      ],
+      "operationCount": 13,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "expensify",
+      "category": "tools",
+      "integrationType": "commerce",
+      "tags": ["payments", "automation"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "extend_v3",
       "slug": "extend",
       "name": "Extend",
@@ -10066,7 +10404,188 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
+    },
+    {
+      "type": "figma",
+      "slug": "figma",
+      "name": "Figma",
+      "description": "Read files, export images, and manage comments and webhooks in Figma",
+      "longDescription": "Read Figma files and specific nodes, check file metadata and version history, export frames and layers as PNG, JPG, SVG or PDF, and get the images placed in a file. Read, post, delete and react to comments; browse team folders and files; read published components, component sets and styles; manage Dev Mode resources; read and change variables; read library analytics; and create and manage webhooks. Variables and library analytics need a Figma Enterprise plan.",
+      "bgColor": "#000000",
+      "iconName": "FigmaIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/figma",
+      "operations": [
+        {
+          "name": "Get File",
+          "description": "Read a Figma file as JSON: its document tree, components, component sets and styles. Large files can be very big, so limit the result with depth or node IDs."
+        },
+        {
+          "name": "Get File Nodes",
+          "description": "Read specific nodes of a Figma file, such as frames or layers, with their subtrees. A node ID is the node-id in a Figma URL, written with a colon (1:2)."
+        },
+        {
+          "name": "Get File Metadata",
+          "description": "Read the name, folder, creator, last editor, link access and version of a Figma file without loading its contents."
+        },
+        {
+          "name": "Get File Versions",
+          "description": "List the version history of a Figma file, newest first, one page at a time."
+        },
+        {
+          "name": "Render Images",
+          "description": "Export nodes of a Figma file as PNG, JPG, SVG or PDF and get a download URL for each. The URLs expire after 30 days; a node that could not be rendered has a null URL."
+        },
+        {
+          "name": "Get Image Fills",
+          "description": "Get download URLs for every image placed in a Figma file (its image fills), keyed by the imageRef that nodes use. The URLs expire within 14 days."
+        },
+        {
+          "name": "List Comments",
+          "description": "List the comments and replies on a Figma file, with their reactions."
+        },
+        {
+          "name": "Add Comment",
+          "description": "Post a comment on a Figma file, or reply to a top-level comment. The comment is posted as the person whose token is connected."
+        },
+        {
+          "name": "Delete Comment",
+          "description": "Delete a comment from a Figma file. Only the person who wrote the comment can delete it."
+        },
+        {
+          "name": "List Comment Reactions",
+          "description": "List the emoji reactions on a comment in a Figma file, one page at a time."
+        },
+        {
+          "name": "Add Comment Reaction",
+          "description": "React to a comment in a Figma file with an emoji."
+        },
+        {
+          "name": "Delete Comment Reaction",
+          "description": "Remove an emoji reaction from a comment in a Figma file. Only the person who reacted can remove it."
+        },
+        {
+          "name": "Get Current User",
+          "description": "Read the Figma user the connected personal access token belongs to. Plan access tokens cannot use this."
+        },
+        {
+          "name": "List Team Folders",
+          "description": "List the top-level folders (formerly projects) in a Figma team that the token can see."
+        },
+        {
+          "name": "List Subfolders",
+          "description": "List the folders directly inside a Figma folder that the token can see."
+        },
+        {
+          "name": "List Folder Files",
+          "description": "List the files directly inside a Figma folder (formerly project)."
+        },
+        {
+          "name": "List Team Components",
+          "description": "List the components published to a Figma team library, one page at a time."
+        },
+        {
+          "name": "List File Components",
+          "description": "List the components published from a Figma library file."
+        },
+        {
+          "name": "Get Component",
+          "description": "Read a published component by its key."
+        },
+        {
+          "name": "List Team Component Sets",
+          "description": "List the component sets (components with variants) published to a Figma team library, one page at a time."
+        },
+        {
+          "name": "List File Component Sets",
+          "description": "List the component sets published from a Figma library file."
+        },
+        {
+          "name": "Get Component Set",
+          "description": "Read a published component set by its key."
+        },
+        {
+          "name": "List Team Styles",
+          "description": "List the styles published to a Figma team library, one page at a time."
+        },
+        {
+          "name": "List File Styles",
+          "description": "List the styles published from a Figma library file."
+        },
+        {
+          "name": "Get Style",
+          "description": "Read a published style by its key."
+        },
+        {
+          "name": "List Dev Resources",
+          "description": "List the dev resources (links to code, docs or tickets shown in Dev Mode) in a Figma file, optionally only those on some nodes."
+        },
+        {
+          "name": "Create Dev Resources",
+          "description": "Attach dev resources (links to code, docs or tickets shown in Dev Mode) to nodes in one or more Figma files. A node holds at most 10, and links that fail are listed in errors."
+        },
+        {
+          "name": "Update Dev Resources",
+          "description": "Rename dev resources or change their links, across one or more Figma files. Entries that fail are listed in errors."
+        },
+        {
+          "name": "Delete Dev Resource",
+          "description": "Remove a dev resource from a Figma file."
+        },
+        {
+          "name": "Get Local Variables (Enterprise)",
+          "description": "List the variables and variable collections created in a Figma file, with their values in every mode, plus remote variables the file uses. Enterprise plans only (full members of an Enterprise org)."
+        },
+        {
+          "name": "Get Published Variables (Enterprise)",
+          "description": "List the variables and variable collections a Figma library file publishes. Modes and values are left out; use Get Local Variables for those. Enterprise plans only."
+        },
+        {
+          "name": "Update Variables (Enterprise)",
+          "description": "Create, update and delete variable collections, modes and variables in a Figma file, and set variable values per mode, all in one atomic change. Enterprise plans only: needs a full member of an Enterprise org with edit access to the file."
+        },
+        {
+          "name": "Get Library Actions (Enterprise)",
+          "description": "Weekly counts of how often the components, styles or variables of a Figma library were inserted and detached, by asset or by team. Enterprise plans only."
+        },
+        {
+          "name": "Get Library Usages (Enterprise)",
+          "description": "How widely the components, styles or variables of a Figma library are used across your organization, by asset or by file. Enterprise plans only."
+        },
+        {
+          "name": "List Webhooks",
+          "description": "List the webhooks on a Figma team, project or file, or every webhook in a plan you can access (paged)."
+        },
+        {
+          "name": "Get Webhook",
+          "description": "Read a Figma webhook by ID."
+        },
+        {
+          "name": "Create Webhook",
+          "description": "Create a webhook that POSTs to your endpoint when a Figma event happens on a team, project or file. Figma sends a PING right away unless the webhook is created PAUSED."
+        },
+        {
+          "name": "Update Webhook",
+          "description": "Change the event, endpoint, passcode, status or description of a Figma webhook. Set status to PAUSED to stop events or ACTIVE to resume them."
+        },
+        {
+          "name": "Delete Webhook",
+          "description": "Delete a Figma webhook. This cannot be undone."
+        },
+        {
+          "name": "List Webhook Requests",
+          "description": "List the events a Figma webhook sent in the last week, with what your endpoint replied. Useful for debugging deliveries."
+        }
+      ],
+      "operationCount": 40,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "figma",
+      "category": "tools",
+      "integrationType": "productivity",
+      "tags": ["automation", "webhooks", "content-management"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "findymail",
@@ -10273,7 +10792,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "fivetran",
@@ -10511,7 +11030,7 @@
       "category": "tools",
       "integrationType": "databases",
       "tags": ["data-warehouse", "data-analytics", "webhooks", "automation"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "flint_v2",
@@ -10660,11 +11179,469 @@
       "updatedAt": "2026-12-17"
     },
     {
+      "type": "freshdesk",
+      "slug": "freshdesk",
+      "name": "Freshdesk",
+      "description": "Manage tickets, contacts, companies and knowledge base articles in Freshdesk",
+      "longDescription": "Create, find, update, merge and forward Freshdesk tickets, reply to customers and add notes with attachments, send outbound emails, track time, manage contacts and companies, look up agents and groups, use canned responses, and write knowledge base articles. What you can reach depends on your Freshdesk plan and the role of the agent whose API key you connect; agents, groups, products and canned responses need an admin.",
+      "bgColor": "#FFFFFF",
+      "iconName": "FreshdeskIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/freshdesk",
+      "operations": [
+        {
+          "name": "Create Ticket",
+          "description": "Create a ticket, optionally with files attached. Give the requester by email, contact ID, phone, Twitter handle, Facebook ID or external ID."
+        },
+        {
+          "name": "Get Ticket",
+          "description": "Read a ticket by ID."
+        },
+        {
+          "name": "List Tickets",
+          "description": "List tickets, newest first. Only tickets created in the past 30 days are returned unless updatedSince is set, and at most 300 pages."
+        },
+        {
+          "name": "Search Tickets",
+          "description": "Find tickets with a filter query on ticket fields and custom fields. Archived tickets are left out, and new changes take a few minutes to show."
+        },
+        {
+          "name": "Update Ticket",
+          "description": "Change the fields of a ticket, such as its status, priority, assignee or custom fields. Only the fields given are changed; the subject and description of outbound tickets cannot be changed."
+        },
+        {
+          "name": "Delete Ticket",
+          "description": "Move a ticket to the trash. Restore Ticket brings it back."
+        },
+        {
+          "name": "Restore Ticket",
+          "description": "Bring a deleted ticket back from the trash."
+        },
+        {
+          "name": "Create Outbound Email",
+          "description": "Email a customer first, as a new ticket. It is assigned to the sending agent and closed by default, and its subject and description cannot be changed later."
+        },
+        {
+          "name": "Forward Ticket",
+          "description": "Forward a ticket by email to people outside the helpdesk."
+        },
+        {
+          "name": "Merge Tickets",
+          "description": "Merge duplicate tickets into a primary ticket, which keeps the conversations of the others."
+        },
+        {
+          "name": "List Watchers",
+          "description": "List the agents watching a ticket."
+        },
+        {
+          "name": "Add Watcher",
+          "description": "Make an agent a watcher of a ticket, so they are emailed about its updates."
+        },
+        {
+          "name": "Unwatch Ticket",
+          "description": "Stop watching a ticket as the agent whose API key the credential uses, so they are no longer emailed about its updates."
+        },
+        {
+          "name": "List Ticket Fields",
+          "description": "List the built-in and custom ticket fields with their names and allowed values, for use in custom fields and filter queries."
+        },
+        {
+          "name": "List Conversations",
+          "description": "List the replies and notes on a ticket, oldest first."
+        },
+        {
+          "name": "Reply to Ticket",
+          "description": "Send a reply to the requester of a ticket by email, optionally with files attached."
+        },
+        {
+          "name": "Add Note",
+          "description": "Add a note to a ticket, private to agents by default, optionally notifying people and attaching files."
+        },
+        {
+          "name": "Update Note",
+          "description": "Change the text of a note. Only public and private notes can be edited, not replies."
+        },
+        {
+          "name": "Delete Conversation",
+          "description": "Delete a reply or note from a ticket."
+        },
+        {
+          "name": "Create Contact",
+          "description": "Add a contact (customer). Give a name and at least one of email, phone, mobile, Twitter handle or external ID."
+        },
+        {
+          "name": "Get Contact",
+          "description": "Read a contact by ID."
+        },
+        {
+          "name": "List Contacts",
+          "description": "List contacts in alphabetical order, optionally by email, phone, company, state or type. Blocked and deleted contacts only show with that state."
+        },
+        {
+          "name": "Search Contacts",
+          "description": "Find contacts by the start of a word in their name, ignoring case. \"jon\" finds John Jonz, \"hn\" does not."
+        },
+        {
+          "name": "Filter Contacts",
+          "description": "Find contacts with a filter query on contact fields and custom fields. Deleted contacts are left out, and new changes take a few minutes to show."
+        },
+        {
+          "name": "Update Contact",
+          "description": "Change the details of a contact. Only the fields given are changed."
+        },
+        {
+          "name": "Delete Contact",
+          "description": "Soft-delete a contact. Restore Contact brings it back."
+        },
+        {
+          "name": "Permanently Delete Contact",
+          "description": "Erase a contact and all of their tickets for good, such as for a GDPR request. The contact must be soft-deleted first unless force is set. This cannot be undone."
+        },
+        {
+          "name": "Restore Contact",
+          "description": "Bring back a soft-deleted contact."
+        },
+        {
+          "name": "Merge Contacts",
+          "description": "Merge duplicate contacts into a primary contact. When both have a phone, mobile, Twitter handle or external ID, say which one to keep."
+        },
+        {
+          "name": "Send Contact Invite",
+          "description": "Email a contact an activation link so they can sign in to the customer portal."
+        },
+        {
+          "name": "List Contact Fields",
+          "description": "List the built-in and custom contact fields with their names and allowed values, for use in custom fields and Filter Contacts queries."
+        },
+        {
+          "name": "Create Company",
+          "description": "Add a company, so the tickets of its contacts can be grouped under it."
+        },
+        {
+          "name": "Get Company",
+          "description": "Read a company by ID."
+        },
+        {
+          "name": "List Companies",
+          "description": "List companies, optionally only those updated since a time."
+        },
+        {
+          "name": "Search Companies",
+          "description": "Find companies by the start of a word in their name, ignoring case. \"acme\" finds Acme Inc., \"cme\" does not."
+        },
+        {
+          "name": "Filter Companies",
+          "description": "Find companies with a filter query on company fields and custom fields. Deleted companies are left out, and new changes take a few minutes to show."
+        },
+        {
+          "name": "Update Company",
+          "description": "Change the details of a company. Only the fields given are changed."
+        },
+        {
+          "name": "Delete Company",
+          "description": "Delete a company for good. Its contacts are kept but no longer linked to it. This cannot be undone."
+        },
+        {
+          "name": "List Company Fields",
+          "description": "List the built-in and custom company fields with their names and allowed values, for use in custom fields and Filter Companies queries."
+        },
+        {
+          "name": "List Agents",
+          "description": "List agents in alphabetical order, optionally by email, phone or full-time or occasional. Needs an admin API key."
+        },
+        {
+          "name": "Get Agent",
+          "description": "Read an agent by user ID. Needs an admin API key."
+        },
+        {
+          "name": "Get Current Agent",
+          "description": "Read the agent whose API key the credential uses."
+        },
+        {
+          "name": "Search Agents",
+          "description": "Find agents by the start of a word in their name or email, ignoring case. Needs an admin API key."
+        },
+        {
+          "name": "List Groups",
+          "description": "List agent groups. Needs an admin API key."
+        },
+        {
+          "name": "Get Group",
+          "description": "Read an agent group, including the IDs of its agents. Needs an admin API key."
+        },
+        {
+          "name": "List Time Entries",
+          "description": "List time logged on one ticket, or across the helpdesk filtered by company, agent, date or billable. The filters apply only without a ticket ID."
+        },
+        {
+          "name": "Create Time Entry",
+          "description": "Log time on a ticket. Without timeSpent, or with a startTime, a timer starts instead unless timerRunning is false."
+        },
+        {
+          "name": "Update Time Entry",
+          "description": "Change a time entry. The start time and agent cannot change while its timer runs, and timerRunning must differ from its current value."
+        },
+        {
+          "name": "Start or Stop Timer",
+          "description": "Start the timer of a time entry when it is stopped, or stop it when it runs."
+        },
+        {
+          "name": "Delete Time Entry",
+          "description": "Delete a time entry for good. This cannot be undone."
+        },
+        {
+          "name": "List Canned Response Folders",
+          "description": "List the folders of canned responses (saved reply templates). Needs an admin API key."
+        },
+        {
+          "name": "List Canned Responses",
+          "description": "List the canned responses in a folder, with their content. Needs an admin API key."
+        },
+        {
+          "name": "Get Canned Response",
+          "description": "Read a canned response. Its content keeps placeholders such as {{ticket.agent.name}}, which Freshdesk fills in only when an agent uses it in the helpdesk."
+        },
+        {
+          "name": "Create Canned Response",
+          "description": "Save a new canned response (reply template) in a folder. Needs an admin API key."
+        },
+        {
+          "name": "List Solution Categories",
+          "description": "List the knowledge base categories."
+        },
+        {
+          "name": "List Solution Folders",
+          "description": "List the knowledge base folders in a category."
+        },
+        {
+          "name": "List Articles",
+          "description": "List the knowledge base articles in a folder."
+        },
+        {
+          "name": "Get Article",
+          "description": "Read a knowledge base article by ID."
+        },
+        {
+          "name": "Create Article",
+          "description": "Write a knowledge base article in a folder, as a draft or published."
+        },
+        {
+          "name": "Update Article",
+          "description": "Change a knowledge base article. Only the fields given are changed; setting only status 1 unpublishes it."
+        },
+        {
+          "name": "Delete Article",
+          "description": "Delete a knowledge base article and all its translations. This cannot be undone."
+        },
+        {
+          "name": "Search Articles",
+          "description": "Search knowledge base articles by keyword."
+        },
+        {
+          "name": "List Products",
+          "description": "List the products the helpdesk supports. Needs an admin API key."
+        }
+      ],
+      "operationCount": 63,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "freshdesk",
+      "category": "tools",
+      "integrationType": "support",
+      "tags": ["ticketing", "customer-support", "automation"],
+      "updatedAt": "2027-01-01"
+    },
+    {
+      "type": "freshsales",
+      "slug": "freshsales",
+      "name": "Freshsales",
+      "description": "Manage contacts, accounts, deals and sales activities in Freshsales",
+      "longDescription": "Create, find, update, upsert and delete Freshsales contacts, accounts and deals; list them from saved views; search by name or email and look up contacts by an exact field value; add notes; create and complete tasks; schedule appointments; log sales activities; and read contact timelines and field definitions. Connects with a Freshsales API key and bundle alias; the key sees only what its user can.",
+      "bgColor": "#FFFFFF",
+      "iconName": "FreshsalesIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/freshsales",
+      "operations": [
+        {
+          "name": "Create Contact",
+          "description": "Create a contact. Freshsales needs an email, an emails list, a mobile number, a Twitter username or an external ID to identify them."
+        },
+        {
+          "name": "Get Contact",
+          "description": "Get a contact by ID."
+        },
+        {
+          "name": "List Contacts",
+          "description": "List the contacts in a view, 25 per page. Use List Views to find the view ID, such as All Contacts."
+        },
+        {
+          "name": "Update Contact",
+          "description": "Update a contact. Only the fields given change."
+        },
+        {
+          "name": "Upsert Contact",
+          "description": "Update the contact whose uniqueField matches uniqueValue, or create it when none does."
+        },
+        {
+          "name": "Delete Contact",
+          "description": "Delete a contact."
+        },
+        {
+          "name": "List Contact Activities",
+          "description": "List the timeline of a contact: stage changes, appointments, emails and other activity."
+        },
+        {
+          "name": "Lookup Contacts",
+          "description": "Find contacts whose email, name or custom field exactly matches a value, such as every contact with one email address."
+        },
+        {
+          "name": "Create Account",
+          "description": "Create an account (a company you sell to)."
+        },
+        {
+          "name": "Get Account",
+          "description": "Get an account by ID."
+        },
+        {
+          "name": "List Accounts",
+          "description": "List the accounts in a view, 25 per page. Use List Views to find the view ID, such as All Accounts."
+        },
+        {
+          "name": "Update Account",
+          "description": "Update an account. Only the fields given change."
+        },
+        {
+          "name": "Upsert Account",
+          "description": "Update the account whose uniqueField matches uniqueValue, or create it when none does. Creating one needs a name: set name, or match on name."
+        },
+        {
+          "name": "Delete Account",
+          "description": "Delete an account, and optionally its contacts and open deals."
+        },
+        {
+          "name": "Create Deal",
+          "description": "Create a deal. Link it to an existing account by salesAccountId, or create one by salesAccountName."
+        },
+        {
+          "name": "Get Deal",
+          "description": "Get a deal by ID."
+        },
+        {
+          "name": "List Deals",
+          "description": "List the deals in a view, 25 per page. Use List Views to find the view ID, such as Open Deals."
+        },
+        {
+          "name": "Update Deal",
+          "description": "Update a deal. Only the fields given change. Use dealStageId to move it through the pipeline."
+        },
+        {
+          "name": "Upsert Deal",
+          "description": "Update the deal whose uniqueField matches uniqueValue, or create it when none does."
+        },
+        {
+          "name": "Delete Deal",
+          "description": "Delete a deal."
+        },
+        {
+          "name": "List Views",
+          "description": "List the saved views of contacts, accounts or deals, such as All Contacts or Open Deals, to get the view ID the List tools need."
+        },
+        {
+          "name": "List Fields",
+          "description": "List the fields of contacts, accounts, deals or sales activities, with internal names for custom fields and the choices of dropdowns."
+        },
+        {
+          "name": "Create Note",
+          "description": "Add a note to a contact, account or deal."
+        },
+        {
+          "name": "Update Note",
+          "description": "Update the text of a note, or move it to another record."
+        },
+        {
+          "name": "Delete Note",
+          "description": "Delete a note."
+        },
+        {
+          "name": "Create Task",
+          "description": "Create a task on a contact, account or deal and assign it to a user."
+        },
+        {
+          "name": "Get Task",
+          "description": "Get a task by ID."
+        },
+        {
+          "name": "List Tasks",
+          "description": "List tasks that match one filter, such as open tasks."
+        },
+        {
+          "name": "Update Task",
+          "description": "Update a task. Set status to 1 to mark it done."
+        },
+        {
+          "name": "Delete Task",
+          "description": "Delete a task."
+        },
+        {
+          "name": "Create Appointment",
+          "description": "Create an appointment, optionally on a contact, account or deal, and invite users and contacts."
+        },
+        {
+          "name": "Get Appointment",
+          "description": "Get an appointment by ID."
+        },
+        {
+          "name": "List Appointments",
+          "description": "List appointments that match one filter: open for upcoming ones or complete for past ones."
+        },
+        {
+          "name": "Update Appointment",
+          "description": "Update an appointment. Only the fields given change."
+        },
+        {
+          "name": "Delete Appointment",
+          "description": "Delete an appointment."
+        },
+        {
+          "name": "Create Sales Activity",
+          "description": "Log a sales activity, such as a meeting or demo, on a contact, account or deal."
+        },
+        {
+          "name": "Get Sales Activity",
+          "description": "Get a sales activity by ID."
+        },
+        {
+          "name": "List Sales Activities",
+          "description": "List sales activities, such as meetings, demos and calls that were logged."
+        },
+        {
+          "name": "Update Sales Activity",
+          "description": "Update a sales activity. Only the fields given change."
+        },
+        {
+          "name": "Delete Sales Activity",
+          "description": "Delete a sales activity."
+        },
+        {
+          "name": "Search",
+          "description": "Search contacts, accounts, deals and users by name or email. Returns up to 100 matches with their type and ID."
+        }
+      ],
+      "operationCount": 41,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "freshsales",
+      "category": "tools",
+      "integrationType": "sales",
+      "tags": ["sales-engagement", "automation"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "freshservice",
       "slug": "freshservice",
       "name": "Freshservice",
       "description": "Manage tickets, assets, changes and requests in Freshservice",
-      "longDescription": "Create, find and update Freshservice tickets, reply to requesters, add notes and tasks, attach and download files, order from the service catalog, ask for approval, manage problems, changes and releases, keep assets and their relationships current, look after requesters and agents, write knowledge articles, and raise onboarding and offboarding requests. Approvals are decided by the approvers in Freshservice. A Freshservice workflow can also start a Sim workflow. What you can reach depends on your Freshservice plan and the role of the agent whose API key you connect.",
+      "longDescription": "Create, find and update Freshservice tickets, reply to requesters, add notes and tasks, attach and download files, order from the service catalog, ask for approval, manage problems, changes and releases, keep assets and their relationships current, add and look after requesters and agents, reuse canned responses, read satisfaction survey responses, write knowledge articles, keep custom object records current, and raise onboarding and offboarding requests. Approvals are decided by the approvers in Freshservice. A Freshservice workflow can also start a Sim workflow. What you can reach depends on your Freshservice plan and the role of the agent whose API key you connect.",
       "bgColor": "#FFFFFF",
       "iconName": "FreshserviceIcon",
       "docsUrl": "https://docs.sim.ai/integrations/freshservice",
@@ -10683,7 +11660,7 @@
         },
         {
           "name": "Search Tickets",
-          "description": "Find tickets with a filter query. Returns 30 per page."
+          "description": "Find tickets with a filter query, 30 per page unless perPage says otherwise."
         },
         {
           "name": "Update Ticket",
@@ -10730,6 +11707,26 @@
           "description": "Edit a note on a ticket. Replies cannot be edited."
         },
         {
+          "name": "Delete Conversation",
+          "description": "Delete a reply or note from a ticket. Deleting a reply does not recall the email the requester received."
+        },
+        {
+          "name": "Get CSAT Response",
+          "description": "Read the requester's satisfaction survey response on a ticket."
+        },
+        {
+          "name": "List Canned Response Folders",
+          "description": "List the folders of canned responses."
+        },
+        {
+          "name": "List Canned Responses",
+          "description": "List canned responses, the saved replies agents reuse, from one folder or the whole workspace."
+        },
+        {
+          "name": "Get Canned Response",
+          "description": "Read a canned response, with its HTML content and attachments."
+        },
+        {
           "name": "Create Task",
           "description": "Add a task to a ticket, problem, change or release."
         },
@@ -10742,12 +11739,16 @@
           "description": "Change a task on a ticket, problem, change or release."
         },
         {
+          "name": "Delete Task",
+          "description": "Permanently delete a task from a ticket, problem, change or release. It cannot be restored."
+        },
+        {
           "name": "List Time Entries",
           "description": "List the time logged on a ticket."
         },
         {
           "name": "Create Time Entry",
-          "description": "Log time an agent spent on a ticket."
+          "description": "Log time an agent spent on a ticket, or start a timer for it."
         },
         {
           "name": "Get Time Entry",
@@ -10866,6 +11867,14 @@
           "description": "Change the fields of a release. Fields left out stay as they are."
         },
         {
+          "name": "Delete Problem, Change or Release",
+          "description": "Move a problem, change or release to the trash; Restore Problem, Change or Release brings it back. Deleting a problem unlinks its incidents, changes and assets."
+        },
+        {
+          "name": "Restore Problem, Change or Release",
+          "description": "Restore a deleted problem, change or release from the trash. Links removed when a problem was deleted are not restored."
+        },
+        {
           "name": "List Record Fields",
           "description": "List the fields of problems, changes or releases, with the names and allowed values of custom fields."
         },
@@ -10927,7 +11936,7 @@
         },
         {
           "name": "Delete Relationships",
-          "description": "Delete relationships by ID."
+          "description": "Delete up to 100 relationships by ID. When only some can be deleted, failed lists the others."
         },
         {
           "name": "List IT Asset Management Records",
@@ -10939,7 +11948,7 @@
         },
         {
           "name": "List Requesters",
-          "description": "List requesters, or find them with a query. Queries return 30 per page and stop at page 40; results can lag recent changes by a few minutes."
+          "description": "List requesters, or find them with a query. A query ignores the other filters and the order, stops at page 40, and can lag recent changes by a few minutes."
         },
         {
           "name": "Create Requester",
@@ -10963,7 +11972,7 @@
         },
         {
           "name": "Convert Requester to Agent",
-          "description": "Turn a requester into an occasional agent with the SD Agent role and no group memberships, keeping the same user ID."
+          "description": "Turn a requester into an occasional agent with no group memberships, keeping the same user ID; the roles they get are in the result. The requester needs a primary email, and their secondary emails are removed."
         },
         {
           "name": "Forget Requester",
@@ -10971,11 +11980,19 @@
         },
         {
           "name": "List Agents",
-          "description": "List agents, or find them with a query. Queries return 30 per page and stop at page 40. Needs the Manage Agents permission."
+          "description": "List agents, or find them with a query. A query ignores email, state and externalId and stops at page 40. Needs the Manage Agents permission."
         },
         {
           "name": "Get Agent",
           "description": "Read an agent by user ID, including whether the account is active. Needs the Manage Agents permission."
+        },
+        {
+          "name": "Create Agent",
+          "description": "Add an agent, full-time by default. To make an existing requester an agent, use Convert Requester to Agent. Needs the Manage Agents permission."
+        },
+        {
+          "name": "Update Agent",
+          "description": "Change an agent's details, roles or groups. Fields left out stay as they are; roles, groups, departments and workspaces sent replace the current ones. Needs the Manage Agents permission."
         },
         {
           "name": "Deactivate Agent",
@@ -10996,6 +12013,10 @@
         {
           "name": "List Agent Groups",
           "description": "List agent groups in a workspace."
+        },
+        {
+          "name": "List Roles",
+          "description": "List agent and admin roles, to find the role IDs for Create or Update Agent. Needs the View Roles permission."
         },
         {
           "name": "List Requester Groups",
@@ -11047,7 +12068,7 @@
         },
         {
           "name": "Create Article",
-          "description": "Write a solution article."
+          "description": "Write a solution article, as a draft unless a status is given."
         },
         {
           "name": "Update Article",
@@ -11072,9 +12093,33 @@
         {
           "name": "List Lifecycle Tickets",
           "description": "List the tickets of an onboarding or offboarding request."
+        },
+        {
+          "name": "List Custom Objects",
+          "description": "List the custom objects of the account, to find their IDs."
+        },
+        {
+          "name": "Get Custom Object",
+          "description": "Read a custom object with its fields and dropdown choices, to know what a record takes."
+        },
+        {
+          "name": "List Custom Object Records",
+          "description": "List the records of a custom object, optionally filtered by a query."
+        },
+        {
+          "name": "Create Custom Object Record",
+          "description": "Add a record to a custom object."
+        },
+        {
+          "name": "Update Custom Object Record",
+          "description": "Change fields of a custom object record. Fields left out stay as they are."
+        },
+        {
+          "name": "Delete Custom Object Record",
+          "description": "Delete a record from a custom object."
         }
       ],
-      "operationCount": 101,
+      "operationCount": 118,
       "triggers": [
         {
           "id": "freshservice_webhook",
@@ -11088,7 +12133,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["ticketing", "customer-support", "automation"],
-      "updatedAt": "2026-12-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gamma_v2",
@@ -11799,7 +12844,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gitlab_v2",
@@ -12111,7 +13156,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd"],
-      "updatedAt": "2026-12-17"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gmail_v2",
@@ -12270,7 +13315,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["google-workspace", "messaging"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gong_v2",
@@ -12418,7 +13463,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["meeting", "sales-engagement", "speech-to-text"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_ads",
@@ -12711,7 +13756,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["calendar", "scheduling", "google-workspace"],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_contacts",
@@ -13048,7 +14093,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["cloud", "google-workspace", "document-processing"],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_forms",
@@ -13111,7 +14156,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["google-workspace", "forms", "data-analytics"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_groups",
@@ -13496,7 +14541,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["spreadsheet", "google-workspace", "data-analytics"],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_slides_v2",
@@ -14161,7 +15206,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "granola_v2",
@@ -14239,7 +15284,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "greenhouse_v2",
@@ -14501,7 +15546,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-10-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "greptile",
@@ -14841,7 +15886,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "webhooks"],
-      "updatedAt": "2026-10-21"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "hex_v2",
@@ -15230,7 +16275,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["marketing", "sales-engagement", "customer-support"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "huggingface_v2",
@@ -15629,7 +16674,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["incident-management", "monitoring"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "infisical_v2",
@@ -15856,7 +16901,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["sales-engagement", "email-marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "intercom_v3",
@@ -16032,7 +17077,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "messaging"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "iru",
@@ -16623,7 +17668,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "monitoring", "automation"],
-      "updatedAt": "2026-12-17"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jina",
@@ -16960,7 +18005,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jira_service_management",
@@ -17179,7 +18224,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "incident-management"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jotform_v2",
@@ -17378,7 +18423,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["forms", "automation", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jumpcloud",
@@ -17782,6 +18827,223 @@
       "integrationType": "security",
       "tags": ["identity"],
       "updatedAt": "2026-10-14"
+    },
+    {
+      "type": "klaviyo",
+      "slug": "klaviyo",
+      "name": "Klaviyo",
+      "description": "Manage Klaviyo profiles, consent, lists, events, campaigns, flows, and templates",
+      "longDescription": "Create, update, and look up Klaviyo profiles, subscribe or unsubscribe them from email and SMS marketing, and suppress or unsuppress email addresses. Manage lists and their members, read segments and who is in them, track events that trigger flows, and query metric totals over time. List, read, send, or cancel campaigns, turn flows on or off, work with email templates, and keep the product catalog in sync. Connects with a Klaviyo private API key.",
+      "bgColor": "#1D1E20",
+      "iconName": "KlaviyoIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/klaviyo",
+      "operations": [
+        {
+          "name": "List Profiles",
+          "description": "List Klaviyo profiles one page at a time, optionally filtered by email, phone number, external ID, or created and updated dates."
+        },
+        {
+          "name": "Get Profile",
+          "description": "Get a Klaviyo profile by ID, optionally with its consent status, predictive analytics, and hashed identifiers."
+        },
+        {
+          "name": "Create Profile",
+          "description": "Create a Klaviyo profile. Include an email, phone number, or external ID to identify the person. Use Create or Update Profile when the person may already exist. This does not subscribe the profile to marketing."
+        },
+        {
+          "name": "Update Profile",
+          "description": "Update a Klaviyo profile by ID. Only the fields you set change."
+        },
+        {
+          "name": "Create or Update Profile",
+          "description": "Create a Klaviyo profile, or update the one matching the given ID, email, phone number, or external ID. Only the fields you set change. This does not subscribe the profile to marketing."
+        },
+        {
+          "name": "Subscribe Profiles",
+          "description": "Subscribe up to 1,000 profiles to email marketing, SMS marketing, or transactional SMS, optionally adding them to a list. A list with double opt-in sends a confirmation message first. Also removes unsubscribe, spam report, and manual suppressions. Runs as an asynchronous job."
+        },
+        {
+          "name": "Unsubscribe Profiles",
+          "description": "Unsubscribe up to 100 profiles from email marketing, SMS marketing, or transactional SMS. Profiles not in the given list are unsubscribed globally, so check list membership first. To take someone off a list without changing consent, use Remove Profiles from List. Runs as an asynchronous job."
+        },
+        {
+          "name": "Suppress Profiles",
+          "description": "Suppress profiles from email marketing by email address (up to 100), or every current member of a list or segment. Suppressed profiles get no email marketing whatever their consent. Runs as an asynchronous job."
+        },
+        {
+          "name": "Unsuppress Profiles",
+          "description": "Remove manual (USER_SUPPRESSED) email suppressions by email address (up to 100), or for every current member of a list or segment. Unsubscribes, hard bounces, and invalid emails stay suppressed. Runs as an asynchronous job."
+        },
+        {
+          "name": "Get Profile Lists",
+          "description": "Get the lists a Klaviyo profile belongs to."
+        },
+        {
+          "name": "Get Profile Segments",
+          "description": "Get the segments a Klaviyo profile belongs to."
+        },
+        {
+          "name": "List Lists",
+          "description": "List Klaviyo lists, up to 10 per page, optionally filtered by name, ID, or date."
+        },
+        {
+          "name": "Get List",
+          "description": "Get a Klaviyo list by ID, optionally with its profile count."
+        },
+        {
+          "name": "Create List",
+          "description": "Create a Klaviyo list. Klaviyo allows 150 list creations per day per account."
+        },
+        {
+          "name": "Update List",
+          "description": "Rename a Klaviyo list or change its opt-in process."
+        },
+        {
+          "name": "Delete List",
+          "description": "Delete a Klaviyo list by ID."
+        },
+        {
+          "name": "Get List Profiles",
+          "description": "List the profiles in a Klaviyo list one page at a time, optionally filtered by email, phone number, or when they joined."
+        },
+        {
+          "name": "Add Profiles to List",
+          "description": "Add up to 1,000 profiles to a Klaviyo list by profile ID. This does not change their consent; use Subscribe Profiles to give marketing consent."
+        },
+        {
+          "name": "Remove Profiles from List",
+          "description": "Remove up to 1,000 profiles from a Klaviyo list by profile ID. They stop getting marketing from this list, but their consent does not change."
+        },
+        {
+          "name": "List Segments",
+          "description": "List Klaviyo segments, up to 10 per page, optionally filtered by name, ID, date, or whether they are active or starred."
+        },
+        {
+          "name": "Get Segment",
+          "description": "Get a Klaviyo segment by ID with its definition, optionally with its profile count."
+        },
+        {
+          "name": "Get Segment Profiles",
+          "description": "List the profiles in a Klaviyo segment one page at a time, optionally filtered by profile ID, email, phone number, or when they joined."
+        },
+        {
+          "name": "Create Event",
+          "description": "Track an event (such as Placed Order or Viewed Product) for a profile, creating the profile if it doesn't exist. Events can trigger flows. Klaviyo processes the event asynchronously."
+        },
+        {
+          "name": "List Events",
+          "description": "List Klaviyo events one page at a time, optionally filtered by metric, profile, event property, or time."
+        },
+        {
+          "name": "Get Event",
+          "description": "Get a Klaviyo event by ID with its properties and the IDs of its profile and metric."
+        },
+        {
+          "name": "List Metrics",
+          "description": "List the metrics (event types such as Placed Order or Opened Email) in a Klaviyo account, up to 200 per page, optionally filtered by integration."
+        },
+        {
+          "name": "Get Metric",
+          "description": "Get a Klaviyo metric by ID."
+        },
+        {
+          "name": "Query Metric Aggregates",
+          "description": "Count, sum, or count unique profiles for a metric over a time range, grouped by interval and optionally by dimensions such as campaign, flow, or message. Returns at most Page Size rows (500 by default). For numbers that match the Klaviyo reporting UI, Klaviyo recommends its Reporting API."
+        },
+        {
+          "name": "List Campaigns",
+          "description": "List Klaviyo campaigns one page at a time, optionally filtered by name, ID, builder, archived state, or date."
+        },
+        {
+          "name": "Get Campaign",
+          "description": "Get a Klaviyo campaign by ID with its send settings and the IDs of its messages, audiences, and tags."
+        },
+        {
+          "name": "Send Campaign",
+          "description": "Send a Klaviyo campaign to its audience now. This delivers real messages to recipients; the send runs asynchronously, so check it with Get Campaign Send Job."
+        },
+        {
+          "name": "Get Campaign Send Job",
+          "description": "Check the status of a Klaviyo campaign send started with Send Campaign."
+        },
+        {
+          "name": "Cancel Campaign Send",
+          "description": "Stop a Klaviyo campaign that is sending: cancel it permanently, or revert it to a draft."
+        },
+        {
+          "name": "List Flows",
+          "description": "List Klaviyo flows, up to 50 per page, optionally filtered by name, status, trigger type, archived state, or date."
+        },
+        {
+          "name": "Get Flow",
+          "description": "Get a Klaviyo flow by ID, optionally with its full definition of triggers and actions."
+        },
+        {
+          "name": "Update Flow Status",
+          "description": "Set a Klaviyo flow and all its actions to draft, manual, or live. A live flow sends its messages to the people who trigger it."
+        },
+        {
+          "name": "List Templates",
+          "description": "List Klaviyo email templates, up to 10 per page with their HTML, optionally filtered by name, ID, or date."
+        },
+        {
+          "name": "Get Template",
+          "description": "Get a Klaviyo email template by ID with its HTML, plain text, and AMP versions, optionally with its drag-and-drop definition."
+        },
+        {
+          "name": "Create Template",
+          "description": "Create a Klaviyo email template from HTML (CODE or USER_DRAGGABLE) or a drag-and-drop definition (SYSTEM_DRAGGABLE). An account can create at most 1,000 templates through the API."
+        },
+        {
+          "name": "Update Template",
+          "description": "Update a Klaviyo email template: its name, HTML, plain text, AMP version, or drag-and-drop definition."
+        },
+        {
+          "name": "Delete Template",
+          "description": "Delete a Klaviyo email template by ID."
+        },
+        {
+          "name": "Render Template",
+          "description": "Render a Klaviyo email template with sample data and get back its HTML, plain text, and AMP versions. Saves nothing."
+        },
+        {
+          "name": "Clone Template",
+          "description": "Copy a Klaviyo email template under a new name. An account can create at most 1,000 templates through the API."
+        },
+        {
+          "name": "List Catalog Items",
+          "description": "List products in the Klaviyo catalog, up to 100 per page, optionally filtered by IDs, category, title, or published state."
+        },
+        {
+          "name": "Get Catalog Item",
+          "description": "Get a product from the Klaviyo catalog by ID."
+        },
+        {
+          "name": "Create Catalog Item",
+          "description": "Add a product to the Klaviyo custom catalog so it can appear in product blocks and recommendations."
+        },
+        {
+          "name": "Update Catalog Item",
+          "description": "Update a product in the Klaviyo catalog, such as its price, title, images, or published state."
+        },
+        {
+          "name": "Delete Catalog Item",
+          "description": "Delete a product from the Klaviyo catalog by ID."
+        },
+        {
+          "name": "Get Account",
+          "description": "Get the Klaviyo account the API key belongs to: organization and sender details, time zone, currency, locale, and public API key."
+        }
+      ],
+      "operationCount": 49,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "klaviyo",
+      "category": "tools",
+      "integrationType": "marketing",
+      "tags": ["email-marketing", "marketing", "automation", "events"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "lambda_v2",
@@ -18283,7 +19545,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["sales-engagement", "email-marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "linear_v2",
@@ -18888,7 +20150,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "linkedin",
@@ -19129,7 +20391,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "logfire_v2",
@@ -19211,6 +20473,119 @@
       "integrationType": "observability",
       "tags": ["monitoring", "error-tracking", "data-analytics"],
       "updatedAt": "2026-10-14"
+    },
+    {
+      "type": "looker",
+      "slug": "looker",
+      "name": "Looker",
+      "description": "Run Looker queries and Looks, and manage dashboards and schedules",
+      "longDescription": "Run saved Looks and queries, query a model's Explores with your own fields and filters, and read results as JSON rows or CSV and other text. Find dashboards, Looks, and folders, read a dashboard's tiles, list LookML models and the fields each Explore offers, deliver scheduled plans on demand, look up users, and run SQL Runner queries. Connects with a Looker API key (client ID and secret) on your instance's API host; every call runs with the permissions of the user or service account that owns the key.",
+      "bgColor": "#FFFFFF",
+      "iconName": "LookerIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/looker",
+      "operations": [
+        {
+          "name": "Run Look",
+          "description": "Run a saved Look's query and return its results as JSON rows or text"
+        },
+        {
+          "name": "Run Query",
+          "description": "Run a saved query by ID, such as one from Create Query or a Look's query, and return its results"
+        },
+        {
+          "name": "Run Inline Query",
+          "description": "Query a model's Explore with the given fields, filters, and sorts, and return the results"
+        },
+        {
+          "name": "Create Query",
+          "description": "Save a query on an Explore and get its ID and share URL, to run later or open in Looker. An identical query returns the existing one"
+        },
+        {
+          "name": "Get Query",
+          "description": "Read the definition of a saved query: its model, Explore, fields, filters, and sorts"
+        },
+        {
+          "name": "Search Dashboards",
+          "description": "Find or list user-defined dashboards by title, description, folder, or creator. Text matches ignore case and accept % and _ wildcards"
+        },
+        {
+          "name": "Get Dashboard",
+          "description": "Read a dashboard with its tiles, the Look or query each tile runs, and its filters"
+        },
+        {
+          "name": "Search Looks",
+          "description": "Find or list saved Looks by title, description, folder, creator, or query. Text matches ignore case and accept % and _ wildcards"
+        },
+        {
+          "name": "Get Look",
+          "description": "Read a saved Look and the query it runs: model, Explore, fields, filters, and sorts"
+        },
+        {
+          "name": "Search Folders",
+          "description": "Find or list folders by name, parent folder, or creator"
+        },
+        {
+          "name": "Get Folder",
+          "description": "Read a folder: its name, parent, creator, and number of child folders"
+        },
+        {
+          "name": "List Folder Children",
+          "description": "List the folders directly inside a folder"
+        },
+        {
+          "name": "List LookML Models",
+          "description": "List LookML models and the Explores each one offers for querying"
+        },
+        {
+          "name": "Get LookML Model",
+          "description": "Read a LookML model, its project and connections, and the Explores it offers"
+        },
+        {
+          "name": "Get Explore",
+          "description": "Read an Explore's dimensions, measures, filters, and parameters, to know which field names a query can use"
+        },
+        {
+          "name": "List Scheduled Plans",
+          "description": "List schedules that deliver Looks and dashboards: the API user's own by default, another user's, or everyone's"
+        },
+        {
+          "name": "Get Scheduled Plan",
+          "description": "Read a schedule: what it delivers, when, to whom, and how its last run went"
+        },
+        {
+          "name": "Run Scheduled Plan Once",
+          "description": "Deliver a scheduled plan now, optionally with changes such as other recipients or filters, without changing the saved schedule"
+        },
+        {
+          "name": "Get Current User",
+          "description": "Read the Looker user or service account the API key belongs to"
+        },
+        {
+          "name": "List Users",
+          "description": "List Looker users a page at a time"
+        },
+        {
+          "name": "Search Users",
+          "description": "Find users by name, email, group, or status. Text matches ignore case and accept % and _ wildcards"
+        },
+        {
+          "name": "Create SQL Query",
+          "description": "Save a SQL Runner query on a database connection or a model’s connection, and get the slug to run it with"
+        },
+        {
+          "name": "Run SQL Query",
+          "description": "Run a saved SQL Runner query by slug and return its results. The SQL runs as written on the database"
+        }
+      ],
+      "operationCount": 23,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "looker",
+      "category": "tools",
+      "integrationType": "analytics",
+      "tags": ["data-analytics", "automation", "monitoring"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "loops_v2",
@@ -19324,7 +20699,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "luma_v2",
@@ -19396,7 +20771,7 @@
       "slug": "mailchimp",
       "name": "Mailchimp",
       "description": "Manage audiences, campaigns, and marketing automation in Mailchimp",
-      "longDescription": "Manage audiences (lists), list members, campaigns, automation workflows, templates, reports, segments, tags, merge fields, interest categories, landing pages, signup forms, and batch operations.",
+      "longDescription": "Manage Mailchimp audiences (lists), members, member notes and events, campaigns, campaign reports, classic automations, Customer Journey API triggers, templates, segments, tags, merge fields, interest categories, landing pages, and batch operations.",
       "bgColor": "#FFE01B",
       "iconName": "MailchimpIcon",
       "docsUrl": "https://docs.sim.ai/integrations/mailchimp",
@@ -19458,6 +20833,30 @@
           "description": "Restore an archived member to a Mailchimp audience"
         },
         {
+          "name": "Search Members",
+          "description": "Search for members by email address or name across all audiences, or within one audience"
+        },
+        {
+          "name": "Get Member Activity",
+          "description": "Get a member's recent activity in an audience, such as opens, clicks, bounces, signups, and notes"
+        },
+        {
+          "name": "Get Member Notes",
+          "description": "List the notes on a member of a Mailchimp audience"
+        },
+        {
+          "name": "Add Member Note",
+          "description": "Add a note to a member of a Mailchimp audience"
+        },
+        {
+          "name": "Get Member Events",
+          "description": "List the custom events recorded on a member of a Mailchimp audience"
+        },
+        {
+          "name": "Add Member Event",
+          "description": "Add a custom event to a member of a Mailchimp audience; events can trigger automations unless marked as syncing"
+        },
+        {
           "name": "Get Campaigns",
           "description": "Retrieve a list of campaigns from Mailchimp"
         },
@@ -19494,6 +20893,18 @@
           "description": "Create a copy of an existing Mailchimp campaign"
         },
         {
+          "name": "Send Test Email",
+          "description": "Send a test email of a campaign to a list of addresses"
+        },
+        {
+          "name": "Get Campaign Send Checklist",
+          "description": "Check whether a campaign is ready to send and list the problems to fix first"
+        },
+        {
+          "name": "Cancel Campaign",
+          "description": "Cancel a regular or plain-text campaign after sending starts, before every recipient gets it (requires Mailchimp Pro)"
+        },
+        {
           "name": "Get Campaign Content",
           "description": "Retrieve the HTML and plain-text content for a Mailchimp campaign"
         },
@@ -19522,6 +20933,22 @@
           "description": "Manually add a subscriber to a workflow email queue"
         },
         {
+          "name": "Get Automation Emails",
+          "description": "List the emails in a classic automation, including the IDs needed to queue subscribers"
+        },
+        {
+          "name": "Pause Automation Email",
+          "description": "Pause one email in a classic automation"
+        },
+        {
+          "name": "Start Automation Email",
+          "description": "Start one email in a classic automation"
+        },
+        {
+          "name": "Trigger Customer Journey Step",
+          "description": "Trigger the API step of a Mailchimp automation flow (Customer Journey) for a contact"
+        },
+        {
           "name": "Get Templates",
           "description": "Retrieve a list of templates from Mailchimp"
         },
@@ -19548,6 +20975,18 @@
         {
           "name": "Get Campaign Report",
           "description": "Retrieve the report for a specific campaign from Mailchimp"
+        },
+        {
+          "name": "Get Campaign Email Activity",
+          "description": "List each recipient of a sent campaign with their opens, clicks, and bounces"
+        },
+        {
+          "name": "Get Campaign Click Details",
+          "description": "List the links in a sent campaign with their total and unique clicks"
+        },
+        {
+          "name": "Get Campaign Unsubscribes",
+          "description": "List the members who unsubscribed from a sent campaign, with their reasons"
         },
         {
           "name": "Get Segments",
@@ -19592,6 +21031,10 @@
         {
           "name": "Remove Member Tags",
           "description": "Remove tags from a member in a Mailchimp audience"
+        },
+        {
+          "name": "Search Tags",
+          "description": "Find the tags in a Mailchimp audience, optionally by name"
         },
         {
           "name": "Get Merge Fields",
@@ -19698,7 +21141,7 @@
           "description": "Delete a batch operation from Mailchimp"
         }
       ],
-      "operationCount": 74,
+      "operationCount": 91,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -19706,7 +21149,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "marketing", "automation"],
-      "updatedAt": "2026-11-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "mailgun_v2",
@@ -20656,7 +22099,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "microsoft-365"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "microsoft_word",
@@ -20834,6 +22277,199 @@
       "integrationType": "documents",
       "tags": ["content-management", "knowledge-base", "automation"],
       "updatedAt": "2026-10-14"
+    },
+    {
+      "type": "miro",
+      "slug": "miro",
+      "name": "Miro",
+      "description": "Create and organize Miro boards, sticky notes, cards, shapes, and connectors",
+      "longDescription": "List, create, copy, update, and delete Miro boards, and invite, update, or remove board members. Add sticky notes, cards, shapes, text, and frames, add images, documents, and embeds from a URL, and read, move, update, or delete any item. Draw and restyle connectors between items, and create tags, attach them to sticky notes and cards, and find items by tag. Connects with an access token from a Miro app you install in your own team.",
+      "bgColor": "#FDE050",
+      "iconName": "MiroIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/miro",
+      "operations": [
+        {
+          "name": "List Boards",
+          "description": "List boards the token can access, filtered by team, space, owner, or a search query. Returns one page; use offset for the next."
+        },
+        {
+          "name": "Get Board",
+          "description": "Read a board’s name, description, owner, team, sharing policy, and link."
+        },
+        {
+          "name": "Create Board",
+          "description": "Create a board with a name, description, team or space, and sharing policy."
+        },
+        {
+          "name": "Update Board",
+          "description": "Rename a board, change its description or sharing policy, or move it to another team or space."
+        },
+        {
+          "name": "Copy Board",
+          "description": "Copy a board, such as a template, into a new board, optionally with a new name, description, team, and sharing policy."
+        },
+        {
+          "name": "Delete Board",
+          "description": "Delete a board. On paid plans it moves to Trash and can be restored in Miro within 90 days."
+        },
+        {
+          "name": "List Board Members",
+          "description": "List the members of a board and their roles. Returns one page; use offset for the next."
+        },
+        {
+          "name": "Get Board Member",
+          "description": "Read one board member’s name and role."
+        },
+        {
+          "name": "Share Board",
+          "description": "Invite up to 20 people to a board by email with a role. Miro emails each invitation; the board’s sharing policy may require invitees to join the team."
+        },
+        {
+          "name": "Update Board Member",
+          "description": "Change a board member’s role."
+        },
+        {
+          "name": "Remove Board Member",
+          "description": "Remove a member from a board."
+        },
+        {
+          "name": "List Items",
+          "description": "List items on a board, optionally only one type or only the items inside a frame. Returns one page; pass the returned cursor for the next."
+        },
+        {
+          "name": "Get Item",
+          "description": "Read any item on a board: its type, content, position, size, and parent frame."
+        },
+        {
+          "name": "Move Item",
+          "description": "Move any item on a board to new coordinates, or into a frame."
+        },
+        {
+          "name": "Delete Item",
+          "description": "Delete any item from a board, such as a sticky note, card, shape, frame, or image."
+        },
+        {
+          "name": "Create Sticky Note",
+          "description": "Add a sticky note to a board with text, a color, and a position."
+        },
+        {
+          "name": "Update Sticky Note",
+          "description": "Change a sticky note’s text, shape, color, alignment, position, size, or frame."
+        },
+        {
+          "name": "Create Card",
+          "description": "Add a card to a board with a title, description, due date, and assignee."
+        },
+        {
+          "name": "Update Card",
+          "description": "Change a card’s title, description, due date, assignee, color, position, size, or frame."
+        },
+        {
+          "name": "Create Shape",
+          "description": "Add a shape, such as a rectangle, circle, or flowchart shape, to a board with text and styling."
+        },
+        {
+          "name": "Update Shape",
+          "description": "Change a shape’s type, text, colors, border, font, position, size, or frame."
+        },
+        {
+          "name": "Create Text",
+          "description": "Add free text to a board with a font, color, and position."
+        },
+        {
+          "name": "Update Text",
+          "description": "Change a text item’s content, font, colors, alignment, position, width, or frame."
+        },
+        {
+          "name": "Create Frame",
+          "description": "Add a frame to a board to group items, with a title, color, position, and size."
+        },
+        {
+          "name": "Update Frame",
+          "description": "Change a frame’s title, color, position, or size."
+        },
+        {
+          "name": "Create Image",
+          "description": "Add an image to a board from a public image URL."
+        },
+        {
+          "name": "Create Document",
+          "description": "Add a document, such as a PDF, to a board from a public URL."
+        },
+        {
+          "name": "Create Embed",
+          "description": "Embed web content, such as a YouTube video or another oEmbed-supported page, on a board from its URL."
+        },
+        {
+          "name": "List Connectors",
+          "description": "List the connector lines on a board and the items they join. Returns one page; pass the returned cursor for the next."
+        },
+        {
+          "name": "Get Connector",
+          "description": "Read a connector line: the items it joins, its captions, and its style."
+        },
+        {
+          "name": "Create Connector",
+          "description": "Draw a connector line between two items on a board, with optional captions and arrowheads. Frames cannot be connected."
+        },
+        {
+          "name": "Update Connector",
+          "description": "Reattach a connector to other items, or change its line path, captions, color, or arrowheads."
+        },
+        {
+          "name": "Delete Connector",
+          "description": "Delete a connector line from a board."
+        },
+        {
+          "name": "List Tags",
+          "description": "List the tags defined on a board. Returns one page; use offset for the next."
+        },
+        {
+          "name": "Get Tag",
+          "description": "Read a tag’s text and color."
+        },
+        {
+          "name": "Create Tag",
+          "description": "Create a tag on a board. Tag text is case-sensitive and must be unique on the board."
+        },
+        {
+          "name": "Update Tag",
+          "description": "Rename a tag or change its color. Miro does not show the change on open boards until they are refreshed."
+        },
+        {
+          "name": "Delete Tag",
+          "description": "Delete a tag from a board and from every item it is attached to."
+        },
+        {
+          "name": "List Item Tags",
+          "description": "List the tags attached to an item."
+        },
+        {
+          "name": "Attach Tag",
+          "description": "Attach a tag to a sticky note or card. An item holds up to 8 tags; open boards show the change after a refresh."
+        },
+        {
+          "name": "Remove Tag",
+          "description": "Remove a tag from an item. The tag stays on the board; open boards show the change after a refresh."
+        },
+        {
+          "name": "List Items by Tag",
+          "description": "List the items on a board that carry a tag. Returns one page; use offset for the next."
+        },
+        {
+          "name": "Get Token Info",
+          "description": "Read the team, organization, user, and scopes of the connected Miro access token. Use the team ID to list that team’s boards."
+        }
+      ],
+      "operationCount": 43,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "miro",
+      "category": "tools",
+      "integrationType": "productivity",
+      "tags": ["project-management", "automation"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "mistral_parse_v3",
@@ -21185,7 +22821,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement", "automation", "agentic"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "monday",
@@ -21324,7 +22960,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "mongodb",
@@ -21462,6 +23098,219 @@
       "integrationType": "databases",
       "tags": ["data-warehouse", "data-analytics"],
       "updatedAt": "2026-12-20"
+    },
+    {
+      "type": "netlify",
+      "slug": "netlify",
+      "name": "Netlify",
+      "description": "Manage Netlify sites, deploys, builds, environment variables, forms, and DNS",
+      "longDescription": "Manage Netlify sites and their deploys: list, create, update and delete sites, start builds, cancel, lock, restore and roll back deploys, manage build hooks and environment variables, read and delete form submissions, manage DNS zones and records and deploy keys, purge the CDN cache, and read the current user and teams.",
+      "bgColor": "#131619",
+      "iconName": "NetlifyIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/netlify",
+      "operations": [
+        {
+          "name": "List Sites",
+          "description": "List Netlify sites (projects) the user can access, or the sites of one team, one page at a time."
+        },
+        {
+          "name": "Get Site",
+          "description": "Get a Netlify site (project), including its published deploy and build settings."
+        },
+        {
+          "name": "Create Site",
+          "description": "Create a Netlify site (project), optionally in a specific team and linked to a Git repository."
+        },
+        {
+          "name": "Update Site",
+          "description": "Update a Netlify site’s name, custom domain, domain aliases, password, HTTPS redirect, or linked repository. Only the fields you set change."
+        },
+        {
+          "name": "Delete Site",
+          "description": "Permanently delete a Netlify site (project) and all of its deploys."
+        },
+        {
+          "name": "Purge Cache",
+          "description": "Purge a site’s cached content from Netlify’s CDN, either everything or only responses with the given cache tags. The purge is queued and spreads across the CDN asynchronously."
+        },
+        {
+          "name": "List Deploys",
+          "description": "List a Netlify site’s deploys, newest first, one page at a time, optionally filtered by state, branch, or production."
+        },
+        {
+          "name": "Get Deploy",
+          "description": "Get a Netlify deploy by its ID, including its state, branch, commit, and URLs."
+        },
+        {
+          "name": "Cancel Deploy",
+          "description": "Cancel a Netlify deploy that is still building or processing."
+        },
+        {
+          "name": "Restore Deploy",
+          "description": "Publish a previous deploy of a site, making it the live version again."
+        },
+        {
+          "name": "Roll Back Deploy",
+          "description": "Roll a site’s production deploy back to the deploy it replaced. Does nothing when the current production deploy has nothing to roll back to."
+        },
+        {
+          "name": "Lock Deploy",
+          "description": "Lock a deploy so later deploys are built but not published. If the deploy is not the published one, locking publishes it first."
+        },
+        {
+          "name": "Unlock Deploy",
+          "description": "Unlock a locked deploy so later deploys can be published again."
+        },
+        {
+          "name": "Delete Deploy",
+          "description": "Mark a Netlify deploy for deletion."
+        },
+        {
+          "name": "List Builds",
+          "description": "List a Netlify site’s builds one page at a time, optionally for one commit."
+        },
+        {
+          "name": "Get Build",
+          "description": "Get a Netlify build by its ID to check whether it finished or failed."
+        },
+        {
+          "name": "Start Build",
+          "description": "Start a build of a site from its linked Git repository. With no branch it is a production deploy; another branch makes a branch deploy, and a pull request number makes a deploy preview. The build may wait for free build capacity."
+        },
+        {
+          "name": "Get Team Build Status",
+          "description": "Get a team’s running, waiting, and queued build counts and its build minutes usage."
+        },
+        {
+          "name": "List Build Hooks",
+          "description": "List a Netlify site’s build hooks and the URLs that trigger them."
+        },
+        {
+          "name": "Create Build Hook",
+          "description": "Create a build hook: a URL that starts a build of the chosen branch whenever it receives a POST request."
+        },
+        {
+          "name": "Delete Build Hook",
+          "description": "Delete a build hook so its URL no longer starts builds."
+        },
+        {
+          "name": "List Environment Variables",
+          "description": "List a team’s environment variables, or only those set on one site, optionally filtered by deploy context or scope."
+        },
+        {
+          "name": "Get Environment Variable",
+          "description": "Get one environment variable and its values by deploy context."
+        },
+        {
+          "name": "Create Environment Variable",
+          "description": "Create an environment variable for a team, or for one site, with a value for each deploy context."
+        },
+        {
+          "name": "Update Environment Variable",
+          "description": "Replace an environment variable: all of its existing values are replaced by the values you give, and it can be renamed."
+        },
+        {
+          "name": "Set Environment Variable Value",
+          "description": "Set the value of an existing environment variable for one deploy context, leaving its other values as they are."
+        },
+        {
+          "name": "Delete Environment Variable",
+          "description": "Delete an environment variable and all of its values."
+        },
+        {
+          "name": "Delete Environment Variable Value",
+          "description": "Delete one value of an environment variable, such as its value for one context."
+        },
+        {
+          "name": "List Forms",
+          "description": "List the forms Netlify detected on a site, with their fields and submission counts."
+        },
+        {
+          "name": "Delete Form",
+          "description": "Delete a form and all of its submissions."
+        },
+        {
+          "name": "List Form Submissions",
+          "description": "List the verified submissions of one form, or its spam submissions, one page at a time."
+        },
+        {
+          "name": "List Site Submissions",
+          "description": "List the verified submissions of every form on a site, or their spam submissions, one page at a time."
+        },
+        {
+          "name": "Delete Submission",
+          "description": "Delete one form submission, such as spam or a request to erase personal data."
+        },
+        {
+          "name": "List DNS Zones",
+          "description": "List the Netlify DNS zones of one team, or every zone the user can access."
+        },
+        {
+          "name": "Get DNS Zone",
+          "description": "Get a Netlify DNS zone, including its name servers and records."
+        },
+        {
+          "name": "Create DNS Zone",
+          "description": "Create a Netlify DNS zone for a domain. Point the domain at the returned name servers to use it."
+        },
+        {
+          "name": "Delete DNS Zone",
+          "description": "Delete a Netlify DNS zone and its records."
+        },
+        {
+          "name": "List DNS Records",
+          "description": "List the records in a Netlify DNS zone."
+        },
+        {
+          "name": "Get DNS Record",
+          "description": "Get one record in a Netlify DNS zone."
+        },
+        {
+          "name": "Create DNS Record",
+          "description": "Add a record, such as A, CNAME, MX or TXT, to a Netlify DNS zone."
+        },
+        {
+          "name": "Delete DNS Record",
+          "description": "Delete a record from a Netlify DNS zone."
+        },
+        {
+          "name": "List Deploy Keys",
+          "description": "List the deploy keys (SSH public keys Netlify uses to clone private repositories)."
+        },
+        {
+          "name": "Get Deploy Key",
+          "description": "Get a deploy key and its public SSH key."
+        },
+        {
+          "name": "Create Deploy Key",
+          "description": "Create a deploy key. Add its public key to a private Git repository, then link the repository to a site with the key’s ID."
+        },
+        {
+          "name": "Delete Deploy Key",
+          "description": "Delete a deploy key."
+        },
+        {
+          "name": "Get Current User",
+          "description": "Get the Netlify user the personal access token belongs to."
+        },
+        {
+          "name": "List Teams",
+          "description": "List the Netlify teams (accounts) the current user belongs to."
+        },
+        {
+          "name": "Get Team",
+          "description": "Get a Netlify team (account) by its ID."
+        }
+      ],
+      "operationCount": 48,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "netlify",
+      "category": "tools",
+      "integrationType": "devops",
+      "tags": ["cloud", "ci-cd", "forms"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "neverbounce",
@@ -21665,7 +23514,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["note-taking", "knowledge-base", "content-management"],
-      "updatedAt": "2026-10-21"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "obsidian",
@@ -22054,7 +23903,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "automation"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "onedrive",
@@ -22616,7 +24465,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking", "speech-to-text"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "outlook",
@@ -22787,7 +24636,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["microsoft-365", "messaging", "automation"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "pagerduty_v2",
@@ -22899,7 +24748,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["incident-management", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "palantir_foundry",
@@ -23093,6 +24942,239 @@
       "integrationType": "search",
       "tags": ["web-scraping", "llm", "agentic"],
       "updatedAt": "2026-10-20"
+    },
+    {
+      "type": "paypal",
+      "slug": "paypal",
+      "name": "PayPal",
+      "description": "Take payments, refunds, invoices, payouts, subscriptions and disputes in PayPal",
+      "longDescription": "Create and capture PayPal Checkout orders, capture, void and refund payments, create, send and track invoices, send payouts, manage catalog products, billing plans and subscriptions, search transactions and balances, and review and respond to disputes. Select a saved PayPal credential created from a PayPal REST app client ID and secret, in the Live or Sandbox environment.",
+      "bgColor": "#002991",
+      "iconName": "PayPalIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/paypal",
+      "operations": [
+        {
+          "name": "Create Order",
+          "description": "Create a Checkout order the payer approves on PayPal. Returns the order and the link to send the payer to; capture or authorize it after approval."
+        },
+        {
+          "name": "Get Order",
+          "description": "Read a Checkout order by ID, with its status, purchase units and their authorizations, captures and refunds."
+        },
+        {
+          "name": "Update Order",
+          "description": "Change a Checkout order that is CREATED or APPROVED with JSON Patch operations, such as a new amount, shipping address or invoice ID."
+        },
+        {
+          "name": "Authorize Order",
+          "description": "Hold payment for an order the payer approved, when the order intent is AUTHORIZE. Capture the authorization later; its ID is in purchase_units[0].payments.authorizations[0].id."
+        },
+        {
+          "name": "Capture Order",
+          "description": "Take payment for an order the payer approved, when the order intent is CAPTURE. The capture ID is in purchase_units[0].payments.captures[0].id."
+        },
+        {
+          "name": "Add Order Tracking",
+          "description": "Add a shipment tracking number to a captured order, optionally emailing it to the payer."
+        },
+        {
+          "name": "Get Authorization",
+          "description": "Read an authorized payment by ID, with its status, amount and expiration time."
+        },
+        {
+          "name": "Capture Authorization",
+          "description": "Take payment on an authorized payment, in full or in part. Leave the amount empty to capture the full authorized amount."
+        },
+        {
+          "name": "Reauthorize Authorization",
+          "description": "Reauthorize a PayPal account payment after its three-day honor period, within 29 days of the original authorization. Returns the new authorization."
+        },
+        {
+          "name": "Void Authorization",
+          "description": "Cancel an authorized payment so its funds are released. A fully captured authorization cannot be voided."
+        },
+        {
+          "name": "Get Capture",
+          "description": "Read a captured payment by ID, with its status, amount and the PayPal fee and net amount."
+        },
+        {
+          "name": "Refund Capture",
+          "description": "Refund a captured payment, in full or in part. Leave the amount empty for a full refund."
+        },
+        {
+          "name": "Get Refund",
+          "description": "Read a refund by ID, with its status and amount."
+        },
+        {
+          "name": "List Invoices",
+          "description": "List invoices one page at a time. Use Search Invoices to filter."
+        },
+        {
+          "name": "Search Invoices",
+          "description": "Find invoices by recipient, invoice number, status, currency, amount or date range, one page at a time."
+        },
+        {
+          "name": "Get Invoice",
+          "description": "Read an invoice by ID, with its status, recipients, line items, amounts due and payments."
+        },
+        {
+          "name": "Create Draft Invoice",
+          "description": "Create a draft invoice. Nothing is sent to the recipient until Send Invoice is called on it."
+        },
+        {
+          "name": "Send Invoice",
+          "description": "Send a draft invoice so it can be paid. An invoice dated in the future is scheduled to send on that date. Sending again has no effect."
+        },
+        {
+          "name": "Remind Invoice",
+          "description": "Send a payment reminder for a sent invoice that is not fully paid. PayPal allows 2 reminders a day."
+        },
+        {
+          "name": "Cancel Invoice",
+          "description": "Cancel a sent invoice so it can no longer be paid, and tell the recipient. Delete a draft instead."
+        },
+        {
+          "name": "Record Invoice Payment",
+          "description": "Record a payment against an invoice, such as cash, a check, or a PayPal transaction given by its payment ID. The invoice becomes PAID, or PARTIALLY_PAID while money is still due."
+        },
+        {
+          "name": "Delete Invoice",
+          "description": "Delete a draft or scheduled invoice. A sent invoice cannot be deleted; cancel it instead. Its invoice number can be reused."
+        },
+        {
+          "name": "Generate Invoice Number",
+          "description": "Get the next invoice number: your last invoice number with its number part increased by one, such as INVOICE-1235 after INVOICE-1234."
+        },
+        {
+          "name": "Create Payout",
+          "description": "Send money from your PayPal balance to one or more people by email, phone, PayPal ID or Venmo username. Payouts are processed in the background; check them with Get Payout Batch."
+        },
+        {
+          "name": "Get Payout Batch",
+          "description": "Read a payout batch: its status and totals, and one page of its payout items with each transaction status."
+        },
+        {
+          "name": "Get Payout Item",
+          "description": "Read one payout item by ID, with its transaction status, amount and fee."
+        },
+        {
+          "name": "Cancel Payout Item",
+          "description": "Cancel an UNCLAIMED payout item, returning the money to your balance. Only an unclaimed item can be cancelled."
+        },
+        {
+          "name": "List Transactions",
+          "description": "List account transactions between two dates up to 31 days apart, within the last three years, one page at a time. New transactions take up to three hours to appear."
+        },
+        {
+          "name": "List Balances",
+          "description": "List your PayPal balance in each currency: total, available and withheld, now or at a past time."
+        },
+        {
+          "name": "List Products",
+          "description": "List catalog products used by subscription plans, one page at a time. Each has its ID, name, description and creation time; use Get Product for the rest."
+        },
+        {
+          "name": "Get Product",
+          "description": "Read a catalog product by ID."
+        },
+        {
+          "name": "Create Product",
+          "description": "Create a catalog product, the good or service a subscription plan bills for."
+        },
+        {
+          "name": "List Plans",
+          "description": "List subscription billing plans, optionally for one product, one page at a time."
+        },
+        {
+          "name": "Get Plan",
+          "description": "Read a billing plan by ID, with its billing cycles, pricing and payment preferences."
+        },
+        {
+          "name": "Create Plan",
+          "description": "Create a subscription billing plan for a catalog product, with its trial and regular billing cycles and prices."
+        },
+        {
+          "name": "Activate Plan",
+          "description": "Activate a billing plan so new subscriptions can be created on it."
+        },
+        {
+          "name": "Deactivate Plan",
+          "description": "Deactivate a billing plan so it is no longer offered."
+        },
+        {
+          "name": "Create Subscription",
+          "description": "Create a subscription to an active plan. It starts as APPROVAL_PENDING; send the subscriber to the approve link to start billing."
+        },
+        {
+          "name": "Get Subscription",
+          "description": "Read a subscription by ID, with its status, subscriber, next billing time, outstanding balance and failed payment count."
+        },
+        {
+          "name": "Cancel Subscription",
+          "description": "Cancel a subscription so it is no longer billed."
+        },
+        {
+          "name": "Suspend Subscription",
+          "description": "Pause billing on an active subscription. Reactivate it later with Activate Subscription."
+        },
+        {
+          "name": "Activate Subscription",
+          "description": "Activate a subscription, such as reactivating a suspended one so billing resumes."
+        },
+        {
+          "name": "List Subscription Transactions",
+          "description": "List the payments made on a subscription between two times."
+        },
+        {
+          "name": "List Disputes",
+          "description": "List disputes from the last 180 days, newest first, one page at a time. Filter by creation time or a transaction, state and update time."
+        },
+        {
+          "name": "Get Dispute",
+          "description": "Read a dispute by ID, with the disputed transactions, messages, evidence, offers, outcome and the responses open to you."
+        },
+        {
+          "name": "Accept Dispute Claim",
+          "description": "Accept liability for a dispute so it closes in the buyer's favor and PayPal refunds them from your balance. The accept types open to you are in the dispute's allowed_response_options."
+        },
+        {
+          "name": "Make Dispute Offer",
+          "description": "Offer the buyer a refund, return or replacement to resolve a dispute in the INQUIRY stage. A full REFUND offer closes the dispute at once; other offers wait for the buyer, and PayPal refunds automatically if they accept. The offer types open to you are in the dispute's allowed_response_options."
+        },
+        {
+          "name": "Send Dispute Message",
+          "description": "Send the buyer a message on a dispute in the INQUIRY stage. Only possible when the dispute's links include send-message."
+        },
+        {
+          "name": "Escalate Dispute",
+          "description": "Escalate a dispute in the INQUIRY stage to a PayPal claim, so PayPal reviews it and decides."
+        },
+        {
+          "name": "Acknowledge Returned Item",
+          "description": "Tell PayPal whether the buyer's returned item arrived, on a MERCHANDISE_OR_SERVICE_NOT_AS_DESCRIBED dispute. The acknowledgement types open to you are in the dispute's allowed_response_options."
+        },
+        {
+          "name": "Provide Dispute Evidence",
+          "description": "Send evidence on a dispute waiting for your response, such as proof of delivery with a tracking number or proof of refund with a refund ID. Only possible when the dispute's links include provide-evidence."
+        },
+        {
+          "name": "Appeal Dispute",
+          "description": "Appeal a dispute decided against you, with new evidence. Only possible when the dispute's links include appeal."
+        },
+        {
+          "name": "Provide Dispute Supporting Info",
+          "description": "Send PayPal notes in your defense on a dispute in the CHARGEBACK, PRE_ARBITRATION or ARBITRATION stage. Only possible when the dispute's links include provide-supporting-info."
+        }
+      ],
+      "operationCount": 53,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "paypal",
+      "category": "tools",
+      "integrationType": "commerce",
+      "tags": ["payments", "subscriptions", "automation"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "peopledatalabs",
@@ -24360,7 +26442,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "planetscale_v2",
@@ -24804,8 +26886,8 @@
       "type": "powerbi",
       "slug": "power-bi",
       "name": "Power BI",
-      "description": "Query semantic models and manage reports and refreshes",
-      "longDescription": "Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: action results are limited to 10 MiB. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are not supported. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.",
+      "description": "Query semantic models and manage reports, refreshes, and schedules",
+      "longDescription": "Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces and their users, inspect reports, report pages, and semantic models, read semantic model data sources and parameters, update parameters, execute DAX queries, request standard or enhanced refreshes, read refresh history and refresh execution details, cancel enhanced refreshes, manage refresh schedules, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Workspace listing supports a result limit, offset, and OData filter, and workspace users a limit and offset; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: action results are limited to 10 MiB. Enhanced refresh options (processing type, tables and partitions, commit mode, parallelism, retries, timeout, incremental refresh policy) need Premium, Premium Per User, or Embedded capacity; cancellation applies only to enhanced refreshes started through the API, not to scheduled or portal refreshes. Updating parameters or a refresh schedule requires owning the semantic model. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, dashboards, dataflows, and triggers are not supported. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.",
       "bgColor": "#FFFFFF",
       "iconName": "PowerBIIcon",
       "docsUrl": "https://docs.sim.ai/integrations/powerbi",
@@ -24815,12 +26897,20 @@
           "description": "List accessible Power BI workspaces with optional OData filtering and pagination."
         },
         {
+          "name": "List Workspace Users",
+          "description": "List the users, groups, and apps with access to a Power BI workspace and their roles. Permission changes can take time to appear."
+        },
+        {
           "name": "List Reports",
           "description": "List reports in a Power BI workspace, including paginated reports."
         },
         {
           "name": "Get Report",
           "description": "Get report metadata from a Power BI workspace."
+        },
+        {
+          "name": "List Report Pages",
+          "description": "List the pages of a Power BI report with their names, display names, and order. Page names are what Export Report takes to export specific pages."
         },
         {
           "name": "Export Report",
@@ -24835,19 +26925,47 @@
           "description": "Get semantic model metadata from a Power BI workspace."
         },
         {
+          "name": "Get Data Sources",
+          "description": "List the data sources of a semantic model with their type, connection details, and bound gateway. Requires Write permission on the model."
+        },
+        {
+          "name": "Get Parameters",
+          "description": "List the Power Query parameters of a semantic model with their types and current values. Models with SQL, Oracle, Teradata, or SAP HANA DirectQuery connections, and models changed through the XMLA endpoint, are not supported."
+        },
+        {
+          "name": "Update Parameters",
+          "description": "Set new values for Power Query parameters of a semantic model, up to 100 per request. The caller must own the model; names are case-sensitive and must exist, and Any and Binary parameters cannot be updated. Refresh the model afterwards to apply the values (without enhanced metadata, wait 30 minutes first)."
+        },
+        {
           "name": "Execute DAX Query",
           "description": "Execute one DAX query returning one table. Requires workspace access, Read/Build permissions, and the tenant Execute Queries setting. A query error reported by Power BI fails the action, even with HTTP 200, and the run then returns only the standard error output. Results returned to a workflow are limited to 10 MiB; use summaries or TOPN for larger results."
         },
         {
           "name": "Refresh Semantic Model",
-          "description": "Request a standard asynchronous semantic model refresh and return acceptance immediately. Acceptance does not mean completion; use Get Refresh History separately to inspect status. Shared capacity allows eight refresh requests per day, including scheduled refreshes."
+          "description": "Request an asynchronous semantic model refresh and return acceptance immediately. Acceptance does not mean completion; use Get Refresh History or, for an enhanced refresh, Get Refresh Details to inspect status. Setting any enhanced option (type, commit mode, tables, parallelism, retries, timeout, refresh policy, effective date) starts an enhanced refresh, which needs Premium, Premium Per User, or Embedded capacity. Shared capacity allows eight refresh requests per day, including scheduled refreshes, and only one refresh can run at a time per model."
         },
         {
           "name": "Get Refresh History",
           "description": "Get recent semantic model refresh history; requires Write permission on the model. Unknown can mean a refresh is in progress or its completion state is unknown."
+        },
+        {
+          "name": "Get Refresh Details",
+          "description": "Get the status and execution details of one semantic model refresh by its request ID, including attempts and, for an enhanced refresh, per-table status and engine messages. Returns inProgress while the refresh is still running."
+        },
+        {
+          "name": "Cancel Refresh",
+          "description": "Cancel an in-progress enhanced refresh of a semantic model. Refreshes started from the Power BI portal or a schedule cannot be cancelled this way."
+        },
+        {
+          "name": "Get Refresh Schedule",
+          "description": "Get the scheduled refresh settings of an Import-mode semantic model: days, times, time zone, whether it is enabled, and the failure notification."
+        },
+        {
+          "name": "Update Refresh Schedule",
+          "description": "Change the scheduled refresh of an Import-mode semantic model: enable or disable it, or set its days, times, time zone, or failure notification. Only the fields you provide change. The caller must own the semantic model, and a request that disables the schedule must contain no other changes."
         }
       ],
-      "operationCount": 9,
+      "operationCount": 18,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -24855,7 +26973,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["data-analytics", "microsoft-365", "automation"],
-      "updatedAt": "2026-12-17"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "profound_v2",
@@ -25635,7 +27753,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "automation", "data-analytics"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "quiver_v3",
@@ -25896,7 +28014,7 @@
       "slug": "ramp",
       "name": "Ramp",
       "description": "Read spend, bills, cards, and reimbursements, and add transaction memos in Ramp",
-      "longDescription": "Connect Ramp to your agents to review company balances, employees, card transactions, physical and virtual cards, vendors, bills, and reimbursements. Add transaction memos and paginate through records with up to 100 results per request.",
+      "longDescription": "Connect Ramp to your agents to review company balances, employees, card transactions, physical and virtual cards, vendors and their contacts, bills, draft bills, reimbursements, and transaction memos. Filter by approval, sync, amount, and date, add transaction memos, and paginate through records with up to 100 results per request.",
       "bgColor": "#E4F222",
       "iconName": "RampIcon",
       "docsUrl": "https://docs.sim.ai/integrations/ramp",
@@ -25950,12 +28068,24 @@
           "description": "Fetch a vendor in Ramp"
         },
         {
+          "name": "List Vendor Contacts",
+          "description": "List the contacts of a vendor in one page in Ramp"
+        },
+        {
           "name": "List Bills",
           "description": "List bills in one page in Ramp"
         },
         {
           "name": "Get Bill",
           "description": "Fetch a bill in Ramp"
+        },
+        {
+          "name": "List Draft Bills",
+          "description": "List draft bills in one page in Ramp"
+        },
+        {
+          "name": "Get Draft Bill",
+          "description": "Fetch a draft bill in Ramp"
         },
         {
           "name": "List Reimbursements",
@@ -25966,6 +28096,10 @@
           "description": "Fetch a reimbursement in Ramp"
         },
         {
+          "name": "List Memos",
+          "description": "List transaction memos in one page in Ramp"
+        },
+        {
           "name": "Get Memo",
           "description": "Fetch a transaction memo in Ramp"
         },
@@ -25974,7 +28108,7 @@
           "description": "Upload a new memo for a transaction in Ramp"
         }
       ],
-      "operationCount": 18,
+      "operationCount": 22,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -25982,7 +28116,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "data-analytics", "automation"],
-      "updatedAt": "2026-10-08"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "rb2b_v2",
@@ -26491,7 +28625,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "messaging"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "revenuecat",
@@ -26582,7 +28716,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "subscriptions"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "rippling_v2",
@@ -27527,7 +29661,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["incident-management", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "s3_v2",
@@ -28021,21 +30155,21 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement", "customer-support"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sap_concur",
       "slug": "sap-concur",
       "name": "SAP Concur",
       "description": "Manage expense reports, travel requests, cash advances, and more in SAP Concur",
-      "longDescription": "Connect SAP Concur with an OAuth client ID and secret (client-credentials or password grant) — no account linking required. Manage expense reports and line items, allocations, attendees, comments, exceptions, quick expenses, receipts, travel requests and expected expenses, cash advances, itineraries, user identities, custom lists, budgets, exchange rates, and purchase requests across every Concur datacenter.",
+      "longDescription": "Connect SAP Concur with an OAuth client ID and secret (client-credentials or password grant) — no account linking required. Manage expense reports and line items, allocations, attendees, taxes, comments, exceptions, report cash advances, quick expenses, receipts, travel requests with their expected expenses, allocations, participants and policies, cash advances, itineraries and trips, user identities and spend users, custom lists, budgets and fiscal years, exchange rates, purchase requests, invoices, and vendors across every Concur datacenter.",
       "bgColor": "#FFFFFF",
       "iconName": "SapConcurIcon",
       "docsUrl": "https://docs.sim.ai/integrations/sap_concur",
       "operations": [
         {
           "name": "List Expense Reports",
-          "description": "List expense reports (GET /api/v3.0/expense/reports). Returns a v3 envelope with Items and NextPage."
+          "description": "List expense reports (GET /api/v3.0/expense/reports). Returns a v3 envelope with Items and NextPage. Does not return Central Reconciliation reports."
         },
         {
           "name": "Get Expense Report",
@@ -28043,7 +30177,7 @@
         },
         {
           "name": "Create Expense Report",
-          "description": "Create an expense report (POST /expensereports/v4/users/{userId}/context/{contextType}/reports — supported contexts: TRAVELER, PROXY). Required body fields: name, policyId."
+          "description": "Create an expense report (POST /expensereports/v4/users/{userId}/context/{contextType}/reports — supported contexts: TRAVELER, PROXY)."
         },
         {
           "name": "Update Expense Report",
@@ -28051,7 +30185,7 @@
         },
         {
           "name": "Delete Expense Report",
-          "description": "Delete an expense report (DELETE /expensereports/v4/reports/{reportId})."
+          "description": "Delete an unsubmitted expense report (DELETE /expensereports/v4/reports/{reportId})."
         },
         {
           "name": "Submit Expense Report",
@@ -28063,15 +30197,43 @@
         },
         {
           "name": "Approve Expense Report",
-          "description": "Approve an expense report as a manager (PATCH /expensereports/v4/reports/{reportId}/approve). Optional body fields: comment, expenseRejectedComment (required if the report has rejected expenses), expectedStepCode, expectedStepSequence, statusId (default A_APPR)."
+          "description": "Approve an expense report, advancing it to the next workflow step (PATCH /expensereports/v4/reports/{reportId}/approve with a company token, or /users/{userId}/context/MANAGER/reports/{reportId}/approve when userId is set). Optional body fields: comment, expenseRejectedComment (required if the report has rejected expenses), expectedStepCode, expectedStepSequence, statusId (default A_APPR)."
         },
         {
           "name": "Send Back Expense Report",
-          "description": "Send back an expense report to the employee (PATCH /expensereports/v4/reports/{reportId}/sendBack). Required body field: comment."
+          "description": "Send an expense report back to its owner (PATCH /expensereports/v4/reports/{reportId}/sendBack with a company token, or /users/{userId}/context/MANAGER/reports/{reportId}/sendBack when userId is set). Required body field: comment."
         },
         {
           "name": "List Reports To Approve",
           "description": "List expense reports awaiting approval (GET /expensereports/v4/users/{userId}/context/MANAGER/reportsToApprove)."
+        },
+        {
+          "name": "Update Submitted Expense Report",
+          "description": "Update a limited set of header fields on a submitted (not yet paid) expense report (PATCH /expensereports/v4/reports/{reportId}). Requires a company-level token (client_credentials grant)."
+        },
+        {
+          "name": "Get Report Form Fields",
+          "description": "Get the configured header form fields of an expense report (GET /expensereports/v4/reports/{reportId}/formFields): labels, data and control types, access, and required flags."
+        },
+        {
+          "name": "List Cost Objects For Approver",
+          "description": "List the cost objects on a report that the calling approver or their delegators can approve (GET /expensereports/v4/users/{userId}/reports/{reportId}/costObjectsForApprover)."
+        },
+        {
+          "name": "List Report Cash Advances",
+          "description": "List the IDs of cash advances associated with an expense report (GET /expensereports/v4/reports/{reportId}/cashAdvances)."
+        },
+        {
+          "name": "Associate Report Cash Advances",
+          "description": "Set the cash advances associated with an expense report (POST /expensereports/v4/reports/{reportId}/cashAdvances). Replaces all of the report's existing associations; any invalid ID fails the whole request."
+        },
+        {
+          "name": "Disassociate Report Cash Advances",
+          "description": "Remove cash advances from an expense report (DELETE /expensereports/v4/reports/{reportId}/cashAdvances?cashAdvanceIds=...)."
+        },
+        {
+          "name": "List Report Request Associations",
+          "description": "List the travel requests associated with an expense report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/requestassociations)."
         },
         {
           "name": "List Expenses",
@@ -28083,7 +30245,7 @@
         },
         {
           "name": "Update Expense",
-          "description": "Update an expense (PATCH /expensereports/v4/reports/{reportId}/expenses/{expenseId}). Only Company JWT authentication is allowed on this endpoint — the password grant is rejected. A submitted report cannot be updated once it has reached a Paid workflow status. Although the primary intent of this operation is for submitted report updates, it also works on unsubmitted reports, but with the same limited set of fields."
+          "description": "Update an expense (PATCH /expensereports/v4/reports/{reportId}/expenses/{expenseId}). Only a company-level access token is accepted; a user-level token is rejected. Only businessPurpose, customData, expenseSource, isExpenseRejected and isPaperReceiptReceived can be changed. A submitted report cannot be updated once it has reached a Paid workflow status. It also works on unsubmitted reports, with the same limited set of fields."
         },
         {
           "name": "Delete Expense",
@@ -28092,6 +30254,18 @@
         {
           "name": "Get Itemizations",
           "description": "Get expense itemizations (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/expenses/{expenseId}/itemizations)."
+        },
+        {
+          "name": "Get Expense Form Fields",
+          "description": "Get the configured form fields for an expense on a report (GET /expensereports/v4/reports/{reportId}/expenses/{expenseId}/formFields): labels, control and data types, access, required flags, list ids. Use it to see which fields an expense type expects before updating."
+        },
+        {
+          "name": "Get Expense Taxes",
+          "description": "Get the tax details of an expense on a report (GET /expensereports/v4/reports/{reportId}/expenses/{expenseId}/taxes). Requires a company-level access token."
+        },
+        {
+          "name": "Update Expense Tax",
+          "description": "Update one tax on an expense in a submitted report (PATCH /expensereports/v4/reports/{reportId}/expenses/{expenseId}/tax/{taxAuthorityId}). Requires a company-level access token with the expense.report.tax.readwrite scope."
         },
         {
           "name": "List Allocations",
@@ -28107,7 +30281,7 @@
         },
         {
           "name": "List Attendee Associations",
-          "description": "List attendees associated with an expense (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/expenses/{expenseId}/attendees)."
+          "description": "List attendees associated with an expense (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/expenses/{expenseId}/attendees). Leave userId empty to read as the company (system user) via GET /expensereports/v4/reports/{reportId}/expenses/{expenseId}/attendees."
         },
         {
           "name": "Associate Attendees",
@@ -28118,16 +30292,52 @@
           "description": "Remove all attendees from an expense (DELETE /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/expenses/{expenseId}/attendees)."
         },
         {
+          "name": "List Attendees",
+          "description": "List or look up attendees (GET /v4/attendees). Filter by attendee type, external IDs, owner, or fetch up to 10 attendees by ID. Pages with limit and offset."
+        },
+        {
+          "name": "Get Attendee",
+          "description": "Get an attendee by ID (GET /v4/attendees/{attendeeId}). The response wraps the attendee in an items array."
+        },
+        {
+          "name": "Create Attendee",
+          "description": "Create an attendee (POST /v4/attendees). Concur rejects duplicates matching the attendee type duplicate-search fields, and NOSHOWS or SYSEMP types cannot be created."
+        },
+        {
+          "name": "Update Attendee",
+          "description": "Update an attendee (PUT /v4/attendees/{attendeeId}). Only the fields sent are changed. NOSHOWS and SYSEMP attendees cannot be updated."
+        },
+        {
+          "name": "List Attendee Types",
+          "description": "List every attendee type and its configuration (GET /v4/attendeetypes). Requires a company-level access token with the attendee.admin.read scope."
+        },
+        {
           "name": "List Report Comments",
-          "description": "List comments on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments)."
+          "description": "List comments on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/comments."
         },
         {
           "name": "Create Report Comment",
-          "description": "Create a comment on a report (POST /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments)."
+          "description": "Create a comment on a report (POST /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/comments."
+        },
+        {
+          "name": "Update Report Comment",
+          "description": "Replace the text of the latest comment on a report header (PUT /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments — supported contexts: TRAVELER, PROXY). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/comments."
+        },
+        {
+          "name": "Delete Report Comment",
+          "description": "Delete the latest comment on a report header (DELETE /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/comments — supported contexts: TRAVELER, PROXY). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/comments."
         },
         {
           "name": "List Exceptions",
-          "description": "List exceptions on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/exceptions)."
+          "description": "List exceptions on a report (GET /expensereports/v4/users/{userId}/context/{contextType}/reports/{reportId}/exceptions). Leave userId empty to use a company-level token via /expensereports/v4/reports/{reportId}/exceptions."
+        },
+        {
+          "name": "Add Report Exception",
+          "description": "Add an exception to a report header as a system user (PUT /expensereports/v4/reports/{reportId}/exceptions)."
+        },
+        {
+          "name": "Delete Report Exception",
+          "description": "Remove an exception from a report header by code as a system user (DELETE /expensereports/v4/reports/{reportId}/exceptions/{exceptionCode})."
         },
         {
           "name": "Create Quick Expense",
@@ -28154,12 +30364,48 @@
           "description": "Upload an image-only receipt (POST /receipts/v4/users/{userId}/image-only-receipts)."
         },
         {
+          "name": "Get Spend Document Receipt",
+          "description": "Get a receipt from Spend Documents v4, the successor to Receipts v4 (GET /spend-documents/v4/receipts/{receiptId}, or GET /spend-documents/v4/receipts?imageId=&companyId=). Returns metadata, eReceipt data, and document download links."
+        },
+        {
           "name": "List Travel Requests",
           "description": "List travel requests (GET /travelrequest/v4/requests)."
         },
         {
           "name": "Get Travel Request",
           "description": "Get a single travel request (GET /travelrequest/v4/requests/{requestUuid})."
+        },
+        {
+          "name": "List Travel Request Cash Advances",
+          "description": "List links to the cash advances assigned to a travel request (GET /travelrequest/v4/requests/{requestUuid}/cashadvances)."
+        },
+        {
+          "name": "List Travel Request Exceptions",
+          "description": "List the exceptions raised on a travel request (GET /travelrequest/v4/requests/{requestUuid}/exceptions)."
+        },
+        {
+          "name": "Get Travel Request Allocation",
+          "description": "Get an allocation on a travel request (GET /travelrequest/v4/requests/{requestUuid}/allocations/{allocationUuid})."
+        },
+        {
+          "name": "Update Travel Request Allocation",
+          "description": "Update an allocation on a travel request (PUT /travelrequest/v4/requests/{requestUuid}/allocations/{allocationUuid})."
+        },
+        {
+          "name": "List Travel Request Participants",
+          "description": "List the participants of a budget request and their child requests (GET /travelrequest/v4/requests/{requestUuid}/participants)."
+        },
+        {
+          "name": "Update Travel Request Participants",
+          "description": "Add or remove participants of a budget request (PATCH /travelrequest/v4/requests/{requestUuid}/participants)."
+        },
+        {
+          "name": "List Travel Request Policies",
+          "description": "List the active request policies available to a user (GET /travelrequest/v4/userpolicies)."
+        },
+        {
+          "name": "Get Travel Agency",
+          "description": "Get a travel agency office configured for Concur Request (GET /travelrequest/v4/travelagencies/{agencyUuid})."
         },
         {
           "name": "Create Travel Request",
@@ -28198,6 +30444,10 @@
           "description": "Get an expected expense (GET /travelrequest/v4/expenses/{expenseUuid})."
         },
         {
+          "name": "List Expected Expense Comments",
+          "description": "List comments on an expected expense (GET /travelrequest/v4/expenses/{expenseUuid}/comments)."
+        },
+        {
           "name": "Update Expected Expense",
           "description": "Update an expected expense (PUT /travelrequest/v4/expenses/{expenseUuid})."
         },
@@ -28226,6 +30476,10 @@
           "description": "Get a single trip/itinerary (GET /api/travel/trip/v1.1/{tripID})."
         },
         {
+          "name": "Get Trip (Trips v5)",
+          "description": "Get the full Trips v5 record for a trip UUID, including bookings, traveler, schedule, and pricing (GET /travel/v5/trips/{tripID}). Requires a company-level token; fields are filtered by the granted travel.trip.* scopes."
+        },
+        {
           "name": "List Users",
           "description": "List Concur user identities (GET /profile/identity/v4.1/Users)."
         },
@@ -28250,6 +30504,14 @@
           "description": "Search users via SCIM .search endpoint (POST /profile/identity/v4.1/Users/.search)."
         },
         {
+          "name": "List Spend Users",
+          "description": "List the spend settings (reimbursement, ledger, approvers, roles, preferences) of users in the company (GET /profile/spend/v4.1/Users)."
+        },
+        {
+          "name": "Get Spend User",
+          "description": "Get the spend settings of one user: reimbursement, ledger, approvers, delegates, roles, and preferences (GET /profile/spend/v4.1/Users/{userId})."
+        },
+        {
           "name": "List Lists",
           "description": "List custom lists (GET /list/v4/lists)."
         },
@@ -28259,7 +30521,7 @@
         },
         {
           "name": "List List Items",
-          "description": "List the top-level items (children) for a custom list (GET /list/v4/lists/{listId}/children)."
+          "description": "List the first-level items of a list (GET /list/v4/lists/{listId}/children), or the direct children of one item in that list when parentItemId is set (GET /list/v4/lists/{listId}/items/{itemId}/children)."
         },
         {
           "name": "Get List Item",
@@ -28275,7 +30537,7 @@
         },
         {
           "name": "Delete List Item",
-          "description": "Delete a list item from all lists that contain it (DELETE /list/v4/items/{itemId}). This is not scoped to a single list, and all children of that list item are also deleted."
+          "description": "Delete a list item. Without listId it is removed from every list that contains it, along with its children (DELETE /list/v4/items/{itemId}); with listId it is removed from that one list only (DELETE /list/v4/lists/{listId}/items/{itemId})."
         },
         {
           "name": "List Budgets",
@@ -28290,6 +30552,10 @@
           "description": "List budget categories (GET /budget/v4/budgetCategory)."
         },
         {
+          "name": "List Fiscal Years",
+          "description": "List the fiscal years and their fiscal periods used for budgets and reporting (GET /budget/v4/fiscalYear)."
+        },
+        {
           "name": "Upload Exchange Rates",
           "description": "Bulk upload up to 100 custom exchange rates (POST /exchangerate/v4/rates). Body contains a currency_sets array, each with from_crn_code, to_crn_code, start_date (YYYY-MM-DD), and rate."
         },
@@ -28300,6 +30566,18 @@
         {
           "name": "Get Purchase Request",
           "description": "Get a purchase request by ID (GET /purchaserequest/v4/purchaserequests/{id})."
+        },
+        {
+          "name": "List Invoices (Payment Requests)",
+          "description": "List invoice (payment request) digests matching the search criteria (GET /api/v3.0/invoice/paymentrequestdigests)."
+        },
+        {
+          "name": "Get Invoice (Payment Request)",
+          "description": "Get an invoice (payment request) by ID (GET /api/v3.0/invoice/paymentrequest/{id})."
+        },
+        {
+          "name": "Search Vendors",
+          "description": "Search the Concur Invoice vendor list (GET /api/v3.1/invoice/vendors). With a company token, returns vendors for the whole entity."
         },
         {
           "name": "Get Travel Profile",
@@ -28314,14 +30592,14 @@
           "description": "Search Concur location reference data (GET /localities/v5/locations)."
         }
       ],
-      "operationCount": 70,
+      "operationCount": 106,
       "triggers": [],
       "triggerCount": 0,
       "authType": "api-key",
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["automation", "payments"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sap_s4hana",
@@ -28740,7 +31018,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation", "webhooks"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sendgrid_v2",
@@ -28924,7 +31202,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["error-tracking", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "serper",
@@ -29303,7 +31581,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "incident-management"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sftp_v2",
@@ -30122,7 +32400,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "webhooks", "automation"],
-      "updatedAt": "2026-12-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "smartlead_v2",
@@ -31962,7 +34240,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "subscriptions", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "supabase_v2",
@@ -32088,6 +34366,111 @@
       "integrationType": "databases",
       "tags": ["cloud", "data-warehouse", "vector-search"],
       "updatedAt": "2026-11-14"
+    },
+    {
+      "type": "tableau",
+      "slug": "tableau",
+      "name": "Tableau",
+      "description": "Read and refresh Tableau workbooks, views, and data sources",
+      "longDescription": "Work with Tableau Cloud or Tableau Server: list and read projects, workbooks, views, and published data sources; export a view as CSV data, a PNG image, or a PDF; start extract refreshes and track or cancel the jobs; list users and groups; and query the Metadata API for lineage. Select a saved Tableau credential created with a personal access token.",
+      "bgColor": "#E97627",
+      "iconName": "TableauIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/tableau",
+      "operations": [
+        {
+          "name": "List Workbooks",
+          "description": "List the workbooks on the Tableau site that the signed-in user can see, one page at a time"
+        },
+        {
+          "name": "Get Workbook",
+          "description": "Get a Tableau workbook with its project, owner, tags, and views"
+        },
+        {
+          "name": "List Workbook Views",
+          "description": "List the views (sheets and dashboards) in a Tableau workbook"
+        },
+        {
+          "name": "Refresh Workbook",
+          "description": "Start a full extract refresh of a Tableau workbook now. Returns the job to track with Get Job"
+        },
+        {
+          "name": "List Views",
+          "description": "List the views (sheets and dashboards) on the Tableau site that the signed-in user can see, one page at a time"
+        },
+        {
+          "name": "Get View",
+          "description": "Get a Tableau view with its workbook, project, owner, and tags"
+        },
+        {
+          "name": "Get View Data",
+          "description": "Get a Tableau view's summary data as CSV, optionally filtered by field values. For a dashboard, Tableau returns the data of its first view"
+        },
+        {
+          "name": "Get View Image",
+          "description": "Render a Tableau view as a PNG image, optionally filtered by field values. Tableau may return a cached render"
+        },
+        {
+          "name": "Get View PDF",
+          "description": "Render a Tableau view as a PDF, optionally filtered by field values. Tableau may return a cached render"
+        },
+        {
+          "name": "List Data Sources",
+          "description": "List the published data sources on the Tableau site that the signed-in user can connect to, one page at a time"
+        },
+        {
+          "name": "Get Data Source",
+          "description": "Get a Tableau published data source with its project, owner, certification, and tags"
+        },
+        {
+          "name": "Refresh Data Source",
+          "description": "Start a full extract refresh of a Tableau published data source now. Returns the job to track with Get Job"
+        },
+        {
+          "name": "Get Job",
+          "description": "Get the status of a Tableau job, such as an extract refresh: progress, finish code, and status notes. Needs a site or server administrator"
+        },
+        {
+          "name": "List Jobs",
+          "description": "List background jobs on the Tableau site, such as extract refreshes and flow runs, one page at a time. Needs a site or server administrator"
+        },
+        {
+          "name": "Cancel Job",
+          "description": "Cancel a queued or running Tableau job, such as an extract refresh, subscription, or flow run. Needs a site or server administrator"
+        },
+        {
+          "name": "List Users",
+          "description": "List the users on the Tableau site with their site roles, one page at a time. Needs a site or server administrator"
+        },
+        {
+          "name": "Get User",
+          "description": "Get a Tableau user on the site: name, email, site role, and last sign-in. Needs a site or server administrator"
+        },
+        {
+          "name": "List Groups",
+          "description": "List the groups on the Tableau site, one page at a time. Needs a site or server administrator"
+        },
+        {
+          "name": "List Group Users",
+          "description": "List the users in a Tableau group, one page at a time. Needs a site or server administrator"
+        },
+        {
+          "name": "List Projects",
+          "description": "List the projects on the Tableau site, one page at a time"
+        },
+        {
+          "name": "Metadata Query",
+          "description": "Run a GraphQL query against the Tableau Metadata API to explore content and lineage: which workbooks use a data source, the tables and columns behind it, and its owners. The Metadata API only reads"
+        }
+      ],
+      "operationCount": 21,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "tableau",
+      "category": "tools",
+      "integrationType": "analytics",
+      "tags": ["data-analytics", "automation"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "tailscale_v2",
@@ -32408,7 +34791,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "webhooks", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "temporal",
@@ -32789,7 +35172,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["marketing", "content-management"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "tinybird_v2",
@@ -32895,6 +35278,187 @@
       "integrationType": "ai",
       "tags": ["web-scraping", "automation", "agentic"],
       "updatedAt": "2026-10-14"
+    },
+    {
+      "type": "todoist",
+      "slug": "todoist",
+      "name": "Todoist",
+      "description": "Manage tasks, projects, sections, labels and comments in Todoist",
+      "longDescription": "Create tasks with due dates, deadlines, priorities, labels and assignees, or add them from one line of Quick Add text. Find tasks with Todoist filter queries, list completed tasks for reviews and reports, and complete, reopen, move or delete tasks. Manage projects, sections, personal labels and comments. Connects with a Todoist personal API token.",
+      "bgColor": "#FFFFFF",
+      "iconName": "TodoistIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/todoist",
+      "operations": [
+        {
+          "name": "List Tasks",
+          "description": "List active tasks, optionally narrowed to a project, section, parent task, label or set of task IDs. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Filter Tasks",
+          "description": "Find tasks with a Todoist filter query, such as \"today | overdue\" or \"#Work & p1\". Searches only projects the user has joined. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Get Task",
+          "description": "Get an active (not completed) task by ID."
+        },
+        {
+          "name": "Create Task",
+          "description": "Create a task, in the Inbox unless a project is given, with an optional description, labels, priority, due date, deadline, duration and assignee."
+        },
+        {
+          "name": "Quick Add Task",
+          "description": "Create a task from one line of text the way Todoist's Quick Add reads it: due dates in plain words, #Project, /Section, @label, p1 to p4 priority and +assignee."
+        },
+        {
+          "name": "Update Task",
+          "description": "Update a task's name, description, labels, priority, due date, deadline, duration or assignee. Fields left blank keep their value. To move a task, use Move Task."
+        },
+        {
+          "name": "Complete Task",
+          "description": "Complete a task. A recurring task moves to its next date instead; a regular task and its sub-tasks move to history."
+        },
+        {
+          "name": "Reopen Task",
+          "description": "Reopen a completed task. Its completed parent tasks and section are restored too."
+        },
+        {
+          "name": "Move Task",
+          "description": "Move a task to another project, section or parent task. Give exactly one destination."
+        },
+        {
+          "name": "Delete Task",
+          "description": "Delete a task and all of its sub-tasks."
+        },
+        {
+          "name": "List Completed Tasks",
+          "description": "List completed tasks in a date range, by completion date (up to 3 months) or by due date (up to 6 weeks), optionally narrowed to a workspace, project, section, parent task or filter query. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "List Projects",
+          "description": "List active projects, optionally only those in a folder or workspace. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "List Archived Projects",
+          "description": "List the user's archived projects. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Search Projects",
+          "description": "Find active projects by name, case-insensitively. Use * as a wildcard. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Get Project",
+          "description": "Get a project by ID."
+        },
+        {
+          "name": "Create Project",
+          "description": "Create a personal project, a sub-project under a parent project, or a project in a workspace."
+        },
+        {
+          "name": "Update Project",
+          "description": "Rename a project or change its description, color, icon, favorite status or view style, or move a workspace project into a folder. Fields left blank keep their value."
+        },
+        {
+          "name": "Archive Project",
+          "description": "Archive a project. A personal project is archived only for the user; a workspace project is archived for everyone in the workspace."
+        },
+        {
+          "name": "Unarchive Project",
+          "description": "Make an archived project active again."
+        },
+        {
+          "name": "Delete Project",
+          "description": "Delete a project with all of its sections and tasks."
+        },
+        {
+          "name": "List Project Collaborators",
+          "description": "List the people a project is shared with, to find user IDs for assigning tasks. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "List Sections",
+          "description": "List active sections, in all projects or only one project or workspace. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Search Sections",
+          "description": "Find active sections by name, case-insensitively, in all projects or only one project or workspace. Use * as a wildcard. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Get Section",
+          "description": "Get a section by ID."
+        },
+        {
+          "name": "Create Section",
+          "description": "Add a section to the bottom of a project."
+        },
+        {
+          "name": "Update Section",
+          "description": "Rename a section or change its description. Fields left blank keep their value."
+        },
+        {
+          "name": "Archive Section",
+          "description": "Archive a section."
+        },
+        {
+          "name": "Unarchive Section",
+          "description": "Make an archived section active again."
+        },
+        {
+          "name": "Delete Section",
+          "description": "Delete a section and all of its tasks."
+        },
+        {
+          "name": "List Labels",
+          "description": "List the user's personal labels. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Search Labels",
+          "description": "Find the user's personal labels by name, case-insensitively. Use * as a wildcard. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Get Label",
+          "description": "Get a personal label by ID."
+        },
+        {
+          "name": "Create Label",
+          "description": "Create a personal label. Free plans have a limit on personal labels, past which Todoist refuses the request."
+        },
+        {
+          "name": "Update Label",
+          "description": "Rename a personal label or change its color or favorite status. Give at least one field; fields left blank keep their value."
+        },
+        {
+          "name": "Delete Label",
+          "description": "Delete a personal label. It is removed from every task that has it."
+        },
+        {
+          "name": "List Comments",
+          "description": "List the comments on a task or a project. Give taskId or projectId, not both. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Get Comment",
+          "description": "Get a comment by ID."
+        },
+        {
+          "name": "Create Comment",
+          "description": "Add a comment to a task or a project. Give exactly one of taskId or projectId."
+        },
+        {
+          "name": "Update Comment",
+          "description": "Replace the text of a comment."
+        },
+        {
+          "name": "Delete Comment",
+          "description": "Delete a comment."
+        }
+      ],
+      "operationCount": 40,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "todoist",
+      "category": "tools",
+      "integrationType": "productivity",
+      "tags": ["project-management", "automation"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "trello",
@@ -33232,7 +35796,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "twilio_voice_v2",
@@ -33271,7 +35835,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "text-to-speech"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "typeform_v2",
@@ -33330,7 +35894,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["forms", "data-analytics"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "upstash_v2",
@@ -33676,8 +36240,8 @@
       "slug": "vercel",
       "name": "Vercel",
       "description": "Manage Vercel deployments, projects, and infrastructure",
-      "longDescription": "Integrate with Vercel to manage deployments, projects, domains, DNS records, environment variables, aliases, edge configs, teams, and more.",
-      "bgColor": "#171717",
+      "longDescription": "Integrate with Vercel to manage deployments and instant rollbacks, projects, domains, DNS records, environment variables, aliases, Edge Configs, webhooks, deployment checks, team members, and the activity log.",
+      "bgColor": "#000000",
       "iconName": "VercelIcon",
       "docsUrl": "https://docs.sim.ai/integrations/vercel",
       "operations": [
@@ -33714,6 +36278,14 @@
           "description": "Promote a deployment by pointing the production deployment to the given deployment"
         },
         {
+          "name": "Roll Back Deployment",
+          "description": "Instantly roll back production traffic to a previous production deployment, without a rebuild"
+        },
+        {
+          "name": "List Deployment Aliases",
+          "description": "List the aliases assigned to a Vercel deployment"
+        },
+        {
           "name": "List Projects",
           "description": "List all projects in a Vercel team or account"
         },
@@ -33746,6 +36318,10 @@
           "description": "List all domains for a Vercel project"
         },
         {
+          "name": "Get Project Domain",
+          "description": "Get a domain on a Vercel project, including its verification status and challenges"
+        },
+        {
           "name": "Add Project Domain",
           "description": "Add a domain to a Vercel project"
         },
@@ -33764,6 +36340,10 @@
         {
           "name": "Get Environment Variables",
           "description": "Retrieve environment variables for a Vercel project"
+        },
+        {
+          "name": "Get Environment Variable",
+          "description": "Get one environment variable of a Vercel project, with its decrypted value where Vercel allows it"
         },
         {
           "name": "Create Environment Variable",
@@ -33846,6 +36426,10 @@
           "description": "Get all items in an Edge Config store"
         },
         {
+          "name": "Get Edge Config Item",
+          "description": "Get a single item from an Edge Config store by its key"
+        },
+        {
           "name": "Update Edge Config Items",
           "description": "Create, update, upsert, or delete items in an Edge Config store"
         },
@@ -33879,11 +36463,11 @@
         },
         {
           "name": "Create Check",
-          "description": "Create a new deployment check"
+          "description": "Create a new deployment check. Vercel accepts this only from an integration (OAuth2) token; a personal access token gets a 400"
         },
         {
           "name": "Update Check",
-          "description": "Update an existing deployment check"
+          "description": "Update an existing deployment check. Vercel accepts this only from an integration (OAuth2) token; a personal access token gets a 400"
         },
         {
           "name": "Rerequest Check",
@@ -33902,11 +36486,27 @@
           "description": "List all members of a Vercel team"
         },
         {
+          "name": "Invite Team Member",
+          "description": "Invite a user to a Vercel team by email. Requires an OWNER token"
+        },
+        {
+          "name": "Update Team Member",
+          "description": "Change a Vercel team member's team or project roles, or confirm a user who requested access. Requires an OWNER token"
+        },
+        {
+          "name": "Remove Team Member",
+          "description": "Remove a member from a Vercel team, dismiss an access request, or leave the team"
+        },
+        {
           "name": "Get User",
           "description": "Get information about the authenticated Vercel user"
+        },
+        {
+          "name": "List Activity Events",
+          "description": "List activity events (deployments, domain changes, member changes, logins) for the user or team"
         }
       ],
-      "operationCount": 56,
+      "operationCount": 65,
       "triggers": [
         {
           "id": "vercel_deployment_created",
@@ -33955,7 +36555,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["cloud", "ci-cd"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "wealthbox",
@@ -34062,7 +36662,7 @@
       "category": "tools",
       "integrationType": "marketing",
       "tags": ["content-management", "seo"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "whatsapp_v2",
@@ -34121,7 +36721,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation", "customer-support", "marketing"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "wikipedia",
@@ -35000,7 +37600,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "zep_v2",
@@ -35232,7 +37832,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "automation"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "zoom",
@@ -35324,7 +37924,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["meeting", "calendar", "scheduling"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "zoominfo_v2",

@@ -1,10 +1,11 @@
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
+import { ORGANIZATION_NOT_FOUND_FOR_ACCOUNT } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { PERMISSION_GROUP_CONSTRAINTS } from '@/lib/permission-groups/constraints'
 
 export class PermissionGroupOrganizationNotFoundError extends OrchestrationError {
   constructor() {
-    super('not_found', 'Organization not found')
+    super('not_found', ORGANIZATION_NOT_FOUND_FOR_ACCOUNT)
   }
 }
 

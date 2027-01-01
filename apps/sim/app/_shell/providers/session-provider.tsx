@@ -12,6 +12,8 @@ import {
 } from '@/lib/auth/session-response'
 import { sessionKeys, useSessionQuery } from '@/hooks/queries/session'
 import { usePostHog } from '@/hooks/use-posthog'
+import { followIdentityBoundariesInOtherTabs } from '@/stores/identity-boundary'
+import { eraseUserDataStorage } from '@/stores/user-data-storage'
 
 export type SessionHookResult = {
   data: AppSession
@@ -129,6 +131,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {}
   }, [data, isPending, posthog])
+
+  // Independent of this tab's own session read, which another tab's sign-out can settle first.
+  useEffect(() => followIdentityBoundariesInOtherTabs(), [])
+
+  const signedOut = !isPending && !error && !data?.user
+
+  useEffect(() => {
+    if (!signedOut) return
+    // No session, including one that expired without a sign-out: its browser data goes now,
+    // before anyone else signs in on this browser.
+    eraseUserDataStorage().catch((error) => {
+      logger.error('Failed to erase the previous session data', { error })
+    })
+  }, [signedOut])
 
   const value = useMemo<SessionHookResult>(
     () => ({

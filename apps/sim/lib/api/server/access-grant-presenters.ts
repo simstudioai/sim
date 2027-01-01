@@ -44,6 +44,7 @@ export function presentAccessGrant(grant: AccessGrantSummary) {
 export function presentAccessGrantDetail(grant: AccessGrantDetail) {
   return {
     ...presentAccessGrant(grant),
+    requestedBy: grant.requestedBy,
     members: grant.members.map((person) => ({
       ...person,
       endsAt: iso(person.endsAt),

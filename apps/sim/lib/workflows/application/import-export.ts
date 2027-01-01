@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { resolvePrincipalAttribution } from '@sim/auth/principal'
-import { capabilityGovernedPrincipalUserId } from '@/lib/core/application'
+import { capabilityGovernedPrincipalUserId, ForbiddenOperationError } from '@/lib/core/application'
 import type { OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -106,12 +106,14 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
       description: input.description,
       workflow: input.workflow,
       userId: attribution.attributedUserId,
+      ownerIsStandIn: attribution.isStandIn,
       capabilityUserId,
       capabilityHoldsGrants:
         capabilityUserId !== null && principalHoldsGrants(principal, capabilityUserId),
       requestId: generateRequestId(),
     })
     if (!result.success) {
+      if (result.detailCode) throw new ForbiddenOperationError(result.detailCode, result.error)
       throw new WorkflowImportError(importErrorCode(result.status), result.error, result.details)
     }
     return {

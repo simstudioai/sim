@@ -177,7 +177,7 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
   if (!groups || groups.length === 0) {
     return (
       <SettingsEmptyState variant='inline'>
-        No groups yet. Push a group from your identity provider and it appears here.
+        No groups yet. Groups appear here once your identity provider pushes them.
       </SettingsEmptyState>
     )
   }

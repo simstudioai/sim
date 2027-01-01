@@ -151,7 +151,7 @@ export const writeTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsWriteResp
 
 export const writeV2Tool: ToolConfig<GoogleSheetsV2ToolParams, GoogleSheetsV2WriteResponse> = {
   id: 'google_sheets_write_v2',
-  name: 'Write to Google Sheets V2',
+  name: 'Write to Google Sheets',
   description: 'Write data to a specific sheet in a Google Sheets spreadsheet',
   version: '2.0.0',
   effect: 'write',

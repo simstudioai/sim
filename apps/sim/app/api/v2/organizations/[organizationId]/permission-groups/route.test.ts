@@ -141,7 +141,11 @@ describe('permission groups across internal and public surfaces', () => {
     expect(response.status).toBe(404)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
     expect(await response.json()).toMatchObject({
-      error: { code: 'NOT_FOUND', message: 'Organization not found' },
+      error: {
+        code: 'NOT_FOUND',
+        message:
+          'Organization not found for this account. Switch to an account that belongs to the organization.',
+      },
     })
   })
   it('preserves the internal organization admin refusal', async () => {

@@ -40,7 +40,7 @@ curl -N -X POST 'https://www.sim.ai/api/v2/workflows/{workflow-id}/execute' \
   -d '{"input":{"message":"Research this topic"},"stream":true,"selectedOutputs":["agent.content"],"includeThinking":true,"includeToolCalls":true}'
 ```
 
-Tool frames contain names and lifecycle status, not arguments or results. The authenticated workflow API's terminal envelope can contain full tool arguments and results. Public deployed chat removes those payloads from its own tool-call metadata.
+Tool frames contain names and lifecycle status, not arguments or results. The authenticated workflow API's terminal envelope can contain full tool arguments and results.
 
 Thinking is delivered through `thinking` frames when supported and enabled. It is removed from `providerTiming.timeSegments` in terminal envelopes, so timing metadata is not an alternative route to reasoning content.
 
@@ -65,7 +65,7 @@ The stream closes with the JSON-encoded sentinel:
 data: "[DONE]"
 ```
 
-Exactly one terminal `final` or `error` frame precedes it. Unknown event types should be ignored, allowing the protocol to add frames without breaking clients.
+Exactly one terminal `final` or `error` frame precedes it. Ignore unknown event types: the protocol can add frames.
 
 ### Live answer text and intermediate turns
 
@@ -85,11 +85,9 @@ When you run the draft with **Run** in the workflow builder, Agent blocks stream
 
 ## Chat deployment toggles
 
-In **Deploy → Chat**, enable **Include thinking** and **Include tool calls** as needed. They do not change answer-text cadence. Sim's chat page sends the protocol header; a custom client must send it itself.
+**Include thinking** and **Include tool calls** in **Deploy → Chat** do not change answer-text cadence. Sim's chat page sends the protocol header; a custom client must send it itself. Redeploy after changing the workflow's models or tools.
 
 Public chat reduces its own tool-call metadata to names and lifecycle status in both streamed fields and the terminal envelope. Do not use a workflow's arbitrary output fields as a way to expose private tool arguments or results.
-
-After changing the workflow's models or tools, deploy an updated workflow snapshot. Save chat settings when changing its event policies.
 
 ### Structured chat outputs
 

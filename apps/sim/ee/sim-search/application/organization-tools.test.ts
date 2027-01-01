@@ -5,6 +5,7 @@ import {
   OAuthAccessTokenExpiredError,
 } from '@/lib/core/application/oauth-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { KnowledgeUsageLimitExceededError } from '@/lib/knowledge/application/billing'
 import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import { v2CaughtOrchestrationError } from '@/app/api/v2/lib/response'
 import { callerErrorMessage } from '@/ee/sim-search/application/organization-tools'
@@ -32,5 +33,11 @@ describe('callerErrorMessage', () => {
 
   it('shows a provider read failure its own message', () => {
     expect(callerErrorMessage(new LiveReadError('Reconnect Jira', false))).toBe('Reconnect Jira')
+  })
+
+  it('shows a spent usage limit its own message, not a generic failure', () => {
+    expect(callerErrorMessage(new KnowledgeUsageLimitExceededError('Upgrade to continue'))).toBe(
+      'Upgrade to continue'
+    )
   })
 })

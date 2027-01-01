@@ -54,7 +54,7 @@ function budgetUnavailableReason(state: {
   if (row.status !== 'pending') return 'This request has already been resolved.'
   const deploymentReason = getAccessRequestDeploymentUnavailableReason(BUDGET_TARGET)
   if (deploymentReason) return deploymentReason
-  if (!state.enabled) return 'Access requests are turned off for this organization.'
+  if (!state.enabled) return 'Access requests are paused for this organization.'
   if (state.scope !== 'live') return SCOPE_UNAVAILABLE[state.scope]
   if (!membership || membership.membershipId !== row.membershipId)
     return 'The requester’s membership changed. Ask them to send a new request.'

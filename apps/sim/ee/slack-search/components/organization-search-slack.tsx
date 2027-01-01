@@ -105,7 +105,9 @@ export function OrganizationSearchSlack() {
                             installation.lastOutcome ?? ''
                           )
                         ? 'The last reply failed. Check the Slack connection.'
-                        : null
+                        : installation.lastOutcome === 'missing_history_permission'
+                          ? 'Reconnect to update the app’s permissions and answer channel mentions.'
+                          : null
                   return (
                     <SettingsResourceRow
                       key={installation.id}
@@ -170,7 +172,7 @@ export function OrganizationSearchSlack() {
                                   }),
                               },
                               {
-                                label: 'Remove from Search',
+                                label: 'Remove Slack connection',
                                 destructive: true,
                                 disabled: busy,
                                 onSelect: () => {
@@ -206,8 +208,8 @@ export function OrganizationSearchSlack() {
           onOpenChange={(open) => {
             if (!open) setRemoveTarget(null)
           }}
-          title='Remove Slack Search'
-          text={`Remove ${removeTarget.name} from Slack Search? Pending replies will be cancelled.`}
+          title='Remove Slack connection'
+          text={`Remove ${removeTarget.name}? Pending replies are canceled.`}
           confirm={{
             label: 'Remove',
             pending: remove.isPending,

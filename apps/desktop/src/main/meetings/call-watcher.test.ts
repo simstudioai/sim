@@ -39,6 +39,7 @@ beforeEach(() => {
     simPids: () => new Set([SIM_PID]),
     isRunning: (pid) => running.has(pid),
     onCall: (app) => asked.push(app),
+    onCallOver: () => {},
     onCallQuiet: () => {
       questions += 1
     },

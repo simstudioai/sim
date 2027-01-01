@@ -68,6 +68,7 @@ vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 
 import { discoverManagedMcpToolsUseCase } from '@/lib/credentials/application/discover-managed-mcp-tools'
 import { createTrustedCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { withRunCallerScopes } from '@/lib/mothership/auth/run-authority'
 import { IntegrationCatalogRequest } from '@/lib/mothership/generated/integration-catalog'
 import {
   INTEGRATION_CATALOG_AUDIENCE,
@@ -201,6 +202,19 @@ describe('discoverManagedMcpToolsUseCase', () => {
       }),
     ])
   })
+
+  it("never contacts the server through its user's connection for a run with no caller", async () => {
+    await expect(
+      withRunCallerScopes(null, () =>
+        discoverManagedMcpToolsUseCase.execute({
+          principal,
+          input: { workspaceId: context.workspaceId, credentialId: context.credentialId },
+        })
+      )
+    ).rejects.toMatchObject({ detailCode: 'INSUFFICIENT_SCOPE' })
+    expect(mocks.discoverTools).not.toHaveBeenCalled()
+  })
+
   it('persists a declared output schema with the snapshot a connection lists from', async () => {
     const outputSchema = { type: 'object' as const, properties: { hits: { type: 'array' } } }
     mocks.discoverTools.mockResolvedValueOnce([

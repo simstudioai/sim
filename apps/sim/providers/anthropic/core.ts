@@ -3,6 +3,7 @@ import type { RawMessageStreamEvent } from '@anthropic-ai/sdk/resources/messages
 import type { Logger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import type { IterationToolCall, NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
 import { convertAnthropicRequestHistory } from '@/providers/anthropic/request-history'
@@ -18,6 +19,7 @@ import {
   toAnthropicModelUsage,
 } from '@/providers/anthropic/usage'
 import {
+  assertAnthropicSchemaEnforced,
   checkForForcedToolUsage,
   createReadableStreamFromAnthropicStream,
 } from '@/providers/anthropic/utils'
@@ -57,6 +59,8 @@ export interface AnthropicProviderConfig {
   providerId: string
   /** Human-readable label for logging */
   providerLabel: string
+  /** The key to call with when the provider resolves it; defaults to the request's key. */
+  apiKey?: string
   /** Factory function to create the Anthropic client */
   createClient: (apiKey: string) => Anthropic
   /** Resolves the provider-specific model or deployment name sent on the wire. */
@@ -137,20 +141,30 @@ const ANTHROPIC_SDK_NON_STREAMING_MAX_TOKENS = 21333
 async function createMessage(
   anthropic: Anthropic,
   payload: AnthropicPayload,
-  abortSignal?: AbortSignal
+  request: ProviderRequest
 ): Promise<Anthropic.Messages.Message> {
-  const options = abortSignal ? { signal: abortSignal } : undefined
+  const options = request.abortSignal ? { signal: request.abortSignal } : undefined
+  const enforced = async (message: Anthropic.Messages.Message) => {
+    await assertAnthropicSchemaEnforced(
+      request,
+      message.stop_reason,
+      toAnthropicModelUsage(message.usage)
+    )
+    return message
+  }
   if (payload.max_tokens > ANTHROPIC_SDK_NON_STREAMING_MAX_TOKENS && !payload.stream) {
     const stream = anthropic.messages.stream(
       payload as Anthropic.Messages.MessageStreamParams,
       options
     )
-    return stream.finalMessage()
+    return enforced(await stream.finalMessage())
   }
   // Explicit `stream: false`: Anthropic-compatible proxies (Kie) treat an absent flag as true.
-  return anthropic.messages.create(
-    { ...(payload as Anthropic.Messages.MessageCreateParamsNonStreaming), stream: false },
-    options
+  return enforced(
+    await anthropic.messages.create(
+      { ...(payload as Anthropic.Messages.MessageCreateParamsNonStreaming), stream: false },
+      options
+    )
   )
 }
 
@@ -165,8 +179,9 @@ export async function executeAnthropicProviderRequest(
 ): Promise<ProviderResponse | StreamingExecution> {
   const { logger, providerId, providerLabel } = config
 
-  if (!request.apiKey) {
-    throw new Error(`API key is required for ${providerLabel}`)
+  const apiKey = config.apiKey ?? request.apiKey
+  if (!apiKey) {
+    throw new UserFailure(`API key is required for ${providerLabel}`)
   }
 
   const modelId = request.model
@@ -174,7 +189,7 @@ export async function executeAnthropicProviderRequest(
     request.responseFormat && supportsNativeStructuredOutputs(modelId)
   )
 
-  const anthropic = config.createClient(request.apiKey)
+  const anthropic = config.createClient(apiKey)
   const wireModel = config.resolveWireModel?.(request) ?? modelId
   const convertedHistory = convertAnthropicRequestHistory({
     messages: request.messages,
@@ -427,7 +442,12 @@ export async function executeAnthropicProviderRequest(
       createStream: ({ output, finalizeTiming }) =>
         createReadableStreamFromAnthropicStream(
           streamResponse as AsyncIterable<RawMessageStreamEvent>,
-          async ({ content, usage, thinking, nativeContent }) => {
+          async ({ content, usage, thinking, nativeContent, stopReason }) => {
+            await assertAnthropicSchemaEnforced(
+              request,
+              stopReason,
+              buildAnthropicModelUsage(usage)
+            )
             await captureProviderConversationStep(
               request,
               'anthropic',
@@ -474,7 +494,7 @@ export async function executeAnthropicProviderRequest(
     let currentResponse = await createMessage(
       anthropic,
       await prepareConversationGeneration(request, 'anthropic', payload),
-      request.abortSignal
+      request
     )
     await captureProviderConversationStep(
       request,
@@ -772,7 +792,7 @@ export async function executeAnthropicProviderRequest(
         currentResponse = await createMessage(
           anthropic,
           await prepareConversationGeneration(request, 'anthropic', nextPayload),
-          request.abortSignal
+          request
         )
 
         await captureProviderConversationStep(

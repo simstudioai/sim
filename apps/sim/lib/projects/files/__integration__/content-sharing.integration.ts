@@ -753,10 +753,19 @@ describe('Public file shares against PostgreSQL and private storage', () => {
       const { authorizePublicFileShare, readPublicFileShareContent } =
         await import('@/lib/public-shares/application')
       const f = await fixture()
-      const share = async (name: string, contentType: string) => {
+      const share = async (
+        name: string,
+        contentType: string,
+        content = Buffer.from('placeholder')
+      ) => {
         const { file } = await createProjectFile.execute({
           principal: f.principal,
-          input: { ...createInput(f.projectId, 'placeholder'), name, contentType },
+          input: {
+            ...createInput(f.projectId, content.toString('base64')),
+            encoding: 'base64',
+            name,
+            contentType,
+          },
         })
         const { share } = await updateProjectFileShare.execute({
           principal: f.principal,
@@ -770,7 +779,12 @@ describe('Public file shares against PostgreSQL and private storage', () => {
         return { file, grant: access.grant }
       }
 
-      const recording = await share('recording.mp4', 'video/mp4')
+      // An `.mp4` must open with an ISO media box to be stored; its bytes are replaced below.
+      const recording = await share(
+        'recording.mp4',
+        'video/mp4',
+        Buffer.from('\0\0\0\x18ftypmp42placeholder', 'latin1')
+      )
       const size = MAX_BUFFERED_TRANSFER_BYTES + 1024
       const bytes = Buffer.alloc(size)
       bytes.write('tail', size - 4)

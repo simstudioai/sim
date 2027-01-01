@@ -319,7 +319,7 @@ function ConnectionRequestPolicyModal({
           value={dailyLimit}
           onChange={setDailyLimit}
           inputMode='numeric'
-          hint='Different people asked in the last 24 hours'
+          hint='Max people asked in 24 hours'
           error={
             dailyLimit && !limitValid
               ? `Enter a number from 1 to ${CONNECTION_REQUEST_DAILY_LIMIT_MAX}`

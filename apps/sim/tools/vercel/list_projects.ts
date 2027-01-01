@@ -32,6 +32,12 @@ export const vercelListProjectsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Maximum number of projects to return',
     },
+    repo: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only return projects connected to this Git repository (e.g. owner/repo)',
+    },
     from: {
       type: 'string',
       required: false,
@@ -59,6 +65,7 @@ export const vercelListProjectsTool: ToolConfig<
       if (params.search) query.set('search', params.search)
       if (params.limit) query.set('limit', String(params.limit))
       if (params.from) query.set('from', params.from.trim())
+      if (params.repo) query.set('repo', params.repo.trim())
       if (params.teamId) query.set('teamId', params.teamId.trim())
       if (params.slug) query.set('slug', params.slug.trim())
       const qs = query.toString()
@@ -73,12 +80,13 @@ export const vercelListProjectsTool: ToolConfig<
 
   transformResponse: async (response: Response) => {
     const data = await response.json()
-    const projects = (data.projects ?? []).map((p: any) => ({
+    const projects = (Array.isArray(data) ? data : (data.projects ?? [])).map((p: any) => ({
       id: p.id,
       name: p.name,
       framework: p.framework ?? null,
       rootDirectory: p.rootDirectory ?? null,
       nodeVersion: p.nodeVersion ?? null,
+      paused: p.paused ?? null,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }))
@@ -110,6 +118,7 @@ export const vercelListProjectsTool: ToolConfig<
             optional: true,
           },
           nodeVersion: { type: 'string', description: 'Node.js version', optional: true },
+          paused: { type: 'boolean', description: 'Whether the project is paused', optional: true },
           createdAt: { type: 'number', description: 'Creation timestamp' },
           updatedAt: { type: 'number', description: 'Last updated timestamp' },
         },

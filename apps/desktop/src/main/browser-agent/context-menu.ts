@@ -146,6 +146,13 @@ export interface AgentContextMenuHost {
 
 const isWebUrl = (url: string) => parseHttpUrl(url) !== null
 
+/** The media a right-click can land on, as its menu items name it. */
+const MEDIA_NOUNS: Partial<Record<AgentContextMenuParams['mediaType'], string>> = {
+  image: 'Image',
+  video: 'Video',
+  audio: 'Audio',
+}
+
 /** Longest selection quoted in a menu label before it is cut with an ellipsis. */
 const MAX_MENU_QUOTE_LENGTH = 32
 
@@ -175,10 +182,11 @@ function endGroup(template: MenuItemConstructorOptions[]): void {
  * navigation and zoom always apply, and only the spelling, clipboard, link, and
  * image items depend on what was clicked.
  *
- * Only http(s) links and image sources get address items: the actions open a
- * browser tab, download, or copy an address, and none of them means anything
- * for a `javascript:`, `data:`, or `blob:` target. Copy Image needs no address,
- * so it is offered for any loaded image.
+ * Only http(s) links and image, video and audio sources get address items: the
+ * actions open a browser tab, download, or copy an address, and none of them
+ * means anything for a `javascript:`, `data:`, or `blob:` target (a streamed
+ * video's source). Copy Image needs no address, so it is offered for any loaded
+ * image.
  */
 export function buildAgentContextMenuTemplate(
   params: AgentContextMenuParams,
@@ -187,7 +195,7 @@ export function buildAgentContextMenuTemplate(
 ): MenuItemConstructorOptions[] {
   const template: MenuItemConstructorOptions[] = []
   const linkUrl = isWebUrl(params.linkURL) ? params.linkURL : ''
-  const imageUrl = isWebUrl(params.srcURL) ? params.srcURL : ''
+  const mediaUrl = isWebUrl(params.srcURL) ? params.srcURL : ''
   const selectionText = params.selectionText
   const flags = params.editFlags
 
@@ -214,17 +222,19 @@ export function buildAgentContextMenuTemplate(
     )
   }
 
-  if (params.mediaType === 'image') {
-    const copyImage: MenuItemConstructorOptions[] = params.hasImageContents
-      ? [{ label: 'Copy Image', click: () => handlers.copyImage() }]
-      : []
+  const mediaNoun = MEDIA_NOUNS[params.mediaType]
+  if (mediaNoun) {
+    const copyImage: MenuItemConstructorOptions[] =
+      params.mediaType === 'image' && params.hasImageContents
+        ? [{ label: 'Copy Image', click: () => handlers.copyImage() }]
+        : []
     template.push(
-      ...(imageUrl
+      ...(mediaUrl
         ? [
-            { label: 'Open Image in New Tab', click: () => handlers.openTab(imageUrl) },
-            { label: 'Save Image', click: () => handlers.download(imageUrl) },
+            { label: `Open ${mediaNoun} in New Tab`, click: () => handlers.openTab(mediaUrl) },
+            { label: `Save ${mediaNoun}`, click: () => handlers.download(mediaUrl) },
             ...copyImage,
-            { label: 'Copy Image Address', click: () => handlers.copyText(imageUrl) },
+            { label: `Copy ${mediaNoun} Address`, click: () => handlers.copyText(mediaUrl) },
           ]
         : copyImage)
     )

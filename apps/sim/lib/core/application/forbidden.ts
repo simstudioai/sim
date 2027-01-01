@@ -1,6 +1,14 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 /**
+ * What a caller is told when it is not a member of an organization, or the organization does not
+ * exist: one answer for both, so it never confirms an organization exists, while telling someone
+ * signed in with the wrong account what to change.
+ */
+export const ORGANIZATION_NOT_FOUND_FOR_ACCOUNT =
+  'Organization not found for this account. Switch to an account that belongs to the organization.'
+
+/**
  * The closed set of machine-readable causes a `403` may carry in
  * `error.details.code`.
  *
@@ -65,6 +73,10 @@ export const FORBIDDEN_DETAIL_CODES = [
   'PUBLIC_SHARING_NOT_ALLOWED',
   /** The caller can reach the workspace but cannot administer this credential. */
   'CREDENTIAL_ADMIN_ACCESS_REQUIRED',
+  /** The caller cannot use this credential in this workspace, or it does not exist there. */
+  'CREDENTIAL_NOT_USABLE',
+  /** The caller may use the credential but is not a member of its connection; they or its owner can add them. */
+  'CONNECTION_MEMBERSHIP_REQUIRED',
   /** The MCP server URL is outside the allowed domains or resolves internally. */
   'MCP_SERVER_URL_NOT_ALLOWED',
   /** The workspace's plan does not include a capability the request depends on. */
@@ -77,6 +89,8 @@ export const FORBIDDEN_DETAIL_CODES = [
   'PERMISSION_GROUP_CAPABILITY_BLOCKED',
   /** The workspace does not permit the integration the request names. */
   'INTEGRATION_NOT_ALLOWED',
+  /** The block type is in preview or switched off, so it cannot be placed. */
+  'BLOCK_TYPE_NOT_AVAILABLE',
   /** The OAuth access token was not granted the scope this operation needs. */
   'INSUFFICIENT_SCOPE',
   /** The API key is read-only and the operation changes state; use a full-access key. */

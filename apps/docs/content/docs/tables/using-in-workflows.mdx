@@ -24,7 +24,7 @@ Create a `leads` table with `company`, `email`, `description`, `status`, `catego
 }
 ```
 
-The references use your block names. Table writes can safely convert a numeric score string; still inspect the result if the Agent fails to produce the requested structure.
+Table writes convert a numeric score string to a number.
 
 <WorkflowPreview workflow={TABLE_ENRICH_WORKFLOW} height={300} />
 
@@ -132,7 +132,7 @@ Upsert requires a unique column. If the table has several, select **Conflict Col
 
 For different results per row, use a sequential Loop and **Update Row by ID**. A filter update applies the same values to every match; with no **Limit**, it walks all matches in batches. The 1,000 maximum applies to an explicitly supplied update limit, not the total for an unlimited filtered update.
 
-Stored values follow the column types. Safe conversions are accepted, but unsupported optional values can become empty in workflow writes; public v2 API writes reject invalid values. Inspect writes rather than relying on every bad value producing an error. Deleting rows removes their data; API changes are outside the editor's undo history.
+Stored values follow the [column types](/tables#column-types): an invalid optional value can be saved as empty instead of failing the write (the public v2 API rejects it). Workflow and API changes are outside the editor's undo history.
 
 ## Paginate large reads
 
@@ -143,8 +143,6 @@ Without **Limit**, the Table block requests all matches in one response and reje
 ## Inspect a run
 
 Use [Logs](/logs-debugging) to inspect the submitted filter, order, row data, returned rows, and affected counts when those details are available. If a query is empty or a write changes nothing, compare its resolved inputs with the table schema and stored values.
-
-For a lookup during other work, query reference data mid-workflow—for example, a `pricing` table filtered by currency—then pass the result to the next step.
 
 ## Related docs
 

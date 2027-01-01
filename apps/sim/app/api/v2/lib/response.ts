@@ -14,7 +14,10 @@ import {
   ContentDeliveryUnobservedError,
   forbiddenErrorDetails,
   InsufficientScopeError,
+  isRefusalError,
   OAuthAccessTokenExpiredError,
+  type RefusalReason,
+  refusalReason,
 } from '@/lib/core/application'
 import {
   asOrchestrationError,
@@ -197,6 +200,12 @@ interface V2ErrorOptions {
    * response returns instead, so the response stays silent on retrying.
    */
   omitRetryAfter?: boolean
+  /**
+   * Why the request was refused, for the closing log line only; it never reaches the body.
+   * Defaults to the `details.code` the body carries. Set it where the body deliberately names no
+   * cause, such as a refusal concealed as a 404, so logs can still tell it apart from a real miss.
+   */
+  reason?: RefusalReason
 }
 
 /**
@@ -235,7 +244,7 @@ export function v2Error(
       },
     }
   )
-  const reason = detailCode(options.details)
+  const reason = options.reason ?? detailCode(options.details)
   describeResponseError(response, { errorCode: code, ...(reason ? { errorReason: reason } : {}) })
   return response
 }
@@ -557,11 +566,14 @@ export function v2ErrorForOrchestration(
   code: OrchestrationErrorCode | undefined,
   message: string,
   /** Structured context for the failure — e.g. which lock rejected a write. */
-  details?: unknown
+  details?: unknown,
+  /** The log-only refusal reason; see {@link V2ErrorOptions.reason}. */
+  reason?: RefusalReason
 ): NextResponse {
   const v2Code = code ? V2_CODE_BY_ORCHESTRATION_ERROR[code] : 'INTERNAL_ERROR'
   return v2Error(v2Code, v2Code === 'INTERNAL_ERROR' ? 'Internal server error' : message, {
     ...(details !== undefined ? { details } : {}),
+    reason,
   })
 }
 
@@ -587,9 +599,14 @@ export function v2CaughtOrchestrationError(error: unknown): NextResponse | null 
   if (classified instanceof OAuthAccessTokenExpiredError) {
     return v2Error('UNAUTHORIZED', classified.message, { authChallenge: 'bearer' })
   }
+  /**
+   * A refusal that names no cause on the wire, a cross-tenant one above all, still logs why, so a
+   * 403 or 404 can be traced to its check without widening what the caller learns.
+   */
   return v2ErrorForOrchestration(
     classified.code,
     classified.message,
-    forbiddenErrorDetails(classified)
+    forbiddenErrorDetails(classified),
+    isRefusalError(classified) ? refusalReason(classified) : undefined
   )
 }

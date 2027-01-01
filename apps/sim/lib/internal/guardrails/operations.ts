@@ -27,6 +27,7 @@ import {
   BedrockCredentialError,
   resolveBedrockCredentialSession,
 } from '@/lib/internal/llm/bedrock-credential'
+import { isDirectCredentialUse } from '@/lib/internal/tool-operations/direct-use'
 import {
   internalToolHoldsGrants,
   type InternalToolOperationContext,
@@ -120,6 +121,7 @@ async function authorizeVertexCredential(
     credentialId: input.vertexCredential,
     workflowId: input.workflowId,
     callerUserId: context.actorUserId,
+    direct: isDirectCredentialUse(context.executionContext),
   })
   if (!access.ok) {
     logger.warn('Vertex credential access denied', {

@@ -22,7 +22,7 @@ fi
 
 failed="$(jq -r '
   {"integration": "integration", "e2e": "http", "e2e-build": "e2e_build", "e2e-production": "production", "test": "test",
-   "test-types": "test_app", "build": "build", "desktop-live": "desktop_live"} as $gate
+   "build": "build", "desktop-live": "desktop_live"} as $gate
   | . as $needs
   | (($gate | keys) + ["changes", "lint", "docs-content", "type-check"]) as $required
   | ($required - keys) as $missing

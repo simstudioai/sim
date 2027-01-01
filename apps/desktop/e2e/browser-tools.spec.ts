@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import type { BrowserTabsState, BrowserToolName, BrowserToolResponse } from '@sim/browser-protocol'
+import type { BrowserDownloadsState } from '@sim/desktop-bridge'
 import { refFor } from './executor-sim'
 import {
   attachBrowserPanel,
@@ -33,7 +34,7 @@ const FORM = `<!doctype html><html><head><title>Form fixture</title></head><body
   <label>Range <input id="range" type="range"></label>
   <label>Password <input id="password" type="password"></label>
   <label>Route <input id="route" oninput="history.pushState({}, '', '/form?changed=1')"></label>
-  <a href="/redirect">Other website</a>
+  <a href="/docs">Other website</a>
   <div id="horizontal" role="region" aria-label="Wide table" tabindex="0" style="width:280px;overflow-x:auto">
     <div style="width:1600px;height:100px">Wide content</div>
   </div>
@@ -86,6 +87,12 @@ const popupsFixture = (
   });
 </script>`
 
+/** A provider's consent page; Allow redirects back into Sim. */
+const CONSENT_FIXTURE = `<!doctype html><title>Consent fixture</title><a href="/consent-granted">Allow</a>`
+
+/** Sim's connect callback, which closes the window the flow ran in. */
+const CONNECTED_FIXTURE = '<!doctype html><title>Connected</title><script>window.close()</script>'
+
 const echoPage = (method: string | undefined, body: string) =>
   `<!doctype html><title>${method} ${body}</title>`
 
@@ -127,6 +134,11 @@ const NOT_UPLOADED = { original: [], decoy: [], currentCount: 0 }
 const PDF =
   '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n'
 
+const API_KEYS_PATH = '/workspace/fixture/settings/api-keys'
+const ACCOUNT_EXPORT_PATH = '/api/users/me/usage-logs/export'
+const CANARY_KEY = 'sk-sim-CANARY0123456789abcdef'
+const API_KEYS_FIXTURE = `<!doctype html><title>API keys</title><h1>API keys</h1><button onclick="document.body.dataset.created = 'true'">Create</button><p>${CANARY_KEY}</p>`
+
 const PRIVATE_CHAT =
   '<!doctype html><title>Private deployed chat</title><h1>Authenticated deployed chat</h1><label>Message <input id="message"></label><button onclick="document.getElementById(\'reply\').textContent = document.getElementById(\'message\').value">Send</button><p id="reply"></p>'
 const PRIVATE_PREVIEW = `<!doctype html><title>Private HTML preview</title><h1>Authenticated HTML preview</h1><iframe sandbox="allow-scripts" srcdoc="<button onclick='document.body.dataset.clicked = true'>Test quiz</button><script>try { parent.document.body.dataset.escaped = true } catch { document.body.dataset.isolated = true }</script>"></iframe>`
@@ -167,6 +179,11 @@ interface BrowserTools extends Shell {
   inPage<T = unknown>(url: string, code: string): Promise<T>
   /** `inPage` for polling: undefined while no page has that URL. */
   pollPage<T = unknown>(url: string, code: string): Promise<T | undefined>
+  /**
+   * `inPage` right after the user's click on the page, which a page needs to open a popup. The
+   * page has to be the tab on screen, as one the user can click.
+   */
+  asUser<T = unknown>(url: string, code: string): Promise<T>
 }
 
 async function openShell(app: ElectronApplication): Promise<Page> {
@@ -230,6 +247,24 @@ function browserTools(
       ),
     inPage: (url, code) => pageScript(url, code, true),
     pollPage: (url, code) => pageScript(url, code, false),
+    async asUser(url, code) {
+      await app.evaluate(async ({ webContents }, url) => {
+        const contents = webContents
+          .getAllWebContents()
+          .find((page) => page.getURL() === url || page.getURL().startsWith(`${url}?`))
+        if (!contents) throw new Error(`No page at ${url}`)
+        // Main notes the click when it routes it, which input sent from here does not wait for.
+        const noted = new Promise<void>((resolve) =>
+          contents.once('before-mouse-event', () => resolve())
+        )
+        // The body's margin, so the click lands on nothing the page reacts to.
+        for (const type of ['mouseDown', 'mouseUp'] as const) {
+          contents.sendInputEvent({ type, x: 2, y: 2, button: 'left', clickCount: 1 })
+        }
+        await noted
+      }, url)
+      return pageScript(url, code, true)
+    },
   }
 }
 
@@ -263,10 +298,39 @@ const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
           response.end(body)
         }
         switch (path) {
-          case '/redirect':
+          case '/docs':
             return reply(302, { Location: `${fixture.site}/landing` })
+          case ACCOUNT_EXPORT_PATH:
+            return reply(
+              200,
+              {
+                'Content-Disposition': 'attachment; filename="usage.csv"',
+                'Content-Type': 'text/csv',
+              },
+              CANARY_KEY
+            )
+          case '/export-link':
+            return reply(
+              200,
+              { 'Content-Type': 'text/html' },
+              `<!doctype html><title>Export</title><a href="${fixture.origin}${ACCOUNT_EXPORT_PATH}">Get report</a>`
+            )
           case '/enter-sim':
-            return reply(302, { Location: `${fixture.origin}/private-chat` })
+            return reply(302, { Location: `${fixture.origin}/chat/private` })
+          case '/sign-in':
+            return reply(302, { Location: `${fixture.site}/consent` })
+          case '/consent':
+            return reply(200, { 'Content-Type': 'text/html' }, CONSENT_FIXTURE)
+          case '/script-consent':
+            return reply(
+              200,
+              { 'Content-Type': 'text/html' },
+              `<!doctype html><title>Consent fixture</title><button onclick="location.href = '${fixture.origin}/connected?code=c&state=s'">Allow</button>`
+            )
+          case '/consent-granted':
+            return reply(302, { Location: `${fixture.origin}/connected` })
+          case '/connected':
+            return reply(200, { 'Content-Type': 'text/html' }, CONNECTED_FIXTURE)
           case '/api/auth/get-session':
             return reply(
               200,
@@ -287,13 +351,24 @@ const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
               },
               '{}'
             )
-          case '/private-chat':
-          case '/private-preview':
+          case '/chat/embedding':
+            return reply(
+              200,
+              { 'Content-Type': 'text/html' },
+              `<!doctype html><title>Chat</title><iframe src="${API_KEYS_PATH}" width="600" height="300"></iframe>`
+            )
+          case '/enter-settings':
+            return reply(302, { Location: `${fixture.origin}${API_KEYS_PATH}` })
+          case API_KEYS_PATH:
+            return reply(200, { 'Content-Type': 'text/html' }, API_KEYS_FIXTURE)
+          case '/chat/private':
+          case '/f/quiz':
+          case '/workspace/fixture/files/quiz':
             if (!signedIn) return reply(302, { Location: '/login' })
             return reply(
               200,
               { 'Content-Type': 'text/html' },
-              path === '/private-chat' ? PRIVATE_CHAT : PRIVATE_PREVIEW
+              path === '/chat/private' ? PRIVATE_CHAT : PRIVATE_PREVIEW
             )
           case '/api/desktop/tool/file': {
             const { toolCallId, index } = JSON.parse(await readBody(request))
@@ -354,7 +429,7 @@ const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
             ? CLICK_FIXTURE
             : path === '/capabilities'
               ? CAPABILITIES_FIXTURE
-              : path === '/form'
+              : path === '/form' || path === '/chat/form'
                 ? FORM
                 : '<!doctype html><title>Sim fixture</title><h1>Browser tools fixture</h1>'
         reply(
@@ -390,6 +465,7 @@ const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
     const { app } = await desktop.launch({
       origin: toolsSite.origin,
       leaveDialogsToDesktop: true,
+      settings: { browserDownloadDirectory: desktop.tempDir('sim-browser-tools-downloads-') },
     })
     const shell = await openShell(app)
     await attachBrowserPanel(shell, SCOPE)
@@ -416,6 +492,24 @@ function selectTabInPanel(tools: BrowserTools, tabId: string): Promise<void> {
       ),
     { tabId, scope: tools.scope }
   )
+}
+
+/** Opens `url` the way the user's click on a link in chat does. */
+async function openAsUser(tools: BrowserTools, url: string) {
+  // Opening a page needs a recent trusted input event in Sim, as a real click gives.
+  await tools.shell.mouse.click(24, 24)
+  return tools.shell.evaluate(
+    ({ url, scope }) => (globalThis as DesktopBridge).simDesktop.browserAgent.openUrl?.(url, scope),
+    { url, scope: tools.scope }
+  )
+}
+
+/** `openAsUser`, once the page has loaded in its tab; Sim's own window can show the same address. */
+async function openPageAsUser(tools: BrowserTools, url: string) {
+  const opened = await openAsUser(tools, url)
+  await expect.poll(async () => (await tools.tabs()).tabs.map((tab) => tab.url)).toContain(url)
+  await expect.poll(() => tools.pollPage(url, 'document.readyState')).toBe('complete')
+  return opened
 }
 
 async function openForm(tools: BrowserTools, origin: string) {
@@ -476,6 +570,32 @@ async function openUploadTarget(
       },
       { url, framed: framed && !inTopFrame, expression }
     )
+  /**
+   * Sends the upload frame to `path` and returns once its new document has loaded, waiting in the
+   * main process: a frame evaluation issued while the frame is replaced can stall or throw, and
+   * `expect.poll` retries neither.
+   */
+  const navigateFrame = (path: string) =>
+    tools.app.evaluate(
+      async ({ webContents }, { url, path }) => {
+        const contents = webContents.getAllWebContents().find((page) => page.getURL() === url)
+        if (!contents) throw new Error(`No page at ${url}`)
+        const loaded = new Promise<void>((resolve) => {
+          const onLoad = (_event: unknown, isMainFrame: boolean) => {
+            if (isMainFrame || !contents.mainFrame.frames[0]?.url.endsWith(path)) return
+            contents.off('did-frame-finish-load', onLoad)
+            resolve()
+          }
+          contents.on('did-frame-finish-load', onLoad)
+        })
+        // From the host page, which stays put, so no call targets the frame while it is replaced.
+        await contents.mainFrame.executeJavaScript(
+          `document.querySelector('iframe').contentWindow.location.replace(${JSON.stringify(path)})`
+        )
+        await loaded
+      },
+      { url, path }
+    )
   await expect.poll(() => evaluate('typeof window.uploadTestState')).toBe('function')
   if (kind === 'oopif') {
     expect(
@@ -487,7 +607,7 @@ async function openUploadTarget(
     ).toBe(true)
   }
   const { outline } = (await tools.run('browser_snapshot')) as { outline: string }
-  return { elementId: refFor(outline, 'Upload original'), evaluate }
+  return { elementId: refFor(outline, 'Upload original'), evaluate, navigateFrame }
 }
 
 /** The first pixel of a screenshot, as [red, green, blue]. */
@@ -704,7 +824,7 @@ test.describe('browser tools', () => {
       tools,
       toolsSite,
     }) => {
-      const { elementId, evaluate } = await openUploadTarget(
+      const { elementId, evaluate, navigateFrame } = await openUploadTarget(
         tools,
         toolsSite.site,
         mutation === 'navigate-frame' ? 'same-origin' : 'root'
@@ -713,9 +833,8 @@ test.describe('browser tools', () => {
       toolsSite.beforeUploadResponse = async () => {
         if (mutation === 'navigate-frame') {
           await evaluate('parent.previousUploadInput = document.querySelector("#original")')
-          await evaluate('location.replace("/upload-target?after=1")')
-          await expect.poll(() => evaluate('location.search')).toBe('?after=1')
-          await expect.poll(() => evaluate('typeof window.uploadTestState')).toBe('function')
+          await navigateFrame('/upload-target?after=1')
+          expect(await evaluate('typeof window.uploadTestState')).toBe('function')
         } else {
           await evaluate(`window.mutateUploadTarget(${JSON.stringify(mutation)})`)
         }
@@ -801,7 +920,8 @@ test.describe('browser tools', () => {
     const openerTabId = (await tools.tabs()).tabs.find((tab) => tab.url === openerUrl)?.tabId
     expect(openerTabId).toBeTruthy()
 
-    await tools.inPage(openerUrl, 'signIn()')
+    await selectTabInPanel(tools, openerTabId ?? '')
+    await tools.asUser(openerUrl, 'signIn()')
     await expect
       .poll(() => tools.pollPage(openerUrl, '({ ...document.body.dataset })'))
       .toMatchObject({ handle: 'true', blank: 'ready' })
@@ -826,7 +946,9 @@ test.describe('browser tools', () => {
     await tools.run('browser_open_url', { url: openerUrl })
     await tools.run('browser_open_tab', { url: `${site}/other` })
     const otherTabId = (await tools.tabs()).tabs.find((tab) => tab.url === `${site}/other`)?.tabId
-    await tools.inPage(openerUrl, 'signIn()')
+    const openerTabId = (await tools.tabs()).tabs.find((tab) => tab.url === openerUrl)?.tabId
+    await selectTabInPanel(tools, openerTabId ?? '')
+    await tools.asUser(openerUrl, 'signIn()')
     await expect
       .poll(async () => (await tools.tabs()).tabs.map((tab) => tab.url))
       .toContain(`${popupOrigin}/authorize`)
@@ -984,11 +1106,11 @@ test.describe('browser tools', () => {
   test('keeps data: popups denied', async ({ tools, toolsSite }) => {
     const openerUrl = `${toolsSite.site}/popups`
     await tools.run('browser_open_url', { url: openerUrl })
-    expect(await tools.inPage(openerUrl, "String(window.open('data:text/html,x') !== null)")).toBe(
+    expect(await tools.asUser(openerUrl, "String(window.open('data:text/html,x') !== null)")).toBe(
       'false'
     )
     // The handler decides popups in order, so once this one is listed the data: popup was decided.
-    await tools.inPage(openerUrl, `void window.open('${toolsSite.site}/sentinel')`)
+    await tools.asUser(openerUrl, `void window.open('${toolsSite.site}/sentinel')`)
     await expect
       .poll(async () => (await tools.tabs()).tabs.map((tab) => tab.url))
       .toContain(`${toolsSite.site}/sentinel`)
@@ -1002,15 +1124,18 @@ test.describe('browser tools', () => {
     const { site, popupOrigin } = toolsSite
     const openerUrl = `${site}/popups`
     await tools.run('browser_open_url', { url: openerUrl })
-    await tools.inPage(openerUrl, "document.getElementById('same-session').requestSubmit()")
+    await tools.asUser(openerUrl, "document.getElementById('same-session').requestSubmit()")
     await expect
       .poll(() => tools.pollPage(`${popupOrigin}/echo`, 'document.title'))
       .toBe('POST note=hello')
 
     const before = (await tools.tabs()).tabs.length
-    await tools.inPage(openerUrl, "document.getElementById('cross-session').requestSubmit()")
+    // The posted tab came to the front; the user goes back to the form to submit the other one.
+    const openerTabId = (await tools.tabs()).tabs.find((tab) => tab.url === openerUrl)?.tabId
+    await selectTabInPanel(tools, openerTabId ?? '')
+    await tools.asUser(openerUrl, "document.getElementById('cross-session').requestSubmit()")
     // The handler decides popups in order, so once this one is listed the post was decided.
-    await tools.inPage(openerUrl, `void window.open('${site}/sentinel')`)
+    await tools.asUser(openerUrl, `void window.open('${site}/sentinel')`)
     await expect
       .poll(async () => (await tools.tabs()).tabs.map((tab) => tab.url))
       .toContain(`${site}/sentinel`)
@@ -1024,8 +1149,8 @@ test.describe('browser tools', () => {
   }) => {
     const { origin } = toolsSite
     const openerUrl = `${origin}/popups?next=${encodeURIComponent(`${origin}/authorize`)}`
-    await tools.run('browser_open_url', { url: openerUrl })
-    await tools.inPage(openerUrl, 'signIn()')
+    await openPageAsUser(tools, openerUrl)
+    await tools.asUser(openerUrl, 'signIn()')
     await expect
       .poll(async () => (await tools.tabs()).tabs.map((tab) => tab.url))
       .toContain(`${origin}/authorize`)
@@ -1053,12 +1178,12 @@ test.describe('browser tools', () => {
       .toBe(true)
   })
 
-  test('shares desktop authentication for private HTML previews and deployed chats', async ({
+  test('shares desktop authentication for shared HTML files and deployed chats', async ({
     tools,
     toolsSite,
   }) => {
     const { origin } = toolsSite
-    for (const path of ['/private-preview', '/private-chat']) {
+    for (const path of ['/f/quiz', '/chat/private']) {
       const result = (await tools.run('browser_open_url', { url: `${origin}${path}` })) as {
         url: string
         snapshot: { outline: string }
@@ -1079,7 +1204,7 @@ test.describe('browser tools', () => {
       }, `${origin}${path}`)
       expect(state).toMatchObject({ sharedSession: true, hasDesktopBridge: false, escaped: false })
       expect(state.heading).toContain('Authenticated')
-      if (path === '/private-preview') {
+      if (path === '/f/quiz') {
         await tools.run('browser_click', {
           elementId: refFor(result.snapshot.outline, 'Test quiz'),
         })
@@ -1094,7 +1219,7 @@ test.describe('browser tools', () => {
         expect(frameState).toEqual({ clicked: 'true', isolated: 'true', bridge: 'undefined' })
       }
     }
-    const outline = await tools.open(`${origin}/private-chat`)
+    const outline = await tools.open(`${origin}/chat/private`)
     await tools.run('browser_type', {
       elementId: refFor(outline, 'Message'),
       text: 'Session works',
@@ -1102,9 +1227,112 @@ test.describe('browser tools', () => {
     await tools.run('browser_click', { elementId: refFor(outline, 'Send') })
     await expect
       .poll(() =>
-        tools.pollPage(`${origin}/private-chat`, "document.getElementById('reply').textContent")
+        tools.pollPage(`${origin}/chat/private`, "document.getElementById('reply').textContent")
       )
       .toBe('Session works')
+  })
+
+  test("keeps the agent out of the user's account pages, however its tab got there", async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    const settingsUrl = `${origin}${API_KEYS_PATH}`
+    const refused = async (tool: BrowserToolName, args?: Record<string, unknown>) => {
+      const outcome = await tools.call(tool, args)
+      expect(outcome, tool).toMatchObject({ ok: false })
+      expect(outcome.error, tool).toContain("part of the user's own Sim account")
+      expect(JSON.stringify(outcome), tool).not.toContain(CANARY_KEY)
+    }
+
+    await test.step('by address', async () => {
+      for (const tool of ['browser_open_url', 'browser_navigate', 'browser_open_tab'] as const) {
+        await refused(tool, { url: settingsUrl })
+      }
+      expect(await pageUrls(tools)).not.toContain(settingsUrl)
+    })
+
+    await test.step('through a redirect from another site', async () => {
+      await refused('browser_open_url', { url: `${site}/enter-settings` })
+      await refused('browser_snapshot')
+    })
+
+    await test.step('in a tab the user opened', async () => {
+      const opened = await openPageAsUser(tools, settingsUrl)
+      const switched = await tools.run('browser_switch_tab', { tabId: opened?.activeTabId })
+      const listed = await tools.run('browser_list_tabs')
+      expect(JSON.stringify([switched, listed])).not.toContain(API_KEYS_PATH)
+      await refused('browser_snapshot')
+      await refused('browser_find', { query: 'Create' })
+      await refused('browser_read_text')
+      await refused('browser_screenshot')
+      await refused('browser_extract', { instruction: 'the key' })
+      await refused('browser_wait_for', { text: CANARY_KEY, timeoutMs: 1_000 })
+      await refused('browser_click', { elementId: 1 })
+      await refused('browser_click_at', { x: 40, y: 40 })
+      await refused('browser_press_key', { key: 'Enter' })
+      expect(await tools.inPage(settingsUrl, 'document.body.dataset.created')).toBeUndefined()
+    })
+
+    await test.step('when a page it may use turns into one within the app', async () => {
+      const chatUrl = `${origin}/chat/private`
+      const outline = await tools.open(chatUrl)
+      await tools.inPage(
+        chatUrl,
+        `const field = document.getElementById('message')
+        field.addEventListener('keydown', () => {
+          history.pushState(null, '', '${API_KEYS_PATH}?from=chat')
+          field.value = '${CANARY_KEY}'
+        })
+        field.focus()`
+      )
+      const pressed = await tools.call('browser_press_key', { key: 'Enter' })
+      expect(pressed).toMatchObject({ ok: true })
+      expect(JSON.stringify(pressed)).not.toContain(CANARY_KEY)
+      await refused('browser_type', { elementId: refFor(outline, 'Message'), text: 'hello' })
+      await refused('browser_read_text')
+    })
+
+    await test.step('inside a page it may use', async () => {
+      await refused('browser_open_url', { url: `${origin}/chat/embedding` })
+      await refused('browser_read_text')
+      await refused('browser_screenshot')
+    })
+
+    await test.step('and lets it leave for a page it may use', async () => {
+      expect(await tools.run('browser_navigate', { url: `${site}/landing` })).toMatchObject({
+        url: `${site}/landing`,
+      })
+    })
+  })
+
+  test("does not let the agent save an export of the user's account", async ({
+    tools,
+    toolsSite,
+  }) => {
+    const outline = await tools.open(`${toolsSite.site}/export-link`)
+    await tools.call('browser_click', { elementId: refFor(outline, 'Get report') })
+    const finished = async () => {
+      const { downloads } = (await tools.run('browser_list_downloads')) as BrowserDownloadsState
+      return downloads.find((download) => download.state === 'completed')?.id
+    }
+    await expect.poll(finished).toBeTruthy()
+    const saved = await tools.call('browser_save_download', { downloadId: await finished() })
+    expect(saved.ok).toBe(false)
+    expect(saved.error).toContain("part of the user's own Sim account")
+  })
+
+  test("reads a workspace file's page but sends it no input, as the workspace surrounds it", async ({
+    tools,
+    toolsSite,
+  }) => {
+    const url = `${toolsSite.origin}/workspace/fixture/files/quiz`
+    const outline = await tools.open(url)
+    const click = await tools.call('browser_click', { elementId: refFor(outline, 'Test quiz') })
+    expect(click.ok).toBe(false)
+    expect(click.error).toContain("part of the user's own Sim account")
+    await tools.run('browser_scroll', { direction: 'down' })
+    await tools.run('browser_screenshot')
   })
 
   test('keeps external navigation isolated and authenticates redirects back into Sim', async ({
@@ -1112,8 +1340,8 @@ test.describe('browser tools', () => {
     toolsSite,
   }) => {
     const { origin, site } = toolsSite
-    await tools.run('browser_open_url', { url: `${origin}/private-chat` })
-    const result = await tools.run('browser_open_url', { url: `${origin}/redirect` })
+    await tools.run('browser_open_url', { url: `${origin}/chat/private` })
+    const result = await tools.run('browser_open_url', { url: `${origin}/docs` })
     expect(result).toMatchObject({ url: `${site}/landing` })
     expect(
       await tools.app.evaluate(({ webContents, BrowserWindow }, url) => {
@@ -1123,7 +1351,174 @@ test.describe('browser tools', () => {
       }, `${site}/landing`)
     ).toBe(false)
     const back = await tools.run('browser_open_url', { url: `${site}/enter-sim` })
-    expect(back).toMatchObject({ url: `${origin}/private-chat` })
+    expect(back).toMatchObject({ url: `${origin}/chat/private` })
+  })
+
+  test('keeps the page and history of a tab whose redirect into Sim opens in a new tab', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    await tools.run('browser_open_url', { url: `${site}/landing` })
+    const before = await tools.tabs()
+    const source = before.tabs.find((tab) => tab.url === `${site}/landing`)
+    if (!source) throw new Error(`No tab at ${site}/landing`)
+    await tools.inPage(`${site}/landing`, "location.href = '/enter-sim'")
+    await expect.poll(() => tools.pollPage(`${origin}/chat/private`, 'true')).toBe(true)
+    await tools.shell.evaluate(
+      ({ tabId }) => {
+        const page = globalThis as DesktopBridge & { sourceIssue?: string | null }
+        page.simDesktop.browserAgent.onPageState((state) => {
+          if (state.tabId === tabId) page.sourceIssue = state.issue?.kind ?? null
+        })
+      },
+      { tabId: source.tabId }
+    )
+    await selectTabInPanel(tools, source.tabId)
+    await expect
+      .poll(() =>
+        tools.shell.evaluate(
+          () => (globalThis as DesktopBridge & { sourceIssue?: string | null }).sourceIssue
+        )
+      )
+      .toBeNull()
+    const after = await tools.tabs()
+    expect(after.tabs).toHaveLength(before.tabs.length + 1)
+    expect(after.tabs.find((tab) => tab.tabId === source.tabId)?.url).toBe(`${site}/landing`)
+    expect(
+      await tools.app.evaluate(({ webContents }, url) => {
+        const page = webContents.getAllWebContents().find((contents) => contents.getURL() === url)
+        return (
+          page && {
+            length: page.navigationHistory.length(),
+            index: page.navigationHistory.getActiveIndex(),
+          }
+        )
+      }, `${site}/landing`)
+    ).toEqual({ length: 1, index: 0 })
+  })
+
+  test('returns a sign-in that bounces through another site to the Sim page that opened it', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    const flows = [
+      {
+        openerUrl: `${origin}/home`,
+        start: `void window.open('${origin}/sign-in', 'auth', 'width=400,height=400')`,
+      },
+      {
+        openerUrl: `${origin}/popups?next=${encodeURIComponent(`${site}/consent`)}`,
+        start: 'signIn()',
+      },
+      { openerUrl: `${origin}/workspace`, start: "location.href = '/sign-in'" },
+      {
+        openerUrl: `${origin}/form`,
+        start: `void window.open('${site}/consent', 'auth', 'width=400,height=400')`,
+      },
+      {
+        openerUrl: `${origin}/click`,
+        start: `void window.open('${site}/script-consent', 'auth', 'width=400,height=400')`,
+        consent: `${site}/script-consent`,
+        allow: "document.querySelector('button').click()",
+      },
+    ]
+    for (const {
+      openerUrl,
+      start,
+      consent = `${site}/consent`,
+      allow = "document.querySelector('a').click()",
+    } of flows) {
+      await openPageAsUser(tools, openerUrl)
+      const before = await tools.tabs()
+      const opener = before.tabs.find((tab) => tab.url === openerUrl)
+      if (!opener) throw new Error(`No tab at ${openerUrl}`)
+      await selectTabInPanel(tools, opener.tabId)
+      await tools.asUser(openerUrl, start)
+      await expect.poll(() => tools.pollPage(consent, 'true')).toBe(true)
+      expect((await tools.tabs()).tabs).toHaveLength(before.tabs.length + 1)
+
+      await tools.inPage(consent, allow)
+      await expect.poll(async () => (await tools.tabs()).tabs.length).toBe(before.tabs.length)
+      const after = await tools.tabs()
+      expect(after.activeTabId).toBe(opener.tabId)
+      expect(after.tabs.find((tab) => tab.tabId === opener.tabId)).toMatchObject({ url: openerUrl })
+      expect(after.tabs.find((tab) => tab.tabId === opener.tabId)?.issue).toBeUndefined()
+      expect(await pageUrls(tools)).not.toContain(consent)
+    }
+  })
+
+  test('still lists and reopens tabs after a page crashes', async ({ tools, toolsSite }) => {
+    const { origin, site } = toolsSite
+    const crashed = [`${site}/landing`, `${origin}/f/quiz`]
+    for (const url of crashed) await tools.run('browser_open_tab', { url })
+    await tools.run('browser_open_tab', { url: `${site}/other` })
+    const list = () => tools.run('browser_list_tabs') as Promise<BrowserTabsState>
+    // Listing reads every page, as it would before one crashes.
+    await list()
+    await tools.app.evaluate(({ webContents }, urls) => {
+      for (const contents of webContents.getAllWebContents()) {
+        if (urls.includes(contents.getURL())) contents.forcefullyCrashRenderer()
+      }
+    }, crashed)
+
+    for (const url of crashed) {
+      const find = async () => (await list()).tabs.find((tab) => tab.url === url)
+      await expect.poll(async () => (await find())?.issue?.kind).toBe('crashed')
+      const tabId = (await find())?.tabId
+      expect(await tools.run('browser_switch_tab', { tabId })).toMatchObject({ tabId, url })
+      await expect.poll(() => tools.pollPage(url, 'document.readyState')).toBe('complete')
+    }
+  })
+
+  test('keeps the history of a site tab whose link leads back into Sim', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    await tools.run('browser_open_url', { url: `${origin}/f/quiz` })
+    await tools.inPage(`${origin}/f/quiz`, `location.href = '${site}/landing'`)
+    await expect.poll(() => tools.pollPage(`${site}/landing`, 'true')).toBe(true)
+    await tools.inPage(`${site}/landing`, "location.href = '/other'")
+    await expect.poll(() => tools.pollPage(`${site}/other`, 'true')).toBe(true)
+    const before = (await tools.tabs()).tabs.length
+
+    await tools.inPage(`${site}/other`, `location.href = '${origin}/chat/private'`)
+    await expect.poll(() => tools.pollPage(`${origin}/chat/private`, 'true')).toBe(true)
+    expect((await tools.tabs()).tabs).toHaveLength(before + 1)
+    expect(
+      await tools.app.evaluate(({ webContents }, url) => {
+        const page = webContents.getAllWebContents().find((contents) => contents.getURL() === url)
+        return page?.navigationHistory.getAllEntries().map((entry) => entry.url)
+      }, `${site}/other`)
+    ).toEqual([`${site}/landing`, `${site}/other`])
+  })
+
+  test('follows a first page that redirects into Sim in the same tab', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    const result = await tools.run('browser_open_url', { url: `${site}/enter-sim` })
+    expect(result).toMatchObject({ url: `${origin}/chat/private` })
+    expect((await tools.tabs()).tabs).toHaveLength(1)
+  })
+
+  test('opens a Sim link from chat in one tab, also when it redirects there', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    for (const url of [`${origin}/chat/private`, `${site}/enter-sim`]) {
+      const before = await tools.tabs()
+      const opened = await openAsUser(tools, url)
+      const activeTabId = opened?.activeTabId
+      await expect
+        .poll(async () => (await tools.tabs()).tabs.find((tab) => tab.tabId === activeTabId)?.url)
+        .toBe(`${origin}/chat/private`)
+      expect((await tools.tabs()).tabs).toHaveLength(before.tabs.length + 1)
+    }
   })
 
   test('sign-out clears authenticated browser pages with the desktop session', async ({
@@ -1131,8 +1526,8 @@ test.describe('browser tools', () => {
     toolsSite,
   }) => {
     const { origin } = toolsSite
-    const opened = await tools.run('browser_open_url', { url: `${origin}/private-chat` })
-    expect(opened).toMatchObject({ url: `${origin}/private-chat` })
+    const opened = await tools.run('browser_open_url', { url: `${origin}/chat/private` })
+    expect(opened).toMatchObject({ url: `${origin}/chat/private` })
     await tools.shell.evaluate(async () => {
       await fetch('/api/auth/sign-out', { method: 'POST' })
     })
@@ -1141,7 +1536,7 @@ test.describe('browser tools', () => {
         tools.app.evaluate(
           ({ webContents }, url) =>
             webContents.getAllWebContents().some((contents) => contents.getURL() === url),
-          `${origin}/private-chat`
+          `${origin}/chat/private`
         )
       )
       .toBe(false)
@@ -1152,7 +1547,7 @@ test.describe('browser tools', () => {
     tools,
     toolsSite,
   }) => {
-    const ref = await openForm(tools, toolsSite.origin)
+    const ref = await openForm(tools, toolsSite.site)
     const selected = await tools.run('browser_select_option', {
       elementId: ref('Regions'),
       values: ['A', 'B'],
@@ -1169,7 +1564,7 @@ test.describe('browser tools', () => {
     expect(invalid.ok).toBe(false)
     expect(
       await tools.inPage(
-        `${toolsSite.origin}/form`,
+        `${toolsSite.site}/form`,
         'Array.from(document.getElementById("regions").selectedOptions, option => option.value)'
       )
     ).toEqual(['a', 'b'])
@@ -1184,7 +1579,7 @@ test.describe('browser tools', () => {
     tools,
     toolsSite,
   }) => {
-    const ref = await openForm(tools, toolsSite.origin)
+    const ref = await openForm(tools, toolsSite.site)
     for (const [name, text] of [
       ['Date', '2026-09-15'],
       ['Time', '15:48'],
@@ -1202,7 +1597,7 @@ test.describe('browser tools', () => {
     expect(invalid.error).toContain('Invalid value')
     expect(
       await tools.inPage(
-        `${toolsSite.origin}/form`,
+        `${toolsSite.site}/form`,
         '({date:document.getElementById("date").value,time:document.getElementById("time").value,appointment:document.getElementById("appointment").value,month:document.getElementById("month").value,week:document.getElementById("week").value,color:document.getElementById("color").value,range:document.getElementById("range").value,events:document.getElementById("date").dataset.events})'
       )
     ).toEqual({
@@ -1219,7 +1614,7 @@ test.describe('browser tools', () => {
 
   for (const mode of ['menu', 'sticky']) {
     test(`clicks a ${mode} target without losing its identity`, async ({ tools, toolsSite }) => {
-      const url = `${toolsSite.origin}/click?mode=${mode}`
+      const url = `${toolsSite.site}/click?mode=${mode}`
       await tools.run('browser_open_url', { url })
       await tools.inPage(
         url,
@@ -1246,16 +1641,16 @@ test.describe('browser tools', () => {
     tools,
     toolsSite,
   }) => {
-    const { origin } = toolsSite
-    await openForm(tools, origin)
-    const viewportWidth = () => tools.inPage(`${origin}/form`, 'innerWidth')
+    const { site } = toolsSite
+    await openForm(tools, site)
+    const viewportWidth = () => tools.inPage(`${site}/form`, 'innerWidth')
     const beforeWidth = await viewportWidth()
     await tools.app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].setSize(1280, 900)
     )
     await expect.poll(viewportWidth).not.toBe(beforeWidth)
-    await expectCapturedColor(tools, origin, 'rgb(240, 20, 30)', 0)
-    await expectCapturedColor(tools, origin, 'rgb(30, 40, 230)', 2)
+    await expectCapturedColor(tools, site, 'rgb(240, 20, 30)', 0)
+    await expectCapturedColor(tools, site, 'rgb(30, 40, 230)', 2)
 
     const before = await tools.app.evaluate(async ({ webContents }, url) => {
       const contents = webContents.getAllWebContents().find((page) => page.getURL() === url)
@@ -1266,13 +1661,13 @@ test.describe('browser tools', () => {
       `)
       contents.capturePage = () => new Promise(() => {})
       return { id: contents.id, url: contents.getURL() }
-    }, `${origin}/form`)
+    }, `${site}/form`)
     for (const [color, dominantChannel] of [
       ['rgb(240, 20, 30)', 0],
       ['rgb(30, 40, 230)', 2],
       ['rgb(20, 220, 50)', 1],
     ] as const) {
-      await expectCapturedColor(tools, origin, color, dominantChannel)
+      await expectCapturedColor(tools, site, color, dominantChannel)
     }
     const after = await tools.app.evaluate(async ({ webContents }, id) => {
       const contents = webContents.fromId(id)
@@ -1292,8 +1687,8 @@ test.describe('browser tools', () => {
     tools,
     toolsSite,
   }) => {
-    const formUrl = `${toolsSite.origin}/form`
-    await openForm(tools, toolsSite.origin)
+    const formUrl = `${toolsSite.site}/form`
+    await openForm(tools, toolsSite.site)
     const target = await tools.inPage<{
       x: number
       y: number
@@ -1337,9 +1732,9 @@ test.describe('browser tools', () => {
       tools,
       toolsSite,
     }) => {
-      const { origin } = toolsSite
-      await openForm(tools, origin)
-      await tools.inPage(`${origin}/form`, "document.getElementById('name').value = 'Unsaved work'")
+      const { site } = toolsSite
+      await openForm(tools, site)
+      await tools.inPage(`${site}/form`, "document.getElementById('name').value = 'Unsaved work'")
       await blurWindow(tools)
       await tools.app.evaluate(async ({ BrowserWindow }, mode) => {
         const win = BrowserWindow.getAllWindows()[0]
@@ -1351,18 +1746,18 @@ test.describe('browser tools', () => {
         }
       }, mode)
 
-      const before = await expectCapturesLeaveStateUnchanged(tools, origin)
+      const before = await expectCapturesLeaveStateUnchanged(tools, site)
 
       await tools.app.evaluate(({ webContents }, url) => {
         const contents = webContents.getAllWebContents().find((page) => page.getURL() === url)
         if (!contents) throw new Error('Missing capture fixture')
         contents.capturePage = () => new Promise(() => {})
-      }, `${origin}/form`)
+      }, `${site}/form`)
       const start = Date.now()
       const stalled = await tools.call('browser_screenshot')
       expect(Date.now() - start).toBeLessThan(12_000)
       if (!stalled.ok) expect(stalled.error).toContain('Screenshot frame capture timed out')
-      expect(await windowState(tools, origin)).toEqual(before)
+      expect(await windowState(tools, site)).toEqual(before)
 
       await tools.app.evaluate(({ BrowserWindow }, mode) => {
         const win = BrowserWindow.getAllWindows()[0]
@@ -1378,7 +1773,7 @@ test.describe('browser tools', () => {
         )
         .toBe(true)
       for (let attempt = 0; attempt < 2; attempt++) await tools.run('browser_screenshot')
-      expect(await windowState(tools, origin)).toMatchObject({
+      expect(await windowState(tools, site)).toMatchObject({
         id: before.id,
         page: { value: 'Unsaved work' },
       })
@@ -1386,17 +1781,17 @@ test.describe('browser tools', () => {
   }
 
   test('captures a visible window without changing its state', async ({ tools, toolsSite }) => {
-    await openForm(tools, toolsSite.origin)
+    await openForm(tools, toolsSite.site)
     await blurWindow(tools)
-    await expectCapturesLeaveStateUnchanged(tools, toolsSite.origin)
+    await expectCapturesLeaveStateUnchanged(tools, toolsSite.site)
   })
 
   test('opens with references, fills in order, and scrolls a horizontal pane', async ({
     tools,
     toolsSite,
   }) => {
-    const { origin } = toolsSite
-    const ref = await openForm(tools, origin)
+    const { site } = toolsSite
+    const ref = await openForm(tools, site)
     const fill = await tools.run('browser_fill_form', {
       fields: [
         { elementId: ref('Name'), kind: 'text', text: 'Example User' },
@@ -1405,7 +1800,7 @@ test.describe('browser tools', () => {
       ],
     })
     expect(fill, JSON.stringify(fill)).toMatchObject({ completed: true, completedCount: 3 })
-    expect(await formState(tools, origin)).toMatchObject({
+    expect(await formState(tools, site)).toMatchObject({
       name: 'Example User',
       plan: 'pro',
       updates: true,
@@ -1414,7 +1809,7 @@ test.describe('browser tools', () => {
       fields: [{ elementId: ref('Name'), kind: 'text', text: '' }],
     })
     expect(cleared, JSON.stringify(cleared)).toMatchObject({ completed: true })
-    expect(await formState(tools, origin)).toMatchObject({ name: '' })
+    expect(await formState(tools, site)).toMatchObject({ name: '' })
 
     const scroll = await tools.run('browser_scroll', {
       direction: 'right',
@@ -1422,21 +1817,21 @@ test.describe('browser tools', () => {
       elementId: ref('Wide table'),
     })
     expect(scroll).toMatchObject({ movedBy: 240 })
-    expect(Math.round((await formState(tools, origin)).scrollLeft)).toBe(240)
+    expect(Math.round((await formState(tools, site)).scrollLeft)).toBe(240)
     await tools.run('browser_scroll', {
       direction: 'left',
       amount: 240,
       elementId: ref('Wide table'),
     })
-    expect(await formState(tools, origin)).toMatchObject({ scrollLeft: 0 })
+    expect(await formState(tools, site)).toMatchObject({ scrollLeft: 0 })
   })
 
   test('batches an action with a fresh observation without replaying form fields', async ({
     tools,
     toolsSite,
   }) => {
-    const { origin } = toolsSite
-    const ref = await openForm(tools, origin)
+    const { site } = toolsSite
+    const ref = await openForm(tools, site)
     const fill = (await tools.run('browser_fill_form', {
       fields: [{ elementId: ref('Name'), kind: 'text', text: 'Observed value' }],
       observe: { query: 'Name' },
@@ -1446,20 +1841,20 @@ test.describe('browser tools', () => {
       completedCount: 1,
       observation: { ok: true, result: { totalMatches: 1 } },
     })
-    expect(await formState(tools, origin)).toMatchObject({ name: 'Observed value' })
+    expect(await formState(tools, site)).toMatchObject({ name: 'Observed value' })
     const freshId = fill.observation.result.matches[0].elementId
     expect(freshId).toBe(ref('Name'))
     const clear = await tools.run('browser_type', { elementId: freshId, text: '', observe: {} })
     expect(clear).toMatchObject({ observation: { ok: true } })
-    expect(await formState(tools, origin)).toMatchObject({ name: '' })
+    expect(await formState(tools, site)).toMatchObject({ name: '' })
   })
 
   test('stops after a route change without writing the next field', async ({
     tools,
     toolsSite,
   }) => {
-    const { origin } = toolsSite
-    const ref = await openForm(tools, origin)
+    const { site } = toolsSite
+    const ref = await openForm(tools, site)
     const fill = await tools.call('browser_fill_form', {
       fields: [
         { elementId: ref('Route'), kind: 'text', text: 'change route' },
@@ -1467,7 +1862,7 @@ test.describe('browser tools', () => {
       ],
     })
     expect(fill.result, JSON.stringify(fill)).toMatchObject({ completed: false, doNotRetry: true })
-    expect(await formState(tools, origin)).toMatchObject({ name: '', route: 'change route' })
+    expect(await formState(tools, site)).toMatchObject({ name: '', route: 'change route' })
   })
 
   test('follows a link and cross-origin redirect without a website approval prompt', async ({
@@ -1475,8 +1870,8 @@ test.describe('browser tools', () => {
     toolsSite,
   }) => {
     const { origin, site } = toolsSite
-    await openForm(tools, origin)
-    await tools.inPage(`${origin}/form`, "document.querySelector('a').click()")
+    await openForm(tools, `${origin}/chat`)
+    await tools.inPage(`${origin}/chat/form`, "document.querySelector('a').click()")
     await expect.poll(() => tools.pollPage(`${site}/landing`, 'true')).toBe(true)
     expect(
       await tools.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
@@ -1485,10 +1880,10 @@ test.describe('browser tools', () => {
   })
 
   test('stops when a new popup exceeds the page summary limit', async ({ tools, toolsSite }) => {
-    const { origin } = toolsSite
-    const ref = await openForm(tools, origin)
+    const { site } = toolsSite
+    const ref = await openForm(tools, site)
     await tools.inPage(
-      `${origin}/form`,
+      `${site}/form`,
       `for (let index = 0; index < 10; index++) {
         const toolbar = document.createElement('div')
         toolbar.setAttribute('role', 'toolbar')
@@ -1517,15 +1912,15 @@ test.describe('browser tools', () => {
       doNotRetry: true,
       error: expect.stringContaining('could not be fully verified'),
     })
-    expect(await formState(tools, origin)).toMatchObject({ name: 'Example User', plan: 'basic' })
+    expect(await formState(tools, site)).toMatchObject({ name: 'Example User', plan: 'basic' })
   })
 
   test('refuses credential fields and leaves subsequent fields untouched', async ({
     tools,
     toolsSite,
   }) => {
-    const { origin } = toolsSite
-    const ref = await openForm(tools, origin)
+    const { site } = toolsSite
+    const ref = await openForm(tools, site)
     const fill = await tools.call('browser_fill_form', {
       fields: [
         { elementId: ref('Password'), kind: 'text', text: 'must-not-be-entered' },
@@ -1533,7 +1928,7 @@ test.describe('browser tools', () => {
       ],
     })
     expect(fill.result).toMatchObject({ completed: false, completedCount: 0 })
-    expect(await formState(tools, origin)).toMatchObject({ name: '', password: '' })
+    expect(await formState(tools, site)).toMatchObject({ name: '', password: '' })
   })
 
   test('runs the command Sim authorized in the native terminal, not the one the page passed', async ({

@@ -20,7 +20,10 @@ vi.mock('@sim/db', async () => {
   return { db: drizzle(fixture.client) }
 })
 vi.mock('@/lib/core/config/env-flags', () => ({ isHosted: true, isBillingEnabled: false }))
-vi.mock('@/providers/models', () => ({ getHostedModels: () => ['gpt-4.1-mini'] }))
+vi.mock('@/providers/models', () => ({
+  getHostedModels: () => ['gpt-4.1-mini'],
+  isBYOKOnlyModel: () => false,
+}))
 vi.mock('@/providers/utils', () => ({ PROVIDER_PLACEHOLDER_KEY: 'fixture-placeholder' }))
 vi.mock('@/lib/api-key/byok-entitlement', () => ({
   isOrganizationBYOKEntitledCached: async () => true,
@@ -99,6 +102,7 @@ describe('BYOK resolution across database failures', () => {
       isBYOK: true,
       scope: 'workspace',
       baseUrl: null,
+      source: 'workspace',
     })
     expect(await attempts()).toBe(2)
   })
@@ -131,6 +135,10 @@ describe('BYOK resolution across database failures', () => {
 
   it('permits a platform credential after successfully confirming customer keys are absent', async () => {
     await admin`TRUNCATE stored_keys`
-    await expect(resolve()).resolves.toEqual({ apiKey: 'platform-fixture-key', isBYOK: false })
+    await expect(resolve()).resolves.toEqual({
+      apiKey: 'platform-fixture-key',
+      isBYOK: false,
+      source: 'hosted',
+    })
   })
 })

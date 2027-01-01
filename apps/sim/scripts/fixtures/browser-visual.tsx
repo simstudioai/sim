@@ -177,7 +177,6 @@ createRoot(root).render(
               dashboards: false,
               'workflow-tests': false,
               changelog: false,
-              'mothership-model-selector': false,
               'mothership-plan-mode': false,
             }}
           >

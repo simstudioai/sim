@@ -24,7 +24,8 @@ vi.mock('@/lib/core/config/aws', async (importOriginal) => ({
   getAwsCredentials: mockGetAwsCredentials,
 }))
 
-vi.mock('@aws-sdk/client-bedrock-runtime', () => ({
+vi.mock('@aws-sdk/client-bedrock-runtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@aws-sdk/client-bedrock-runtime')>()),
   BedrockRuntimeClient: vi.fn().mockImplementation(
     class {
       send = mockSend

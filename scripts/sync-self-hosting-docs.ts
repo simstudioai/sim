@@ -108,6 +108,8 @@ const RETIRED_ENV_NAMES = new Set([
   'ENCRYPT_ACCOUNT_TOKENS',
   'ENCRYPT_WORKFLOW_SECRETS',
   'WORKFLOW_SECRET_SEALING_ACK',
+  'ORGANIZATION_ACTIVITY_ROLLUP_READS',
+  'ACTIVITY_ROLLUP_MAINTENANCE',
 ])
 
 /**
@@ -126,6 +128,7 @@ const RELEASE_PIN_ALLOWLIST: Record<string, readonly string[]> = {
     'v0.9.84',
     'v0.9.85',
     'v0.9.86',
+    'v0.9.90',
   ],
 }
 

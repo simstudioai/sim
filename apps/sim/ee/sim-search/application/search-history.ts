@@ -15,6 +15,7 @@ import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 export const searchHistoryOperations = {
   list: defineOrganizationOperation({
     id: 'knowledge.search.history.list',
+    pageRead: true,
     minimumRole: 'member',
     principalKinds: ['session'],
     capability: 'knowledge.use',

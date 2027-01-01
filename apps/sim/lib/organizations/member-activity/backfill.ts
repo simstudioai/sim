@@ -8,6 +8,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { type SQL, sql } from 'drizzle-orm'
+import { startsTurnSql } from '@/lib/mothership/chat/messages-store'
 import { isInboxTurn } from '@/lib/mothership/inbox/turns'
 import { countedSearchMcpCall } from '@/ee/sim-search/lib/mcp/activity'
 
@@ -18,8 +19,9 @@ const DAY_MS = 86_400_000
  * first, last). Counts what the live recorder counts: a forked chat's copies once, under the
  * mode each question was asked in; automated task and job turns, benchmark chats and inbox email
  * turns (run for an external sender as the workspace owner), including their forked copies,
- * never, though what a person types into an inbox chat afterwards is theirs. Chats the person later
- * deleted still count: the use happened.
+ * never, though what a person types into an inbox chat afterwards is theirs. A steer joins the
+ * turn it steers, so it is not a question of its own. Chats the person later deleted still count:
+ * the use happened.
  */
 function chatActivity(from: string, to: string): SQL {
   return sql`
@@ -39,7 +41,7 @@ function chatActivity(from: string, to: string): SQL {
     LEFT JOIN ${workspace} w ON w.id = c.workspace_id
     CROSS JOIN LATERAL (SELECT coalesce(c.organization_id, w.organization_id) AS organization_id) org
     JOIN ${member} mb ON mb.user_id = c.user_id AND mb.organization_id = org.organization_id
-    WHERE m.role = 'user' AND m.deleted_at IS NULL
+    WHERE ${startsTurnSql(sql`m`)} AND m.deleted_at IS NULL
       AND m.created_at >= ${from}::timestamp AND m.created_at < ${to}::timestamp
       AND m.content->>'origin' IS NULL
       AND c.config->'benchmark' IS NULL

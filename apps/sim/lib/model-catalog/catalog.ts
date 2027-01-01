@@ -58,6 +58,7 @@ const TOKEN_REPLACEMENTS: Record<string, string> = {
   moonshotai: 'Moonshot AI',
   qwen: 'Qwen',
   glm: 'GLM',
+  vl: 'VL',
   kimi: 'Kimi',
   minimax: 'MiniMax',
   nova: 'Nova',

@@ -1,3 +1,4 @@
+import { markFailureKind } from '@/lib/core/errors/failure-log'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { CredentialGroupApplicationContext } from '@/lib/credential-groups/application/authorization'
 import { resolveCredentialGroupWorkspaceContext } from '@/lib/credential-groups/application/context'
@@ -19,6 +20,18 @@ export interface OrganizationAccountsWorkspaceContext extends CredentialGroupApp
   /** The group's public identity, for secret-free connect links. */
   publicId: string
   workspaceAccessPolicy?: OrganizationAccountAccessPolicy
+}
+
+/**
+ * An organization admin's access policy keeps this workspace from the organization's connected
+ * accounts: their decision, which only they can change, so it is attributed to the user wherever
+ * it surfaces.
+ */
+export class OrganizationAccountsWorkspaceDeniedError extends OrchestrationError {
+  constructor(message: string) {
+    super('forbidden', message)
+    markFailureKind(this, 'user')
+  }
 }
 
 /** Resolves the singleton using the executing workspace's current organization. */
@@ -49,7 +62,10 @@ export async function requireOrganizationAccountsWorkspaceAccess(
   credentialType?: OrganizationCredentialType
 ): Promise<OrganizationAccountAccessPolicy> {
   if (context.organizationId !== context.workspaceOrganizationId) {
-    throw new OrchestrationError('forbidden', 'Connected accounts belong to another organization')
+    throw new OrchestrationError(
+      'forbidden',
+      'This credential group belongs to another organization'
+    )
   }
   if (
     !(await isScopedCredentialGroupsAvailable({
@@ -71,8 +87,7 @@ export async function requireOrganizationAccountsWorkspaceAccess(
     const provider = getOrganizationCredentialTypeCatalog().find(
       (entry) => entry.id === credentialType
     )?.label
-    throw new OrchestrationError(
-      'forbidden',
+    throw new OrganizationAccountsWorkspaceDeniedError(
       `This workspace can't use the organization's ${provider ? `${provider} accounts` : 'connected accounts'}. An organization admin can allow it in organization settings under Connected account groups → Access.`
     )
   }

@@ -660,10 +660,24 @@ export function getSelectorManifestEntry(key: SelectorKey): SelectorManifestEntr
   return selectorManifest[key]
 }
 
-export function isSelectorReady(key: SelectorKey, context: Record<string, string>): boolean {
+/**
+ * The context fields a selector still needs: each required field that is empty, and the
+ * alternatives of an either-or set when none of them is filled.
+ */
+export function getMissingSelectorReadiness(
+  key: SelectorKey,
+  context: Record<string, string>
+): { required: string[]; oneOf: string[] } {
   const readiness = getSelectorManifestEntry(key).context.readiness
-  if (!readiness) return true
-  if (readiness.all?.some((field) => !context[field])) return false
-  if (readiness.any?.length && !readiness.any.some((field) => Boolean(context[field]))) return false
-  return true
+  const required = (readiness?.all ?? []).filter((field) => !context[field])
+  const oneOf =
+    readiness?.any?.length && !readiness.any.some((field) => Boolean(context[field]))
+      ? [...readiness.any]
+      : []
+  return { required, oneOf }
+}
+
+export function isSelectorReady(key: SelectorKey, context: Record<string, string>): boolean {
+  const missing = getMissingSelectorReadiness(key, context)
+  return missing.required.length === 0 && missing.oneOf.length === 0
 }

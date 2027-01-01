@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { DocumentIcon } from '@/components/icons'
 import { MAX_FILE_LIST_LIMIT } from '@/lib/api/contracts/tools/file'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import {
   encodeFolderPathSegment,
   MAX_FOLDER_PATH_SEGMENTS,
@@ -202,7 +203,7 @@ function fileFamilyInput(
     /* A tool call names its target in the tool's own `fileId` / `folderPaths` args,
        which the merged params already carry. */
     if (isToolCall(context)) return { workspaceId }
-    throw new Error(`File or folder is required for ${label}`)
+    throw new UserFailure(`File or folder is required for ${label}`)
   }
   return {
     folderPaths,

@@ -6,11 +6,16 @@ interface SidebarRenameRowProps extends Omit<
   'children' | 'className' | 'type'
 > {
   leadingAdornment?: ReactNode
+  trailingAdornment?: ReactNode
 }
 
-/** Keeps inline renaming on the existing sidebar row instead of introducing a form field. */
+/**
+ * A text field drawn as the existing sidebar row instead of a form field: inline renaming, and the
+ * chat search box.
+ */
 export function SidebarRenameRow({
   leadingAdornment,
+  trailingAdornment,
   onKeyDown,
   onClick,
   ...props
@@ -20,7 +25,7 @@ export function SidebarRenameRow({
       {leadingAdornment}
       <input
         type='text'
-        className='w-full min-w-0 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+        className='w-full min-w-0 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden placeholder:text-[var(--text-muted)] focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
         maxLength={100}
         autoComplete='off'
         autoCorrect='off'
@@ -36,6 +41,7 @@ export function SidebarRenameRow({
           onClick?.(event)
         }}
       />
+      {trailingAdornment}
     </div>
   )
 }

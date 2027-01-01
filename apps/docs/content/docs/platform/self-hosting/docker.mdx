@@ -3,8 +3,6 @@ title: Docker Compose
 description: Install Sim on one host with Docker Compose and sim-setup
 ---
 
-import { Callout } from '@/components/ui/callout'
-
 The production Compose stack runs the app, realtime, PostgreSQL with pgvector, Redis, migrations, and the scheduler on one host.
 
 ## Prerequisites
@@ -90,7 +88,7 @@ curl -fsS http://localhost:3000/api/health
 | `migrations` | None | Applies migrations, then exits |
 | `uploads-init` | None | Makes the uploads volume writable, then exits |
 
-Without object storage, uploads go to the `<project>_sim_uploads` volume on this host, named after the Compose project; see [Object storage](/platform/self-hosting/storage#object-storage). Set up [log rotation](/platform/self-hosting/scaling#logs), or container logs grow without limit. Then [create your account and close sign-up](#close-sign-up), [turn on Chat](/platform/self-hosting/chat), and work through [Go to production](/platform/self-hosting/production).
+Without object storage, uploads go to the `<project>_sim_uploads` volume on this host, named after the Compose project; see [Object storage](/platform/self-hosting/storage#object-storage). Set up [log rotation](/platform/self-hosting/scaling#logs), or container logs grow without limit. Then [create your account and close sign-up](#close-sign-up).
 
 ## Serve your domain over TLS
 
@@ -190,10 +188,7 @@ Wizard options:
 - `--mode compose|dev|k8s` picks the target. `dev` and `k8s` need a source checkout: run `bun run sim-setup` from the repository root.
 - `--url <origin>` sets a Compose install's public URL.
 
-
-<Callout type="warn">
-  `add` and `doctor --fix` write `.env`. To apply the change, run `npx sim-setup restart` (or `docker compose up -d`).
-</Callout>
+`add` and `doctor --fix` only write `.env`. Apply the change with `npx sim-setup restart` (or `docker compose up -d`).
 
 ## Back up and upgrade [#commands]
 

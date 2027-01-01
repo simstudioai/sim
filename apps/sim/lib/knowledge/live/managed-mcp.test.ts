@@ -1,20 +1,26 @@
 import { createDeferred } from '@sim/testing/helpers/deferred'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { mcpServiceMock, mcpServiceMockFns } from '@sim/testing/mocks/mcp-service.mock'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { createManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
+import {
+  withSearchDiagnostics,
+  withSearchProviderDiagnostics,
+} from '@/lib/knowledge/search/diagnostics'
+import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 
 vi.mock('@/lib/mcp/service', () => mcpServiceMock)
-vi.mock('@/lib/knowledge/live/mcp-accounts', () => ({
-  loadOwnManagedMcpRuntime: async () => ({
-    mcpServerId: 'server',
-    mcpServerUrl: 'https://mcp.example.com/mcp',
-    oauthConfigVersion: 1,
-    grantedAt: new Date(0),
-    scope: {},
-  }),
-}))
+const runtime = (grantedAt = 0) => ({
+  mcpServerId: 'server',
+  mcpServerUrl: 'https://mcp.example.com/mcp',
+  oauthConfigVersion: 1,
+  grantedAt: new Date(grantedAt),
+  scope: {},
+})
+const { mockLoadRuntime } = vi.hoisted(() => ({ mockLoadRuntime: vi.fn() }))
+vi.mock('@/lib/knowledge/live/mcp-accounts', () => ({ loadOwnManagedMcpRuntime: mockLoadRuntime }))
 vi.mock('@/lib/mcp/application/managed-auth-provider', () => ({
   createManagedMcpAuthProvider: vi.fn(),
 }))
@@ -98,7 +104,16 @@ describe('managed search MCP tool list', () => {
   })
   const answer = { content: [{ type: 'text', text: '{"results":[]}' }] }
 
-  function open(callWhileListing: boolean) {
+  /** Each client gets its own account, so no test shares another's Lucid pace. */
+  let opened = 0
+  function open(
+    callWhileListing: boolean,
+    {
+      provider = 'lucid',
+      credential = `credential-${++opened}`,
+      searches,
+    }: { provider?: 'coda' | 'lucid'; credential?: string; searches?: number } = {}
+  ) {
     const listing = createDeferred<unknown[]>()
     const callTool = vi.fn(async () => answer)
     const disconnect = vi.fn(async () => {})
@@ -111,14 +126,15 @@ describe('managed search MCP tool list', () => {
     const client = createManagedSearchMcpClient(
       { organizationId: 'organization' },
       'user',
-      'credential',
-      'lucid',
+      credential,
+      provider,
       new AbortController().signal,
-      { callWhileListing }
+      { callWhileListing, searches }
     )
     return { listing, listTools, callTool, disconnect, client }
   }
 
+  beforeEach(() => mockLoadRuntime.mockImplementation(async () => runtime()))
   afterEach(() => mcpServiceMockFns.mockOpenManagedMcpSession.mockReset())
 
   it('sends a call while the list loads and answers only once the list confirms it', async () => {
@@ -161,13 +177,14 @@ describe('managed search MCP tool list', () => {
       expect(listSignal()?.aborted).toBe(true)
     })
     const opened = await client
+    await vi.waitFor(() => expect(listTools).toHaveBeenCalledOnce())
     expect(listSignal()?.aborted).toBe(false)
     await opened.close()
     expect(disconnect).toHaveBeenCalledOnce()
   })
 
   it('does not charge the request budget for a call the provider refused as rate limited', async () => {
-    const { listing, callTool, client } = open(false)
+    const { listing, callTool, client } = open(false, { provider: 'coda' })
     listing.resolve([searchTool('string')])
     const opened = await client
     callTool.mockResolvedValueOnce({
@@ -178,6 +195,88 @@ describe('managed search MCP tool list', () => {
     await expect(search()).rejects.toMatchObject({ status: 'rate_limited' })
     for (let sent = 0; sent < 12; sent++) await search()
     await expect(search()).rejects.toMatchObject({ diagnosticCode: 'request_budget_exceeded' })
+  })
+
+  it('starts at most twelve requests a second for one Lucid account, across its searches', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    try {
+      const credential = 'paced-account'
+      const first = open(false, { credential })
+      first.listing.resolve([searchTool('string')])
+      const second = open(false, { credential })
+      second.listing.resolve([searchTool('string')])
+      const started = () =>
+        [first, second].reduce(
+          (sum, opened) =>
+            sum + opened.listTools.mock.calls.length + opened.callTool.mock.calls.length,
+          0
+        )
+      const clients = [await first.client, await second.client]
+      const calls = Promise.all(
+        clients.flatMap((client) =>
+          Array.from({ length: 10 }, () => client.call('search', { query: 'topology' }))
+        )
+      )
+      await vi.advanceTimersByTimeAsync(999)
+      expect(started()).toBe(12)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(started()).toBe(22)
+      await calls
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('records how long each Lucid call waited for a slot in its request diagnostics', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] })
+    try {
+      const { listing, client } = open(false, { searches: 2 })
+      listing.resolve([searchTool('string')])
+      const opened = await client
+      const diagnostics = getMockLogger('KnowledgeSearchDiagnostics')
+      diagnostics.info.mockClear()
+      const searched = withSearchDiagnostics({ surface: 'copilot' }, () =>
+        withSearchProviderDiagnostics({ provider: 'lucid' }, () =>
+          Promise.all(
+            Array.from({ length: 13 }, () => opened.call('search', { query: 'topology' }))
+          )
+        )
+      )
+      await vi.advanceTimersByTimeAsync(1000)
+      await searched
+      const summary = diagnostics.info.mock.calls.find(
+        ([message]) => message === 'Live search provider completed'
+      )?.[1] as { requests?: Array<{ pacedMs?: number }> } | undefined
+      const paced = summary?.requests?.map((request) => request.pacedMs) ?? []
+      // The tool list took the first of the second's twelve slots.
+      expect(paced).toHaveLength(13)
+      expect(paced.slice(0, 11)).toEqual(Array(11).fill(0))
+      for (const wait of paced.slice(11)) expect(wait).toBeGreaterThanOrEqual(1000)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('refuses a call whose grant was revoked while it waited for a Lucid slot', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    try {
+      const { listing, callTool, client } = open(false)
+      listing.resolve([searchTool('string')])
+      const opened = await client
+      const admitted = Array.from({ length: 11 }, () =>
+        opened.call('search', { query: 'topology' })
+      )
+      const waiting = opened.call('search', { query: 'topology' })
+      waiting.catch(() => {})
+      await vi.advanceTimersByTimeAsync(0)
+      await Promise.all(admitted)
+      mockLoadRuntime.mockImplementation(async () => runtime(1))
+      await vi.advanceTimersByTimeAsync(1000)
+      await expect(waiting).rejects.toMatchObject({ status: 'reconnect' })
+      expect(callTool).toHaveBeenCalledTimes(11)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('opens only after the list for every other provider, and disconnects when it fails', async () => {
@@ -195,5 +294,63 @@ describe('managed search MCP tool list', () => {
     listing.reject(new Error('list failed'))
     await expect(opening).rejects.toThrow('list failed')
     expect(disconnect).toHaveBeenCalledOnce()
+  })
+
+  it('shares one connection check before concurrent calls but checks again after each answer', async () => {
+    const { listing, callTool, client } = open(false)
+    listing.resolve([searchTool('string')])
+    const opened = await client
+    mockLoadRuntime.mockClear()
+    // A real check is a database read, which outlasts the paced calls' admission.
+    mockLoadRuntime.mockImplementation(async () => {
+      await new Promise((resolve) => setImmediate(resolve))
+      return runtime()
+    })
+    await Promise.all([1, 2, 3].map(() => opened.call('search', { query: 'topology' })))
+    expect(callTool).toHaveBeenCalledTimes(3)
+    expect(mockLoadRuntime).toHaveBeenCalledTimes(1 + 3)
+  })
+
+  it('does not send a call once the connection was revoked after the previous answer', async () => {
+    const { listing, callTool, client } = open(false)
+    listing.resolve([searchTool('string')])
+    const opened = await client
+    await opened.call('search', { query: 'topology' })
+    mockLoadRuntime.mockImplementation(async () => runtime(1))
+    await expect(opened.call('search', { query: 'topology' })).rejects.toMatchObject({
+      status: 'reconnect',
+    })
+    expect(callTool).toHaveBeenCalledOnce()
+  })
+})
+
+/** SIM-2005 failure modes: a connect loads the grant twice; a challenge reuses a stale grant. */
+describe('managed search MCP connect', () => {
+  afterEach(() => mcpServiceMockFns.mockOpenManagedMcpSession.mockReset())
+
+  it('connects with the grant it loaded and reloads it only for a challenge', async () => {
+    mockLoadRuntime.mockReset()
+    mockLoadRuntime.mockImplementation(async () => runtime())
+    vi.mocked(createManagedMcpAuthProvider).mockImplementation(
+      async (grant) => ({ grant }) as never
+    )
+    mcpServiceMockFns.mockOpenManagedMcpSession.mockResolvedValue({
+      listTools: vi.fn(async () => []),
+      callTool: vi.fn(),
+      disconnect: vi.fn(async () => {}),
+    })
+    await createManagedSearchMcpClient(
+      { organizationId: 'organization' },
+      'user',
+      'credential',
+      'lucid',
+      new AbortController().signal
+    )
+    expect(mockLoadRuntime).toHaveBeenCalledOnce()
+    const auth = mcpServiceMockFns.mockOpenManagedMcpSession.mock.calls[0]?.[2]
+    expect(auth.initialProvider).toEqual({ grant: await mockLoadRuntime.mock.results[0]?.value })
+    mockLoadRuntime.mockImplementation(async () => runtime(1))
+    await expect(auth.loadProvider()).rejects.toMatchObject({ status: 'reconnect' })
+    expect(mockLoadRuntime).toHaveBeenCalledTimes(2)
   })
 })

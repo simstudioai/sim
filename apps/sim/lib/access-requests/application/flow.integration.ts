@@ -12,15 +12,16 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
 
-const { select, transaction, catalogReads } = vi.hoisted(() => ({
+const { select, selectDistinctOn, transaction, catalogReads } = vi.hoisted(() => ({
   select: vi.fn(),
+  selectDistinctOn: vi.fn(),
   transaction: vi.fn(),
   catalogReads: vi.fn(),
 }))
 vi.mock('@/lib/core/config/env-flags', async () => (await import('@sim/testing')).envFlagsMock)
 vi.mock('@sim/db', async () => ({
   ...(await import('@sim/db/schema')),
-  db: { select, transaction },
+  db: { select, selectDistinctOn, transaction },
   dbReplica: { select },
 }))
 vi.mock('@/lib/access-requests/catalog', async (original) => {
@@ -164,7 +165,7 @@ beforeAll(async () => {
     CREATE TABLE permission_access_request (
       id text PRIMARY KEY, organization_id text NOT NULL REFERENCES organization(id),
       requester_id text NOT NULL REFERENCES "user"(id), workspace_id text,
-      scope_key text NOT NULL, target_key text NOT NULL, target jsonb NOT NULL,
+      requested_for text NOT NULL DEFAULT 'requester', scope_key text NOT NULL, target_key text NOT NULL, target jsonb NOT NULL,
       target_label text NOT NULL, membership_id text NOT NULL, group_id text, group_name text,
       reason text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'pending',
       decision_reason text, decided_by text REFERENCES "user"(id), decision jsonb,
@@ -187,6 +188,7 @@ beforeAll(async () => {
     );
   `)
   select.mockImplementation((fields) => database.select(fields))
+  selectDistinctOn.mockImplementation((on, fields) => database.selectDistinctOn(on, fields))
   transaction.mockImplementation((callback) => database.transaction(callback))
 
   // Every transition records its organization webhook event through the provisioned
@@ -657,7 +659,7 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
       UPDATE member SET role = CASE user_id WHEN 'member' THEN 'owner' ELSE 'admin' END
       WHERE user_id IN ('member', 'admin')
     `
-    const reason = 'The requester no longer has a member credit cap.'
+    const reason = 'The requester no longer has a member credit limit.'
     const prepared = await preview(request.id)
     expect(prepared).toMatchObject({ canApply: false, unavailableReason: reason })
 
@@ -1017,6 +1019,21 @@ describe('access requests filed for a member on PostgreSQL', () => {
     ])
   })
 
+  it("keeps the policy reason on a member's request replaced by someone filing for them", async () => {
+    await fileFor(session('member'))
+    await connection`DELETE FROM permission_group_workspace WHERE id = 'group-primary'`
+    await fileFor(organizationKey())
+
+    /** Only a requester asking again themselves is spared the email the policy reason sends. */
+    const [replaced] = await connection`
+      SELECT status, decision_reason FROM permission_access_request ORDER BY created_at, id LIMIT 1
+    `
+    expect(replaced).toEqual({
+      status: 'closed',
+      decision_reason: 'Membership or the governing policy changed after this request was created.',
+    })
+  })
+
   it('refuses an ordinary member filing for someone else without recording anything', async () => {
     await expect(fileFor(session('peer'))).rejects.toMatchObject({
       detailCode: 'ORGANIZATION_ADMIN_REQUIRED',
@@ -1148,7 +1165,7 @@ describe('access requests filed for a member on PostgreSQL', () => {
       ...page,
     } as const
     const adminView = await discoverAccessRequests.execute({ principal: admin, input: lookup })
-    expect(adminView.entries).toMatchObject([{ target: writeOnly, state: 'requestable' }])
+    expect(adminView.entries).toMatchObject([{ target: writeOnly, state: 'allowed' }])
     for (const principal of [admin, organizationKey()]) {
       const memberView = await discoverAccessRequests.execute({
         principal,

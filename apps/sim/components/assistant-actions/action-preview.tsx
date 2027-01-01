@@ -1,17 +1,11 @@
-import { useId, useRef, useState } from 'react'
-import {
-  Chip,
-  cn,
-  overflowFadeSizeClass,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  useScrollEdges,
-} from '@sim/emcn'
+import { useId, useState } from 'react'
+import { Chip, cn } from '@sim/emcn'
 import { ChevronDown, ChevronRight } from '@sim/emcn/icons'
 import {
   assistantActionFieldPresentation,
   assistantActionPresentation,
 } from '@/components/assistant-actions/presentation'
+import { ScrollableValue } from '@/components/ui/scrollable-value'
 import type { AssistantActionsResponse } from '@/lib/api/contracts/assistant-actions'
 
 type ReviewField = AssistantActionsResponse['actions'][number]['fields'][number]
@@ -88,8 +82,6 @@ interface PreviewFieldProps {
 }
 
 function PreviewField({ field, compact = false, prominent = false }: PreviewFieldProps) {
-  const scroll = useRef<HTMLDivElement>(null)
-  const edges = useScrollEdges(scroll)
   const display = assistantActionFieldPresentation(field)
   let value = display.value
   if (field.format === 'json') {
@@ -108,22 +100,12 @@ function PreviewField({ field, compact = false, prominent = false }: PreviewFiel
     >
       <dt className='text-caption break-words text-[var(--text-muted)]'>{display.label}</dt>
       <dd className='min-w-0'>
-        <div
-          ref={scroll}
-          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take keyboard focus so it can be scrolled without a mouse
-          tabIndex={edges.top || edges.bottom ? 0 : undefined}
-          role='region'
-          aria-label={`${display.label} preview`}
-          className={cn(
-            'max-h-32 overflow-auto text-small break-words whitespace-pre-wrap text-[var(--text-body)]',
-            scrollFadeClass,
-            overflowFadeSizeClass,
-            prominent && 'font-medium'
-          )}
-          {...scrollFadeAttributes(edges)}
+        <ScrollableValue
+          label={`${display.label} preview`}
+          className={cn('text-small break-words', prominent && 'font-medium')}
         >
-          <span className='block'>{value}</span>
-        </div>
+          {value}
+        </ScrollableValue>
       </dd>
     </dl>
   )

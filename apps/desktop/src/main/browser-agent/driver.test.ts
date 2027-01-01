@@ -30,7 +30,7 @@ vi.mock('@/main/browser-credentials', async (importOriginal) => {
   }
 })
 
-import { BrowserWindow, type nativeImage } from 'electron'
+import { BrowserWindow, type nativeImage, WebContentsView } from 'electron'
 import * as cdp from '@/main/browser-agent/cdp'
 import * as driverModule from '@/main/browser-agent/driver'
 import * as session from '@/main/browser-agent/session'
@@ -47,7 +47,7 @@ type DriverModule = typeof import('@/main/browser-agent/driver')
  * CLAUDE.md forbids. Tests needing real callbacks call `initDriver` again;
  * calling it twice is exactly the re-init case the reset exists for.
  */
-function freshDriver(): DriverModule {
+function freshDriver(appSession?: session.BrowserAppSession): DriverModule {
   driverModule.initDriver(
     {
       onPageState: vi.fn(),
@@ -55,7 +55,11 @@ function freshDriver(): DriverModule {
       onSessionStatus: vi.fn(),
       onFillAvailability: vi.fn(),
     },
-    () => null
+    () => null,
+    undefined,
+    undefined,
+    undefined,
+    appSession
   )
   driverModule.activateBrowserScope('chat-test')
   return driverModule
@@ -758,8 +762,9 @@ describe('executeTool', () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     const contents = session.requireTab().view.webContents
     const eventHandlers = (contents.on as unknown as ReturnType<typeof vi.fn>).mock.calls
-    const failLoad = eventHandlers.find(([eventName]) => eventName === 'did-fail-load')?.[1] as
-      ((...args: unknown[]) => void) | undefined
+    const failLoad = eventHandlers.find(
+      ([eventName]) => eventName === 'did-fail-provisional-load'
+    )?.[1] as ((...args: unknown[]) => void) | undefined
     const failedUrl = 'http://localhost:3004/login'
 
     onPageState.mockClear()
@@ -783,14 +788,6 @@ describe('executeTool', () => {
 
     vi.mocked(contents.loadURL).mockClear()
     await driver.handlePanelAction('chat-test', { action: 'reload' })
-    expect(contents.loadURL).toHaveBeenCalledWith(failedUrl)
-
-    vi.mocked(contents.loadURL).mockClear()
-    await driver.executeTool('chat-test', 'browser_go_back', {})
-    expect(session.pageIssueForContents(contents)).toBeUndefined()
-    expect(session.canGoForward(contents)).toBe(true)
-
-    await driver.executeTool('chat-test', 'browser_go_forward', {})
     expect(contents.loadURL).toHaveBeenCalledWith(failedUrl)
   })
 
@@ -858,8 +855,11 @@ describe('executeTool', () => {
   it('keeps agent-opened target-blank tabs agent-owned after dispatch ends', async () => {
     driver = freshDriver()
     await driver.executeTool('chat-test', 'browser_open_tab', {})
-    const source = session.requireTab().view.webContents
+    const sourceTab = session.requireTab()
+    const source = sourceTab.view.webContents
     session.setAutomationActive(true)
+    // The agent's click on the link, as its input dispatch records it.
+    sourceTab.lastAgentInputAt = Date.now()
     const openWindow = vi.mocked(source.setWindowOpenHandler).mock.calls[0]?.[0] as (details: {
       url: string
     }) => { action: string; createWindow?: (options: object) => unknown }
@@ -3234,7 +3234,11 @@ describe('credential protection', () => {
     await openPage()
     const completed = vi
       .spyOn(session, 'completedBrowserDownload')
-      .mockReturnValueOnce({ filename: 'report.csv', savePath: '/downloads/report.csv' })
+      .mockReturnValueOnce({
+        filename: 'report.csv',
+        savePath: '/downloads/report.csv',
+        accountData: false,
+      })
       .mockReturnValueOnce(null)
     saveDownloadToWorkspace.mockResolvedValue({
       path: 'files/report.csv',
@@ -3261,6 +3265,24 @@ describe('credential protection', () => {
     )
     expect(missing).toMatchObject({ ok: false, error: expect.stringContaining('not a completed') })
     completed.mockRestore()
+  })
+
+  it('refuses to save a download from before Sim recorded whether it holds account data', async () => {
+    await openPage()
+    vi.spyOn(session, 'completedBrowserDownload').mockReturnValueOnce({
+      filename: 'export.csv',
+      savePath: '/downloads/export.csv',
+    })
+
+    const result = await driver.executeTool(
+      'chat-test',
+      'browser_save_download',
+      { downloadId: 'd1' },
+      'call-save'
+    )
+
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining('older download') })
+    expect(saveDownloadToWorkspace).not.toHaveBeenCalled()
   })
 
   it('refuses a coordinate click on a file input', async () => {
@@ -3945,5 +3967,78 @@ describe('credential protection', () => {
 
     expect(result.ok).toBe(false)
     expect(result.error).toMatch(/page changed while its screenshot was being captured/)
+  })
+})
+
+describe("Sim's own pages", () => {
+  const origin = 'https://sim.test'
+  const settingsUrl = `${origin}/workspace/w1/settings/api-keys`
+  const chatUrl = `${origin}/chat/support`
+
+  /** An agent tab in the user's Sim session, showing the page at `url`. */
+  async function openSimTab(url: string) {
+    freshDriver({ origin, session: new WebContentsView().webContents.session })
+    await driverModule.executeTool('chat-test', 'browser_open_tab', {})
+    const contents = session.requireTab().view.webContents
+    const show = (committed: string) => {
+      const mainFrame = { url: committed, frames: [], isDestroyed: () => false }
+      Object.defineProperty(contents, 'mainFrame', {
+        configurable: true,
+        value: { ...mainFrame, framesInSubtree: [mainFrame] },
+      })
+      vi.mocked(contents.getURL).mockReturnValue(committed)
+    }
+    show(url)
+    return { contents, show }
+  }
+
+  it('drops what a read collected when the page became an account page meanwhile', async () => {
+    const { contents, show } = await openSimTab(chatUrl)
+    vi.mocked(contents.executeJavaScript).mockImplementation(async () => {
+      show(settingsUrl)
+      return { title: 'API keys', text: 'sk-sim-CANARY' }
+    })
+
+    const result = await driverModule.executeTool('chat-test', 'browser_read_text', {})
+
+    expect(contents.executeJavaScript).toHaveBeenCalled()
+    expect(result.ok).toBe(false)
+    expect(JSON.stringify(result)).not.toContain('CANARY')
+  })
+
+  it('refuses a file an account page built and opened as a page of its own', async () => {
+    const { contents } = await openSimTab(`blob:${origin}/1b2c`)
+    vi.mocked(contents.executeJavaScript).mockResolvedValue({ text: 'CANARY' })
+
+    const result = await driverModule.executeTool('chat-test', 'browser_read_text', {})
+
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining('own Sim account') })
+    expect(contents.executeJavaScript).not.toHaveBeenCalled()
+  })
+
+  it('hides the title of a file an account page built', async () => {
+    const { contents } = await openSimTab(`blob:${origin}/1b2c`)
+    vi.mocked(contents.getTitle).mockReturnValue('CANARY')
+
+    const listed = await driverModule.executeTool('chat-test', 'browser_list_tabs', {})
+
+    expect(listed.ok).toBe(true)
+    expect(JSON.stringify(listed)).not.toContain('CANARY')
+  })
+
+  it('lists an account page that failed to load without its address', async () => {
+    const { contents } = await openSimTab(chatUrl)
+    session.recordPageLoadFailure(contents, {
+      kind: 'load-error',
+      code: -102,
+      description: 'ERR_CONNECTION_REFUSED',
+      url: `${origin}/invite/i1?token=CANARY`,
+    })
+
+    const listed = await driverModule.executeTool('chat-test', 'browser_list_tabs', {})
+
+    expect(listed.ok).toBe(true)
+    expect(JSON.stringify(listed)).toContain('ERR_CONNECTION_REFUSED')
+    expect(JSON.stringify(listed)).not.toContain('CANARY')
   })
 })

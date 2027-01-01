@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { getSession } from '@/lib/auth'
-import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
+import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { ExtensionPrivacy } from '@/app/extension/privacy'
 import { ExtensionProviders } from '@/app/extension/providers'
 import { ExtensionSignIn } from '@/app/extension/sign-in'
@@ -21,10 +21,7 @@ export async function ExtensionShell({ children, origins }: ExtensionShellProps)
         <ExtensionSignIn />
       </>
     )
-  const [modelSelectorEnabled, planModeEnabled] = await Promise.all([
-    isMothershipModelSelectorEnabled(),
-    isPlanModeEnabled(session.user.id).catch(() => false),
-  ])
+  const planModeEnabled = await isPlanModeEnabled(session.user.id).catch(() => false)
   return (
     <>
       <ExtensionPrivacy />
@@ -32,7 +29,6 @@ export async function ExtensionShell({ children, origins }: ExtensionShellProps)
       <ExtensionProviders
         origins={origins}
         userId={session.user.id}
-        modelSelectorEnabled={modelSelectorEnabled}
         planModeEnabled={planModeEnabled}
       >
         {children}

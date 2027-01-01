@@ -1,4 +1,8 @@
-import { escapeRegExp, WHITESPACE_CHARACTER_CLASS } from '@sim/utils/string'
+import {
+  escapeRegExp,
+  stripSurroundingSlashes,
+  WHITESPACE_CHARACTER_CLASS,
+} from '@sim/utils/string'
 
 const CONTROL_CHARS = /[\x00-\x1f\x7f]/g
 const WHITESPACE = new RegExp(`${WHITESPACE_CHARACTER_CLASS}+`, 'g')
@@ -85,7 +89,7 @@ export function encodeVfsPathSegments(segments: string[]): string {
 }
 
 export function decodeVfsPathSegments(path: string): string[] {
-  const trimmed = path.trim().replace(/^\/+|\/+$/g, '')
+  const trimmed = stripSurroundingSlashes(path.trim())
   if (!trimmed) return []
   return trimmed.split('/').map((segment) => decodeVfsSegment(segment))
 }
@@ -96,7 +100,7 @@ export function decodeVfsPathSegments(path: string): string[] {
  * literally. Empty and dot segments still throw.
  */
 export function decodeVfsReferenceSegments(path: string): string[] {
-  const trimmed = path.trim().replace(/^\/+|\/+$/g, '')
+  const trimmed = stripSurroundingSlashes(path.trim())
   if (!trimmed) return []
   return trimmed
     .split('/')

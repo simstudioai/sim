@@ -13,7 +13,7 @@ import {
 import { outboxServiceMock, outboxServiceMockFns } from '@sim/testing/mocks/outbox-service.mock'
 import { schemaMock } from '@sim/testing/mocks/schema.mock'
 import { stripeClientMock } from '@sim/testing/mocks/stripe.mock'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   subscriptionsCreate: vi.fn(),
@@ -96,6 +96,10 @@ describe('Enterprise issuance preflight', () => {
     resetDbChainMock()
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('returns a bounded workspace page with an authoritative matching total', async () => {
     queueTableRows(schemaMock.user, [{ id: 'owner-1', name: 'Owner', email: 'owner@example.com' }])
     queueTableRows(schemaMock.member, [])
@@ -174,6 +178,9 @@ describe('Enterprise issuance preflight', () => {
   })
 
   it('previews backdated ledger usage, prepaid balance, and the effective default limit', async () => {
+    // The current reporting year depends on today, so pin it inside the 2026-08-01 year.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T12:00:00.000Z'))
     queueTableRows(schemaMock.user, [{ id: 'owner-1', name: 'Owner', email: 'owner@example.com' }])
     queueTableRows(schemaMock.member, [
       {

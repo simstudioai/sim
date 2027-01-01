@@ -89,8 +89,19 @@ Author a `packages/db` schema change or migration with the `db-migrate` skill an
 Aim for a PR that comes back from review with little or nothing to fix: every review round costs a teammate's time and a paid bot run. This applies to draft PRs and to subagents (put it in their brief). Where a command below is Claude Code only, do the same by hand.
 
 1. Finish the work, then run `/simplify`, and `/cleanup` if UI code changed.
-2. Review the whole diff, reading every changed line and the code it affects, for correctness, edge cases, security, compatibility with existing users and data, tests, and these rules. Fix what you find and review again: at least two rounds, until one finds nothing worth fixing. Make one round a fresh look by a subagent or new session given only the diff and the goal. For an integration, run `/validate-integration` and the matching trigger, connector or selector skill in each round.
+2. Review the whole diff, reading every changed line and the code it affects, for correctness, edge cases, security, compatibility with existing users and data, these rules, and the checklist below. Fix what you find and review again: at least two rounds, until one finds nothing worth fixing. Make one round a fresh look by a subagent or new session given only the diff, the goal and the checklist. For an integration, run `/validate-integration` and the matching trigger, connector or selector skill in each round.
 3. Open the PR with `/ship`, then run `/babysit` until review is clean. Review each round of fixes yourself before its one push.
+
+These are the findings review keeps sending back, most frequent first. Check the diff against each:
+
+- **Read under the write's lock.** Whatever a write depends on (permission, limit, existence, the "before" value an audit records) is read inside the same transaction or row lock, and locks are taken in the order sibling code takes them.
+- **Every sibling path.** A new guard, limit, flag, stamp or audit reaches every path to the same effect (single and batch, GET and POST, queued jobs and workers, other routes), and a mutation invalidates every query it changes: grep the callers.
+- **Fail closed and keep failures visible.** An error, null or missing row never becomes success, an empty list, "no limit" or "unrestricted"; a rethrow keeps the status and `cause`; an error state renders differently from an empty one.
+- **Caps never hide rows.** Filter before the limit, report truncation (`hasMore`) truthfully, and bound every list read.
+- **Clean up on every exit.** Timers, listeners, observers, in-flight requests and reservations are released on early return, failure, unmount, sign-out and state change, and a late result cannot overwrite newer state.
+- **Prose matches the code.** For every claim in a comment, description, doc or skill the diff touches or makes stale, read the code that implements it.
+- **Tests can fail.** Each assertion fails when its regression returns (never a bare `toThrow()`, `toBeTruthy()` on a result, or `not.toBe(403)` alone), and fixtures and integration tests that encode a changed default, column or shape are updated: integration tests run only in the merge queue.
+- **Checks check something.** A new audit or gate fails when it found nothing to check, and has a fixture for every form it claims to catch.
 
 ## Tickets
 

@@ -166,7 +166,8 @@ const resolveAccess = defineAuthorizedChatUseCase({
       principal.expiresAt.getTime() - principal.issuedAt.getTime() > 60_000
     )
       throw new OrchestrationError('forbidden', 'Memory delegation is no longer valid')
-    return resolveOwnedChatContext(principal, chatId)
+    /** Every target, not just personal: the worker reads the owner's private notes with any of them. */
+    return resolveOwnedChatContext(principal, chatId, { refuseStandIn: true })
   },
   authorizationOptions: {
     delegation: {

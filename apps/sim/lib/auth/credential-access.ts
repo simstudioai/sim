@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
 import { account, credential, workflow as workflowTable } from '@sim/db/schema'
 import { and, asc, eq } from 'drizzle-orm'
-import type { NextRequest } from 'next/server'
-import { type AuthResult, AuthType, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { type AuthResult, AuthType } from '@/lib/auth/hybrid'
 import {
   canUseCredential,
+  canUseCredentialDirectly,
   type CredentialActorContext,
   getCredentialActorContext,
   resolveCredentialTokenIdentity,
@@ -27,16 +27,20 @@ export interface CredentialAccessResult {
 const NO_CREDENTIAL_ACCESS =
   'You do not have access to this credential. Ask the credential admin to add you as a member.'
 const NO_WORKSPACE_ACCESS = 'You do not have access to this workspace.'
+/** Only a workspace admin reaches it (everyone else fails the use rule first), so they can act on it. */
+export const NOT_A_CONNECTION_MEMBER =
+  'You need to be a member of this connection to use it here. Add yourself as a member, or ask its owner to add you.'
 
 /**
- * Maps the canonical use rule (`canUseCredential`) onto the actionable message each
- * denial deserves, so every surface authorizing a credential applies one predicate
- * and only the wording is local to this module.
+ * Maps the canonical use rules (`canUseCredential`, and `canUseCredentialDirectly` for direct
+ * use) onto the actionable message each denial deserves, so every surface authorizing a
+ * credential applies one predicate and only the wording is local to this module.
  */
-function credentialAccessError(access: CredentialActorContext): string | null {
+function credentialAccessError(access: CredentialActorContext, direct?: boolean): string | null {
   if (!access.credential) return 'Credential not found'
   if (!access.hasWorkspaceAccess) return NO_WORKSPACE_ACCESS
   if (!canUseCredential(access)) return NO_CREDENTIAL_ACCESS
+  if (direct && !canUseCredentialDirectly(access)) return NOT_A_CONNECTION_MEMBER
   return null
 }
 
@@ -51,28 +55,7 @@ function credentialAccessError(access: CredentialActorContext): string | null {
  * management) authorize identically to workflow surfaces.
  *
  * Raw account ids that belong to no workspace credential at all remain private to
- * their owner.
- */
-export async function authorizeCredentialUse(
-  request: NextRequest,
-  params: {
-    credentialId: string
-    workflowId?: string
-    workspaceId?: string
-    requireWorkflowIdForInternal?: boolean
-    callerUserId?: string
-  }
-): Promise<CredentialAccessResult> {
-  const auth = await checkSessionOrInternalAuth(request, {
-    requireWorkflowId: params.requireWorkflowIdForInternal ?? true,
-  })
-  return authorizeCredentialUseForAuth(auth, params)
-}
-
-/**
- * Credential authorization for an already-authenticated caller.
- * {@link authorizeCredentialUse} is the HTTP wrapper; in-process callers build the same
- * {@link AuthResult} directly, so both paths run one identical rule.
+ * their owner. Callers authenticate first and pass the {@link AuthResult}.
  */
 export async function authorizeCredentialUseForAuth(
   auth: AuthResult,
@@ -81,9 +64,11 @@ export async function authorizeCredentialUseForAuth(
     workflowId?: string
     workspaceId?: string
     callerUserId?: string
+    /** Used directly, outside a workflow (`canUseCredentialDirectly`). */
+    direct?: boolean
   }
 ): Promise<CredentialAccessResult> {
-  const { credentialId, workflowId, workspaceId, callerUserId } = params
+  const { credentialId, workflowId, workspaceId, callerUserId, direct } = params
 
   if (!auth.success || !auth.userId) {
     return { ok: false, error: auth.error || 'Authentication required' }
@@ -134,7 +119,7 @@ export async function authorizeCredentialUseForAuth(
       return { ok: false, error: 'Credential is not accessible from this workflow workspace' }
     }
 
-    const accessError = credentialAccessError(platformAccess)
+    const accessError = credentialAccessError(platformAccess, direct)
     if (accessError) return { ok: false, error: accessError }
 
     if (platformCredential.type === 'managed_oauth') {
@@ -201,7 +186,8 @@ export async function authorizeCredentialUseForAuth(
   for (const workspaceCredential of workspaceCredentials) {
     if (!workspaceCredential.workspaceId) continue
     const accessError = credentialAccessError(
-      await getCredentialActorContext(workspaceCredential.id, actingUserId)
+      await getCredentialActorContext(workspaceCredential.id, actingUserId),
+      direct
     )
     if (accessError) {
       firstRejection ??= accessError

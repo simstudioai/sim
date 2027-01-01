@@ -132,6 +132,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     const created = await createWorkflowWithState({
       id: newWorkflowId,
       userId: session.user.id,
+      /** The operator is copying someone else's workflow, not vouching for what it references. */
+      ownerIsStandIn: true,
       workspaceId: targetWorkspaceId,
       folderId: null,
       name: `[Debug Import] ${sourceWorkflow.name}`,

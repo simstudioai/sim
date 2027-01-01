@@ -1786,8 +1786,7 @@ blocks you add from it.`,
   deleteAccessGrant: {
     command: 'grants delete',
     pathFlags: ACCESS_GRANT_FLAGS,
-    confirm:
-      'This permanently deletes the grant; its people lose what it gave at their next request.',
+    confirm: 'This permanently deletes the grant; what it gave stops at the next request or run.',
   },
   addAccessGrantMembers: {
     command: 'grants members add',

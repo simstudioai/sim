@@ -278,15 +278,15 @@ export function projectToolErrorMessageForCopilot(
 }
 
 /**
- * Sizes the content a withheld result would have carried, for the log line only.
+ * Sizes a tool result's content for a log line, which never carries the content itself.
  *
  * A complete registry can still refuse content by its encoded size or by the number of values the
  * projection must walk (its value cap is reached well before the byte cap by row-shaped payloads).
- * Both measures are reported so a `content-refused` line names which one it hit. Counting stops at
- * the first limit passed (`resultOverLimit`), so a huge payload is never serialized just to be
- * logged. Numbers only.
+ * Both measures are reported so a withheld result's `content-refused` line names which one it hit.
+ * Counting stops at the first limit passed (`resultOverLimit`), so a huge payload is never
+ * serialized just to be logged. Numbers only.
  */
-export function measureWithheldContent(result: ToolExecutionResult): {
+export function measureToolResultContent(result: ToolExecutionResult): {
   resultBytes?: number
   resultValues?: number
   resultOverLimit?: true
@@ -297,6 +297,26 @@ export function measureWithheldContent(result: ToolExecutionResult): {
     resultValues: measure.values,
     resultBytes: measure.bytes,
     ...(measure.exceeded ? { resultOverLimit: true } : {}),
+  }
+}
+
+/**
+ * Sizes a tool call's arguments for a log line: how many top-level arguments and their encoded
+ * bytes, never a name or value, as an open-schema tool's argument names are the model's own text.
+ * A value past the projection's limits counts the bytes measured before it stopped; one JSON
+ * cannot encode counts 0.
+ */
+export function measureToolParams(params: Record<string, unknown> | undefined): {
+  paramCount: number
+  paramBytes: number
+} {
+  const values = Object.values(params ?? {})
+  return {
+    paramCount: values.length,
+    paramBytes: values.reduce<number>(
+      (sum, value) => sum + (measureModelContent(value)?.bytes ?? 0),
+      0
+    ),
   }
 }
 

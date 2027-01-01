@@ -22,6 +22,7 @@ import {
   validateDynatraceServiceAccount,
   validateElevenLabsServiceAccount,
   validateEmailBisonServiceAccount,
+  validateFigmaServiceAccount,
   validateFlintServiceAccount,
   validateGongServiceAccount,
   validateGrafanaServiceAccount,
@@ -78,6 +79,34 @@ describe('Flint saved API key verification', () => {
 
     await expect(validateFlintServiceAccount({ apiToken: 'any' })).rejects.toMatchObject({
       code: 'provider_unavailable',
+    })
+  })
+})
+
+describe('Figma saved access token verification', () => {
+  it('rejects an invalid or expired token Figma answers with a JSON 403', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ status: 403, err: 'Invalid token' }, 403))
+    )
+
+    await expect(validateFigmaServiceAccount({ apiToken: 'figd_unknown' })).rejects.toMatchObject({
+      code: 'invalid_credentials',
+    })
+  })
+
+  it('accepts a token that only lacks the current_user:read scope', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse({ status: 403, err: 'Invalid scope(s): current_user:read' }, 403)
+        )
+    )
+
+    await expect(validateFigmaServiceAccount({ apiToken: 'figd_scoped' })).resolves.toMatchObject({
+      displayName: 'Figma',
     })
   })
 })

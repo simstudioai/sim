@@ -16,6 +16,7 @@ import {
 } from '@/lib/api/contracts/v1/workflows'
 import { workflowStateSchema } from '@/lib/api/contracts/workflows'
 import { serializeZodIssues } from '@/lib/api/server'
+import type { ForbiddenDetailCode } from '@/lib/core/application/forbidden'
 import { collectStrippedWorkspaceBindings } from '@/lib/workflows/credentials/extractor'
 import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
 import {
@@ -30,7 +31,7 @@ import {
 } from '@/lib/workflows/persistence/block-access-guard'
 import { extractAndPersistCustomTools } from '@/lib/workflows/persistence/custom-tools-persistence'
 import { prepareWorkflowStateForPersistence } from '@/lib/workflows/persistence/prepare-state'
-import { saveWorkflowToNormalizedTables } from '@/lib/workflows/persistence/utils'
+import { admitWorkflowState, saveAdmittedWorkflowState } from '@/lib/workflows/persistence/utils'
 import { normalizeImportedVariables } from '@/lib/workflows/variables/parse'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -66,10 +67,12 @@ export interface ImportWorkflowParams {
   workflow: string | Record<string, unknown>
   /** Legacy attribution field: who the created workflow is recorded against. */
   userId: string
+  /** See `workflow.ownerIsStandIn`: true when `userId` is not the person importing. */
+  ownerIsStandIn: boolean
   /**
    * The person importing, whose grants count toward the workspace's group when
    * `capabilityHoldsGrants` says so, or `null` when no person acts — a workspace
-   * API key, held to the group alone.
+   * API key, held to the workspace's group and grants.
    *
    * Deliberately not {@link ImportWorkflowParams.userId}. That one is an
    * attribution field: for a workspace key it holds the billing owner (the
@@ -113,7 +116,14 @@ export type ImportWorkflowResult =
        */
       warnings: string[]
     }
-  | { success: false; status: number; error: string; details?: unknown }
+  | {
+      success: false
+      status: number
+      error: string
+      details?: unknown
+      /** The refusal's cause, for a 403 that surfaces as a coded refusal. */
+      detailCode?: ForbiddenDetailCode
+    }
 
 /**
  * The import-side half of the export contract: export clears every
@@ -323,8 +333,16 @@ async function executeImportWorkflowIntoWorkspace(
       success: false,
       status: 403,
       error: withheldBlockTypeMessage(withheldBlockType),
+      detailCode: 'INTEGRATION_NOT_ALLOWED',
     }
   }
+
+  /** Before the transaction below, which must not wait for a second connection to read policy. */
+  const admittedState = await admitWorkflowState(workflowState, {
+    workspaceId,
+    subjectUserId: capabilityUserId,
+    subjectHoldsGrants: capabilityHoldsGrants,
+  })
 
   let parsedPayload: unknown = rawWorkflow
   if (typeof rawWorkflow === 'string') {
@@ -348,6 +366,7 @@ async function executeImportWorkflowIntoWorkspace(
     folderId,
     deduplicate: true,
     userId,
+    ownerIsStandIn: params.ownerIsStandIn,
     requestId,
   })
 
@@ -367,22 +386,7 @@ async function executeImportWorkflowIntoWorkspace(
    */
   try {
     await db.transaction(async (tx) => {
-      const saveResult = await saveWorkflowToNormalizedTables(
-        workflowId,
-        workflowState,
-        /**
-         * The same subject the pre-check above used. The pre-check stays because
-         * it renders this door's own 403 before the shell workflow row is
-         * created — a refusal after that point would have to roll the row back —
-         * and the two agree by construction: both read `capabilityUserId`.
-         */
-        {
-          workspaceId,
-          subjectUserId: capabilityUserId,
-          subjectHoldsGrants: capabilityHoldsGrants,
-        },
-        tx
-      )
+      const saveResult = await saveAdmittedWorkflowState(tx, workflowId, admittedState)
       if (!saveResult.success) {
         throw new Error(saveResult.error || 'Failed to save workflow state')
       }

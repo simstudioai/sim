@@ -24,7 +24,7 @@ Pass `<start.input>` as Context, describe Sales, Support, and Billing routes, an
 | **Routes** | Each route has a title and a description of when to choose it. It adds a separate output port. |
 | **Model** | Starts on **Auto** on Sim Cloud and on `claude-sonnet-5-6` on self-hosted Sim. Select a supported model, including a compatible local Ollama, vLLM, or LiteLLM model. |
 
-Make descriptions specific and distinguishable. For example, “Payments, invoices, and refunds” separates Billing from general product support. Test the routes on representative requests rather than assuming a larger model always routes more accurately.
+Make descriptions specific and distinct. For example, “Payments, invoices, and refunds” separates Billing from general product support.
 
 Sim Cloud supplies credentials for supported hosted models. Other models and self-hosted deployments can require your own credentials.
 
@@ -70,13 +70,13 @@ Only the selected path runs. Chat models have no fixed route-count limit, but ov
 If no route fits, the model's decision that nothing matches raises a routing error, and so does a decision model that declines to choose. Connect the error port to a fallback handler; it is not a normal successful route output.
 </Callout>
 
-The model is instructed to prefer a fitting route and use NO_MATCH when all routes are unrelated. This remains a model judgment, so validate routes before using them for consequential actions.
+The choice is a model judgment, so check the route before a consequential action.
 
 ## Route to child workflows
 
 <WorkflowPreview workflow={ROUTER_CLASSIFY_WORKFLOW} />
 
-A Product route can call a product-intake workflow while Bug report calls bug triage. The same structure can separate enterprise leads from self-service onboarding.
+A Product route can call a product-intake workflow while Bug report calls bug triage.
 
 ## Related docs
 

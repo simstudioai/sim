@@ -14,18 +14,20 @@ export type ToolCallAuditContext = Pick<
   | 'userId'
   | 'chatId'
   | 'toolCallId'
+  | 'callerPrincipal'
 >
 
 /**
- * Who the audit trail names for a tool call: what started the run it belongs to, or else the
- * person whose chat turn made it. A run nobody signed in for (a schedule, webhook, workspace API
- * key or chat visitor) executes and bills as the workspace's billed account, and a chat turn
- * answering someone Sim could not identify runs under a stand-in; neither did it, so both are
- * recorded without an actor id. Undefined when the context names neither a run nor a chat turn.
+ * Who the audit trail names for a tool call: the caller of a direct call, what started the run it
+ * belongs to, or else the person whose chat turn made it. A run nobody signed in for (a schedule,
+ * webhook, workspace API key or chat visitor) executes and bills as the workspace's billed
+ * account, and a chat turn answering someone Sim could not identify runs under a stand-in; neither
+ * did it, so both are recorded without an actor id. Undefined when the context names none of these.
  */
 export function resolveToolCallAuditAttribution(
   context: ToolCallAuditContext
 ): PrincipalAuditAttribution | undefined {
+  if (context.callerPrincipal) return resolvePrincipalAuditAttribution(context.callerPrincipal)
   const startedBy = context.executorDelegationOrigin?.principal
   if (startedBy) return resolvePrincipalAuditAttribution(startedBy)
   if (!context.copilotToolExecution || !context.userId || !context.toolCallId) return undefined
@@ -47,16 +49,14 @@ export type AuditedToolCallContext = ToolCallAuditContext &
   Partial<
     Pick<
       InternalToolOperationContext,
-      'workspaceId' | 'organizationId' | 'workflowId' | 'executionId' | 'runId' | 'callerPrincipal'
+      'workspaceId' | 'organizationId' | 'workflowId' | 'executionId' | 'runId'
     >
   >
 
 /** Who made a tool call and where, the same for a call that was sent and one that was refused. */
 export function describeToolCall(context: AuditedToolCallContext) {
   const { workspaceId, organizationId, workflowId, executionId, chatId, runId } = context
-  const attribution = context.callerPrincipal
-    ? resolvePrincipalAuditAttribution(context.callerPrincipal)
-    : resolveToolCallAuditAttribution(context)
+  const attribution = resolveToolCallAuditAttribution(context)
   const inRun =
     !context.callerPrincipal &&
     (!context.copilotToolExecution || Boolean(context.executorDelegationOrigin?.principal))

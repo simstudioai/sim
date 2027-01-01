@@ -90,6 +90,7 @@ describe('duplicateWorkflow ordering', () => {
     const result = await duplicateWorkflow({
       sourceWorkflowId: 'source-workflow-id',
       userId: 'user-123',
+      ownerIsStandIn: false,
       name: 'Duplicated',
       workspaceId: 'workspace-123',
       folderId: null,
@@ -176,6 +177,7 @@ describe('duplicateWorkflow ordering', () => {
     await duplicateWorkflow({
       sourceWorkflowId: 'source-workflow-id',
       userId: 'user-123',
+      ownerIsStandIn: false,
       name: 'Duplicated',
       workspaceId: 'workspace-123',
       folderId: null,
@@ -259,6 +261,7 @@ describe('duplicateWorkflow ordering', () => {
     await duplicateWorkflow({
       sourceWorkflowId: 'first-copy-workflow-id',
       userId: 'user-123',
+      ownerIsStandIn: false,
       name: 'Duplicated Again',
       workspaceId: 'workspace-123',
       folderId: null,
@@ -366,6 +369,7 @@ describe('duplicateWorkflow ordering', () => {
       duplicateWorkflow({
         sourceWorkflowId: 'source-workflow-id',
         userId: 'user-123',
+        ownerIsStandIn: false,
         name: 'Duplicated',
         workspaceId: 'workspace-123',
         folderId: null,
@@ -444,6 +448,7 @@ describe('duplicateWorkflow ordering', () => {
       duplicateWorkflow({
         sourceWorkflowId: 'source-workflow-id',
         userId: 'user-123',
+        ownerIsStandIn: false,
         name: 'Duplicated',
         workspaceId: 'workspace-123',
         folderId: null,

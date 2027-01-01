@@ -1,0 +1,23 @@
+{
+  "namespace": "expensify",
+  "methods": {
+    "expensify_create_expenses": "createExpenses",
+    "expensify_create_policy": "createPolicy",
+    "expensify_create_report": "createReport",
+    "expensify_download_file": "downloadExportFile",
+    "expensify_export_reconciliation": "exportCardReconciliation",
+    "expensify_export_reports": "exportReports",
+    "expensify_get_policy": "getPolicy",
+    "expensify_list_domain_cards": "listDomainCards",
+    "expensify_list_policies": "listPolicies",
+    "expensify_mark_reports_reimbursed": "markReportsReimbursed",
+    "expensify_update_employees": "updateEmployees",
+    "expensify_update_policy": "updatePolicy",
+    "expensify_update_tag_approvers": "updateTagApprovers"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

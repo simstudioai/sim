@@ -71,6 +71,17 @@ describe('tokenCheckValidator', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
+        new Response('{"errors":[{"status":403,"code":"permission_denied"}]}', {
+          status: 403,
+          headers: { 'Content-Type': 'application/vnd.api+json' },
+        })
+      )
+    )
+    await expect(scoped({ apiToken: 'token' })).resolves.toMatchObject({ displayName: 'Scoped' })
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
         new Response('<html>Access denied</html>', {
           status: 403,
           headers: { 'Content-Type': 'text/html' },

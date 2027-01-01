@@ -6,6 +6,7 @@ import { and, eq, isNotNull, isNull, or } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
+import { toolFileReadBounds } from '@/lib/internal/tool-operations/personal-files.server'
 import {
   createUserKnowledgeAccessProvider,
   WORKSPACE_ACCESS_SCOPE,
@@ -117,8 +118,9 @@ async function lookupWorkspaceFileByKey(
  * @param customConfig Optional custom storage configuration
  * @param context Optional explicit storage context
  * @param options.workspaceId The workspace the caller acts for. When set, a workspace grant counts
- * only on this workspace; `null` means no workspace, so no workspace grant counts. Personal
- * ownership (such as a Copilot output) is unaffected either way.
+ * only on this workspace; `null` means no workspace, so no workspace grant counts.
+ * @param options.personalFiles Whether `userId`'s own files (such as a Copilot output) count.
+ * `false` when that user only stands in for a run nobody is acting in. Defaults to `true`.
  * @returns Promise<boolean> True if user has access, false otherwise
  */
 export async function verifyFileAccess(
@@ -130,6 +132,7 @@ export async function verifyFileAccess(
     requireWrite?: boolean
     knowledgeAccess?: KnowledgeFileAccess
     workspaceId?: string | null
+    personalFiles?: boolean
   }
 ): Promise<boolean> {
   /** Prefix-based context checks below would read `og-images/../workspace/...` as public. */
@@ -144,6 +147,7 @@ export async function verifyFileAccess(
     return false
   const requireWrite = options?.requireWrite ?? false
   const actingWorkspaceId = options?.workspaceId
+  const personalFiles = options?.personalFiles ?? true
   try {
     const canonical = await getFileMetadataByKey(cloudKey, undefined, { includeDeleted: true })
     if (canonical?.projectId != null || canonical?.context === 'project') return false
@@ -169,6 +173,7 @@ export async function verifyFileAccess(
         cloudKey,
         userId,
         actingWorkspaceId,
+        personalFiles,
         customConfig,
         requireWrite
       )
@@ -208,7 +213,7 @@ export async function verifyFileAccess(
 
     // 3. Copilot files: Check database first, then metadata, then path pattern (legacy)
     if (inferredContext === 'copilot') {
-      return await verifyCopilotFileAccess(cloudKey, userId, customConfig)
+      return personalFiles && (await verifyCopilotFileAccess(cloudKey, userId, customConfig))
     }
 
     // 4. KB files: kb/filename
@@ -235,6 +240,7 @@ export async function verifyFileAccess(
       cloudKey,
       userId,
       actingWorkspaceId,
+      personalFiles,
       customConfig,
       requireWrite
     )
@@ -761,6 +767,7 @@ async function verifyRegularFileAccess(
   cloudKey: string,
   userId: string,
   actingWorkspaceId: string | null | undefined,
+  personalFiles: boolean,
   customConfig?: StorageConfig,
   requireWrite = false
 ): Promise<boolean> {
@@ -800,7 +807,7 @@ async function verifyRegularFileAccess(
 
     // A workspace-owned object answers to its workspace when the caller is bound to one.
     if (fileUserId && !(workspaceId && actingWorkspaceId !== undefined)) {
-      if (fileUserId === userId) {
+      if (personalFiles && fileUserId === userId) {
         logger.debug('Regular file access granted (userId match)', { userId, cloudKey })
         return true
       }
@@ -842,9 +849,10 @@ async function verifyRegularFileAccess(
  * Validates that `key` is a non-empty string and that the run may read the file: its user has
  * access and, for a workspace-owned file, the file belongs to the run's workspace. An unattended
  * run's user is the workspace's billed account, whose grants can reach other workspaces, so every
- * caller must state the workspace, and a read with none gets no workspace grant (a person's own
- * files still pass). Returns a 404 `NextResponse` on any failure so callers can
- * `return` it immediately; returns `null` when access is granted.
+ * caller must state the workspace, and a read with none gets no workspace grant. The user's
+ * personal files pass only when the call runs for them ({@link toolFileReadBounds}). Returns a
+ * 404 `NextResponse` on any failure so callers can `return` it immediately; returns `null` when
+ * access is granted.
  */
 export async function assertToolFileAccess(
   key: unknown,
@@ -857,9 +865,13 @@ export async function assertToolFileAccess(
     return NextResponse.json({ success: false, error: 'File not found' }, { status: 404 })
   }
   const { userId, workspaceId } = reader
-  const hasAccess = await verifyFileAccess(key, userId, undefined, undefined, {
-    workspaceId: workspaceId ?? null,
-  })
+  const hasAccess = await verifyFileAccess(
+    key,
+    userId,
+    undefined,
+    undefined,
+    toolFileReadBounds(reader)
+  )
   if (!hasAccess) {
     routeLogger.warn('File access denied for user', { requestId, userId, workspaceId, key })
     return NextResponse.json({ success: false, error: 'File not found' }, { status: 404 })

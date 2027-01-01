@@ -7,7 +7,7 @@ Export a knowledge base as a `.simkb.zip` archive. It carries the base's configu
 
 ## Access and scope
 
-Export requires at least workspace read access and the **Knowledge Base Export** capability. Enterprise permission groups can restrict members' exports. The API accepts supported personal credentials or a workspace API key; OAuth callers need `api:read`. A workspace API key uses its workspace role and operation policy rather than a member's permission group. See [API authentication](/api-reference/authentication).
+Export requires workspace read access and the **Knowledge Base Export** [permission](/platform/enterprise/access-control). The API accepts supported personal credentials or a workspace API key; OAuth callers need `api:read`. A workspace API key uses its workspace role and operation policy rather than a member's permission group. See [API authentication](/api-reference/authentication).
 
 The archive includes active, included documents readable by the workspace as a whole. It does not include every document a particular member can personally access through source permissions. Archived, deleted, and excluded documents are left out.
 
@@ -15,7 +15,7 @@ Documents with neither a stored file nor completed chunks are omitted. A documen
 
 ## Download the archive
 
-Right-click a base in the knowledge base list and choose **Export**, or open the base and choose **Export** in its header. The download is named `<base name>.simkb.zip`.
+Choose **Export** from a base's menu or header. The download is named `<base name>.simkb.zip`.
 
 ### API
 

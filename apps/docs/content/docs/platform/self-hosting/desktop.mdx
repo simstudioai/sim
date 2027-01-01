@@ -6,19 +6,16 @@ description: Connect the macOS desktop app to a Sim deployment you operate
 import { Callout } from '@/components/ui/callout'
 import { Step, Steps } from '@/components/ui/steps'
 
-Install the official Sim desktop app and connect it to your deployment. You do not need a custom build to change servers. The app is macOS-only; use the web app on other platforms. See [Sim Desktop](/desktop) for general installation and use.
+The official Sim desktop app connects to any deployment; changing servers needs no custom build. The app is macOS-only; use the web app on other platforms. See [Sim Desktop](/desktop) for general installation and use.
 
 ## Server prerequisites [#requirements-for-the-server-url]
 
 - Use the origin your server serves, including scheme, hostname, and port. Paths are ignored.
+- Use the final origin, not a redirecting alias: if `sim.example.com` redirects to `www.sim.example.com`, enter the `www` origin. Origins are matched exactly, so an alias can break sign-in.
 - HTTPS is required except for `localhost`, `127.0.0.1`, and `::1`, which allow HTTP for local testing.
 - Do not include credentials in the URL.
-- Use a certificate trusted by macOS.
+- Use a certificate macOS trusts: a publicly trusted one, or a private CA installed in the system trust store. Certificate errors have no "continue anyway" option.
 - Allow your Sim server to reach `api.github.com` and `github.com` for official installer and update lookup.
-
-<Callout type="warn">
-  Use the final served origin, not a redirecting alias. If `sim.example.com` redirects to `www.sim.example.com`, enter the `www` origin. The shell checks origins exactly; an alias can strand sign-in. Certificate errors are rejected without a “continue anyway” option. Install a private CA in the system trust store or use a publicly trusted certificate.
-</Callout>
 
 ## Install and connect
 
@@ -73,9 +70,7 @@ Window size, zoom, theme, notification preferences, tray, and launch-at-login se
 
 ## Recover a wrong server URL [#recovering-from-a-wrong-server-url]
 
-The **Can't connect** page reports a DNS, timeout, or TLS failure. Select **Change server** to open the picker with the current value prefilled. No filesystem change is needed to correct a typo.
-
-A private or self-signed certificate must be trusted by macOS; otherwise the app shows **Connection isn't secure**. A correct URL does not bypass certificate validation.
+The **Can't connect** page reports a DNS, timeout, or TLS failure. Select **Change server** to correct the URL. A certificate macOS does not trust shows **Connection isn't secure** instead; see [Server prerequisites](#requirements-for-the-server-url).
 
 ## Installer and update endpoints [#your-deployment-already-serves-the-installer]
 
@@ -105,10 +100,10 @@ The default origin applies to fresh installs; the server picker remains availabl
 
 The baked default determines the app's identity, data directory, and single-instance lock. A loopback default (`localhost`, `127.0.0.1`, or `::1`) produces a separate Local app; a default on your own domain produces the standard Sim app. A Local build can still be pointed at another HTTPS server, but changing servers does not turn it into a standard build or change its update eligibility.
 
-`package:share` instead writes `apps/desktop/release/<channel-slug>/<channel-slug>-<version>-<arch>.<ext>` and disables trusted timestamps. Use `package:mac` for notarized distribution.
+`package:share` instead writes `apps/desktop/release/<channel-slug>/<channel-slug>-<version>-<arch>.<ext>` without a trusted timestamp (`-c.mac.timestamp=none`), so Apple will not notarize it. Use `package:mac` for distribution.
 
 <Callout type="warn">
-  Your custom build needs your own signing and notarization. Set `CSC_LINK` and `CSC_KEY_PASSWORD` for Developer ID signing, and `CSC_INSTALLER_LINK` and `CSC_INSTALLER_KEY_PASSWORD` for a Developer ID Installer certificate to sign the `.pkg`. Set `APPLE_API_KEY` to the absolute path of the App Store Connect `.p8` file, plus `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, and `APPLE_TEAM_ID`. A leading `~` is not expanded. `package:share` passes `-c.mac.timestamp=none`; Apple notarization requires a secure timestamp, so that output cannot be notarized even with credentials configured.
+  Your custom build needs your own signing and notarization. Set `CSC_LINK` and `CSC_KEY_PASSWORD` for Developer ID signing, and `CSC_INSTALLER_LINK` and `CSC_INSTALLER_KEY_PASSWORD` for a Developer ID Installer certificate to sign the `.pkg`. Set `APPLE_API_KEY` to the absolute path of the App Store Connect `.p8` file, plus `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, and `APPLE_TEAM_ID`. A leading `~` is not expanded.
 </Callout>
 
 ### Runtime override [#overriding-the-server-at-runtime]

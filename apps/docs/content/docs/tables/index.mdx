@@ -40,7 +40,7 @@ The type determines how a column stores and displays values.
 | **JSON** | Any JSON value | `{ "tier": "pro" }` |
 | **Select** | One or several configured options | `Pro` |
 
-Safe conversions are accepted, such as a numeric string into a Number column. Unsupported optional values can become empty in the editor or workflow writes; the public v2 API rejects invalid writes. Produce typed values and inspect the saved result.
+Safe conversions are accepted, such as a numeric string into a Number column. Other invalid optional values can be saved as empty in the editor or workflow writes; the public v2 API rejects them.
 
 Currency stores the number itself, which filters, sorts, and exports use. Changing the selected currency relabels existing amounts; it does not convert them.
 

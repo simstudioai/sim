@@ -78,22 +78,28 @@ const FEATURE_FLAGS = {
       'Supports organization rollout; disabled by default.',
     fallback: 'MEETINGS',
   },
+  'meeting-call-notice': {
+    description:
+      'Let organizations choose to have Sim Desktop post the recording notice in the call chat ' +
+      '(Zoom, Teams, Google Meet). Supports organization rollout; disabled by default.',
+    fallback: 'MEETING_CALL_NOTICE',
+  },
   'meetings-included': {
     description:
       'Include meeting notes in an organization’s plan: its usage is recorded at no cost and never ' +
       'counts against, or is stopped by, a usage limit. Organization targeting only; AppConfig-only.',
     fallback: null,
   },
-  'mothership-model-selector': {
-    description:
-      'Show the Mothership model selector, model-specific effort levels, and Fast for supported ' +
-      'models. Global on/off only; disabled uses Astra with simplified effort labels.',
-    fallback: 'MSHIP_MODEL_SELECTOR',
-  },
   'agent-memory-history': {
     description:
       'Capture durable Workflow Agent tool history and continue existing retries. Supports workspace rollout targeting; version-aware memory storage remains active when capture is disabled.',
     fallback: 'AGENT_MEMORY_HISTORY',
+  },
+  'assistant-document-memory': {
+    description:
+      "Bind the assistant's crawler to members' connected accounts, unless they opt out: crawling, " +
+      'reader access tokens and document refreshes. Organization targeting only; disabled by default.',
+    fallback: 'ASSISTANT_DOCUMENT_MEMORY',
   },
   'zoom-search': {
     description:
@@ -106,15 +112,6 @@ const FEATURE_FLAGS = {
       'targeting for setup, personal connections, and bot execution. Off-AppConfig falls back ' +
       'to SLACK_SEARCH_SHARED_APP.',
     fallback: 'SLACK_SEARCH_SHARED_APP',
-  },
-  'gitlab-combined-group-search': {
-    description:
-      'Search an organization’s administrator-managed GitLab group sources with CSV permissions ' +
-      'that share a host, token and settings as one account: one instance-wide request per ' +
-      'collection instead of one per group. Results follow each group’s daily import for project ' +
-      'moves and grants. Supports organization rollout; disabled by default. ' +
-      'Off-AppConfig falls back to GITLAB_COMBINED_GROUP_SEARCH.',
-    fallback: 'GITLAB_COMBINED_GROUP_SEARCH',
   },
   'trigger-eu-region': {
     description:
@@ -140,21 +137,6 @@ const FEATURE_FLAGS = {
       'modes use workspaceId; workspace retrieval defaults may additionally use user/admin ' +
       'targeting. Off-AppConfig falls back to KNOWLEDGE_MEMBER_ACCESS.',
     fallback: 'KNOWLEDGE_MEMBER_ACCESS',
-  },
-  'organization-activity-rollup-reads': {
-    description:
-      'Serve organization activity summaries and breakdowns from the hourly workflow activity ' +
-      'rollup where it covers the window, with identical results. Supports organization rollout; ' +
-      'off by default, which reads the source tables. Off-AppConfig falls back to ' +
-      'ORGANIZATION_ACTIVITY_ROLLUP_READS.',
-    fallback: 'ORGANIZATION_ACTIVITY_ROLLUP_READS',
-  },
-  'activity-rollup-maintenance': {
-    description:
-      'Run the activity rollup pass on its cron: backfill and maintain workflow_activity_hourly. ' +
-      'Global on/off only; off by default, which starts no pass. Off-AppConfig falls back to ' +
-      'ACTIVITY_ROLLUP_MAINTENANCE.',
-    fallback: 'ACTIVITY_ROLLUP_MAINTENANCE',
   },
 } satisfies Record<string, FeatureFlagDefinition>
 

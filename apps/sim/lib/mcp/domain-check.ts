@@ -55,6 +55,16 @@ export class McpDnsResolutionError extends Error {
 }
 
 /**
+ * True when the egress policy or the `ALLOWED_MCP_DOMAINS` allowlist refused an MCP URL. Unlike
+ * {@link isMcpUrlRefusal} it includes the allowlist and excludes a hostname that does not exist.
+ */
+export function isMcpEgressRefusal(
+  error: unknown
+): error is McpSsrfError | McpDomainNotAllowedError {
+  return error instanceof McpSsrfError || error instanceof McpDomainNotAllowedError
+}
+
+/**
  * True when an MCP URL was refused because of what the caller supplied: the egress policy
  * refused the destination, or its hostname provably does not exist. A transient DNS failure
  * is not one, so it stays a server fault.

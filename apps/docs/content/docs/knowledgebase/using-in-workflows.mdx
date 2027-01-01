@@ -30,9 +30,7 @@ A query matches chunks by meaning. For example, “refund timelines” can match
 | Tags only | Return matching chunks up to **Number of Results**, without vector ranking or a query-embedding call. |
 | Query and tags | Narrow the document set with tags, then retrieve within that set. |
 
-Provide a query, tag filters, or both.
-
-**Tag Filters** have a **Tag**, **Operator**, and **Value**. For example, `Department equals "Billing"` restricts the search to billing documents. Add filters with the **+** button; they combine with AND, so a document must match all of them. Values can be fixed strings or references such as `<start.department>`.
+**Tag Filters** have a **Tag**, **Operator**, and **Value**. For example, `Department equals "Billing"` restricts the search to billing documents. Filters combine with AND, so a document must match all of them. Values can be fixed strings or references such as `<start.department>`.
 
 Tags narrow candidates; they do not reduce the query-embedding charge. See [Tags and filtering](/knowledgebase/tags) for types, operators, and slot limits.
 

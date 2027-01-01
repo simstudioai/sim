@@ -110,7 +110,7 @@ In an audit-log row:
 - `impersonatedBy` is the user ID of the Sim operator who was acting as `actorId`, or null.
 - `requestId` groups the entries one request wrote. It is null when no single request did, as for background work, and in entries recorded before this field existed.
 
-Inspect real rows before building parsers or detection rules. See [Audit events](/platform/enterprise/audit-events) for the `action` names and what each one means. Repeats of one event can arrive as one row that counts them, so read `metadata.rollup.entries` before counting rows in a rule. See [Merged entries](/platform/enterprise/audit-logs#merged-entries).
+See [Audit events](/platform/enterprise/audit-events) for the `action` names. Repeats of one event can arrive as one row that counts them, so count with `metadata.rollup.entries` in detection rules. See [Merged entries](/platform/enterprise/audit-logs#merged-entries).
 
 ## Cadence and latency
 
@@ -132,7 +132,7 @@ When three runs in a row fail, Sim emails organization owners and admins and rec
 
 ## Network requirements
 
-Sim connects to the destination from its own servers. Allow Sim's outbound traffic through your firewall and the destination's network rules.
+Sim connects to the destination from its own servers, so the destination must accept Sim's outbound traffic.
 
 <Callout type="info">
 If your organization sends outbound traffic through a dedicated egress gateway, destinations must use HTTPS on port 443. A webhook, Splunk, or storage endpoint on another port, or over plain HTTP, fails, including Splunk Enterprise's default HEC port 8088.

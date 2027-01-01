@@ -109,25 +109,32 @@ describe('resolveSelectorReferences', () => {
     )
   })
 
-  it('projects missing, inaccessible, embedded, and runtime references to one context error', async () => {
+  it('projects missing and inaccessible references to one indistinguishable context error', async () => {
     environmentUtilsMockFns.mockResolveEffectiveEnvironmentVariables.mockResolvedValue({})
 
-    const contexts = [
-      { host: '{{MISSING}}', username: 'user', password: 'password' },
-      { host: '{{INACCESSIBLE_SHARED}}', username: 'user', password: 'password' },
-      { host: 'imap.{{HOST}}', username: 'user', password: 'password' },
-      { host: '<block.output>', username: 'user', password: 'password' },
-    ]
-
-    for (const context of contexts) {
+    for (const host of ['{{MISSING}}', '{{INACCESSIBLE_SHARED}}']) {
       await expect(
         resolveSelectorReferences({
           ...baseInput,
-          context,
+          context: { host, username: 'user', password: 'password' },
           request: { kind: 'list' },
           protectedValues: createSelectorProtectedValues(),
         })
       ).rejects.toEqual(new SelectorContextUnavailableError())
+    }
+  })
+
+  it('names the field holding a reference a selector cannot resolve, never its value', async () => {
+    for (const host of ['imap.{{HOST}}', '<block.output>']) {
+      const error = await resolveSelectorReferences({
+        ...baseInput,
+        context: { host, username: 'user', password: 'password' },
+        request: { kind: 'list' },
+        protectedValues: createSelectorProtectedValues(),
+      }).catch((caught: unknown) => caught)
+
+      expect(error).toMatchObject({ reason: 'unresolvable_reference', fields: ['host'] })
+      expect((error as Error).message).not.toContain(host)
     }
   })
 })

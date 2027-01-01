@@ -3,9 +3,9 @@ import {
   brexIdempotencyHeader,
   defineBrexKeyedSite,
 } from '@/tools/brex/idempotency'
-import type { BrexCreateTransferParams, BrexCreateTransferResponse } from '@/tools/brex/types'
-import { BREX_MONEY_PROPERTIES } from '@/tools/brex/types'
-import { BREX_API_BASE, buildBrexHeaders, parseBrexJson } from '@/tools/brex/utils'
+import type { BrexCreateTransferParams, BrexGetTransferResponse } from '@/tools/brex/types'
+import { BREX_TRANSFER_OUTPUTS } from '@/tools/brex/types'
+import { BREX_API_BASE, buildBrexHeaders, mapBrexTransfer, parseBrexJson } from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -16,7 +16,7 @@ const DELIVERY = defineBrexKeyedSite(
 
 export const brexCreateTransferTool: ToolConfig<
   BrexCreateTransferParams & BrexDeliveryContextParams,
-  BrexCreateTransferResponse
+  BrexGetTransferResponse
 > = {
   id: 'brex_create_transfer',
   name: 'Brex Create Transfer',
@@ -125,83 +125,8 @@ export const brexCreateTransferTool: ToolConfig<
 
   transformResponse: async (response) => {
     const data = await parseBrexJson(response)
-    return {
-      success: true,
-      output: {
-        id: data.id ?? '',
-        counterparty: data.counterparty ?? null,
-        description: data.description ?? null,
-        paymentType: data.payment_type ?? '',
-        amount: data.amount ?? null,
-        processDate: data.process_date ?? null,
-        originatingAccount: data.originating_account ?? null,
-        status: data.status ?? '',
-        cancellationReason: data.cancellation_reason ?? null,
-        estimatedDeliveryDate: data.estimated_delivery_date ?? null,
-        creatorUserId: data.creator_user_id ?? null,
-        createdAt: data.created_at ?? null,
-        displayName: data.display_name ?? null,
-        externalMemo: data.external_memo ?? null,
-        isPproEnabled: data.is_ppro_enabled ?? null,
-      },
-    }
+    return { success: true, output: mapBrexTransfer(data) }
   },
 
-  outputs: {
-    id: { type: 'string', description: 'Unique transfer ID' },
-    counterparty: { type: 'json', description: 'Transfer counterparty details', optional: true },
-    description: { type: 'string', description: 'Description of the transfer', optional: true },
-    paymentType: {
-      type: 'string',
-      description:
-        'Payment type (ACH, DOMESTIC_WIRE, CHEQUE, INTERNATIONAL_WIRE, BOOK_TRANSFER, STABLECOIN)',
-    },
-    amount: {
-      type: 'json',
-      description: 'Transfer amount',
-      optional: true,
-      properties: BREX_MONEY_PROPERTIES,
-    },
-    processDate: { type: 'string', description: 'Transaction processing date', optional: true },
-    originatingAccount: {
-      type: 'json',
-      description: 'Originating account details for the transfer',
-      optional: true,
-    },
-    status: {
-      type: 'string',
-      description: 'Transfer status (PROCESSING, SCHEDULED, PENDING_APPROVAL, FAILED, PROCESSED)',
-    },
-    cancellationReason: {
-      type: 'string',
-      description: 'Reason the transfer was canceled',
-      optional: true,
-    },
-    estimatedDeliveryDate: {
-      type: 'string',
-      description: 'Estimated delivery date for the transfer',
-      optional: true,
-    },
-    creatorUserId: {
-      type: 'string',
-      description: 'ID of the user who created the transfer',
-      optional: true,
-    },
-    createdAt: {
-      type: 'string',
-      description: 'Creation timestamp of the transfer',
-      optional: true,
-    },
-    displayName: {
-      type: 'string',
-      description: 'Human-readable name of the transfer',
-      optional: true,
-    },
-    externalMemo: { type: 'string', description: 'External memo of the transfer', optional: true },
-    isPproEnabled: {
-      type: 'boolean',
-      description: 'Whether Principal Protection (PPRO) is enabled for the transfer',
-      optional: true,
-    },
-  },
+  outputs: BREX_TRANSFER_OUTPUTS,
 }

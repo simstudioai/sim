@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { createDeferred, type Deferred, flushMacrotask } from '@sim/testing'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { previewConfluence, readAtlassian, searchAtlassian } from '@/lib/knowledge/live/atlassian'
-import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { NATIVE_SEARCH_REQUEST_BUDGET, NativeSearchError } from '@/lib/knowledge/live/http'
+import { createPolicyVerifier } from '@/lib/knowledge/live/policy'
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import type { NativeClient } from '@/lib/knowledge/live/types'
 
@@ -157,7 +159,7 @@ describe('Confluence live documents', () => {
     expect(page.documents[2]?.accessMetadata).toEqual({ spaceKey: 'ENG' })
   })
 
-  it('drops native CQL matches that the page and blog post reads cannot open', async () => {
+  it('drops native CQL matches that the page and blog post reads cannot open, as filtered rather than missed', async () => {
     const api = client({
       '/ex/confluence/cloud/wiki/rest/api/search': {
         results: [
@@ -180,7 +182,28 @@ describe('Confluence live documents', () => {
       { id: '123', kind: 'page' },
     ])
     expect(page.message).toContain('cannot be read')
+    expect(page.partial).toBe(false)
+  })
+
+  it('reports a page match it could not open as a coverage gap', async () => {
+    const api = client({
+      '/ex/confluence/cloud/wiki/rest/api/search': {
+        results: [
+          { content: { id: '123', type: 'page', title: 'Runbook' } },
+          { content: { id: '', type: 'page', title: 'Runbook draft' } },
+        ],
+        _links: {},
+      },
+    })
+    const page = await searchAtlassian(api, 'confluence', {
+      query: '',
+      native: { provider: 'confluence', query: 'title ~ "runbook"' },
+      limit: 10,
+      scopes: [],
+    })
+    expect(page.documents.map(({ id }) => id)).toEqual(['123'])
     expect(page.partial).toBe(true)
+    expect(page.message ?? '').not.toContain('cannot be read')
   })
 
   it('keeps the search excerpt when a previewed page body has no text', async () => {
@@ -254,6 +277,37 @@ describe('Jira any-term search', () => {
   })
 })
 
+describe('Jira selected-project search', () => {
+  it('checks each hit by the project its search response named, without reading the issue', async () => {
+    const json = vi.fn(async (path: string, options?: { body?: { fields?: string[] } }) => {
+      if (path === '/oauth/token/accessible-resources') return [SITE]
+      if (!path.endsWith('/search/jql')) throw new Error(`Unexpected request: ${path}`)
+      const project = options?.body?.fields?.includes('project') ? { project: { key: 'ENG' } } : {}
+      return { issues: [{ key: 'ENG-1', fields: { summary: 'Billing', ...project } }] }
+    })
+    const api: NativeClient = { json, text: vi.fn(), bytes: vi.fn() }
+    const policy = (included: string[]) => ({
+      ...defaultLiveSearchPolicy(),
+      mode: 'selected' as const,
+      included,
+    })
+    const page = await searchAtlassian(api, 'jira', {
+      query: 'billing',
+      limit: 25,
+      scopes: [],
+      policy: policy(['ENG']),
+    })
+    const [hit] = page.documents
+    if (!hit) throw new Error('Expected a search hit')
+    expect(
+      await createPolicyVerifier('jira', policy(['ENG']), api, '')(hit, hit.accessMetadata)
+    ).toBe(true)
+    expect(
+      await createPolicyVerifier('jira', policy(['HR']), api, '')(hit, hit.accessMetadata)
+    ).toBe(false)
+  })
+})
+
 describe('Atlassian query refusals', () => {
   /** Refuses every Jira search the way Jira refuses JQL it cannot run. */
   const refusing: NativeClient = {
@@ -307,13 +361,20 @@ describe('Confluence plain search ranking', () => {
   const query = { query: 'merge train service', limit: 2, scopes: [] }
   const overflowing = { ids: ['old-1', 'old-2'], more: true }
 
-  it('ranks an all-terms match too large for one page with relevance search', async () => {
+  it('ranks an all-terms match too large for one page with relevance search, as more results rather than a gap', async () => {
     const api = confluence(overflowing, ['best', 'next'])
     const page = await searchAtlassian(api, 'confluence', query)
     expect(page.documents.map((document) => document.id)).toEqual(['best', 'next'])
     expect(page.hasMore).toBe(true)
-    expect(page.partial).toBe(true)
+    expect(page.partial).toBe(false)
     expect(page.nextCursor).toBeUndefined()
+  })
+
+  it('still reports a page the all-terms search returned without an ID after relevance ranking', async () => {
+    const api = confluence({ ids: ['old-1', ''], more: true }, ['best', 'next'])
+    const page = await searchAtlassian(api, 'confluence', query)
+    expect(page.documents.map((document) => document.id)).toEqual(['best', 'next'])
+    expect(page.partial).toBe(true)
   })
 
   it.each([
@@ -495,5 +556,365 @@ describe('Atlassian site coverage', () => {
     await expect(
       searchAtlassian(grant([OTHER]), 'confluence', { ...newest, policy })
     ).rejects.toThrow('no site this source allows (acme.atlassian.net)')
+  })
+})
+
+describe('Jira date order', () => {
+  const OTHER = { id: 'other', url: 'https://beta.atlassian.net' }
+  /** A grant reaching `sites`, whose every Jira search returns issues updated at `updated`, in order. */
+  const sorted = (sites: unknown[], updated: string[]): NativeClient => ({
+    json: vi.fn(async (path: string) =>
+      path === '/oauth/token/accessible-resources'
+        ? sites
+        : {
+            issues: updated.map((date, index) => ({
+              key: `ENG-${index}`,
+              fields: { summary: 'Launch', updated: date },
+            })),
+            nextPageToken: 'next',
+          }
+    ),
+    text: vi.fn(),
+    bytes: vi.fn(),
+  })
+  const newest = { query: 'launch', limit: 10, scopes: [], filters: { sortBy: 'newest' as const } }
+  const inOrder = ['2026-09-03T00:00:00.000Z', '2026-09-02T00:00:00.000Z']
+
+  it('marks a lone site’s page that came back newest first as date-ordered', async () => {
+    const page = await searchAtlassian(sorted([SITE], inOrder), 'jira', newest)
+    expect(page.dateOrdered).toBe(true)
+  })
+
+  it('does not mark a page whose dates are out of the order asked for', async () => {
+    const page = await searchAtlassian(sorted([SITE], [...inOrder].reverse()), 'jira', newest)
+    expect(page.dateOrdered).toBeUndefined()
+  })
+
+  it('does not mark pages of several sites, which interleave by rank', async () => {
+    const page = await searchAtlassian(sorted([SITE, OTHER], inOrder), 'jira', newest)
+    expect(page.dateOrdered).toBeUndefined()
+  })
+})
+
+describe('Confluence pages slow to render', () => {
+  const NOTICE = 'Coverage incomplete: Confluence was too slow to render this page'
+  const STORED = {
+    id: '123',
+    title: 'Runbook',
+    body: {
+      storage: {
+        value:
+          '<p>Restart the worker.</p><ac:structured-macro ac:name="jira"><ac:parameter ac:name="jqlQuery">project = OPS</ac:parameter></ac:structured-macro>',
+      },
+    },
+    version: { createdAt: '2026-09-18T04:50:29.778Z' },
+    _links: { webui: '/spaces/ENG/pages/123/Runbook' },
+  }
+
+  /**
+   * Serves each path by body format: `hang` holds the request until its signal aborts, as a page
+   * Confluence is still rendering does, `late` fails it after six seconds whatever its signal, and
+   * an Error is thrown as the request's failure.
+   */
+  function confluence(routes: Record<string, unknown>) {
+    const json = vi.fn(
+      (path: string, options?: { query?: Record<string, string>; signal?: AbortSignal }) => {
+        if (path === '/oauth/token/accessible-resources') return Promise.resolve([SITE])
+        const route = routes[`${path}?${options?.query?.['body-format']}`]
+        // A transport can settle a stopped request late, after the render wait also ran out.
+        if (route === 'late')
+          return new Promise((_, reject) =>
+            setTimeout(() => reject(new DOMException('Timed out', 'TimeoutError')), 6_000)
+          )
+        if (route === 'hang')
+          return new Promise((_, reject) => {
+            options?.signal?.addEventListener('abort', () => reject(options.signal?.reason))
+          })
+        if (route instanceof Error) return Promise.reject(route)
+        if (route === undefined) return Promise.reject(new Error(`Unexpected request: ${path}`))
+        return Promise.resolve(route)
+      }
+    )
+    const api: NativeClient = { json: json as NativeClient['json'], text: vi.fn(), bytes: vi.fn() }
+    const formats = () =>
+      json.mock.calls
+        .filter(([path]) => path !== '/oauth/token/accessible-resources')
+        .map(([path, options]) => `${path}?${options?.query?.['body-format']}`)
+    return { api, formats }
+  }
+  const notFound = () =>
+    new NativeSearchError('unavailable', 'Provider request failed (404).', undefined, 404)
+
+  afterEach(() => vi.useRealTimers())
+
+  it('reads the stored body with a notice when the page outlasts its render wait', async () => {
+    vi.useFakeTimers()
+    const { api, formats } = confluence({
+      [`${v2}/pages/123?view`]: 'hang',
+      [`${v2}/pages/123?storage`]: STORED,
+    })
+    const read = readAtlassian(api, 'confluence', '123', 'cloud', 'page')
+    await vi.advanceTimersByTimeAsync(3_999)
+    expect(formats()).toEqual([`${v2}/pages/123?view`])
+    await vi.advanceTimersByTimeAsync(1)
+    const document = await read
+    expect(document).toMatchObject({
+      title: 'Runbook',
+      content: expect.stringMatching(new RegExp(`^${NOTICE}.*\\n\\nRestart the worker\\.$`, 's')),
+      modifiedAt: '2026-09-18T04:50:29.778Z',
+      url: 'https://acme.atlassian.net/wiki/spaces/ENG/pages/123/Runbook',
+    })
+    expect(document.content).not.toContain('project = OPS')
+  })
+
+  it('adds no notice when a legacy reference turns out to be a blog post that renders', async () => {
+    vi.useFakeTimers()
+    const { api, formats } = confluence({
+      [`${v2}/pages/9?view`]: 'hang',
+      [`${v2}/pages/9?storage`]: notFound(),
+      [`${v2}/blogposts/9?view`]: {
+        id: '9',
+        title: 'Release notes',
+        body: { view: { value: '<p>Shipped.</p>' } },
+      },
+    })
+    const read = readAtlassian(api, 'confluence', '9', 'cloud')
+    await vi.advanceTimersByTimeAsync(4_000)
+    await expect(read).resolves.toMatchObject({ kind: 'blogpost', content: 'Shipped.' })
+    expect(formats()).toEqual([
+      `${v2}/pages/9?view`,
+      `${v2}/pages/9?storage`,
+      `${v2}/blogposts/9?view`,
+    ])
+  })
+
+  it('keeps a page read failure that came before the render wait ran out', async () => {
+    const failure = new NativeSearchError(
+      'unavailable',
+      'Provider request failed (500).',
+      undefined,
+      500
+    )
+    const { api, formats } = confluence({
+      [`${v2}/pages/123?view`]: failure,
+      [`${v2}/pages/123?storage`]: STORED,
+    })
+    await expect(readAtlassian(api, 'confluence', '123', 'cloud', 'page')).rejects.toBe(failure)
+    expect(formats()).toEqual([`${v2}/pages/123?view`])
+  })
+
+  it('does not read the stored body once the read stopped because the site is gone', async () => {
+    vi.useFakeTimers()
+    const { api, formats } = confluence({
+      [`${v2}/pages/123?view`]: 'late',
+      [`${v2}/pages/123?storage`]: STORED,
+    })
+    const siteLost: NativeClient = {
+      ...api,
+      json: vi.fn((path: string, options?: { signal?: AbortSignal }) =>
+        path === '/oauth/token/accessible-resources'
+          ? new Promise((resolve) => setTimeout(() => resolve([]), 1_000))
+          : api.json(path, options)
+      ) as NativeClient['json'],
+    }
+    const read = readAtlassian(siteLost, 'confluence', '123', 'cloud', 'page')
+    read.catch(() => {})
+    await vi.advanceTimersByTimeAsync(10_000)
+    await expect(read).rejects.toMatchObject({ diagnosticCode: 'no_accessible_site' })
+    expect(formats()).toEqual([`${v2}/pages/123?view`])
+  })
+})
+
+describe('Atlassian document reads', () => {
+  const issuePath = '/ex/jira/cloud/rest/api/3/issue/ENG-1'
+  /** Holds each request open until the test settles it, recording the signal it was sent with. */
+  function held() {
+    const pending = new Map<string, Deferred<unknown>>()
+    const signals = new Map<string, AbortSignal | undefined>()
+    const api: NativeClient = {
+      json: vi.fn((path: string, options?: { signal?: AbortSignal }) => {
+        const request = createDeferred<unknown>()
+        pending.set(path, request)
+        signals.set(path, options?.signal)
+        return request.promise
+      }) as NativeClient['json'],
+      text: vi.fn(),
+      bytes: vi.fn(),
+    }
+    return { api, pending, signals }
+  }
+
+  it('reads the issue while the site lookup runs, and links it to the site', async () => {
+    const { api, pending } = held()
+    const read = readAtlassian(api, 'jira', 'ENG-1', 'cloud')
+    await Promise.resolve()
+    expect([...pending.keys()]).toEqual(['/oauth/token/accessible-resources', issuePath])
+    pending.get(issuePath)?.resolve({ key: 'ENG-1', fields: { summary: 'Launch' } })
+    pending.get('/oauth/token/accessible-resources')?.resolve([SITE])
+    await expect(read).resolves.toMatchObject({
+      id: 'ENG-1',
+      title: 'ENG-1: Launch',
+      url: 'https://acme.atlassian.net/browse/ENG-1',
+    })
+  })
+
+  it('names the lost site and stops the read when the grant no longer reaches it', async () => {
+    const { api, pending, signals } = held()
+    const read = readAtlassian(api, 'jira', 'ENG-1', 'cloud')
+    await Promise.resolve()
+    pending.get('/oauth/token/accessible-resources')?.resolve([{ id: 'other', url: SITE.url }])
+    await expect(read).rejects.toMatchObject({
+      status: 'reconnect',
+      diagnosticCode: 'no_accessible_site',
+      message: expect.stringContaining('no longer reaches'),
+    })
+    expect(signals.get(issuePath)?.aborted).toBe(true)
+
+    const failed = held()
+    const failedRead = readAtlassian(failed.api, 'confluence', '123', 'cloud', 'page')
+    await Promise.resolve()
+    failed.pending.get(`${v2}/pages/123`)?.reject(new Error('Not found'))
+    failed.pending.get('/oauth/token/accessible-resources')?.resolve([])
+    await expect(failedRead).rejects.toMatchObject({
+      status: 'reconnect',
+      diagnosticCode: 'no_accessible_site',
+      message: expect.stringContaining('no longer reaches'),
+    })
+  })
+})
+
+describe('Atlassian searches from the sites a connection listed recently', () => {
+  const A = { id: 'a', url: 'https://a.atlassian.net' }
+  const B = { id: 'b', url: 'https://b.atlassian.net' }
+  const input = { query: 'launch plan', limit: 10, scopes: [] }
+  const accessible = '/oauth/token/accessible-resources'
+
+  /**
+   * An Atlassian API with a request budget like the native client's, whose site list is held until
+   * released. Each site answers one match named for it, and Confluence a next page, so a plain
+   * search also runs its relevance search.
+   */
+  function atlassianApi(budget = NATIVE_SEARCH_REQUEST_BUDGET) {
+    let charged = 0
+    const charge = () => {
+      if (++charged > budget)
+        throw new NativeSearchError('unavailable', 'Request budget reached. Narrow the query.')
+    }
+    const listed = createDeferred<unknown>()
+    const searched: { cloudId: string; signal?: AbortSignal }[] = []
+    const api: NativeClient = {
+      charge,
+      remaining: () => Math.max(0, budget - charged),
+      json: vi.fn(async (path: string, options?: { signal?: AbortSignal; uncharged?: boolean }) => {
+        if (!options?.uncharged) charge()
+        if (path === accessible) return listed.promise
+        const cloudId = path.split('/')[3] ?? ''
+        searched.push({ cloudId, signal: options?.signal })
+        return path.includes('/jira/')
+          ? { issues: [{ key: `${cloudId}-1`, fields: { summary: `Launch ${cloudId}` } }] }
+          : {
+              results: [{ content: { id: cloudId, type: 'page', title: `Launch ${cloudId}` } }],
+              _links: { next: '/wiki/rest/api/search?cursor=more' },
+            }
+      }),
+      text: vi.fn(),
+      bytes: vi.fn(),
+    }
+    return {
+      api,
+      searched,
+      charged: () => charged,
+      release: (rows: unknown[]) => listed.resolve(rows),
+      fail: (error: unknown) => listed.reject(error),
+    }
+  }
+  /** Fills the recent site list of `accountId` with these sites. */
+  async function listRecently(accountId: string, rows: unknown[]) {
+    const earlier = atlassianApi()
+    earlier.release(rows)
+    await searchAtlassian(earlier.api, 'jira', { ...input, accountId })
+  }
+
+  it.each(['jira', 'confluence'] as const)(
+    'starts %s searches of the recent sites before the current list arrives',
+    async (provider) => {
+      await listRecently(`early-${provider}`, [A, B])
+      const now = atlassianApi()
+      const search = searchAtlassian(now.api, provider, {
+        ...input,
+        accountId: `early-${provider}`,
+      })
+      await flushMacrotask()
+      expect(now.searched.map(({ cloudId }) => cloudId)).toEqual(['a', 'b'])
+      now.release([A, B])
+      await search
+    }
+  )
+
+  it('leaves out, cancels and never charges a site removed since the recent list', async () => {
+    await listRecently('removed', [A, B])
+    const now = atlassianApi()
+    const search = searchAtlassian(now.api, 'jira', { ...input, accountId: 'removed' })
+    await flushMacrotask()
+    now.release([A])
+    const result = await search
+    expect(result.documents.map(({ container }) => container)).toEqual(['a'])
+    expect(now.searched.find(({ cloudId }) => cloudId === 'b')?.signal?.aborted).toBe(true)
+    expect(now.charged()).toBe(2)
+  })
+
+  it.each(['jira', 'confluence'] as const)(
+    'answers %s exactly as a search without the recent list, spending the same budget',
+    async (provider) => {
+      const moved = { ...A, url: 'https://moved.atlassian.net' }
+      const current = [B, { id: 'new', url: 'https://new.atlassian.net' }, A]
+      await listRecently(`same-${provider}`, [moved, { id: 'gone', url: 'https://gone.net' }, B])
+      const cold = atlassianApi()
+      cold.release(current)
+      const expected = await searchAtlassian(cold.api, provider, input)
+      const now = atlassianApi()
+      const search = searchAtlassian(now.api, provider, { ...input, accountId: `same-${provider}` })
+      await flushMacrotask()
+      now.release(current)
+      expect(await search).toEqual(expected)
+      expect(now.charged()).toBe(cold.charged())
+    }
+  )
+
+  it('fails with the site list error and cancels the recent sites', async () => {
+    await listRecently('failed', [A])
+    const now = atlassianApi()
+    const failure = new NativeSearchError('rate_limited', 'Provider rate limit reached.')
+    const search = searchAtlassian(now.api, 'jira', { ...input, accountId: 'failed' })
+    await flushMacrotask()
+    now.fail(failure)
+    await expect(search).rejects.toBe(failure)
+    expect(now.searched.map(({ cloudId, signal }) => [cloudId, signal?.aborted])).toEqual([
+      ['a', true],
+    ])
+  })
+
+  it('starts nothing early for a person filter, whose clause needs the current sites', async () => {
+    await listRecently('person', [A])
+    const now = atlassianApi()
+    const search = searchAtlassian(now.api, 'jira', {
+      ...input,
+      involving: 'me',
+      accountId: 'person',
+    })
+    await flushMacrotask()
+    expect(now.searched).toEqual([])
+    now.release([A])
+    await search
+  })
+
+  it('starts nothing early when the budget could not charge every recent site', async () => {
+    await listRecently('spent', [A, B])
+    const now = atlassianApi(2)
+    const search = searchAtlassian(now.api, 'jira', { ...input, accountId: 'spent' })
+    await flushMacrotask()
+    expect(now.searched).toEqual([])
+    now.release([A, B])
+    await expect(search).rejects.toThrow('Request budget reached')
   })
 })

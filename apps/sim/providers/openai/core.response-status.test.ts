@@ -13,6 +13,7 @@ import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { isNonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
+import { isProviderKeyRejection } from '@/providers/key-rejection'
 import { executeResponsesProviderRequest } from '@/providers/openai/core'
 import type { ProviderRequest, ProviderResponse } from '@/providers/types'
 
@@ -165,6 +166,21 @@ describe('OpenAI non-streaming response status handling', () => {
       'Provider context window exceeded'
     )
     expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the upstream status on a rejected request so a bad key is not logged as Sim failing', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse({ error: { message: 'Incorrect API key provided: sk-proj-****' } }, 401)
+      )
+    const error = await run(fetchMock).catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({
+      message: 'OpenAI API error (401): Incorrect API key provided: sk-proj-****',
+    })
+    expect(isProviderKeyRejection(error)).toBe(true)
+    expect(classifyFailure(error)).toBe('third_party_client')
   })
 
   it('awaits assistant capture before dispatching tools and captures the final response', async () => {

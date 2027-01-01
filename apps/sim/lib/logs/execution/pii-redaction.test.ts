@@ -229,6 +229,18 @@ describe('encoded binary content', () => {
   })
 })
 
+describe('mask priority', () => {
+  it('masks the execution log as background work and live values as interactive work', async () => {
+    await redactPIIFromExecution({ finalOutput: 'log' }, { entityTypes: [] })
+    await redactObjectStrings({ text: 'live' }, { entityTypes: [] })
+
+    expect(maskRoute.mock.calls.map(([, init]) => JSON.parse(init.body).priority)).toEqual([
+      'background',
+      'interactive',
+    ])
+  })
+})
+
 describe('redactObjectStrings', () => {
   it('throws PiiRedactionError on masking failure when onFailure is throw', async () => {
     maskRoute.mockResolvedValueOnce(rejected())

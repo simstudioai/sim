@@ -43,6 +43,7 @@ import {
   createCopilotApplicationPrincipal,
   requireTrustedCopilotExecutionContext,
 } from '@/lib/mothership/auth/application-delegation'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import {
   ResolvedSecretTraceProvenanceAccumulator,
   type ResolvedSecretTraceRegistry,
@@ -183,6 +184,12 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
       signal: request.signal,
       checkOnly: request.context.checkOnly,
     }
+    /**
+     * The gate on a tool named by its own id told of what a shared server checks; one named in a call
+     * has no such gate. A managed connection also checks `integrations.manage`, which no gate does.
+     */
+    const execute = <T>(run: () => T): T =>
+      request.toolId === 'mcp_run_operation' ? run() : withoutExemptionListener(run)
     let result: ExecuteMcpToolResult
     if (target.kind === 'shared_server') {
       const input: ExecuteMcpToolInput = {
@@ -192,7 +199,7 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
           ? (value) => provenance?.record(value)
           : undefined,
       }
-      result = await executeMcpToolUseCase.execute({ principal, input })
+      result = await execute(() => executeMcpToolUseCase.execute({ principal, input }))
     } else {
       const input = {
         ...commonInput,

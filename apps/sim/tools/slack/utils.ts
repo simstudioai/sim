@@ -122,6 +122,30 @@ interface SlackApiResponse {
   error?: string
 }
 
+/** Slack answers most refusals with a 200, so these are the statuses its error codes stand for. */
+const SLACK_ERROR_STATUS: Readonly<Record<string, number>> = {
+  ratelimited: 429,
+  invalid_auth: 401,
+  not_authed: 401,
+  token_expired: 401,
+  token_revoked: 401,
+  /** The connection lacks the permission, which authorizing it again is what adds. */
+  missing_scope: 401,
+}
+
+/** A refusal from Slack, with a status that says what its code means to whoever handles it. */
+export function slackApiError(
+  code: string | undefined,
+  message: string,
+  retryAfterMs?: number | null
+): Error {
+  const status = SLACK_ERROR_STATUS[code ?? '']
+  return Object.assign(new Error(message), {
+    ...(status !== undefined && { status }),
+    ...(retryAfterMs != null && { retryAfterMs }),
+  })
+}
+
 /** Throws a consistent error for Slack Web API responses whose `ok` flag is false. */
 export function assertSlackApiSuccess<T extends SlackApiResponse>(
   data: T,
@@ -134,9 +158,13 @@ export function assertSlackApiSuccess<T extends SlackApiResponse>(
     case 'not_authed':
     case 'token_expired':
     case 'token_revoked':
-      throw new Error('Invalid authentication. Please check your Slack credentials.')
+      throw slackApiError(
+        data.error,
+        'Invalid authentication. Please check your Slack credentials.'
+      )
     case 'missing_scope':
-      throw new Error(
+      throw slackApiError(
+        data.error,
         'Missing a required Slack permission. Reconnect the selected credential with the permissions required by this operation.'
       )
     case 'channel_not_found':

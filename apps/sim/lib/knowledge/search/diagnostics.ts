@@ -244,6 +244,10 @@ const roundMs = (value: number) => Math.round(value * 100) / 100
 
 const MAX_PROVIDER_REQUEST_DIAGNOSTICS = 128
 
+/** Zoom row keys that may mark a recurring meeting, counted by presence only. */
+export type ZoomRecurrenceHintKey =
+  'occurrence_id' | 'occurrences' | 'recurrence' | 'recurring' | 'type'
+
 /**
  * Events a provider adapter reports while it searches, counted on its provider summary. Each is
  * a fixed code; an adapter never passes provider data through one.
@@ -261,6 +265,8 @@ type SearchProviderSignal =
   | 'slack.channel_lookup_failed'
   /** A Slack file read returned the preview instead of the file's text. */
   | 'slack.file_preview'
+  /** Confluence did not render a page in time, so it was read from its stored body without macro output. */
+  | 'confluence.view_unrendered'
   /** The collection a GitLab search named, or `default` for the source's usual collections. */
   | `gitlab.kind.${GitLabSearchKind | 'default'}`
   /** A GitLab search named one project. */
@@ -273,8 +279,12 @@ type SearchProviderSignal =
   | 'gitlab.rows_granted'
   /** Of those, rows the viewer may see: no confidential or source-filtered issues. Group searches only. */
   | 'gitlab.rows_visible'
+  /** Rows a GitLab page took beyond a collection's share, from rows its search already fetched and checked. */
+  | 'gitlab.rows_filled'
   /** Rows a GitLab session's page returned, before the search verifies them. */
   | 'gitlab.rows_page'
+  /** Group sources a combined GitLab search covered. */
+  | 'gitlab.combined_members'
   /** A GitLab search named a project no searched group holds or the viewer is not granted. */
   | 'gitlab.skipped_project_not_covered'
   /** A GitLab search named a collection the source does not serve. */
@@ -285,12 +295,28 @@ type SearchProviderSignal =
   | 'gitlab.any_term_ran'
   /** Rows GitLab returned for any of the words, before Sim's permission checks. */
   | 'gitlab.any_term_rows_returned'
+  /** Of those, rows in projects the viewer is granted, through a group that still matches. */
+  | 'gitlab.any_term_rows_granted'
   /** Results holding some of the words that the page gained. */
   | 'gitlab.any_term_matches'
   /** An empty page could have been searched for any of the words, but the caller allows no second look. */
   | 'gitlab.any_term_not_allowed'
   /** Too little of the account's deadline was left to search for any of the words. */
   | 'gitlab.any_term_skipped_no_time'
+  /** Zoom search rows whose start is over a day outside the requested dates; their assets are still read. */
+  | 'zoom.rows_would_skip'
+  /** Of those, meetings whose assets place them inside the dates: reads a skip would have lost. */
+  | 'zoom.would_skip_in_window'
+  /** A Zoom meeting whose assets report a start more than a day from its search row's start. */
+  | 'zoom.row_start_mismatch'
+  /** Zoom rows the date-skip shadow could judge: a start with an explicit offset, under a date filter. */
+  | 'zoom.row_start_zoned'
+  /** Rows it would skip whose assets were read, so `would_skip_in_window` judged them. */
+  | 'zoom.would_skip_checked'
+  /** Zoom search rows carrying a key that may mark a recurring meeting; the key's presence only. */
+  | `zoom.row_has_${ZoomRecurrenceHintKey}`
+  /** A Zoom search aimed at Zoom alone followed the continuation: no meeting read was inside the dates. */
+  | 'zoom.page_followed'
 
 const FAILURE_REASONS = [
   'outbound_admission',
@@ -369,7 +395,6 @@ interface ProviderResult {
     undatedExcluded: boolean
     undatedUnsorted: boolean
     moreUnsorted: boolean
-    moreUnreachable: boolean
     emptyContinuable: boolean
   }
 }
@@ -383,6 +408,8 @@ interface RequestMetadata {
 
 interface RequestOutcome {
   httpStatus?: number
+  /** Time the request waited for the account's rate-limit slot before it was sent; only when paced. */
+  pacedMs?: number
   /** Provider reason codes already filtered through the provider's fixed allowlist. */
   providerReasons?: string[]
 }
@@ -430,28 +457,56 @@ const namedFailure = (name: unknown) =>
 /**
  * The MCP SDK rejects a request it timed out with RequestTimeout (-32001) and the timeout in
  * `data`, and a request cancelled through its signal with the same code and the abort reason's
- * text (`<name>: <message>`) after this prefix.
+ * text after this prefix: `<name>: <message>` for an error, the string itself for a stop.
  */
-const MCP_CANCELLED = /^MCP error -32001: (\w+)/
+const MCP_CANCELLED = /^MCP error -32001: (.*)$/s
+
+/**
+ * A Sim stop's abort reason, such as `user_stop:abortActiveStream` or `redis_abort_marker:poller`.
+ * A signal aborted with it rejects with the bare string. Matched by prefix, since stops outside
+ * `AbortReason` (`user_stop:stopRunToolExecutions`) are stops too.
+ */
+const SIM_STOP = /^(?:user_stop|redis_abort_marker):/
 
 function mcpRequestTimeoutReason(record: Record<string, unknown>): string | undefined {
   if (record.name !== 'McpError' || record.code !== -32001) return undefined
   if (typeof toRecord(record.data).timeout === 'number') return 'timeout'
-  const cancelled = MCP_CANCELLED.exec(typeof record.message === 'string' ? record.message : '')
-  return namedFailure(cancelled?.[1])
+  const reason = MCP_CANCELLED.exec(typeof record.message === 'string' ? record.message : '')?.[1]
+  if (reason === undefined) return undefined
+  return SIM_STOP.test(reason) ? 'cancelled' : namedFailure(/^\w+/.exec(reason)?.[0])
 }
 
+/** Codes the HTTP clients give a request that outlasted its own timeout. */
+const TIMEOUT_CODES = new Set([
+  'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+])
+
 function failureReason(error: unknown, record: Record<string, unknown>): string {
+  /** A provider timeout keeps an explicit code such as `not_started`, but not the default one. */
+  if (record.status === 'timeout' && record.diagnosticCode === 'provider_validation')
+    return 'timeout'
   const coded = FAILURE_REASONS.find((candidate) => candidate === record.diagnosticCode)
   if (coded) return coded
   if (error instanceof OrchestrationError) return error.code
+  if (typeof error === 'string' && SIM_STOP.test(error)) return 'cancelled'
   return (
     namedFailure(record.name) ??
     mcpRequestTimeoutReason(record) ??
     namedFailure(toRecord(record.cause).name) ??
-    'unexpected_error'
+    ([record.code, toRecord(record.cause).code].some(
+      (code) => typeof code === 'string' && TIMEOUT_CODES.has(code)
+    )
+      ? 'timeout'
+      : 'unexpected_error')
   )
 }
+
+/** A refusal's static code, such as `group_moved`; anything else is left out. */
+const refusalCode = (value: unknown) =>
+  typeof value === 'string' && /^[a-z]+(?:_[a-z]+){0,5}$/.test(value) ? value : undefined
 
 /** Error messages, stacks, response bodies, and arbitrary provider codes never enter logs. */
 function describeFailure(error: unknown) {
@@ -473,6 +528,7 @@ function describeFailure(error: unknown) {
       : undefined
   const errorCode = code(record.code)
   const causeCode = code(toRecord(record.cause).code)
+  const refusal = refusalCode(record.refusal)
   const retryAfterSeconds =
     typeof record.retryAfterSeconds === 'number' &&
     Number.isFinite(record.retryAfterSeconds) &&
@@ -485,6 +541,7 @@ function describeFailure(error: unknown) {
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     ...(errorCode === undefined ? {} : { code: errorCode }),
     ...(causeCode === undefined ? {} : { causeCode }),
+    ...(refusal === undefined ? {} : { refusal }),
   }
 }
 

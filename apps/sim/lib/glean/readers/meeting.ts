@@ -10,6 +10,7 @@ import {
   gleanDocumentsSchema,
   isGoneProblem,
   isLastingProblem,
+  isUnindexedProblem,
   readGleanArtifact,
   readGleanArtifactHistory,
   readGleanArtifactVersionText,
@@ -60,6 +61,8 @@ const MADE_WITHIN_MS = 5_000
 const MADE_AFTERWARDS_MS = 15 * MINUTE_MS
 /** The longest meeting whose notes and summary are joined without its transcript. */
 const LONGEST_MEETING_MS = 4 * 60 * MINUTE_MS
+/** How long Glean may take to index a recording's transcript once it ends. */
+const INDEXED_WITHIN_MS = DAY_MS
 /** The longest text taken for a placeholder. */
 const PLACEHOLDER_MAX_LENGTH = 500
 /** The section Glean's own summaries have. */
@@ -142,6 +145,10 @@ type MeetingCursor = z.infer<typeof cursorSchema>
 
 const titleKey = (title: string) => title.trim().replace(/\s+/g, ' ').toLowerCase()
 const isDefined = <T>(value: T | undefined): value is T => value !== undefined
+
+/** Whether Glean holds no transcript for a recording that ended long enough ago to have one. */
+const isNeverIndexed = ({ updatedAt }: Recording, problemType: string) =>
+  isUnindexedProblem(problemType) && Date.now() - updatedAt.getTime() > INDEXED_WITHIN_MS
 
 /** Only a tool failure after its own retries is local. Transport and sign-in failures still stop discovery. */
 async function lookup<T>(
@@ -393,8 +400,8 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
 
   /**
    * Which parts each transcript has. One that could not be opened is `gone` when Glean no longer has
-   * it, `refused` when asking again would not help, and `failed` otherwise. The transcript's text
-   * goes no further than this function.
+   * it, or has had long enough to index it and holds no transcript, `refused` when asking again would
+   * not help, and `failed` otherwise. The transcript's text goes no further than this function.
    */
   const readTranscripts = async (
     listed: Recording[],
@@ -430,8 +437,9 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
           const { problemType } = document
           const code = documentProblemForLog(problemType)
           problems.set(code, (problems.get(code) ?? 0) + 1)
-          const unopened = isLastingProblem(problemType) ? refused : failed
-          ;(isGoneProblem(problemType) ? gone : unopened).push(recording)
+          const isGone = isGoneProblem(problemType) || isNeverIndexed(recording, problemType)
+          if (isGone) gone.push(recording)
+          else (isLastingProblem(problemType) ? refused : failed).push(recording)
           continue
         }
         const idsOf = (attachment: RegExp) =>
