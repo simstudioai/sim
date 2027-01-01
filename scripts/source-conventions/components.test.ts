@@ -860,6 +860,37 @@ describe('action-icon retry chips', () => {
   })
 })
 
+describe('button-edge', () => {
+  const IMPORT = "import { Button } from '@sim/emcn'\n"
+  const FILE = 'apps/sim/app/workspace/[workspaceId]/tables/[tableId]/row.tsx'
+
+  it('flags a negative inline margin that pulls an emcn Button onto a content edge', () => {
+    const source = [
+      "const a = <Button variant='ghost' size='icon-sm' className='-mr-1 shrink-0' aria-label='Clear'><X /></Button>",
+      "const b = <Button size='icon' className={cn('-my-1', '-ml-1.5')} aria-label='Back'><X /></Button>",
+      "const c = <Button size='icon' className='md:-mx-2 -ms-1 -me-1' aria-label='More'><X /></Button>",
+    ].join('\n')
+    expect(hits(FILE, IMPORT + source, 'button-edge')).toEqual([
+      '-mr-1',
+      '-ml-1.5',
+      'md:-mx-2',
+      '-ms-1',
+      '-me-1',
+    ])
+  })
+
+  it('leaves block margins, positive margins, the edge prop and other Buttons alone', () => {
+    const source = [
+      "const a = <Button size='icon' edge='end' className='-my-1' aria-label='Close'><X /></Button>",
+      "const b = <Button size='icon-sm' className='ml-auto mr-2' aria-label='Close'><X /></Button>",
+    ].join('\n')
+    expect(hits(FILE, IMPORT + source, 'button-edge')).toEqual([])
+    const other =
+      "import { Button } from './button'\nconst a = <Button size='icon' className='-mr-1' />"
+    expect(hits(FILE, other, 'button-edge')).toEqual([])
+  })
+})
+
 describe('icon-button-resize', () => {
   const IMPORT = "import { Button } from '@sim/emcn'\n"
   const FILE = 'apps/sim/app/workspace/[workspaceId]/tables/[tableId]/row.tsx'
