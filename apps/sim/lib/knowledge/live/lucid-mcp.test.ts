@@ -126,6 +126,23 @@ const SEARCH_IDS = [1, 2, 3, 4].map((n) => `0b6a3f0e-5a52-4c55-9d8c-6d2f2a1b9c2$
 const aborted = new DOMException('The operation timed out.', 'TimeoutError')
 
 describe('searchLucidMcp', () => {
+  describe('refusals', () => {
+    const refusalOf = (query: string, client = searchClient([], () => undefined)) =>
+      searchLucidMcp(client, { query, limit: 10, scopes: [] }).catch((error: unknown) => error)
+
+    it.each([
+      ['a search without terms', '', 'query_required'],
+      ['terms over 400 characters', 'x'.repeat(401), 'query_too_long'],
+    ])('names why it refuses %s', async (_, query, refusal) => {
+      expect(await refusalOf(query)).toMatchObject({ status: 'unavailable', refusal })
+    })
+
+    it('names a search answer it cannot use as an invalid response', async () => {
+      const client: ManagedSearchMcpClient = { call: async () => ({ results: 'unexpected' }) }
+      expect(await refusalOf('roadmap', client)).toMatchObject({ refusal: 'invalid_response' })
+    })
+  })
+
   it('keeps the documents already read when the deadline aborts a metadata read', async () => {
     const page = await searchLucidMcp(
       searchClient(SEARCH_IDS, (id) => (id === SEARCH_IDS[2] ? aborted : undefined)),

@@ -13,7 +13,7 @@ import {
   listAdminGitLabAccounts,
   resolveAdminGitLabAccount,
 } from '@/lib/knowledge/live/gitlab-admin'
-import { NativeSearchError, withJsonMemo } from '@/lib/knowledge/live/http'
+import { NativeRefusal, NativeSearchError, withJsonMemo } from '@/lib/knowledge/live/http'
 import {
   withSearchDiagnostics,
   withSearchProviderDiagnostics,
@@ -104,6 +104,20 @@ const signalsOf = async <T>(run: () => Promise<T>) => {
   return { result, signals: summary?.signals ?? {} }
 }
 const file = { id: 'src/a.ts', container: '42', kind: 'code', revision: 'main' }
+const dated = { startDate: '2026-11-01T00:00:00Z' }
+/** A GitLab search per kind that refuses dated code and wiki searches, as the real one does. */
+const searchRefusingUndated = async (
+  _client: unknown,
+  input: { filters?: unknown; native: { kind: string } }
+) => {
+  if (input.filters && ['code', 'wiki'].includes(input.native.kind))
+    throw new NativeRefusal('date_filter_unsupported', 'GitLab code/wiki search has no dates.')
+  return {
+    documents: [
+      { id: '1', container: '42', kind: input.native.kind, title: '', url: '', content: '' },
+    ],
+  }
+}
 
 beforeEach(() => {
   testIndex += 1
@@ -370,6 +384,40 @@ describe('administrator-managed live GitLab authorization', () => {
       'merge_requests',
       'wiki',
     ])
+  })
+  it('leaves undated code and wiki out of a dated search without a kind, saying so', async () => {
+    mocks.search.mockImplementation(searchRefusingUndated)
+    const page = await (
+      await session()
+    ).search({
+      query: 'fix',
+      limit: 10,
+      scopes: [],
+      filters: dated,
+    })
+    expect(page.documents.map((document) => document.kind).sort()).toEqual([
+      'issues',
+      'merge_requests',
+    ])
+    expect(page.partial).toBeFalsy()
+    expect(page.message).toContain('no dates')
+  })
+  it('answers a dated search of a wiki-only source without a kind as out of scope', async () => {
+    mocks.search.mockImplementation(searchRefusingUndated)
+    const page = await (
+      await session({ ...source.config, contentTypes: 'wiki' })
+    ).search({
+      query: 'fix',
+      limit: 10,
+      scopes: [],
+      filters: dated,
+    })
+    expect(page).toEqual({
+      documents: [],
+      outOfScope: true,
+      message: expect.stringContaining('no dates'),
+    })
+    expect(mocks.search).not.toHaveBeenCalled()
   })
   it('filters by the viewer’s own verified email for involving me, never the source’s account', async () => {
     const current = await session()
@@ -2178,6 +2226,18 @@ describe('GitLab group sources searched together', () => {
       expect(
         mocks.search.mock.calls.map(([, input, scope]) => [input.native.project, scope])
       ).toEqual([[undefined, expect.objectContaining({ instance: true })]])
+    })
+    it('leaves undated code and wiki out of a dated search without a kind, saying so', async () => {
+      mocks.search.mockImplementation(searchRefusingUndated)
+      const page = await (await combined()).search({ ...issues, filters: dated })
+
+      expect(
+        mocks.search.mock.calls.map(
+          ([, input]) => (input as { native: { kind: string } }).native.kind
+        )
+      ).toEqual(['issues', 'merge_requests'])
+      expect(page.partial).toBeFalsy()
+      expect(page.message).toContain('no dates')
     })
     it('keeps a project two groups hold through the one that grants it', async () => {
       groups['source-a'] = {

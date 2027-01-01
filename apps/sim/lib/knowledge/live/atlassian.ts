@@ -1,7 +1,7 @@
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { LRUCache } from 'lru-cache'
 import { collaboratorNames, oldestInstant } from '@/lib/knowledge/live/activity-page'
-import { dateSortDirection, nativeText } from '@/lib/knowledge/live/dates'
+import { dateSortDirection, inSourceDateOrder, nativeText } from '@/lib/knowledge/live/dates'
 import {
   array,
   NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
@@ -551,6 +551,10 @@ export async function searchAtlassian(
     const unreadable = pages.some((result) => result.unreadable)
     return {
       documents,
+      // Sites interleave by rank, so only a lone site's page keeps the order it was asked for.
+      ...(single && direction && inSourceDateOrder(documents, provider, direction)
+        ? { dateOrdered: true as const }
+        : {}),
       /** Excluded matches are kinds Sim cannot read, filtered out by design rather than missed. */
       partial:
         unreadable ||
