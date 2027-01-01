@@ -22,10 +22,8 @@ import {
   isNotNull,
   isNull,
   lte,
-  notExists,
   notInArray,
   or,
-  type SQL,
   sql,
 } from 'drizzle-orm'
 import { JOB_RUN_ID_FIELDS, jobNamesRuns } from '@/lib/core/async-jobs/run-references'
@@ -115,15 +113,6 @@ const workflowRunColumns = {
   endedAt: workflowExecutionLogs.endedAt,
 }
 
-/** Excludes what a resume stored. It goes with the run it resumed, which may still have its log. */
-const notStoredByResume = (executionId: AnyColumn | SQL) =>
-  notExists(
-    db
-      .select({ one: sql`1` })
-      .from(resumeQueue)
-      .where(eq(resumeQueue.newExecutionId, executionId))
-  )
-
 /** The run that `key`, the key of an execution file, names. Older keys have no `execution/` first. */
 export const runIdIn = (key: AnyColumn) =>
   sql<string>`split_part(${key}, '/', CASE WHEN ${key} LIKE 'execution/%' THEN 4 ELSE 3 END)`
@@ -156,8 +145,7 @@ async function loadUnloggedRuns(
           or(
             isNull(executionLargeValues.deletedAt),
             notInArray(executionLargeValues.ownerExecutionId, purgedIds)
-          ),
-          notStoredByResume(executionLargeValues.ownerExecutionId)
+          )
         )
       )
       .groupBy(executionLargeValues.ownerExecutionId),
@@ -225,8 +213,7 @@ async function loadUnloggedRuns(
           eq(workspaceFiles.workspaceId, workspaceId),
           eq(workspaceFiles.context, 'execution'),
           isNull(workspaceFiles.deletedAt),
-          inArray(fileRunId, runIds),
-          notStoredByResume(fileRunId)
+          inArray(fileRunId, runIds)
         )
       ),
   ])
@@ -283,9 +270,16 @@ async function loadRequestedRuns(workspaceId: string, runIds: string[]): Promise
     findPurgedExecutions(runIds),
   ])
   const logged = new Set([...workflowRuns, ...jobRuns].map((run) => run.runId))
+  const missing = runIds.filter((runId) => !logged.has(runId))
+  /** What a resume left goes with the run it resumed, which may still have its log. */
+  const resumes = await db
+    .selectDistinct({ runId: resumeQueue.newExecutionId })
+    .from(resumeQueue)
+    .where(inArray(resumeQueue.newExecutionId, missing))
+  const resumeIds = new Set(resumes.map(({ runId }) => runId))
   const unlogged = await loadUnloggedRuns(
     workspaceId,
-    runIds.filter((runId) => !logged.has(runId)),
+    missing.filter((runId) => !resumeIds.has(runId)),
     purgedIds
   )
   return [

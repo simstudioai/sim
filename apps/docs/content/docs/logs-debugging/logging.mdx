@@ -62,7 +62,7 @@ Organization owners and **Admins** can permanently delete the logs of chosen run
 
 To purge by run ID, up to 100 at a time, use [Purge logs](/api-reference/logs/purgeLogs) in the API or [`sim logs purge`](/cli/logs) with a personal API key or an OAuth login. Workspace API keys are refused.
 
-A purge deletes each run's log, inputs, outputs, trace, and files, and those of the child workflows and custom blocks it ran. When a log is reported as purged, that content is gone, except for what is listed below. Sim keeps the run's usage charges and adds an [audit log](/platform/enterprise/audit-logs) entry with who purged, when, and the run IDs. Neither holds run content.
+A purge deletes each run's log, inputs, outputs, trace, and files, and those of the child workflows and custom blocks it ran. Another run that was given one of those files can no longer open it. When a log is reported as purged, that content is gone, except for what is listed below. Sim keeps the run's usage charges and adds an [audit log](/platform/enterprise/audit-logs) entry with who purged, when, and the run IDs. Neither holds run content.
 
 A run is refused while it, or a custom block run it started, is still running or paused. Cancel it or wait for it to finish, then purge it. Allow a minute after a run ends, or five after a cancel, while Sim saves the last of its log. If some of a run's content can't be deleted, Sim keeps its log and says so; purge the run again to finish.
 

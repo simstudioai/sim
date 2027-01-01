@@ -1227,6 +1227,11 @@ describe('Purging run logs', () => {
     const builder = await seedRun({ phrase: newPhrase() })
     const text = `${phrase} `.repeat(40)
     await storeFor(stuck.context, { inner: nested[0].value, text })
+    /** And one of its own, stored for a workflow that nothing but the value's record names. */
+    const unnamedKey = await storeFor(
+      { ...stuck.context, workflowId: await seedWorkflow() },
+      { unnamed: text }
+    )
     const used = [
       await storeFor(builder.context, { inner: nested[1].value, text }),
       await storeFor(builder.context, { text }),
@@ -1241,7 +1246,7 @@ describe('Purging run logs', () => {
     )
     const earlierKeys = [...[...earlier, ...nested].map((run) => run.valueKey), ...used]
     const other = await seedRun({ phrase: newPhrase() })
-    const folders = [childFile.key, ...earlierKeys].map((key) =>
+    const folders = [childFile.key, unnamedKey, ...earlierKeys].map((key) =>
       path.dirname(path.join(UPLOAD_DIR_SERVER, key))
     )
 
@@ -1880,6 +1885,8 @@ describe('Purging run logs', () => {
     })
     const resumed = { workspaceId, workflowId, executionId: resumedRunId, userId: people.owner }
     await seedLiveCopies(resumedRunId, resumed, phrase)
+    await seedAgentTurn(resumedRunId, workflowId, phrase)
+    await seedCell(resumedRunId, workflowId, { error: phrase })
     await seedPause(neverResumed, workflowId, phrase)
     await uploadExecutionFile(
       { ...resumed, executionId: neverResumed },

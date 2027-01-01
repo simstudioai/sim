@@ -543,8 +543,9 @@ async function pruneDeletedParentDependencies(
 }
 
 /**
- * Drops the records of values deleted before `deletedBefore`. One that a run still references, or that
- * another value is still linked to, stays: a purge that failed on the object finds it again through it.
+ * Drops the records of values deleted before `deletedBefore`. One that a run still owns or references,
+ * or that another value is still linked to, stays: a purge that failed on the object finds it again
+ * through it.
  */
 async function pruneDeletedLargeValueTombstones(
   workspaceIds: string[],
@@ -579,6 +580,11 @@ async function pruneDeletedLargeValueTombstones(
             SELECT 1
             FROM ${executionLargeValueReferences} AS ref
             WHERE ref.key = value.key
+          )
+          AND NOT EXISTS (
+            SELECT 1
+            FROM ${workflowExecutionLogs} AS owner_wel
+            WHERE owner_wel.execution_id = value.owner_execution_id
           )
         LIMIT ${batchSize}
       )
