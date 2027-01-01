@@ -1090,10 +1090,40 @@ function editedAppliedMigrations(
   return findings
 }
 
-/** The journal and applied-migration checks against `mergeBase`, or none when there is no journal. */
-async function historyFindings(baseRef: string, mergeBase: string): Promise<HistoryFinding[]> {
+/**
+ * The base's trailing entries this branch has neither an entry nor a file for. Compared with the
+ * base's tip because no merge-base is at hand (a CI job re-run after its base moved on has only the
+ * tip, fetched shallow), they read as migrations the base merged after this branch was made, which
+ * cannot be told apart from ones this branch deleted. A run that finds a merge-base still refuses
+ * deleting them.
+ */
+function entriesBehindBase(
+  baseEntries: JournalEntry[],
+  entries: JournalEntry[],
+  sqlFiles: string[]
+): JournalEntry[] {
+  const tags = new Set(entries.map((entry) => entry.tag))
+  let start = baseEntries.length
+  while (start > 0) {
+    const { tag } = baseEntries[start - 1]
+    if (tags.has(tag) || sqlFiles.includes(`${tag}.sql`)) break
+    start--
+  }
+  return baseEntries.slice(start)
+}
+
+/**
+ * The journal and applied-migration checks against `mergeBase`, or none when there is no journal.
+ * With no merge-base (`null`) they compare with the tip of `baseRef`, leaving out the migrations it
+ * merged after this branch.
+ */
+async function historyFindings(
+  baseRef: string,
+  mergeBase: string | null
+): Promise<HistoryFinding[]> {
   const journalPath = path.join(ROOT, JOURNAL)
-  const baseRaw = git(['show', `${mergeBase}:${JOURNAL}`])
+  const base = mergeBase ?? baseRef
+  const baseRaw = git(['show', `${base}:${JOURNAL}`])
   if (!existsSync(journalPath)) {
     return baseRaw === null
       ? []
@@ -1106,13 +1136,22 @@ async function historyFindings(baseRef: string, mergeBase: string): Promise<Hist
         ]
   }
   const entries = parseJournal(await readFile(journalPath, 'utf8'))
-  const baseEntries = baseRaw === null ? null : parseJournal(baseRaw)
   const sqlFiles = (await readdir(path.join(ROOT, MIGRATIONS_DIR))).filter((f) =>
     f.endsWith('.sql')
   )
+  let baseEntries = baseRaw === null ? null : parseJournal(baseRaw)
+  if (baseEntries && mergeBase === null) {
+    const behind = entriesBehindBase(baseEntries, entries, sqlFiles)
+    if (behind.length > 0) {
+      console.warn(
+        `⚠ No merge-base with '${baseRef}', so comparing with its tip. Skipping ${behind.length} migration(s) it journals after this branch: ${behind.map((entry) => entry.tag).join(', ')}.`
+      )
+      baseEntries = baseEntries.slice(0, baseEntries.length - behind.length)
+    }
+  }
   return [
     ...journalFindings(entries, baseEntries, sqlFiles),
-    ...(baseEntries ? editedAppliedMigrations(baseRef, mergeBase, baseEntries) : []),
+    ...(baseEntries ? editedAppliedMigrations(baseRef, base, baseEntries) : []),
   ]
 }
 
@@ -1151,9 +1190,9 @@ async function resolveFiles(argv: string[]): Promise<Resolved | null> {
     console.warn('⚠ git unavailable — skipping migration safety check.')
     return null
   }
-  const mergeBase = git(['merge-base', baseRef, 'HEAD']) ?? baseRef
+  const mergeBase = git(['merge-base', baseRef, 'HEAD'])
   return {
-    files: changedMigrationFiles(baseRef, mergeBase),
+    files: changedMigrationFiles(baseRef, mergeBase ?? baseRef),
     history: await historyFindings(baseRef, mergeBase),
   }
 }

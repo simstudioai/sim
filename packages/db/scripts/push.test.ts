@@ -86,4 +86,28 @@ describe('db:push policy and process boundaries', () => {
       vi.unstubAllEnvs()
     }
   })
+
+  /** Project reconciliation and the script migrations connect to MIGRATION_DATABASE_URL when set. */
+  it.each([
+    ['a local DATABASE_URL', 'postgresql://sim@localhost:5432/sim', undefined],
+    [
+      'a DATABASE_URL host the override names',
+      'postgresql://sim@dev.example.invalid/sim',
+      'dev.example.invalid',
+    ],
+  ])('refuses a remote MIGRATION_DATABASE_URL beside %s', async (_case, databaseUrl, allowHost) => {
+    vi.stubEnv('DATABASE_URL', databaseUrl)
+    vi.stubEnv('MIGRATION_DATABASE_URL', 'postgresql://sim@db.example.invalid:5432/sim')
+    vi.stubEnv('SIM_DB_PUSH_ALLOW_HOST', allowHost)
+    try {
+      expect(await runPush(['--force'])).toBe(1)
+      expect(logError).toHaveBeenCalledWith(
+        'Refusing to push schema to a non-local database',
+        expect.objectContaining({ host: 'db.example.invalid' })
+      )
+      expect(spawn).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })

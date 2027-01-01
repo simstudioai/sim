@@ -913,7 +913,9 @@ jobs:
       # check` and exited 0, clearing the only guard on production DDL.
       #
       # Depth stays at 1 — without a merge-base the migration audit diffs the two
-      # tips, which under `--diff-filter=AM` is exactly the migrations new here.
+      # tips, which under `--diff-filter=AM` is exactly the migrations new here. A re-run
+      # after the base moved on has no merge-base either, so the history audit leaves out
+      # the base's trailing migrations this commit has neither an entry nor a file for.
       #
       # On push the base is `github.event.before`, the tip the branch had before
       # this push — not `HEAD~1`, which names only the last commit and would let a

@@ -749,6 +749,30 @@ async function historyRepo(changes: Record<string, string | null>): Promise<stri
   return repo
 }
 
+/**
+ * Moves the `base` branch to a commit with no history in common with the checked-out branch, as a
+ * shallow CI clone sees a base that moved on: its tree is the branch's plus `changes`.
+ */
+async function moveBaseAhead(repo: string, changes: Record<string, string>): Promise<void> {
+  const git = (...args: string[]) => execFileAsync('git', args, { cwd: repo })
+  for (const [file, content] of Object.entries(changes)) {
+    writeFileSync(path.join(repo, file), content)
+  }
+  await git('add', '-A')
+  const { stdout: tree } = await git('write-tree')
+  const { stdout: commit } = await git(
+    ...GIT_IDENTITY,
+    'commit-tree',
+    '-m',
+    'Moved base',
+    tree.trim()
+  )
+  await git('branch', '--force', 'base', commit.trim())
+  await git('read-tree', 'HEAD')
+  await git('checkout-index', '--all', '--force')
+  await git('clean', '--force', '--quiet', '--', 'packages/db/migrations')
+}
+
 async function runHistoryAudit(repo: string): Promise<{ code: number; output: string }> {
   try {
     const { stdout, stderr } = await execFileAsync(
@@ -850,6 +874,62 @@ describe('migration history audit', () => {
 
     expect(code).toBe(1)
     expect(output).toContain('[journal-history-changed]')
+  }, 30_000)
+
+  /**
+   * A CI job re-run after its base merged a migration has the old merge commit and the base's
+   * current tip, with no merge-base between them; the migration it lacks is not one it deleted.
+   */
+  it.each([
+    ['no migration of its own', {}],
+    [
+      'its own migration at the same idx',
+      {
+        [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 3_000, tag: '0002_steps' }]),
+        'packages/db/migrations/0002_steps.sql': 'CREATE TABLE "steps" ("id" text);',
+      },
+    ],
+  ])(
+    'accepts a branch with %s behind a base tip with no merge-base',
+    async (_case, changes) => {
+      const repo = await historyRepo(changes)
+      await moveBaseAhead(repo, {
+        [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 2_500, tag: '0002_other' }]),
+        'packages/db/migrations/0002_other.sql': 'CREATE TABLE "other" ("id" text);',
+      })
+      const { code, output } = await runHistoryAudit(repo)
+
+      expect(output).not.toMatch(/journal-|applied-migration-edited/)
+      expect(code).toBe(0)
+    },
+    30_000
+  )
+
+  it('still refuses a changed applied entry when the base tip is ahead with no merge-base', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([BASE_ENTRIES[0], { ...BASE_ENTRIES[1], when: 2_500 }]),
+    })
+    await moveBaseAhead(repo, {
+      [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 3_000, tag: '0002_other' }]),
+      'packages/db/migrations/0002_other.sql': 'CREATE TABLE "other" ("id" text);',
+    })
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(code).toBe(1)
+    expect(output).toContain('[journal-history-changed]')
+    expect(output).toContain("'0001_runs'")
+  }, 30_000)
+
+  it('refuses removing the last applied migration when there is a merge-base', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([BASE_ENTRIES[0]]),
+      'packages/db/migrations/0001_runs.sql': null,
+    })
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(code).toBe(1)
+    expect(output).toContain('[journal-history-changed]')
+    expect(output).toContain('[applied-migration-edited]')
   }, 30_000)
 
   it('refuses a changed journal entry of an applied migration', async () => {
