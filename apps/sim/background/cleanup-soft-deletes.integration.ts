@@ -221,7 +221,6 @@ describe('Orphan knowledge-base binding sweep', () => {
           (${`${prefix}-fresh`}, ${key('fresh')}, ${prefix}, ${workspaceId}, 'knowledge-base', 'fresh.txt', 'text/plain', now())`
       await tx`INSERT INTO document (id, knowledge_base_id, filename, file_url, storage_key, file_size, mime_type, processing_status)
         VALUES (${`${prefix}-doc`}, ${knowledgeBaseId}, 'bound.txt', ${key('bound')}, ${key('bound')}, 1, 'text/plain', 'completed')`
-      /** The workspace's other files, and other workspaces' bindings, the sweep must not read. */
       await tx`
         INSERT INTO workspace_files (id, key, user_id, workspace_id, context, original_name, content_type, uploaded_at)
         SELECT ${prefix} || '-noise-' || n, ${prefix} || '/noise/' || n, ${prefix},
@@ -270,6 +269,7 @@ describe('Orphan knowledge-base binding sweep', () => {
     const rowsRead = nodes.map(
       (node) => (node['Actual Rows'] ?? 0) + (node['Rows Removed by Filter'] ?? 0)
     )
-    expect(Math.max(...rowsRead)).toBeLessThanOrEqual(2)
+    const plan = nodes.map((node) => [node['Node Type'], node['Index Name'], node['Index Cond']])
+    expect(Math.max(...rowsRead), JSON.stringify(plan)).toBeLessThanOrEqual(2)
   })
 })
