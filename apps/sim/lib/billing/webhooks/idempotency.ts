@@ -15,9 +15,10 @@ import { IdempotencyService } from '@/lib/core/idempotency/service'
  * and volume is low enough (roughly one event per customer per billing
  * cycle) that DB storage scales comfortably.
  *
- * The claim is not the guarantee for money-moving work: it is stored in its
- * own write after the operation commits, and a throw releases it while a
- * crash lets it expire, so Stripe's retry runs the operation again. Work
+ * The claim is not the guarantee for money-moving work: it is taken before
+ * the operation runs, and its completed result is written in a separate
+ * write after the operation commits. A throw in between releases the claim
+ * and a crash lets it expire, so Stripe's retry runs the operation again. Work
  * that must happen once records its own marker, keyed by the Stripe object,
  * in the same transaction as its effect (as `addPrepaidCredit` does with
  * `credit_purchase_grant`).

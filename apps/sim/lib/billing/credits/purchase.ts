@@ -27,7 +27,7 @@ const logger = createLogger('CreditPurchase')
  * Team (which also settled its pending period and set its limit), or added nothing because the
  * Stripe invoice's credit was already added.
  */
-export type PrepaidCreditOutcome = 'added' | 'added-sponsored' | 'already-added'
+type PrepaidCreditOutcome = 'added' | 'added-sponsored' | 'already-added'
 
 /**
  * Adds prepaid credit to a user or organization: the one entry for purchases and admin grants.

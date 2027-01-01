@@ -42,7 +42,7 @@ export interface IdempotencyConfig {
    * Force a specific storage backend regardless of the environment's
    * auto-detection. Use `'database'` for correctness-critical flows
    * (money, billing, compliance) so the claim is as durable as the rows
-   * it guards. The claim is still stored in its own write after the
+   * it guards. Its completed result is still written separately after the
    * operation commits, and a throw or crash between the two lets a retry
    * run the operation again: work that must happen once also records its
    * own marker in the same transaction as its effect. Latency cost is

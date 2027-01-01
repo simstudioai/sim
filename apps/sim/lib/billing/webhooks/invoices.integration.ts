@@ -523,7 +523,7 @@ describe('a paid credit purchase', () => {
 
     await expect(
       handleInvoicePaymentSucceeded(creditPurchase(userId, invoiceId, 15))
-    ).rejects.toThrow()
+    ).rejects.toThrow('No credit balance to add to')
 
     await db.insert(userStats).values({ id: generateId(), userId })
     await handleInvoicePaymentSucceeded(creditPurchase(userId, invoiceId, 15))
