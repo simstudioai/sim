@@ -134,6 +134,11 @@ interface ChipDropdownBaseProps<T extends string> extends Pick<
   disabled?: boolean
   /** Optional icon rendered before the label (mirrors `Chip`'s `leftIcon`). */
   leftIcon?: ChipIcon
+  /**
+   * A `ghost` trigger that leads or ends its row: its first or last mark sits on the content edge
+   * and its hover pill reaches past (see `Chip`). A filled trigger keeps its box on the line.
+   */
+  edge?: 'start' | 'end'
   /** Forwarded class for the trigger button. */
   className?: string
   /** Keeps the 30px trigger on mobile while reserving a 44px touch target, as `Chip`'s does. */
@@ -257,6 +262,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
     contentClassName,
     disabled,
     leftIcon: LeftIcon,
+    edge,
     className,
     variant = 'filled',
     fullWidth,
@@ -436,6 +442,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
                 fullWidth,
                 leading: isGhost && !fullWidth && !iconOnly && LeftIcon != null,
                 trailing: isGhost && !fullWidth && !iconOnly,
+                edge: isGhost && !iconOnly ? edge : undefined,
               }),
               !isGhost && TRIGGER_BORDER_CLASS,
               !fullWidth && !iconOnly && 'max-w-60',

@@ -23,6 +23,7 @@ export function SearchFilters({ sourceTypes }: SearchFiltersProps) {
     >
       <ChipDropdown
         variant='ghost'
+        edge='start'
         aria-label={`Filter by source: ${filters.source ? (filters.source === 'upload' ? 'Uploads' : connectorDisplayName(filters.source)) : 'All sources'}`}
         matchTriggerWidth={false}
         value={filters.source ?? ''}

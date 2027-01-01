@@ -25,6 +25,11 @@ interface DateRangeFilterProps {
    * there; the default is a field, for a settings row.
    */
   variant?: 'ghost'
+  /**
+   * A ghost filter that leads (`start`) or ends (`end`) its row: the first or last chip puts its
+   * mark on the content edge, as `Chip`'s `edge` does.
+   */
+  edge?: 'start' | 'end'
 }
 
 /**
@@ -44,15 +49,18 @@ export function DateRangeFilter({
   today,
   align = 'start',
   variant,
+  edge,
 }: DateRangeFilterProps) {
   const [picking, setPicking] = useState(false)
   const isCustom = value === customValue && Boolean(startDate) && Boolean(endDate)
+  const showsRange = isCustom || picking
 
   return (
     <div className='flex shrink-0 items-center gap-2'>
       <ChipDropdown
         aria-label='Time range'
         variant={variant}
+        edge={edge === 'end' && showsRange ? undefined : edge}
         options={options}
         value={picking ? customValue : value}
         onChange={(next) => {
@@ -62,7 +70,7 @@ export function DateRangeFilter({
         align={align}
         matchTriggerWidth={false}
       />
-      {(isCustom || picking) && (
+      {showsRange && (
         <ChipDatePicker
           mode='range'
           startDate={isCustom ? startDate : undefined}
@@ -70,6 +78,7 @@ export function DateRangeFilter({
           showTime={showTime}
           today={today}
           variant={variant}
+          edge={edge === 'end' ? edge : undefined}
           align={align}
           open={picking}
           onOpenChange={setPicking}

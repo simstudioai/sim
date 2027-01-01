@@ -33,6 +33,11 @@ interface ChipDatePickerBaseProps {
   disabled?: boolean
   /** Stretch the trigger to fill its container (mirrors `Chip`'s `fullWidth`). */
   fullWidth?: boolean
+  /**
+   * A `ghost` trigger that leads or ends its row: its label sits on the content edge and its hover
+   * pill reaches past (see `Chip`). A filled trigger keeps its box on the line.
+   */
+  edge?: 'start' | 'end'
   /** Forwarded class for the trigger button. */
   className?: string
   /** Controls the calendar popover, such as to open it when a filter's "Custom range" is chosen. */
@@ -99,6 +104,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
       align = 'start',
       disabled,
       fullWidth,
+      edge,
       className,
     } = props
 
@@ -138,7 +144,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
             disabled={disabled}
             className={cn(
               variant === 'ghost'
-                ? chipVariants({ fullWidth })
+                ? chipVariants({ fullWidth, edge })
                 : cn(chipVariants({ variant: 'filled', fullWidth }), TRIGGER_BORDER_CLASS),
               className
             )}
