@@ -1,7 +1,8 @@
 /**
- * Browser APIs that a shared helper owns: the page-blocking dialogs, the clipboard, and saving a
- * blob as a file. The helper handles what a direct call gets wrong (theme, Safari's deferred
- * clipboard path, revoking the object URL). Tests are not read.
+ * Browser APIs that a shared helper owns: the page-blocking dialogs, the clipboard, saving a blob
+ * as a file, and find's CSS highlights. The helper handles what a direct call gets wrong (theme,
+ * Safari's deferred clipboard path, revoking the object URL, a newer find's highlights). Tests are
+ * not read.
  *
  * - `native-dialog` (`sim-styling.md` "The sanctioned forms"): `window.confirm/alert/prompt(…)`
  *   (also through `globalThis` or `self`), or a bare `confirm(…)`/`alert(…)`/`prompt(…)` in a file
@@ -16,6 +17,10 @@
  *   an anchor (`a.download = …`, or a JSX `download` attribute). `saveBlob` is the one way a blob
  *   becomes a saved file: it attaches the anchor and revokes the URL after the download starts. A
  *   module that only previews an object URL sets no download and is not counted.
+ * - `find-highlight`: an `apps/sim` module outside the find bar
+ *   (`app/workspace/[workspaceId]/components/find-bar/`) registers a CSS highlight with
+ *   `CSS.highlights.set(…)`. `registerFindHighlights` registers a find's pair and removes it only
+ *   while it is still the registered one, so a newer search's highlights survive an older cleanup.
  */
 import {
   type Check,
@@ -38,6 +43,8 @@ const FIXES = {
     'Write through `writeTextToClipboard` (or `useCopyToClipboard`) from `@sim/emcn`, which handles the deferred-content Safari path and the HTTP fallback; for a copy with a toast, `copyWithToast` in `…/components/row-actions` (.claude/rules/sim-styling.md "The sanctioned forms").',
   'blob-download':
     'Save the blob with `saveBlob(blob, fileName)` from `@/lib/uploads/client/download`, which attaches the anchor and revokes the object URL after the download starts; never build the anchor by hand (.claude/rules/sim-components.md).',
+  'find-highlight':
+    'Register find highlights with `registerFindHighlights(name)` from `@/app/workspace/[workspaceId]/components/find-bar`, and call its `dispose` in the effect cleanup.',
 }
 
 type BrowserRule = keyof typeof FIXES
@@ -170,6 +177,35 @@ function findBlobDownloads(file: string, program: Node): Violation[] {
   }))
 }
 
+/** The folder that owns find's CSS highlights. */
+const FIND_BAR = 'apps/sim/app/workspace/[workspaceId]/components/find-bar/'
+
+/** `CSS.highlights.set(…)`: registering a highlight, which only the find bar does. */
+function findHighlightRegistrations(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    const callee = unwrap(node.callee as Node)
+    if (!callee || !isMemberExpression(callee) || (callee.property as Node).name !== 'set') return
+    const registry = unwrap(callee.object as Node)
+    if (
+      registry &&
+      isMemberExpression(registry) &&
+      (registry.object as Node).type === 'Identifier' &&
+      (registry.object as Node).name === 'CSS' &&
+      (registry.property as Node).name === 'highlights'
+    ) {
+      violations.push({
+        rule: 'find-highlight',
+        file,
+        line: lineOf(node),
+        detail: 'CSS.highlights.set',
+      })
+    }
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<BrowserRule>> = [
   {
     wants: (f) =>
@@ -194,6 +230,11 @@ const CHECKS: Array<Check<BrowserRule>> = [
       f.source.includes('createObjectURL') &&
       /\bdownload\b/.test(f.source),
     find: (f, program) => findBlobDownloads(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.inSim && !f.test && !f.path.startsWith(FIND_BAR) && f.source.includes('CSS.highlights'),
+    find: (f, program) => findHighlightRegistrations(f.path, program),
   },
 ]
 

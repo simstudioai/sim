@@ -72,17 +72,19 @@ function groupSources(sources: readonly VisitedSource[]): RecentSource[] {
 
 interface RecentSourceLinkProps {
   recent: RecentSource
+  /** `_top` opens the document in place of the Chrome new tab; a modified click still opens a tab. */
+  target: '_blank' | '_top'
   onRemove: () => void
 }
 
 /** A document chip whose mark turns into the × that takes it off Recents. */
-function RecentSourceLink({ recent, onRemove }: RecentSourceLinkProps) {
+function RecentSourceLink({ recent, target, onRemove }: RecentSourceLinkProps) {
   const navigate = useSourceNavigation(recent.source)
   return (
     <span className={cn('group/recent relative inline-flex', RECENT_CLASS)}>
       <a
         href={recent.source.url}
-        target='_blank'
+        target={target}
         rel='noopener noreferrer'
         onClick={navigate}
         onAuxClick={navigate}
@@ -118,8 +120,11 @@ type Recent =
 interface HomeRecentsProps {
   /** Lists this workspace's chats; without it, the viewer's chats in the organization. */
   workspaceId?: string
-  /** Opens a chat in place, as the Chrome new tab does; without it a chat is a link. */
-  onOpenChat?: (chatId: string) => void
+  /**
+   * The Chrome new tab, where Recents open in place: a chat through `onOpenChat`, a document in the
+   * tab. Without it a chat is a link and a document opens a new tab.
+   */
+  newTab?: { onOpenChat: (chatId: string) => void }
 }
 
 /**
@@ -129,7 +134,7 @@ interface HomeRecentsProps {
  * takes it off. Its header holds the place until both reads settle, so the empty line never
  * flashes and nothing below it moves; a failed read raises its notice over what the other loaded.
  */
-export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
+export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
   const organization = useOptionalOrganizationContext()
   const organizationId = organization?.organization.id
   const userId = organization?.viewer.userId
@@ -197,18 +202,19 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
               <RecentSourceLink
                 key={`source:${recent.recent.source.url}`}
                 recent={recent.recent}
+                target={newTab ? '_top' : '_blank'}
                 onRemove={() =>
                   remove.mutate(recent.recent.urls, {
                     onError: (error) => toastError("Couldn't remove from Recents", error),
                   })
                 }
               />
-            ) : onOpenChat ? (
+            ) : newTab ? (
               <Chip
                 key={`chat:${recent.chat.id}`}
                 leftIcon={MessageSquareText}
                 className={RECENT_CLASS}
-                onClick={() => onOpenChat(recent.chat.id)}
+                onClick={() => newTab.onOpenChat(recent.chat.id)}
               >
                 {recent.chat.name}
               </Chip>

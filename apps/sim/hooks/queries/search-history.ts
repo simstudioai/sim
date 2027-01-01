@@ -63,6 +63,8 @@ export function useRecordSearchHistory(organizationId: string, userId: string | 
       requestJson(recordSearchHistoryContract, {
         params: { id: organizationId },
         body: { kind: 'source', source },
+        // Opening a document can replace the page, as on the Chrome new tab.
+        keepalive: true,
       }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: searchHistoryKeys.list(organizationId, userId) }),

@@ -79,6 +79,7 @@ vi.mock('@/app/o/[organizationId]/home/components/home-sections', () => ({
 vi.mock('@/hooks/queries/kb/connectors', () => kbConnectorsQueriesMock)
 vi.mock('@/app/workspace/[workspaceId]/home/components/mothership-chat', () => ({
   MothershipChat: mocks.renderer,
+  prefetchMothershipChat: () => {},
 }))
 
 import { OrganizationConversation } from '@/app/o/[organizationId]/components/organization-conversation'

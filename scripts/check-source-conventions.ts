@@ -7,12 +7,14 @@
  * rules, their scope and their fix in its header:
  *
  * - `architecture.ts`: import paths and the API surface (`relative-import`, `non-barrel-reexport`,
- *   `api-db-import`, `bare-route-handler`, `route-audit`, `v2-raw-response`).
+ *   `api-db-import`, `bare-route-handler`, `route-audit`, `v2-raw-response`,
+ *   `eager-mothership-chat`).
  * - `runtime.ts`: logging and caching in every app and package (`log-message-tag`,
  *   `log-message-static`, `lru-cache-ceiling`).
  * - `styling.ts`: class strings and inline styles against the design tokens.
  * - `components.ts`: how UI is assembled from emcn parts, props interfaces and settings sub-views.
- * - `browser.ts`: browser APIs a shared helper owns (dialogs, the clipboard, blob downloads).
+ * - `browser.ts`: browser APIs a shared helper owns (dialogs, the clipboard, blob downloads,
+ *   find highlights).
  * - `controls.ts`: how a control behaves: keyboard reach, disabled reasons, confirm actions,
  *   stable action ids and settled search terms.
  * - `copy.ts`: product copy, error toasts, ellipses and date and number formatting.

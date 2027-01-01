@@ -15,7 +15,7 @@ interface HomeSectionsProps {
   workspaceId?: string
   /** The widgets this view shows; none outside an organization. */
   widgets?: HomeWidgetChoices
-  /** The Chrome new tab: its extension's origins for Most visited, and chats open in place. */
+  /** The Chrome new tab: its extension's origins for Most visited, and Recents open in place. */
   newTab?: { origins: readonly string[]; onOpenChat: (chatId: string) => void }
 }
 
@@ -30,7 +30,7 @@ export function HomeSections({ workspaceId, widgets, newTab }: HomeSectionsProps
   // Rows and labels carry an 8px inset; pulling the column out lands their ink on the composer's edge.
   return (
     <div className='-mx-2 mt-8 flex flex-col gap-8'>
-      <HomeRecents workspaceId={workspaceId} onOpenChat={newTab?.onOpenChat} />
+      <HomeRecents workspaceId={workspaceId} newTab={newTab} />
       {newTab ? <ChromeMostVisited origins={newTab.origins} /> : <DesktopRecentlyVisited />}
       {widgets && <HomeWidgets choices={widgets} />}
     </div>

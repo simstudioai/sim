@@ -4,6 +4,12 @@ const retry = document.getElementById('retry')
 const home = new URL(frame.dataset.src)
 let initialized = false
 
+// Sim Home reports its theme once it loads; Reload Sim shows only if it hasn't by then, or offline.
+const RELOAD_AFTER_MS = 10_000
+let reloadTimer = 0
+// theme.js applies the stored theme before the first paint.
+const THEME_KEY = 'sim-home-theme'
+
 // Chrome's most visited sites, read only once the person turns them on from this page: Chrome
 // asks for the permission from a click here, never from Sim Home inside the frame.
 const MOST_VISITED = { permissions: ['topSites'] }
@@ -15,6 +21,11 @@ function loadHome() {
   initialized = false
   homeWantsTopSites = false
   showMostVisited.hidden = true
+  retry.hidden = true
+  clearTimeout(reloadTimer)
+  reloadTimer = setTimeout(() => {
+    retry.hidden = initialized
+  }, RELOAD_AFTER_MS)
   // A fragment-only navigation would leave a stalled document in place.
   if (frame.hasAttribute('src')) home.searchParams.set('reload', String(Date.now()))
   frame.src = home.href
@@ -79,20 +90,30 @@ window.addEventListener('message', (event) => {
   if (data.type !== 'theme') return
   if (data.theme !== 'light' && data.theme !== 'dark') return
   document.documentElement.style.colorScheme = data.theme
+  localStorage.setItem(THEME_KEY, data.theme)
   initialized = true
+  retry.hidden = true
 })
 
 function updateConnection() {
   offline.hidden = navigator.onLine
   frame.hidden = !navigator.onLine
   retry.disabled = !navigator.onLine
-  if (navigator.onLine && !initialized) loadHome()
+  if (!navigator.onLine) retry.hidden = false
+  else if (!initialized) loadHome()
+  else retry.hidden = true
 }
 // Chrome copies sessionStorage on tab duplication. Scope drafts to this tab
-// without sending a browser tab identifier to the server.
+// without sending a browser tab identifier to the server. `most-visited` tells
+// Home up front that Most visited is on, so it holds the row for the sites.
 async function start() {
-  const tab = await chrome.tabs.getCurrent().catch(() => undefined)
-  home.hash = `tab=${tab?.id ?? performance.timeOrigin}`
+  const [tab, mostVisited] = await Promise.all([
+    chrome.tabs.getCurrent().catch(() => undefined),
+    chrome.permissions.contains(MOST_VISITED).catch(() => false),
+  ])
+  const hash = new URLSearchParams({ tab: String(tab?.id ?? performance.timeOrigin) })
+  if (mostVisited) hash.set('most-visited', '1')
+  home.hash = hash.toString()
   window.addEventListener('online', updateConnection)
   window.addEventListener('offline', updateConnection)
   updateConnection()

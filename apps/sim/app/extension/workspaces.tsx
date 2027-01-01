@@ -18,6 +18,7 @@ import { ExtensionSessionExpired } from '@/app/extension/providers'
 import { useWorkspacesQuery } from '@/hooks/queries/workspace'
 
 interface ExtensionWorkspacesProps {
+  /** The Chrome new tab: a workspace opens its Home in the app, in place of the tab. */
   openInApp?: boolean
 }
 
@@ -52,8 +53,7 @@ export function ExtensionWorkspaces({ openInApp }: ExtensionWorkspacesProps) {
                     render={
                       <a
                         href={`/workspace/${encodeURIComponent(workspace.id)}/home`}
-                        target='_blank'
-                        rel='noopener noreferrer'
+                        target='_top'
                       />
                     }
                   />
@@ -69,7 +69,7 @@ export function ExtensionWorkspaces({ openInApp }: ExtensionWorkspacesProps) {
             </ul>
           </nav>
         ) : (
-          <ChipLink href='/home' target='_blank' rel='noopener noreferrer'>
+          <ChipLink href='/home' target={openInApp ? '_top' : '_blank'} rel='noopener noreferrer'>
             Open Sim to create a workspace
           </ChipLink>
         )}

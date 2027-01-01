@@ -8,7 +8,7 @@ if (argument && !out) throw new Error('--outdir requires a directory.')
 const dist = resolve(root, out ?? 'dist-new-tab')
 if (!argument) await rm(dist, { recursive: true, force: true })
 await mkdir(dist, { recursive: true })
-for (const file of ['manifest.json', 'new-tab.html', 'new-tab.css', 'new-tab.js']) {
+for (const file of ['manifest.json', 'new-tab.html', 'new-tab.css', 'new-tab.js', 'theme.js']) {
   await cp(resolve(root, 'new-tab', file), resolve(dist, file))
 }
 for (const [size, file] of [

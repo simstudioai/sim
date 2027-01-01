@@ -1,13 +1,20 @@
 import type { SessionPrincipal } from '@sim/auth/principal'
 import type { QueryClient } from '@tanstack/react-query'
+import type { ContractJsonResponse } from '@/lib/api/contracts'
+import type { listSearchHistoryContract } from '@/lib/api/contracts/knowledge/search-history'
 import { listOrganizationChats } from '@/lib/mothership/chat/organization-chats'
 import { prefetchUserProfile } from '@/lib/users/prefetch-user-profile'
 import { seedWorkspaceList } from '@/lib/workspaces/seed-workspace-list'
+import { listSearchHistory } from '@/ee/sim-search/application/search-history'
 import {
   mapChat,
   MOTHERSHIP_CHAT_LIST_STALE_TIME,
   mothershipChatKeys,
 } from '@/hooks/queries/mothership-chats'
+import {
+  SEARCH_HISTORY_STALE_TIME,
+  searchHistoryKeys,
+} from '@/hooks/queries/utils/search-history-keys'
 
 /**
  * Settles the org sidebar's reads before hydration, using the client keys and
@@ -35,4 +42,24 @@ export async function prefetchOrganizationSidebar(
     seedWorkspaceList(queryClient, principal.userId, activeOrganizationId),
     prefetchUserProfile(queryClient, principal.userId),
   ])
+}
+
+/**
+ * Settles org Home's document Recents before hydration, so the row shows with the chats the
+ * sidebar prefetch already settled. Shaped as the API presents it; a failed read stays out.
+ */
+export async function prefetchSearchHistory(
+  queryClient: QueryClient,
+  organizationId: string,
+  principal: SessionPrincipal
+): Promise<void> {
+  await queryClient.prefetchQuery({
+    queryKey: searchHistoryKeys.list(organizationId, principal.userId),
+    queryFn: async () =>
+      ({
+        ...(await listSearchHistory.execute({ principal, input: { organizationId } })),
+        queries: [],
+      }) satisfies ContractJsonResponse<typeof listSearchHistoryContract>,
+    staleTime: SEARCH_HISTORY_STALE_TIME,
+  })
 }

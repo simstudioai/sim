@@ -73,3 +73,39 @@ export function findTextRanges(
   })
   return ranges
 }
+
+/** A find's two CSS highlights: every match, and the current one. */
+interface FindHighlights {
+  /** Null where the browser has no CSS Custom Highlight API. */
+  all: Highlight | null
+  current: Highlight | null
+  /** Unregisters both, unless a newer find has already replaced them. */
+  dispose: () => void
+}
+
+/**
+ * Registers a find's highlights as `name` (every match) and `${name}-active` (the current one),
+ * the names its `::highlight()` styles use.
+ */
+export function registerFindHighlights(name: string): FindHighlights {
+  if (typeof Highlight === 'undefined') return { all: null, current: null, dispose: () => {} }
+  const activeName = `${name}-active`
+  const all = new Highlight()
+  const current = new Highlight()
+  CSS.highlights.set(name, all)
+  CSS.highlights.set(activeName, current)
+  return {
+    all,
+    current,
+    dispose: () => {
+      if (CSS.highlights.get(name) === all) CSS.highlights.delete(name)
+      if (CSS.highlights.get(activeName) === current) CSS.highlights.delete(activeName)
+    },
+  }
+}
+
+/** Scrolls `viewport` so `rect`, a match's box on screen, sits at its vertical centre. */
+export function centerRectVertically(viewport: Element, rect: DOMRect): void {
+  const bounds = viewport.getBoundingClientRect()
+  viewport.scrollTop += rect.top - bounds.top - viewport.clientHeight / 2 + rect.height / 2
+}
