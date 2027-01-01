@@ -870,7 +870,7 @@
       "category": "tools",
       "integrationType": "databases",
       "tags": ["spreadsheet", "automation"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "algolia_v2",
@@ -1946,7 +1946,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-12-02"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "athena_v2",
@@ -2387,7 +2387,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement", "enrichment"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "appconfig_v2",
@@ -3394,7 +3394,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "microsoft-365"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "azure_data_explorer_v2",
@@ -3572,7 +3572,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd", "project-management"],
-      "updatedAt": "2026-11-12"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "bamboohr",
@@ -3777,7 +3777,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring", "automation"],
-      "updatedAt": "2026-12-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "bitbucket",
@@ -4014,7 +4014,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd", "automation"],
-      "updatedAt": "2026-08-21"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "box_v2",
@@ -4775,7 +4775,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["scheduling", "calendar", "meeting"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "calendly_v2",
@@ -4893,7 +4893,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["scheduling", "calendar", "meeting"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "cbinsights_v2",
@@ -5415,7 +5415,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring", "identity", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "circleback_v2",
@@ -5532,7 +5532,7 @@
       "category": "tools",
       "integrationType": "ai",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "managed_agent",
@@ -5849,7 +5849,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "clickhouse",
@@ -6292,7 +6292,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing", "automation"],
-      "updatedAt": "2026-11-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "cloudflare_v2",
@@ -7499,7 +7499,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["knowledge-base", "content-management", "note-taking"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "context_dev",
@@ -9969,7 +9969,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["sales-engagement", "email-marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "enrich_v2",
@@ -10267,7 +10267,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "figma",
@@ -10655,7 +10655,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "fivetran",
@@ -10893,7 +10893,7 @@
       "category": "tools",
       "integrationType": "databases",
       "tags": ["data-warehouse", "data-analytics", "webhooks", "automation"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "flint_v2",
@@ -12707,7 +12707,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gitlab_v2",
@@ -13019,7 +13019,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd"],
-      "updatedAt": "2026-12-17"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gmail_v2",
@@ -13178,7 +13178,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["google-workspace", "messaging"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gong_v2",
@@ -13326,7 +13326,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["meeting", "sales-engagement", "speech-to-text"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_ads",
@@ -13619,7 +13619,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["calendar", "scheduling", "google-workspace"],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_contacts",
@@ -13956,7 +13956,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["cloud", "google-workspace", "document-processing"],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_forms",
@@ -14019,7 +14019,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["google-workspace", "forms", "data-analytics"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_groups",
@@ -14404,7 +14404,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["spreadsheet", "google-workspace", "data-analytics"],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_slides_v2",
@@ -15069,7 +15069,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "granola_v2",
@@ -15147,7 +15147,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "greenhouse_v2",
@@ -15409,7 +15409,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-10-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "greptile",
@@ -15749,7 +15749,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "webhooks"],
-      "updatedAt": "2026-10-21"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "hex_v2",
@@ -16138,7 +16138,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["marketing", "sales-engagement", "customer-support"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "huggingface_v2",
@@ -16537,7 +16537,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["incident-management", "monitoring"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "infisical_v2",
@@ -16764,7 +16764,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["sales-engagement", "email-marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "intercom_v3",
@@ -16940,7 +16940,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "messaging"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "iru",
@@ -17531,7 +17531,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "monitoring", "automation"],
-      "updatedAt": "2026-12-17"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jina",
@@ -17868,7 +17868,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jira_service_management",
@@ -18087,7 +18087,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "incident-management"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jotform_v2",
@@ -18286,7 +18286,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["forms", "automation", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jumpcloud",
@@ -19408,7 +19408,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["sales-engagement", "email-marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "linear_v2",
@@ -20013,7 +20013,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "linkedin",
@@ -20254,7 +20254,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "logfire_v2",
@@ -20562,7 +20562,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "luma_v2",
@@ -21962,7 +21962,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "microsoft-365"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "microsoft_word",
@@ -22684,7 +22684,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement", "automation", "agentic"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "monday",
@@ -22823,7 +22823,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "mongodb",
@@ -23377,7 +23377,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["note-taking", "knowledge-base", "content-management"],
-      "updatedAt": "2026-10-21"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "obsidian",
@@ -23766,7 +23766,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "automation"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "onedrive",
@@ -24328,7 +24328,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking", "speech-to-text"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "outlook",
@@ -24499,7 +24499,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["microsoft-365", "messaging", "automation"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "pagerduty_v2",
@@ -24611,7 +24611,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["incident-management", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "palantir_foundry",
@@ -26072,7 +26072,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "planetscale_v2",
@@ -27383,7 +27383,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "automation", "data-analytics"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "quiver_v3",
@@ -28239,7 +28239,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "messaging"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "revenuecat",
@@ -28330,7 +28330,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "subscriptions"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "rippling_v2",
@@ -29214,7 +29214,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["incident-management", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "s3_v2",
@@ -29708,7 +29708,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement", "customer-support"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sap_concur",
@@ -30427,7 +30427,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation", "webhooks"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sendgrid_v2",
@@ -30611,7 +30611,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["error-tracking", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "serper",
@@ -30990,7 +30990,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "incident-management"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sftp_v2",
@@ -31809,7 +31809,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "webhooks", "automation"],
-      "updatedAt": "2026-12-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "smartlead_v2",
@@ -33649,7 +33649,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "subscriptions", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "supabase_v2",
@@ -34200,7 +34200,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "webhooks", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "temporal",
@@ -34581,7 +34581,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["marketing", "content-management"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "tinybird_v2",
@@ -35205,7 +35205,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "twilio_voice_v2",
@@ -35244,7 +35244,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "text-to-speech"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "typeform_v2",
@@ -35303,7 +35303,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["forms", "data-analytics"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "upstash_v2",
@@ -36071,7 +36071,7 @@
       "category": "tools",
       "integrationType": "marketing",
       "tags": ["content-management", "seo"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "whatsapp_v2",
@@ -36130,7 +36130,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation", "customer-support", "marketing"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "wikipedia",
@@ -37009,7 +37009,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "zep_v2",
@@ -37241,7 +37241,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "automation"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "zoom",
@@ -37333,7 +37333,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["meeting", "calendar", "scheduling"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "zoominfo_v2",
