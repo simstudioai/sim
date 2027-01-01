@@ -25,7 +25,7 @@ export function ChildWorkflowPreview({ workspaceId, workflowId }: ChildWorkflowP
   return (
     <>
       <div className='subblock-content flex flex-col gap-2'>
-        <Label className='pl-0.5'>Workflow preview</Label>
+        <Label>Workflow preview</Label>
         <div className='relative h-40 overflow-hidden rounded-sm border border-[var(--border)]'>
           {isLoading ? (
             <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>

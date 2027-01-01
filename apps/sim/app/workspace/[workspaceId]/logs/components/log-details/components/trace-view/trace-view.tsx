@@ -311,7 +311,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
       data-span-id={id}
     >
       <div
-        className='flex min-w-0 items-center gap-1.5 pt-1 pr-3.5'
+        className='flex min-w-0 items-center gap-1.5 pt-1 pr-3'
         style={{ paddingLeft: ROW_BASE_PADDING_LEFT + depth * INDENT_PX }}
       >
         {canExpand ? (
@@ -373,7 +373,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
           {formatDuration(duration, { precision: 2 })}
         </span>
       </div>
-      <div className='px-3.5 pt-0.75 pb-1.25'>
+      <div className='px-3 pt-0.75 pb-1.25'>
         <div className='relative h-0.75 w-full overflow-hidden rounded-full bg-[var(--border)]'>
           <div
             className='absolute h-full rounded-full'
@@ -790,9 +790,9 @@ export const TraceView = memo(function TraceView({
   }
 
   return (
-    <div className='-mx-3.5 flex h-full min-h-0 flex-col'>
+    <div className='-mx-3 flex h-full min-h-0 flex-col'>
       {/* Header strip */}
-      <div className='flex items-center gap-2 border-b border-[var(--border)] px-3.5 pb-2'>
+      <div className='flex items-center gap-2 border-b border-[var(--border)] px-3 pb-2'>
         <RunStatusText status={status} className='shrink-0 text-caption' />
         {firstErrorId && (
           <Chip size='sm' onClick={() => setSelectedId(firstErrorId)}>

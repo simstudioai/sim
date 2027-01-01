@@ -15,7 +15,7 @@ export function RequiredLabel({
   children: React.ReactNode
 }) {
   return (
-    <Label htmlFor={htmlFor} className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>
+    <Label htmlFor={htmlFor} className='flex items-baseline gap-1.5 whitespace-nowrap'>
       {children}
       <span className='ml-0.5'>*</span>
     </Label>
@@ -26,9 +26,9 @@ interface SidebarFieldErrorProps {
   children?: React.ReactNode
 }
 
-/** A sidebar field's error, inset to line up with {@link RequiredLabel}. Renders nothing when empty. */
+/** A sidebar field's error, on the line its {@link RequiredLabel} and control share. Renders nothing when empty. */
 export function SidebarFieldError({ children }: SidebarFieldErrorProps) {
-  return <FieldError className='pl-0.5'>{children}</FieldError>
+  return <FieldError>{children}</FieldError>
 }
 
 /** Touch-size floor for the footer's chips on coarse pointers. */
@@ -62,7 +62,7 @@ export function SidebarFooter({
   disabledReason,
 }: SidebarFooterProps) {
   return (
-    <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
+    <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-3 py-3'>
       <Chip size='md' onClick={onCancel} className={FOOTER_CHIP_TOUCH}>
         {cancelLabel}
       </Chip>

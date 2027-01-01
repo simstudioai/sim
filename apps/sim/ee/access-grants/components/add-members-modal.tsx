@@ -147,7 +147,7 @@ export function AddMembersModal({
                   onChange={setSearchTerm}
                   className='min-w-0 flex-1'
                 />
-                <Chip onClick={handleToggleAll}>
+                <Chip edge='end' onClick={handleToggleAll}>
                   {/* With more pages unloaded, the toggle can only cover the rows on screen. */}
                   {`${allFilteredSelected ? 'Deselect' : 'Select'} ${roster.hasNextPage ? 'shown' : 'all'}`}
                 </Chip>
@@ -157,7 +157,10 @@ export function AddMembersModal({
                 ref={setScrollElement}
                 role='region'
                 aria-label='Members'
-                className={cn('max-h-70 scrollbar-none overflow-y-auto', scrollFadeClass)}
+                className={cn(
+                  '-mx-2 max-h-70 scrollbar-none overflow-y-auto px-2',
+                  scrollFadeClass
+                )}
                 {...scrollFadeAttributes(scrollEdges)}
               >
                 {roster.isError && (rosterFailed || !roster.isFetchNextPageError) && (
@@ -176,6 +179,7 @@ export function AddMembersModal({
                           id={`add-member-${member.userId}`}
                           checked={selected.has(member.userId)}
                           onCheckedChange={() => handleToggleMember(member)}
+                          bleed
                         >
                           <span className='flex h-5 shrink-0 items-center self-start'>
                             <Avatar size='xs' name={name} src={member.user.image} aria-hidden />

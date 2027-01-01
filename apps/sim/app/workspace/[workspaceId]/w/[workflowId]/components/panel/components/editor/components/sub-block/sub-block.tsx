@@ -248,7 +248,7 @@ const renderLabel = (
   const canonicalToggleDisabledResolved = canonicalToggleIsDisabled ?? canonicalToggle?.disabled
 
   return (
-    <div className='flex items-center justify-between gap-1.5 pl-0.5'>
+    <div className='flex items-center justify-between gap-1.5'>
       <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>
         {config.title}
         {required && <span className='ml-0.5'>*</span>}

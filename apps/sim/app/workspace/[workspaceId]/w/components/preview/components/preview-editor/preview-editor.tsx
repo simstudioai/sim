@@ -327,7 +327,7 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
   return (
     <div className='flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-2'>
       <div>
-        <Label className='mb-2 block pl-0.5'>{isLoop ? 'Loop type' : 'Parallel type'}</Label>
+        <Label className='mb-2 block'>{isLoop ? 'Loop type' : 'Parallel type'}</Label>
         <Combobox
           options={getSubflowTypeOptions(block.type)}
           value={currentType}
@@ -340,9 +340,7 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
       <FieldDivider className='pb-2.5' />
 
       <div>
-        <Label className='mb-2 block pl-0.5'>
-          {getSubflowConfigLabel(block.type, currentType)}
-        </Label>
+        <Label className='mb-2 block'>{getSubflowConfigLabel(block.type, currentType)}</Label>
 
         {isCountMode ? (
           <>
@@ -377,7 +375,7 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
 
       {!isLoop && (
         <div className='mt-4'>
-          <Label className='mb-2 block pl-0.5'>Parallel batch size</Label>
+          <Label className='mb-2 block'>Parallel batch size</Label>
           <Input
             type='text'
             value={batchSize.toString()}
@@ -687,7 +685,7 @@ function PreviewEditorContent({
                   ))}
                 </div>
               ) : (
-                <EmptyLine className='pl-0.5'>This block has no settings</EmptyLine>
+                <EmptyLine>This block has no settings</EmptyLine>
               )}
             </div>
           </div>

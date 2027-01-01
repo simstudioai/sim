@@ -154,6 +154,8 @@ interface ForkTreeGroupRowProps {
   expanded: boolean
   onExpandedChange: (expanded: boolean) => void
   disabled: boolean
+  /** Sets the box on the edge of the field title above: a top-level kind, not a folder in a tray. */
+  bleed?: boolean
 }
 
 /**
@@ -169,6 +171,7 @@ export function ForkTreeGroupRow({
   expanded,
   onExpandedChange,
   disabled,
+  bleed,
 }: ForkTreeGroupRowProps) {
   const id = useId()
   const state = selectedCount === 0 ? false : selectedCount === total ? true : 'indeterminate'
@@ -179,6 +182,7 @@ export function ForkTreeGroupRow({
       checked={state}
       onCheckedChange={() => onToggle(state !== true)}
       disabled={disabled}
+      bleed={bleed}
       trailing={
         <>
           <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>

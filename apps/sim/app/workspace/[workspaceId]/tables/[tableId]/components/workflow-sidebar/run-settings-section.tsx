@@ -32,7 +32,7 @@ export function RunSettingsSection({
 
   return (
     <div className='flex flex-col gap-2'>
-      <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>Run after</Label>
+      <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>Run after</Label>
       <ChipCombobox
         multiSelect
         searchable

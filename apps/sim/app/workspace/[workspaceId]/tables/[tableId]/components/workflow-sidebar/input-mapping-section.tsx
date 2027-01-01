@@ -38,9 +38,7 @@ export function InputMappingSection({
 
   return (
     <div className='flex flex-col gap-2'>
-      <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>
-        Workflow inputs
-      </Label>
+      <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>Workflow inputs</Label>
       {namedFields.length === 0 ? (
         <EmptyLine>No inputs</EmptyLine>
       ) : (

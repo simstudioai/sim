@@ -101,7 +101,7 @@ export function WorkflowInputMapper({
         return (
           <ActiveSearchTargetProvider key={field.name} value={fieldActiveSearchTarget}>
             <div className='flex flex-col gap-2'>
-              <Label className='pl-0.5'>{field.name}</Label>
+              <Label>{field.name}</Label>
               <ShortInput
                 blockId={blockId}
                 subBlockId={syntheticId}
