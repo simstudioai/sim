@@ -23,6 +23,7 @@ import {
   workflow,
   workflowMcpServer,
   workspace,
+  workspaceEnvironment,
   workspaceFile,
   workspaceFiles,
   workspaceFileVersion,
@@ -1351,9 +1352,14 @@ describe('shared resource retention across workspace departure and account erasu
     await assertRetained(fixture)
   })
 
-  /** A workspace's secret and service accounts, one of them a Coda account a connector may use. */
+  /** A workspace's stored secret and service accounts, one of them a Coda account a connector may use. */
   async function seedSharedCredentials(fixture: Awaited<ReturnType<typeof seedResources>>) {
     const ids = [generateId(), generateId(), generateId()]
+    await db.insert(workspaceEnvironment).values({
+      id: generateId(),
+      workspaceId: fixture.workspaceId,
+      variables: { SHARED_KEY: 'synthetic-encrypted-value' },
+    })
     await db.insert(credential).values([
       {
         id: ids[0],

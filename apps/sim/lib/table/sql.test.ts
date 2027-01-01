@@ -842,6 +842,32 @@ describe('legacy compiler rejects a v2 predicate (version-mismatch fail-fast)', 
 })
 
 /**
+ * `{ "AND": [{ column, operator, value }] }` is refused like any array on a plain column, but the
+ * `$in` hint sends its author the wrong way: they meant a combinator and dropped the `$`.
+ */
+describe('array under a combinator-like key points at $and / $or', () => {
+  it.each(['AND', 'or', 'Conditions'])('names $and/$or for "%s"', (key) => {
+    const filter = { [key]: [{ column: 'status', operator: 'eq', value: 'a' }] }
+    expect(() => buildFilterClause(filter as unknown as Filter, TABLE, NO_COLUMNS)).toThrow(
+      `Filter key "${key}" is not an operator. Use "$and" or "$or" to combine conditions`
+    )
+  })
+
+  it.each([
+    ['any other key', 'status', NO_COLUMNS],
+    [
+      'a real column named like one',
+      'and',
+      [{ name: 'and', type: 'string' }] as ColumnDefinition[],
+    ],
+  ])('keeps the $in hint for %s', (_, key, columns) => {
+    expect(() =>
+      buildFilterClause({ [key]: ['a', 'b'] } as unknown as Filter, TABLE, columns)
+    ).toThrow(/Use \{ "\$in": \[\.\.\.\] \}/)
+  })
+})
+
+/**
  * Equality/membership compiles to exact JSONB containment, which is untyped:
  * `{"score":8} @> {"score":"8"}` is simply FALSE. Before the operand was read
  * through the column type, a wrongly-typed `eq`/`ne`/`in`/`nin` returned an
