@@ -17,6 +17,7 @@ import {
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
+import { freshworksNumericId } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
 export const freshserviceUpdateArticleTool: ToolConfig<
@@ -53,7 +54,7 @@ export const freshserviceUpdateArticleTool: ToolConfig<
         title: params.title,
         description: params.description,
         folder_id: params.folderId
-          ? Number(freshserviceId(params.folderId, 'folderId'))
+          ? freshworksNumericId(freshserviceId(params.folderId, 'folderId'), 'folderId')
           : undefined,
         status: freshserviceNumber(params.status, 'status'),
         article_type: freshserviceNumber(params.articleType, 'articleType'),
@@ -63,6 +64,9 @@ export const freshserviceUpdateArticleTool: ToolConfig<
       }),
   },
   transformResponse: async (response) => {
+    if (response.status === 206) {
+      throw new Error('The article is waiting for approval, so nothing was changed')
+    }
     const data = toRecord(await response.json())
     return {
       success: true,

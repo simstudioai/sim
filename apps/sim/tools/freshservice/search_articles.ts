@@ -11,11 +11,23 @@ import {
   FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
   freshserviceNextPageOf,
+  freshserviceNumber,
   freshservicePage,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
 import type { ToolConfig } from '@/tools/types'
+
+/** Search returns at most 30 per page whatever is asked, so larger sizes are read as 30. */
+const MAX_SEARCH_PAGE = 30
+
+function searchPage(params: { page?: number; perPage?: number }) {
+  const perPage = freshserviceNumber(params.perPage, 'perPage')
+  return {
+    page: params.page,
+    perPage: perPage === undefined ? undefined : Math.min(perPage, MAX_SEARCH_PAGE),
+  }
+}
 
 export const freshserviceSearchArticlesTool: ToolConfig<
   FreshserviceSearchArticlesParams,
@@ -42,7 +54,11 @@ export const freshserviceSearchArticlesTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Search as this user; the API key must be allowed to act for them',
     },
-    ...FRESHSERVICE_PAGE_PARAMS,
+    page: FRESHSERVICE_PAGE_PARAMS.page,
+    perPage: {
+      ...FRESHSERVICE_PAGE_PARAMS.perPage,
+      description: 'Results per page, at most 30 (default 30); larger values return 30',
+    },
   },
   request: {
     ...FRESHSERVICE_READ,
@@ -50,7 +66,7 @@ export const freshserviceSearchArticlesTool: ToolConfig<
       freshserviceUrl(params.domain, '/solutions/articles/search', {
         search_term: params.searchTerm,
         user_email: params.userEmail?.trim(),
-        ...freshservicePage(params),
+        ...freshservicePage(searchPage(params)),
       }),
   },
   transformResponse: async (response, params) => {
@@ -64,7 +80,7 @@ export const freshserviceSearchArticlesTool: ToolConfig<
         nextPage: freshserviceNextPageOf(
           toRecord(data.meta).total_items,
           params?.page,
-          params?.perPage
+          params ? searchPage(params).perPage : undefined
         ),
       },
     }

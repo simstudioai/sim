@@ -1,11 +1,26 @@
-import { isRecordLike, toRecord } from '@sim/utils/object'
-import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
-import type { FreshserviceAuthParams, FreshserviceTicketFields } from '@/tools/freshservice/types'
-import { parseJsonParam } from '@/tools/shared/json-param'
-import { readListEntries } from '@/tools/shared/list'
-import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
+import { toRecord } from '@sim/utils/object'
+import type {
+  FreshserviceAgentFields,
+  FreshserviceAuthParams,
+  FreshserviceTicketFields,
+} from '@/tools/freshservice/types'
+import {
+  FRESHWORKS_ERROR_EXTRACTOR,
+  FRESHWORKS_REDIRECT_POLICY,
+  FRESHWORKS_RETRY,
+  freshworksArray,
+  freshworksBasicHeaders,
+  freshworksBody,
+  freshworksList,
+  freshworksNumericId,
+  freshworksObject,
+  freshworksUrl,
+  freshworksWholeNumber,
+  withJsonContentType,
+} from '@/tools/shared/freshworks'
+import type { OutputProperty, ToolConfig } from '@/tools/types'
 
-export const FRESHSERVICE_ERROR_EXTRACTOR = 'freshservice-errors'
+export const FRESHSERVICE_ERROR_EXTRACTOR = FRESHWORKS_ERROR_EXTRACTOR
 
 /** Freshservice tools authenticate with a saved API key bound to one account domain. */
 export const FRESHSERVICE_OAUTH = {
@@ -69,51 +84,28 @@ export function freshserviceUrl(
   path: string,
   query: Record<string, string | number | boolean | undefined> = {}
 ): string {
-  const url = new URL(`https://${normalizeFreshserviceDomain(domain)}/api/v2${path}`)
-  for (const [key, value] of Object.entries(query)) {
-    if (value === undefined || value === '') continue
-    url.searchParams.set(key, String(value))
-  }
-  return url.toString()
+  return freshworksUrl(`https://${normalizeFreshserviceDomain(domain)}/api/v2`, path, query)
 }
 
 /** Freshservice takes the API key as the Basic username; the password is ignored. */
-export function freshserviceHeaders(params: Pick<FreshserviceAuthParams, 'accessToken'>) {
-  return {
-    Authorization: `Basic ${Buffer.from(`${params.accessToken.trim()}:X`).toString('base64')}`,
-    Accept: 'application/json',
-  }
+export const freshserviceHeaders = freshworksBasicHeaders
+
+function freshserviceJsonHeaders(params: FreshserviceAuthParams) {
+  return withJsonContentType(freshserviceHeaders(params))
 }
-
-export function freshserviceJsonHeaders(params: FreshserviceAuthParams) {
-  return { ...freshserviceHeaders(params), 'Content-Type': 'application/json' }
-}
-
-const FRESHSERVICE_REDIRECT_POLICY = {
-  mode: 'standard',
-  sendCredentialsOnCrossOriginRedirect: false,
-} as const satisfies HttpRedirectPolicy
-
-const FRESHSERVICE_RETRY = {
-  enabled: true,
-  maxRetries: 3,
-  initialDelayMs: 1_000,
-  maxDelayMs: 30_000,
-  retryIdempotentOnly: true,
-} as const satisfies ToolRetryConfig
 
 /** The request of a tool that only reads, which is safe to repeat after a 429 or 5xx. */
 export const FRESHSERVICE_READ = {
   method: 'GET',
   headers: freshserviceHeaders,
-  redirectPolicy: () => FRESHSERVICE_REDIRECT_POLICY,
-  retry: FRESHSERVICE_RETRY,
+  redirectPolicy: () => FRESHWORKS_REDIRECT_POLICY,
+  retry: FRESHWORKS_RETRY,
 } as const
 
 /** Headers and redirect handling of a tool that sends a JSON body. Writes are never retried. */
 export const FRESHSERVICE_WRITE = {
   headers: freshserviceJsonHeaders,
-  redirectPolicy: () => FRESHSERVICE_REDIRECT_POLICY,
+  redirectPolicy: () => FRESHWORKS_REDIRECT_POLICY,
 } as const
 
 /**
@@ -133,20 +125,36 @@ export function freshserviceId(value: unknown, name: string): string {
   return id
 }
 
-export function freshserviceNumber(value: unknown, name: string): number | undefined {
-  if (value === undefined || value === null || String(value).trim() === '') return undefined
-  const parsed = Number(value)
-  if (!Number.isSafeInteger(parsed)) throw new Error(`${name} must be a whole number`)
-  return parsed
-}
+export const freshserviceNumber = freshworksWholeNumber
 
 /** Freshservice records time spent as hours and minutes, such as 03:00. */
-export function freshserviceTimeSpent(value: unknown): string {
+function freshserviceTimeSpent(value: unknown): string {
   const text = String(value ?? '').trim()
   if (!/^\d{1,4}:[0-5]\d$/.test(text)) {
     throw new Error('timeSpent must be hours and minutes, such as 01:30')
   }
   return text
+}
+
+/**
+ * The time spent to send with a timer setting: Freshservice refuses it while a timer runs and,
+ * on a new entry, requires it when no timer is started.
+ */
+export function freshserviceTimerTimeSpent(
+  value: unknown,
+  timerRunning: boolean | undefined,
+  isNew: boolean
+): string | undefined {
+  const given = String(value ?? '').trim() !== ''
+  if (timerRunning === true) {
+    if (given) throw new Error('timeSpent cannot be set while timerRunning is true')
+    return undefined
+  }
+  if (!given) {
+    if (isNew) throw new Error('timeSpent is required unless timerRunning is true')
+    return undefined
+  }
+  return freshserviceTimeSpent(value)
 }
 
 export function freshservicePage(params: { page?: number; perPage?: number }, maximum = 100) {
@@ -216,47 +224,34 @@ export function freshserviceFilter(value: string | undefined): string | undefine
   return value?.trim() ? freshserviceQuery(value) : undefined
 }
 
-export function freshserviceObject(
-  value: unknown,
-  name: string
-): Record<string, unknown> | undefined {
-  const parsed = parseJsonParam(value, name)
-  if (parsed === undefined || parsed === null) return undefined
-  if (!isRecordLike(parsed)) throw new Error(`${name} must be a JSON object`)
-  return parsed
-}
+export const freshserviceObject = freshworksObject
 
-export function freshserviceArray(value: unknown, name: string): unknown[] | undefined {
-  const parsed = parseJsonParam(value, name)
-  if (parsed === undefined || parsed === null) return undefined
-  if (!Array.isArray(parsed)) throw new Error(`${name} must be a JSON array`)
-  return parsed
-}
+export const freshserviceArray = freshworksArray
 
-/**
- * A list given as an array, a JSON array, or comma-separated text.
- * @throws a message naming the param when text starting with `[` is not a JSON array
- */
-export function freshserviceList(value: unknown, name: string): string[] | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  const message = `${name} must be valid JSON`
-  const entries = readListEntries(Array.isArray(value) ? value : String(value), message)
-  if (!Array.isArray(entries)) throw new Error(message)
-  return entries.map((entry) => String(entry).trim()).filter(Boolean)
-}
+/** A list given as an array, a JSON array, or comma-separated text. */
+export const freshserviceList = freshworksList
 
 export function freshserviceIds(value: unknown, name: string): number[] | undefined {
-  return freshserviceList(value, name)?.map((entry) => Number(freshserviceId(entry, name)))
+  return freshserviceList(value, name)?.map((entry) =>
+    freshworksNumericId(freshserviceId(entry, name), name)
+  )
+}
+
+/** The `data` of a custom object record, which must name at least one field. */
+export function freshserviceRecordData(value: unknown): Record<string, unknown> {
+  const data = freshserviceObject(value, 'recordData')
+  if (!data || Object.keys(data).length === 0) throw new Error('recordData is required')
+  return data
+}
+
+/** Freshservice refuses a phone number sent as a number, which a resolved reference can be. */
+export function freshservicePhone(value: unknown): string | undefined {
+  const text = String(value ?? '').trim()
+  return text || undefined
 }
 
 /** Drops fields that were left empty: Freshservice rejects a body with fields it does not expect. */
-export function freshserviceBody(fields: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(fields).filter(
-      ([, value]) => value !== undefined && value !== null && value !== ''
-    )
-  )
-}
+export const freshserviceBody = freshworksBody
 
 export function freshserviceTicketBody(params: FreshserviceTicketFields): Record<string, unknown> {
   return freshserviceBody({
@@ -283,6 +278,45 @@ export function freshserviceTicketBody(params: FreshserviceTicketFields): Record
     tags: freshserviceList(params.tags, 'tags'),
     custom_fields: freshserviceObject(params.customFields, 'customFields'),
   })
+}
+
+/** The body of Create and Update Agent; lists sent on update replace the agent's current ones. */
+export function freshserviceAgentBody(params: FreshserviceAgentFields): Record<string, unknown> {
+  return freshserviceBody({
+    first_name: params.firstName,
+    last_name: params.lastName,
+    email: params.email?.trim(),
+    occasional: params.occasional,
+    job_title: params.jobTitle,
+    work_phone_number: freshservicePhone(params.workPhone),
+    mobile_phone_number: freshservicePhone(params.mobilePhone),
+    department_ids: freshserviceIds(params.departmentIds, 'departmentIds'),
+    can_see_all_tickets_from_associated_departments: params.canSeeDepartmentTickets,
+    reporting_manager_id: freshserviceNumber(params.reportingManagerId, 'reportingManagerId'),
+    location_id: freshserviceNumber(params.locationId, 'locationId'),
+    time_zone: params.timeZone,
+    time_format: params.timeFormat,
+    language: params.language,
+    address: params.address,
+    background_information: params.backgroundInformation,
+    signature: params.signature,
+    external_id: params.externalId,
+    member_of: freshserviceIds(params.memberOf, 'memberOf'),
+    observer_of: freshserviceIds(params.observerOf, 'observerOf'),
+    roles: freshserviceArray(params.roles, 'roles'),
+    workspace_ids: freshserviceIds(params.workspaceIds, 'workspaceIds'),
+    custom_fields: freshserviceObject(params.customFields, 'customFields'),
+  })
+}
+
+/** Who uses an asset: Freshservice refuses a body naming them by both ID and email. */
+export function freshserviceAssetUser(params: { userId?: number; userEmail?: string }) {
+  const userId = freshserviceNumber(params.userId, 'userId')
+  const userEmail = params.userEmail?.trim() || undefined
+  if (userId !== undefined && userEmail) {
+    throw new Error('Provide userId or userEmail, not both')
+  }
+  return { user_id: userId, user_email: userEmail }
 }
 
 /** A new ticket needs someone to raise it, and Freshservice requires a status and a priority. */

@@ -1,0 +1,1890 @@
+---
+title: Freshsales
+description: Manage contacts, accounts, deals and sales activities in Freshsales
+integration:
+  type: "freshsales"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Freshsales](https://www.freshworks.com/crm/sales/) is the Freshworks CRM for tracking contacts, accounts and deals and the sales work around them. With the Freshsales block, your agents can create, update, upsert and delete contacts, accounts and deals, list them from saved views, search by name or email, add notes, create and complete tasks, schedule appointments, and log sales activities such as calls and meetings. To connect, copy your API key and bundle alias from Profile Settings → API Settings in Freshsales; the key sees only what its user can.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Create, find, update, upsert and delete Freshsales contacts, accounts and deals; list them from saved views; search by name or email and look up contacts by an exact field value; add notes; create and complete tasks; schedule appointments; log sales activities; and read contact timelines and field definitions. Connects with a Freshsales API key and bundle alias; the key sees only what its user can.
+
+## Actions
+
+### Freshsales Create Contact
+
+Create a contact. Freshsales needs an email, an emails list, a mobile number or an external ID to identify them.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `firstName` | string | No | First name |
+| `lastName` | string | No | Last name |
+| `email` | string | No | Primary email address. Freshsales marks this field deprecated in favor of emails |
+| `emails` | json | No | Email addresses: \[\{"value": "jane@acme.com", "is_primary": true, "label": "Work"\}\] |
+| `mobileNumber` | string | No | Mobile phone number |
+| `workNumber` | string | No | Work phone number |
+| `externalId` | string | No | External ID, unique per contact |
+| `jobTitle` | string | No | Job title |
+| `address` | string | No | Street address |
+| `city` | string | No | City |
+| `state` | string | No | State |
+| `zipcode` | string | No | Zip code |
+| `country` | string | No | Country |
+| `timeZone` | string | No | Time zone |
+| `ownerId` | number | No | ID of the user who owns the contact |
+| `territoryId` | number | No | Territory ID |
+| `leadSourceId` | number | No | Lead source ID |
+| `campaignId` | number | No | Campaign ID |
+| `contactStatusId` | number | No | Contact status ID |
+| `lifecycleStageId` | number | No | Lifecycle stage ID |
+| `medium` | string | No | Medium that brought the contact to your site |
+| `keyword` | string | No | Keyword the contact used to reach your site |
+| `facebook` | string | No | Facebook username |
+| `twitter` | string | No | Twitter username |
+| `linkedin` | string | No | LinkedIn account |
+| `salesAccounts` | json | No | Accounts to link, up to 10, exactly one primary: \[\{"id": 1, "is_primary": true\}\] |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contact` | object | The new contact |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `displayName` | string | Full name as Freshsales shows it |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `emails` | json | Email addresses \(id, value, is_primary, label\) |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `workNumber` | string | Work phone number |
+|   ↳ `mobileNumber` | string | Mobile phone number |
+|   ↳ `externalId` | string | External ID |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `ownerId` | number | ID of the user who owns the contact |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `contactStatusId` | number | Contact status ID |
+|   ↳ `lifecycleStageId` | number | Lifecycle stage ID |
+|   ↳ `leadScore` | number | Lead score |
+|   ↳ `medium` | string | Medium that brought the contact to your site |
+|   ↳ `keyword` | string | Keyword the contact used to reach your site |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `lastContacted` | string | When the contact was last contacted |
+|   ↳ `lastContactedMode` | string | How the contact was last contacted, such as email_outgoing |
+|   ↳ `lastSeen` | string | When the contact was last seen on your site |
+|   ↳ `salesAccounts` | json | Accounts the contact belongs to \(id, name, is_primary\) |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_is_active |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Get Contact
+
+Get a contact by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `contactId` | string | Yes | Contact ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contact` | object | The contact |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `displayName` | string | Full name as Freshsales shows it |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `emails` | json | Email addresses \(id, value, is_primary, label\) |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `workNumber` | string | Work phone number |
+|   ↳ `mobileNumber` | string | Mobile phone number |
+|   ↳ `externalId` | string | External ID |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `ownerId` | number | ID of the user who owns the contact |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `contactStatusId` | number | Contact status ID |
+|   ↳ `lifecycleStageId` | number | Lifecycle stage ID |
+|   ↳ `leadScore` | number | Lead score |
+|   ↳ `medium` | string | Medium that brought the contact to your site |
+|   ↳ `keyword` | string | Keyword the contact used to reach your site |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `lastContacted` | string | When the contact was last contacted |
+|   ↳ `lastContactedMode` | string | How the contact was last contacted, such as email_outgoing |
+|   ↳ `lastSeen` | string | When the contact was last seen on your site |
+|   ↳ `salesAccounts` | json | Accounts the contact belongs to \(id, name, is_primary\) |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_is_active |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+
+</ReferenceDetails>
+
+### Freshsales List Contacts
+
+List the contacts in a view, 25 per page. Use List Views to find the view ID, such as All Contacts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `viewId` | string | Yes | ID of the contact view to list; List Views gives the IDs |
+| `sort` | string | No | Field to sort by: lead_score, created_at, updated_at, open_deals_amount or last_contacted |
+| `sortType` | string | No | Sort order: asc or desc |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contacts` | array | Contacts on this page |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `displayName` | string | Full name as Freshsales shows it |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `emails` | json | Email addresses \(id, value, is_primary, label\) |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `workNumber` | string | Work phone number |
+|   ↳ `mobileNumber` | string | Mobile phone number |
+|   ↳ `externalId` | string | External ID |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `ownerId` | number | ID of the user who owns the contact |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `contactStatusId` | number | Contact status ID |
+|   ↳ `lifecycleStageId` | number | Lifecycle stage ID |
+|   ↳ `leadScore` | number | Lead score |
+|   ↳ `medium` | string | Medium that brought the contact to your site |
+|   ↳ `keyword` | string | Keyword the contact used to reach your site |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `lastContacted` | string | When the contact was last contacted |
+|   ↳ `lastContactedMode` | string | How the contact was last contacted, such as email_outgoing |
+|   ↳ `lastSeen` | string | When the contact was last seen on your site |
+|   ↳ `salesAccounts` | json | Accounts the contact belongs to \(id, name, is_primary\) |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_is_active |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+| `total` | number | Total number of matching records |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshsales Update Contact
+
+Update a contact. Only the fields given change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `contactId` | string | Yes | ID of the contact to update |
+| `firstName` | string | No | First name |
+| `lastName` | string | No | Last name |
+| `email` | string | No | Primary email address. Freshsales marks this field deprecated in favor of emails |
+| `emails` | json | No | Email addresses: \[\{"value": "jane@acme.com", "is_primary": true, "label": "Work"\}\] |
+| `mobileNumber` | string | No | Mobile phone number |
+| `workNumber` | string | No | Work phone number |
+| `externalId` | string | No | External ID, unique per contact |
+| `jobTitle` | string | No | Job title |
+| `address` | string | No | Street address |
+| `city` | string | No | City |
+| `state` | string | No | State |
+| `zipcode` | string | No | Zip code |
+| `country` | string | No | Country |
+| `timeZone` | string | No | Time zone |
+| `ownerId` | number | No | ID of the user who owns the contact |
+| `territoryId` | number | No | Territory ID |
+| `leadSourceId` | number | No | Lead source ID |
+| `campaignId` | number | No | Campaign ID |
+| `contactStatusId` | number | No | Contact status ID |
+| `lifecycleStageId` | number | No | Lifecycle stage ID |
+| `medium` | string | No | Medium that brought the contact to your site |
+| `keyword` | string | No | Keyword the contact used to reach your site |
+| `facebook` | string | No | Facebook username |
+| `twitter` | string | No | Twitter username |
+| `linkedin` | string | No | LinkedIn account |
+| `salesAccounts` | json | No | Accounts to link, up to 10, exactly one primary: \[\{"id": 1, "is_primary": true\}\] |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contact` | object | The updated contact |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `displayName` | string | Full name as Freshsales shows it |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `emails` | json | Email addresses \(id, value, is_primary, label\) |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `workNumber` | string | Work phone number |
+|   ↳ `mobileNumber` | string | Mobile phone number |
+|   ↳ `externalId` | string | External ID |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `ownerId` | number | ID of the user who owns the contact |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `contactStatusId` | number | Contact status ID |
+|   ↳ `lifecycleStageId` | number | Lifecycle stage ID |
+|   ↳ `leadScore` | number | Lead score |
+|   ↳ `medium` | string | Medium that brought the contact to your site |
+|   ↳ `keyword` | string | Keyword the contact used to reach your site |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `lastContacted` | string | When the contact was last contacted |
+|   ↳ `lastContactedMode` | string | How the contact was last contacted, such as email_outgoing |
+|   ↳ `lastSeen` | string | When the contact was last seen on your site |
+|   ↳ `salesAccounts` | json | Accounts the contact belongs to \(id, name, is_primary\) |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_is_active |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Upsert Contact
+
+Update the contact whose uniqueField matches uniqueValue, or create it when none does.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `uniqueField` | string | Yes | Field to match on: id or a unique field, such as emails or external_id for contacts |
+| `uniqueValue` | string | Yes | Value of that field on the record to update |
+| `firstName` | string | No | First name |
+| `lastName` | string | No | Last name |
+| `email` | string | No | Primary email address. Freshsales marks this field deprecated in favor of emails |
+| `emails` | json | No | Email addresses: \[\{"value": "jane@acme.com", "is_primary": true, "label": "Work"\}\] |
+| `mobileNumber` | string | No | Mobile phone number |
+| `workNumber` | string | No | Work phone number |
+| `externalId` | string | No | External ID, unique per contact |
+| `jobTitle` | string | No | Job title |
+| `address` | string | No | Street address |
+| `city` | string | No | City |
+| `state` | string | No | State |
+| `zipcode` | string | No | Zip code |
+| `country` | string | No | Country |
+| `timeZone` | string | No | Time zone |
+| `ownerId` | number | No | ID of the user who owns the contact |
+| `territoryId` | number | No | Territory ID |
+| `leadSourceId` | number | No | Lead source ID |
+| `campaignId` | number | No | Campaign ID |
+| `contactStatusId` | number | No | Contact status ID |
+| `lifecycleStageId` | number | No | Lifecycle stage ID |
+| `medium` | string | No | Medium that brought the contact to your site |
+| `keyword` | string | No | Keyword the contact used to reach your site |
+| `facebook` | string | No | Facebook username |
+| `twitter` | string | No | Twitter username |
+| `linkedin` | string | No | LinkedIn account |
+| `salesAccounts` | json | No | Accounts to link, up to 10, exactly one primary: \[\{"id": 1, "is_primary": true\}\] |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contact` | object | The created or updated contact |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `displayName` | string | Full name as Freshsales shows it |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `emails` | json | Email addresses \(id, value, is_primary, label\) |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `workNumber` | string | Work phone number |
+|   ↳ `mobileNumber` | string | Mobile phone number |
+|   ↳ `externalId` | string | External ID |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `ownerId` | number | ID of the user who owns the contact |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `contactStatusId` | number | Contact status ID |
+|   ↳ `lifecycleStageId` | number | Lifecycle stage ID |
+|   ↳ `leadScore` | number | Lead score |
+|   ↳ `medium` | string | Medium that brought the contact to your site |
+|   ↳ `keyword` | string | Keyword the contact used to reach your site |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `lastContacted` | string | When the contact was last contacted |
+|   ↳ `lastContactedMode` | string | How the contact was last contacted, such as email_outgoing |
+|   ↳ `lastSeen` | string | When the contact was last seen on your site |
+|   ↳ `salesAccounts` | json | Accounts the contact belongs to \(id, name, is_primary\) |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_is_active |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+| `created` | boolean | True when a new contact was created, false when one was updated |
+
+</ReferenceDetails>
+
+### Freshsales Delete Contact
+
+Delete a contact.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `contactId` | string | Yes | ID of the contact to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True once Freshsales deleted the contact |
+| `id` | string | ID of the deleted contact |
+
+</ReferenceDetails>
+
+### Freshsales List Contact Activities
+
+List the timeline of a contact: stage changes, appointments, emails and other activity.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `contactId` | string | Yes | Contact ID |
+| `limit` | number | No | Most activities to return |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `activities` | array | Activities on the contact |
+|   ↳ `compositeId` | string | Activity ID |
+|   ↳ `actionType` | string | What happened, such as STAGE_CHANGE or APPOINTMENT_CREATED |
+|   ↳ `actionData` | json | Details of the action; fields depend on actionType |
+|   ↳ `userActivity` | boolean | Whether a user did it |
+|   ↳ `userId` | number | ID of the user who did it |
+|   ↳ `targetableType` | string | Type of the record it happened to |
+|   ↳ `targetableId` | number | ID of the record it happened to |
+|   ↳ `targetableName` | string | Name of the record it happened to |
+|   ↳ `actionableType` | string | Type of the item it is about, such as Appointment |
+|   ↳ `actionableId` | number | ID of the item it is about |
+|   ↳ `createdAt` | string | When it happened |
+
+</ReferenceDetails>
+
+### Freshsales Lookup Contacts
+
+Find contacts whose email, name or custom field exactly matches a value, such as every contact with one email address.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Exact value to match, such as jane@acme.com |
+| `field` | string | Yes | Field to match: email, name, or the internal name of a text, number, dropdown or radio custom field, such as cf_region |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contacts` | array | Contacts that match exactly |
+|   ↳ `id` | number | Contact ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `displayName` | string | Full name as Freshsales shows it |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `emails` | json | Email addresses \(id, value, is_primary, label\) |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `workNumber` | string | Work phone number |
+|   ↳ `mobileNumber` | string | Mobile phone number |
+|   ↳ `externalId` | string | External ID |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `ownerId` | number | ID of the user who owns the contact |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `contactStatusId` | number | Contact status ID |
+|   ↳ `lifecycleStageId` | number | Lifecycle stage ID |
+|   ↳ `leadScore` | number | Lead score |
+|   ↳ `medium` | string | Medium that brought the contact to your site |
+|   ↳ `keyword` | string | Keyword the contact used to reach your site |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `lastContacted` | string | When the contact was last contacted |
+|   ↳ `lastContactedMode` | string | How the contact was last contacted, such as email_outgoing |
+|   ↳ `lastSeen` | string | When the contact was last seen on your site |
+|   ↳ `salesAccounts` | json | Accounts the contact belongs to \(id, name, is_primary\) |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_is_active |
+|   ↳ `createdAt` | string | When the contact was created |
+|   ↳ `updatedAt` | string | When the contact was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Create Account
+
+Create an account (a company you sell to).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Account name |
+| `website` | string | No | Website |
+| `phone` | string | No | Phone number |
+| `address` | string | No | Street address |
+| `city` | string | No | City |
+| `state` | string | No | State |
+| `zipcode` | string | No | Zip code |
+| `country` | string | No | Country |
+| `industryTypeId` | number | No | Industry type ID |
+| `businessTypeId` | number | No | Business type ID |
+| `numberOfEmployees` | number | No | Employee range code: 1 \(1-10\), 11 \(11-50\), 51 \(51-200\), 201 \(201-500\), 501 \(501-1000\), 1001 \(1001-5000\), 5001 \(5001-10000\) or 10001 \(10000+\) |
+| `annualRevenue` | number | No | Annual revenue |
+| `ownerId` | number | No | ID of the user who owns the account |
+| `territoryId` | number | No | Territory ID |
+| `parentSalesAccountId` | number | No | ID of the parent account |
+| `facebook` | string | No | Facebook username |
+| `twitter` | string | No | Twitter username |
+| `linkedin` | string | No | LinkedIn account |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `account` | object | The new account |
+|   ↳ `id` | number | Account ID |
+|   ↳ `name` | string | Account name |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `industryTypeId` | number | Industry type ID |
+|   ↳ `businessTypeId` | number | Business type ID |
+|   ↳ `numberOfEmployees` | number | Employee range code, such as 11 for 11-50 |
+|   ↳ `annualRevenue` | string | Annual revenue |
+|   ↳ `website` | string | Website |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `ownerId` | number | ID of the user who owns the account |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `parentSalesAccountId` | number | ID of the parent account |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `openDealsCount` | number | Number of open deals |
+|   ↳ `lastContacted` | string | When the account was last contacted |
+|   ↳ `lastContactedMode` | string | How the account was last contacted, such as email_outgoing |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_domain_name |
+|   ↳ `createdAt` | string | When the account was created |
+|   ↳ `updatedAt` | string | When the account was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Get Account
+
+Get an account by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | Account ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `account` | object | The account |
+|   ↳ `id` | number | Account ID |
+|   ↳ `name` | string | Account name |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `industryTypeId` | number | Industry type ID |
+|   ↳ `businessTypeId` | number | Business type ID |
+|   ↳ `numberOfEmployees` | number | Employee range code, such as 11 for 11-50 |
+|   ↳ `annualRevenue` | string | Annual revenue |
+|   ↳ `website` | string | Website |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `ownerId` | number | ID of the user who owns the account |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `parentSalesAccountId` | number | ID of the parent account |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `openDealsCount` | number | Number of open deals |
+|   ↳ `lastContacted` | string | When the account was last contacted |
+|   ↳ `lastContactedMode` | string | How the account was last contacted, such as email_outgoing |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_domain_name |
+|   ↳ `createdAt` | string | When the account was created |
+|   ↳ `updatedAt` | string | When the account was last updated |
+
+</ReferenceDetails>
+
+### Freshsales List Accounts
+
+List the accounts in a view, 25 per page. Use List Views to find the view ID, such as All Accounts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `viewId` | string | Yes | ID of the account view to list; List Views gives the IDs |
+| `sort` | string | No | Field to sort by: open_deals_amount, created_at, updated_at or last_contacted |
+| `sortType` | string | No | Sort order: asc or desc |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accounts` | array | Accounts on this page |
+|   ↳ `id` | number | Account ID |
+|   ↳ `name` | string | Account name |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `industryTypeId` | number | Industry type ID |
+|   ↳ `businessTypeId` | number | Business type ID |
+|   ↳ `numberOfEmployees` | number | Employee range code, such as 11 for 11-50 |
+|   ↳ `annualRevenue` | string | Annual revenue |
+|   ↳ `website` | string | Website |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `ownerId` | number | ID of the user who owns the account |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `parentSalesAccountId` | number | ID of the parent account |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `openDealsCount` | number | Number of open deals |
+|   ↳ `lastContacted` | string | When the account was last contacted |
+|   ↳ `lastContactedMode` | string | How the account was last contacted, such as email_outgoing |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_domain_name |
+|   ↳ `createdAt` | string | When the account was created |
+|   ↳ `updatedAt` | string | When the account was last updated |
+| `total` | number | Total number of matching records |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshsales Update Account
+
+Update an account. Only the fields given change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | ID of the account to update |
+| `name` | string | No | Account name |
+| `website` | string | No | Website |
+| `phone` | string | No | Phone number |
+| `address` | string | No | Street address |
+| `city` | string | No | City |
+| `state` | string | No | State |
+| `zipcode` | string | No | Zip code |
+| `country` | string | No | Country |
+| `industryTypeId` | number | No | Industry type ID |
+| `businessTypeId` | number | No | Business type ID |
+| `numberOfEmployees` | number | No | Employee range code: 1 \(1-10\), 11 \(11-50\), 51 \(51-200\), 201 \(201-500\), 501 \(501-1000\), 1001 \(1001-5000\), 5001 \(5001-10000\) or 10001 \(10000+\) |
+| `annualRevenue` | number | No | Annual revenue |
+| `ownerId` | number | No | ID of the user who owns the account |
+| `territoryId` | number | No | Territory ID |
+| `parentSalesAccountId` | number | No | ID of the parent account |
+| `facebook` | string | No | Facebook username |
+| `twitter` | string | No | Twitter username |
+| `linkedin` | string | No | LinkedIn account |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `account` | object | The updated account |
+|   ↳ `id` | number | Account ID |
+|   ↳ `name` | string | Account name |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `industryTypeId` | number | Industry type ID |
+|   ↳ `businessTypeId` | number | Business type ID |
+|   ↳ `numberOfEmployees` | number | Employee range code, such as 11 for 11-50 |
+|   ↳ `annualRevenue` | string | Annual revenue |
+|   ↳ `website` | string | Website |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `ownerId` | number | ID of the user who owns the account |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `parentSalesAccountId` | number | ID of the parent account |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `openDealsCount` | number | Number of open deals |
+|   ↳ `lastContacted` | string | When the account was last contacted |
+|   ↳ `lastContactedMode` | string | How the account was last contacted, such as email_outgoing |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_domain_name |
+|   ↳ `createdAt` | string | When the account was created |
+|   ↳ `updatedAt` | string | When the account was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Upsert Account
+
+Update the account whose uniqueField matches uniqueValue, or create it when none does. Creating one needs a name: set name, or match on name.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `uniqueField` | string | Yes | Field to match on: id or a unique field, such as emails or external_id for contacts |
+| `uniqueValue` | string | Yes | Value of that field on the record to update |
+| `name` | string | No | Account name |
+| `website` | string | No | Website |
+| `phone` | string | No | Phone number |
+| `address` | string | No | Street address |
+| `city` | string | No | City |
+| `state` | string | No | State |
+| `zipcode` | string | No | Zip code |
+| `country` | string | No | Country |
+| `industryTypeId` | number | No | Industry type ID |
+| `businessTypeId` | number | No | Business type ID |
+| `numberOfEmployees` | number | No | Employee range code: 1 \(1-10\), 11 \(11-50\), 51 \(51-200\), 201 \(201-500\), 501 \(501-1000\), 1001 \(1001-5000\), 5001 \(5001-10000\) or 10001 \(10000+\) |
+| `annualRevenue` | number | No | Annual revenue |
+| `ownerId` | number | No | ID of the user who owns the account |
+| `territoryId` | number | No | Territory ID |
+| `parentSalesAccountId` | number | No | ID of the parent account |
+| `facebook` | string | No | Facebook username |
+| `twitter` | string | No | Twitter username |
+| `linkedin` | string | No | LinkedIn account |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `account` | object | The created or updated account |
+|   ↳ `id` | number | Account ID |
+|   ↳ `name` | string | Account name |
+|   ↳ `address` | string | Street address |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State |
+|   ↳ `zipcode` | string | Zip code |
+|   ↳ `country` | string | Country |
+|   ↳ `industryTypeId` | number | Industry type ID |
+|   ↳ `businessTypeId` | number | Business type ID |
+|   ↳ `numberOfEmployees` | number | Employee range code, such as 11 for 11-50 |
+|   ↳ `annualRevenue` | string | Annual revenue |
+|   ↳ `website` | string | Website |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `ownerId` | number | ID of the user who owns the account |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `parentSalesAccountId` | number | ID of the parent account |
+|   ↳ `facebook` | string | Facebook username |
+|   ↳ `twitter` | string | Twitter username |
+|   ↳ `linkedin` | string | LinkedIn account |
+|   ↳ `avatar` | string | Avatar image URL |
+|   ↳ `openDealsAmount` | string | Value of open deals, as decimal text |
+|   ↳ `openDealsCount` | number | Number of open deals |
+|   ↳ `lastContacted` | string | When the account was last contacted |
+|   ↳ `lastContactedMode` | string | How the account was last contacted, such as email_outgoing |
+|   ↳ `customField` | json | Custom field values by internal name, such as cf_domain_name |
+|   ↳ `createdAt` | string | When the account was created |
+|   ↳ `updatedAt` | string | When the account was last updated |
+| `created` | boolean | True when a new account was created, false when one was updated |
+
+</ReferenceDetails>
+
+### Freshsales Delete Account
+
+Delete an account, and optionally its contacts and open deals.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | ID of the account to delete |
+| `deleteAssociatedContactsDeals` | boolean | No | Also delete the contacts and open deals of the account \(default false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True once Freshsales deleted the account |
+| `id` | string | ID of the deleted account |
+
+</ReferenceDetails>
+
+### Freshsales Create Deal
+
+Create a deal. Link it to an existing account by salesAccountId, or create one by salesAccountName.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Deal name |
+| `amount` | number | Yes | Deal value |
+| `salesAccountId` | number | No | ID of the account the deal belongs to |
+| `salesAccountName` | string | No | Name of a new account to create with the deal, when salesAccountId is not given |
+| `currencyId` | number | No | Currency ID |
+| `dealPipelineId` | number | No | Deal pipeline ID |
+| `dealStageId` | number | No | Deal stage ID |
+| `dealReasonId` | number | No | ID of the reason the deal was lost; only for a deal in a Lost stage |
+| `dealTypeId` | number | No | Deal type ID |
+| `dealProductId` | number | No | Deal product ID |
+| `dealPaymentStatusId` | number | No | Deal payment status ID |
+| `ownerId` | number | No | ID of the user who owns the deal |
+| `territoryId` | number | No | Territory ID |
+| `leadSourceId` | number | No | Lead source ID |
+| `campaignId` | number | No | Campaign ID |
+| `probability` | number | No | Chance of winning the deal, from 0 to 100 |
+| `expectedClose` | string | No | Date the deal is expected to close, such as 2026-03-31 |
+| `closedDate` | string | No | Date the deal closed, such as 2026-03-31 |
+| `contactIds` | string | No | IDs of contacts to link to the deal, comma-separated |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deal` | object | The new deal |
+|   ↳ `id` | number | Deal ID |
+|   ↳ `name` | string | Deal name |
+|   ↳ `amount` | string | Deal value, as decimal text |
+|   ↳ `baseCurrencyAmount` | string | Deal value in the base currency, as decimal text |
+|   ↳ `currencyId` | number | Currency ID |
+|   ↳ `salesAccountId` | number | ID of the account the deal belongs to |
+|   ↳ `dealPipelineId` | number | Deal pipeline ID |
+|   ↳ `dealStageId` | number | Deal stage ID |
+|   ↳ `dealReasonId` | number | ID of the reason the deal was lost |
+|   ↳ `dealTypeId` | number | Deal type ID |
+|   ↳ `dealProductId` | number | Deal product ID |
+|   ↳ `dealPaymentStatusId` | number | Deal payment status ID |
+|   ↳ `ownerId` | number | ID of the user who owns the deal |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `probability` | number | Chance of winning the deal, from 0 to 100 |
+|   ↳ `expectedClose` | string | Date the deal is expected to close |
+|   ↳ `closedDate` | string | Date the deal closed |
+|   ↳ `stageUpdatedTime` | string | When the deal last changed stage |
+|   ↳ `age` | number | Age of the deal |
+|   ↳ `createrId` | number | ID of the user who created the deal |
+|   ↳ `customField` | json | Custom field values by internal name |
+|   ↳ `createdAt` | string | When the deal was created |
+|   ↳ `updatedAt` | string | When the deal was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Get Deal
+
+Get a deal by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `dealId` | string | Yes | Deal ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deal` | object | The deal |
+|   ↳ `id` | number | Deal ID |
+|   ↳ `name` | string | Deal name |
+|   ↳ `amount` | string | Deal value, as decimal text |
+|   ↳ `baseCurrencyAmount` | string | Deal value in the base currency, as decimal text |
+|   ↳ `currencyId` | number | Currency ID |
+|   ↳ `salesAccountId` | number | ID of the account the deal belongs to |
+|   ↳ `dealPipelineId` | number | Deal pipeline ID |
+|   ↳ `dealStageId` | number | Deal stage ID |
+|   ↳ `dealReasonId` | number | ID of the reason the deal was lost |
+|   ↳ `dealTypeId` | number | Deal type ID |
+|   ↳ `dealProductId` | number | Deal product ID |
+|   ↳ `dealPaymentStatusId` | number | Deal payment status ID |
+|   ↳ `ownerId` | number | ID of the user who owns the deal |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `probability` | number | Chance of winning the deal, from 0 to 100 |
+|   ↳ `expectedClose` | string | Date the deal is expected to close |
+|   ↳ `closedDate` | string | Date the deal closed |
+|   ↳ `stageUpdatedTime` | string | When the deal last changed stage |
+|   ↳ `age` | number | Age of the deal |
+|   ↳ `createrId` | number | ID of the user who created the deal |
+|   ↳ `customField` | json | Custom field values by internal name |
+|   ↳ `createdAt` | string | When the deal was created |
+|   ↳ `updatedAt` | string | When the deal was last updated |
+
+</ReferenceDetails>
+
+### Freshsales List Deals
+
+List the deals in a view, 25 per page. Use List Views to find the view ID, such as Open Deals.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `viewId` | string | Yes | ID of the deal view to list; List Views gives the IDs |
+| `sort` | string | No | Field to sort by: amount, expected_close, created_at, updated_at or last_contacted |
+| `sortType` | string | No | Sort order: asc or desc |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deals` | array | Deals on this page |
+|   ↳ `id` | number | Deal ID |
+|   ↳ `name` | string | Deal name |
+|   ↳ `amount` | string | Deal value, as decimal text |
+|   ↳ `baseCurrencyAmount` | string | Deal value in the base currency, as decimal text |
+|   ↳ `currencyId` | number | Currency ID |
+|   ↳ `salesAccountId` | number | ID of the account the deal belongs to |
+|   ↳ `dealPipelineId` | number | Deal pipeline ID |
+|   ↳ `dealStageId` | number | Deal stage ID |
+|   ↳ `dealReasonId` | number | ID of the reason the deal was lost |
+|   ↳ `dealTypeId` | number | Deal type ID |
+|   ↳ `dealProductId` | number | Deal product ID |
+|   ↳ `dealPaymentStatusId` | number | Deal payment status ID |
+|   ↳ `ownerId` | number | ID of the user who owns the deal |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `probability` | number | Chance of winning the deal, from 0 to 100 |
+|   ↳ `expectedClose` | string | Date the deal is expected to close |
+|   ↳ `closedDate` | string | Date the deal closed |
+|   ↳ `stageUpdatedTime` | string | When the deal last changed stage |
+|   ↳ `age` | number | Age of the deal |
+|   ↳ `createrId` | number | ID of the user who created the deal |
+|   ↳ `customField` | json | Custom field values by internal name |
+|   ↳ `createdAt` | string | When the deal was created |
+|   ↳ `updatedAt` | string | When the deal was last updated |
+| `total` | number | Total number of matching records |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshsales Update Deal
+
+Update a deal. Only the fields given change. Use dealStageId to move it through the pipeline.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `dealId` | string | Yes | ID of the deal to update |
+| `name` | string | No | Deal name |
+| `amount` | number | No | Deal value |
+| `salesAccountId` | number | No | ID of the account the deal belongs to |
+| `salesAccountName` | string | No | Name of a new account to create with the deal, when salesAccountId is not given |
+| `currencyId` | number | No | Currency ID |
+| `dealPipelineId` | number | No | Deal pipeline ID |
+| `dealStageId` | number | No | Deal stage ID |
+| `dealReasonId` | number | No | ID of the reason the deal was lost; only for a deal in a Lost stage |
+| `dealTypeId` | number | No | Deal type ID |
+| `dealProductId` | number | No | Deal product ID |
+| `dealPaymentStatusId` | number | No | Deal payment status ID |
+| `ownerId` | number | No | ID of the user who owns the deal |
+| `territoryId` | number | No | Territory ID |
+| `leadSourceId` | number | No | Lead source ID |
+| `campaignId` | number | No | Campaign ID |
+| `probability` | number | No | Chance of winning the deal, from 0 to 100 |
+| `expectedClose` | string | No | Date the deal is expected to close, such as 2026-03-31 |
+| `closedDate` | string | No | Date the deal closed, such as 2026-03-31 |
+| `contactIds` | string | No | IDs of contacts to link to the deal, comma-separated |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+| `removeContactIds` | string | No | IDs of contacts to unlink from the deal, comma-separated |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deal` | object | The updated deal |
+|   ↳ `id` | number | Deal ID |
+|   ↳ `name` | string | Deal name |
+|   ↳ `amount` | string | Deal value, as decimal text |
+|   ↳ `baseCurrencyAmount` | string | Deal value in the base currency, as decimal text |
+|   ↳ `currencyId` | number | Currency ID |
+|   ↳ `salesAccountId` | number | ID of the account the deal belongs to |
+|   ↳ `dealPipelineId` | number | Deal pipeline ID |
+|   ↳ `dealStageId` | number | Deal stage ID |
+|   ↳ `dealReasonId` | number | ID of the reason the deal was lost |
+|   ↳ `dealTypeId` | number | Deal type ID |
+|   ↳ `dealProductId` | number | Deal product ID |
+|   ↳ `dealPaymentStatusId` | number | Deal payment status ID |
+|   ↳ `ownerId` | number | ID of the user who owns the deal |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `probability` | number | Chance of winning the deal, from 0 to 100 |
+|   ↳ `expectedClose` | string | Date the deal is expected to close |
+|   ↳ `closedDate` | string | Date the deal closed |
+|   ↳ `stageUpdatedTime` | string | When the deal last changed stage |
+|   ↳ `age` | number | Age of the deal |
+|   ↳ `createrId` | number | ID of the user who created the deal |
+|   ↳ `customField` | json | Custom field values by internal name |
+|   ↳ `createdAt` | string | When the deal was created |
+|   ↳ `updatedAt` | string | When the deal was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Upsert Deal
+
+Update the deal whose uniqueField matches uniqueValue, or create it when none does.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `uniqueField` | string | Yes | Field to match on: id or a unique field, such as emails or external_id for contacts |
+| `uniqueValue` | string | Yes | Value of that field on the record to update |
+| `name` | string | No | Deal name |
+| `amount` | number | No | Deal value |
+| `salesAccountId` | number | No | ID of the account the deal belongs to |
+| `salesAccountName` | string | No | Name of a new account to create with the deal, when salesAccountId is not given |
+| `currencyId` | number | No | Currency ID |
+| `dealPipelineId` | number | No | Deal pipeline ID |
+| `dealStageId` | number | No | Deal stage ID |
+| `dealReasonId` | number | No | ID of the reason the deal was lost; only for a deal in a Lost stage |
+| `dealTypeId` | number | No | Deal type ID |
+| `dealProductId` | number | No | Deal product ID |
+| `dealPaymentStatusId` | number | No | Deal payment status ID |
+| `ownerId` | number | No | ID of the user who owns the deal |
+| `territoryId` | number | No | Territory ID |
+| `leadSourceId` | number | No | Lead source ID |
+| `campaignId` | number | No | Campaign ID |
+| `probability` | number | No | Chance of winning the deal, from 0 to 100 |
+| `expectedClose` | string | No | Date the deal is expected to close, such as 2026-03-31 |
+| `closedDate` | string | No | Date the deal closed, such as 2026-03-31 |
+| `contactIds` | string | No | IDs of contacts to link to the deal, comma-separated |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deal` | object | The created or updated deal |
+|   ↳ `id` | number | Deal ID |
+|   ↳ `name` | string | Deal name |
+|   ↳ `amount` | string | Deal value, as decimal text |
+|   ↳ `baseCurrencyAmount` | string | Deal value in the base currency, as decimal text |
+|   ↳ `currencyId` | number | Currency ID |
+|   ↳ `salesAccountId` | number | ID of the account the deal belongs to |
+|   ↳ `dealPipelineId` | number | Deal pipeline ID |
+|   ↳ `dealStageId` | number | Deal stage ID |
+|   ↳ `dealReasonId` | number | ID of the reason the deal was lost |
+|   ↳ `dealTypeId` | number | Deal type ID |
+|   ↳ `dealProductId` | number | Deal product ID |
+|   ↳ `dealPaymentStatusId` | number | Deal payment status ID |
+|   ↳ `ownerId` | number | ID of the user who owns the deal |
+|   ↳ `territoryId` | number | Territory ID |
+|   ↳ `leadSourceId` | number | Lead source ID |
+|   ↳ `campaignId` | number | Campaign ID |
+|   ↳ `probability` | number | Chance of winning the deal, from 0 to 100 |
+|   ↳ `expectedClose` | string | Date the deal is expected to close |
+|   ↳ `closedDate` | string | Date the deal closed |
+|   ↳ `stageUpdatedTime` | string | When the deal last changed stage |
+|   ↳ `age` | number | Age of the deal |
+|   ↳ `createrId` | number | ID of the user who created the deal |
+|   ↳ `customField` | json | Custom field values by internal name |
+|   ↳ `createdAt` | string | When the deal was created |
+|   ↳ `updatedAt` | string | When the deal was last updated |
+| `created` | boolean | True when a new deal was created, false when one was updated |
+
+</ReferenceDetails>
+
+### Freshsales Delete Deal
+
+Delete a deal.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `dealId` | string | Yes | ID of the deal to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True once Freshsales deleted the deal |
+| `id` | string | ID of the deleted deal |
+
+</ReferenceDetails>
+
+### Freshsales List Views
+
+List the saved views of contacts, accounts or deals, such as All Contacts or Open Deals, to get the view ID the List tools need.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `entityType` | string | Yes | Whose views to list: contacts, sales_accounts or deals |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `views` | array | Views you can list records from |
+|   ↳ `id` | number | View ID, for the List tools |
+|   ↳ `name` | string | View name |
+|   ↳ `modelClassName` | string | Contact, SalesAccount or Deal |
+|   ↳ `userId` | number | ID of the user who made the view, or -1 for a built-in view |
+|   ↳ `isDefault` | boolean | Whether it is a built-in view |
+|   ↳ `isPublic` | boolean | Whether everyone can see the view |
+|   ↳ `updatedAt` | string | When the view was last updated |
+
+</ReferenceDetails>
+
+### Freshsales List Fields
+
+List the fields of contacts, accounts, deals or sales activities, with internal names for custom fields and the choices of dropdowns.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `entityType` | string | Yes | Whose fields to list: contacts, sales_accounts, deals or sales_activities |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Fields in the form |
+|   ↳ `id` | number | Field ID |
+|   ↳ `label` | string | Label shown in Freshsales |
+|   ↳ `name` | string | Internal name to use in requests, such as cf_region |
+|   ↳ `type` | string | Field type, such as text or dropdown |
+|   ↳ `default` | boolean | Whether it is a built-in field |
+|   ↳ `actionable` | boolean | Whether the field can be changed |
+|   ↳ `position` | number | Position in the form |
+|   ↳ `required` | boolean | Whether the field is required |
+|   ↳ `baseModel` | string | Record type the field belongs to |
+|   ↳ `choices` | array | Choices of a dropdown field |
+|     ↳ `id` | number | Choice ID |
+|     ↳ `value` | string | Choice label |
+|     ↳ `position` | number | Position |
+
+</ReferenceDetails>
+
+### Freshsales Create Note
+
+Add a note to a contact, account or deal.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `description` | string | Yes | Note text |
+| `targetableType` | string | Yes | Type of record it belongs to: Contact, SalesAccount or Deal |
+| `targetableId` | number | Yes | ID of the contact, account or deal it belongs to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `note` | object | The new note |
+|   ↳ `id` | number | Note ID |
+|   ↳ `description` | string | Note text |
+|   ↳ `createdAt` | string | When the note was created |
+|   ↳ `updatedAt` | string | When the note was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Update Note
+
+Update the text of a note, or move it to another record.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `noteId` | string | Yes | ID of the note to update |
+| `description` | string | No | Note text |
+| `targetableType` | string | No | Type of record it belongs to: Contact, SalesAccount or Deal |
+| `targetableId` | number | No | ID of the contact, account or deal it belongs to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `note` | object | The updated note |
+|   ↳ `id` | number | Note ID |
+|   ↳ `description` | string | Note text |
+|   ↳ `createdAt` | string | When the note was created |
+|   ↳ `updatedAt` | string | When the note was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Delete Note
+
+Delete a note.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `noteId` | string | Yes | ID of the note to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True once Freshsales deleted the note |
+| `id` | string | ID of the deleted note |
+
+</ReferenceDetails>
+
+### Freshsales Create Task
+
+Create a task on a contact, account or deal and assign it to a user.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `title` | string | Yes | Task title |
+| `description` | string | No | Task description |
+| `dueDate` | string | Yes | When the task is due, such as 2026-03-31T15:00:00Z |
+| `ownerId` | number | Yes | ID of the user the task is assigned to |
+| `targetableType` | string | Yes | Type of record it belongs to: Contact, SalesAccount or Deal |
+| `targetableId` | number | Yes | ID of the contact, account or deal it belongs to |
+| `status` | number | No | 0 open or 1 completed |
+| `outcomeId` | number | No | Outcome ID |
+| `taskTypeId` | number | No | Task type ID |
+| `collaboratorIds` | string | No | IDs of users to add as collaborators, comma-separated |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `task` | object | The new task |
+|   ↳ `id` | number | Task ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `status` | number | 0 open, 1 completed |
+|   ↳ `dueDate` | string | When the task is due |
+|   ↳ `ownerId` | number | ID of the user the task is assigned to |
+|   ↳ `createrId` | number | ID of the user who created the task |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `targetable` | json | Record the item belongs to \(type, id\) |
+|   ↳ `outcomeId` | number | Outcome ID |
+|   ↳ `taskTypeId` | number | Task type ID |
+|   ↳ `userIds` | array | IDs of the collaborators |
+|   ↳ `createdAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Get Task
+
+Get a task by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `taskId` | string | Yes | Task ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `task` | object | The task |
+|   ↳ `id` | number | Task ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `status` | number | 0 open, 1 completed |
+|   ↳ `dueDate` | string | When the task is due |
+|   ↳ `ownerId` | number | ID of the user the task is assigned to |
+|   ↳ `createrId` | number | ID of the user who created the task |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `targetable` | json | Record the item belongs to \(type, id\) |
+|   ↳ `outcomeId` | number | Outcome ID |
+|   ↳ `taskTypeId` | number | Task type ID |
+|   ↳ `userIds` | array | IDs of the collaborators |
+|   ↳ `createdAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+
+</ReferenceDetails>
+
+### Freshsales List Tasks
+
+List tasks that match one filter, such as open tasks.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Which tasks to list, one at a time: open \(default\), due_today, due_tomorrow, overdue or completed |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tasks` | array | Tasks on this page |
+|   ↳ `id` | number | Task ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `status` | number | 0 open, 1 completed |
+|   ↳ `dueDate` | string | When the task is due |
+|   ↳ `ownerId` | number | ID of the user the task is assigned to |
+|   ↳ `createrId` | number | ID of the user who created the task |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `targetable` | json | Record the item belongs to \(type, id\) |
+|   ↳ `outcomeId` | number | Outcome ID |
+|   ↳ `taskTypeId` | number | Task type ID |
+|   ↳ `userIds` | array | IDs of the collaborators |
+|   ↳ `createdAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+| `total` | number | Total number of matching records |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshsales Update Task
+
+Update a task. Set status to 1 to mark it done.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `taskId` | string | Yes | ID of the task to update |
+| `title` | string | No | Task title |
+| `description` | string | No | Task description |
+| `dueDate` | string | No | When the task is due, such as 2026-03-31T15:00:00Z |
+| `ownerId` | number | No | ID of the user the task is assigned to |
+| `targetableType` | string | No | Type of record it belongs to: Contact, SalesAccount or Deal |
+| `targetableId` | number | No | ID of the contact, account or deal it belongs to |
+| `status` | number | No | 0 open or 1 completed |
+| `outcomeId` | number | No | Outcome ID |
+| `taskTypeId` | number | No | Task type ID |
+| `collaboratorIds` | string | No | IDs of users to add as collaborators, comma-separated |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `task` | object | The updated task |
+|   ↳ `id` | number | Task ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `status` | number | 0 open, 1 completed |
+|   ↳ `dueDate` | string | When the task is due |
+|   ↳ `ownerId` | number | ID of the user the task is assigned to |
+|   ↳ `createrId` | number | ID of the user who created the task |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `targetable` | json | Record the item belongs to \(type, id\) |
+|   ↳ `outcomeId` | number | Outcome ID |
+|   ↳ `taskTypeId` | number | Task type ID |
+|   ↳ `userIds` | array | IDs of the collaborators |
+|   ↳ `createdAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Delete Task
+
+Delete a task.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `taskId` | string | Yes | ID of the task to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True once Freshsales deleted the task |
+| `id` | string | ID of the deleted task |
+
+</ReferenceDetails>
+
+### Freshsales Create Appointment
+
+Create an appointment, optionally on a contact, account or deal, and invite users and contacts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `title` | string | Yes | Appointment title |
+| `description` | string | No | Appointment description |
+| `fromDate` | string | Yes | Start time, such as 2026-03-31T15:00:00Z, or a date for an all-day appointment |
+| `endDate` | string | Yes | End time, such as 2026-03-31T16:00:00Z, or a date for an all-day appointment |
+| `timeZone` | string | No | Time zone, such as Chennai or Arizona |
+| `location` | string | No | Location |
+| `isAllday` | boolean | No | Whether the appointment lasts all day; give dates instead of times |
+| `targetableType` | string | No | Type of record it belongs to: Contact, SalesAccount or Deal |
+| `targetableId` | number | No | ID of the contact, account or deal it belongs to |
+| `outcomeId` | number | No | Outcome ID |
+| `attendeeUserIds` | string | No | IDs of users attending, comma-separated |
+| `attendeeContactIds` | string | No | IDs of contacts attending, comma-separated |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `appointment` | object | The new appointment |
+|   ↳ `id` | number | Appointment ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `fromDate` | string | Start time, or start date of an all-day appointment |
+|   ↳ `endDate` | string | End time, or end date of an all-day appointment |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `location` | string | Location |
+|   ↳ `isAllday` | boolean | Whether the appointment lasts all day |
+|   ↳ `createrId` | number | ID of the user who created the appointment |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `targetable` | json | Record the item belongs to \(type, id\) |
+|   ↳ `outcomeId` | number | Outcome ID |
+|   ↳ `latitude` | string | Latitude of the check-in |
+|   ↳ `longitude` | string | Longitude of the check-in |
+|   ↳ `checkedinAt` | string | When someone checked in |
+|   ↳ `appointmentAttendeeIds` | array | IDs of the attendee entries |
+|   ↳ `createdAt` | string | When the appointment was created |
+|   ↳ `updatedAt` | string | When the appointment was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Get Appointment
+
+Get an appointment by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `appointmentId` | string | Yes | Appointment ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `appointment` | object | The appointment |
+|   ↳ `id` | number | Appointment ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `fromDate` | string | Start time, or start date of an all-day appointment |
+|   ↳ `endDate` | string | End time, or end date of an all-day appointment |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `location` | string | Location |
+|   ↳ `isAllday` | boolean | Whether the appointment lasts all day |
+|   ↳ `createrId` | number | ID of the user who created the appointment |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `targetable` | json | Record the item belongs to \(type, id\) |
+|   ↳ `outcomeId` | number | Outcome ID |
+|   ↳ `latitude` | string | Latitude of the check-in |
+|   ↳ `longitude` | string | Longitude of the check-in |
+|   ↳ `checkedinAt` | string | When someone checked in |
+|   ↳ `appointmentAttendeeIds` | array | IDs of the attendee entries |
+|   ↳ `createdAt` | string | When the appointment was created |
+|   ↳ `updatedAt` | string | When the appointment was last updated |
+
+</ReferenceDetails>
+
+### Freshsales List Appointments
+
+List appointments that match one filter: open for upcoming ones or complete for past ones.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | open for upcoming appointments \(default\) or complete for past ones |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `appointments` | array | Appointments on this page |
+|   ↳ `id` | number | Appointment ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `fromDate` | string | Start time, or start date of an all-day appointment |
+|   ↳ `endDate` | string | End time, or end date of an all-day appointment |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `location` | string | Location |
+|   ↳ `isAllday` | boolean | Whether the appointment lasts all day |
+|   ↳ `createrId` | number | ID of the user who created the appointment |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `targetable` | json | Record the item belongs to \(type, id\) |
+|   ↳ `outcomeId` | number | Outcome ID |
+|   ↳ `latitude` | string | Latitude of the check-in |
+|   ↳ `longitude` | string | Longitude of the check-in |
+|   ↳ `checkedinAt` | string | When someone checked in |
+|   ↳ `appointmentAttendeeIds` | array | IDs of the attendee entries |
+|   ↳ `createdAt` | string | When the appointment was created |
+|   ↳ `updatedAt` | string | When the appointment was last updated |
+| `total` | number | Total number of matching records |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshsales Update Appointment
+
+Update an appointment. Only the fields given change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `appointmentId` | string | Yes | ID of the appointment to update |
+| `title` | string | No | Appointment title |
+| `description` | string | No | Appointment description |
+| `fromDate` | string | No | Start time, such as 2026-03-31T15:00:00Z, or a date for an all-day appointment |
+| `endDate` | string | No | End time, such as 2026-03-31T16:00:00Z, or a date for an all-day appointment |
+| `timeZone` | string | No | Time zone, such as Chennai or Arizona |
+| `location` | string | No | Location |
+| `isAllday` | boolean | No | Whether the appointment lasts all day; give dates instead of times |
+| `targetableType` | string | No | Type of record it belongs to: Contact, SalesAccount or Deal |
+| `targetableId` | number | No | ID of the contact, account or deal it belongs to |
+| `outcomeId` | number | No | Outcome ID |
+| `attendeeUserIds` | string | No | IDs of users attending, comma-separated |
+| `attendeeContactIds` | string | No | IDs of contacts attending, comma-separated |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `appointment` | object | The updated appointment |
+|   ↳ `id` | number | Appointment ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `fromDate` | string | Start time, or start date of an all-day appointment |
+|   ↳ `endDate` | string | End time, or end date of an all-day appointment |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `location` | string | Location |
+|   ↳ `isAllday` | boolean | Whether the appointment lasts all day |
+|   ↳ `createrId` | number | ID of the user who created the appointment |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `targetable` | json | Record the item belongs to \(type, id\) |
+|   ↳ `outcomeId` | number | Outcome ID |
+|   ↳ `latitude` | string | Latitude of the check-in |
+|   ↳ `longitude` | string | Longitude of the check-in |
+|   ↳ `checkedinAt` | string | When someone checked in |
+|   ↳ `appointmentAttendeeIds` | array | IDs of the attendee entries |
+|   ↳ `createdAt` | string | When the appointment was created |
+|   ↳ `updatedAt` | string | When the appointment was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Delete Appointment
+
+Delete an appointment.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `appointmentId` | string | Yes | ID of the appointment to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True once Freshsales deleted the appointment |
+| `id` | string | ID of the deleted appointment |
+
+</ReferenceDetails>
+
+### Freshsales Create Sales Activity
+
+Log a sales activity, such as a meeting or demo, on a contact, account or deal.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `title` | string | Yes | Sales activity title |
+| `salesActivityTypeId` | number | Yes | Sales activity type ID |
+| `salesActivityOutcomeId` | number | No | Outcome ID |
+| `startDate` | string | Yes | Start time, such as 2026-03-31T15:00:00Z |
+| `endDate` | string | Yes | End time, such as 2026-03-31T15:30:00Z |
+| `ownerId` | number | Yes | ID of the user who owns the activity |
+| `targetableType` | string | Yes | Type of record it belongs to: Contact, SalesAccount or Deal |
+| `targetableId` | number | Yes | ID of the contact, account or deal it belongs to |
+| `notes` | string | No | Notes about the activity |
+| `location` | string | No | Location |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `salesActivity` | object | The new sales activity |
+|   ↳ `id` | number | Sales activity ID |
+|   ↳ `title` | string | Title |
+|   ↳ `salesActivityTypeId` | number | Sales activity type ID |
+|   ↳ `salesActivityOutcomeId` | number | Outcome ID |
+|   ↳ `startDate` | string | Start time |
+|   ↳ `endDate` | string | End time |
+|   ↳ `notes` | string | Notes |
+|   ↳ `ownerId` | number | ID of the user who owns the activity |
+|   ↳ `createrId` | number | ID of the user who created the activity |
+|   ↳ `updaterId` | number | ID of the user who last updated the activity |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `conversationTime` | string | When the conversation happened |
+|   ↳ `location` | string | Location |
+|   ↳ `latitude` | string | Latitude of the check-in |
+|   ↳ `longitude` | string | Longitude of the check-in |
+|   ↳ `checkedinAt` | string | When someone checked in |
+|   ↳ `customField` | json | Custom field values by internal name |
+|   ↳ `createdAt` | string | When the activity was created |
+|   ↳ `updatedAt` | string | When the activity was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Get Sales Activity
+
+Get a sales activity by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `salesActivityId` | string | Yes | Sales activity ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `salesActivity` | object | The sales activity |
+|   ↳ `id` | number | Sales activity ID |
+|   ↳ `title` | string | Title |
+|   ↳ `salesActivityTypeId` | number | Sales activity type ID |
+|   ↳ `salesActivityOutcomeId` | number | Outcome ID |
+|   ↳ `startDate` | string | Start time |
+|   ↳ `endDate` | string | End time |
+|   ↳ `notes` | string | Notes |
+|   ↳ `ownerId` | number | ID of the user who owns the activity |
+|   ↳ `createrId` | number | ID of the user who created the activity |
+|   ↳ `updaterId` | number | ID of the user who last updated the activity |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `conversationTime` | string | When the conversation happened |
+|   ↳ `location` | string | Location |
+|   ↳ `latitude` | string | Latitude of the check-in |
+|   ↳ `longitude` | string | Longitude of the check-in |
+|   ↳ `checkedinAt` | string | When someone checked in |
+|   ↳ `customField` | json | Custom field values by internal name |
+|   ↳ `createdAt` | string | When the activity was created |
+|   ↳ `updatedAt` | string | When the activity was last updated |
+
+</ReferenceDetails>
+
+### Freshsales List Sales Activities
+
+List sales activities, such as meetings, demos and calls that were logged.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page \(default 25\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `salesActivities` | array | Sales activities on this page |
+|   ↳ `id` | number | Sales activity ID |
+|   ↳ `title` | string | Title |
+|   ↳ `salesActivityTypeId` | number | Sales activity type ID |
+|   ↳ `salesActivityOutcomeId` | number | Outcome ID |
+|   ↳ `startDate` | string | Start time |
+|   ↳ `endDate` | string | End time |
+|   ↳ `notes` | string | Notes |
+|   ↳ `ownerId` | number | ID of the user who owns the activity |
+|   ↳ `createrId` | number | ID of the user who created the activity |
+|   ↳ `updaterId` | number | ID of the user who last updated the activity |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `conversationTime` | string | When the conversation happened |
+|   ↳ `location` | string | Location |
+|   ↳ `latitude` | string | Latitude of the check-in |
+|   ↳ `longitude` | string | Longitude of the check-in |
+|   ↳ `checkedinAt` | string | When someone checked in |
+|   ↳ `customField` | json | Custom field values by internal name |
+|   ↳ `createdAt` | string | When the activity was created |
+|   ↳ `updatedAt` | string | When the activity was last updated |
+| `total` | number | Total number of matching records |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshsales Update Sales Activity
+
+Update a sales activity. Only the fields given change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `salesActivityId` | string | Yes | ID of the sales activity to update |
+| `title` | string | No | Sales activity title |
+| `salesActivityTypeId` | number | No | Sales activity type ID |
+| `salesActivityOutcomeId` | number | No | Outcome ID |
+| `startDate` | string | No | Start time, such as 2026-03-31T15:00:00Z |
+| `endDate` | string | No | End time, such as 2026-03-31T15:30:00Z |
+| `ownerId` | number | No | ID of the user who owns the activity |
+| `targetableType` | string | No | Type of record it belongs to: Contact, SalesAccount or Deal |
+| `targetableId` | number | No | ID of the contact, account or deal it belongs to |
+| `notes` | string | No | Notes about the activity |
+| `location` | string | No | Location |
+| `customField` | json | No | Custom field values by internal name, such as \{"cf_region": "EMEA"\}. List Fields gives the names |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `salesActivity` | object | The updated sales activity |
+|   ↳ `id` | number | Sales activity ID |
+|   ↳ `title` | string | Title |
+|   ↳ `salesActivityTypeId` | number | Sales activity type ID |
+|   ↳ `salesActivityOutcomeId` | number | Outcome ID |
+|   ↳ `startDate` | string | Start time |
+|   ↳ `endDate` | string | End time |
+|   ↳ `notes` | string | Notes |
+|   ↳ `ownerId` | number | ID of the user who owns the activity |
+|   ↳ `createrId` | number | ID of the user who created the activity |
+|   ↳ `updaterId` | number | ID of the user who last updated the activity |
+|   ↳ `targetableId` | number | ID of the contact, account or deal |
+|   ↳ `targetableType` | string | Contact, SalesAccount or Deal |
+|   ↳ `conversationTime` | string | When the conversation happened |
+|   ↳ `location` | string | Location |
+|   ↳ `latitude` | string | Latitude of the check-in |
+|   ↳ `longitude` | string | Longitude of the check-in |
+|   ↳ `checkedinAt` | string | When someone checked in |
+|   ↳ `customField` | json | Custom field values by internal name |
+|   ↳ `createdAt` | string | When the activity was created |
+|   ↳ `updatedAt` | string | When the activity was last updated |
+
+</ReferenceDetails>
+
+### Freshsales Delete Sales Activity
+
+Delete a sales activity.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `salesActivityId` | string | Yes | ID of the sales activity to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True once Freshsales deleted the sales activity |
+| `id` | string | ID of the deleted sales activity |
+
+</ReferenceDetails>
+
+### Freshsales Search
+
+Search contacts, accounts, deals and users by name or email. Returns up to 100 matches with their type and ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Text to search for in names and email addresses |
+| `entities` | string | Yes | What to search, comma-separated: contact, sales_account, deal, user, or a custom module name |
+| `perPage` | number | No | Most results to return, from 1 to 100 \(default 10\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `results` | array | Matching records; type says which kind each is |
+|   ↳ `id` | string | Record ID |
+|   ↳ `type` | string | contact, sales_account, deal, user or a custom module |
+|   ↳ `name` | string | Name |
+|   ↳ `email` | string | Email address, for contacts and users |
+|   ↳ `avatar` | string | Avatar image URL |
+
+</ReferenceDetails>
+
+

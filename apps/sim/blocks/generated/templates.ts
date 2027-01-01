@@ -108,6 +108,8 @@ import {
   FivetranIcon,
   FlintIcon,
   FlowIcon,
+  FreshdeskIcon,
+  FreshsalesIcon,
   FreshserviceIcon,
   GammaIcon,
   GaugeIcon,
@@ -6219,6 +6221,163 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['agent', 'workflows'],
       category: 'engineering',
       tags: ['project-management'],
+    },
+  ],
+  freshdesk: [
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk ticket triage agent',
+      prompt:
+        'Build a scheduled workflow that finds new open Freshdesk tickets with no agent assigned, reads each description, sets the priority, type and group, and adds a private note explaining the choice.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+      featured: true,
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk knowledge base answer drafts',
+      prompt:
+        'Create a workflow that takes a Freshdesk ticket, searches knowledge base articles for the question, and adds a private note with a suggested reply and links to the best articles for the agent to review.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'content'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk overdue ticket alerts',
+      prompt:
+        'Build a scheduled hourly workflow that searches Freshdesk for open urgent and high priority tickets past their due time and posts each one, with its requester and assignee, to the support Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'support',
+      tags: ['monitoring', 'support'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk resolved ticket to article',
+      prompt:
+        'Create a workflow that takes a resolved Freshdesk ticket, reads its conversations, and creates a draft knowledge base article with the problem, the cause and the fix.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'content'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk weekly support report',
+      prompt:
+        'Build a scheduled weekly workflow that searches Freshdesk for tickets created and closed in the past week, groups them by type, priority and group, and emails a summary with trends to the support lead.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'support'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk CRM contact sync',
+      prompt:
+        'Create a scheduled daily workflow that lists Freshdesk contacts updated since the last run and creates or updates the matching contacts and companies in HubSpot.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['sync', 'automation'],
+      alsoIntegrations: ['hubspot'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk billable time report',
+      prompt:
+        'Build a scheduled monthly workflow that lists billable Freshdesk time entries for the past month, totals the hours by company and agent, and writes the results to a table for invoicing.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'automation'],
+    },
+    {
+      icon: FreshdeskIcon,
+      title: 'Freshdesk duplicate ticket merger',
+      prompt:
+        'Create a scheduled workflow that lists Freshdesk tickets from the last day, finds tickets from the same requester about the same issue, and merges each set into the oldest ticket with a private note.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+    },
+  ],
+  freshsales: [
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales inbound lead capture',
+      prompt:
+        'Build a workflow that takes a website form submission, looks up the email in Freshsales contacts, upserts the contact with the form details, and creates a follow-up task for the owner due the next business day.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'automation'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales meeting logger',
+      prompt:
+        'Create a workflow that runs after each Google Calendar sales meeting, finds the attendee in Freshsales, logs a sales activity with an AI summary of the meeting notes, and adds a note to the related deal.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'meeting'],
+      alsoIntegrations: ['google_calendar'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales stale deal digest',
+      prompt:
+        'Build a scheduled weekly workflow that lists Freshsales open deals from the Open Deals view, flags those whose expected close date has passed, and posts them with their owners to the sales Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales overdue task nudges',
+      prompt:
+        'Create a scheduled daily workflow that lists overdue Freshsales tasks, groups them by owner, and emails each owner a short list of what to follow up on.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'productivity'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales account research',
+      prompt:
+        'Build an agent that takes a company name, searches Freshsales for the account, researches the company on the web, and updates the account website, industry notes and a research note for the account owner.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'research'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales pipeline to table',
+      prompt:
+        'Create a scheduled workflow that pages through Freshsales deals in a view, writes each deal amount, stage and expected close date to a Sim table, and summarizes pipeline value by stage.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'reporting'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales demo scheduler',
+      prompt:
+        'Build a workflow that takes a demo request email, creates or updates the contact in Freshsales, schedules an appointment with the assigned rep and the contact, and replies with the confirmed time.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'scheduling'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FreshsalesIcon,
+      title: 'Freshsales won deal handoff',
+      prompt:
+        'Create a workflow that takes a Freshsales deal ID when it is marked won, reads the deal and its account, and opens an onboarding project in Linear with the account details and deal notes.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'crm', 'automation'],
+      alsoIntegrations: ['linear'],
     },
   ],
   freshservice: [

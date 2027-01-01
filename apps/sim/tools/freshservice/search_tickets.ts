@@ -8,6 +8,7 @@ import {
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
+  FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
   freshserviceNextPageOf,
   freshserviceNumber,
@@ -24,7 +25,7 @@ export const freshserviceSearchTicketsTool: ToolConfig<
 > = {
   id: 'freshservice_search_tickets',
   name: 'Freshservice Search Tickets',
-  description: 'Find tickets with a filter query. Returns 30 per page.',
+  description: 'Find tickets with a filter query, 30 per page unless perPage says otherwise.',
   version: '1.0.0',
   effect: 'read',
   oauth: FRESHSERVICE_OAUTH,
@@ -36,7 +37,7 @@ export const freshserviceSearchTicketsTool: ToolConfig<
       required: true,
       visibility: 'user-or-llm',
       description:
-        "Filter query of at most 512 characters, such as priority:4 AND status:2 or created_at:>'2026-01-31'. Fields: status, priority, urgency, impact, agent_id, group_id, requester_id, email, tag, due_by, created_at, updated_at, and custom fields",
+        "Filter query of at most 512 characters, such as priority:4 AND status:2 or created_at:>'2026-01-31'. Fields: status, priority, urgency, impact, agent_id, group_id, requester_id, email, tag, due_by, fr_due_by, created_at, updated_at, workspace_id, and custom fields",
     },
     page: {
       type: 'number',
@@ -44,6 +45,7 @@ export const freshserviceSearchTicketsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Page number, starting at 1',
     },
+    perPage: FRESHSERVICE_PAGE_PARAMS.perPage,
     workspaceId: {
       type: 'number',
       required: false,
@@ -57,7 +59,7 @@ export const freshserviceSearchTicketsTool: ToolConfig<
       freshserviceUrl(params.domain, '/tickets/filter', {
         query: freshserviceQuery(params.query),
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
-        page: freshservicePage(params).page,
+        ...freshservicePage(params),
       }),
   },
   transformResponse: async (response, params) => {
@@ -69,7 +71,7 @@ export const freshserviceSearchTicketsTool: ToolConfig<
           mapFreshservice(entry, FRESHSERVICE_TICKET_PROPERTIES)
         ),
         total: typeof data.total === 'number' ? data.total : null,
-        nextPage: freshserviceNextPageOf(data.total, params?.page),
+        nextPage: freshserviceNextPageOf(data.total, params?.page, params?.perPage),
       },
     }
   },

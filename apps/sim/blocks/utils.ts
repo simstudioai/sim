@@ -1371,6 +1371,18 @@ export function normalizeFileInput(
 }
 
 /**
+ * Picked files, as {@link normalizeFileInput} reads them. Text that is not a list of files goes
+ * through for the executor to resolve as a file ID or refuse, so a write is never sent without
+ * the file someone named.
+ */
+export function normalizeFileInputOrReference(value: unknown): unknown {
+  const files = normalizeFileInput(value)
+  if (files || typeof value !== 'string') return files
+  const text = value.trim()
+  return text && text !== '[]' ? text : undefined
+}
+
+/**
  * Shared wand configuration for the Response Format code subblock.
  * Used by Agent and Mothership blocks.
  */

@@ -53,7 +53,33 @@ export const freshserviceUpdateRequestedItemTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: '1 requested, 2 delivered, 3 cancelled, 4 fulfilled, 5 partially fulfilled',
+      description:
+        '1 requested, 2 delivered, 3 cancelled, 4 fulfilled, 5 partially fulfilled. For loaner items: 1 requested, 2 reserved, 3 delivered, 4 cancelled, 5 returned',
+    },
+    remarks: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Why the item is cancelled, up to 255 characters; required with the cancelled stage and accepted only with it',
+    },
+    fromDate: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Loaner items only: new start of the loan (ISO 8601)',
+    },
+    toDate: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Loaner items only: new end of the loan (ISO 8601)',
+    },
+    locationId: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Loaner items only: location ID',
     },
     customFields: {
       type: 'json',
@@ -75,6 +101,10 @@ export const freshserviceUpdateRequestedItemTool: ToolConfig<
         quantity: freshserviceNumber(params.quantity, 'quantity'),
         stage: freshserviceNumber(params.stage, 'stage'),
         custom_fields: freshserviceObject(params.customFields, 'customFields'),
+        remarks: params.remarks,
+        from_date: params.fromDate,
+        to_date: params.toDate,
+        location_id: freshserviceNumber(params.locationId, 'locationId'),
       }),
   },
   transformResponse: async (response) => {

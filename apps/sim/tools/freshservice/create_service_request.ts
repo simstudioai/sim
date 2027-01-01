@@ -17,6 +17,7 @@ import {
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
+import { freshworksNumericId } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
 export const freshserviceCreateServiceRequestTool: ToolConfig<
@@ -42,7 +43,8 @@ export const freshserviceCreateServiceRequestTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: "Requester's email address; the API key's agent when omitted",
+      description:
+        "Requester's email address; a new contact is created for an unknown one. Leave empty to place the request as the user whose API key is connected",
     },
     requestedFor: {
       type: 'string',
@@ -79,7 +81,27 @@ export const freshserviceCreateServiceRequestTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Workspace ID; the primary workspace when omitted',
+      description:
+        'Freshservice for MSPs only: ID of the client the request is for. Leave empty on other plans, where the request goes to the item workspace',
+    },
+    subject: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: "Subject, up to 255 characters; the item's subject template when omitted",
+    },
+    fromDate: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Loaner items only, and required for them: when the loan starts (ISO 8601), in the future',
+    },
+    toDate: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Loaner items only, and required for them: when the loan ends (ISO 8601)',
     },
   },
   request: {
@@ -90,18 +112,26 @@ export const freshserviceCreateServiceRequestTool: ToolConfig<
         `/service_catalog/items/${freshserviceId(params.serviceItemId, 'serviceItemId')}/place_request`
       ),
     method: 'POST',
-    body: (params) =>
-      freshserviceBody({
-        email: params.email?.trim(),
+    body: (params) => ({
+      // Freshservice requires the email key and refuses an empty string; null requests as yourself.
+      email: params.email?.trim() || null,
+      ...freshserviceBody({
         requested_for: params.requestedFor?.trim(),
         quantity: freshserviceNumber(params.quantity, 'quantity') ?? 1,
         custom_fields: freshserviceObject(params.customFields, 'customFields'),
         child_items: freshserviceArray(params.childItems, 'childItems'),
         parent_ticket_id: params.parentTicketId
-          ? Number(freshserviceId(params.parentTicketId, 'parentTicketId'))
+          ? freshworksNumericId(
+              freshserviceId(params.parentTicketId, 'parentTicketId'),
+              'parentTicketId'
+            )
           : undefined,
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
+        subject: params.subject,
+        from_date: params.fromDate,
+        to_date: params.toDate,
       }),
+    }),
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())

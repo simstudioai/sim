@@ -35,6 +35,12 @@ import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
 import { buildDynatraceUrl, dynatraceHeaders } from '@/tools/dynatrace/utils'
 import { normalizeEmailBisonBaseUrl } from '@/tools/emailbison/utils'
 import { figmaHeaders, figmaUrl } from '@/tools/figma/utils'
+import { freshdeskUrl, normalizeFreshdeskDomain } from '@/tools/freshdesk/utils'
+import {
+  freshsalesHeaders,
+  freshsalesUrl,
+  normalizeFreshsalesDomain,
+} from '@/tools/freshsales/utils'
 import { isFreshserviceAccessError } from '@/tools/freshservice/errors'
 import {
   freshserviceHeaders,
@@ -79,6 +85,7 @@ import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENTRY_REGIONS } from '@/tools/sentry/utils'
 import { SERVICENOW_BEARER_AUTH_STYLE, serviceNowAuthorization } from '@/tools/servicenow/utils'
 import type { CredentialRegions } from '@/tools/shared/credential-regions'
+import { freshworksBasicHeaders } from '@/tools/shared/freshworks'
 import { buildSplunkHeaders, buildSplunkUrl } from '@/tools/splunk/utils'
 import { SQUARE_ENVIRONMENTS } from '@/tools/square/types'
 import { supabaseBaseUrl } from '@/tools/supabase/utils'
@@ -777,6 +784,32 @@ export const validateFigmaServiceAccount = tokenCheckValidator({
   request: ({ apiToken }) => ({
     url: figmaUrl('/v1/me'),
     headers: figmaHeaders({ accessToken: apiToken }),
+  }),
+})
+
+/**
+ * Listing the contact views is open to every user, so it answers 200 for a valid key and 401
+ * for a bad one. https://developers.freshworks.com/crm/api/#list_all_contacts
+ */
+export const validateFreshsalesServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Freshsales',
+  domain: ({ domain }) => normalizeFreshsalesDomain(domain ?? ''),
+  request: ({ apiToken, domain = '' }) => ({
+    url: freshsalesUrl(domain, '/contacts/filters'),
+    headers: freshsalesHeaders({ accessToken: apiToken }),
+  }),
+})
+
+/**
+ * Reading the agent the key belongs to needs no admin role, so it answers 200 for any valid key
+ * and 401 otherwise. https://developers.freshdesk.com/api/#me
+ */
+export const validateFreshdeskServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Freshdesk',
+  domain: ({ domain }) => normalizeFreshdeskDomain(domain ?? ''),
+  request: ({ apiToken, domain = '' }) => ({
+    url: freshdeskUrl(domain, '/agents/me'),
+    headers: freshworksBasicHeaders({ accessToken: apiToken }),
   }),
 })
 
