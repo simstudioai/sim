@@ -316,3 +316,38 @@ describe('route-audit', () => {
     expect(hits('apps/sim/app/api/things/route.test.ts', source, 'route-audit')).toEqual([])
   })
 })
+
+describe('eager-mothership-chat', () => {
+  const VIEW = '@/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat'
+  const FOLDER = 'apps/sim/app/workspace/[workspaceId]/home/components/mothership-chat'
+  const LANDING = 'apps/sim/app/o/[organizationId]/components/organization-conversation.tsx'
+
+  it('flags a static value import or re-export of the chat view', () => {
+    const source = [
+      `import { MothershipChat } from '${VIEW}'`,
+      `export { MothershipChat } from '${VIEW}'`,
+    ].join('\n')
+    expect(lines(LANDING, source, 'eager-mothership-chat')).toEqual([1, 2])
+    expect(
+      lines(
+        `${FOLDER}/index.ts`,
+        "export { MothershipChat } from './mothership-chat'",
+        'eager-mothership-chat'
+      )
+    ).toEqual([1])
+  })
+
+  it('allows the lazy barrel, dynamic and type imports, transcript-first hosts and tests', () => {
+    const source = [
+      "import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'",
+      `const load = () => import('${VIEW}')`,
+      `import type { MothershipChatProps } from '${VIEW}'`,
+    ].join('\n')
+    expect(hits(LANDING, source, 'eager-mothership-chat')).toEqual([])
+    const eager = `import { MothershipChat } from '${VIEW}'`
+    expect(
+      hits('apps/sim/app/extension/[workspaceId]/chat.tsx', eager, 'eager-mothership-chat')
+    ).toEqual([])
+    expect(hits(`${FOLDER}/mothership-chat.test.tsx`, eager, 'eager-mothership-chat')).toEqual([])
+  })
+})

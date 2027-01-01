@@ -22,22 +22,33 @@ interface Site {
 
 interface SiteTilesProps {
   label: string
-  sites: readonly Site[]
+  /** Null holds one blank row of tiles until the sites arrive. */
+  sites: readonly Site[] | null
   /** Where a tile opens: `_top` replaces the Chrome new tab, as Chrome's own tiles do. */
   target: '_blank' | '_top'
   onOpen?: (event: MouseEvent<HTMLAnchorElement>, url: string) => void
 }
+
+const TILE_CLASS = 'flex min-w-0 flex-col items-center gap-2 rounded-lg px-1 py-3'
+const TILE_ICON_CLASS =
+  'flex size-10 items-center justify-center rounded-full bg-[var(--surface-tile)]'
 
 /**
  * Chrome-style site tiles: the site's icon on a round tile over its name, up to eight in a row once
  * the section is wide enough, so a narrow panel's tiles keep their room as a phone's do.
  */
 function SiteTiles({ label, sites, target, onOpen }: SiteTilesProps) {
-  if (sites.length === 0) return null
+  if (sites?.length === 0) return null
   return (
     <Section label={label} empty={null}>
       <div className='grid grid-cols-4 gap-1 @min-[32rem]/section:grid-cols-8'>
-        {sites.map((site) => (
+        {!sites && (
+          <span aria-hidden className={cn(TILE_CLASS, 'invisible')}>
+            <span className={TILE_ICON_CLASS} />
+            <span className='text-caption'>{'\u00a0'}</span>
+          </span>
+        )}
+        {sites?.map((site) => (
           <a
             key={site.url}
             href={site.url}
@@ -45,11 +56,12 @@ function SiteTiles({ label, sites, target, onOpen }: SiteTilesProps) {
             rel='noopener noreferrer'
             onClick={onOpen && ((event) => onOpen(event, site.url))}
             className={cn(
-              'flex min-w-0 flex-col items-center gap-2 rounded-lg px-1 py-3 transition-colors hover-hover:bg-[var(--surface-hover)]',
+              TILE_CLASS,
+              'transition-colors hover-hover:bg-[var(--surface-hover)]',
               focusRingClass
             )}
           >
-            <span className='flex size-10 items-center justify-center rounded-full bg-[var(--surface-tile)]'>
+            <span className={TILE_ICON_CLASS}>
               <Favicon
                 host={externalLinkHostname(site.url)}
                 className='size-5'
@@ -110,11 +122,14 @@ interface ChromeMostVisitedProps {
 /**
  * Chrome's most visited sites, on the Sim New Tab. The extension reads them only once the person
  * turns them on from its own page (Show most visited), then passes them in; Home asks for them when
- * it shows, shows nothing until they arrive, and lets go when it leaves so the extension hides Show
- * most visited. A tile replaces the new tab, as Chrome's do.
+ * it shows and lets go when it leaves so the extension hides Show most visited. When the extension
+ * says they are on (`most-visited` in the frame's hash), their row holds its place until they
+ * arrive, so the widgets below never move. A tile replaces the new tab, as Chrome's do.
  */
 export function ChromeMostVisited({ origins }: ChromeMostVisitedProps) {
-  const [sites, setSites] = useState<Site[]>([])
+  const [sites, setSites] = useState<Site[] | null>(() =>
+    new URLSearchParams(window.location.hash.slice(1)).has('most-visited') ? null : []
+  )
   useEffect(() => {
     if (window.parent === window) return
     const onMessage = (event: MessageEvent) => {

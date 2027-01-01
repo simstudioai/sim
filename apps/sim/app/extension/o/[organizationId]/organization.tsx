@@ -47,8 +47,9 @@ export function ExtensionOrganization({ context, newTab }: ExtensionOrganization
     (error) => isApiClientError(error) && [401, 403, 404].includes(error.status)
   )
   if (isApiClientError(denied) && denied.status === 401) return <ExtensionSessionExpired />
-  if (access.isPending) return <ExtensionLoading />
-  if (denied || !access.data?.chatAccess)
+  // The server resolved `context` for this page, so it renders now; the summary read only
+  // refreshes it, and a refusal or a summary without chat access shows the notice.
+  if (denied || (access.data && !access.data.chatAccess))
     return (
       <ExtensionUnavailable
         scope='organization'
@@ -58,7 +59,7 @@ export function ExtensionOrganization({ context, newTab }: ExtensionOrganization
         }}
       />
     )
-  const refreshedContext = { ...context, ...access.data.chatAccess }
+  const refreshedContext = { ...context, ...access.data?.chatAccess }
   return (
     <OrganizationProvider context={refreshedContext} connect={connected}>
       <SettingsLoader />

@@ -1,9 +1,9 @@
 import { Suspense } from 'react'
+import { HomeFallback } from '@/components/home'
 import { getSession } from '@/lib/auth'
 import { getNewTabOrigins } from '@/lib/core/security/extension'
 import { resolveRolledOutOrganizationId } from '@/lib/navigation/resolve-app-entry'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
-import ExtensionLoading from '@/app/extension/loading'
 import { ExtensionOrganization } from '@/app/extension/o/[organizationId]/organization'
 import { ExtensionShell } from '@/app/extension/shell'
 import { ExtensionWorkspaces } from '@/app/extension/workspaces'
@@ -14,7 +14,7 @@ export const metadata = { title: 'Sim Home', robots: { index: false, follow: fal
 export default function NewTabPage() {
   return (
     <ExtensionShell origins={getNewTabOrigins()}>
-      <Suspense fallback={<ExtensionLoading />}>
+      <Suspense fallback={<HomeFallback />}>
         <Home />
       </Suspense>
     </ExtensionShell>

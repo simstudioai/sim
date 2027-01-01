@@ -93,3 +93,30 @@ describe('blob-download', () => {
     expect(hits('apps/sim/lib/x/export.test.ts', saved, 'blob-download')).toEqual([])
   })
 })
+
+describe('find-highlight', () => {
+  it('flags registering a CSS highlight outside the find bar', () => {
+    const source = "CSS.highlights.set('chat-find', matches)"
+    expect(
+      lines(
+        'apps/sim/app/workspace/[workspaceId]/home/components/chat/use-find.ts',
+        source,
+        'find-highlight'
+      )
+    ).toEqual([1])
+  })
+
+  it('leaves the find bar, reads and deletes, and tests alone', () => {
+    const set = "CSS.highlights.set('document-find', all)"
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/components/find-bar/text-ranges.ts',
+        set,
+        'find-highlight'
+      )
+    ).toEqual([])
+    const other = "CSS.highlights.get('chat-find')\nCSS.highlights.delete('chat-find')"
+    expect(hits('apps/sim/components/ui/find.ts', other, 'find-highlight')).toEqual([])
+    expect(hits('apps/sim/components/ui/find.test.ts', set, 'find-highlight')).toEqual([])
+  })
+})

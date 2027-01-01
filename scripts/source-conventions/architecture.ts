@@ -36,6 +36,12 @@
  *   that build a v2 response, because they also set the `Cache-Control: private, no-store` every
  *   authed per-caller v2 response needs and give errors their one envelope. That file is exempt.
  *   A streamed body (`new Response(stream, …)`) is not a JSON envelope and is not counted.
+ * - `eager-mothership-chat`: a module statically imports or re-exports the chat view
+ *   (`home/components/mothership-chat/mothership-chat.tsx`) by value. It pulls every message's
+ *   markdown, code and diagram renderer into the importer's bundle, so a surface that opens on an
+ *   empty composer (Home, the Chrome new tab) imports the lazy `MothershipChat` from the
+ *   `mothership-chat` barrel instead. Exempt: the hosts in {@link TRANSCRIPT_FIRST_HOSTS}, whose
+ *   first paint is the transcript, and type-only and dynamic imports.
  */
 import path from 'node:path'
 import {
@@ -64,6 +70,8 @@ const FIXES = {
     'Export the verb as the result of a shared route builder (`defineInternalJsonRoute`, `defineV2JsonRoute`, …) or `withRouteHandler`, never a bare handler function (CLAUDE.md "API Contracts and Routes").',
   'route-audit':
     'Record the audit from the application use case the route calls: its `projectAudit` returns the entries from the committed result (`migrate-application-operation` skill). Surface adapters never record semantic audit (CLAUDE.md "Application Operation Boundary").',
+  'eager-mothership-chat':
+    'Import `MothershipChat` from the `…/home/components/mothership-chat` barrel, which loads the chat view on demand, and call `prefetchMothershipChat` on composer focus and hover; only a host whose first paint is the transcript imports `mothership-chat/mothership-chat` directly.',
   'v2-raw-response':
     'Return a helper from `@/app/api/v2/lib/response` (`v2Data`, `v2Error`, `v2NoContent`, …), or let the v2 route builder render the body; add a helper there if none fits (.agents/skills/v2-api-conventions).',
 }
@@ -430,6 +438,40 @@ function findRouteAudits(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** The chat view's module, which only transcript-first hosts import statically. */
+const CHAT_VIEW =
+  'apps/sim/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat'
+
+/** Surfaces whose first paint is the transcript, where loading the chat view lazily only adds a hop. */
+const TRANSCRIPT_FIRST_HOSTS = new Set([
+  'apps/sim/app/extension/[workspaceId]/chat.tsx',
+  'apps/sim/app/o/[organizationId]/meetings/[meetingId]/ask-panel.tsx',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/panel.tsx',
+])
+
+/** A specifier as a repo path without its extension: `@/x` is `apps/sim/x`, `./x` is beside `file`. */
+function resolveSpecifier(file: string, specifier: string): string {
+  if (specifier.startsWith('@/')) return `apps/sim/${specifier.slice(2)}`
+  if (isRelative(specifier)) return path.posix.join(path.posix.dirname(file), specifier)
+  return specifier
+}
+
+function findEagerChatViewImports(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const statement of program.body as Node[]) {
+    const specifier = declarationSpecifier(statement)
+    if (!specifier || isTypeOnlyDeclaration(statement)) continue
+    if (resolveSpecifier(file, specifier).replace(/\.tsx?$/, '') !== CHAT_VIEW) continue
+    violations.push({
+      rule: 'eager-mothership-chat',
+      file,
+      line: lineOf(statement),
+      detail: specifier,
+    })
+  }
+  return violations
+}
+
 const CHECKS: Array<Check<ArchitectureRule>> = [
   {
     wants: (f) => f.inSim && !isContractCopy(f.path, f.source) && /['"`]\.\.?\//.test(f.source),
@@ -451,6 +493,14 @@ const CHECKS: Array<Check<ArchitectureRule>> = [
   {
     wants: (f) => f.api && f.source.includes('recordAudit'),
     find: (f, program) => findRouteAudits(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.inSim &&
+      !f.test &&
+      !TRANSCRIPT_FIRST_HOSTS.has(f.path) &&
+      /mothership-chat['"]/.test(f.source),
+    find: (f, program) => findEagerChatViewImports(f.path, program),
   },
   {
     wants: (f) =>

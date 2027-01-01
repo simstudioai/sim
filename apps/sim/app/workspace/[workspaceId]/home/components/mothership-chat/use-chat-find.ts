@@ -14,9 +14,11 @@ import { forEachSearchOccurrence } from '@sim/utils/string'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { LRUCache } from 'lru-cache'
 import {
+  centerRectVertically,
   FIND_TEXT_BOUNDARY,
   findTextRanges,
   type FindTextShape,
+  registerFindHighlights,
   useFindShortcut,
 } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { getOrchestratorMessageTextSegments } from '@/app/workspace/[workspaceId]/home/components/message-content'
@@ -215,12 +217,7 @@ export function useChatFind({
     virtualizer.scrollToIndex(messageIndex, { align: 'center' })
     let revealed = false
     let frame = 0
-    const matches = typeof Highlight === 'undefined' ? null : new Highlight()
-    const selected = typeof Highlight === 'undefined' ? null : new Highlight()
-    if (matches && selected) {
-      CSS.highlights.set('chat-find', matches)
-      CSS.highlights.set('chat-find-active', selected)
-    }
+    const { all: matches, current: selected, dispose } = registerFindHighlights('chat-find')
     const paint = () => {
       matches?.clear()
       selected?.clear()
@@ -236,8 +233,7 @@ export function useChatFind({
         if (revealed) continue
         const rect = range.getBoundingClientRect()
         if (!rect.height) continue
-        const bounds = scroller.getBoundingClientRect()
-        scroller.scrollTop += rect.top - bounds.top - scroller.clientHeight / 2 + rect.height / 2
+        centerRectVertically(scroller, rect)
         revealed = true
       }
     }
@@ -251,9 +247,7 @@ export function useChatFind({
     return () => {
       observer.disconnect()
       cancelAnimationFrame(frame)
-      if (CSS.highlights?.get('chat-find') === matches) CSS.highlights.delete('chat-find')
-      if (CSS.highlights?.get('chat-find-active') === selected)
-        CSS.highlights.delete('chat-find-active')
+      dispose()
     }
   }, [term, isStale, messageIndex, occurrence, scrollElementRef, virtualizer])
 

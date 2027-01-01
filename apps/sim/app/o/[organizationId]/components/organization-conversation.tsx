@@ -16,6 +16,7 @@ import dynamic from 'next/dynamic'
 import { createSerializer, useQueryStates } from 'nuqs'
 import { AssistantActionReviewProvider } from '@/components/assistant-actions'
 import { ChatFallback, EmptyChatHeading, HomeFallback, HomeFrame } from '@/components/home'
+import { LoadingStatus } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -48,8 +49,10 @@ import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/componen
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
 import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
-import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
-import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
+import {
+  MothershipChat,
+  prefetchMothershipChat,
+} from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import {
   UserInput,
   type UserInputHandle,
@@ -88,6 +91,14 @@ const HomeSections = dynamic(
   () =>
     import('@/app/o/[organizationId]/home/components/home-sections').then((m) => m.HomeSections),
   { loading: () => null }
+)
+/** The cited-sources view, which only the extension's modal opens, after a reply cites sources. */
+const SourcesResourceContent = dynamic(
+  () =>
+    import('@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content').then(
+      (m) => m.SourcesResourceContent
+    ),
+  { loading: () => <LoadingStatus>Loading sources…</LoadingStatus> }
 )
 
 export interface OrganizationSummaryRequest {
@@ -495,6 +506,17 @@ function OrganizationConversationContent({
     </ChatSurfaceProvider>
   )
 
+  /** The composer before a first message: focusing or hovering it starts loading the chat view. */
+  const landingComposer = (
+    <div
+      className={cn(!compact && '*:max-w-none')}
+      onFocus={prefetchMothershipChat}
+      onPointerEnter={prefetchMothershipChat}
+    >
+      {composer}
+    </div>
+  )
+
   const content = (
     <div
       className={cn(
@@ -548,7 +570,7 @@ function OrganizationConversationContent({
       ) : compact ? (
         <>
           <EmptyChatHeading />
-          <ComposerScrollArea className='px-3 pb-3'>{composer}</ComposerScrollArea>
+          <ComposerScrollArea className='px-3 pb-3'>{landingComposer}</ComposerScrollArea>
         </>
       ) : (
         <HomeFrame
@@ -561,7 +583,7 @@ function OrganizationConversationContent({
           header={header}
           action={<CustomizeHomeMenu choices={widgetChoices} />}
         >
-          {composer}
+          {landingComposer}
           {active && (
             <HomeSections
               widgets={widgetChoices}
