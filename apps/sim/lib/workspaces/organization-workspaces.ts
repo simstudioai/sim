@@ -1,9 +1,16 @@
 import { AuditAction, AuditResourceType, recordAuditBatch } from '@sim/audit'
 import { db } from '@sim/db'
-import { invitation, member, permissions, workspace } from '@sim/db/schema'
+import {
+  invitation,
+  member,
+  permissionGroupWorkspace,
+  permissions,
+  workspace,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { removeWorkspacesFromAccessGrants } from '@/lib/access-grants/repository'
 import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/lib/access-requests/constants'
 import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
@@ -18,6 +25,7 @@ import { resolveSeatCap } from '@/lib/billing/validation/seat-management'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
+import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { transferWorkspaceProjects } from '@/lib/projects/membership'
 import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
 import { revokeSearchOnlyMemberAccessTx } from '@/lib/workspaces/access/workspace-access'
@@ -616,6 +624,17 @@ export async function detachOrganizationWorkspacesTx(
           updatedAt: now,
         },
       })
+
+    /**
+     * As a move out does (`cleanupSourceOrganizationArtifactsTx`), the organization's groups and
+     * grants stop naming them, so none applies there again should they return. Under the
+     * permission-group lock grant and group writers hold; it is a leaf, so it comes last.
+     */
+    await acquirePermissionGroupOrgLock(tx, organizationId)
+    await tx
+      .delete(permissionGroupWorkspace)
+      .where(inArray(permissionGroupWorkspace.workspaceId, workspaceIds))
+    await removeWorkspacesFromAccessGrants(tx, organizationId, workspaceIds, now)
 
     return [...workspaceIds].sort()
   })()

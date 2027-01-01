@@ -74,6 +74,11 @@ beforeAll(async () => {
       id text PRIMARY KEY, organization_id text, requester_id text, workspace_id text, status text,
       decision_reason text, decided_by text, decided_at timestamp, updated_at timestamp
     );
+    CREATE TABLE permission_group_workspace (
+      LIKE public.permission_group_workspace INCLUDING DEFAULTS
+    );
+    CREATE TABLE access_grant (LIKE public.access_grant INCLUDING DEFAULTS);
+    CREATE TABLE access_grant_scope (LIKE public.access_grant_scope INCLUDING DEFAULTS);
   `)
 })
 

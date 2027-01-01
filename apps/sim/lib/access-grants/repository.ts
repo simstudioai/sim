@@ -808,8 +808,10 @@ export async function deleteAccessGrantMember(
 }
 
 /**
- * Takes a departing member off every grant of the organization they leave. Grants already apply
- * only to current members; this keeps a rejoining member from silently regaining them.
+ * Takes a departing member off every grant of the organization they leave, and deletes their
+ * personal grants, which name no one else. Grants already apply only to current members; this
+ * keeps a rejoining member from silently regaining them, and from finding their personal-grant
+ * allowance spent.
  */
 export async function removeOrganizationMemberFromAccessGrants(
   tx: DbOrTx,
@@ -817,6 +819,20 @@ export async function removeOrganizationMemberFromAccessGrants(
   userId: string,
   now: Date = new Date()
 ): Promise<void> {
+  const deleted = await tx
+    .delete(accessGrant)
+    .where(
+      and(eq(accessGrant.organizationId, organizationId), eq(accessGrant.personalUserId, userId))
+    )
+    .returning({ id: accessGrant.id })
+  await emitOrganizationWebhookEventsTx(
+    tx,
+    organizationId,
+    deleted.map(({ id }) => ({
+      type: 'access_grant.deleted' as const,
+      data: { accessGrantId: id, changedBy: null },
+    }))
+  )
   const removed = await tx
     .delete(accessGrantMember)
     .where(
@@ -848,20 +864,22 @@ export async function removeOrganizationMemberFromAccessGrants(
 }
 
 /**
- * Drops a workspace from the grants of the organization it leaves. A grant never applies outside
- * its organization anyway; this keeps the old organization's grants from naming it.
+ * Drops workspaces from the grants of the organization they leave. A grant never applies outside
+ * its organization anyway; this keeps the old organization's grants from naming them, and from
+ * applying there again should they return.
  */
-export async function removeWorkspaceFromAccessGrants(
+export async function removeWorkspacesFromAccessGrants(
   tx: DbOrTx,
   organizationId: string,
-  workspaceId: string,
+  workspaceIds: readonly string[],
   now: Date = new Date()
 ): Promise<void> {
+  if (workspaceIds.length === 0) return
   const removed = await tx
     .delete(accessGrantScope)
     .where(
       and(
-        eq(accessGrantScope.workspaceId, workspaceId),
+        inArray(accessGrantScope.workspaceId, [...workspaceIds]),
         inArray(
           accessGrantScope.grantId,
           tx
@@ -873,7 +891,7 @@ export async function removeWorkspaceFromAccessGrants(
     )
     .returning({ grantId: accessGrantScope.grantId })
   if (removed.length === 0) return
-  const grantIds = removed.map(({ grantId }) => grantId)
+  const grantIds = [...new Set(removed.map(({ grantId }) => grantId))]
   /** `applies_everywhere` stays false, so a grant that loses its last workspace applies nowhere. */
   await touchAccessGrants(tx, grantIds, now)
   await emitOrganizationWebhookEventsTx(

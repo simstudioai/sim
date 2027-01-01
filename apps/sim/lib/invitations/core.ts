@@ -1432,6 +1432,7 @@ async function acceptLockedInvitation(
        * organization admin, as a request the inviter files, as inviting now would.
        */
       const approval = await readInvitationApproval(inv.inviterId, grant.workspaceId, {
+        holdsGrants: true,
         executor: tx,
       })
       if (
@@ -1568,6 +1569,7 @@ async function fileWithheldGrantRequest(
     const filed = await tx.transaction((savepoint) =>
       fileWorkspaceMembershipRequestTx(savepoint, {
         inviterId: inv.inviterId,
+        inviterHoldsGrants: true,
         inviterName: inv.inviterName ?? inv.inviterEmail ?? 'A workspace admin',
         workspaceId: grant.workspaceId,
         organizationId,
@@ -1845,7 +1847,11 @@ export async function updateInvitation(input: {
       if (
         raises &&
         needsInvitationApproval(
-          await readInvitationApproval(input.actorId, workspaceId, { executor: tx })
+          /** Only a signed-in person edits an invitation, acting as themselves. */
+          await readInvitationApproval(input.actorId, workspaceId, {
+            holdsGrants: true,
+            executor: tx,
+          })
         )
       ) {
         return { success: false, kind: 'approval-required', workspaceId }

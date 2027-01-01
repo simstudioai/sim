@@ -1019,6 +1019,21 @@ describe('access requests filed for a member on PostgreSQL', () => {
     ])
   })
 
+  it("keeps the policy reason on a member's request replaced by someone filing for them", async () => {
+    await fileFor(session('member'))
+    await connection`DELETE FROM permission_group_workspace WHERE id = 'group-primary'`
+    await fileFor(organizationKey())
+
+    /** Only a requester asking again themselves is spared the email the policy reason sends. */
+    const [replaced] = await connection`
+      SELECT status, decision_reason FROM permission_access_request ORDER BY created_at, id LIMIT 1
+    `
+    expect(replaced).toEqual({
+      status: 'closed',
+      decision_reason: 'Membership or the governing policy changed after this request was created.',
+    })
+  })
+
   it('refuses an ordinary member filing for someone else without recording anything', async () => {
     await expect(fileFor(session('peer'))).rejects.toMatchObject({
       detailCode: 'ORGANIZATION_ADMIN_REQUIRED',

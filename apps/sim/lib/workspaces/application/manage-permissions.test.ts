@@ -78,7 +78,9 @@ describe('workspace permission operations', () => {
     expect(mocks.permission).toHaveBeenCalledWith('actor', 'workspace', null, undefined, {
       forUpdate: undefined,
     })
-    expect(mocks.update).toHaveBeenCalledWith('workspace', 'actor', input.updates)
+    expect(mocks.update).toHaveBeenCalledWith('workspace', 'actor', input.updates, {
+      actorHoldsGrants: true,
+    })
     expect(mocks.reconcile).toHaveBeenCalledWith('workspace', 'actor')
     expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
       expect.objectContaining({
