@@ -208,6 +208,11 @@ export function useDocumentFind(
     const searchedRoots = new WeakMap<Element, Range[]>()
     let index = 0
     let active: TextMatch | undefined
+    /**
+     * The text node the active match was found in. A live Range whose node is removed moves to the
+     * still-connected parent, so the Range alone can't tell that its text was redrawn.
+     */
+    let activeNode: Node | null = null
     let revealed = false
     let frame = 0
     const supported = typeof Highlight !== 'undefined'
@@ -242,6 +247,7 @@ export function useDocumentFind(
       )
       if (!target) return
       active = target
+      activeNode = target.range.startContainer
       current?.add(target.range)
       if (revealed) return
       reveal(target)
@@ -254,7 +260,7 @@ export function useDocumentFind(
     }
     const search = () => {
       /** A match whose text was redrawn, as a page's stand-in text giving way to its text layer, lands again. */
-      if (active && !active.range.startContainer.isConnected) revealed = false
+      if (activeNode && !activeNode.isConnected) revealed = false
       ;({ matches, truncated } = findMatches(content, searched, searchedRoots))
       all?.clear()
       for (const match of matches) all?.add(match.range)
