@@ -471,7 +471,7 @@ export function createConfigStore(
           return {
             ok: false,
             error:
-              "Sim couldn't read its settings file, so it won't replace it. Restart Sim to try again.",
+              "Sim couldn't read its settings file and won't replace it. Restart Sim to try again",
           }
         }
         const previousOrigin = settings.origin

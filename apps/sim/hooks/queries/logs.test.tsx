@@ -344,9 +344,7 @@ describe('useCancelExecution', () => {
         workflowId: 'workflow-1',
         executionId: 'execution-1',
       })
-      const assertion = expect(mutation).rejects.toThrow(
-        "Couldn't confirm stop: network unavailable"
-      )
+      const assertion = expect(mutation).rejects.toThrow("Couldn't confirm stop")
       await vi.runAllTimersAsync()
       await assertion
     })

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import {
   type InfiniteData,
@@ -566,9 +566,7 @@ async function pollForTerminalExecution(params: {
   }
 
   if (lastPollingError) {
-    throw new Error(
-      `Couldn't confirm stop: ${getErrorMessage(lastPollingError, 'log lookup failed')}`
-    )
+    throw new Error("Couldn't confirm stop")
   }
   throw new Error('Stop requested. The run may still be running')
 }
