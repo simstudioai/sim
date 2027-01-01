@@ -457,7 +457,7 @@ Create a new Vercel project
 | `name` | string | Yes | Project name |
 | `framework` | string | No | Project framework \(e.g. nextjs, remix, vite\). Use "other" for the Other preset with no framework detection |
 | `gitRepository` | json | No | Git repository to connect, e.g. \{"type":"github","repo":"owner/repo"\}. Type is one of github, gitlab, bitbucket |
-| `environmentVariables` | json | No | Environment variables to create with the project, e.g. `\[\{"key":"API_URL","value":"https://example.com","target":\["production","preview"\],"type":"plain"\}\]` |
+| `environmentVariables` | json | No | Environment variables to create with the project, e.g. \[\{"key":"NODE_ENV","value":"production","target":\["production","preview"\],"type":"plain"\}\] |
 | `buildCommand` | string | No | Custom build command |
 | `outputDirectory` | string | No | Custom output directory |
 | `installCommand` | string | No | Custom install command |
