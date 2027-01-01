@@ -9,6 +9,7 @@ import {
   ChipInput,
   ChipModalField,
   ChipTextarea,
+  cn,
   type ComboboxOptionGroup,
   EmptyLine,
   OverflowText,
@@ -487,7 +488,7 @@ export function CustomBlockDetail({
                 {existing.workspaceId && workspaces.some((w) => w.id === existing.workspaceId) ? (
                   <Link
                     href={`/workspace/${existing.workspaceId}/w/${existing.workflowId}`}
-                    className={textLinkClass}
+                    className={cn(textLinkClass, 'self-start text-sm')}
                   >
                     {existing.workflowName}
                   </Link>
