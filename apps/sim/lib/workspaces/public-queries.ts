@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import { member, permissions, user, workspace } from '@sim/db/schema'
 import { ORG_ADMIN_ROLES, type PermissionType } from '@sim/platform-authz/workspace'
-import { compareCodePoints } from '@sim/utils/string'
 import { and, asc, eq, exists, gt, inArray, isNull, sql } from 'drizzle-orm'
+import { compareCodePoints } from '@/lib/core/utils/collation'
 import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 export interface PublicWorkspaceDetail {

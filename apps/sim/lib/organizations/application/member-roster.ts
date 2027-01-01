@@ -11,7 +11,7 @@ import {
 } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { omit } from '@sim/utils/object'
-import { compareCodePoints, compareStrings } from '@sim/utils/string'
+import { compareStrings } from '@sim/utils/string'
 import {
   and,
   asc,
@@ -35,6 +35,7 @@ import {
   type OrganizationOperation,
 } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { compareCodePoints } from '@/lib/core/utils/collation'
 import {
   type OrganizationRoster,
   type RosterMember,
