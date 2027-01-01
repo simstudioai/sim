@@ -214,6 +214,8 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
       (matchesKey(event, 'Delete') || matchesKey(event, 'Backspace'))
     ) {
       event.preventDefault()
+      // A held key repeats on the chip focus moved to; one press removes one document.
+      if (event.repeat) return
       const neighbor = chips[index + 1] ?? chips[index - 1]
       neighbor?.focus()
       removeRecent(focused.recent)
