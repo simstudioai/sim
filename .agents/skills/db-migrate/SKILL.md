@@ -33,6 +33,7 @@ Never put expand and contract in the same PR. If this PR both removes the code t
 | Drop a column/table | stop all reads/writes in code; ship it | `DROP` (annotate) |
 | Change a column type | add a new column of the new type; dual-write | backfill, swap reads, drop old |
 | Add FK / CHECK | `ADD CONSTRAINT ... NOT VALID`, then `VALIDATE CONSTRAINT` after a `COMMIT;` breakpoint (same migration, as `0548` does, or a later one). Until validated, it holds for new writes only: rows from before it are never checked (`constraint-never-validated`) | — |
+| Change an FK's `ON DELETE` | after `COMMIT;`, one `DO` block guarded on `pg_constraint.confdeltype` that drops the key and re-adds it **under the same name** `NOT VALID` (code may match the name, e.g. a `23503` handler); then `SET lock_timeout = 0` → `VALIDATE CONSTRAINT` (see `0557`) | — |
 | Add UNIQUE / PRIMARY KEY to an existing table | `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS` (index pattern below), then `ADD CONSTRAINT ... UNIQUE USING INDEX` (or `PRIMARY KEY USING INDEX`) | — |
 | Add a column filled per row (`gen_random_uuid()` default, serial, identity) | add it nullable or with a constant default; `SET DEFAULT` for new rows separately; batched backfill | `SET NOT NULL` |
 | Add a stored generated column | none without a rewrite: PostgreSQL computes it for every row. Add a plain column the app (or a trigger) fills, and backfill in batches | — |
@@ -41,6 +42,8 @@ Never put expand and contract in the same PR. If this PR both removes the code t
 | Drop an index | `COMMIT;` breakpoint → `DROP INDEX CONCURRENTLY IF EXISTS` — plain `DROP INDEX` takes ACCESS EXCLUSIVE on the table | — |
 | Backfill data | batched + idempotent `UPDATE` (keyset/`WHERE`, bounded) | — |
 | Anything in a migration with a `COMMIT;`, or in a later one released with it | write every statement to run twice: `IF NOT EXISTS` / `IF EXISTS`, `OR REPLACE`, `ADD VALUE IF NOT EXISTS`, and `ADD CONSTRAINT` or `CREATE TYPE` inside a `DO` block that checks the catalog first (see `0540` and `0541`) | — |
+
+A foreign key to `user` never cascades into billing history (`usage_log.user_id` is `SET NULL`). A new workspace-shared table keyed by its creator gets a handoff in `apps/sim/lib/workspaces/resource-handoff.ts`, which departure and `deleteUserAccount` run, rather than a cascade; check that file for which tables it covers (workspace API keys, for one, are not handed off, and `/admin/remove-user` skips the handoff entirely). Before choosing `SET NULL`, the column itself must be nullable (drop `NOT NULL` in the same swap), and check the table's CHECKs for `<column> IS NOT NULL` and the readers that filter on it: either makes a nulled row fail the delete or vanish.
 
 A `CREATE INDEX`, `ADD COLUMN`, or `ADD CONSTRAINT` against a table **created in the same migration** is always safe (no rows, no live traffic) — the lint already suppresses those. Replay safety is the exception: drizzle journals a migration only after its last statement, so once a `COMMIT;` has ended its transaction a failed run replays the whole file, and every later one, from the top (`not-replay-safe`).
 

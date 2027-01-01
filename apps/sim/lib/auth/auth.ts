@@ -552,13 +552,14 @@ export const auth = betterAuth({
         },
       },
       /**
-       * The admin plugin's `/admin/remove-user` deletes the user row through Better Auth, so its
-       * usage rows cascade away without `deleteUserAccount`. Better Auth runs `after` once the
-       * delete commits, which is when the stored reporting prefixes that counted them must be
-       * discarded, and when the runs the cascade orphaned are stopped: in-flight ones at once,
-       * queued ones by the outbox worker, since this module cannot load that delivery. The cleanup
-       * of the chats the cascade erases is queued, delayed, before the delete instead, and a
-       * failure to queue it refuses the removal.
+       * The admin plugin's `/admin/remove-user` deletes the user row through Better Auth, without
+       * `deleteUserAccount`, so no shared-resource handoff runs; its usage rows stay, unlinked from
+       * the user. Better Auth runs `after` once the delete commits, which is when the stored
+       * per-member reporting prefixes that still count those rows under the user are discarded,
+       * and when the runs the cascade orphaned are stopped: in-flight ones at once, queued ones by
+       * the outbox worker, since this module cannot load that delivery. The cleanup of the chats
+       * the cascade erases is queued, delayed, before the delete instead, and a failure to queue it
+       * refuses the removal.
        */
       delete: {
         before: async (user) => {

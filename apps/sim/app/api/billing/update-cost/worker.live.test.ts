@@ -150,12 +150,12 @@ describe.skipIf(!state.databaseUrl || !state.workerDirectory)(
         await client.unsafe(`CREATE TABLE "user" (id text PRIMARY KEY);
       INSERT INTO "user" (id) VALUES ('billing-replay-actor'), ('billing-replay-transient');
       CREATE TABLE usage_log (
-        id text PRIMARY KEY, user_id text NOT NULL, category text NOT NULL, source text NOT NULL,
+        id text PRIMARY KEY, user_id text, category text NOT NULL, source text NOT NULL,
         description text NOT NULL, metadata jsonb, cost numeric NOT NULL, event_key text,
         billing_entity_type text, billing_entity_id text, billing_period_start timestamp,
         billing_period_end timestamp, workspace_id text, workflow_id text, execution_id text, budget_workspace_id text,
         created_at timestamp NOT NULL DEFAULT now(),
-        CONSTRAINT usage_log_user_id_user_id_fk FOREIGN KEY (user_id) REFERENCES "user"(id)
+        CONSTRAINT usage_log_user_id_user_id_fk FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE SET NULL
       ); CREATE UNIQUE INDEX usage_log_event_key_unique ON usage_log(event_key) WHERE event_key IS NOT NULL`)
         await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
         const address = server.address()
