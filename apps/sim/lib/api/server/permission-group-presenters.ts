@@ -1,9 +1,5 @@
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
-
-/** Serializes domain timestamps without changing the resource projection. */
-export function presentPermissionGroup<
-  T extends { createdAt: Date; updatedAt: Date; config: PermissionGroupConfig },
->(group: T) {
+/** Serializes domain timestamps without changing the surface's resource projection. */
+export function presentPermissionGroup<T extends { createdAt: Date; updatedAt: Date }>(group: T) {
   return {
     ...group,
     createdAt: group.createdAt.toISOString(),
