@@ -114,6 +114,11 @@ export const SttBlock: BlockConfig = {
         { label: 'Gemini 3.8 Flash', id: 'gemini-3.8-flash' },
         { label: 'Gemini 3.5 Flash Lite', id: 'gemini-3.5-flash-lite' },
         { label: 'Gemini 2.5 Flash Lite', id: 'gemini-2.5-flash-lite' },
+        // Retired models stay valid for saved workflows; they run on their successor.
+        { label: 'Gemini 3 Pro', id: 'gemini-3-pro-preview', hidden: true },
+        { label: 'Gemini 2.5 Pro', id: 'gemini-2.5-pro', hidden: true },
+        { label: 'Gemini 2.5 Flash', id: 'gemini-2.5-flash', hidden: true },
+        { label: 'Gemini 2.0 Flash', id: 'gemini-2.0-flash-exp', hidden: true },
       ],
       value: () => 'gemini-3.5-flash-lite',
       dependsOn: ['provider'],

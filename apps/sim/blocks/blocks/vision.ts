@@ -17,6 +17,14 @@ const VISION_MODEL_OPTIONS = [
   { label: 'Gemini 3.1 Pro Preview', id: 'gemini-3.1-pro-preview' },
   { label: 'Gemini 3 Flash Preview', id: 'gemini-3-flash-preview' },
   { label: 'Gemini 2.5 Flash Lite', id: 'gemini-2.5-flash-lite' },
+  // Retired models stay valid for saved workflows; they run on their successor.
+  { label: 'GPT 5', id: 'gpt-5', hidden: true },
+  { label: 'GPT 5 Mini', id: 'gpt-5-mini', hidden: true },
+  { label: 'GPT 5 Nano', id: 'gpt-5-nano', hidden: true },
+  { label: 'Claude Sonnet 4.5', id: 'claude-sonnet-4-5', hidden: true },
+  { label: 'Gemini 3 Pro Preview', id: 'gemini-3-pro-preview', hidden: true },
+  { label: 'Gemini 2.5 Pro', id: 'gemini-2.5-pro', hidden: true },
+  { label: 'Gemini 2.5 Flash', id: 'gemini-2.5-flash', hidden: true },
 ]
 
 const IMAGE_FIELD = ['imageFile', 'imageFileReference', 'imageUrl'] as const

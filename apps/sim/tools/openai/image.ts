@@ -24,6 +24,9 @@ const IMAGE_SIZES: readonly string[] = [
   '3840x2160',
 ]
 
+const IMAGE_QUALITIES: readonly string[] = ['auto', 'low', 'medium', 'high', 'xhigh', 'max']
+const IMAGE_BACKGROUNDS: readonly string[] = ['auto', 'transparent', 'opaque']
+
 /** DALL-E 3 settings and the closest ones GPT Image models accept. */
 const DALL_E_SIZES: Record<string, string> = { '1024x1792': '1024x1536', '1792x1024': '1536x1024' }
 const DALL_E_QUALITIES: Record<string, string> = { standard: 'auto', hd: 'high' }
@@ -119,8 +122,8 @@ export const imageTool: ToolConfig = {
         size: IMAGE_SIZES.includes(size) ? size : 'auto',
         n: 1,
       }
-      if (quality) body.quality = quality
-      if (params.background) body.background = params.background
+      if (IMAGE_QUALITIES.includes(quality)) body.quality = quality
+      if (IMAGE_BACKGROUNDS.includes(params.background)) body.background = params.background
       if (params.outputFormat) body.output_format = params.outputFormat
       if (params.moderation) body.moderation = params.moderation
 

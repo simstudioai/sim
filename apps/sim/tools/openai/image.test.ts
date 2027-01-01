@@ -22,4 +22,10 @@ describe('openai_image retired models', () => {
       n: 1,
     })
   })
+
+  it('leaves out a quality or background OpenAI would reject', () => {
+    const body = requestBody({ model: 'gpt-image-2', quality: 'ultra', background: 'blue' })
+    expect(body).not.toHaveProperty('quality')
+    expect(body).not.toHaveProperty('background')
+  })
 })
