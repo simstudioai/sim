@@ -82,6 +82,7 @@ export function PersonCard({
           iconOnly
           size='sm'
           leftIcon={X}
+          edge='end'
           aria-label={`Close ${person.name}'s details`}
           onClick={onClose}
         />

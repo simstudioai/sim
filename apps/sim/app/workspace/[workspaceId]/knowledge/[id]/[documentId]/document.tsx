@@ -1138,6 +1138,7 @@ export function Document({
             disabledReason: 'Already first',
           }}
           mobileIconOnly
+          edge='start'
         />
         <SettingsActionChip
           action={{

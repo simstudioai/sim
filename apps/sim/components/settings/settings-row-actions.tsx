@@ -31,7 +31,9 @@ export function SettingsRowActions({ actions, subject }: SettingsRowActionsProps
   return (
     <>
       {primary && <RowPrimaryAction action={primary} subject={subject} />}
-      {rest.length > 0 && <RowActionsMenu label={`Actions for ${subject}`} actions={rest} />}
+      {rest.length > 0 && (
+        <RowActionsMenu label={`Actions for ${subject}`} actions={rest} edge='end' />
+      )}
     </>
   )
 }

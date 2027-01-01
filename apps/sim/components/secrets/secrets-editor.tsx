@@ -94,7 +94,7 @@ function SecretRowMenu({ name, onCopyName, onViewDetails, onDelete }: SecretRowM
   ]
   return (
     <div className='flex justify-end'>
-      <RowActionsMenu label={`Actions for ${name || 'secret'}`} actions={actions} />
+      <RowActionsMenu label={`Actions for ${name || 'secret'}`} actions={actions} edge='end' />
     </div>
   )
 }
