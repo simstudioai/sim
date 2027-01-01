@@ -1,5 +1,6 @@
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { nextTimestampOutput, setTimestampPage } from '@/tools/vercel/pagination'
 import type {
   VercelListDeploymentsParams,
   VercelListDeploymentsResponse,
@@ -58,7 +59,27 @@ export const vercelListDeploymentsTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Get deployments created before this JavaScript timestamp',
+      description:
+        'Get deployments created before this JavaScript timestamp. Pass the previous nextTimestamp output to fetch the next page',
+    },
+    branch: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Filter deployments by Git branch name',
+    },
+    sha: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Filter deployments by Git commit SHA',
+    },
+    rollbackCandidate: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only deployments that can (true) or cannot (false) be used for an instant rollback',
     },
     limit: {
       type: 'number',
@@ -87,9 +108,13 @@ export const vercelListDeploymentsTool: ToolConfig<
       if (params.target) query.set('target', params.target)
       if (params.state) query.set('state', params.state)
       if (params.app) query.set('app', params.app.trim())
-      if (params.since) query.set('since', String(params.since))
-      if (params.until) query.set('until', String(params.until))
+      setTimestampPage(query, params)
       if (params.limit) query.set('limit', String(params.limit))
+      if (params.branch) query.set('branch', params.branch.trim())
+      if (params.sha) query.set('sha', params.sha.trim())
+      if (params.rollbackCandidate != null) {
+        query.set('rollbackCandidate', String(params.rollbackCandidate))
+      }
       if (params.teamId) query.set('teamId', params.teamId.trim())
       if (params.slug) query.set('slug', params.slug.trim())
       const qs = query.toString()
@@ -116,6 +141,8 @@ export const vercelListDeploymentsTool: ToolConfig<
       inspectorUrl: d.inspectorUrl ?? '',
       checksState: d.checksState ?? null,
       checksConclusion: d.checksConclusion ?? null,
+      readySubstate: d.readySubstate ?? null,
+      isRollbackCandidate: d.isRollbackCandidate ?? null,
       errorMessage: d.errorMessage ?? null,
       creator: {
         uid: d.creator?.uid ?? '',
@@ -131,6 +158,7 @@ export const vercelListDeploymentsTool: ToolConfig<
         deployments,
         count: deployments.length,
         hasMore: data.pagination?.next != null,
+        nextTimestamp: data.pagination?.next ?? null,
       },
     }
   },
@@ -156,7 +184,7 @@ export const vercelListDeploymentsTool: ToolConfig<
           source: {
             type: 'string',
             description:
-              'Deployment source: api-trigger-git-deploy, cli, clone/repo, git, import, import/repo, redeploy, v0-web',
+              'Deployment source: api-trigger-git-deploy, cli, clone/repo, drop, git, git-deploy-hook, import, import/repo, redeploy, v0-web',
           },
           inspectorUrl: { type: 'string', description: 'Vercel inspector URL' },
           checksState: {
@@ -167,6 +195,16 @@ export const vercelListDeploymentsTool: ToolConfig<
           checksConclusion: {
             type: 'string',
             description: 'Checks conclusion: succeeded, failed, skipped, canceled',
+            optional: true,
+          },
+          readySubstate: {
+            type: 'string',
+            description: 'Substate when READY: STAGED, ROLLING, or PROMOTED',
+            optional: true,
+          },
+          isRollbackCandidate: {
+            type: 'boolean',
+            description: 'Whether the deployment can be used for an instant rollback',
             optional: true,
           },
           errorMessage: {
@@ -195,5 +233,6 @@ export const vercelListDeploymentsTool: ToolConfig<
       type: 'boolean',
       description: 'Whether more deployments are available',
     },
+    nextTimestamp: nextTimestampOutput('deployments'),
   },
 }

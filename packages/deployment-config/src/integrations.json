@@ -21577,6 +21577,219 @@
       "updatedAt": "2026-12-20"
     },
     {
+      "type": "netlify",
+      "slug": "netlify",
+      "name": "Netlify",
+      "description": "Manage Netlify sites, deploys, builds, environment variables, forms, and DNS",
+      "longDescription": "Manage Netlify sites and their deploys: list, create, update and delete sites, start builds, cancel, lock, restore and roll back deploys, manage build hooks and environment variables, read and delete form submissions, manage DNS zones and records and deploy keys, purge the CDN cache, and read the current user and teams.",
+      "bgColor": "#131619",
+      "iconName": "NetlifyIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/netlify",
+      "operations": [
+        {
+          "name": "List Sites",
+          "description": "List Netlify sites (projects) the user can access, or the sites of one team, one page at a time."
+        },
+        {
+          "name": "Get Site",
+          "description": "Get a Netlify site (project), including its published deploy and build settings."
+        },
+        {
+          "name": "Create Site",
+          "description": "Create a Netlify site (project), optionally in a specific team and linked to a Git repository."
+        },
+        {
+          "name": "Update Site",
+          "description": "Update a Netlify site’s name, custom domain, domain aliases, password, HTTPS redirect, or linked repository. Only the fields you set change."
+        },
+        {
+          "name": "Delete Site",
+          "description": "Permanently delete a Netlify site (project) and all of its deploys."
+        },
+        {
+          "name": "Purge Cache",
+          "description": "Purge a site’s cached content from Netlify’s CDN, either everything or only responses with the given cache tags. The purge is queued and spreads across the CDN asynchronously."
+        },
+        {
+          "name": "List Deploys",
+          "description": "List a Netlify site’s deploys, newest first, one page at a time, optionally filtered by state, branch, or production."
+        },
+        {
+          "name": "Get Deploy",
+          "description": "Get a Netlify deploy by its ID, including its state, branch, commit, and URLs."
+        },
+        {
+          "name": "Cancel Deploy",
+          "description": "Cancel a Netlify deploy that is still building or processing."
+        },
+        {
+          "name": "Restore Deploy",
+          "description": "Publish a previous deploy of a site, making it the live version again."
+        },
+        {
+          "name": "Roll Back Deploy",
+          "description": "Roll a site’s production deploy back to the deploy it replaced. Does nothing when the current production deploy has nothing to roll back to."
+        },
+        {
+          "name": "Lock Deploy",
+          "description": "Lock a deploy so later deploys are built but not published. If the deploy is not the published one, locking publishes it first."
+        },
+        {
+          "name": "Unlock Deploy",
+          "description": "Unlock a locked deploy so later deploys can be published again."
+        },
+        {
+          "name": "Delete Deploy",
+          "description": "Mark a Netlify deploy for deletion."
+        },
+        {
+          "name": "List Builds",
+          "description": "List a Netlify site’s builds one page at a time, optionally for one commit."
+        },
+        {
+          "name": "Get Build",
+          "description": "Get a Netlify build by its ID to check whether it finished or failed."
+        },
+        {
+          "name": "Start Build",
+          "description": "Start a build of a site from its linked Git repository. With no branch it is a production deploy; another branch makes a branch deploy, and a pull request number makes a deploy preview. The build may wait for free build capacity."
+        },
+        {
+          "name": "Get Team Build Status",
+          "description": "Get a team’s running, waiting, and queued build counts and its build minutes usage."
+        },
+        {
+          "name": "List Build Hooks",
+          "description": "List a Netlify site’s build hooks and the URLs that trigger them."
+        },
+        {
+          "name": "Create Build Hook",
+          "description": "Create a build hook: a URL that starts a build of the chosen branch whenever it receives a POST request."
+        },
+        {
+          "name": "Delete Build Hook",
+          "description": "Delete a build hook so its URL no longer starts builds."
+        },
+        {
+          "name": "List Environment Variables",
+          "description": "List a team’s environment variables, or only those set on one site, optionally filtered by deploy context or scope."
+        },
+        {
+          "name": "Get Environment Variable",
+          "description": "Get one environment variable and its values by deploy context."
+        },
+        {
+          "name": "Create Environment Variable",
+          "description": "Create an environment variable for a team, or for one site, with a value for each deploy context."
+        },
+        {
+          "name": "Update Environment Variable",
+          "description": "Replace an environment variable: all of its existing values are replaced by the values you give, and it can be renamed."
+        },
+        {
+          "name": "Set Environment Variable Value",
+          "description": "Set the value of an existing environment variable for one deploy context, leaving its other values as they are."
+        },
+        {
+          "name": "Delete Environment Variable",
+          "description": "Delete an environment variable and all of its values."
+        },
+        {
+          "name": "Delete Environment Variable Value",
+          "description": "Delete one value of an environment variable, such as its value for one context."
+        },
+        {
+          "name": "List Forms",
+          "description": "List the forms Netlify detected on a site, with their fields and submission counts."
+        },
+        {
+          "name": "Delete Form",
+          "description": "Delete a form and all of its submissions."
+        },
+        {
+          "name": "List Form Submissions",
+          "description": "List the verified submissions of one form, or its spam submissions, one page at a time."
+        },
+        {
+          "name": "List Site Submissions",
+          "description": "List the verified submissions of every form on a site, or their spam submissions, one page at a time."
+        },
+        {
+          "name": "Delete Submission",
+          "description": "Delete one form submission, such as spam or a request to erase personal data."
+        },
+        {
+          "name": "List DNS Zones",
+          "description": "List the Netlify DNS zones of one team, or every zone the user can access."
+        },
+        {
+          "name": "Get DNS Zone",
+          "description": "Get a Netlify DNS zone, including its name servers and records."
+        },
+        {
+          "name": "Create DNS Zone",
+          "description": "Create a Netlify DNS zone for a domain. Point the domain at the returned name servers to use it."
+        },
+        {
+          "name": "Delete DNS Zone",
+          "description": "Delete a Netlify DNS zone and its records."
+        },
+        {
+          "name": "List DNS Records",
+          "description": "List the records in a Netlify DNS zone."
+        },
+        {
+          "name": "Get DNS Record",
+          "description": "Get one record in a Netlify DNS zone."
+        },
+        {
+          "name": "Create DNS Record",
+          "description": "Add a record, such as A, CNAME, MX or TXT, to a Netlify DNS zone."
+        },
+        {
+          "name": "Delete DNS Record",
+          "description": "Delete a record from a Netlify DNS zone."
+        },
+        {
+          "name": "List Deploy Keys",
+          "description": "List the deploy keys (SSH public keys Netlify uses to clone private repositories)."
+        },
+        {
+          "name": "Get Deploy Key",
+          "description": "Get a deploy key and its public SSH key."
+        },
+        {
+          "name": "Create Deploy Key",
+          "description": "Create a deploy key. Add its public key to a private Git repository, then link the repository to a site with the key’s ID."
+        },
+        {
+          "name": "Delete Deploy Key",
+          "description": "Delete a deploy key."
+        },
+        {
+          "name": "Get Current User",
+          "description": "Get the Netlify user the personal access token belongs to."
+        },
+        {
+          "name": "List Teams",
+          "description": "List the Netlify teams (accounts) the current user belongs to."
+        },
+        {
+          "name": "Get Team",
+          "description": "Get a Netlify team (account) by its ID."
+        }
+      ],
+      "operationCount": 48,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "netlify",
+      "category": "tools",
+      "integrationType": "devops",
+      "tags": ["cloud", "ci-cd", "forms"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "neverbounce",
       "slug": "neverbounce",
       "name": "NeverBounce",
@@ -33090,6 +33303,187 @@
       "updatedAt": "2026-10-14"
     },
     {
+      "type": "todoist",
+      "slug": "todoist",
+      "name": "Todoist",
+      "description": "Manage tasks, projects, sections, labels and comments in Todoist",
+      "longDescription": "Create tasks with due dates, deadlines, priorities, labels and assignees, or add them from one line of Quick Add text. Find tasks with Todoist filter queries, list completed tasks for reviews and reports, and complete, reopen, move or delete tasks. Manage projects, sections, personal labels and comments. Connects with a Todoist personal API token.",
+      "bgColor": "#FFFFFF",
+      "iconName": "TodoistIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/todoist",
+      "operations": [
+        {
+          "name": "List Tasks",
+          "description": "List active tasks, optionally narrowed to a project, section, parent task, label or set of task IDs. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Filter Tasks",
+          "description": "Find tasks with a Todoist filter query, such as \"today | overdue\" or \"#Work & p1\". Searches only projects the user has joined. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Get Task",
+          "description": "Get an active (not completed) task by ID."
+        },
+        {
+          "name": "Create Task",
+          "description": "Create a task, in the Inbox unless a project is given, with an optional description, labels, priority, due date, deadline, duration and assignee."
+        },
+        {
+          "name": "Quick Add Task",
+          "description": "Create a task from one line of text the way Todoist's Quick Add reads it: due dates in plain words, #Project, /Section, @label, p1 to p4 priority and +assignee."
+        },
+        {
+          "name": "Update Task",
+          "description": "Update a task's name, description, labels, priority, due date, deadline, duration or assignee. Fields left blank keep their value. To move a task, use Move Task."
+        },
+        {
+          "name": "Complete Task",
+          "description": "Complete a task. A recurring task moves to its next date instead; a regular task and its sub-tasks move to history."
+        },
+        {
+          "name": "Reopen Task",
+          "description": "Reopen a completed task. Its completed parent tasks and section are restored too."
+        },
+        {
+          "name": "Move Task",
+          "description": "Move a task to another project, section or parent task. Give exactly one destination."
+        },
+        {
+          "name": "Delete Task",
+          "description": "Delete a task and all of its sub-tasks."
+        },
+        {
+          "name": "List Completed Tasks",
+          "description": "List completed tasks in a date range, by completion date (up to 3 months) or by due date (up to 6 weeks), optionally narrowed to a workspace, project, section, parent task or filter query. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "List Projects",
+          "description": "List active projects, optionally only those in a folder or workspace. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "List Archived Projects",
+          "description": "List the user's archived projects. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Search Projects",
+          "description": "Find active projects by name, case-insensitively. Use * as a wildcard. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Get Project",
+          "description": "Get a project by ID."
+        },
+        {
+          "name": "Create Project",
+          "description": "Create a personal project, a sub-project under a parent project, or a project in a workspace."
+        },
+        {
+          "name": "Update Project",
+          "description": "Rename a project or change its description, color, icon, favorite status or view style, or move a workspace project into a folder. Fields left blank keep their value."
+        },
+        {
+          "name": "Archive Project",
+          "description": "Archive a project. A personal project is archived only for the user; a workspace project is archived for everyone in the workspace."
+        },
+        {
+          "name": "Unarchive Project",
+          "description": "Make an archived project active again."
+        },
+        {
+          "name": "Delete Project",
+          "description": "Delete a project with all of its sections and tasks."
+        },
+        {
+          "name": "List Project Collaborators",
+          "description": "List the people a project is shared with, to find user IDs for assigning tasks. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "List Sections",
+          "description": "List active sections, in all projects or only one project or workspace. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Search Sections",
+          "description": "Find active sections by name, case-insensitively, in all projects or only one project or workspace. Use * as a wildcard. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Get Section",
+          "description": "Get a section by ID."
+        },
+        {
+          "name": "Create Section",
+          "description": "Add a section to the bottom of a project."
+        },
+        {
+          "name": "Update Section",
+          "description": "Rename a section or change its description. Fields left blank keep their value."
+        },
+        {
+          "name": "Archive Section",
+          "description": "Archive a section."
+        },
+        {
+          "name": "Unarchive Section",
+          "description": "Make an archived section active again."
+        },
+        {
+          "name": "Delete Section",
+          "description": "Delete a section and all of its tasks."
+        },
+        {
+          "name": "List Labels",
+          "description": "List the user's personal labels. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Search Labels",
+          "description": "Find the user's personal labels by name, case-insensitively. Use * as a wildcard. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Get Label",
+          "description": "Get a personal label by ID."
+        },
+        {
+          "name": "Create Label",
+          "description": "Create a personal label. Free plans have a limit on personal labels, past which Todoist refuses the request."
+        },
+        {
+          "name": "Update Label",
+          "description": "Rename a personal label or change its color or favorite status. Give at least one field; fields left blank keep their value."
+        },
+        {
+          "name": "Delete Label",
+          "description": "Delete a personal label. It is removed from every task that has it."
+        },
+        {
+          "name": "List Comments",
+          "description": "List the comments on a task or a project. Give exactly one of taskId or projectId. Returns one page; pass nextCursor back as cursor for the next."
+        },
+        {
+          "name": "Get Comment",
+          "description": "Get a comment by ID."
+        },
+        {
+          "name": "Create Comment",
+          "description": "Add a comment to a task or a project. Give exactly one of taskId or projectId."
+        },
+        {
+          "name": "Update Comment",
+          "description": "Replace the text of a comment."
+        },
+        {
+          "name": "Delete Comment",
+          "description": "Delete a comment."
+        }
+      ],
+      "operationCount": 40,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "todoist",
+      "category": "tools",
+      "integrationType": "productivity",
+      "tags": ["project-management", "automation"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "trello",
       "slug": "trello",
       "name": "Trello",
@@ -33869,7 +34263,7 @@
       "slug": "vercel",
       "name": "Vercel",
       "description": "Manage Vercel deployments, projects, and infrastructure",
-      "longDescription": "Integrate with Vercel to manage deployments, projects, domains, DNS records, environment variables, aliases, edge configs, teams, and more.",
+      "longDescription": "Integrate with Vercel to manage deployments and instant rollbacks, projects, domains, DNS records, environment variables, aliases, Edge Configs, webhooks, deployment checks, team members, and the activity log.",
       "bgColor": "#171717",
       "iconName": "VercelIcon",
       "docsUrl": "https://docs.sim.ai/integrations/vercel",
@@ -33907,6 +34301,14 @@
           "description": "Promote a deployment by pointing the production deployment to the given deployment"
         },
         {
+          "name": "Roll Back Deployment",
+          "description": "Instantly roll back production traffic to a previous production deployment, without a rebuild"
+        },
+        {
+          "name": "List Deployment Aliases",
+          "description": "List the aliases assigned to a Vercel deployment"
+        },
+        {
           "name": "List Projects",
           "description": "List all projects in a Vercel team or account"
         },
@@ -33939,6 +34341,10 @@
           "description": "List all domains for a Vercel project"
         },
         {
+          "name": "Get Project Domain",
+          "description": "Get a domain on a Vercel project, including its verification status and challenges"
+        },
+        {
           "name": "Add Project Domain",
           "description": "Add a domain to a Vercel project"
         },
@@ -33957,6 +34363,10 @@
         {
           "name": "Get Environment Variables",
           "description": "Retrieve environment variables for a Vercel project"
+        },
+        {
+          "name": "Get Environment Variable",
+          "description": "Get one environment variable of a Vercel project, with its decrypted value where Vercel allows it"
         },
         {
           "name": "Create Environment Variable",
@@ -34039,6 +34449,10 @@
           "description": "Get all items in an Edge Config store"
         },
         {
+          "name": "Get Edge Config Item",
+          "description": "Get a single item from an Edge Config store by its key"
+        },
+        {
           "name": "Update Edge Config Items",
           "description": "Create, update, upsert, or delete items in an Edge Config store"
         },
@@ -34072,11 +34486,11 @@
         },
         {
           "name": "Create Check",
-          "description": "Create a new deployment check"
+          "description": "Create a new deployment check. Vercel accepts this only from an integration (OAuth2) token; a personal access token gets a 400"
         },
         {
           "name": "Update Check",
-          "description": "Update an existing deployment check"
+          "description": "Update an existing deployment check. Vercel accepts this only from an integration (OAuth2) token; a personal access token gets a 400"
         },
         {
           "name": "Rerequest Check",
@@ -34095,11 +34509,27 @@
           "description": "List all members of a Vercel team"
         },
         {
+          "name": "Invite Team Member",
+          "description": "Invite a user to a Vercel team by email. Requires an OWNER token"
+        },
+        {
+          "name": "Update Team Member",
+          "description": "Change a Vercel team member's team or project roles, or confirm a user who requested access. Requires an OWNER token"
+        },
+        {
+          "name": "Remove Team Member",
+          "description": "Remove a member from a Vercel team, dismiss an access request, or leave the team"
+        },
+        {
           "name": "Get User",
           "description": "Get information about the authenticated Vercel user"
+        },
+        {
+          "name": "List Activity Events",
+          "description": "List activity events (deployments, domain changes, member changes, logins) for the user or team"
         }
       ],
-      "operationCount": 56,
+      "operationCount": 65,
       "triggers": [
         {
           "id": "vercel_deployment_created",
@@ -34148,7 +34578,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["cloud", "ci-cd"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "wealthbox",

@@ -1,3 +1,4 @@
+import { parseJsonParam } from '@/tools/shared/json-param'
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import type {
@@ -52,7 +53,34 @@ export const vercelCreateDeploymentTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'JSON string defining the Git Repository source to deploy (e.g. {"type":"github","repo":"owner/repo","ref":"main"})',
+        'JSON string defining the Git source to deploy, e.g. {"type":"github","org":"owner","repo":"repo","ref":"main"}, {"type":"gitlab","projectId":123,"ref":"main"}, or {"type":"bitbucket","owner":"owner","slug":"repo","ref":"main"}',
+    },
+    customEnvironmentSlugOrId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Slug or ID of a custom environment to deploy to, overriding target',
+    },
+    withLatestCommit: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'When redeploying (deploymentId set), deploy the latest commit of the branch instead of the original commit',
+    },
+    meta: {
+      type: 'json',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Metadata key-value pairs to attach to the deployment (e.g. {"source":"sim"}); values must be strings',
+    },
+    projectSettings: {
+      type: 'json',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Project settings for this deployment, e.g. {"framework":"nextjs","buildCommand":"npm run build"}. Required for the first deployment of a project without settings',
     },
     forceNew: {
       type: 'string',
@@ -96,13 +124,16 @@ export const vercelCreateDeploymentTool: ToolConfig<
       if (params.project) body.project = params.project.trim()
       if (params.deploymentId) body.deploymentId = params.deploymentId.trim()
       if (params.target) body.target = params.target
-      if (params.gitSource) {
-        try {
-          body.gitSource = JSON.parse(params.gitSource)
-        } catch {
-          body.gitSource = params.gitSource
-        }
+      if (params.customEnvironmentSlugOrId) {
+        body.customEnvironmentSlugOrId = params.customEnvironmentSlugOrId.trim()
       }
+      if (params.withLatestCommit != null) body.withLatestCommit = params.withLatestCommit
+      const meta = parseJsonParam(params.meta, 'meta')
+      if (meta !== undefined) body.meta = meta
+      const projectSettings = parseJsonParam(params.projectSettings, 'projectSettings')
+      if (projectSettings !== undefined) body.projectSettings = projectSettings
+      const gitSource = parseJsonParam(params.gitSource, 'gitSource')
+      if (gitSource !== undefined) body.gitSource = gitSource
       return body
     },
   },
@@ -134,7 +165,8 @@ export const vercelCreateDeploymentTool: ToolConfig<
     url: { type: 'string', description: 'Unique deployment URL' },
     readyState: {
       type: 'string',
-      description: 'Deployment ready state: QUEUED, BUILDING, ERROR, INITIALIZING, READY, CANCELED',
+      description:
+        'Deployment ready state: QUEUED, BUILDING, ERROR, INITIALIZING, READY, CANCELED, BLOCKED',
     },
     projectId: { type: 'string', description: 'Associated project ID' },
     createdAt: { type: 'number', description: 'Creation timestamp in milliseconds' },

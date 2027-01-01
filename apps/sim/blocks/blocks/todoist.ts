@@ -1,0 +1,1207 @@
+import { TodoistIcon } from '@/components/icons'
+import {
+  AuthMode,
+  type BlockConfig,
+  type BlockMeta,
+  type BlockToolParamsContext,
+  IntegrationType,
+} from '@/blocks/types'
+import { blockFieldOrToolArg, mapperOperation, parseOptionalNumberInput } from '@/blocks/utils'
+
+/** A list field's value, or undefined when it was left blank, so a blank field changes nothing. */
+function optionalList(value: unknown): unknown {
+  if (value === undefined || value === null) return undefined
+  if (typeof value === 'string' && value.trim() === '') return undefined
+  return value
+}
+
+const LIST_OPERATIONS = [
+  'todoist_list_tasks',
+  'todoist_filter_tasks',
+  'todoist_list_completed_tasks',
+  'todoist_list_projects',
+  'todoist_list_archived_projects',
+  'todoist_search_projects',
+  'todoist_list_project_collaborators',
+  'todoist_list_sections',
+  'todoist_search_sections',
+  'todoist_list_labels',
+  'todoist_search_labels',
+  'todoist_list_comments',
+]
+
+const TASK_WRITE_OPERATIONS = ['todoist_create_task', 'todoist_update_task']
+
+const PARENT_FILTER_OPERATIONS = [
+  'todoist_list_tasks',
+  'todoist_filter_tasks',
+  'todoist_list_completed_tasks',
+]
+
+const WORKSPACE_FILTER_OPERATIONS = [
+  'todoist_list_completed_tasks',
+  'todoist_list_projects',
+  'todoist_list_sections',
+  'todoist_search_sections',
+]
+
+/**
+ * Filters on list operations get their own fields, so a filter value never reaches a create or
+ * move that takes the same param (a stored advanced value is sent whatever the operation).
+ */
+function filterFields(
+  operation: string,
+  params: Record<string, unknown>,
+  context: BlockToolParamsContext | undefined
+): Record<string, unknown> {
+  const pick = (blockField: string, toolParam: string) =>
+    blockFieldOrToolArg(context, params[blockField], params[toolParam])
+  return {
+    ...(PARENT_FILTER_OPERATIONS.includes(operation)
+      ? { parentId: pick('parentIdFilter', 'parentId') }
+      : {}),
+    ...(WORKSPACE_FILTER_OPERATIONS.includes(operation)
+      ? { workspaceId: pick('workspaceIdFilter', 'workspaceId') }
+      : {}),
+    ...(operation === 'todoist_list_projects'
+      ? { folderId: pick('folderIdFilter', 'folderId') }
+      : {}),
+  }
+}
+
+const COLOR_OPTIONS = [
+  { label: 'Keep or use default', id: '' },
+  { label: 'Berry red', id: 'berry_red' },
+  { label: 'Red', id: 'red' },
+  { label: 'Orange', id: 'orange' },
+  { label: 'Yellow', id: 'yellow' },
+  { label: 'Olive green', id: 'olive_green' },
+  { label: 'Lime green', id: 'lime_green' },
+  { label: 'Green', id: 'green' },
+  { label: 'Mint green', id: 'mint_green' },
+  { label: 'Teal', id: 'teal' },
+  { label: 'Sky blue', id: 'sky_blue' },
+  { label: 'Light blue', id: 'light_blue' },
+  { label: 'Blue', id: 'blue' },
+  { label: 'Grape', id: 'grape' },
+  { label: 'Violet', id: 'violet' },
+  { label: 'Lavender', id: 'lavender' },
+  { label: 'Magenta', id: 'magenta' },
+  { label: 'Salmon', id: 'salmon' },
+  { label: 'Charcoal', id: 'charcoal' },
+  { label: 'Grey', id: 'grey' },
+  { label: 'Taupe', id: 'taupe' },
+]
+
+export const TodoistBlock: BlockConfig = {
+  type: 'todoist',
+  name: 'Todoist',
+  description: 'Manage tasks, projects, sections, labels and comments in Todoist',
+  longDescription:
+    'Create tasks with due dates, deadlines, priorities, labels and assignees, or add them from one line of Quick Add text. Find tasks with Todoist filter queries, list completed tasks for reviews and reports, and complete, reopen, move or delete tasks. Manage projects, sections, personal labels and comments. Connects with a Todoist personal API token.',
+  docsLink: 'https://docs.sim.ai/integrations/todoist',
+  category: 'tools',
+  integrationType: IntegrationType.Productivity,
+  bgColor: '#FFFFFF',
+  icon: TodoistIcon,
+  authMode: AuthMode.OAuth,
+  canvasPresentation: {
+    defaultTitle: 'Todoist',
+    sentences: {
+      byOperation: {
+        todoist_list_tasks: [
+          'List tasks',
+          { text: 'in project', field: 'projectId' },
+          { text: ', in section', field: 'sectionId' },
+        ],
+        todoist_filter_tasks: [{ text: 'Find tasks matching', field: 'query', core: true }],
+        todoist_get_task: [{ text: 'Read task', field: 'taskId', core: true }],
+        todoist_create_task: [
+          { text: 'Create task', field: 'content', core: true },
+          { text: ', due', field: 'dueString' },
+          { text: ', in project', field: 'projectId' },
+        ],
+        todoist_quick_add_task: [{ text: 'Quick add', field: 'text', core: true }],
+        todoist_update_task: [{ text: 'Update task', field: 'taskId', core: true }],
+        todoist_close_task: [{ text: 'Complete task', field: 'taskId', core: true }],
+        todoist_reopen_task: [{ text: 'Reopen task', field: 'taskId', core: true }],
+        todoist_move_task: [
+          { text: 'Move task', field: 'taskId', core: true },
+          { text: 'to project', field: 'projectId' },
+          { text: ', section', field: 'sectionId' },
+        ],
+        todoist_delete_task: [{ text: 'Delete task', field: 'taskId', core: true }],
+        todoist_list_completed_tasks: [
+          'List completed tasks',
+          { text: 'from', field: 'since', core: true },
+          { text: 'to', field: 'until', core: true },
+        ],
+        todoist_list_projects: ['List projects'],
+        todoist_list_archived_projects: ['List archived projects'],
+        todoist_search_projects: [{ text: 'Search projects for', field: 'query', core: true }],
+        todoist_get_project: [{ text: 'Read project', field: 'projectId', core: true }],
+        todoist_create_project: [{ text: 'Create project', field: 'name', core: true }],
+        todoist_update_project: [{ text: 'Update project', field: 'projectId', core: true }],
+        todoist_archive_project: [{ text: 'Archive project', field: 'projectId', core: true }],
+        todoist_unarchive_project: [{ text: 'Unarchive project', field: 'projectId', core: true }],
+        todoist_delete_project: [{ text: 'Delete project', field: 'projectId', core: true }],
+        todoist_list_project_collaborators: [
+          { text: 'List collaborators of', field: 'projectId', core: true },
+        ],
+        todoist_list_sections: ['List sections', { text: 'in project', field: 'projectId' }],
+        todoist_search_sections: [
+          { text: 'Search sections for', field: 'query', core: true },
+          { text: 'in project', field: 'projectId' },
+        ],
+        todoist_get_section: [{ text: 'Read section', field: 'sectionId', core: true }],
+        todoist_create_section: [
+          { text: 'Create section', field: 'name', core: true },
+          { text: 'in project', field: 'projectId', core: true },
+        ],
+        todoist_update_section: [{ text: 'Update section', field: 'sectionId', core: true }],
+        todoist_archive_section: [{ text: 'Archive section', field: 'sectionId', core: true }],
+        todoist_unarchive_section: [{ text: 'Unarchive section', field: 'sectionId', core: true }],
+        todoist_delete_section: [{ text: 'Delete section', field: 'sectionId', core: true }],
+        todoist_list_labels: ['List labels'],
+        todoist_search_labels: [{ text: 'Search labels for', field: 'query', core: true }],
+        todoist_get_label: [{ text: 'Read label', field: 'labelId', core: true }],
+        todoist_create_label: [{ text: 'Create label', field: 'name', core: true }],
+        todoist_update_label: [{ text: 'Update label', field: 'labelId', core: true }],
+        todoist_delete_label: [{ text: 'Delete label', field: 'labelId', core: true }],
+        todoist_list_comments: [
+          'List comments',
+          { text: 'on task', field: 'taskId' },
+          { text: 'on project', field: 'projectId' },
+        ],
+        todoist_get_comment: [{ text: 'Read comment', field: 'commentId', core: true }],
+        todoist_create_comment: [
+          { text: 'Comment', field: 'content', core: true },
+          { text: 'on task', field: 'taskId' },
+          { text: 'on project', field: 'projectId' },
+        ],
+        todoist_update_comment: [{ text: 'Update comment', field: 'commentId', core: true }],
+        todoist_delete_comment: [{ text: 'Delete comment', field: 'commentId', core: true }],
+      },
+    },
+  },
+  subBlocks: [
+    {
+      id: 'operation',
+      title: 'Operation',
+      type: 'dropdown',
+      options: [
+        { label: 'List Tasks', id: 'todoist_list_tasks' },
+        { label: 'Filter Tasks', id: 'todoist_filter_tasks' },
+        { label: 'Get Task', id: 'todoist_get_task' },
+        { label: 'Create Task', id: 'todoist_create_task' },
+        { label: 'Quick Add Task', id: 'todoist_quick_add_task' },
+        { label: 'Update Task', id: 'todoist_update_task' },
+        { label: 'Complete Task', id: 'todoist_close_task' },
+        { label: 'Reopen Task', id: 'todoist_reopen_task' },
+        { label: 'Move Task', id: 'todoist_move_task' },
+        { label: 'Delete Task', id: 'todoist_delete_task' },
+        { label: 'List Completed Tasks', id: 'todoist_list_completed_tasks' },
+        { label: 'List Projects', id: 'todoist_list_projects' },
+        { label: 'List Archived Projects', id: 'todoist_list_archived_projects' },
+        { label: 'Search Projects', id: 'todoist_search_projects' },
+        { label: 'Get Project', id: 'todoist_get_project' },
+        { label: 'Create Project', id: 'todoist_create_project' },
+        { label: 'Update Project', id: 'todoist_update_project' },
+        { label: 'Archive Project', id: 'todoist_archive_project' },
+        { label: 'Unarchive Project', id: 'todoist_unarchive_project' },
+        { label: 'Delete Project', id: 'todoist_delete_project' },
+        { label: 'List Project Collaborators', id: 'todoist_list_project_collaborators' },
+        { label: 'List Sections', id: 'todoist_list_sections' },
+        { label: 'Search Sections', id: 'todoist_search_sections' },
+        { label: 'Get Section', id: 'todoist_get_section' },
+        { label: 'Create Section', id: 'todoist_create_section' },
+        { label: 'Update Section', id: 'todoist_update_section' },
+        { label: 'Archive Section', id: 'todoist_archive_section' },
+        { label: 'Unarchive Section', id: 'todoist_unarchive_section' },
+        { label: 'Delete Section', id: 'todoist_delete_section' },
+        { label: 'List Labels', id: 'todoist_list_labels' },
+        { label: 'Search Labels', id: 'todoist_search_labels' },
+        { label: 'Get Label', id: 'todoist_get_label' },
+        { label: 'Create Label', id: 'todoist_create_label' },
+        { label: 'Update Label', id: 'todoist_update_label' },
+        { label: 'Delete Label', id: 'todoist_delete_label' },
+        { label: 'List Comments', id: 'todoist_list_comments' },
+        { label: 'Get Comment', id: 'todoist_get_comment' },
+        { label: 'Create Comment', id: 'todoist_create_comment' },
+        { label: 'Update Comment', id: 'todoist_update_comment' },
+        { label: 'Delete Comment', id: 'todoist_delete_comment' },
+      ],
+      value: () => 'todoist_list_tasks',
+    },
+    {
+      id: 'credential',
+      title: 'Todoist Account',
+      type: 'oauth-input',
+      serviceId: 'todoist',
+      credentialKind: 'service-account',
+      canonicalParamId: 'oauthCredential',
+      mode: 'basic',
+      placeholder: 'Select Todoist credential',
+      required: true,
+    },
+    {
+      id: 'manualCredential',
+      title: 'Todoist Account',
+      type: 'short-input',
+      canonicalParamId: 'oauthCredential',
+      mode: 'advanced',
+      placeholder: 'Enter credential ID',
+      required: true,
+    },
+    {
+      id: 'text',
+      title: 'Quick Add Text',
+      type: 'long-input',
+      placeholder: 'Send report tomorrow at 9am #Work @email p1',
+      condition: { field: 'operation', value: 'todoist_quick_add_task' },
+      required: true,
+    },
+    {
+      id: 'query',
+      title: 'Query',
+      type: 'short-input',
+      placeholder: 'A filter such as today | overdue, or a name to search for',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_filter_tasks',
+          'todoist_search_projects',
+          'todoist_search_sections',
+          'todoist_search_labels',
+        ],
+      },
+      required: true,
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a Todoist filter query from the user request, or, when they want to find a project, section or label by name, just the name text (use * as a wildcard).
+Filter syntax: today, overdue, no date, 7 days, due before: May 5, p1 to p4, #Project, ##Project (with sub-projects), /Section, @label, assigned to: me, search: keyword. Combine with & (and), | (or), ! (not) and parentheses. Never join filters with a comma.
+Return ONLY the query.`,
+        placeholder: 'Describe the tasks to find',
+      },
+    },
+    {
+      id: 'taskId',
+      title: 'Task ID',
+      type: 'short-input',
+      placeholder: 'Enter task ID',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_get_task',
+          'todoist_update_task',
+          'todoist_close_task',
+          'todoist_reopen_task',
+          'todoist_move_task',
+          'todoist_delete_task',
+          'todoist_list_comments',
+          'todoist_create_comment',
+        ],
+      },
+      required: {
+        field: 'operation',
+        value: [
+          'todoist_get_task',
+          'todoist_update_task',
+          'todoist_close_task',
+          'todoist_reopen_task',
+          'todoist_move_task',
+          'todoist_delete_task',
+        ],
+      },
+    },
+    {
+      id: 'projectId',
+      title: 'Project ID',
+      type: 'short-input',
+      placeholder: 'Enter project ID',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_list_tasks',
+          'todoist_filter_tasks',
+          'todoist_create_task',
+          'todoist_move_task',
+          'todoist_list_completed_tasks',
+          'todoist_get_project',
+          'todoist_update_project',
+          'todoist_archive_project',
+          'todoist_unarchive_project',
+          'todoist_delete_project',
+          'todoist_list_project_collaborators',
+          'todoist_list_sections',
+          'todoist_search_sections',
+          'todoist_create_section',
+          'todoist_list_comments',
+          'todoist_create_comment',
+        ],
+      },
+      required: {
+        field: 'operation',
+        value: [
+          'todoist_get_project',
+          'todoist_update_project',
+          'todoist_archive_project',
+          'todoist_unarchive_project',
+          'todoist_delete_project',
+          'todoist_list_project_collaborators',
+          'todoist_create_section',
+        ],
+      },
+    },
+    {
+      id: 'sectionId',
+      title: 'Section ID',
+      type: 'short-input',
+      placeholder: 'Enter section ID',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_list_tasks',
+          'todoist_filter_tasks',
+          'todoist_create_task',
+          'todoist_move_task',
+          'todoist_list_completed_tasks',
+          'todoist_get_section',
+          'todoist_update_section',
+          'todoist_archive_section',
+          'todoist_unarchive_section',
+          'todoist_delete_section',
+        ],
+      },
+      required: {
+        field: 'operation',
+        value: [
+          'todoist_get_section',
+          'todoist_update_section',
+          'todoist_archive_section',
+          'todoist_unarchive_section',
+          'todoist_delete_section',
+        ],
+      },
+    },
+    {
+      id: 'labelId',
+      title: 'Label ID',
+      type: 'short-input',
+      placeholder: 'Enter label ID',
+      condition: {
+        field: 'operation',
+        value: ['todoist_get_label', 'todoist_update_label', 'todoist_delete_label'],
+      },
+      required: true,
+    },
+    {
+      id: 'commentId',
+      title: 'Comment ID',
+      type: 'short-input',
+      placeholder: 'Enter comment ID',
+      condition: {
+        field: 'operation',
+        value: ['todoist_get_comment', 'todoist_update_comment', 'todoist_delete_comment'],
+      },
+      required: true,
+    },
+    {
+      id: 'content',
+      title: 'Content',
+      type: 'long-input',
+      placeholder: 'Task name, or comment text',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_create_task',
+          'todoist_update_task',
+          'todoist_create_comment',
+          'todoist_update_comment',
+        ],
+      },
+      required: {
+        field: 'operation',
+        value: ['todoist_create_task', 'todoist_create_comment', 'todoist_update_comment'],
+      },
+    },
+    {
+      id: 'name',
+      title: 'Name',
+      type: 'short-input',
+      placeholder: 'Enter a name',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_create_project',
+          'todoist_update_project',
+          'todoist_create_section',
+          'todoist_update_section',
+          'todoist_create_label',
+          'todoist_update_label',
+        ],
+      },
+      required: {
+        field: 'operation',
+        value: ['todoist_create_project', 'todoist_create_section', 'todoist_create_label'],
+      },
+    },
+    {
+      id: 'description',
+      title: 'Description',
+      type: 'long-input',
+      placeholder: 'Enter a description',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_create_task',
+          'todoist_update_task',
+          'todoist_create_project',
+          'todoist_update_project',
+          'todoist_create_section',
+          'todoist_update_section',
+        ],
+      },
+    },
+    {
+      id: 'dueString',
+      title: 'Due',
+      type: 'short-input',
+      placeholder: 'tomorrow at 5pm, or every Monday',
+      condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
+    },
+    {
+      id: 'priority',
+      title: 'Priority',
+      type: 'dropdown',
+      options: [
+        { label: 'Keep or use default', id: '' },
+        { label: 'Priority 1 (urgent)', id: '4' },
+        { label: 'Priority 2 (high)', id: '3' },
+        { label: 'Priority 3 (medium)', id: '2' },
+        { label: 'Priority 4 (normal)', id: '1' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
+    },
+    {
+      id: 'labels',
+      title: 'Labels',
+      type: 'short-input',
+      placeholder: 'Comma-separated label names, such as email, waiting',
+      condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
+    },
+    {
+      id: 'since',
+      title: 'Since',
+      type: 'short-input',
+      placeholder: '2026-01-01T00:00:00Z',
+      condition: { field: 'operation', value: 'todoist_list_completed_tasks' },
+      required: true,
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt:
+          'Generate an ISO 8601 UTC timestamp for the start of the range from the user request. Return ONLY the timestamp string.',
+        placeholder: 'Describe when the range starts',
+      },
+    },
+    {
+      id: 'until',
+      title: 'Until',
+      type: 'short-input',
+      placeholder: '2026-02-01T00:00:00Z',
+      condition: { field: 'operation', value: 'todoist_list_completed_tasks' },
+      required: true,
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt:
+          'Generate an ISO 8601 UTC timestamp for the end of the range (exclusive) from the user request. Return ONLY the timestamp string.',
+        placeholder: 'Describe when the range ends',
+      },
+    },
+    {
+      id: 'by',
+      title: 'Range Applies To',
+      type: 'dropdown',
+      options: [
+        { label: 'Completion date (up to 3 months)', id: '' },
+        { label: 'Due date (up to 6 weeks)', id: 'due_date' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'todoist_list_completed_tasks' },
+      mode: 'advanced',
+    },
+    {
+      id: 'parentId',
+      title: 'Parent ID',
+      type: 'short-input',
+      placeholder: 'Parent task ID, or parent project ID when creating a project',
+      condition: {
+        field: 'operation',
+        value: ['todoist_create_task', 'todoist_move_task', 'todoist_create_project'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'parentIdFilter',
+      title: 'Parent Task ID',
+      type: 'short-input',
+      placeholder: 'Only sub-tasks of this task',
+      condition: { field: 'operation', value: PARENT_FILTER_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'label',
+      title: 'Label',
+      type: 'short-input',
+      placeholder: 'Only tasks with this label name',
+      condition: { field: 'operation', value: 'todoist_list_tasks' },
+      mode: 'advanced',
+    },
+    {
+      id: 'ids',
+      title: 'Task IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated task IDs',
+      condition: { field: 'operation', value: 'todoist_list_tasks' },
+      mode: 'advanced',
+    },
+    {
+      id: 'lang',
+      title: 'Query Language',
+      type: 'short-input',
+      placeholder: 'Defaults to en',
+      condition: { field: 'operation', value: 'todoist_filter_tasks' },
+      mode: 'advanced',
+    },
+    {
+      id: 'filterQuery',
+      title: 'Filter Query',
+      type: 'short-input',
+      placeholder: '#Work & @email',
+      condition: { field: 'operation', value: 'todoist_list_completed_tasks' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a Todoist filter query from the user request, using #Project, ##Project (with sub-projects), /Section, @label, assigned to: me, search: keyword, combined with & (and), | (or), ! (not) and parentheses.
+Return ONLY the query.`,
+        placeholder: 'Describe which completed tasks to include',
+      },
+    },
+    {
+      id: 'filterLang',
+      title: 'Filter Language',
+      type: 'short-input',
+      placeholder: 'Defaults to en',
+      condition: { field: 'operation', value: 'todoist_list_completed_tasks' },
+      mode: 'advanced',
+    },
+    {
+      id: 'workspaceId',
+      title: 'Workspace ID',
+      type: 'short-input',
+      placeholder: 'Workspace to create the project in',
+      condition: { field: 'operation', value: 'todoist_create_project' },
+      mode: 'advanced',
+    },
+    {
+      id: 'workspaceIdFilter',
+      title: 'Workspace ID',
+      type: 'short-input',
+      placeholder: 'Only results in this workspace',
+      condition: { field: 'operation', value: WORKSPACE_FILTER_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'folderId',
+      title: 'Folder ID',
+      type: 'short-input',
+      placeholder: 'Folder to move the project into',
+      condition: { field: 'operation', value: 'todoist_update_project' },
+      mode: 'advanced',
+    },
+    {
+      id: 'folderIdFilter',
+      title: 'Folder ID',
+      type: 'short-input',
+      placeholder: 'Only projects in this folder',
+      condition: { field: 'operation', value: 'todoist_list_projects' },
+      mode: 'advanced',
+    },
+    {
+      id: 'dueDate',
+      title: 'Due Date',
+      type: 'short-input',
+      placeholder: '2026-01-15',
+      condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate a date as YYYY-MM-DD from the user request. Return ONLY the date string.',
+        placeholder: 'Describe the due date',
+      },
+    },
+    {
+      id: 'dueDatetime',
+      title: 'Due Date and Time',
+      type: 'short-input',
+      placeholder: '2026-01-15T17:00:00Z',
+      condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt:
+          'Generate an RFC 3339 timestamp in UTC from the user request. Return ONLY the timestamp string.',
+        placeholder: 'Describe the due date and time',
+      },
+    },
+    {
+      id: 'dueLang',
+      title: 'Due Language',
+      type: 'short-input',
+      placeholder: 'Defaults to en',
+      condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'deadlineDate',
+      title: 'Deadline',
+      type: 'short-input',
+      placeholder: '2026-01-31',
+      condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: 'Generate a date as YYYY-MM-DD from the user request. Return ONLY the date string.',
+        placeholder: 'Describe the deadline',
+      },
+    },
+    {
+      id: 'duration',
+      title: 'Duration',
+      type: 'short-input',
+      placeholder: '30',
+      condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'durationUnit',
+      title: 'Duration Unit',
+      type: 'dropdown',
+      options: [
+        { label: 'Select a unit', id: '' },
+        { label: 'Minutes', id: 'minute' },
+        { label: 'Days', id: 'day' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'assigneeId',
+      title: 'Assignee ID',
+      type: 'short-input',
+      placeholder: 'User ID from List Project Collaborators',
+      condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'order',
+      title: 'Position',
+      type: 'short-input',
+      placeholder: 'Defaults to the bottom',
+      condition: { field: 'operation', value: 'todoist_create_task' },
+      mode: 'advanced',
+    },
+    {
+      id: 'note',
+      title: 'Comment',
+      type: 'long-input',
+      placeholder: 'Comment to add to the new task',
+      condition: { field: 'operation', value: 'todoist_quick_add_task' },
+      mode: 'advanced',
+    },
+    {
+      id: 'reminder',
+      title: 'Reminder',
+      type: 'short-input',
+      placeholder: 'tomorrow at 8am',
+      condition: { field: 'operation', value: 'todoist_quick_add_task' },
+      mode: 'advanced',
+    },
+    {
+      id: 'autoReminder',
+      title: 'Add Default Reminder',
+      type: 'switch',
+      condition: { field: 'operation', value: 'todoist_quick_add_task' },
+      mode: 'advanced',
+    },
+    {
+      id: 'color',
+      title: 'Color',
+      type: 'dropdown',
+      options: COLOR_OPTIONS,
+      value: () => '',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_create_project',
+          'todoist_update_project',
+          'todoist_create_label',
+          'todoist_update_label',
+        ],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'icon',
+      title: 'Icon',
+      type: 'short-input',
+      placeholder: 'briefcase, folder, flag, house, star, calendar or book',
+      condition: {
+        field: 'operation',
+        value: ['todoist_create_project', 'todoist_update_project'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'isFavorite',
+      title: 'Favorite',
+      type: 'dropdown',
+      options: [
+        { label: 'Keep or use default', id: '' },
+        { label: 'Favorite', id: 'true' },
+        { label: 'Not a favorite', id: 'false' },
+      ],
+      value: () => '',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_create_project',
+          'todoist_update_project',
+          'todoist_create_label',
+          'todoist_update_label',
+        ],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'viewStyle',
+      title: 'View Style',
+      type: 'dropdown',
+      options: [
+        { label: 'Keep or use default', id: '' },
+        { label: 'List', id: 'list' },
+        { label: 'Board', id: 'board' },
+        { label: 'Calendar', id: 'calendar' },
+        { label: 'Table', id: 'table' },
+      ],
+      value: () => '',
+      condition: {
+        field: 'operation',
+        value: ['todoist_create_project', 'todoist_update_project'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'uidsToNotify',
+      title: 'Notify User IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated user IDs',
+      condition: { field: 'operation', value: 'todoist_create_comment' },
+      mode: 'advanced',
+    },
+    {
+      id: 'limit',
+      title: 'Limit',
+      type: 'short-input',
+      placeholder: '1 to 200 (default 50)',
+      condition: { field: 'operation', value: LIST_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'cursor',
+      title: 'Cursor',
+      type: 'short-input',
+      placeholder: 'nextCursor from the previous page',
+      condition: { field: 'operation', value: LIST_OPERATIONS },
+      mode: 'advanced',
+    },
+  ],
+  tools: {
+    access: [
+      'todoist_list_tasks',
+      'todoist_filter_tasks',
+      'todoist_get_task',
+      'todoist_create_task',
+      'todoist_quick_add_task',
+      'todoist_update_task',
+      'todoist_close_task',
+      'todoist_reopen_task',
+      'todoist_move_task',
+      'todoist_delete_task',
+      'todoist_list_completed_tasks',
+      'todoist_list_projects',
+      'todoist_list_archived_projects',
+      'todoist_search_projects',
+      'todoist_get_project',
+      'todoist_create_project',
+      'todoist_update_project',
+      'todoist_archive_project',
+      'todoist_unarchive_project',
+      'todoist_delete_project',
+      'todoist_list_project_collaborators',
+      'todoist_list_sections',
+      'todoist_search_sections',
+      'todoist_get_section',
+      'todoist_create_section',
+      'todoist_update_section',
+      'todoist_archive_section',
+      'todoist_unarchive_section',
+      'todoist_delete_section',
+      'todoist_list_labels',
+      'todoist_search_labels',
+      'todoist_get_label',
+      'todoist_create_label',
+      'todoist_update_label',
+      'todoist_delete_label',
+      'todoist_list_comments',
+      'todoist_get_comment',
+      'todoist_create_comment',
+      'todoist_update_comment',
+      'todoist_delete_comment',
+    ],
+    config: {
+      tool: (params) => params.operation,
+      params: (params, context?: BlockToolParamsContext) => ({
+        ...filterFields(mapperOperation(params, context), params, context),
+        priority: parseOptionalNumberInput(params.priority, 'priority'),
+        duration: parseOptionalNumberInput(params.duration, 'duration'),
+        order: parseOptionalNumberInput(params.order, 'order'),
+        labels: optionalList(params.labels),
+      }),
+    },
+  },
+  inputs: {
+    operation: { type: 'string', description: 'Operation to perform' },
+    oauthCredential: { type: 'string', description: 'Todoist credential' },
+    taskId: { type: 'string', description: 'Task ID' },
+    projectId: { type: 'string', description: 'Project ID' },
+    sectionId: { type: 'string', description: 'Section ID' },
+    labelId: { type: 'string', description: 'Label ID' },
+    commentId: { type: 'string', description: 'Comment ID' },
+    parentId: { type: 'string', description: 'Parent task ID, or parent project ID' },
+    text: { type: 'string', description: 'Quick Add text' },
+    query: {
+      type: 'string',
+      description: 'Filter query, or project, section or label search text',
+    },
+    content: { type: 'string', description: 'Task name or comment text' },
+    name: { type: 'string', description: 'Project, section or label name' },
+    description: { type: 'string', description: 'Task, project or section description' },
+    dueString: { type: 'string', description: 'Due date in natural language' },
+    dueDate: { type: 'string', description: 'Due date as YYYY-MM-DD' },
+    dueDatetime: { type: 'string', description: 'Due date and time in RFC 3339' },
+    dueLang: { type: 'string', description: 'Language of the due string' },
+    deadlineDate: { type: 'string', description: 'Deadline as YYYY-MM-DD' },
+    priority: { type: 'number', description: 'Priority from 1 (normal) to 4 (urgent)' },
+    labels: { type: 'json', description: 'Label names' },
+    assigneeId: { type: 'string', description: 'User ID to assign the task to' },
+    duration: { type: 'number', description: 'Task duration amount' },
+    durationUnit: { type: 'string', description: 'minute or day' },
+    order: { type: 'number', description: 'Position of a new task' },
+    note: { type: 'string', description: 'Comment to add to a quick-added task' },
+    reminder: { type: 'string', description: 'Reminder for a quick-added task' },
+    autoReminder: { type: 'boolean', description: 'Add the default reminder' },
+    since: { type: 'string', description: 'Start of the completed-task range' },
+    until: { type: 'string', description: 'End of the completed-task range' },
+    by: { type: 'string', description: 'completion_date or due_date' },
+    label: { type: 'string', description: 'Label name to filter tasks by' },
+    ids: { type: 'string', description: 'Comma-separated task IDs' },
+    lang: { type: 'string', description: 'Language of the filter query' },
+    filterQuery: { type: 'string', description: 'Filter query for completed tasks' },
+    filterLang: { type: 'string', description: 'Language of the filter query' },
+    parentIdFilter: { type: 'string', description: 'Parent task ID to list sub-tasks of' },
+    workspaceId: { type: 'string', description: 'Workspace to create the project in' },
+    workspaceIdFilter: { type: 'string', description: 'Workspace to list from' },
+    folderId: { type: 'string', description: 'Folder to move the project into' },
+    folderIdFilter: { type: 'string', description: 'Folder to list projects from' },
+    color: { type: 'string', description: 'Color name' },
+    icon: { type: 'string', description: 'Project icon name' },
+    isFavorite: { type: 'boolean', description: 'Whether it is a favorite' },
+    viewStyle: { type: 'string', description: 'list, board, calendar or table' },
+    uidsToNotify: { type: 'json', description: 'User IDs to notify about a comment' },
+    cursor: { type: 'string', description: 'Pagination cursor' },
+    limit: { type: 'number', description: 'Results per page' },
+  },
+  outputs: {
+    task: {
+      type: 'json',
+      description:
+        'The task (id, content, description, projectId, sectionId, parentId, labels, priority, due, deadline, duration, checked, responsibleUid, addedAt, updatedAt, completedAt)',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_get_task',
+          'todoist_create_task',
+          'todoist_quick_add_task',
+          'todoist_update_task',
+          'todoist_move_task',
+        ],
+      },
+    },
+    tasks: {
+      type: 'json',
+      description:
+        'Tasks on this page (id, content, description, projectId, sectionId, labels, priority, due, deadline, checked, completedAt)',
+      condition: {
+        field: 'operation',
+        value: ['todoist_list_tasks', 'todoist_filter_tasks', 'todoist_list_completed_tasks'],
+      },
+    },
+    project: {
+      type: 'json',
+      description:
+        'The project (id, name, description, color, parentId, viewStyle, isFavorite, isArchived, isShared, inboxProject, workspaceId, folderId, createdAt, updatedAt)',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_get_project',
+          'todoist_create_project',
+          'todoist_update_project',
+          'todoist_archive_project',
+          'todoist_unarchive_project',
+        ],
+      },
+    },
+    projects: {
+      type: 'json',
+      description: 'Projects on this page (id, name, color, parentId, isArchived, workspaceId)',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_list_projects',
+          'todoist_list_archived_projects',
+          'todoist_search_projects',
+        ],
+      },
+    },
+    collaborators: {
+      type: 'json',
+      description: 'Collaborators on this page (id, name, email)',
+      condition: { field: 'operation', value: 'todoist_list_project_collaborators' },
+    },
+    section: {
+      type: 'json',
+      description:
+        'The section (id, name, description, projectId, orderKey, isArchived, addedAt, archivedAt)',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_get_section',
+          'todoist_create_section',
+          'todoist_update_section',
+          'todoist_archive_section',
+          'todoist_unarchive_section',
+        ],
+      },
+    },
+    sections: {
+      type: 'json',
+      description: 'Sections on this page (id, name, projectId, isArchived)',
+      condition: {
+        field: 'operation',
+        value: ['todoist_list_sections', 'todoist_search_sections'],
+      },
+    },
+    label: {
+      type: 'json',
+      description: 'The personal label (id, name, color, orderKey, isFavorite)',
+      condition: {
+        field: 'operation',
+        value: ['todoist_get_label', 'todoist_create_label', 'todoist_update_label'],
+      },
+    },
+    labels: {
+      type: 'json',
+      description: 'Personal labels on this page (id, name, color, orderKey, isFavorite)',
+      condition: { field: 'operation', value: ['todoist_list_labels', 'todoist_search_labels'] },
+    },
+    comment: {
+      type: 'json',
+      description:
+        'The comment (id, content, postedUid, postedAt, fileAttachment, uidsToNotify, reactions)',
+      condition: {
+        field: 'operation',
+        value: ['todoist_get_comment', 'todoist_create_comment', 'todoist_update_comment'],
+      },
+    },
+    comments: {
+      type: 'json',
+      description: 'Comments on this page (id, content, postedUid, postedAt, fileAttachment)',
+      condition: { field: 'operation', value: 'todoist_list_comments' },
+    },
+    nextCursor: {
+      type: 'string',
+      description: 'Cursor for the next page, or null when there are no more results',
+      condition: { field: 'operation', value: LIST_OPERATIONS },
+    },
+    id: {
+      type: 'string',
+      description: 'ID of the task, project, section, label or comment acted on',
+      condition: {
+        field: 'operation',
+        value: [
+          'todoist_close_task',
+          'todoist_reopen_task',
+          'todoist_delete_task',
+          'todoist_delete_project',
+          'todoist_delete_section',
+          'todoist_delete_label',
+          'todoist_delete_comment',
+        ],
+      },
+    },
+  },
+}
+
+export const TodoistBlockMeta = {
+  tags: ['project-management', 'automation'],
+  url: 'https://www.todoist.com',
+  templates: [
+    {
+      icon: TodoistIcon,
+      title: 'Starred email to Todoist',
+      prompt:
+        'Build a workflow that when I star an email in Gmail, summarizes it with an agent and creates a Todoist task named after the action needed, with the email link in the description and a due date taken from the email.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['email', 'automation'],
+      alsoIntegrations: ['gmail'],
+      featured: true,
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Slack message to task',
+      prompt:
+        'Create a workflow that when I react to a Slack message with a :memo: emoji, turns it into a Todoist task with Quick Add, keeping any date, #project and @label the agent can infer, and replies in the thread with the task name and due date.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['messaging', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Todoist morning agenda',
+      prompt:
+        'Build a scheduled workflow that every weekday at 8am filters Todoist for today | overdue, groups the tasks by project and priority, and sends me a short plan for the day in Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting', 'team'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Overdue task rescheduler',
+      prompt:
+        'Create a scheduled workflow that runs at midnight, finds overdue Todoist tasks that are not recurring, and moves their due date to today, then posts a count of what moved.',
+      modules: ['scheduled', 'workflows'],
+      category: 'productivity',
+      tags: ['automation'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Weekly Todoist review',
+      prompt:
+        'Build a scheduled workflow that every Friday lists the Todoist tasks I completed this week and the ones still open, summarizes wins and slipped work with an agent, and emails me the weekly review.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Meeting action items to Todoist',
+      prompt:
+        'Create a workflow that reads meeting notes, extracts each action item with its owner and due date, and creates a Todoist task for each in the team project, assigned to the matching collaborator.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['meeting', 'team'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Completed tasks to a table',
+      prompt:
+        'Build a scheduled workflow that each night lists the Todoist tasks completed that day and appends them to a table with project, labels and completion time, for monthly productivity reports.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'automation'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'GitHub issues to Todoist',
+      prompt:
+        'Create a workflow that when a GitHub issue is opened with me as an assignee, adds a Todoist task in my Engineering project with the issue link, a p2 priority and a github label, and completes that task when the issue is closed.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['engineering', 'automation'],
+      alsoIntegrations: ['github'],
+    },
+  ],
+  skills: [
+    {
+      name: 'capture-task-from-message',
+      description:
+        'Turn an email, chat message or note into a Todoist task with a due date, project and labels. Use when someone asks to remember or follow up on something.',
+      content:
+        '# Capture Task from Message\n\nTurn a request into one well-formed Todoist task.\n\n## Steps\n1. Work out the action needed, written as a short task name that starts with a verb.\n2. Pull out any due date or time in plain words (such as "Friday at 3pm"), a project, and labels.\n3. Build one Quick Add line: the task name, then the due words, then #Project and @label (escape spaces in project names as #My\\ Project).\n4. Run Quick Add Task with that line, and put the source link or key details in the note.\n\n## Output\nThe task name, its ID, project and due date as Todoist parsed them.',
+    },
+    {
+      name: 'plan-my-day',
+      description:
+        'List what is due today or overdue in Todoist and turn it into a prioritized plan. Use for morning check-ins and daily standups.',
+      content:
+        '# Plan My Day\n\n## Steps\n1. Run Filter Tasks with the query "today | overdue".\n2. Page through with the cursor until nextCursor is null.\n3. Sort by priority (4 is p1, the most urgent), then by due time; flag overdue tasks.\n4. Suggest at most three focus tasks and note anything that should move to another day.\n\n## Output\nA short plan: focus tasks, the rest by project, and overdue items with their original due date.',
+    },
+    {
+      name: 'weekly-review',
+      description:
+        'Summarize the Todoist tasks completed this week and what is still open. Use for weekly reviews, status updates and retros.',
+      content:
+        '# Weekly Review\n\n## Steps\n1. Run List Completed Tasks with since at the start of the week and until now (by completion date).\n2. Run Filter Tasks with "overdue | 7 days" for what is still open.\n3. Group completed work by project and call out what slipped or is overdue.\n\n## Output\nCompleted work by project, open and overdue items, and two or three priorities for next week.',
+    },
+    {
+      name: 'reschedule-overdue-tasks',
+      description:
+        'Move overdue Todoist tasks to today or another day. Use when a backlog of overdue tasks needs clearing.',
+      content:
+        '# Reschedule Overdue Tasks\n\n## Steps\n1. Run Filter Tasks with the query "overdue".\n2. Skip tasks whose due.isRecurring is true, so their repeat pattern is kept.\n3. For each remaining task, run Update Task with dueString "today" (or the day the user asked for).\n\n## Output\nHow many tasks moved, and any task that was skipped and why.',
+    },
+    {
+      name: 'action-items-to-tasks',
+      description:
+        'Turn meeting notes into Todoist tasks, one per action item, assigned to the right person. Use after meetings.',
+      content:
+        '# Action Items to Tasks\n\n## Steps\n1. Extract each action item with its owner and due date from the notes.\n2. If the project is named, run Search Projects to find its ID.\n3. Run List Project Collaborators to match owners to user IDs.\n4. Run Create Task for each item with the project, dueString and assigneeId.\n\n## Output\nA list of created tasks with owner and due date, plus any item whose owner could not be matched.',
+    },
+    {
+      name: 'set-up-project-from-outline',
+      description:
+        'Create a Todoist project with sections and starter tasks from an outline. Use to kick off a new project or event plan.',
+      content:
+        '# Set Up Project from Outline\n\n## Steps\n1. Run Create Project with the project name (and a parent project if given).\n2. Run Create Section for each phase in the outline.\n3. Run Create Task for each item with its projectId and sectionId, in outline order.\n\n## Output\nThe project ID, its sections, and the number of tasks created in each.',
+    },
+    {
+      name: 'archive-finished-projects',
+      description:
+        'Find Todoist projects with no open tasks and archive them. Use for periodic cleanup.',
+      content:
+        '# Archive Finished Projects\n\n## Steps\n1. Run List Projects and page through all of them.\n2. For each project that is not the Inbox, run List Tasks with its projectId and limit 1.\n3. Confirm with the user, then run Archive Project for each project with no open tasks.\n\n## Output\nThe projects archived and the ones kept.',
+    },
+  ],
+} as const satisfies BlockMeta

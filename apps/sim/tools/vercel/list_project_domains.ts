@@ -1,6 +1,11 @@
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
+import {
+  nextTimestampOutput,
+  setTimestampPage,
+  vercelTimestampPageParams,
+} from '@/tools/vercel/pagination'
 import type {
   VercelListProjectDomainsParams,
   VercelListProjectDomainsResponse,
@@ -46,8 +51,21 @@ export const vercelListProjectDomainsTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Maximum number of domains to return',
+      description: 'Maximum number of domains to return (max 100)',
     },
+    target: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only return domains for this target: production or preview',
+    },
+    verified: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only return verified (true) or unverified (false) domains',
+    },
+    ...vercelTimestampPageParams('domains'),
   },
 
   request: {
@@ -56,6 +74,9 @@ export const vercelListProjectDomainsTool: ToolConfig<
       if (params.teamId) query.set('teamId', params.teamId.trim())
       if (params.slug) query.set('slug', params.slug.trim())
       if (params.limit) query.set('limit', String(params.limit))
+      if (params.target) query.set('target', params.target)
+      if (params.verified != null) query.set('verified', String(params.verified))
+      setTimestampPage(query, params)
       const qs = query.toString()
       return `https://api.vercel.com/v9/projects/${safeUrlPathSegment(params.projectId, 'projectId')}/domains${qs ? `?${qs}` : ''}`
     },
@@ -77,6 +98,7 @@ export const vercelListProjectDomainsTool: ToolConfig<
         redirectStatusCode: number | null
         verified: boolean
         gitBranch: string | null
+        customEnvironmentId?: string | null
         verification?: unknown[]
         createdAt: number
         updatedAt: number
@@ -88,6 +110,7 @@ export const vercelListProjectDomainsTool: ToolConfig<
         redirectStatusCode: d.redirectStatusCode ?? null,
         verified: d.verified,
         gitBranch: d.gitBranch ?? null,
+        customEnvironmentId: d.customEnvironmentId ?? null,
         verification: d.verification ?? [],
         createdAt: d.createdAt,
         updatedAt: d.updatedAt,
@@ -99,6 +122,7 @@ export const vercelListProjectDomainsTool: ToolConfig<
         domains,
         count: domains.length,
         hasMore: data.pagination?.next != null,
+        nextTimestamp: data.pagination?.next ?? null,
       },
     }
   },
@@ -121,6 +145,11 @@ export const vercelListProjectDomainsTool: ToolConfig<
           },
           verified: { type: 'boolean', description: 'Whether the domain is verified' },
           gitBranch: { type: 'string', description: 'Git branch for the domain', optional: true },
+          customEnvironmentId: {
+            type: 'string',
+            description: 'Custom environment the domain is linked to',
+            optional: true,
+          },
           verification: {
             type: 'array',
             description: 'Domain verification challenges (type, domain, value, reason)',
@@ -142,5 +171,6 @@ export const vercelListProjectDomainsTool: ToolConfig<
     },
     count: { type: 'number', description: 'Number of domains returned' },
     hasMore: { type: 'boolean', description: 'Whether more domains are available' },
+    nextTimestamp: nextTimestampOutput('domains'),
   },
 }

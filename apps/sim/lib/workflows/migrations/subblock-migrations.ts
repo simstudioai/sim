@@ -150,6 +150,9 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
   /** List Channels now returns one page and a cursor; automatic page limits are retired. */
   slack: [{ from: 'channelMaxPages', to: '_removed_channelMaxPages' }],
   slack_v2: [{ from: 'channelMaxPages', to: '_removed_channelMaxPages' }],
+  /** Live build-log streaming never ends, so Get Deployment Logs returns the logs so far. */
+  vercel: [{ from: 'eventsFollow', to: '_removed_eventsFollow' }],
+  vercel_v2: [{ from: 'eventsFollow', to: '_removed_eventsFollow' }],
   /** Google Ads moved API access to the OAuth client's Cloud project and retired developer tokens. */
   google_ads: [{ from: 'developerToken', to: '_removed_developerToken' }],
   /** Google shut down the Deep Research agent, the only model that read a previous interaction. */

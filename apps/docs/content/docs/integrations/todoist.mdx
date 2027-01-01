@@ -1,0 +1,1588 @@
+---
+title: Todoist
+description: Manage tasks, projects, sections, labels and comments in Todoist
+integration:
+  type: "todoist"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Todoist](https://www.todoist.com/) is a task manager for personal to-do lists and team projects.
+
+With the Todoist block, you can:
+
+- **Capture tasks**: create tasks with due dates, deadlines, priorities, labels and assignees, or add them from one line of Quick Add text such as "Send report tomorrow at 9am #Work p1"
+- **Find and review work**: list tasks, search with Todoist filter queries like `today | overdue`, and list completed tasks by completion or due date
+- **Keep tasks moving**: update, complete, reopen, move and delete tasks, and add comments
+- **Organize**: create, update, archive and delete projects, sections and personal labels, and list a project's collaborators
+
+Connect with your personal API token from Settings > Integrations > Developer in the Todoist web app.
+
+In Sim, the Todoist block lets your agents turn emails, messages and meeting notes into tasks, send a daily agenda, reschedule overdue work, and write weekly reviews from completed tasks.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Create tasks with due dates, deadlines, priorities, labels and assignees, or add them from one line of Quick Add text. Find tasks with Todoist filter queries, list completed tasks for reviews and reports, and complete, reopen, move or delete tasks. Manage projects, sections, personal labels and comments. Connects with a Todoist personal API token.
+
+## Actions
+
+### Todoist List Tasks
+
+List active tasks, optionally narrowed to a project, section, parent task, label or set of task IDs. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | No | Only tasks in this project |
+| `sectionId` | string | No | Only tasks in this section |
+| `parentId` | string | No | Only sub-tasks of this task |
+| `label` | string | No | Only tasks with this label name |
+| `ids` | string | No | Comma-separated task IDs to fetch |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tasks` | array | Active tasks on this page |
+|   ↳ `id` | string | Task ID |
+|   ↳ `userId` | string | ID of the user who owns the task |
+|   ↳ `projectId` | string | ID of the project the task is in |
+|   ↳ `sectionId` | string | ID of the section the task is in, if any |
+|   ↳ `parentId` | string | ID of the parent task, if it is a sub-task |
+|   ↳ `content` | string | Task name \(content\) |
+|   ↳ `description` | string | Task description |
+|   ↳ `labels` | array | Names of the labels on the task |
+|   ↳ `priority` | number | Priority from 1 \(normal\) to 4 \(urgent\). 4 is shown as p1 in Todoist |
+|   ↳ `due` | object | Due date, or null when the task has none |
+|     ↳ `date` | string | YYYY-MM-DD, or a date and time for a due time \(ending in Z when fixed to a timezone\) |
+|     ↳ `timezone` | string | Timezone of a fixed-zone due time |
+|     ↳ `string` | string | Due date as written, such as every day |
+|     ↳ `lang` | string | Language the due string is parsed in |
+|     ↳ `isRecurring` | boolean | Whether the due date repeats |
+|   ↳ `deadline` | object | Deadline, or null when the task has none |
+|     ↳ `date` | string | Deadline date as YYYY-MM-DD |
+|     ↳ `lang` | string | Deadline language |
+|   ↳ `duration` | object | How long the task takes, or null when it has no duration |
+|     ↳ `amount` | number | Duration amount |
+|     ↳ `unit` | string | minute or day |
+|   ↳ `checked` | boolean | Whether the task is completed |
+|   ↳ `isDeleted` | boolean | Whether the task is deleted |
+|   ↳ `isCollapsed` | boolean | Whether the task is collapsed in the user's view |
+|   ↳ `childOrder` | number | Position among sibling tasks |
+|   ↳ `dayOrder` | number | Position in day-based views |
+|   ↳ `orderKey` | string | Order key among sibling tasks |
+|   ↳ `addedByUid` | string | ID of the user who created the task |
+|   ↳ `assignedByUid` | string | ID of the user who assigned the task |
+|   ↳ `responsibleUid` | string | ID of the user the task is assigned to |
+|   ↳ `completedByUid` | string | ID of the user who completed the task |
+|   ↳ `addedAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+|   ↳ `completedAt` | string | When the task was completed |
+|   ↳ `completedCount` | number | How many times the task has been completed |
+|   ↳ `postponedCount` | number | How many times the due date has been rescheduled |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist Filter Tasks
+
+Find tasks with a Todoist filter query, such as "today | overdue" or "#Work & p1". Searches only projects the user has joined. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Todoist filter query, such as "today \| overdue", "@waiting" or "#Work & p1". Several filters joined with a comma are not supported |
+| `lang` | string | No | Language the query is written in, such as en or de, when it is not English |
+| `projectId` | string | No | Only matching tasks in this project \(not its sub-projects\) |
+| `sectionId` | string | No | Only matching tasks in this section |
+| `parentId` | string | No | Only matching direct sub-tasks of this task |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tasks` | array | Tasks matching the filter on this page |
+|   ↳ `id` | string | Task ID |
+|   ↳ `userId` | string | ID of the user who owns the task |
+|   ↳ `projectId` | string | ID of the project the task is in |
+|   ↳ `sectionId` | string | ID of the section the task is in, if any |
+|   ↳ `parentId` | string | ID of the parent task, if it is a sub-task |
+|   ↳ `content` | string | Task name \(content\) |
+|   ↳ `description` | string | Task description |
+|   ↳ `labels` | array | Names of the labels on the task |
+|   ↳ `priority` | number | Priority from 1 \(normal\) to 4 \(urgent\). 4 is shown as p1 in Todoist |
+|   ↳ `due` | object | Due date, or null when the task has none |
+|     ↳ `date` | string | YYYY-MM-DD, or a date and time for a due time \(ending in Z when fixed to a timezone\) |
+|     ↳ `timezone` | string | Timezone of a fixed-zone due time |
+|     ↳ `string` | string | Due date as written, such as every day |
+|     ↳ `lang` | string | Language the due string is parsed in |
+|     ↳ `isRecurring` | boolean | Whether the due date repeats |
+|   ↳ `deadline` | object | Deadline, or null when the task has none |
+|     ↳ `date` | string | Deadline date as YYYY-MM-DD |
+|     ↳ `lang` | string | Deadline language |
+|   ↳ `duration` | object | How long the task takes, or null when it has no duration |
+|     ↳ `amount` | number | Duration amount |
+|     ↳ `unit` | string | minute or day |
+|   ↳ `checked` | boolean | Whether the task is completed |
+|   ↳ `isDeleted` | boolean | Whether the task is deleted |
+|   ↳ `isCollapsed` | boolean | Whether the task is collapsed in the user's view |
+|   ↳ `childOrder` | number | Position among sibling tasks |
+|   ↳ `dayOrder` | number | Position in day-based views |
+|   ↳ `orderKey` | string | Order key among sibling tasks |
+|   ↳ `addedByUid` | string | ID of the user who created the task |
+|   ↳ `assignedByUid` | string | ID of the user who assigned the task |
+|   ↳ `responsibleUid` | string | ID of the user the task is assigned to |
+|   ↳ `completedByUid` | string | ID of the user who completed the task |
+|   ↳ `addedAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+|   ↳ `completedAt` | string | When the task was completed |
+|   ↳ `completedCount` | number | How many times the task has been completed |
+|   ↳ `postponedCount` | number | How many times the due date has been rescheduled |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist Get Task
+
+Get an active (not completed) task by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `taskId` | string | Yes | ID of the task |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `task` | object | The task |
+|   ↳ `id` | string | Task ID |
+|   ↳ `userId` | string | ID of the user who owns the task |
+|   ↳ `projectId` | string | ID of the project the task is in |
+|   ↳ `sectionId` | string | ID of the section the task is in, if any |
+|   ↳ `parentId` | string | ID of the parent task, if it is a sub-task |
+|   ↳ `content` | string | Task name \(content\) |
+|   ↳ `description` | string | Task description |
+|   ↳ `labels` | array | Names of the labels on the task |
+|   ↳ `priority` | number | Priority from 1 \(normal\) to 4 \(urgent\). 4 is shown as p1 in Todoist |
+|   ↳ `due` | object | Due date, or null when the task has none |
+|     ↳ `date` | string | YYYY-MM-DD, or a date and time for a due time \(ending in Z when fixed to a timezone\) |
+|     ↳ `timezone` | string | Timezone of a fixed-zone due time |
+|     ↳ `string` | string | Due date as written, such as every day |
+|     ↳ `lang` | string | Language the due string is parsed in |
+|     ↳ `isRecurring` | boolean | Whether the due date repeats |
+|   ↳ `deadline` | object | Deadline, or null when the task has none |
+|     ↳ `date` | string | Deadline date as YYYY-MM-DD |
+|     ↳ `lang` | string | Deadline language |
+|   ↳ `duration` | object | How long the task takes, or null when it has no duration |
+|     ↳ `amount` | number | Duration amount |
+|     ↳ `unit` | string | minute or day |
+|   ↳ `checked` | boolean | Whether the task is completed |
+|   ↳ `isDeleted` | boolean | Whether the task is deleted |
+|   ↳ `isCollapsed` | boolean | Whether the task is collapsed in the user's view |
+|   ↳ `childOrder` | number | Position among sibling tasks |
+|   ↳ `dayOrder` | number | Position in day-based views |
+|   ↳ `orderKey` | string | Order key among sibling tasks |
+|   ↳ `addedByUid` | string | ID of the user who created the task |
+|   ↳ `assignedByUid` | string | ID of the user who assigned the task |
+|   ↳ `responsibleUid` | string | ID of the user the task is assigned to |
+|   ↳ `completedByUid` | string | ID of the user who completed the task |
+|   ↳ `addedAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+|   ↳ `completedAt` | string | When the task was completed |
+|   ↳ `completedCount` | number | How many times the task has been completed |
+|   ↳ `postponedCount` | number | How many times the due date has been rescheduled |
+
+</ReferenceDetails>
+
+### Todoist Create Task
+
+Create a task, in the Inbox unless a project is given, with an optional description, labels, priority, due date, deadline, duration and assignee.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `content` | string | Yes | Task name. Labels written as @name are added to the task |
+| `projectId` | string | No | Project to add the task to. Defaults to the Inbox |
+| `sectionId` | string | No | Section to add the task to |
+| `parentId` | string | No | Parent task, to add this as a sub-task |
+| `order` | number | No | Position of the task in its project or section |
+| `description` | string | No | Task description \(Markdown\) |
+| `labels` | array | No | Label names, as an array or comma-separated. On update this replaces every label, and an empty array removes them all |
+| `priority` | number | No | Priority from 1 \(normal\) to 4 \(urgent\). Todoist shows 4 as p1 and 1 as p4 |
+| `dueString` | string | No | Due date in natural language, such as "tomorrow at 5pm" or "every Monday" |
+| `dueDate` | string | No | Due date as YYYY-MM-DD, for a due date with no time |
+| `dueDatetime` | string | No | Due date and time in RFC 3339, such as 2026-01-15T17:00:00Z |
+| `dueLang` | string | No | Language of dueString as a two-letter code, such as en or de |
+| `assigneeId` | string | No | ID of the user to assign the task to, in a shared project |
+| `duration` | number | No | How long the task takes, as a whole number of durationUnit. Needs durationUnit |
+| `durationUnit` | string | No | Unit of duration: minute or day |
+| `deadlineDate` | string | No | Deadline date as YYYY-MM-DD |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `task` | object | The created task |
+|   ↳ `id` | string | Task ID |
+|   ↳ `userId` | string | ID of the user who owns the task |
+|   ↳ `projectId` | string | ID of the project the task is in |
+|   ↳ `sectionId` | string | ID of the section the task is in, if any |
+|   ↳ `parentId` | string | ID of the parent task, if it is a sub-task |
+|   ↳ `content` | string | Task name \(content\) |
+|   ↳ `description` | string | Task description |
+|   ↳ `labels` | array | Names of the labels on the task |
+|   ↳ `priority` | number | Priority from 1 \(normal\) to 4 \(urgent\). 4 is shown as p1 in Todoist |
+|   ↳ `due` | object | Due date, or null when the task has none |
+|     ↳ `date` | string | YYYY-MM-DD, or a date and time for a due time \(ending in Z when fixed to a timezone\) |
+|     ↳ `timezone` | string | Timezone of a fixed-zone due time |
+|     ↳ `string` | string | Due date as written, such as every day |
+|     ↳ `lang` | string | Language the due string is parsed in |
+|     ↳ `isRecurring` | boolean | Whether the due date repeats |
+|   ↳ `deadline` | object | Deadline, or null when the task has none |
+|     ↳ `date` | string | Deadline date as YYYY-MM-DD |
+|     ↳ `lang` | string | Deadline language |
+|   ↳ `duration` | object | How long the task takes, or null when it has no duration |
+|     ↳ `amount` | number | Duration amount |
+|     ↳ `unit` | string | minute or day |
+|   ↳ `checked` | boolean | Whether the task is completed |
+|   ↳ `isDeleted` | boolean | Whether the task is deleted |
+|   ↳ `isCollapsed` | boolean | Whether the task is collapsed in the user's view |
+|   ↳ `childOrder` | number | Position among sibling tasks |
+|   ↳ `dayOrder` | number | Position in day-based views |
+|   ↳ `orderKey` | string | Order key among sibling tasks |
+|   ↳ `addedByUid` | string | ID of the user who created the task |
+|   ↳ `assignedByUid` | string | ID of the user who assigned the task |
+|   ↳ `responsibleUid` | string | ID of the user the task is assigned to |
+|   ↳ `completedByUid` | string | ID of the user who completed the task |
+|   ↳ `addedAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+|   ↳ `completedAt` | string | When the task was completed |
+|   ↳ `completedCount` | number | How many times the task has been completed |
+|   ↳ `postponedCount` | number | How many times the due date has been rescheduled |
+
+</ReferenceDetails>
+
+### Todoist Quick Add Task
+
+Create a task from one line of text the way Todoist's Quick Add reads it: due dates in plain words, #Project, /Section, @label, p1 to p4 priority and +assignee.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `text` | string | Yes | Task text in Quick Add syntax, such as "Send report tomorrow at 9am #Work @email p1". Write #My\ Project for a name with spaces |
+| `note` | string | No | Comment to add to the new task. Ignored when the plan has no comments |
+| `reminder` | string | No | Reminder time in plain words, such as "tomorrow at 8am". Ignored when the plan has no reminders |
+| `autoReminder` | boolean | No | Add the user's default reminder when the task has a due time \(default false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `task` | object | The created task |
+|   ↳ `id` | string | Task ID |
+|   ↳ `userId` | string | ID of the user who owns the task |
+|   ↳ `projectId` | string | ID of the project the task is in |
+|   ↳ `sectionId` | string | ID of the section the task is in, if any |
+|   ↳ `parentId` | string | ID of the parent task, if it is a sub-task |
+|   ↳ `content` | string | Task name \(content\) |
+|   ↳ `description` | string | Task description |
+|   ↳ `labels` | array | Names of the labels on the task |
+|   ↳ `priority` | number | Priority from 1 \(normal\) to 4 \(urgent\). 4 is shown as p1 in Todoist |
+|   ↳ `due` | object | Due date, or null when the task has none |
+|     ↳ `date` | string | YYYY-MM-DD, or a date and time for a due time \(ending in Z when fixed to a timezone\) |
+|     ↳ `timezone` | string | Timezone of a fixed-zone due time |
+|     ↳ `string` | string | Due date as written, such as every day |
+|     ↳ `lang` | string | Language the due string is parsed in |
+|     ↳ `isRecurring` | boolean | Whether the due date repeats |
+|   ↳ `deadline` | object | Deadline, or null when the task has none |
+|     ↳ `date` | string | Deadline date as YYYY-MM-DD |
+|     ↳ `lang` | string | Deadline language |
+|   ↳ `duration` | object | How long the task takes, or null when it has no duration |
+|     ↳ `amount` | number | Duration amount |
+|     ↳ `unit` | string | minute or day |
+|   ↳ `checked` | boolean | Whether the task is completed |
+|   ↳ `isDeleted` | boolean | Whether the task is deleted |
+|   ↳ `isCollapsed` | boolean | Whether the task is collapsed in the user's view |
+|   ↳ `childOrder` | number | Position among sibling tasks |
+|   ↳ `dayOrder` | number | Position in day-based views |
+|   ↳ `orderKey` | string | Order key among sibling tasks |
+|   ↳ `addedByUid` | string | ID of the user who created the task |
+|   ↳ `assignedByUid` | string | ID of the user who assigned the task |
+|   ↳ `responsibleUid` | string | ID of the user the task is assigned to |
+|   ↳ `completedByUid` | string | ID of the user who completed the task |
+|   ↳ `addedAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+|   ↳ `completedAt` | string | When the task was completed |
+|   ↳ `completedCount` | number | How many times the task has been completed |
+|   ↳ `postponedCount` | number | How many times the due date has been rescheduled |
+
+</ReferenceDetails>
+
+### Todoist Update Task
+
+Update a task's name, description, labels, priority, due date, deadline, duration or assignee. Fields left blank keep their value. To move a task, use Move Task.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `taskId` | string | Yes | ID of the task to update |
+| `content` | string | No | New task name |
+| `description` | string | No | Task description \(Markdown\) |
+| `labels` | array | No | Label names, as an array or comma-separated. On update this replaces every label, and an empty array removes them all |
+| `priority` | number | No | Priority from 1 \(normal\) to 4 \(urgent\). Todoist shows 4 as p1 and 1 as p4 |
+| `dueString` | string | No | Due date in natural language, such as "tomorrow at 5pm" or "every Monday" |
+| `dueDate` | string | No | Due date as YYYY-MM-DD, for a due date with no time |
+| `dueDatetime` | string | No | Due date and time in RFC 3339, such as 2026-01-15T17:00:00Z |
+| `dueLang` | string | No | Language of dueString as a two-letter code, such as en or de |
+| `assigneeId` | string | No | ID of the user to assign the task to, in a shared project |
+| `duration` | number | No | How long the task takes, as a whole number of durationUnit. Needs durationUnit |
+| `durationUnit` | string | No | Unit of duration: minute or day |
+| `deadlineDate` | string | No | Deadline date as YYYY-MM-DD |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `task` | object | The updated task |
+|   ↳ `id` | string | Task ID |
+|   ↳ `userId` | string | ID of the user who owns the task |
+|   ↳ `projectId` | string | ID of the project the task is in |
+|   ↳ `sectionId` | string | ID of the section the task is in, if any |
+|   ↳ `parentId` | string | ID of the parent task, if it is a sub-task |
+|   ↳ `content` | string | Task name \(content\) |
+|   ↳ `description` | string | Task description |
+|   ↳ `labels` | array | Names of the labels on the task |
+|   ↳ `priority` | number | Priority from 1 \(normal\) to 4 \(urgent\). 4 is shown as p1 in Todoist |
+|   ↳ `due` | object | Due date, or null when the task has none |
+|     ↳ `date` | string | YYYY-MM-DD, or a date and time for a due time \(ending in Z when fixed to a timezone\) |
+|     ↳ `timezone` | string | Timezone of a fixed-zone due time |
+|     ↳ `string` | string | Due date as written, such as every day |
+|     ↳ `lang` | string | Language the due string is parsed in |
+|     ↳ `isRecurring` | boolean | Whether the due date repeats |
+|   ↳ `deadline` | object | Deadline, or null when the task has none |
+|     ↳ `date` | string | Deadline date as YYYY-MM-DD |
+|     ↳ `lang` | string | Deadline language |
+|   ↳ `duration` | object | How long the task takes, or null when it has no duration |
+|     ↳ `amount` | number | Duration amount |
+|     ↳ `unit` | string | minute or day |
+|   ↳ `checked` | boolean | Whether the task is completed |
+|   ↳ `isDeleted` | boolean | Whether the task is deleted |
+|   ↳ `isCollapsed` | boolean | Whether the task is collapsed in the user's view |
+|   ↳ `childOrder` | number | Position among sibling tasks |
+|   ↳ `dayOrder` | number | Position in day-based views |
+|   ↳ `orderKey` | string | Order key among sibling tasks |
+|   ↳ `addedByUid` | string | ID of the user who created the task |
+|   ↳ `assignedByUid` | string | ID of the user who assigned the task |
+|   ↳ `responsibleUid` | string | ID of the user the task is assigned to |
+|   ↳ `completedByUid` | string | ID of the user who completed the task |
+|   ↳ `addedAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+|   ↳ `completedAt` | string | When the task was completed |
+|   ↳ `completedCount` | number | How many times the task has been completed |
+|   ↳ `postponedCount` | number | How many times the due date has been rescheduled |
+
+</ReferenceDetails>
+
+### Todoist Close Task
+
+Complete a task. A recurring task moves to its next date instead; a regular task and its sub-tasks move to history.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `taskId` | string | Yes | ID of the task to complete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the completed task |
+
+</ReferenceDetails>
+
+### Todoist Reopen Task
+
+Reopen a completed task. Its completed parent tasks and section are restored too.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `taskId` | string | Yes | ID of the completed task to reopen |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the reopened task |
+
+</ReferenceDetails>
+
+### Todoist Move Task
+
+Move a task to another project, section or parent task. Give exactly one destination.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `taskId` | string | Yes | ID of the task to move |
+| `projectId` | string | No | Project to move the task to |
+| `sectionId` | string | No | Section to move the task to |
+| `parentId` | string | No | Task to move this task under, as a sub-task |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `task` | object | The moved task |
+|   ↳ `id` | string | Task ID |
+|   ↳ `userId` | string | ID of the user who owns the task |
+|   ↳ `projectId` | string | ID of the project the task is in |
+|   ↳ `sectionId` | string | ID of the section the task is in, if any |
+|   ↳ `parentId` | string | ID of the parent task, if it is a sub-task |
+|   ↳ `content` | string | Task name \(content\) |
+|   ↳ `description` | string | Task description |
+|   ↳ `labels` | array | Names of the labels on the task |
+|   ↳ `priority` | number | Priority from 1 \(normal\) to 4 \(urgent\). 4 is shown as p1 in Todoist |
+|   ↳ `due` | object | Due date, or null when the task has none |
+|     ↳ `date` | string | YYYY-MM-DD, or a date and time for a due time \(ending in Z when fixed to a timezone\) |
+|     ↳ `timezone` | string | Timezone of a fixed-zone due time |
+|     ↳ `string` | string | Due date as written, such as every day |
+|     ↳ `lang` | string | Language the due string is parsed in |
+|     ↳ `isRecurring` | boolean | Whether the due date repeats |
+|   ↳ `deadline` | object | Deadline, or null when the task has none |
+|     ↳ `date` | string | Deadline date as YYYY-MM-DD |
+|     ↳ `lang` | string | Deadline language |
+|   ↳ `duration` | object | How long the task takes, or null when it has no duration |
+|     ↳ `amount` | number | Duration amount |
+|     ↳ `unit` | string | minute or day |
+|   ↳ `checked` | boolean | Whether the task is completed |
+|   ↳ `isDeleted` | boolean | Whether the task is deleted |
+|   ↳ `isCollapsed` | boolean | Whether the task is collapsed in the user's view |
+|   ↳ `childOrder` | number | Position among sibling tasks |
+|   ↳ `dayOrder` | number | Position in day-based views |
+|   ↳ `orderKey` | string | Order key among sibling tasks |
+|   ↳ `addedByUid` | string | ID of the user who created the task |
+|   ↳ `assignedByUid` | string | ID of the user who assigned the task |
+|   ↳ `responsibleUid` | string | ID of the user the task is assigned to |
+|   ↳ `completedByUid` | string | ID of the user who completed the task |
+|   ↳ `addedAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+|   ↳ `completedAt` | string | When the task was completed |
+|   ↳ `completedCount` | number | How many times the task has been completed |
+|   ↳ `postponedCount` | number | How many times the due date has been rescheduled |
+
+</ReferenceDetails>
+
+### Todoist Delete Task
+
+Delete a task and all of its sub-tasks.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `taskId` | string | Yes | ID of the task to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the deleted task |
+
+</ReferenceDetails>
+
+### Todoist List Completed Tasks
+
+List completed tasks in a date range, by completion date (up to 3 months) or by due date (up to 6 weeks), optionally narrowed to a workspace, project, section, parent task or filter query. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `since` | string | Yes | Start of the range \(inclusive\), such as 2026-01-01T00:00:00Z |
+| `until` | string | Yes | End of the range \(exclusive\), such as 2026-02-01T00:00:00Z |
+| `by` | string | No | completion_date \(range of up to 3 months\) or due_date \(range of up to 6 weeks\). Defaults to completion_date |
+| `workspaceId` | string | No | Only tasks in projects of this workspace |
+| `projectId` | string | No | Only tasks in this project |
+| `sectionId` | string | No | Only tasks in this section |
+| `parentId` | string | No | Only sub-tasks of this task |
+| `filterQuery` | string | No | Todoist filter query the tasks must match, such as "#Work & @email" |
+| `filterLang` | string | No | Language the filter query is written in, such as en or de |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tasks` | array | Completed tasks on this page |
+|   ↳ `id` | string | Task ID |
+|   ↳ `userId` | string | ID of the user who owns the task |
+|   ↳ `projectId` | string | ID of the project the task is in |
+|   ↳ `sectionId` | string | ID of the section the task is in, if any |
+|   ↳ `parentId` | string | ID of the parent task, if it is a sub-task |
+|   ↳ `content` | string | Task name \(content\) |
+|   ↳ `description` | string | Task description |
+|   ↳ `labels` | array | Names of the labels on the task |
+|   ↳ `priority` | number | Priority from 1 \(normal\) to 4 \(urgent\). 4 is shown as p1 in Todoist |
+|   ↳ `due` | object | Due date, or null when the task has none |
+|     ↳ `date` | string | YYYY-MM-DD, or a date and time for a due time \(ending in Z when fixed to a timezone\) |
+|     ↳ `timezone` | string | Timezone of a fixed-zone due time |
+|     ↳ `string` | string | Due date as written, such as every day |
+|     ↳ `lang` | string | Language the due string is parsed in |
+|     ↳ `isRecurring` | boolean | Whether the due date repeats |
+|   ↳ `deadline` | object | Deadline, or null when the task has none |
+|     ↳ `date` | string | Deadline date as YYYY-MM-DD |
+|     ↳ `lang` | string | Deadline language |
+|   ↳ `duration` | object | How long the task takes, or null when it has no duration |
+|     ↳ `amount` | number | Duration amount |
+|     ↳ `unit` | string | minute or day |
+|   ↳ `checked` | boolean | Whether the task is completed |
+|   ↳ `isDeleted` | boolean | Whether the task is deleted |
+|   ↳ `isCollapsed` | boolean | Whether the task is collapsed in the user's view |
+|   ↳ `childOrder` | number | Position among sibling tasks |
+|   ↳ `dayOrder` | number | Position in day-based views |
+|   ↳ `orderKey` | string | Order key among sibling tasks |
+|   ↳ `addedByUid` | string | ID of the user who created the task |
+|   ↳ `assignedByUid` | string | ID of the user who assigned the task |
+|   ↳ `responsibleUid` | string | ID of the user the task is assigned to |
+|   ↳ `completedByUid` | string | ID of the user who completed the task |
+|   ↳ `addedAt` | string | When the task was created |
+|   ↳ `updatedAt` | string | When the task was last updated |
+|   ↳ `completedAt` | string | When the task was completed |
+|   ↳ `completedCount` | number | How many times the task has been completed |
+|   ↳ `postponedCount` | number | How many times the due date has been rescheduled |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist List Projects
+
+List active projects, optionally only those in a folder or workspace. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | No | Only projects in this folder. Takes precedence over workspaceId |
+| `workspaceId` | string | No | Only projects in this workspace |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `projects` | array | Active projects on this page |
+|   ↳ `id` | string | Project ID |
+|   ↳ `name` | string | Project name |
+|   ↳ `description` | string | Project description |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `icon` | string | Icon name, or null for the default icon |
+|   ↳ `parentId` | string | ID of the parent project, if any |
+|   ↳ `viewStyle` | string | list, board, calendar or table |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `isFrozen` | boolean | Whether it is frozen and cannot be changed |
+|   ↳ `isShared` | boolean | Whether it is shared |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `inboxProject` | boolean | Whether it is the user's Inbox \(personal projects only\) |
+|   ↳ `canAssignTasks` | boolean | Whether the user can assign tasks in it |
+|   ↳ `canComment` | boolean | Whether the user can comment in it |
+|   ↳ `role` | string | The user's role in the project |
+|   ↳ `creatorUid` | string | ID of the user who created it |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `orderKey` | string | Order key among sibling projects |
+|   ↳ `defaultOrderKey` | string | Order key in the workspace's shared order \(workspace projects only\) |
+|   ↳ `publicKey` | string | Public access key, or an empty string when public access is off |
+|   ↳ `workspaceId` | string | ID of the workspace it belongs to \(workspace projects only\) |
+|   ↳ `folderId` | string | ID of the folder it is in \(workspace projects only\) |
+|   ↳ `status` | string | PLANNED, IN_PROGRESS, PAUSED, COMPLETED or CANCELED \(workspace projects only\) |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist List Archived Projects
+
+List the user's archived projects. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `projects` | array | Archived projects on this page |
+|   ↳ `id` | string | Project ID |
+|   ↳ `name` | string | Project name |
+|   ↳ `description` | string | Project description |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `icon` | string | Icon name, or null for the default icon |
+|   ↳ `parentId` | string | ID of the parent project, if any |
+|   ↳ `viewStyle` | string | list, board, calendar or table |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `isFrozen` | boolean | Whether it is frozen and cannot be changed |
+|   ↳ `isShared` | boolean | Whether it is shared |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `inboxProject` | boolean | Whether it is the user's Inbox \(personal projects only\) |
+|   ↳ `canAssignTasks` | boolean | Whether the user can assign tasks in it |
+|   ↳ `canComment` | boolean | Whether the user can comment in it |
+|   ↳ `role` | string | The user's role in the project |
+|   ↳ `creatorUid` | string | ID of the user who created it |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `orderKey` | string | Order key among sibling projects |
+|   ↳ `defaultOrderKey` | string | Order key in the workspace's shared order \(workspace projects only\) |
+|   ↳ `publicKey` | string | Public access key, or an empty string when public access is off |
+|   ↳ `workspaceId` | string | ID of the workspace it belongs to \(workspace projects only\) |
+|   ↳ `folderId` | string | ID of the folder it is in \(workspace projects only\) |
+|   ↳ `status` | string | PLANNED, IN_PROGRESS, PAUSED, COMPLETED or CANCELED \(workspace projects only\) |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist Search Projects
+
+Find active projects by name, case-insensitively. Use * as a wildcard. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Text to match project names against. Matched literally unless it has * as a wildcard |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `projects` | array | Matching projects on this page |
+|   ↳ `id` | string | Project ID |
+|   ↳ `name` | string | Project name |
+|   ↳ `description` | string | Project description |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `icon` | string | Icon name, or null for the default icon |
+|   ↳ `parentId` | string | ID of the parent project, if any |
+|   ↳ `viewStyle` | string | list, board, calendar or table |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `isFrozen` | boolean | Whether it is frozen and cannot be changed |
+|   ↳ `isShared` | boolean | Whether it is shared |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `inboxProject` | boolean | Whether it is the user's Inbox \(personal projects only\) |
+|   ↳ `canAssignTasks` | boolean | Whether the user can assign tasks in it |
+|   ↳ `canComment` | boolean | Whether the user can comment in it |
+|   ↳ `role` | string | The user's role in the project |
+|   ↳ `creatorUid` | string | ID of the user who created it |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `orderKey` | string | Order key among sibling projects |
+|   ↳ `defaultOrderKey` | string | Order key in the workspace's shared order \(workspace projects only\) |
+|   ↳ `publicKey` | string | Public access key, or an empty string when public access is off |
+|   ↳ `workspaceId` | string | ID of the workspace it belongs to \(workspace projects only\) |
+|   ↳ `folderId` | string | ID of the folder it is in \(workspace projects only\) |
+|   ↳ `status` | string | PLANNED, IN_PROGRESS, PAUSED, COMPLETED or CANCELED \(workspace projects only\) |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist Get Project
+
+Get a project by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | ID of the project |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `project` | object | The project |
+|   ↳ `id` | string | Project ID |
+|   ↳ `name` | string | Project name |
+|   ↳ `description` | string | Project description |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `icon` | string | Icon name, or null for the default icon |
+|   ↳ `parentId` | string | ID of the parent project, if any |
+|   ↳ `viewStyle` | string | list, board, calendar or table |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `isFrozen` | boolean | Whether it is frozen and cannot be changed |
+|   ↳ `isShared` | boolean | Whether it is shared |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `inboxProject` | boolean | Whether it is the user's Inbox \(personal projects only\) |
+|   ↳ `canAssignTasks` | boolean | Whether the user can assign tasks in it |
+|   ↳ `canComment` | boolean | Whether the user can comment in it |
+|   ↳ `role` | string | The user's role in the project |
+|   ↳ `creatorUid` | string | ID of the user who created it |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `orderKey` | string | Order key among sibling projects |
+|   ↳ `defaultOrderKey` | string | Order key in the workspace's shared order \(workspace projects only\) |
+|   ↳ `publicKey` | string | Public access key, or an empty string when public access is off |
+|   ↳ `workspaceId` | string | ID of the workspace it belongs to \(workspace projects only\) |
+|   ↳ `folderId` | string | ID of the folder it is in \(workspace projects only\) |
+|   ↳ `status` | string | PLANNED, IN_PROGRESS, PAUSED, COMPLETED or CANCELED \(workspace projects only\) |
+
+</ReferenceDetails>
+
+### Todoist Create Project
+
+Create a personal project, a sub-project under a parent project, or a project in a workspace.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Project name |
+| `parentId` | string | No | Parent project, to create this as a sub-project |
+| `workspaceId` | string | No | Workspace to create the project in, instead of a personal project |
+| `description` | string | No | Project description |
+| `color` | string | No | Color name: berry_red, red, orange, yellow, olive_green, lime_green, green, mint_green, teal, sky_blue, light_blue, blue, grape, violet, lavender, magenta, salmon, charcoal, grey or taupe. New projects default to charcoal |
+| `icon` | string | No | Project icon name, such as briefcase, folder, flag, house, star, calendar, book or lightbulb. Leave blank for the default icon |
+| `isFavorite` | boolean | No | Whether the project is a favorite |
+| `viewStyle` | string | No | How the project is shown: list, board, calendar or table |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `project` | object | The created project |
+|   ↳ `id` | string | Project ID |
+|   ↳ `name` | string | Project name |
+|   ↳ `description` | string | Project description |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `icon` | string | Icon name, or null for the default icon |
+|   ↳ `parentId` | string | ID of the parent project, if any |
+|   ↳ `viewStyle` | string | list, board, calendar or table |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `isFrozen` | boolean | Whether it is frozen and cannot be changed |
+|   ↳ `isShared` | boolean | Whether it is shared |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `inboxProject` | boolean | Whether it is the user's Inbox \(personal projects only\) |
+|   ↳ `canAssignTasks` | boolean | Whether the user can assign tasks in it |
+|   ↳ `canComment` | boolean | Whether the user can comment in it |
+|   ↳ `role` | string | The user's role in the project |
+|   ↳ `creatorUid` | string | ID of the user who created it |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `orderKey` | string | Order key among sibling projects |
+|   ↳ `defaultOrderKey` | string | Order key in the workspace's shared order \(workspace projects only\) |
+|   ↳ `publicKey` | string | Public access key, or an empty string when public access is off |
+|   ↳ `workspaceId` | string | ID of the workspace it belongs to \(workspace projects only\) |
+|   ↳ `folderId` | string | ID of the folder it is in \(workspace projects only\) |
+|   ↳ `status` | string | PLANNED, IN_PROGRESS, PAUSED, COMPLETED or CANCELED \(workspace projects only\) |
+
+</ReferenceDetails>
+
+### Todoist Update Project
+
+Rename a project or change its description, color, icon, favorite status or view style, or move a workspace project into a folder. Fields left blank keep their value.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | ID of the project to update |
+| `name` | string | No | New project name |
+| `folderId` | string | No | Folder to move the project into \(workspace projects only\) |
+| `description` | string | No | Project description |
+| `color` | string | No | Color name: berry_red, red, orange, yellow, olive_green, lime_green, green, mint_green, teal, sky_blue, light_blue, blue, grape, violet, lavender, magenta, salmon, charcoal, grey or taupe. New projects default to charcoal |
+| `icon` | string | No | Project icon name, such as briefcase, folder, flag, house, star, calendar, book or lightbulb. Leave blank for the default icon |
+| `isFavorite` | boolean | No | Whether the project is a favorite |
+| `viewStyle` | string | No | How the project is shown: list, board, calendar or table |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `project` | object | The updated project |
+|   ↳ `id` | string | Project ID |
+|   ↳ `name` | string | Project name |
+|   ↳ `description` | string | Project description |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `icon` | string | Icon name, or null for the default icon |
+|   ↳ `parentId` | string | ID of the parent project, if any |
+|   ↳ `viewStyle` | string | list, board, calendar or table |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `isFrozen` | boolean | Whether it is frozen and cannot be changed |
+|   ↳ `isShared` | boolean | Whether it is shared |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `inboxProject` | boolean | Whether it is the user's Inbox \(personal projects only\) |
+|   ↳ `canAssignTasks` | boolean | Whether the user can assign tasks in it |
+|   ↳ `canComment` | boolean | Whether the user can comment in it |
+|   ↳ `role` | string | The user's role in the project |
+|   ↳ `creatorUid` | string | ID of the user who created it |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `orderKey` | string | Order key among sibling projects |
+|   ↳ `defaultOrderKey` | string | Order key in the workspace's shared order \(workspace projects only\) |
+|   ↳ `publicKey` | string | Public access key, or an empty string when public access is off |
+|   ↳ `workspaceId` | string | ID of the workspace it belongs to \(workspace projects only\) |
+|   ↳ `folderId` | string | ID of the folder it is in \(workspace projects only\) |
+|   ↳ `status` | string | PLANNED, IN_PROGRESS, PAUSED, COMPLETED or CANCELED \(workspace projects only\) |
+
+</ReferenceDetails>
+
+### Todoist Archive Project
+
+Archive a project. A personal project is archived only for the user; a workspace project is archived for everyone in the workspace.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | ID of the project to archive |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `project` | object | The archived project |
+|   ↳ `id` | string | Project ID |
+|   ↳ `name` | string | Project name |
+|   ↳ `description` | string | Project description |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `icon` | string | Icon name, or null for the default icon |
+|   ↳ `parentId` | string | ID of the parent project, if any |
+|   ↳ `viewStyle` | string | list, board, calendar or table |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `isFrozen` | boolean | Whether it is frozen and cannot be changed |
+|   ↳ `isShared` | boolean | Whether it is shared |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `inboxProject` | boolean | Whether it is the user's Inbox \(personal projects only\) |
+|   ↳ `canAssignTasks` | boolean | Whether the user can assign tasks in it |
+|   ↳ `canComment` | boolean | Whether the user can comment in it |
+|   ↳ `role` | string | The user's role in the project |
+|   ↳ `creatorUid` | string | ID of the user who created it |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `orderKey` | string | Order key among sibling projects |
+|   ↳ `defaultOrderKey` | string | Order key in the workspace's shared order \(workspace projects only\) |
+|   ↳ `publicKey` | string | Public access key, or an empty string when public access is off |
+|   ↳ `workspaceId` | string | ID of the workspace it belongs to \(workspace projects only\) |
+|   ↳ `folderId` | string | ID of the folder it is in \(workspace projects only\) |
+|   ↳ `status` | string | PLANNED, IN_PROGRESS, PAUSED, COMPLETED or CANCELED \(workspace projects only\) |
+
+</ReferenceDetails>
+
+### Todoist Unarchive Project
+
+Make an archived project active again.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | ID of the archived project |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `project` | object | The unarchived project |
+|   ↳ `id` | string | Project ID |
+|   ↳ `name` | string | Project name |
+|   ↳ `description` | string | Project description |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `icon` | string | Icon name, or null for the default icon |
+|   ↳ `parentId` | string | ID of the parent project, if any |
+|   ↳ `viewStyle` | string | list, board, calendar or table |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `isFrozen` | boolean | Whether it is frozen and cannot be changed |
+|   ↳ `isShared` | boolean | Whether it is shared |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `inboxProject` | boolean | Whether it is the user's Inbox \(personal projects only\) |
+|   ↳ `canAssignTasks` | boolean | Whether the user can assign tasks in it |
+|   ↳ `canComment` | boolean | Whether the user can comment in it |
+|   ↳ `role` | string | The user's role in the project |
+|   ↳ `creatorUid` | string | ID of the user who created it |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `orderKey` | string | Order key among sibling projects |
+|   ↳ `defaultOrderKey` | string | Order key in the workspace's shared order \(workspace projects only\) |
+|   ↳ `publicKey` | string | Public access key, or an empty string when public access is off |
+|   ↳ `workspaceId` | string | ID of the workspace it belongs to \(workspace projects only\) |
+|   ↳ `folderId` | string | ID of the folder it is in \(workspace projects only\) |
+|   ↳ `status` | string | PLANNED, IN_PROGRESS, PAUSED, COMPLETED or CANCELED \(workspace projects only\) |
+
+</ReferenceDetails>
+
+### Todoist Delete Project
+
+Delete a project with all of its sections and tasks.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | ID of the project to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the deleted project |
+
+</ReferenceDetails>
+
+### Todoist List Project Collaborators
+
+List the people a project is shared with, to find user IDs for assigning tasks. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | ID of the project |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `collaborators` | array | Collaborators on this page |
+|   ↳ `id` | string | User ID |
+|   ↳ `name` | string | Full name |
+|   ↳ `email` | string | Email address |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist List Sections
+
+List active sections, in all projects or only one project or workspace. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | No | Only sections in this project. Takes precedence over workspaceId |
+| `workspaceId` | string | No | Only sections in this workspace's projects the user has joined |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sections` | array | Active sections on this page |
+|   ↳ `id` | string | Section ID |
+|   ↳ `userId` | string | ID of the user who owns the section |
+|   ↳ `projectId` | string | ID of the project the section is in |
+|   ↳ `name` | string | Section name |
+|   ↳ `description` | string | Section description |
+|   ↳ `orderKey` | string | Order key within the project |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `addedAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `archivedAt` | string | When it was archived |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist Search Sections
+
+Find active sections by name, case-insensitively, in all projects or only one project or workspace. Use * as a wildcard. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Text to match section names against. Matched literally unless it has * as a wildcard |
+| `projectId` | string | No | Only sections in this project. Takes precedence over workspaceId |
+| `workspaceId` | string | No | Only sections in this workspace's projects the user has joined |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sections` | array | Matching sections on this page |
+|   ↳ `id` | string | Section ID |
+|   ↳ `userId` | string | ID of the user who owns the section |
+|   ↳ `projectId` | string | ID of the project the section is in |
+|   ↳ `name` | string | Section name |
+|   ↳ `description` | string | Section description |
+|   ↳ `orderKey` | string | Order key within the project |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `addedAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `archivedAt` | string | When it was archived |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist Get Section
+
+Get a section by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `sectionId` | string | Yes | ID of the section |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `section` | object | The section |
+|   ↳ `id` | string | Section ID |
+|   ↳ `userId` | string | ID of the user who owns the section |
+|   ↳ `projectId` | string | ID of the project the section is in |
+|   ↳ `name` | string | Section name |
+|   ↳ `description` | string | Section description |
+|   ↳ `orderKey` | string | Order key within the project |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `addedAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `archivedAt` | string | When it was archived |
+
+</ReferenceDetails>
+
+### Todoist Create Section
+
+Add a section to the bottom of a project.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Section name |
+| `projectId` | string | Yes | ID of the project to add the section to |
+| `description` | string | No | Section description |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `section` | object | The created section |
+|   ↳ `id` | string | Section ID |
+|   ↳ `userId` | string | ID of the user who owns the section |
+|   ↳ `projectId` | string | ID of the project the section is in |
+|   ↳ `name` | string | Section name |
+|   ↳ `description` | string | Section description |
+|   ↳ `orderKey` | string | Order key within the project |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `addedAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `archivedAt` | string | When it was archived |
+
+</ReferenceDetails>
+
+### Todoist Update Section
+
+Rename a section or change its description. Fields left blank keep their value.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `sectionId` | string | Yes | ID of the section to update |
+| `name` | string | No | New section name |
+| `description` | string | No | New section description |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `section` | object | The updated section |
+|   ↳ `id` | string | Section ID |
+|   ↳ `userId` | string | ID of the user who owns the section |
+|   ↳ `projectId` | string | ID of the project the section is in |
+|   ↳ `name` | string | Section name |
+|   ↳ `description` | string | Section description |
+|   ↳ `orderKey` | string | Order key within the project |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `addedAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `archivedAt` | string | When it was archived |
+
+</ReferenceDetails>
+
+### Todoist Archive Section
+
+Archive a section.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `sectionId` | string | Yes | ID of the section to archive |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `section` | object | The archived section |
+|   ↳ `id` | string | Section ID |
+|   ↳ `userId` | string | ID of the user who owns the section |
+|   ↳ `projectId` | string | ID of the project the section is in |
+|   ↳ `name` | string | Section name |
+|   ↳ `description` | string | Section description |
+|   ↳ `orderKey` | string | Order key within the project |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `addedAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `archivedAt` | string | When it was archived |
+
+</ReferenceDetails>
+
+### Todoist Unarchive Section
+
+Make an archived section active again.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `sectionId` | string | Yes | ID of the archived section |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `section` | object | The unarchived section |
+|   ↳ `id` | string | Section ID |
+|   ↳ `userId` | string | ID of the user who owns the section |
+|   ↳ `projectId` | string | ID of the project the section is in |
+|   ↳ `name` | string | Section name |
+|   ↳ `description` | string | Section description |
+|   ↳ `orderKey` | string | Order key within the project |
+|   ↳ `isCollapsed` | boolean | Whether it is collapsed |
+|   ↳ `isArchived` | boolean | Whether it is archived |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+|   ↳ `addedAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `archivedAt` | string | When it was archived |
+
+</ReferenceDetails>
+
+### Todoist Delete Section
+
+Delete a section and all of its tasks.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `sectionId` | string | Yes | ID of the section to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the deleted section |
+
+</ReferenceDetails>
+
+### Todoist List Labels
+
+List the user's personal labels. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `labels` | array | Personal labels on this page |
+|   ↳ `id` | string | Label ID |
+|   ↳ `name` | string | Label name |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `orderKey` | string | Order key in the label list |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist Search Labels
+
+Find the user's personal labels by name, case-insensitively. Use * as a wildcard. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Text to match label names against. Matched literally unless it has * as a wildcard |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `labels` | array | Matching personal labels on this page |
+|   ↳ `id` | string | Label ID |
+|   ↳ `name` | string | Label name |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `orderKey` | string | Order key in the label list |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist Get Label
+
+Get a personal label by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `labelId` | string | Yes | ID of the personal label |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `label` | object | The label |
+|   ↳ `id` | string | Label ID |
+|   ↳ `name` | string | Label name |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `orderKey` | string | Order key in the label list |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+
+</ReferenceDetails>
+
+### Todoist Create Label
+
+Create a personal label. Free plans have a limit on personal labels, past which Todoist refuses the request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Label name |
+| `color` | string | No | Color name: berry_red, red, orange, yellow, olive_green, lime_green, green, mint_green, teal, sky_blue, light_blue, blue, grape, violet, lavender, magenta, salmon, charcoal, grey or taupe. New labels default to charcoal |
+| `isFavorite` | boolean | No | Whether the label is a favorite |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `label` | object | The created label |
+|   ↳ `id` | string | Label ID |
+|   ↳ `name` | string | Label name |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `orderKey` | string | Order key in the label list |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+
+</ReferenceDetails>
+
+### Todoist Update Label
+
+Rename a personal label or change its color or favorite status. Give at least one field; fields left blank keep their value.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `labelId` | string | Yes | ID of the personal label to update |
+| `name` | string | No | New label name |
+| `color` | string | No | Color name: berry_red, red, orange, yellow, olive_green, lime_green, green, mint_green, teal, sky_blue, light_blue, blue, grape, violet, lavender, magenta, salmon, charcoal, grey or taupe. New labels default to charcoal |
+| `isFavorite` | boolean | No | Whether the label is a favorite |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `label` | object | The updated label |
+|   ↳ `id` | string | Label ID |
+|   ↳ `name` | string | Label name |
+|   ↳ `color` | string | Color name, such as charcoal |
+|   ↳ `orderKey` | string | Order key in the label list |
+|   ↳ `isFavorite` | boolean | Whether it is a favorite |
+
+</ReferenceDetails>
+
+### Todoist Delete Label
+
+Delete a personal label. It is removed from every task that has it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `labelId` | string | Yes | ID of the personal label to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the deleted label |
+
+</ReferenceDetails>
+
+### Todoist List Comments
+
+List the comments on a task or a project. Give exactly one of taskId or projectId. Returns one page; pass nextCursor back as cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `taskId` | string | No | ID of the task whose comments to list. Give this or projectId |
+| `projectId` | string | No | ID of the project whose comments to list. Give this or taskId |
+| `cursor` | string | No | Cursor from the nextCursor of the previous call, to fetch the next page. Send the same filters as that call |
+| `limit` | number | No | Results per page, from 1 to 200 \(default 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comments` | array | Comments on this page |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `content` | string | Comment text |
+|   ↳ `postedUid` | string | ID of the user who posted it |
+|   ↳ `postedAt` | string | When it was posted |
+|   ↳ `fileAttachment` | json | File attachment \(file_name, file_url, file_type, resource_type\), if any |
+|   ↳ `uidsToNotify` | array | IDs of the users notified about it |
+|   ↳ `reactions` | json | Reaction emoji mapped to the IDs of users who reacted |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+| `nextCursor` | string | Cursor for the next page, or null when there are no more results |
+
+</ReferenceDetails>
+
+### Todoist Get Comment
+
+Get a comment by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commentId` | string | Yes | ID of the comment |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comment` | object | The comment |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `content` | string | Comment text |
+|   ↳ `postedUid` | string | ID of the user who posted it |
+|   ↳ `postedAt` | string | When it was posted |
+|   ↳ `fileAttachment` | json | File attachment \(file_name, file_url, file_type, resource_type\), if any |
+|   ↳ `uidsToNotify` | array | IDs of the users notified about it |
+|   ↳ `reactions` | json | Reaction emoji mapped to the IDs of users who reacted |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+
+</ReferenceDetails>
+
+### Todoist Create Comment
+
+Add a comment to a task or a project. Give exactly one of taskId or projectId.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `content` | string | Yes | Comment text \(Markdown\) |
+| `taskId` | string | No | ID of the task to comment on. Give this or projectId |
+| `projectId` | string | No | ID of the project to comment on. Give this or taskId |
+| `uidsToNotify` | array | No | IDs of users to notify about the comment, as an array or comma-separated |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comment` | object | The created comment |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `content` | string | Comment text |
+|   ↳ `postedUid` | string | ID of the user who posted it |
+|   ↳ `postedAt` | string | When it was posted |
+|   ↳ `fileAttachment` | json | File attachment \(file_name, file_url, file_type, resource_type\), if any |
+|   ↳ `uidsToNotify` | array | IDs of the users notified about it |
+|   ↳ `reactions` | json | Reaction emoji mapped to the IDs of users who reacted |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+
+</ReferenceDetails>
+
+### Todoist Update Comment
+
+Replace the text of a comment.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commentId` | string | Yes | ID of the comment to update |
+| `content` | string | Yes | New comment text \(Markdown\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comment` | object | The updated comment, or null when Todoist made no change |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `content` | string | Comment text |
+|   ↳ `postedUid` | string | ID of the user who posted it |
+|   ↳ `postedAt` | string | When it was posted |
+|   ↳ `fileAttachment` | json | File attachment \(file_name, file_url, file_type, resource_type\), if any |
+|   ↳ `uidsToNotify` | array | IDs of the users notified about it |
+|   ↳ `reactions` | json | Reaction emoji mapped to the IDs of users who reacted |
+|   ↳ `isDeleted` | boolean | Whether it is deleted |
+
+</ReferenceDetails>
+
+### Todoist Delete Comment
+
+Delete a comment.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commentId` | string | Yes | ID of the comment to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the deleted comment |
+
+</ReferenceDetails>
+
+

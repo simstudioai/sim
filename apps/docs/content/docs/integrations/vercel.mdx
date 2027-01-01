@@ -10,12 +10,12 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Vercel](https://vercel.com/) to manage deployments, projects, domains, DNS records, environment variables, aliases, and Edge Config from a workflow. Deployment, project, and domain events can trigger workflows.
+Use [Vercel](https://vercel.com/) to manage and roll back deployments, and to manage projects, domains, DNS records, environment variables, aliases, Edge Config, webhooks, team members, and the activity log from a workflow. Deployment, project, and domain events can trigger workflows.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
 
-Integrate with Vercel to manage deployments, projects, domains, DNS records, environment variables, aliases, edge configs, teams, and more.
+Integrate with Vercel to manage deployments and instant rollbacks, projects, domains, DNS records, environment variables, aliases, Edge Configs, webhooks, deployment checks, team members, and the activity log.
 
 ## Actions
 
@@ -34,7 +34,10 @@ List deployments for a Vercel project or team
 | `state` | string | No | Filter by state: BUILDING, ERROR, INITIALIZING, QUEUED, READY, CANCELED, BLOCKED |
 | `app` | string | No | Filter by deployment name |
 | `since` | number | No | Get deployments created after this JavaScript timestamp |
-| `until` | number | No | Get deployments created before this JavaScript timestamp |
+| `until` | number | No | Get deployments created before this JavaScript timestamp. Pass the previous nextTimestamp output to fetch the next page |
+| `branch` | string | No | Filter deployments by Git branch name |
+| `sha` | string | No | Filter deployments by Git commit SHA |
+| `rollbackCandidate` | boolean | No | Only deployments that can \(true\) or cannot \(false\) be used for an instant rollback |
 | `limit` | number | No | Maximum number of deployments to return per request |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
@@ -51,10 +54,12 @@ List deployments for a Vercel project or team
 |   ↳ `target` | string | Target environment |
 |   ↳ `created` | number | Creation timestamp |
 |   ↳ `projectId` | string | Associated project ID |
-|   ↳ `source` | string | Deployment source: api-trigger-git-deploy, cli, clone/repo, git, import, import/repo, redeploy, v0-web |
+|   ↳ `source` | string | Deployment source: api-trigger-git-deploy, cli, clone/repo, drop, git, git-deploy-hook, import, import/repo, redeploy, v0-web |
 |   ↳ `inspectorUrl` | string | Vercel inspector URL |
 |   ↳ `checksState` | string | Checks state: completed, registered, running |
 |   ↳ `checksConclusion` | string | Checks conclusion: succeeded, failed, skipped, canceled |
+|   ↳ `readySubstate` | string | Substate when READY: STAGED, ROLLING, or PROMOTED |
+|   ↳ `isRollbackCandidate` | boolean | Whether the deployment can be used for an instant rollback |
 |   ↳ `errorMessage` | string | Deployment error message |
 |   ↳ `creator` | object | Creator information |
 |     ↳ `uid` | string | Creator user ID |
@@ -63,6 +68,7 @@ List deployments for a Vercel project or team
 |   ↳ `meta` | object | Git provider metadata \(key-value strings\) |
 | `count` | number | Number of deployments returned |
 | `hasMore` | boolean | Whether more deployments are available |
+| `nextTimestamp` | number | Pass as Until to fetch the next page of deployments |
 
 </ReferenceDetails>
 
@@ -88,13 +94,16 @@ Get details of a specific Vercel deployment
 | `id` | string | Deployment ID |
 | `name` | string | Deployment name |
 | `url` | string | Unique deployment URL |
-| `readyState` | string | Deployment ready state: QUEUED, BUILDING, ERROR, INITIALIZING, READY, CANCELED |
+| `readyState` | string | Deployment ready state: QUEUED, BUILDING, ERROR, INITIALIZING, READY, CANCELED, BLOCKED |
+| `readySubstate` | string | Substate when READY: STAGED, ROLLING, or PROMOTED |
+| `checksState` | string | State of all registered checks: registered, running, completed |
+| `checksConclusion` | string | Conclusion of checks: succeeded, failed, skipped, canceled |
 | `status` | string | Deployment status |
 | `target` | string | Target environment |
 | `createdAt` | number | Creation timestamp in milliseconds |
 | `buildingAt` | number | Build start timestamp |
 | `ready` | number | Ready timestamp |
-| `source` | string | Deployment source: cli, git, redeploy, import, v0-web, etc. |
+| `source` | string | Deployment source: api-trigger-git-deploy, cli, clone/repo, drop, git, git-deploy-hook, import, import/repo, redeploy, v0-web |
 | `alias` | array | Assigned aliases |
 | `regions` | array | Deployment regions |
 | `inspectorUrl` | string | Vercel inspector URL |
@@ -138,7 +147,11 @@ Create a new deployment or redeploy an existing one
 | `project` | string | No | Project ID \(overrides name for project lookup\) |
 | `deploymentId` | string | No | Existing deployment ID to redeploy |
 | `target` | string | No | Target environment: production, staging, or a custom environment identifier |
-| `gitSource` | string | No | JSON string defining the Git Repository source to deploy \(e.g. \{"type":"github","repo":"owner/repo","ref":"main"\}\) |
+| `gitSource` | string | No | JSON string defining the Git source to deploy, e.g. \{"type":"github","org":"owner","repo":"repo","ref":"main"\}, \{"type":"gitlab","projectId":123,"ref":"main"\}, or \{"type":"bitbucket","owner":"owner","slug":"repo","ref":"main"\} |
+| `customEnvironmentSlugOrId` | string | No | Slug or ID of a custom environment to deploy to, overriding target |
+| `withLatestCommit` | boolean | No | When redeploying \(deploymentId set\), deploy the latest commit of the branch instead of the original commit |
+| `meta` | json | No | Metadata key-value pairs to attach to the deployment \(e.g. \{"source":"sim"\}\); values must be strings |
+| `projectSettings` | json | No | Project settings for this deployment, e.g. \{"framework":"nextjs","buildCommand":"npm run build"\}. Required for the first deployment of a project without settings |
 | `forceNew` | string | No | Forces a new deployment even if there is a previous similar deployment \(0 or 1\) |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
@@ -150,7 +163,7 @@ Create a new deployment or redeploy an existing one
 | `id` | string | Deployment ID |
 | `name` | string | Deployment name |
 | `url` | string | Unique deployment URL |
-| `readyState` | string | Deployment ready state: QUEUED, BUILDING, ERROR, INITIALIZING, READY, CANCELED |
+| `readyState` | string | Deployment ready state: QUEUED, BUILDING, ERROR, INITIALIZING, READY, CANCELED, BLOCKED |
 | `projectId` | string | Associated project ID |
 | `createdAt` | number | Creation timestamp in milliseconds |
 | `alias` | array | Assigned aliases |
@@ -225,7 +238,7 @@ Get build and runtime events for a Vercel deployment
 | --------- | ---- | -------- | ----------- |
 | `deploymentId` | string | Yes | The unique deployment identifier or hostname |
 | `direction` | string | No | Order of events by timestamp: backward or forward \(default: forward\) |
-| `follow` | number | No | When set to 1, returns live events as they happen |
+| `follow` | number | No | Ignored, and kept so workflows that already set it still run: live streaming \(follow=1\) never ends, so the tool returns the events logged so far |
 | `limit` | number | No | Maximum number of events to return \(-1 for all\) |
 | `since` | number | No | Timestamp to start pulling build logs from |
 | `until` | number | No | Timestamp to stop pulling build logs at |
@@ -305,6 +318,58 @@ Promote a deployment by pointing the production deployment to the given deployme
 
 </ReferenceDetails>
 
+### Vercel Rollback Deployment
+
+Instantly roll back production traffic to a previous production deployment, without a rebuild
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | Project ID |
+| `deploymentId` | string | Yes | ID of the previous production deployment to roll back to |
+| `description` | string | No | Reason for the rollback |
+| `teamId` | string | No | Team ID to scope the request |
+| `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `rolledBack` | boolean | Whether Vercel accepted the rollback request |
+| `deploymentId` | string | The deployment production traffic now points to |
+
+</ReferenceDetails>
+
+### Vercel List Deployment Aliases
+
+List the aliases assigned to a Vercel deployment
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deploymentId` | string | Yes | The deployment ID to list aliases for |
+| `teamId` | string | No | Team ID to scope the request |
+| `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `aliases` | array | Aliases assigned to the deployment |
+|   ↳ `uid` | string | Alias ID |
+|   ↳ `alias` | string | Alias hostname |
+|   ↳ `created` | string | Creation date \(ISO 8601\) |
+|   ↳ `redirect` | string | Redirect target domain, when the alias is a redirect |
+| `count` | number | Number of aliases returned |
+
+</ReferenceDetails>
+
 ### Vercel List Projects
 
 List all projects in a Vercel team or account
@@ -317,6 +382,7 @@ List all projects in a Vercel team or account
 | --------- | ---- | -------- | ----------- |
 | `search` | string | No | Search projects by name |
 | `limit` | number | No | Maximum number of projects to return |
+| `repo` | string | No | Only return projects connected to this Git repository \(e.g. owner/repo\) |
 | `from` | string | No | Continuation token for pagination, taken from the previous response's pagination.next value. Query only projects updated after this timestamp or continuation token. |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
@@ -331,6 +397,7 @@ List all projects in a Vercel team or account
 |   ↳ `framework` | string | Framework |
 |   ↳ `rootDirectory` | string | Root directory of the project |
 |   ↳ `nodeVersion` | string | Node.js version |
+|   ↳ `paused` | boolean | Whether the project is paused |
 |   ↳ `createdAt` | number | Creation timestamp |
 |   ↳ `updatedAt` | number | Last updated timestamp |
 | `count` | number | Number of projects returned |
@@ -362,12 +429,18 @@ Get details of a specific Vercel project
 | `framework` | string | Project framework |
 | `rootDirectory` | string | Root directory of the project |
 | `nodeVersion` | string | Node.js version |
+| `buildCommand` | string | Custom build command |
+| `devCommand` | string | Custom dev server command |
+| `installCommand` | string | Custom install command |
+| `outputDirectory` | string | Custom output directory |
+| `paused` | boolean | Whether the project is paused |
 | `createdAt` | number | Creation timestamp |
 | `updatedAt` | number | Last updated timestamp |
 | `link` | object | Git repository connection |
 |   ↳ `type` | string | Repository type \(github, gitlab, bitbucket\) |
 |   ↳ `repo` | string | Repository name |
 |   ↳ `org` | string | Organization or owner |
+|   ↳ `productionBranch` | string | Git branch that deploys to production |
 
 </ReferenceDetails>
 
@@ -382,14 +455,17 @@ Create a new Vercel project
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `name` | string | Yes | Project name |
-| `framework` | string | No | Project framework \(e.g. nextjs, remix, vite\) |
-| `gitRepository` | json | No | Git repository connection object with type and repo |
+| `framework` | string | No | Project framework \(e.g. nextjs, remix, vite\). Use "other" for the Other preset with no framework detection |
+| `gitRepository` | json | No | Git repository to connect, e.g. \{"type":"github","repo":"owner/repo"\}. Type is one of github, gitlab, bitbucket |
+| `environmentVariables` | json | No | Environment variables to create with the project, e.g. \[\{"key":"API_URL","value":"https://example.com","target":["production","preview"],"type":"plain"\}] |
 | `buildCommand` | string | No | Custom build command |
 | `outputDirectory` | string | No | Custom output directory |
 | `installCommand` | string | No | Custom install command |
 | `rootDirectory` | string | No | Subdirectory of the repository the project lives in \(for monorepos\) |
 | `nodeVersion` | string | No | Node.js version to use \(e.g. 22.x, 20.x, 18.x\) |
 | `devCommand` | string | No | Custom dev server command |
+| `commandForIgnoringBuildStep` | string | No | Command that decides whether to skip a build \(exit code 0 skips, 1 builds\), e.g. git diff --quiet HEAD^ HEAD ./ |
+| `serverlessFunctionRegion` | string | No | Region to deploy Vercel Functions in \(e.g. iad1, sfo1, fra1\) |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
 
@@ -417,13 +493,15 @@ Update an existing Vercel project
 | --------- | ---- | -------- | ----------- |
 | `projectId` | string | Yes | Project ID or name |
 | `name` | string | No | New project name |
-| `framework` | string | No | Project framework \(e.g. nextjs, remix, vite\) |
+| `framework` | string | No | Project framework \(e.g. nextjs, remix, vite\). Use "other" for the Other preset with no framework detection |
 | `buildCommand` | string | No | Custom build command |
 | `outputDirectory` | string | No | Custom output directory |
 | `installCommand` | string | No | Custom install command |
 | `rootDirectory` | string | No | Subdirectory of the repository the project lives in \(for monorepos\) |
 | `nodeVersion` | string | No | Node.js version to use \(e.g. 22.x, 20.x, 18.x\) |
 | `devCommand` | string | No | Custom dev server command |
+| `commandForIgnoringBuildStep` | string | No | Command that decides whether to skip a build \(exit code 0 skips, 1 builds\), e.g. git diff --quiet HEAD^ HEAD ./ |
+| `serverlessFunctionRegion` | string | No | Region to deploy Vercel Functions in \(e.g. iad1, sfo1, fra1\) |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
 
@@ -478,8 +556,8 @@ Pause a Vercel project
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Project ID |
-| `name` | string | Project name |
+| `id` | string | The project ID the request was made for |
+| `name` | string | Always null: this endpoint returns no body. Use Get Project for the name |
 | `paused` | boolean | Whether the project is paused |
 
 </ReferenceDetails>
@@ -502,8 +580,8 @@ Unpause a Vercel project
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Project ID |
-| `name` | string | Project name |
+| `id` | string | The project ID the request was made for |
+| `name` | string | Always null: this endpoint returns no body. Use Get Project for the name |
 | `paused` | boolean | Whether the project is paused |
 
 </ReferenceDetails>
@@ -521,7 +599,11 @@ List all domains for a Vercel project
 | `projectId` | string | Yes | Project ID or name |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
-| `limit` | number | No | Maximum number of domains to return |
+| `limit` | number | No | Maximum number of domains to return \(max 100\) |
+| `target` | string | No | Only return domains for this target: production or preview |
+| `verified` | boolean | No | Only return verified \(true\) or unverified \(false\) domains |
+| `since` | number | No | Only domains created after this timestamp, in milliseconds |
+| `until` | number | No | Only domains created before this timestamp, in milliseconds. Pass the previous nextTimestamp output to fetch the next page |
 
 #### Output
 
@@ -535,6 +617,7 @@ List all domains for a Vercel project
 |   ↳ `redirectStatusCode` | number | Redirect status code |
 |   ↳ `verified` | boolean | Whether the domain is verified |
 |   ↳ `gitBranch` | string | Git branch for the domain |
+|   ↳ `customEnvironmentId` | string | Custom environment the domain is linked to |
 |   ↳ `verification` | array | Domain verification challenges \(type, domain, value, reason\) |
 |     ↳ `type` | string | Challenge type |
 |     ↳ `domain` | string | Domain to add the record to |
@@ -544,6 +627,44 @@ List all domains for a Vercel project
 |   ↳ `updatedAt` | number | Last updated timestamp |
 | `count` | number | Number of domains returned |
 | `hasMore` | boolean | Whether more domains are available |
+| `nextTimestamp` | number | Pass as Until to fetch the next page of domains |
+
+</ReferenceDetails>
+
+### Vercel Get Project Domain
+
+Get a domain on a Vercel project, including its verification status and challenges
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | Project ID or name |
+| `domain` | string | Yes | The project domain name |
+| `teamId` | string | No | Team ID to scope the request |
+| `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `name` | string | Domain name |
+| `apexName` | string | Apex domain name |
+| `projectId` | string | Project ID the domain belongs to |
+| `verified` | boolean | Whether the domain is verified for the project |
+| `redirect` | string | Redirect target domain |
+| `redirectStatusCode` | number | HTTP status code for redirect \(301, 302, 307, 308\) |
+| `gitBranch` | string | Git branch for the domain |
+| `customEnvironmentId` | string | Custom environment the domain is linked to |
+| `verification` | array | Verification challenges, one of which must be completed to verify the domain |
+|   ↳ `type` | string | Verification type \(e.g. TXT\) |
+|   ↳ `domain` | string | Domain for the verification record |
+|   ↳ `value` | string | Verification value |
+|   ↳ `reason` | string | Reason for verification |
+| `createdAt` | number | Creation timestamp |
+| `updatedAt` | number | Last updated timestamp |
 
 </ReferenceDetails>
 
@@ -559,6 +680,7 @@ Add a domain to a Vercel project
 | --------- | ---- | -------- | ----------- |
 | `projectId` | string | Yes | Project ID or name |
 | `domain` | string | Yes | Domain name to add |
+| `customEnvironmentId` | string | No | ID of the custom environment to link the domain to |
 | `redirect` | string | No | Target domain for redirect |
 | `redirectStatusCode` | number | No | HTTP status code for redirect \(301, 302, 307, 308\) |
 | `gitBranch` | string | No | Git branch to link the domain to |
@@ -574,6 +696,7 @@ Add a domain to a Vercel project
 | `projectId` | string | Project ID the domain belongs to |
 | `verified` | boolean | Whether the domain is verified |
 | `gitBranch` | string | Git branch for the domain |
+| `customEnvironmentId` | string | Custom environment the domain is linked to |
 | `redirect` | string | Redirect target domain |
 | `redirectStatusCode` | number | HTTP status code for redirect \(301, 302, 307, 308\) |
 | `verification` | array | Domain verification challenges \(type, domain, value, reason\) |
@@ -600,6 +723,7 @@ Remove a domain from a Vercel project
 | `domain` | string | Yes | Domain name to remove |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
+| `removeRedirects` | boolean | No | Also remove every project domain that redirects to this domain |
 
 #### Output
 
@@ -690,7 +814,7 @@ Retrieve environment variables for a Vercel project
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `projectId` | string | Yes | Project ID or name |
-| `decrypt` | boolean | No | If true, decrypted variable values are returned instead of ciphertext |
+| `decrypt` | boolean | No | Deprecated by Vercel: use Get Environment Variable to read one decrypted value. If true, decrypted values are returned where Vercel still allows it |
 | `gitBranch` | string | No | Filter results to the environment variables for this git branch \(must have target=preview\) |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
@@ -713,6 +837,38 @@ Retrieve environment variables for a Vercel project
 
 </ReferenceDetails>
 
+### Vercel Get Environment Variable
+
+Get one environment variable of a Vercel project, with its decrypted value where Vercel allows it
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | Project ID or name |
+| `envId` | string | Yes | Environment variable ID |
+| `teamId` | string | No | Team ID to scope the request |
+| `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Environment variable ID |
+| `key` | string | Variable name |
+| `value` | string | Variable value; null when Vercel does not return it \(e.g. sensitive variables\) |
+| `decrypted` | boolean | Whether the returned value is decrypted |
+| `type` | string | Variable type: system, encrypted, plain, sensitive, or secret |
+| `target` | array | Target environments \(production, preview, development\) |
+| `gitBranch` | string | Git branch filter |
+| `comment` | string | Comment on the variable |
+| `createdAt` | number | Creation timestamp |
+| `updatedAt` | number | Last updated timestamp |
+
+</ReferenceDetails>
+
 ### Vercel Create Environment Variable
 
 Create an environment variable for a Vercel project
@@ -730,6 +886,7 @@ Create an environment variable for a Vercel project
 | `type` | string | No | Variable type: system, encrypted, plain, or sensitive \(default: plain\) |
 | `gitBranch` | string | No | Git branch to associate with the variable \(requires target to include preview\) |
 | `comment` | string | No | Comment to add context to the variable \(max 500 characters\) |
+| `upsert` | boolean | No | If the variable already exists, update its value instead of failing |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
 
@@ -820,6 +977,8 @@ List all domains in a Vercel account or team
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `limit` | number | No | Maximum number of domains to return \(default 20\) |
+| `since` | number | No | Only domains created after this timestamp, in milliseconds |
+| `until` | number | No | Only domains created before this timestamp, in milliseconds. Pass the previous nextTimestamp output to fetch the next page |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
 
@@ -849,6 +1008,7 @@ List all domains in a Vercel account or team
 |   ↳ `transferStartedAt` | number | Transfer start timestamp |
 | `count` | number | Number of domains returned |
 | `hasMore` | boolean | Whether more domains are available |
+| `nextTimestamp` | number | Pass as Until to fetch the next page of domains |
 
 </ReferenceDetails>
 
@@ -963,6 +1123,7 @@ Get the configuration for a domain in a Vercel account
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `domain` | string | Yes | The domain name to get configuration for |
+| `projectIdOrName` | string | No | Project ID or name the domain will be added to, for recommendations before the domain is linked to a project |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
 
@@ -994,6 +1155,8 @@ List all DNS records for a domain in a Vercel account
 | --------- | ---- | -------- | ----------- |
 | `domain` | string | Yes | The domain name to list records for |
 | `limit` | number | No | Maximum number of records to return |
+| `since` | number | No | Only records created after this timestamp, in milliseconds |
+| `until` | number | No | Only records created before this timestamp, in milliseconds. Pass the previous nextTimestamp output to fetch the next page |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
 
@@ -1016,6 +1179,7 @@ List all DNS records for a domain in a Vercel account
 |   ↳ `comment` | string | Record comment |
 | `count` | number | Number of records returned |
 | `hasMore` | boolean | Whether more records are available |
+| `nextTimestamp` | number | Pass as Until to fetch the next page of records |
 
 </ReferenceDetails>
 
@@ -1135,6 +1299,8 @@ List aliases for a Vercel project or team
 | `projectId` | string | No | Filter aliases by project ID |
 | `domain` | string | No | Filter aliases by domain |
 | `limit` | number | No | Maximum number of aliases to return |
+| `since` | number | No | Only aliases created after this timestamp, in milliseconds |
+| `until` | number | No | Only aliases created before this timestamp, in milliseconds. Pass the previous nextTimestamp output to fetch the next page |
 | `teamId` | string | No | Team ID to scope the request |
 | `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
 
@@ -1156,6 +1322,7 @@ List aliases for a Vercel project or team
 |   ↳ `redirectStatusCode` | number | HTTP status code for redirect \(301, 302, 307, or 308\) |
 | `count` | number | Number of aliases returned |
 | `hasMore` | boolean | Whether more aliases are available |
+| `nextTimestamp` | number | Pass as Until to fetch the next page of aliases |
 
 </ReferenceDetails>
 
@@ -1353,6 +1520,35 @@ Get all items in an Edge Config store
 
 </ReferenceDetails>
 
+### Vercel Get Edge Config Item
+
+Get a single item from an Edge Config store by its key
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `edgeConfigId` | string | Yes | Edge Config ID |
+| `itemKey` | string | Yes | Key of the item to read |
+| `teamId` | string | No | Team ID to scope the request |
+| `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `exists` | boolean | Whether the key exists in the Edge Config |
+| `key` | string | Item key |
+| `value` | json | Item value \(any JSON value\); null when the key does not exist |
+| `description` | string | Item description |
+| `edgeConfigId` | string | Parent Edge Config ID |
+| `createdAt` | number | Creation timestamp; null when the key does not exist |
+| `updatedAt` | number | Last update timestamp; null when the key does not exist |
+
+</ReferenceDetails>
+
 ### Vercel Update Edge Config Items
 
 Create, update, upsert, or delete items in an Edge Config store
@@ -1372,6 +1568,7 @@ Create, update, upsert, or delete items in an Edge Config store
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | string | Operation status |
+| `digest` | string | New digest of the Edge Config after the update |
 
 </ReferenceDetails>
 
@@ -1506,7 +1703,7 @@ Delete a webhook from a Vercel team
 
 ### Vercel Create Check
 
-Create a new deployment check
+Create a new deployment check. Vercel accepts this only from an integration (OAuth2) token; a personal access token gets a 400
 
 <ReferenceDetails>
 
@@ -1626,7 +1823,7 @@ List all checks for a deployment
 
 ### Vercel Update Check
 
-Update an existing deployment check
+Update an existing deployment check. Vercel accepts this only from an integration (OAuth2) token; a personal access token gets a 400
 
 <ReferenceDetails>
 
@@ -1816,6 +2013,80 @@ List all members of a Vercel team
 
 </ReferenceDetails>
 
+### Vercel Invite Team Member
+
+Invite a user to a Vercel team by email. Requires an OWNER token
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | The team ID to invite the user to |
+| `email` | string | Yes | Email address of the user to invite |
+| `role` | string | No | Team role: OWNER, MEMBER, DEVELOPER, SECURITY, BILLING, VIEWER, VIEWER_FOR_PLUS, or CONTRIBUTOR \(default VIEWER\) |
+| `projects` | json | No | Project roles to grant, e.g. \[\{"projectId":"prj_123","role":"PROJECT_DEVELOPER"\}\]. Roles: ADMIN, PROJECT_VIEWER, PROJECT_DEVELOPER, PROJECT_GUEST |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `uid` | string | ID of the invited user |
+| `username` | string | Username of the invited user |
+| `email` | string | Email of the invited user |
+| `role` | string | Role used for the invitation |
+| `teamRoles` | array | Team roles of the user |
+| `teamPermissions` | array | Team permissions of the user |
+
+</ReferenceDetails>
+
+### Vercel Update Team Member
+
+Change a Vercel team member's team or project roles, or confirm a user who requested access. Requires an OWNER token
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | The team ID |
+| `uid` | string | Yes | User ID of the team member |
+| `role` | string | No | New team role: OWNER, MEMBER, DEVELOPER, SECURITY, BILLING, VIEWER, VIEWER_FOR_PLUS, or CONTRIBUTOR |
+| `confirmed` | boolean | No | Set to true to accept a user who requested access to the team |
+| `projects` | json | No | Project roles to set, e.g. \[\{"projectId":"prj_123","role":"PROJECT_DEVELOPER"\}\]. Roles: ADMIN, PROJECT_VIEWER, PROJECT_DEVELOPER; null removes the project role |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the team |
+
+</ReferenceDetails>
+
+### Vercel Remove Team Member
+
+Remove a member from a Vercel team, dismiss an access request, or leave the team
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | The team ID |
+| `uid` | string | Yes | User ID of the member to remove |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the team |
+| `removed` | boolean | Whether the member was removed |
+
+</ReferenceDetails>
+
 ### Vercel Get User
 
 Get information about the authenticated Vercel user
@@ -1843,6 +2114,40 @@ Get information about the authenticated Vercel user
 |   ↳ `blockedAt` | number | When the account was blocked |
 |   ↳ `reason` | string | Reason for the block |
 | `hasTrialAvailable` | boolean | Whether a trial is available |
+
+</ReferenceDetails>
+
+### Vercel List Activity Events
+
+List activity events (deployments, domain changes, member changes, logins) for the user or team
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Maximum number of events to return |
+| `since` | number | No | Only events created after this timestamp, in milliseconds |
+| `until` | number | No | Only events created before this timestamp, in milliseconds. To page back, pass the oldest createdAt returned |
+| `types` | string | No | Comma-separated event types to include \(e.g. deployment,project-created,domain-created\) |
+| `principalId` | string | No | For team events, only include events generated by this user or principal ID |
+| `projectIds` | string | No | Comma-separated project IDs to filter events by |
+| `teamId` | string | No | Team ID to list team events instead of personal events |
+| `slug` | string | No | Team slug to scope the request \(alternative to teamId\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `events` | array | Activity events |
+|   ↳ `id` | string | Event ID |
+|   ↳ `type` | string | Event type |
+|   ↳ `text` | string | Human-readable description of the event |
+|   ↳ `createdAt` | number | Timestamp of the event in milliseconds |
+|   ↳ `principalId` | string | ID of the user or principal that generated the event |
+|   ↳ `userId` | string | ID of the user that generated the event, when a user did |
+| `count` | number | Number of events returned |
 
 </ReferenceDetails>
 

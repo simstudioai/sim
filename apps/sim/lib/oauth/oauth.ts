@@ -130,6 +130,7 @@ import {
   MonacoIcon,
   MondayIcon,
   MySQLIcon,
+  NetlifyIcon,
   NetSuiteIcon,
   NewRelicIcon,
   NotionIcon,
@@ -185,6 +186,7 @@ import {
   ThriveIcon,
   TikTokIcon,
   TinybirdIcon,
+  TodoistIcon,
   TrelloIcon,
   TriggerDevIcon,
   TwilioIcon,
@@ -3756,6 +3758,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'typeform',
   },
+  netlify: {
+    name: 'Netlify',
+    icon: NetlifyIcon,
+    services: {
+      netlify: {
+        name: 'Netlify',
+        description:
+          'Manage Netlify sites, deploys, builds, build hooks, environment variables, forms, and DNS.',
+        providerId: 'netlify',
+        serviceAccountProviderId: 'netlify-service-account',
+        icon: NetlifyIcon,
+        baseProviderIcon: NetlifyIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'netlify',
+  },
   vercel: {
     name: 'Vercel',
     icon: VercelIcon,
@@ -3897,6 +3917,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'tinybird',
+  },
+  todoist: {
+    name: 'Todoist',
+    icon: TodoistIcon,
+    services: {
+      todoist: {
+        name: 'Todoist',
+        description: 'Manage tasks, projects, sections, labels and comments in Todoist.',
+        providerId: 'todoist',
+        serviceAccountProviderId: 'todoist-service-account',
+        icon: TodoistIcon,
+        baseProviderIcon: TodoistIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'todoist',
   },
   dynatrace: {
     name: 'Dynatrace',

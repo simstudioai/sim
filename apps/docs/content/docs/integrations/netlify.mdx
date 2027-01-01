@@ -1,0 +1,1718 @@
+---
+title: Netlify
+description: Manage Netlify sites, deploys, builds, environment variables, forms, and DNS
+integration:
+  type: "netlify"
+  color: "#131619"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Netlify](https://www.netlify.com/) is a platform for building, deploying, and hosting websites and web apps from Git.
+
+With the Netlify block, you can:
+
+- **Manage sites**: list, create, update, and delete sites, and purge a site's CDN cache
+- **Control deploys and builds**: start builds, follow deploys, and cancel, lock, restore, or roll back a deploy
+- **Configure sites**: manage build hooks, team and site environment variables, DNS zones and records, and deploy keys
+- **Handle forms**: list forms and their submissions, and delete spam or unwanted submissions
+
+Connect it with a Netlify personal access token, created under User settings > Applications > Personal access tokens. The token acts as you in every team you belong to.
+
+In Sim, the Netlify block lets your agents rebuild a site when content changes, alert your team about failed deploys, roll back a bad release, and move form submissions into tables or other tools.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Manage Netlify sites and their deploys: list, create, update and delete sites, start builds, cancel, lock, restore and roll back deploys, manage build hooks and environment variables, read and delete form submissions, manage DNS zones and records and deploy keys, purge the CDN cache, and read the current user and teams.
+
+## Actions
+
+### Netlify List Sites
+
+List Netlify sites (projects) the user can access, or the sites of one team, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountSlug` | string | No | Team slug; when set, lists only that team’s sites |
+| `name` | string | No | Only return sites whose name matches this text |
+| `filter` | string | No | Which sites to list: all, owner or guest. Ignored when a team slug is set |
+| `page` | number | No | Page number to return, starting at 1 |
+| `perPage` | number | No | Items per page, from 1 to 100 \(Netlify returns 100 by default\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sites` | array | Sites |
+|   ↳ `id` | string | Site ID |
+|   ↳ `name` | string | Site name \(slug\) |
+|   ↳ `state` | string | Site state |
+|   ↳ `plan` | string | Site plan |
+|   ↳ `url` | string | Site URL |
+|   ↳ `sslUrl` | string | Site HTTPS URL |
+|   ↳ `adminUrl` | string | Netlify dashboard URL for the site |
+|   ↳ `deployUrl` | string | URL of the current deploy |
+|   ↳ `screenshotUrl` | string | Screenshot URL |
+|   ↳ `customDomain` | string | Custom domain |
+|   ↳ `domainAliases` | array | Domain aliases |
+|   ↳ `ssl` | boolean | Whether HTTPS is enabled |
+|   ↳ `forceSsl` | boolean | Whether HTTP requests redirect to HTTPS |
+|   ↳ `managedDns` | boolean | Whether Netlify manages the DNS |
+|   ↳ `accountId` | string | Team ID |
+|   ↳ `accountName` | string | Team name |
+|   ↳ `accountSlug` | string | Team slug |
+|   ↳ `gitProvider` | string | Connected Git provider |
+|   ↳ `buildImage` | string | Build image |
+|   ↳ `functionsRegion` | string | Functions region |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `publishedDeploy` | json | Currently published deploy |
+|     ↳ `id` | string | Deploy ID |
+|     ↳ `state` | string | Deploy state |
+|     ↳ `branch` | string | Git branch |
+|     ↳ `commitRef` | string | Git commit SHA |
+|     ↳ `context` | string | Deploy context |
+|     ↳ `title` | string | Deploy title |
+|     ↳ `deploySslUrl` | string | Unique HTTPS URL of the deploy |
+|     ↳ `publishedAt` | string | Publish time |
+|   ↳ `buildSettings` | json | Linked repository and build settings |
+|     ↳ `provider` | string | Git provider |
+|     ↳ `repoUrl` | string | Repository URL |
+|     ↳ `repoPath` | string | Repository path |
+|     ↳ `repoBranch` | string | Production branch |
+|     ↳ `cmd` | string | Build command |
+|     ↳ `dir` | string | Publish directory |
+|     ↳ `functionsDir` | string | Functions directory |
+|     ↳ `stopBuilds` | boolean | Whether automatic builds are stopped |
+| `nextPage` | number | Next page number from the Link header; null on the last page |
+
+</ReferenceDetails>
+
+### Netlify Get Site
+
+Get a Netlify site (project), including its published deploy and build settings.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `site` | json | Site |
+|   ↳ `id` | string | Site ID |
+|   ↳ `name` | string | Site name \(slug\) |
+|   ↳ `state` | string | Site state |
+|   ↳ `plan` | string | Site plan |
+|   ↳ `url` | string | Site URL |
+|   ↳ `sslUrl` | string | Site HTTPS URL |
+|   ↳ `adminUrl` | string | Netlify dashboard URL for the site |
+|   ↳ `deployUrl` | string | URL of the current deploy |
+|   ↳ `screenshotUrl` | string | Screenshot URL |
+|   ↳ `customDomain` | string | Custom domain |
+|   ↳ `domainAliases` | array | Domain aliases |
+|   ↳ `ssl` | boolean | Whether HTTPS is enabled |
+|   ↳ `forceSsl` | boolean | Whether HTTP requests redirect to HTTPS |
+|   ↳ `managedDns` | boolean | Whether Netlify manages the DNS |
+|   ↳ `accountId` | string | Team ID |
+|   ↳ `accountName` | string | Team name |
+|   ↳ `accountSlug` | string | Team slug |
+|   ↳ `gitProvider` | string | Connected Git provider |
+|   ↳ `buildImage` | string | Build image |
+|   ↳ `functionsRegion` | string | Functions region |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `publishedDeploy` | json | Currently published deploy |
+|     ↳ `id` | string | Deploy ID |
+|     ↳ `state` | string | Deploy state |
+|     ↳ `branch` | string | Git branch |
+|     ↳ `commitRef` | string | Git commit SHA |
+|     ↳ `context` | string | Deploy context |
+|     ↳ `title` | string | Deploy title |
+|     ↳ `deploySslUrl` | string | Unique HTTPS URL of the deploy |
+|     ↳ `publishedAt` | string | Publish time |
+|   ↳ `buildSettings` | json | Linked repository and build settings |
+|     ↳ `provider` | string | Git provider |
+|     ↳ `repoUrl` | string | Repository URL |
+|     ↳ `repoPath` | string | Repository path |
+|     ↳ `repoBranch` | string | Production branch |
+|     ↳ `cmd` | string | Build command |
+|     ↳ `dir` | string | Publish directory |
+|     ↳ `functionsDir` | string | Functions directory |
+|     ↳ `stopBuilds` | boolean | Whether automatic builds are stopped |
+
+</ReferenceDetails>
+
+### Netlify Create Site
+
+Create a Netlify site (project), optionally in a specific team and linked to a Git repository.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountSlug` | string | No | Team slug to create the site in |
+| `name` | string | No | Site name, used in the site’s netlify.app subdomain |
+| `customDomain` | string | No | Custom domain, such as www.example.com |
+| `domainAliases` | json | No | Domain aliases, as a JSON array or comma-separated list |
+| `password` | string | No | Password visitors must enter to view the site |
+| `forceSsl` | boolean | No | Redirect HTTP requests to HTTPS |
+| `repo` | json | No | Repository and build settings as a JSON object, such as \{"provider":"github","repo_path":"owner/repo","repo_branch":"main","cmd":"npm run build","dir":"dist"\} |
+| `configureDns` | boolean | No | Create DNS records for the custom domain in Netlify DNS |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `site` | json | Created site |
+|   ↳ `id` | string | Site ID |
+|   ↳ `name` | string | Site name \(slug\) |
+|   ↳ `state` | string | Site state |
+|   ↳ `plan` | string | Site plan |
+|   ↳ `url` | string | Site URL |
+|   ↳ `sslUrl` | string | Site HTTPS URL |
+|   ↳ `adminUrl` | string | Netlify dashboard URL for the site |
+|   ↳ `deployUrl` | string | URL of the current deploy |
+|   ↳ `screenshotUrl` | string | Screenshot URL |
+|   ↳ `customDomain` | string | Custom domain |
+|   ↳ `domainAliases` | array | Domain aliases |
+|   ↳ `ssl` | boolean | Whether HTTPS is enabled |
+|   ↳ `forceSsl` | boolean | Whether HTTP requests redirect to HTTPS |
+|   ↳ `managedDns` | boolean | Whether Netlify manages the DNS |
+|   ↳ `accountId` | string | Team ID |
+|   ↳ `accountName` | string | Team name |
+|   ↳ `accountSlug` | string | Team slug |
+|   ↳ `gitProvider` | string | Connected Git provider |
+|   ↳ `buildImage` | string | Build image |
+|   ↳ `functionsRegion` | string | Functions region |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `publishedDeploy` | json | Currently published deploy |
+|     ↳ `id` | string | Deploy ID |
+|     ↳ `state` | string | Deploy state |
+|     ↳ `branch` | string | Git branch |
+|     ↳ `commitRef` | string | Git commit SHA |
+|     ↳ `context` | string | Deploy context |
+|     ↳ `title` | string | Deploy title |
+|     ↳ `deploySslUrl` | string | Unique HTTPS URL of the deploy |
+|     ↳ `publishedAt` | string | Publish time |
+|   ↳ `buildSettings` | json | Linked repository and build settings |
+|     ↳ `provider` | string | Git provider |
+|     ↳ `repoUrl` | string | Repository URL |
+|     ↳ `repoPath` | string | Repository path |
+|     ↳ `repoBranch` | string | Production branch |
+|     ↳ `cmd` | string | Build command |
+|     ↳ `dir` | string | Publish directory |
+|     ↳ `functionsDir` | string | Functions directory |
+|     ↳ `stopBuilds` | boolean | Whether automatic builds are stopped |
+
+</ReferenceDetails>
+
+### Netlify Update Site
+
+Update a Netlify site’s name, custom domain, domain aliases, password, HTTPS redirect, or linked repository. Only the fields you set change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+| `name` | string | No | Site name, used in the site’s netlify.app subdomain |
+| `customDomain` | string | No | Custom domain, such as www.example.com |
+| `domainAliases` | json | No | Domain aliases, as a JSON array or comma-separated list |
+| `password` | string | No | Password visitors must enter to view the site |
+| `forceSsl` | boolean | No | Redirect HTTP requests to HTTPS |
+| `repo` | json | No | Repository and build settings as a JSON object, such as \{"provider":"github","repo_path":"owner/repo","repo_branch":"main","cmd":"npm run build","dir":"dist"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `site` | json | Updated site |
+|   ↳ `id` | string | Site ID |
+|   ↳ `name` | string | Site name \(slug\) |
+|   ↳ `state` | string | Site state |
+|   ↳ `plan` | string | Site plan |
+|   ↳ `url` | string | Site URL |
+|   ↳ `sslUrl` | string | Site HTTPS URL |
+|   ↳ `adminUrl` | string | Netlify dashboard URL for the site |
+|   ↳ `deployUrl` | string | URL of the current deploy |
+|   ↳ `screenshotUrl` | string | Screenshot URL |
+|   ↳ `customDomain` | string | Custom domain |
+|   ↳ `domainAliases` | array | Domain aliases |
+|   ↳ `ssl` | boolean | Whether HTTPS is enabled |
+|   ↳ `forceSsl` | boolean | Whether HTTP requests redirect to HTTPS |
+|   ↳ `managedDns` | boolean | Whether Netlify manages the DNS |
+|   ↳ `accountId` | string | Team ID |
+|   ↳ `accountName` | string | Team name |
+|   ↳ `accountSlug` | string | Team slug |
+|   ↳ `gitProvider` | string | Connected Git provider |
+|   ↳ `buildImage` | string | Build image |
+|   ↳ `functionsRegion` | string | Functions region |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `publishedDeploy` | json | Currently published deploy |
+|     ↳ `id` | string | Deploy ID |
+|     ↳ `state` | string | Deploy state |
+|     ↳ `branch` | string | Git branch |
+|     ↳ `commitRef` | string | Git commit SHA |
+|     ↳ `context` | string | Deploy context |
+|     ↳ `title` | string | Deploy title |
+|     ↳ `deploySslUrl` | string | Unique HTTPS URL of the deploy |
+|     ↳ `publishedAt` | string | Publish time |
+|   ↳ `buildSettings` | json | Linked repository and build settings |
+|     ↳ `provider` | string | Git provider |
+|     ↳ `repoUrl` | string | Repository URL |
+|     ↳ `repoPath` | string | Repository path |
+|     ↳ `repoBranch` | string | Production branch |
+|     ↳ `cmd` | string | Build command |
+|     ↳ `dir` | string | Publish directory |
+|     ↳ `functionsDir` | string | Functions directory |
+|     ↳ `stopBuilds` | boolean | Whether automatic builds are stopped |
+
+</ReferenceDetails>
+
+### Netlify Delete Site
+
+Permanently delete a Netlify site (project) and all of its deploys.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the site was deleted |
+
+</ReferenceDetails>
+
+### Netlify Purge Cache
+
+Purge a site’s cached content from Netlify’s CDN, either everything or only responses with the given cache tags. The purge is queued and spreads across the CDN asynchronously.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID |
+| `cacheTags` | json | No | Cache tags to purge, as a JSON array or comma-separated list; omit to purge the whole site |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `purged` | boolean | Whether the purge was queued |
+
+</ReferenceDetails>
+
+### Netlify List Deploys
+
+List a Netlify site’s deploys, newest first, one page at a time, optionally filtered by state, branch, or production.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+| `state` | string | No | Only return deploys in this state: new, pending_review, accepted, rejected, enqueued, building, uploading, uploaded, preparing, prepared, processing, processed, ready, error or retrying |
+| `branch` | string | No | Only return deploys of this Git branch |
+| `production` | boolean | No | Only return production deploys |
+| `deployPreviews` | boolean | No | Only return deploy previews |
+| `latestPublished` | boolean | No | Only return the latest published deploy |
+| `page` | number | No | Page number to return, starting at 1 |
+| `perPage` | number | No | Items per page, from 1 to 100 \(Netlify returns 100 by default\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deploys` | array | Deploys |
+|   ↳ `id` | string | Deploy ID |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `buildId` | string | Build ID |
+|   ↳ `state` | string | Deploy state, such as building, ready or error |
+|   ↳ `name` | string | Site name |
+|   ↳ `url` | string | Site URL |
+|   ↳ `sslUrl` | string | Site HTTPS URL |
+|   ↳ `adminUrl` | string | Netlify dashboard URL for the site |
+|   ↳ `deployUrl` | string | Unique URL of this deploy |
+|   ↳ `deploySslUrl` | string | Unique HTTPS URL of this deploy |
+|   ↳ `screenshotUrl` | string | Screenshot URL |
+|   ↳ `branch` | string | Git branch |
+|   ↳ `commitRef` | string | Git commit SHA |
+|   ↳ `commitUrl` | string | Git commit URL |
+|   ↳ `context` | string | Deploy context, such as production, deploy-preview or branch-deploy |
+|   ↳ `title` | string | Deploy title |
+|   ↳ `reviewId` | number | Pull or merge request number for a deploy preview |
+|   ↳ `reviewUrl` | string | Pull or merge request URL |
+|   ↳ `draft` | boolean | Whether this is a draft deploy |
+|   ↳ `locked` | boolean | Whether the deploy is locked |
+|   ↳ `skipped` | boolean | Whether the deploy was skipped |
+|   ↳ `errorMessage` | string | Error message when the deploy failed |
+|   ↳ `framework` | string | Detected framework |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `publishedAt` | string | Publish time |
+| `nextPage` | number | Next page number from the Link header; null on the last page |
+
+</ReferenceDetails>
+
+### Netlify Get Deploy
+
+Get a Netlify deploy by its ID, including its state, branch, commit, and URLs.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deployId` | string | Yes | Deploy ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deploy` | json | Deploy |
+|   ↳ `id` | string | Deploy ID |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `buildId` | string | Build ID |
+|   ↳ `state` | string | Deploy state, such as building, ready or error |
+|   ↳ `name` | string | Site name |
+|   ↳ `url` | string | Site URL |
+|   ↳ `sslUrl` | string | Site HTTPS URL |
+|   ↳ `adminUrl` | string | Netlify dashboard URL for the site |
+|   ↳ `deployUrl` | string | Unique URL of this deploy |
+|   ↳ `deploySslUrl` | string | Unique HTTPS URL of this deploy |
+|   ↳ `screenshotUrl` | string | Screenshot URL |
+|   ↳ `branch` | string | Git branch |
+|   ↳ `commitRef` | string | Git commit SHA |
+|   ↳ `commitUrl` | string | Git commit URL |
+|   ↳ `context` | string | Deploy context, such as production, deploy-preview or branch-deploy |
+|   ↳ `title` | string | Deploy title |
+|   ↳ `reviewId` | number | Pull or merge request number for a deploy preview |
+|   ↳ `reviewUrl` | string | Pull or merge request URL |
+|   ↳ `draft` | boolean | Whether this is a draft deploy |
+|   ↳ `locked` | boolean | Whether the deploy is locked |
+|   ↳ `skipped` | boolean | Whether the deploy was skipped |
+|   ↳ `errorMessage` | string | Error message when the deploy failed |
+|   ↳ `framework` | string | Detected framework |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `publishedAt` | string | Publish time |
+
+</ReferenceDetails>
+
+### Netlify Cancel Deploy
+
+Cancel a Netlify deploy that is still building or processing.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deployId` | string | Yes | Deploy ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deploy` | json | Canceled deploy |
+|   ↳ `id` | string | Deploy ID |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `buildId` | string | Build ID |
+|   ↳ `state` | string | Deploy state, such as building, ready or error |
+|   ↳ `name` | string | Site name |
+|   ↳ `url` | string | Site URL |
+|   ↳ `sslUrl` | string | Site HTTPS URL |
+|   ↳ `adminUrl` | string | Netlify dashboard URL for the site |
+|   ↳ `deployUrl` | string | Unique URL of this deploy |
+|   ↳ `deploySslUrl` | string | Unique HTTPS URL of this deploy |
+|   ↳ `screenshotUrl` | string | Screenshot URL |
+|   ↳ `branch` | string | Git branch |
+|   ↳ `commitRef` | string | Git commit SHA |
+|   ↳ `commitUrl` | string | Git commit URL |
+|   ↳ `context` | string | Deploy context, such as production, deploy-preview or branch-deploy |
+|   ↳ `title` | string | Deploy title |
+|   ↳ `reviewId` | number | Pull or merge request number for a deploy preview |
+|   ↳ `reviewUrl` | string | Pull or merge request URL |
+|   ↳ `draft` | boolean | Whether this is a draft deploy |
+|   ↳ `locked` | boolean | Whether the deploy is locked |
+|   ↳ `skipped` | boolean | Whether the deploy was skipped |
+|   ↳ `errorMessage` | string | Error message when the deploy failed |
+|   ↳ `framework` | string | Detected framework |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `publishedAt` | string | Publish time |
+
+</ReferenceDetails>
+
+### Netlify Restore Deploy
+
+Publish a previous deploy of a site, making it the live version again.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+| `deployId` | string | Yes | Deploy ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deploy` | json | Published deploy |
+|   ↳ `id` | string | Deploy ID |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `buildId` | string | Build ID |
+|   ↳ `state` | string | Deploy state, such as building, ready or error |
+|   ↳ `name` | string | Site name |
+|   ↳ `url` | string | Site URL |
+|   ↳ `sslUrl` | string | Site HTTPS URL |
+|   ↳ `adminUrl` | string | Netlify dashboard URL for the site |
+|   ↳ `deployUrl` | string | Unique URL of this deploy |
+|   ↳ `deploySslUrl` | string | Unique HTTPS URL of this deploy |
+|   ↳ `screenshotUrl` | string | Screenshot URL |
+|   ↳ `branch` | string | Git branch |
+|   ↳ `commitRef` | string | Git commit SHA |
+|   ↳ `commitUrl` | string | Git commit URL |
+|   ↳ `context` | string | Deploy context, such as production, deploy-preview or branch-deploy |
+|   ↳ `title` | string | Deploy title |
+|   ↳ `reviewId` | number | Pull or merge request number for a deploy preview |
+|   ↳ `reviewUrl` | string | Pull or merge request URL |
+|   ↳ `draft` | boolean | Whether this is a draft deploy |
+|   ↳ `locked` | boolean | Whether the deploy is locked |
+|   ↳ `skipped` | boolean | Whether the deploy was skipped |
+|   ↳ `errorMessage` | string | Error message when the deploy failed |
+|   ↳ `framework` | string | Detected framework |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `publishedAt` | string | Publish time |
+
+</ReferenceDetails>
+
+### Netlify Roll Back Deploy
+
+Roll a site’s production deploy back to the deploy it replaced. Does nothing when the current production deploy has nothing to roll back to.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `rolledBack` | boolean | Whether Netlify accepted the rollback |
+
+</ReferenceDetails>
+
+### Netlify Lock Deploy
+
+Lock a deploy so later deploys are built but not published. If the deploy is not the published one, locking publishes it first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deployId` | string | Yes | Deploy ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deploy` | json | Locked deploy |
+|   ↳ `id` | string | Deploy ID |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `buildId` | string | Build ID |
+|   ↳ `state` | string | Deploy state, such as building, ready or error |
+|   ↳ `name` | string | Site name |
+|   ↳ `url` | string | Site URL |
+|   ↳ `sslUrl` | string | Site HTTPS URL |
+|   ↳ `adminUrl` | string | Netlify dashboard URL for the site |
+|   ↳ `deployUrl` | string | Unique URL of this deploy |
+|   ↳ `deploySslUrl` | string | Unique HTTPS URL of this deploy |
+|   ↳ `screenshotUrl` | string | Screenshot URL |
+|   ↳ `branch` | string | Git branch |
+|   ↳ `commitRef` | string | Git commit SHA |
+|   ↳ `commitUrl` | string | Git commit URL |
+|   ↳ `context` | string | Deploy context, such as production, deploy-preview or branch-deploy |
+|   ↳ `title` | string | Deploy title |
+|   ↳ `reviewId` | number | Pull or merge request number for a deploy preview |
+|   ↳ `reviewUrl` | string | Pull or merge request URL |
+|   ↳ `draft` | boolean | Whether this is a draft deploy |
+|   ↳ `locked` | boolean | Whether the deploy is locked |
+|   ↳ `skipped` | boolean | Whether the deploy was skipped |
+|   ↳ `errorMessage` | string | Error message when the deploy failed |
+|   ↳ `framework` | string | Detected framework |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `publishedAt` | string | Publish time |
+
+</ReferenceDetails>
+
+### Netlify Unlock Deploy
+
+Unlock a locked deploy so later deploys can be published again.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deployId` | string | Yes | Deploy ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deploy` | json | Unlocked deploy |
+|   ↳ `id` | string | Deploy ID |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `buildId` | string | Build ID |
+|   ↳ `state` | string | Deploy state, such as building, ready or error |
+|   ↳ `name` | string | Site name |
+|   ↳ `url` | string | Site URL |
+|   ↳ `sslUrl` | string | Site HTTPS URL |
+|   ↳ `adminUrl` | string | Netlify dashboard URL for the site |
+|   ↳ `deployUrl` | string | Unique URL of this deploy |
+|   ↳ `deploySslUrl` | string | Unique HTTPS URL of this deploy |
+|   ↳ `screenshotUrl` | string | Screenshot URL |
+|   ↳ `branch` | string | Git branch |
+|   ↳ `commitRef` | string | Git commit SHA |
+|   ↳ `commitUrl` | string | Git commit URL |
+|   ↳ `context` | string | Deploy context, such as production, deploy-preview or branch-deploy |
+|   ↳ `title` | string | Deploy title |
+|   ↳ `reviewId` | number | Pull or merge request number for a deploy preview |
+|   ↳ `reviewUrl` | string | Pull or merge request URL |
+|   ↳ `draft` | boolean | Whether this is a draft deploy |
+|   ↳ `locked` | boolean | Whether the deploy is locked |
+|   ↳ `skipped` | boolean | Whether the deploy was skipped |
+|   ↳ `errorMessage` | string | Error message when the deploy failed |
+|   ↳ `framework` | string | Detected framework |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `publishedAt` | string | Publish time |
+
+</ReferenceDetails>
+
+### Netlify Delete Deploy
+
+Mark a Netlify deploy for deletion.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deployId` | string | Yes | Deploy ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the deploy was marked for deletion |
+
+</ReferenceDetails>
+
+### Netlify List Builds
+
+List a Netlify site’s builds one page at a time, optionally for one commit.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+| `sha` | string | No | Only return builds of this full commit SHA \(abbreviated SHAs are not supported\) |
+| `page` | number | No | Page number to return, starting at 1 |
+| `perPage` | number | No | Items per page, from 1 to 100 \(Netlify returns 100 by default\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `builds` | array | Builds |
+|   ↳ `id` | string | Build ID |
+|   ↳ `deployId` | string | Deploy ID the build produces |
+|   ↳ `sha` | string | Git commit SHA |
+|   ↳ `done` | boolean | Whether the build finished |
+|   ↳ `error` | string | Build error, if any |
+|   ↳ `createdAt` | string | Creation time |
+| `nextPage` | number | Next page number from the Link header; null on the last page |
+
+</ReferenceDetails>
+
+### Netlify Get Build
+
+Get a Netlify build by its ID to check whether it finished or failed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `buildId` | string | Yes | Build ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `build` | json | Build |
+|   ↳ `id` | string | Build ID |
+|   ↳ `deployId` | string | Deploy ID the build produces |
+|   ↳ `sha` | string | Git commit SHA |
+|   ↳ `done` | boolean | Whether the build finished |
+|   ↳ `error` | string | Build error, if any |
+|   ↳ `createdAt` | string | Creation time |
+
+</ReferenceDetails>
+
+### Netlify Start Build
+
+Start a build of a site from its linked Git repository. With no branch it is a production deploy; another branch makes a branch deploy, and a pull request number makes a deploy preview. The build may wait for free build capacity.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+| `branch` | string | No | Branch to build; omit for a production deploy |
+| `commitSha` | string | No | Commit SHA to build; defaults to the head of the branch or pull request |
+| `reviewId` | number | No | Pull or merge request number to build as a deploy preview |
+| `title` | string | No | Title of the build |
+| `clearCache` | boolean | No | Clear the build cache before building |
+| `draft` | boolean | No | Create a draft deploy that is never published |
+| `image` | string | No | Build image tag to use |
+| `templateId` | string | No | Build template to use |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `build` | json | Started build |
+|   ↳ `id` | string | Build ID |
+|   ↳ `deployId` | string | Deploy ID the build produces |
+|   ↳ `sha` | string | Git commit SHA |
+|   ↳ `done` | boolean | Whether the build finished |
+|   ↳ `error` | string | Build error, if any |
+|   ↳ `createdAt` | string | Creation time |
+
+</ReferenceDetails>
+
+### Netlify Get Team Build Status
+
+Get a team’s running, waiting, and queued build counts and its build minutes usage.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | Team \(account\) ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `buildStatus` | array | Build status entries for the team |
+|   ↳ `active` | number | Builds running now |
+|   ↳ `pendingConcurrency` | number | Builds waiting for a free build slot |
+|   ↳ `enqueued` | number | Builds in the queue |
+|   ↳ `buildCount` | number | Build count |
+|   ↳ `minutes` | json | Build minutes usage |
+|     ↳ `current` | number | Build minutes used this period |
+|     ↳ `currentAverageSec` | number | Average build time in seconds this period |
+|     ↳ `previous` | number | Build minutes used last period |
+|     ↳ `periodStartDate` | string | Billing period start |
+|     ↳ `periodEndDate` | string | Billing period end |
+|     ↳ `lastUpdatedAt` | string | When usage was last updated |
+|     ↳ `includedMinutes` | string | Build minutes included in the plan |
+|     ↳ `includedMinutesWithPacks` | string | Build minutes included with add-on packs |
+
+</ReferenceDetails>
+
+### Netlify List Build Hooks
+
+List a Netlify site’s build hooks and the URLs that trigger them.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `buildHooks` | array | Build hooks |
+|   ↳ `id` | string | Build hook ID |
+|   ↳ `title` | string | Build hook title |
+|   ↳ `branch` | string | Branch the hook builds |
+|   ↳ `url` | string | URL that triggers a build when it receives a POST request |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `createdAt` | string | Creation time |
+
+</ReferenceDetails>
+
+### Netlify Create Build Hook
+
+Create a build hook: a URL that starts a build of the chosen branch whenever it receives a POST request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+| `title` | string | Yes | Name of the build hook |
+| `branch` | string | No | Branch the hook builds |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `buildHook` | json | Created build hook |
+|   ↳ `id` | string | Build hook ID |
+|   ↳ `title` | string | Build hook title |
+|   ↳ `branch` | string | Branch the hook builds |
+|   ↳ `url` | string | URL that triggers a build when it receives a POST request |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `createdAt` | string | Creation time |
+
+</ReferenceDetails>
+
+### Netlify Delete Build Hook
+
+Delete a build hook so its URL no longer starts builds.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+| `buildHookId` | string | Yes | Build hook ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the build hook was deleted |
+
+</ReferenceDetails>
+
+### Netlify List Environment Variables
+
+List a team’s environment variables, or only those set on one site, optionally filtered by deploy context or scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | Team \(account\) ID that owns the environment variables |
+| `siteId` | string | No | Site ID; when set, acts on the variable set on this site instead of the team |
+| `contextName` | string | No | Only return values for this deploy context: all, dev, dev-server, branch-deploy, deploy-preview or production |
+| `scope` | string | No | Only return variables with this scope: builds, functions, runtime or post-processing |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `envVars` | array | Environment variables |
+|   ↳ `key` | string | Variable name |
+|   ↳ `scopes` | array | Scopes the variable applies to: builds, functions, runtime, post-processing |
+|   ↳ `values` | array | Values by deploy context. A secret variable returns only its local development values |
+|     ↳ `id` | string | Value ID |
+|     ↳ `value` | string | Value |
+|     ↳ `context` | string | Deploy context |
+|     ↳ `contextParameter` | string | Branch name when the context is branch |
+|   ↳ `isSecret` | boolean | Whether the variable is secret |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `updatedBy` | json | User who last updated the variable |
+|     ↳ `id` | string | User ID |
+|     ↳ `fullName` | string | Full name |
+|     ↳ `email` | string | Email |
+|     ↳ `avatarUrl` | string | Avatar URL |
+
+</ReferenceDetails>
+
+### Netlify Get Environment Variable
+
+Get one environment variable and its values by deploy context.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | Team \(account\) ID that owns the environment variables |
+| `siteId` | string | No | Site ID; when set, acts on the variable set on this site instead of the team |
+| `key` | string | Yes | Environment variable name \(case-sensitive\), such as API_URL |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `envVar` | json | Environment variable |
+|   ↳ `key` | string | Variable name |
+|   ↳ `scopes` | array | Scopes the variable applies to: builds, functions, runtime, post-processing |
+|   ↳ `values` | array | Values by deploy context. A secret variable returns only its local development values |
+|     ↳ `id` | string | Value ID |
+|     ↳ `value` | string | Value |
+|     ↳ `context` | string | Deploy context |
+|     ↳ `contextParameter` | string | Branch name when the context is branch |
+|   ↳ `isSecret` | boolean | Whether the variable is secret |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `updatedBy` | json | User who last updated the variable |
+|     ↳ `id` | string | User ID |
+|     ↳ `fullName` | string | Full name |
+|     ↳ `email` | string | Email |
+|     ↳ `avatarUrl` | string | Avatar URL |
+
+</ReferenceDetails>
+
+### Netlify Create Environment Variable
+
+Create an environment variable for a team, or for one site, with a value for each deploy context.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | Team \(account\) ID that owns the environment variables |
+| `siteId` | string | No | Site ID; when set, acts on the variable set on this site instead of the team |
+| `key` | string | Yes | Environment variable name \(case-sensitive\), such as API_URL |
+| `value` | string | No | Value to set for the chosen context. Ignored when values is set |
+| `context` | string | No | Deploy context of the value: all, dev, dev-server, branch-deploy, deploy-preview, production or branch. Defaults to all |
+| `contextParameter` | string | No | Branch name, required when the context is branch |
+| `values` | json | No | Several values at once, as a JSON array such as \[\{"value":"a","context":"production"\},\{"value":"b","context":"branch","context_parameter":"staging"\}\] |
+| `scopes` | json | No | Scopes as a JSON array or comma-separated list: builds, functions, runtime, post-processing \(Pro plans and above\) |
+| `isSecret` | boolean | No | Make the variable secret, so only code running on Netlify can read its values |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `envVar` | json | Created environment variable |
+|   ↳ `key` | string | Variable name |
+|   ↳ `scopes` | array | Scopes the variable applies to: builds, functions, runtime, post-processing |
+|   ↳ `values` | array | Values by deploy context. A secret variable returns only its local development values |
+|     ↳ `id` | string | Value ID |
+|     ↳ `value` | string | Value |
+|     ↳ `context` | string | Deploy context |
+|     ↳ `contextParameter` | string | Branch name when the context is branch |
+|   ↳ `isSecret` | boolean | Whether the variable is secret |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `updatedBy` | json | User who last updated the variable |
+|     ↳ `id` | string | User ID |
+|     ↳ `fullName` | string | Full name |
+|     ↳ `email` | string | Email |
+|     ↳ `avatarUrl` | string | Avatar URL |
+
+</ReferenceDetails>
+
+### Netlify Update Environment Variable
+
+Replace an environment variable: all of its existing values are replaced by the values you give, and it can be renamed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | Team \(account\) ID that owns the environment variables |
+| `siteId` | string | No | Site ID; when set, acts on the variable set on this site instead of the team |
+| `key` | string | Yes | Environment variable name \(case-sensitive\), such as API_URL |
+| `newKey` | string | No | New name for the variable; omit to keep the current name |
+| `value` | string | No | Value to set for the chosen context. Ignored when values is set |
+| `context` | string | No | Deploy context of the value: all, dev, dev-server, branch-deploy, deploy-preview, production or branch. Defaults to all |
+| `contextParameter` | string | No | Branch name, required when the context is branch |
+| `values` | json | No | Several values at once, as a JSON array such as \[\{"value":"a","context":"production"\},\{"value":"b","context":"branch","context_parameter":"staging"\}\] |
+| `scopes` | json | No | Scopes as a JSON array or comma-separated list: builds, functions, runtime, post-processing \(Pro plans and above\) |
+| `isSecret` | boolean | No | Make the variable secret, so only code running on Netlify can read its values |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `envVar` | json | Updated environment variable |
+|   ↳ `key` | string | Variable name |
+|   ↳ `scopes` | array | Scopes the variable applies to: builds, functions, runtime, post-processing |
+|   ↳ `values` | array | Values by deploy context. A secret variable returns only its local development values |
+|     ↳ `id` | string | Value ID |
+|     ↳ `value` | string | Value |
+|     ↳ `context` | string | Deploy context |
+|     ↳ `contextParameter` | string | Branch name when the context is branch |
+|   ↳ `isSecret` | boolean | Whether the variable is secret |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `updatedBy` | json | User who last updated the variable |
+|     ↳ `id` | string | User ID |
+|     ↳ `fullName` | string | Full name |
+|     ↳ `email` | string | Email |
+|     ↳ `avatarUrl` | string | Avatar URL |
+
+</ReferenceDetails>
+
+### Netlify Set Environment Variable Value
+
+Set the value of an existing environment variable for one deploy context, leaving its other values as they are.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | Team \(account\) ID that owns the environment variables |
+| `siteId` | string | No | Site ID; when set, acts on the variable set on this site instead of the team |
+| `key` | string | Yes | Environment variable name \(case-sensitive\), such as API_URL |
+| `value` | string | Yes | Value to set |
+| `context` | string | No | Deploy context of the value: all, dev, dev-server, branch-deploy, deploy-preview, production or branch. Defaults to all |
+| `contextParameter` | string | No | Branch name, required when the context is branch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `envVar` | json | Updated environment variable |
+|   ↳ `key` | string | Variable name |
+|   ↳ `scopes` | array | Scopes the variable applies to: builds, functions, runtime, post-processing |
+|   ↳ `values` | array | Values by deploy context. A secret variable returns only its local development values |
+|     ↳ `id` | string | Value ID |
+|     ↳ `value` | string | Value |
+|     ↳ `context` | string | Deploy context |
+|     ↳ `contextParameter` | string | Branch name when the context is branch |
+|   ↳ `isSecret` | boolean | Whether the variable is secret |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `updatedBy` | json | User who last updated the variable |
+|     ↳ `id` | string | User ID |
+|     ↳ `fullName` | string | Full name |
+|     ↳ `email` | string | Email |
+|     ↳ `avatarUrl` | string | Avatar URL |
+
+</ReferenceDetails>
+
+### Netlify Delete Environment Variable
+
+Delete an environment variable and all of its values.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | Team \(account\) ID that owns the environment variables |
+| `siteId` | string | No | Site ID; when set, acts on the variable set on this site instead of the team |
+| `key` | string | Yes | Environment variable name \(case-sensitive\), such as API_URL |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the variable was deleted |
+
+</ReferenceDetails>
+
+### Netlify Delete Environment Variable Value
+
+Delete one value of an environment variable, such as its value for one context.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | Team \(account\) ID that owns the environment variables |
+| `siteId` | string | No | Site ID; when set, acts on the variable set on this site instead of the team |
+| `key` | string | Yes | Environment variable name \(case-sensitive\), such as API_URL |
+| `valueId` | string | Yes | ID of the value to delete, from the variable’s values |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the value was deleted |
+
+</ReferenceDetails>
+
+### Netlify List Forms
+
+List the forms Netlify detected on a site, with their fields and submission counts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `forms` | array | Forms |
+|   ↳ `id` | string | Form ID |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `name` | string | Form name |
+|   ↳ `paths` | array | Paths the form appears on |
+|   ↳ `submissionCount` | number | Number of submissions |
+|   ↳ `fields` | array | Form fields |
+|   ↳ `createdAt` | string | Creation time |
+
+</ReferenceDetails>
+
+### Netlify Delete Form
+
+Delete a form and all of its submissions.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+| `formId` | string | Yes | Form ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the form was deleted |
+
+</ReferenceDetails>
+
+### Netlify List Form Submissions
+
+List the verified submissions of one form, or its spam submissions, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `formId` | string | Yes | Form ID |
+| `spam` | boolean | No | List submissions marked as spam instead of verified ones |
+| `page` | number | No | Page number to return, starting at 1 |
+| `perPage` | number | No | Items per page, from 1 to 100 \(Netlify returns 100 by default\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `submissions` | array | Form submissions |
+|   ↳ `id` | string | Submission ID |
+|   ↳ `number` | number | Submission number |
+|   ↳ `email` | string | Email field |
+|   ↳ `name` | string | Name field |
+|   ↳ `firstName` | string | First name field |
+|   ↳ `lastName` | string | Last name field |
+|   ↳ `company` | string | Company field |
+|   ↳ `summary` | string | Summary |
+|   ↳ `body` | string | Message body |
+|   ↳ `data` | json | All submitted fields |
+|   ↳ `createdAt` | string | Submission time |
+|   ↳ `siteUrl` | string | URL of the site the form is on |
+| `nextPage` | number | Next page number from the Link header; null on the last page |
+
+</ReferenceDetails>
+
+### Netlify List Site Submissions
+
+List the verified submissions of every form on a site, or their spam submissions, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | Yes | Site \(project\) ID, or its domain such as mysite.netlify.app |
+| `spam` | boolean | No | List submissions marked as spam instead of verified ones |
+| `page` | number | No | Page number to return, starting at 1 |
+| `perPage` | number | No | Items per page, from 1 to 100 \(Netlify returns 100 by default\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `submissions` | array | Form submissions |
+|   ↳ `id` | string | Submission ID |
+|   ↳ `number` | number | Submission number |
+|   ↳ `email` | string | Email field |
+|   ↳ `name` | string | Name field |
+|   ↳ `firstName` | string | First name field |
+|   ↳ `lastName` | string | Last name field |
+|   ↳ `company` | string | Company field |
+|   ↳ `summary` | string | Summary |
+|   ↳ `body` | string | Message body |
+|   ↳ `data` | json | All submitted fields |
+|   ↳ `createdAt` | string | Submission time |
+|   ↳ `siteUrl` | string | URL of the site the form is on |
+| `nextPage` | number | Next page number from the Link header; null on the last page |
+
+</ReferenceDetails>
+
+### Netlify Delete Submission
+
+Delete one form submission, such as spam or a request to erase personal data.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `submissionId` | string | Yes | Submission ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the submission was deleted |
+
+</ReferenceDetails>
+
+### Netlify List DNS Zones
+
+List the Netlify DNS zones of one team, or every zone the user can access.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountSlug` | string | No | Team slug; when set, lists only that team’s zones |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dnsZones` | array | DNS zones |
+|   ↳ `id` | string | DNS zone ID |
+|   ↳ `name` | string | Zone name |
+|   ↳ `domain` | string | Domain |
+|   ↳ `accountId` | string | Team ID |
+|   ↳ `accountSlug` | string | Team slug |
+|   ↳ `accountName` | string | Team name |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `userId` | string | User ID |
+|   ↳ `dnsServers` | array | Netlify name servers for the zone |
+|   ↳ `supportedRecordTypes` | array | Supported record types |
+|   ↳ `errors` | array | Zone errors |
+|   ↳ `ipv6Enabled` | boolean | Whether IPv6 is enabled |
+|   ↳ `dedicated` | boolean | Whether the zone uses dedicated name servers |
+|   ↳ `records` | array | DNS records in the zone |
+|     ↳ `id` | string | Record ID |
+|     ↳ `hostname` | string | Hostname |
+|     ↳ `type` | string | Record type |
+|     ↳ `value` | string | Record value |
+|     ↳ `ttl` | number | Time to live in seconds |
+|     ↳ `priority` | number | Priority \(MX and SRV records\) |
+|     ↳ `dnsZoneId` | string | DNS zone ID |
+|     ↳ `siteId` | string | Site ID |
+|     ↳ `flag` | number | Flag \(CAA records\) |
+|     ↳ `tag` | string | Tag \(CAA records\) |
+|     ↳ `managed` | boolean | Whether Netlify manages the record |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+
+</ReferenceDetails>
+
+### Netlify Get DNS Zone
+
+Get a Netlify DNS zone, including its name servers and records.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `zoneId` | string | Yes | DNS zone ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dnsZone` | json | DNS zone |
+|   ↳ `id` | string | DNS zone ID |
+|   ↳ `name` | string | Zone name |
+|   ↳ `domain` | string | Domain |
+|   ↳ `accountId` | string | Team ID |
+|   ↳ `accountSlug` | string | Team slug |
+|   ↳ `accountName` | string | Team name |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `userId` | string | User ID |
+|   ↳ `dnsServers` | array | Netlify name servers for the zone |
+|   ↳ `supportedRecordTypes` | array | Supported record types |
+|   ↳ `errors` | array | Zone errors |
+|   ↳ `ipv6Enabled` | boolean | Whether IPv6 is enabled |
+|   ↳ `dedicated` | boolean | Whether the zone uses dedicated name servers |
+|   ↳ `records` | array | DNS records in the zone |
+|     ↳ `id` | string | Record ID |
+|     ↳ `hostname` | string | Hostname |
+|     ↳ `type` | string | Record type |
+|     ↳ `value` | string | Record value |
+|     ↳ `ttl` | number | Time to live in seconds |
+|     ↳ `priority` | number | Priority \(MX and SRV records\) |
+|     ↳ `dnsZoneId` | string | DNS zone ID |
+|     ↳ `siteId` | string | Site ID |
+|     ↳ `flag` | number | Flag \(CAA records\) |
+|     ↳ `tag` | string | Tag \(CAA records\) |
+|     ↳ `managed` | boolean | Whether Netlify manages the record |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+
+</ReferenceDetails>
+
+### Netlify Create DNS Zone
+
+Create a Netlify DNS zone for a domain. Point the domain at the returned name servers to use it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Domain name of the zone, such as example.com |
+| `accountSlug` | string | No | Team slug to create the zone in |
+| `siteId` | string | No | Site ID to associate with the zone |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dnsZone` | json | Created DNS zone |
+|   ↳ `id` | string | DNS zone ID |
+|   ↳ `name` | string | Zone name |
+|   ↳ `domain` | string | Domain |
+|   ↳ `accountId` | string | Team ID |
+|   ↳ `accountSlug` | string | Team slug |
+|   ↳ `accountName` | string | Team name |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `userId` | string | User ID |
+|   ↳ `dnsServers` | array | Netlify name servers for the zone |
+|   ↳ `supportedRecordTypes` | array | Supported record types |
+|   ↳ `errors` | array | Zone errors |
+|   ↳ `ipv6Enabled` | boolean | Whether IPv6 is enabled |
+|   ↳ `dedicated` | boolean | Whether the zone uses dedicated name servers |
+|   ↳ `records` | array | DNS records in the zone |
+|     ↳ `id` | string | Record ID |
+|     ↳ `hostname` | string | Hostname |
+|     ↳ `type` | string | Record type |
+|     ↳ `value` | string | Record value |
+|     ↳ `ttl` | number | Time to live in seconds |
+|     ↳ `priority` | number | Priority \(MX and SRV records\) |
+|     ↳ `dnsZoneId` | string | DNS zone ID |
+|     ↳ `siteId` | string | Site ID |
+|     ↳ `flag` | number | Flag \(CAA records\) |
+|     ↳ `tag` | string | Tag \(CAA records\) |
+|     ↳ `managed` | boolean | Whether Netlify manages the record |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+
+</ReferenceDetails>
+
+### Netlify Delete DNS Zone
+
+Delete a Netlify DNS zone and its records.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `zoneId` | string | Yes | DNS zone ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the zone was deleted |
+
+</ReferenceDetails>
+
+### Netlify List DNS Records
+
+List the records in a Netlify DNS zone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `zoneId` | string | Yes | DNS zone ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dnsRecords` | array | DNS records |
+|   ↳ `id` | string | Record ID |
+|   ↳ `hostname` | string | Hostname |
+|   ↳ `type` | string | Record type |
+|   ↳ `value` | string | Record value |
+|   ↳ `ttl` | number | Time to live in seconds |
+|   ↳ `priority` | number | Priority \(MX and SRV records\) |
+|   ↳ `dnsZoneId` | string | DNS zone ID |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `flag` | number | Flag \(CAA records\) |
+|   ↳ `tag` | string | Tag \(CAA records\) |
+|   ↳ `managed` | boolean | Whether Netlify manages the record |
+
+</ReferenceDetails>
+
+### Netlify Get DNS Record
+
+Get one record in a Netlify DNS zone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `zoneId` | string | Yes | DNS zone ID |
+| `dnsRecordId` | string | Yes | DNS record ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dnsRecord` | json | DNS record |
+|   ↳ `id` | string | Record ID |
+|   ↳ `hostname` | string | Hostname |
+|   ↳ `type` | string | Record type |
+|   ↳ `value` | string | Record value |
+|   ↳ `ttl` | number | Time to live in seconds |
+|   ↳ `priority` | number | Priority \(MX and SRV records\) |
+|   ↳ `dnsZoneId` | string | DNS zone ID |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `flag` | number | Flag \(CAA records\) |
+|   ↳ `tag` | string | Tag \(CAA records\) |
+|   ↳ `managed` | boolean | Whether Netlify manages the record |
+
+</ReferenceDetails>
+
+### Netlify Create DNS Record
+
+Add a record, such as A, CNAME, MX or TXT, to a Netlify DNS zone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `zoneId` | string | Yes | DNS zone ID |
+| `type` | string | Yes | Record type: A, AAAA, CAA, CNAME, MX, NS, SPF, SRV or TXT |
+| `hostname` | string | Yes | Hostname, such as www.example.com |
+| `value` | string | Yes | Record value, such as an IP address or target hostname |
+| `ttl` | number | No | Time to live in seconds |
+| `priority` | number | No | Priority, for MX and SRV records |
+| `weight` | number | No | Weight, for SRV records |
+| `port` | number | No | Port, for SRV records |
+| `flag` | number | No | Flag, for CAA records |
+| `tag` | string | No | Tag, for CAA records, such as issue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dnsRecord` | json | Created DNS record |
+|   ↳ `id` | string | Record ID |
+|   ↳ `hostname` | string | Hostname |
+|   ↳ `type` | string | Record type |
+|   ↳ `value` | string | Record value |
+|   ↳ `ttl` | number | Time to live in seconds |
+|   ↳ `priority` | number | Priority \(MX and SRV records\) |
+|   ↳ `dnsZoneId` | string | DNS zone ID |
+|   ↳ `siteId` | string | Site ID |
+|   ↳ `flag` | number | Flag \(CAA records\) |
+|   ↳ `tag` | string | Tag \(CAA records\) |
+|   ↳ `managed` | boolean | Whether Netlify manages the record |
+
+</ReferenceDetails>
+
+### Netlify Delete DNS Record
+
+Delete a record from a Netlify DNS zone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `zoneId` | string | Yes | DNS zone ID |
+| `dnsRecordId` | string | Yes | DNS record ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the record was deleted |
+
+</ReferenceDetails>
+
+### Netlify List Deploy Keys
+
+List the deploy keys (SSH public keys Netlify uses to clone private repositories).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deployKeys` | array | Deploy keys |
+|   ↳ `id` | string | Deploy key ID |
+|   ↳ `publicKey` | string | Public SSH key to add to the Git repository |
+|   ↳ `createdAt` | string | Creation time |
+
+</ReferenceDetails>
+
+### Netlify Get Deploy Key
+
+Get a deploy key and its public SSH key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deployKeyId` | string | Yes | Deploy key ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deployKey` | json | Deploy key |
+|   ↳ `id` | string | Deploy key ID |
+|   ↳ `publicKey` | string | Public SSH key to add to the Git repository |
+|   ↳ `createdAt` | string | Creation time |
+
+</ReferenceDetails>
+
+### Netlify Create Deploy Key
+
+Create a deploy key. Add its public key to a private Git repository, then link the repository to a site with the key’s ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deployKey` | json | Created deploy key |
+|   ↳ `id` | string | Deploy key ID |
+|   ↳ `publicKey` | string | Public SSH key to add to the Git repository |
+|   ↳ `createdAt` | string | Creation time |
+
+</ReferenceDetails>
+
+### Netlify Delete Deploy Key
+
+Delete a deploy key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deployKeyId` | string | Yes | Deploy key ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the deploy key was deleted |
+
+</ReferenceDetails>
+
+### Netlify Get Current User
+
+Get the Netlify user the personal access token belongs to.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | json | Current user |
+|   ↳ `id` | string | User ID |
+|   ↳ `uid` | string | User UID |
+|   ↳ `fullName` | string | Full name |
+|   ↳ `email` | string | Email |
+|   ↳ `avatarUrl` | string | Avatar URL |
+|   ↳ `siteCount` | number | Number of sites |
+|   ↳ `createdAt` | string | Account creation time |
+|   ↳ `lastLogin` | string | Last sign-in time |
+|   ↳ `loginProviders` | array | Sign-in providers |
+
+</ReferenceDetails>
+
+### Netlify List Teams
+
+List the Netlify teams (accounts) the current user belongs to.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accounts` | array | Teams |
+|   ↳ `id` | string | Team ID |
+|   ↳ `name` | string | Team name |
+|   ↳ `slug` | string | Team slug |
+|   ↳ `type` | string | Team type |
+|   ↳ `typeName` | string | Plan name |
+|   ↳ `typeId` | string | Plan ID |
+|   ↳ `billingName` | string | Billing name |
+|   ↳ `billingEmail` | string | Billing email |
+|   ↳ `billingPeriod` | string | Billing period |
+|   ↳ `ownerIds` | array | Owner user IDs |
+|   ↳ `rolesAllowed` | array | Roles available in the team |
+|   ↳ `capabilities` | json | Plan usage |
+|     ↳ `sites` | json | Sites |
+|       ↳ `included` | number | Included in the plan |
+|       ↳ `used` | number | Used |
+|     ↳ `collaborators` | json | Team members |
+|       ↳ `included` | number | Included in the plan |
+|       ↳ `used` | number | Used |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+
+</ReferenceDetails>
+
+### Netlify Get Team
+
+Get a Netlify team (account) by its ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `accountId` | string | Yes | Team \(account\) ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `account` | json | Team |
+|   ↳ `id` | string | Team ID |
+|   ↳ `name` | string | Team name |
+|   ↳ `slug` | string | Team slug |
+|   ↳ `type` | string | Team type |
+|   ↳ `typeName` | string | Plan name |
+|   ↳ `typeId` | string | Plan ID |
+|   ↳ `billingName` | string | Billing name |
+|   ↳ `billingEmail` | string | Billing email |
+|   ↳ `billingPeriod` | string | Billing period |
+|   ↳ `ownerIds` | array | Owner user IDs |
+|   ↳ `rolesAllowed` | array | Roles available in the team |
+|   ↳ `capabilities` | json | Plan usage |
+|     ↳ `sites` | json | Sites |
+|       ↳ `included` | number | Included in the plan |
+|       ↳ `used` | number | Used |
+|     ↳ `collaborators` | json | Team members |
+|       ↳ `included` | number | Included in the plan |
+|       ↳ `used` | number | Used |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+
+</ReferenceDetails>
+
+

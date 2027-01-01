@@ -1,6 +1,7 @@
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
+import { vercelFrameworkValue } from '@/tools/vercel/framework'
 import type { VercelUpdateProjectParams, VercelUpdateProjectResponse } from '@/tools/vercel/types'
 
 export const vercelUpdateProjectTool: ToolConfig<
@@ -37,7 +38,8 @@ export const vercelUpdateProjectTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Project framework (e.g. nextjs, remix, vite)',
+      description:
+        'Project framework (e.g. nextjs, remix, vite). Use "other" for the Other preset with no framework detection',
     },
     buildCommand: {
       type: 'string',
@@ -75,6 +77,19 @@ export const vercelUpdateProjectTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Custom dev server command',
     },
+    commandForIgnoringBuildStep: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Command that decides whether to skip a build (exit code 0 skips, 1 builds), e.g. git diff --quiet HEAD^ HEAD ./',
+    },
+    serverlessFunctionRegion: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Region to deploy Vercel Functions in (e.g. iad1, sfo1, fra1)',
+    },
     teamId: {
       type: 'string',
       required: false,
@@ -105,13 +120,19 @@ export const vercelUpdateProjectTool: ToolConfig<
     body: (params: VercelUpdateProjectParams) => {
       const body: Record<string, unknown> = {}
       if (params.name) body.name = params.name.trim()
-      if (params.framework) body.framework = params.framework.trim()
+      if (params.framework) body.framework = vercelFrameworkValue(params.framework)
       if (params.buildCommand) body.buildCommand = params.buildCommand.trim()
       if (params.outputDirectory) body.outputDirectory = params.outputDirectory.trim()
       if (params.installCommand) body.installCommand = params.installCommand.trim()
       if (params.rootDirectory) body.rootDirectory = params.rootDirectory.trim()
       if (params.nodeVersion) body.nodeVersion = params.nodeVersion.trim()
       if (params.devCommand) body.devCommand = params.devCommand.trim()
+      if (params.commandForIgnoringBuildStep) {
+        body.commandForIgnoringBuildStep = params.commandForIgnoringBuildStep.trim()
+      }
+      if (params.serverlessFunctionRegion) {
+        body.serverlessFunctionRegion = params.serverlessFunctionRegion.trim()
+      }
       return body
     },
   },

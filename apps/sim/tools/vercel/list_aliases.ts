@@ -1,5 +1,10 @@
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import {
+  nextTimestampOutput,
+  setTimestampPage,
+  vercelTimestampPageParams,
+} from '@/tools/vercel/pagination'
 import type { VercelListAliasesParams, VercelListAliasesResponse } from '@/tools/vercel/types'
 
 export const vercelListAliasesTool: ToolConfig<VercelListAliasesParams, VercelListAliasesResponse> =
@@ -36,6 +41,7 @@ export const vercelListAliasesTool: ToolConfig<VercelListAliasesParams, VercelLi
         visibility: 'user-or-llm',
         description: 'Maximum number of aliases to return',
       },
+      ...vercelTimestampPageParams('aliases'),
       teamId: {
         type: 'string',
         required: false,
@@ -56,6 +62,7 @@ export const vercelListAliasesTool: ToolConfig<VercelListAliasesParams, VercelLi
         if (params.projectId) query.set('projectId', params.projectId.trim())
         if (params.domain) query.set('domain', params.domain.trim())
         if (params.limit) query.set('limit', String(params.limit))
+        setTimestampPage(query, params)
         if (params.teamId) query.set('teamId', params.teamId.trim())
         if (params.slug) query.set('slug', params.slug.trim())
         const qs = query.toString()
@@ -90,6 +97,7 @@ export const vercelListAliasesTool: ToolConfig<VercelListAliasesParams, VercelLi
           aliases,
           count: aliases.length,
           hasMore: data.pagination?.next != null,
+          nextTimestamp: data.pagination?.next ?? null,
         },
       }
     },
@@ -137,5 +145,6 @@ export const vercelListAliasesTool: ToolConfig<VercelListAliasesParams, VercelLi
         type: 'boolean',
         description: 'Whether more aliases are available',
       },
+      nextTimestamp: nextTimestampOutput('aliases'),
     },
   }

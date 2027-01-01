@@ -210,6 +210,7 @@ import {
   MongoDBIcon,
   MySQLIcon,
   Neo4jIcon,
+  NetlifyIcon,
   NetSuiteIcon,
   NeverBounceIcon,
   NewRelicIcon,
@@ -310,6 +311,7 @@ import {
   TikTokIcon,
   TinybirdIcon,
   TinyFishIcon,
+  TodoistIcon,
   TranslateIcon,
   TrelloIcon,
   TriggerDevIcon,
@@ -2662,6 +2664,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     hideFromToolbar: false,
   },
   neo4j: { type: 'neo4j', name: 'Neo4j', category: 'tools', bgColor: '#FFFFFF', icon: Neo4jIcon },
+  netlify: {
+    type: 'netlify',
+    name: 'Netlify',
+    category: 'tools',
+    bgColor: '#131619',
+    icon: NetlifyIcon,
+  },
   netsuite: {
     type: 'netsuite',
     name: 'Oracle NetSuite',
@@ -3923,6 +3932,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#FFFFFF',
     icon: TinyFishIcon,
+  },
+  todoist: {
+    type: 'todoist',
+    name: 'Todoist',
+    category: 'tools',
+    bgColor: '#FFFFFF',
+    icon: TodoistIcon,
   },
   translate: {
     type: 'translate',

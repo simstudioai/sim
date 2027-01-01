@@ -1,6 +1,8 @@
 import { toError } from '@sim/utils/errors'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
+import { vercelFrameworkValue } from '@/tools/vercel/framework'
 import type { VercelCreateProjectParams, VercelCreateProjectResponse } from '@/tools/vercel/types'
 
 /** The `nodeVersion` values Vercel's update-project endpoint accepts (openapi.vercel.sh). */
@@ -44,13 +46,22 @@ export const vercelCreateProjectTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Project framework (e.g. nextjs, remix, vite)',
+      description:
+        'Project framework (e.g. nextjs, remix, vite). Use "other" for the Other preset with no framework detection',
     },
     gitRepository: {
       type: 'json',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Git repository connection object with type and repo',
+      description:
+        'Git repository to connect, e.g. {"type":"github","repo":"owner/repo"}. Type is one of github, gitlab, bitbucket',
+    },
+    environmentVariables: {
+      type: 'json',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Environment variables to create with the project, e.g. [{"key":"API_URL","value":"https://example.com","target":["production","preview"],"type":"plain"}]',
     },
     buildCommand: {
       type: 'string',
@@ -87,6 +98,19 @@ export const vercelCreateProjectTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description: 'Custom dev server command',
+    },
+    commandForIgnoringBuildStep: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Command that decides whether to skip a build (exit code 0 skips, 1 builds), e.g. git diff --quiet HEAD^ HEAD ./',
+    },
+    serverlessFunctionRegion: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Region to deploy Vercel Functions in (e.g. iad1, sfo1, fra1)',
     },
     teamId: {
       type: 'string',
@@ -125,13 +149,25 @@ export const vercelCreateProjectTool: ToolConfig<
         )
       }
       const body: Record<string, unknown> = { name: params.name.trim() }
-      if (params.framework) body.framework = params.framework.trim()
-      if (params.gitRepository) body.gitRepository = params.gitRepository
+      if (params.framework) body.framework = vercelFrameworkValue(params.framework)
+      const gitRepository = parseJsonParam(params.gitRepository, 'gitRepository')
+      if (gitRepository !== undefined) body.gitRepository = gitRepository
+      const environmentVariables = parseJsonParam(
+        params.environmentVariables,
+        'environmentVariables'
+      )
+      if (environmentVariables !== undefined) body.environmentVariables = environmentVariables
       if (params.buildCommand) body.buildCommand = params.buildCommand.trim()
       if (params.outputDirectory) body.outputDirectory = params.outputDirectory.trim()
       if (params.installCommand) body.installCommand = params.installCommand.trim()
       if (params.rootDirectory) body.rootDirectory = params.rootDirectory.trim()
       if (params.devCommand) body.devCommand = params.devCommand.trim()
+      if (params.commandForIgnoringBuildStep) {
+        body.commandForIgnoringBuildStep = params.commandForIgnoringBuildStep.trim()
+      }
+      if (params.serverlessFunctionRegion) {
+        body.serverlessFunctionRegion = params.serverlessFunctionRegion.trim()
+      }
       return body
     },
   },

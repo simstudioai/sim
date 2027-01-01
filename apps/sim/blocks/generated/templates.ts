@@ -197,6 +197,7 @@ import {
   MondayIcon,
   MongoDBIcon,
   Neo4jIcon,
+  NetlifyIcon,
   NetSuiteIcon,
   NewRelicIcon,
   NotionIcon,
@@ -285,6 +286,7 @@ import {
   TikTokIcon,
   TinybirdIcon,
   TinyFishIcon,
+  TodoistIcon,
   TrelloIcon,
   TriggerDevIcon,
   TwilioIcon,
@@ -12773,6 +12775,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       tags: ['analysis', 'research', 'automation'],
     },
   ],
+  netlify: [
+    {
+      icon: NetlifyIcon,
+      title: 'Netlify failed deploy alerts',
+      prompt:
+        'Build a scheduled workflow that runs every 15 minutes, lists the latest Netlify deploys for each production site, and posts any deploy in the error state to Slack with the branch, commit, error message, and a link to the deploy. Skip deploys already reported by keeping their IDs in a Sim table.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'engineering',
+      tags: ['monitoring', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Rebuild on CMS publish',
+      prompt:
+        'Build a workflow triggered by a webhook from my headless CMS that starts a Netlify production build with a title naming the content that changed, waits by checking the build until it is done, and posts the result and deploy URL to Slack.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['automation', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Form submissions to a table',
+      prompt:
+        'Create a scheduled workflow that lists new Netlify form submissions for my site page by page, stops at the last submission already saved, and adds each new one to a Sim table with the form fields, email, and submission time.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'marketing',
+      tags: ['forms', 'sync'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Netlify spam cleanup',
+      prompt:
+        'Build a daily workflow where an agent reads the latest Netlify form submissions, classifies each as a real inquiry or spam from its fields, deletes the spam submissions, and emails a summary of what it removed and what it kept.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['forms', 'automation'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Roll back a bad release',
+      prompt:
+        'Build a workflow that, when my uptime check reports the production site is down right after a deploy, rolls the Netlify site back to the previous production deploy, locks it so the next deploy does not publish automatically, and opens an incident message in Slack with the deploy IDs involved.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['incident-management', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Environment variable sync',
+      prompt:
+        'Create a workflow that reads environment variables from a Sim table with a name, value, and deploy context on each row, and creates or updates each one on my Netlify team so every site gets the same configuration. Report which variables changed.',
+      modules: ['tables', 'workflows'],
+      category: 'engineering',
+      tags: ['automation', 'sync'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Weekly Netlify site report',
+      prompt:
+        'Build a weekly workflow that lists every Netlify site in my team, reads each site’s recent deploys and the team’s build minutes, and has an agent write a short report of failed deploys, sites that have not deployed in a month, and build minutes used. Post it to Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['reporting', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Netlify DNS audit',
+      prompt:
+        'Create a monthly workflow that lists my Netlify DNS zones and their records, and has an agent flag records that point at IP addresses outside an approved list from a Sim table, duplicate records, and zones with errors. Save the findings to a table.',
+      modules: ['scheduled', 'agent', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['cloud', 'monitoring'],
+    },
+  ],
   netsuite: [
     {
       icon: NetSuiteIcon,
@@ -19521,6 +19603,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       alsoIntegrations: ['gmail'],
     },
   ],
+  todoist: [
+    {
+      icon: TodoistIcon,
+      title: 'Starred email to Todoist',
+      prompt:
+        'Build a workflow that when I star an email in Gmail, summarizes it with an agent and creates a Todoist task named after the action needed, with the email link in the description and a due date taken from the email.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['email', 'automation'],
+      alsoIntegrations: ['gmail'],
+      featured: true,
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Slack message to task',
+      prompt:
+        'Create a workflow that when I react to a Slack message with a :memo: emoji, turns it into a Todoist task with Quick Add, keeping any date, #project and @label the agent can infer, and replies in the thread with the task name and due date.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['messaging', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Todoist morning agenda',
+      prompt:
+        'Build a scheduled workflow that every weekday at 8am filters Todoist for today | overdue, groups the tasks by project and priority, and sends me a short plan for the day in Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting', 'team'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Overdue task rescheduler',
+      prompt:
+        'Create a scheduled workflow that runs at midnight, finds overdue Todoist tasks that are not recurring, and moves their due date to today, then posts a count of what moved.',
+      modules: ['scheduled', 'workflows'],
+      category: 'productivity',
+      tags: ['automation'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Weekly Todoist review',
+      prompt:
+        'Build a scheduled workflow that every Friday lists the Todoist tasks I completed this week and the ones still open, summarizes wins and slipped work with an agent, and emails me the weekly review.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Meeting action items to Todoist',
+      prompt:
+        'Create a workflow that reads meeting notes, extracts each action item with its owner and due date, and creates a Todoist task for each in the team project, assigned to the matching collaborator.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['meeting', 'team'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Completed tasks to a table',
+      prompt:
+        'Build a scheduled workflow that each night lists the Todoist tasks completed that day and appends them to a table with project, labels and completion time, for monthly productivity reports.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'automation'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'GitHub issues to Todoist',
+      prompt:
+        'Create a workflow that when a GitHub issue is opened with me as an assignee, adds a Todoist task in my Engineering project with the issue link, a p2 priority and a github label, and completes that task when the issue is closed.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['engineering', 'automation'],
+      alsoIntegrations: ['github'],
+    },
+  ],
   trello: [
     {
       icon: TrelloIcon,
@@ -20165,7 +20327,7 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       icon: VercelIcon,
       title: 'Vercel failed deploy recovery',
       prompt:
-        'Build a workflow that watches Vercel for failed production deployments, identifies the last known good production deployment, promotes it back to production for an instant rollback, and posts a Slack incident summary with the failure cause and rollback confirmation.',
+        'Build a workflow that watches Vercel for failed production deployments, identifies the last known good production deployment, rolls production back to it instantly without a rebuild, and posts a Slack incident summary with the failure cause and rollback confirmation.',
       modules: ['agent', 'workflows'],
       category: 'engineering',
       tags: ['devops', 'monitoring', 'automation'],

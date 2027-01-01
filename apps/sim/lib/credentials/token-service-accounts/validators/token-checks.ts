@@ -61,6 +61,7 @@ import {
 import type { MailgunRegion } from '@/tools/mailgun/types'
 import { getMailgunApiBaseUrl } from '@/tools/mailgun/utils'
 import { MONACO_API_BASE, monacoHeaders } from '@/tools/monaco/utils'
+import { netlifyHeaders, netlifyUrl } from '@/tools/netlify/utils'
 import { getNerdGraphEndpoint, NEW_RELIC_REGIONS, newRelicHeaders } from '@/tools/new_relic/utils'
 import { oktaHeaders } from '@/tools/okta/utils'
 import { planeApiUrl, planeHeaders } from '@/tools/plane/utils'
@@ -78,6 +79,7 @@ import { buildSplunkHeaders, buildSplunkUrl } from '@/tools/splunk/utils'
 import { SQUARE_ENVIRONMENTS } from '@/tools/square/types'
 import { supabaseBaseUrl } from '@/tools/supabase/utils'
 import { getThriveBaseUrl, getThriveHeaders, THRIVE_HOSTS } from '@/tools/thrive/utils'
+import { todoistHeaders, todoistUrl } from '@/tools/todoist/utils'
 import { isTwilioApiKeyPair, twilioAuthorization } from '@/tools/twilio/utils'
 import { WHATSAPP_GRAPH_VERSION } from '@/tools/whatsapp/utils'
 
@@ -1460,6 +1462,16 @@ const NERDGRAPH_RETRYABLE_ERROR_CLASSES: ReadonlySet<unknown> = new Set([
 ])
 
 /**
+ * Netlify's current-user endpoint answers 200 for a valid personal access token and 401
+ * `{"code":401,"message":"Access Denied"}` for any token it does not accept. Sent with the
+ * Netlify tools' own URL builder and headers. https://open-api.netlify.com/#tag/user/operation/getCurrentUser
+ */
+export const validateNetlifyServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Netlify',
+  request: ({ apiToken }) => ({ url: netlifyUrl('/user'), headers: netlifyHeaders(apiToken) }),
+})
+
+/**
  * A New Relic User API key is bound to its data center, so it is checked against the
  * NerdGraph host of the region typed with it (`us`, `eu`, or `jp`, stored lower-cased because
  * the tools send anything else to the US host). An unknown key, or one from the other
@@ -1975,6 +1987,16 @@ export const validateTinybirdServiceAccount = tokenCheckValidator({
     url: `${domain}/v0/sql?q=${encodeURIComponent('SELECT 1 FORMAT JSON')}`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
+})
+
+/**
+ * Todoist's user endpoint answers 200 for a valid personal API token and 401 for any other. Sent
+ * with the Todoist tools' own URL builder and headers.
+ * https://developer.todoist.com/api/v1/#tag/User/operation/user_info_api_v1_user_get
+ */
+export const validateTodoistServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Todoist',
+  request: ({ apiToken }) => ({ url: todoistUrl('/user'), headers: todoistHeaders(apiToken) }),
 })
 
 /** Listing one run needs a valid environment secret key; Trigger.dev answers 401 for any other. */
