@@ -617,11 +617,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         <div className='flex min-w-0 items-center'>
           <span className='truncate text-sm text-[var(--text-primary)]'>Search and replace</span>
         </div>
-        <div
-          role='presentation'
-          className='flex shrink-0 items-center gap-2'
-          onPointerDown={(event) => event.stopPropagation()}
-        >
+        <div className='flex shrink-0 items-center gap-2'>
           <span className='text-caption text-[var(--text-muted)]'>{matchCountLabel}</span>
           <Button
             aria-label='Close search'

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getPanelWidth, getTerminalHeight } from '@/lib/workflows/layout'
+import { pressStartsOnControl } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/float/use-float-layout'
 import {
   MAX_CHAT_HEIGHT,
   MAX_CHAT_WIDTH,
@@ -155,7 +156,7 @@ export function useFloatResize({
    */
   const handlePointerDown = useCallback(
     (e: React.PointerEvent) => {
-      if (e.button !== 0) return
+      if (e.button !== 0 || pressStartsOnControl(e)) return
 
       const chatElement = e.currentTarget as HTMLElement
       const direction = detectResizeDirection(e, chatElement)
