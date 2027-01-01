@@ -15,17 +15,17 @@ import { VersionDescriptionModal } from '@/app/workspace/[workspaceId]/w/[workfl
 import { formatVersionLabel } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/format-version-label'
 import { useUpdateDeploymentVersion } from '@/hooks/queries/deployments'
 
-const HEADER_TEXT_CLASS = 'text-[var(--text-muted)] text-caption'
+const HEADER_TEXT_CLASS = 'block truncate text-[var(--text-muted)] text-caption'
 const ROW_TEXT_CLASS = 'text-[var(--text-primary)] text-caption'
 const COLUMN_BASE_CLASS = 'shrink-0'
-/** Text columns give way first in a narrow dialog, so Status and the ⋯ always fit. */
+/** Text columns give way together in a narrow dialog, so Status and the ⋯ always fit. */
 const SHRINKING_COLUMN_CLASS = 'min-w-0 shrink'
 
 const COLUMN_WIDTHS = {
   VERSION: 'w-40',
   STATUS: 'w-20',
   DEPLOYED_BY: 'w-35',
-  TIMESTAMP: 'flex-1',
+  TIMESTAMP: 'flex-1 basis-20',
   ACTIONS: 'w-6',
 } as const
 
