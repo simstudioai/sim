@@ -80,7 +80,7 @@ export function ConnectorDetails({
         <span className='flex min-w-0 items-center gap-2'>
           <Chip
             leftIcon={ArrowLeft}
-            aria-label='Back to sources'
+            aria-label='Back'
             disabled={form.saving}
             disabledReason='Saving'
             onClick={onBack}
