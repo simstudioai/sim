@@ -24,6 +24,7 @@ import {
   OperatorGlyph,
   Plus,
   SkipForward,
+  Undo,
   Upload,
   X,
 } from '@sim/emcn/icons'
@@ -1104,7 +1105,9 @@ export function KnowledgeBase({
           )
         })}
         {restorableConnectors.length > 0 && (
-          <Chip onClick={() => setOpenConnectors({ openId: null })}>Removed sources</Chip>
+          <Chip leftIcon={Undo} onClick={() => setOpenConnectors({ openId: null })}>
+            Removed sources
+          </Chip>
         )}
       </>
     ) : null
