@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { activityListClass, cn, focusRingClass } from '@sim/emcn'
+import { activityListClass, chipOpenSurfaceClass, cn, focusRingClass } from '@sim/emcn'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
 
 /**
@@ -65,7 +65,7 @@ function ActivityLogRow({ entry }: { entry: ActivityLogEntry }) {
       className={cn(
         'rounded-md transition-colors',
         expandable && !expanded && 'hover-hover:bg-[var(--surface-hover)]',
-        expanded && 'bg-[var(--surface-active)]'
+        expanded && chipOpenSurfaceClass
       )}
     >
       {/*

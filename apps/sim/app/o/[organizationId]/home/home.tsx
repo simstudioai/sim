@@ -191,7 +191,12 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
         setConversationInstance((current) => ({ ...current, [mode]: current[mode] + 1 }))
       if (pathname === routes.home)
         void setParams(
-          { q: null, mode, source: null, updated: null, from: null, to: null },
+          {
+            q: null,
+            mode,
+            // Only New search starts its filters over; a new chat leaves Search as it was.
+            ...(mode === 'search' ? { source: null, updated: null, from: null, to: null } : {}),
+          },
           { history: 'push', scroll: false }
         )
       else router.push(serializeOrganizationHome(routes.home, { mode }), { scroll: false })

@@ -11,6 +11,7 @@ export { Chip, ChipLink, type ChipProps, chipVariants } from './chip/chip'
 export {
   cellIconNodeClass,
   chipActiveSurfaceClass,
+  chipOpenSurfaceClass,
   chipContentGap,
   chipContentIconClass,
   chipContentLabelClass,
