@@ -571,6 +571,12 @@ describe('migration safety audit', () => {
       },
     ],
     [
+      'a statement after a multi-line ADD VALUE',
+      {
+        '0001_state.sql': `ALTER TYPE "job_state"\n  ADD VALUE IF NOT EXISTS\n  'paused';--> statement-breakpoint\nUPDATE "jobs" SET "state" = 'paused' WHERE "stalled";`,
+      },
+    ],
+    [
       'a later migration of the same transaction',
       {
         '0001_state.sql': `ALTER TYPE "job_state" ADD VALUE IF NOT EXISTS 'paused';`,
@@ -825,6 +831,14 @@ describe('migration history audit', () => {
     },
     30_000
   )
+
+  it('refuses deleting the journal', async () => {
+    const repo = await historyRepo({ [JOURNAL_PATH]: null })
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(code).toBe(1)
+    expect(output).toContain('[journal-history-changed]')
+  }, 30_000)
 
   it('refuses a changed journal entry of an applied migration', async () => {
     const repo = await historyRepo({

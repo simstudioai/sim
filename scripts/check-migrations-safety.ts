@@ -736,7 +736,8 @@ function newRunState(): RunState {
   }
 }
 
-const ADDED_LABEL = /\bALTER TYPE [^;]*?\bADD VALUE (?:IF NOT EXISTS )?'((?:[^']|'')*)'/gi
+const ADDED_LABEL =
+  /\bALTER\s+TYPE\s[^;]*?\bADD\s+VALUE\s+(?:IF\s+NOT\s+EXISTS\s+)?'((?:[^']|'')*)'/gi
 /** A literal compared as text, which never casts it to the enum. */
 const TEXT_CONTEXT_BEFORE =
   /::\s*(?:text|varchar|character varying)\s*(?:=|<>|!=|IN\s*\((?:\s*'(?:[^']|'')*'\s*,)*)\s*$/i
@@ -1091,9 +1092,19 @@ function editedAppliedMigrations(
 /** The journal and applied-migration checks against `mergeBase`, or none when there is no journal. */
 async function historyFindings(baseRef: string, mergeBase: string): Promise<HistoryFinding[]> {
   const journalPath = path.join(ROOT, JOURNAL)
-  if (!existsSync(journalPath)) return []
-  const entries = parseJournal(await readFile(journalPath, 'utf8'))
   const baseRaw = git(['show', `${mergeBase}:${JOURNAL}`])
+  if (!existsSync(journalPath)) {
+    return baseRaw === null
+      ? []
+      : [
+          {
+            file: JOURNAL,
+            rule: 'journal-history-changed',
+            message: 'Deleted the journal the base has, so drizzle cannot load any migration.',
+          },
+        ]
+  }
+  const entries = parseJournal(await readFile(journalPath, 'utf8'))
   const baseEntries = baseRaw === null ? null : parseJournal(baseRaw)
   const sqlFiles = (await readdir(path.join(ROOT, MIGRATIONS_DIR))).filter((f) =>
     f.endsWith('.sql')

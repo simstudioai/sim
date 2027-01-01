@@ -32,7 +32,7 @@ const ALLOW_HOST_ENV = 'SIM_DB_PUSH_ALLOW_HOST'
  * when the URL names none.
  */
 function remotePushHosts(url: URL): string[] {
-  const candidates = [url.hostname || process.env.PGHOST || '', url.searchParams.get('host') ?? '']
+  const candidates = [url.hostname || process.env.PGHOST || '', ...url.searchParams.getAll('host')]
   return candidates
     .map((candidate) => candidate.replace(/^\[|\]$/g, '').toLowerCase())
     .filter(

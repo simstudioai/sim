@@ -63,6 +63,11 @@ describe('db:push policy and process boundaries', () => {
       'dev.example.com',
     ],
     [
+      'a remote host in a repeated host parameter',
+      'postgresql://sim@localhost/sim?host=/tmp&host=db.example.com',
+      undefined,
+    ],
+    [
       'a remote host with a socket host parameter',
       'postgresql://sim@db.example.com/sim?host=/tmp',
       undefined,
