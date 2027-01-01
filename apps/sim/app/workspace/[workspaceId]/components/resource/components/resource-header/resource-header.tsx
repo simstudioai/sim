@@ -25,7 +25,6 @@ import {
 } from '@/components/settings/settings-header'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
-import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useRecordTitle } from '@/hooks/use-record-title'
 
 export interface BreadcrumbEditing {
@@ -101,7 +100,6 @@ export const ResourceHeader = memo(function ResourceHeader({
   tabs,
   breadcrumbDrop,
 }: ResourceHeaderProps) {
-  const isMobile = useIsMobile()
   const hasBreadcrumbs = breadcrumbs != null && breadcrumbs.length > 1
   const leaf = breadcrumbs ? breadcrumbs[breadcrumbs.length - 1] : undefined
   const leafPending = leaf?.label === PENDING_CRUMB_LABEL
@@ -111,9 +109,7 @@ export const ResourceHeader = memo(function ResourceHeader({
    * phone the top bar already names the record, so the trail keeps only the way back, until a
    * rename needs the leaf's field.
    */
-  const leafHidden = leafPending || (isMobile && !leaf?.editing?.isEditing)
-  const trail = hasBreadcrumbs ? (leafHidden ? breadcrumbs.slice(0, -1) : breadcrumbs) : []
-  const entries = isMobile ? trailEntries(trail, 1, 1) : trailEntries(trail, 2, 2)
+  const phoneLeafHidden = leafPending || !leaf?.editing?.isEditing
   const showTrailActions = hasBreadcrumbs && !leafPending && trailActions && trailActions.length > 0
 
   /**
@@ -151,38 +147,26 @@ export const ResourceHeader = memo(function ResourceHeader({
           )}
         >
           {hasBreadcrumbs && (
-            <nav aria-label='Location' className='flex min-w-0 items-center gap-0.5'>
-              {entries.map((entry, i) => {
-                const separator = i > 0 && (
-                  <span className='shrink-0 text-sm text-[var(--text-icon)] select-none'>/</span>
-                )
-                if (entry.kind === 'more') {
-                  return (
-                    <Fragment key='more'>
-                      {separator}
-                      <BreadcrumbMoreMenu hidden={entry.hidden} />
-                    </Fragment>
-                  )
-                }
-                const { crumb, index } = entry
-                const isLeaf = !leafHidden && index === trail.length - 1
-                return (
-                  <Fragment key={`${crumb.label}-${index}`}>
-                    {separator}
-                    <BreadcrumbSegment
-                      label={crumb.label}
-                      onClick={isLeaf ? undefined : crumb.onClick}
-                      editing={crumb.editing}
-                      current={isLeaf}
-                      className={
-                        index === 0 ? 'shrink-0' : 'max-w-[min(20rem,40vw)] min-w-0 flex-[0_1_auto]'
-                      }
-                      drag={dragFor(crumb, index)}
-                    />
-                  </Fragment>
-                )
-              })}
-            </nav>
+            <>
+              {/* Both trails render, and CSS shows the one that fits, so a phone's trail never
+                  swaps in after hydration; the hidden one is display:none, out of reach. */}
+              <BreadcrumbTrail
+                breadcrumbs={breadcrumbs}
+                leafHidden={leafPending}
+                keepLast={2}
+                minFolded={2}
+                dragFor={dragFor}
+                className='max-md:hidden'
+              />
+              <BreadcrumbTrail
+                breadcrumbs={breadcrumbs}
+                leafHidden={phoneLeafHidden}
+                keepLast={1}
+                minFolded={1}
+                dragFor={dragFor}
+                className='md:hidden'
+              />
+            </>
           )}
         </div>
         <div
@@ -220,6 +204,62 @@ export const ResourceHeader = memo(function ResourceHeader({
  * the ancestors only, with no leaf and no record commands, until the read lands.
  */
 export const PENDING_CRUMB_LABEL = '…'
+
+interface BreadcrumbTrailProps {
+  breadcrumbs: BreadcrumbItem[]
+  /** Leaves the leaf out: while it is pending, or on a phone whose top bar already names it. */
+  leafHidden: boolean
+  keepLast: number
+  minFolded: number
+  dragFor: (crumb: BreadcrumbItem, index: number) => BreadcrumbSegmentProps['drag']
+  className: string
+}
+
+/** One "Location" trail: the crumbs separated by `/`, a deep middle folded into one "…" menu. */
+function BreadcrumbTrail({
+  breadcrumbs,
+  leafHidden,
+  keepLast,
+  minFolded,
+  dragFor,
+  className,
+}: BreadcrumbTrailProps) {
+  const trail = leafHidden ? breadcrumbs.slice(0, -1) : breadcrumbs
+  return (
+    <nav aria-label='Location' className={cn('flex min-w-0 items-center gap-0.5', className)}>
+      {trailEntries(trail, keepLast, minFolded).map((entry, i) => {
+        const separator = i > 0 && (
+          <span className='shrink-0 text-sm text-[var(--text-icon)] select-none'>/</span>
+        )
+        if (entry.kind === 'more') {
+          return (
+            <Fragment key='more'>
+              {separator}
+              <BreadcrumbMoreMenu hidden={entry.hidden} />
+            </Fragment>
+          )
+        }
+        const { crumb, index } = entry
+        const isLeaf = !leafHidden && index === trail.length - 1
+        return (
+          <Fragment key={`${crumb.label}-${index}`}>
+            {separator}
+            <BreadcrumbSegment
+              label={crumb.label}
+              onClick={isLeaf ? undefined : crumb.onClick}
+              editing={crumb.editing}
+              current={isLeaf}
+              className={
+                index === 0 ? 'shrink-0' : 'max-w-[min(20rem,40vw)] min-w-0 flex-[0_1_auto]'
+              }
+              drag={dragFor(crumb, index)}
+            />
+          </Fragment>
+        )
+      })}
+    </nav>
+  )
+}
 
 type TrailEntry =
   | { kind: 'crumb'; crumb: BreadcrumbItem; index: number }
