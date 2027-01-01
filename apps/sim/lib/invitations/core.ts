@@ -949,7 +949,7 @@ export async function acceptInvitation(
         return {
           success: false,
           kind: 'server-error',
-          message: 'Your workspaces changed while accepting — please try again.',
+          message: 'Your workspaces changed while accepting. Try again.',
         }
       }
       if (error instanceof BillingOwnerWorkspacesChangedDuringAcceptError) {

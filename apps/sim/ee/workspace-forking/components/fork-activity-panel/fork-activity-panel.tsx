@@ -261,7 +261,7 @@ function jobReport(job: BackgroundWorkItem): JobReport {
   addGroup('Custom tools', m.customToolNames)
   addGroup('Skills', m.skillNames)
   addGroup('MCP servers', m.mcpServerNames)
-  addGroup('Workflow MCP servers', m.workflowMcpServerNames)
+  addGroup('Published MCP servers', m.workflowMcpServerNames)
   // Sync fills recorded before they folded into the sync's own row carry per-kind COUNTS only
   // (fork rows carry names), so fall back to the counts when no named group rendered.
   if (groups.length === 0) {
