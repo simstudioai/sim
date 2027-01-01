@@ -697,6 +697,59 @@ describe('merging several mailboxes', () => {
     expect(email.threads.map((thread) => thread.receivedAt)).toEqual(everyThread)
     expect(reads.threads).toBeLessThanOrEqual(maxReads)
   })
+
+  it('fills the list from an Outlook inbox newer than every Gmail thread, past ten messages', async () => {
+    const outlook = descending(900, 25)
+    const graphUrls: URL[] = []
+    provider.mockImplementation(async (url) => {
+      if (url.includes('/me/mailFolders/inbox/messages')) {
+        const page = new URL(url)
+        graphUrls.push(page)
+        const top = Number(page.searchParams.get('$top'))
+        const skip = Number(page.searchParams.get('$skip') ?? 0)
+        const next = new URL(page)
+        next.searchParams.set('$skip', String(skip + top))
+        return providerResponse({
+          value: outlook.slice(skip, skip + top).map((value) => ({
+            id: `outlook-${value}`,
+            subject: 'Budget',
+            from: { emailAddress: { name: 'Grace', address: 'grace@example.com' } },
+            receivedDateTime: minute(value),
+          })),
+          ...(skip + top < outlook.length ? { '@odata.nextLink': next.toString() } : {}),
+        })
+      }
+      if (url.includes('/users/me/profile'))
+        return providerResponse({ emailAddress: 'reader@example.com' })
+      if (url.includes('/threads?'))
+        return providerResponse({
+          threads: descending(100, 15).map((value) => ({ id: `gmail-${value}` })),
+        })
+      const id = /\/threads\/([^?]+)/.exec(url)?.[1] ?? ''
+      return providerResponse({
+        id,
+        messages: [
+          {
+            id: `message-${id}`,
+            payload: {
+              headers: [
+                { name: 'From', value: 'Ada <ada@example.com>' },
+                { name: 'Subject', value: id },
+                { name: 'Date', value: new Date(minute(Number(id.split('-')[1]))).toUTCString() },
+              ],
+            },
+          },
+        ],
+      })
+    })
+
+    const email = await readOrganizationHomeEmail.execute({ principal: session(memberId), input })
+
+    expect(email.threads.map((thread) => thread.receivedAt)).toEqual(
+      outlook.slice(0, HOME_EMAIL_THREAD_LIMIT).map(minute)
+    )
+    for (const url of graphUrls) expect(url.searchParams.getAll('$select')).toHaveLength(1)
+  })
 })
 
 describe('the routes', () => {

@@ -12,6 +12,7 @@ import type {
   OrganizationHomeEmail,
 } from '@/lib/api/contracts/organization-home'
 import { secureFetchWithValidation } from '@/lib/core/security/input-validation.server'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { hasRateLimitEvidence } from '@/lib/knowledge/documents/utils'
 import {
   HOME_CALENDAR_EVENT_LIMIT,
@@ -34,23 +35,19 @@ import { flattenGraphEvent } from '@/tools/outlook/calendar-utils'
 import { outlookCalendarListEventsTool } from '@/tools/outlook/calendar_list_events'
 import { outlookListCalendarsTool } from '@/tools/outlook/list_calendars'
 import { outlookReadTool } from '@/tools/outlook/read'
-import type { CleanedOutlookEvent, GraphEvent } from '@/tools/outlook/types'
+import type { CleanedOutlookEvent, GraphEvent, OutlookMessage } from '@/tools/outlook/types'
+import { cleanOutlookMessage } from '@/tools/outlook/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const REQUEST_TIMEOUT_MS = 10_000
 const RESPONSE_MAX_BYTES = 4 * 1024 * 1024
 const GMAIL_THREAD_CONCURRENCY = 5
-/** The Outlook read tool's own ceiling for a folder listing. */
-const OUTLOOK_MESSAGE_LIMIT = 10
 // Each read asks only for what its widget shows, so no mail body, event description, or
 // attendee list is ever fetched.
 const GMAIL_THREAD_FIELDS = [
   ['metadataHeaders', 'From'],
   ['metadataHeaders', 'Subject'],
   ['metadataHeaders', 'Date'],
-] as const
-const OUTLOOK_MESSAGE_FIELDS = [
-  ['$select', 'id,subject,from,sender,receivedDateTime,webLink'],
 ] as const
 const OUTLOOK_EVENT_FIELDS = [
   ['$select', 'id,subject,start,end,isAllDay,isCancelled,webLink'],
@@ -332,18 +329,28 @@ export function gmailThreadsStillNeeded(
   )
 }
 
-/** Latest messages in the Outlook inbox. Graph does not group these into threads here. */
+/**
+ * Latest messages in the Outlook inbox, as many as the Email widget shows. This is the listing
+ * `outlook_read` sends, read directly because that tool stops at ten messages a page. Graph does not
+ * group these into threads here.
+ */
 export async function readOutlookMessages({
   accessToken,
   signal,
 }: ProviderReadInput): Promise<HomeEmailThread[]> {
-  const { output } = await runTool(
-    outlookReadTool,
-    { accessToken, folder: 'inbox', maxResults: OUTLOOK_MESSAGE_LIMIT },
-    signal,
-    OUTLOOK_MESSAGE_FIELDS
+  const response = await providerGet(
+    new URL(
+      microsoftGraphUrl(
+        `/v1.0/me/mailFolders/inbox/messages?$top=${HOME_EMAIL_THREAD_LIMIT}&$orderby=receivedDateTime desc&$select=id,subject,from,sender,receivedDateTime,webLink`
+      )
+    ).toString(),
+    { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+    signal
   )
-  return output.results.flatMap((message) => {
+  const messages = toArray<OutlookMessage>(toRecord(await response.json()).value)
+    .slice(0, HOME_EMAIL_THREAD_LIMIT)
+    .map(cleanOutlookMessage)
+  return messages.flatMap((message) => {
     const receivedAt = isoOrNull(message.receivedDateTime)
     if (!receivedAt || !usableId(message.id, HOME_ITEM_ID_LIMITS.email)) return []
     return [
