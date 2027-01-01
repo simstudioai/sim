@@ -37,7 +37,7 @@ function isTestFile(file: string): boolean {
 }
 
 /** One source file and the scopes the rules are gated on; `path` is repo-relative. */
-interface SourceFile {
+export interface SourceFile {
   path: string
   source: string
   /** Under `apps/sim`, tests included. */
