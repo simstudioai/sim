@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { pressStartsOnControl } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/float/use-float-layout'
 import { constrainChatPosition } from '@/stores/chat/utils'
 
 interface UseFloatDragProps {
@@ -22,7 +23,7 @@ export function useFloatDrag({ position, width, height, onPositionChange }: UseF
    */
   const handlePointerDown = useCallback(
     (e: React.PointerEvent) => {
-      if (e.button !== 0) return
+      if (e.button !== 0 || pressStartsOnControl(e)) return
 
       e.preventDefault()
       e.stopPropagation()

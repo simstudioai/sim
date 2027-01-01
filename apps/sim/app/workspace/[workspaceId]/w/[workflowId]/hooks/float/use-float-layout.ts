@@ -53,3 +53,14 @@ export function useFloatLayout({ ref, onPositionChange, onDimensionsChange }: Us
 
   return { isFloatingLayout, updatePosition, updateDimensions }
 }
+
+/**
+ * Whether a press on a floating panel starts on one of its controls (a button, link, field or
+ * picker) rather than its chrome, so the drag and edge-resize handlers leave it alone.
+ */
+export function pressStartsOnControl(event: React.PointerEvent): boolean {
+  return (
+    event.target instanceof Element &&
+    event.target.closest('button, a, input, textarea, select, [role="combobox"]') !== null
+  )
+}
