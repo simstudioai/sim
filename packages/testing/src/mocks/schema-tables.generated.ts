@@ -1620,6 +1620,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'updatedAt',
   ],
   idempotencyKey: ['key', 'result', 'createdAt'],
+  creditPurchaseGrant: ['stripeInvoiceId', 'entityType', 'entityId', 'amount', 'createdAt'],
   outboxEvent: [
     'id',
     'eventType',

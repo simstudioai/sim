@@ -41,11 +41,12 @@ export interface IdempotencyConfig {
   /**
    * Force a specific storage backend regardless of the environment's
    * auto-detection. Use `'database'` for correctness-critical flows
-   * (money, billing, compliance) where the claim + operation should
-   * fate-share with the Postgres transaction — this closes the narrow
-   * window where the operation commits to DB but `storeResult` to Redis
-   * fails and the retry re-runs the operation. Latency cost is 1–5ms
-   * per call, imperceptible on webhook code paths.
+   * (money, billing, compliance) so the claim is as durable as the rows
+   * it guards. The claim is still stored in its own write after the
+   * operation commits, and a throw or crash between the two lets a retry
+   * run the operation again: work that must happen once also records its
+   * own marker in the same transaction as its effect. Latency cost is
+   * 1–5ms per call, imperceptible on webhook code paths.
    *
    * Leave unset (or set `'redis'`) for latency-sensitive, high-volume
    * flows like app webhook triggers where the scale benefits of Redis

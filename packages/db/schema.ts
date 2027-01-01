@@ -6796,6 +6796,19 @@ export const idempotencyKey = pgTable(
   })
 )
 
+/**
+ * One row per Stripe credit-purchase invoice whose credit has been added. It commits in the same
+ * transaction as the balance change, so a redelivered or retried `invoice.payment_succeeded` adds
+ * nothing once the first one has.
+ */
+export const creditPurchaseGrant = pgTable('credit_purchase_grant', {
+  stripeInvoiceId: text('stripe_invoice_id').primaryKey(),
+  entityType: text('entity_type').notNull(),
+  entityId: text('entity_id').notNull(),
+  amount: decimal('amount').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+})
+
 export const outboxEvent = pgTable(
   'outbox_event',
   {
@@ -10541,7 +10554,11 @@ export const mothershipInboxTask = pgTable(
     wsCreatedAtIdx: index('inbox_task_ws_created_at_idx').on(table.workspaceId, table.createdAt),
     wsStatusIdx: index('inbox_task_ws_status_idx').on(table.workspaceId, table.status),
     responseMsgIdIdx: index('inbox_task_response_msg_id_idx').on(table.responseMessageId),
-    emailMsgIdIdx: index('inbox_task_email_msg_id_idx').on(table.emailMessageId),
+    /** A redelivered email is dropped by this, not by the route's read before it inserts. */
+    wsEmailMsgIdUnique: uniqueIndex('inbox_task_ws_email_msg_id_unique').on(
+      table.workspaceId,
+      table.emailMessageId
+    ),
     chatIdIdx: index('inbox_task_chat_id_idx').on(table.chatId),
   })
 )

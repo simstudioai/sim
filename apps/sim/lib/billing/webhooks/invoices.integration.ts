@@ -1,15 +1,25 @@
 /**
  * Payment failure and recovery against real PostgreSQL: a failed invoice blocks its payer, and a
  * paid invoice lifts the payment-failed block from every member its failure blocked, whoever the
- * organization's owner is by then.
+ * organization's owner is by then. A paid credit purchase adds its credit exactly once, however
+ * Stripe redelivers it.
  */
 import { db } from '@sim/db'
-import { member, organization, subscription, user, userStats } from '@sim/db/schema'
+import {
+  creditPurchaseGrant,
+  idempotencyKey,
+  member,
+  organization,
+  subscription,
+  user,
+  userStats,
+} from '@sim/db/schema'
 import { createMockStripeEvent } from '@sim/testing/mocks/stripe.mock'
 import { generateId } from '@sim/utils/id'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray, like } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addPrepaidCredit } from '@/lib/billing/credits/purchase'
 import {
   handleInvoicePaymentFailed,
   handleInvoicePaymentSucceeded,
@@ -176,6 +186,7 @@ afterAll(async () => {
     await db.delete(organization).where(inArray(organization.id, organizationIds))
   }
   if (userIds.length > 0) {
+    await db.delete(creditPurchaseGrant).where(inArray(creditPurchaseGrant.entityId, userIds))
     await db.delete(userStats).where(inArray(userStats.userId, userIds))
     await db.delete(user).where(inArray(user.id, userIds))
   }
@@ -450,5 +461,72 @@ describe('a failed invoice', () => {
     )
 
     expect(await blockedUserIds([payer.userId])).toEqual([])
+  })
+})
+
+describe('a paid credit purchase', () => {
+  function creditPurchase(userId: string, invoiceId: string, amountDollars: number): Stripe.Event {
+    return createMockStripeEvent(
+      'invoice.payment_succeeded',
+      {
+        id: invoiceId,
+        object: 'invoice',
+        metadata: {
+          type: 'credit_purchase',
+          entityType: 'user',
+          entityId: userId,
+          amountDollars: String(amountDollars),
+          purchasedBy: userId,
+        },
+      },
+      { id: `evt_${generateId()}` }
+    )
+  }
+
+  async function creditBalance(userId: string): Promise<number> {
+    const [row] = await db
+      .select({ creditBalance: userStats.creditBalance })
+      .from(userStats)
+      .where(eq(userStats.userId, userId))
+    return Number(row?.creditBalance)
+  }
+
+  it('adds its credit once when Stripe redelivers it after the webhook claim was lost', async () => {
+    const userId = await createUser(false)
+    const invoiceId = `in_${generateId()}`
+
+    await handleInvoicePaymentSucceeded(creditPurchase(userId, invoiceId, 25))
+    // A claim released by a later throw, or expired after a crash, leaves no record behind.
+    await db.delete(idempotencyKey).where(like(idempotencyKey.key, `%${invoiceId}%`))
+    await handleInvoicePaymentSucceeded(creditPurchase(userId, invoiceId, 25))
+
+    expect(await creditBalance(userId)).toBe(25)
+  })
+
+  it('adds its credit once when two grants of the same invoice race', async () => {
+    const userId = await createUser(false)
+    const invoiceId = `in_${generateId()}`
+
+    const outcomes = await Promise.all([
+      addPrepaidCredit('user', userId, 40, { stripeInvoiceId: invoiceId }),
+      addPrepaidCredit('user', userId, 40, { stripeInvoiceId: invoiceId }),
+    ])
+
+    expect(outcomes.sort()).toEqual(['added', 'already-added'])
+    expect(await creditBalance(userId)).toBe(40)
+  })
+
+  it('fails without recording the grant when the payer has no balance row, so a retry adds it', async () => {
+    const userId = await createUser(false)
+    await db.delete(userStats).where(eq(userStats.userId, userId))
+    const invoiceId = `in_${generateId()}`
+
+    await expect(
+      handleInvoicePaymentSucceeded(creditPurchase(userId, invoiceId, 15))
+    ).rejects.toThrow()
+
+    await db.insert(userStats).values({ id: generateId(), userId })
+    await handleInvoicePaymentSucceeded(creditPurchase(userId, invoiceId, 15))
+    expect(await creditBalance(userId)).toBe(15)
   })
 })

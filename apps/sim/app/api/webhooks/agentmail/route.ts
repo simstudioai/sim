@@ -197,7 +197,8 @@ export const POST = withRouteHandler(async (req: Request) => {
 
     // Message ids are sender-controlled and shared with every recipient of a mail,
     // so a task is only ever matched inside the workspace that owns this inbox, and a reply
-    // continues a thread only for the sender who started it.
+    // continues a thread only for the sender who started it. The existing-task read is an
+    // early exit; the unique index the insert below conflicts on is what drops a redelivery.
     const [existingResult, isAllowed, recentCount, parentTaskResult, isEntitled] =
       await Promise.all([
         emailMessageId
@@ -258,24 +259,35 @@ export const POST = withRouteHandler(async (req: Request) => {
     const bodyHtml = message.html?.substring(0, 50_000) || null
     const bodyPreview = (bodyText || '')?.substring(0, 200) || null
 
-    await db.insert(mothershipInboxTask).values({
-      id: taskId,
-      workspaceId: result.id,
-      fromEmail,
-      senderAuthenticated,
-      fromName: sender.name,
-      subject: message.subject || '(no subject)',
-      bodyPreview,
-      bodyText,
-      bodyHtml,
-      emailMessageId,
-      inReplyTo,
-      agentmailMessageId: message.message_id,
-      status: 'received',
-      chatId,
-      hasAttachments: (message.attachments?.length ?? 0) > 0,
-      ccRecipients: message.cc?.length ? JSON.stringify(message.cc) : null,
-    })
+    const inserted = await db
+      .insert(mothershipInboxTask)
+      .values({
+        id: taskId,
+        workspaceId: result.id,
+        fromEmail,
+        senderAuthenticated,
+        fromName: sender.name,
+        subject: message.subject || '(no subject)',
+        bodyPreview,
+        bodyText,
+        bodyHtml,
+        emailMessageId,
+        inReplyTo,
+        agentmailMessageId: message.message_id,
+        status: 'received',
+        chatId,
+        hasAttachments: (message.attachments?.length ?? 0) > 0,
+        ccRecipients: message.cc?.length ? JSON.stringify(message.cc) : null,
+      })
+      .onConflictDoNothing({
+        target: [mothershipInboxTask.workspaceId, mothershipInboxTask.emailMessageId],
+      })
+      .returning({ id: mothershipInboxTask.id })
+
+    if (inserted.length === 0) {
+      logger.info('Duplicate webhook, skipping', { emailMessageId })
+      return NextResponse.json({ ok: true })
+    }
 
     if (isTriggerDevEnabled) {
       try {
@@ -413,19 +425,24 @@ async function createRejectedTask(
   reason: RejectionReason
 ): Promise<void> {
   const sender = parseSender(message.from)
-  await db.insert(mothershipInboxTask).values({
-    id: generateId(),
-    workspaceId,
-    fromEmail: sender.email || 'unknown',
-    fromName: sender.name,
-    subject: message.subject || '(no subject)',
-    bodyPreview: (message.text || '').substring(0, 200) || null,
-    emailMessageId: message.message_id,
-    agentmailMessageId: message.message_id,
-    status: 'rejected',
-    rejectionReason: reason,
-    hasAttachments: (message.attachments?.length ?? 0) > 0,
-  })
+  await db
+    .insert(mothershipInboxTask)
+    .values({
+      id: generateId(),
+      workspaceId,
+      fromEmail: sender.email || 'unknown',
+      fromName: sender.name,
+      subject: message.subject || '(no subject)',
+      bodyPreview: (message.text || '').substring(0, 200) || null,
+      emailMessageId: message.message_id,
+      agentmailMessageId: message.message_id,
+      status: 'rejected',
+      rejectionReason: reason,
+      hasAttachments: (message.attachments?.length ?? 0) > 0,
+    })
+    .onConflictDoNothing({
+      target: [mothershipInboxTask.workspaceId, mothershipInboxTask.emailMessageId],
+    })
 }
 
 interface ParsedSender {
