@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
-import { cn, DisclosureChevron, handleKeyboardActivation } from '@sim/emcn'
+import { cn, DisclosureChevron, handleKeyboardActivation, smoothScrollBehavior } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -206,7 +206,7 @@ export function ConnectionBlocks({ connections }: ConnectionBlocksProps) {
 
             scrollContainer.scrollTo({
               top: scrollOffset,
-              behavior: 'smooth',
+              behavior: smoothScrollBehavior(),
             })
           }
         }, 0)

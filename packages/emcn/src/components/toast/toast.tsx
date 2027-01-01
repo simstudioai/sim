@@ -26,12 +26,21 @@ import { CircleInfo } from '../../icons/circle-info'
 import { TriangleAlert } from '../../icons/triangle-alert'
 import { X } from '../../icons/x'
 import { cn } from '../../lib/cn'
+import { EASE_OUT } from '../../lib/motion'
 import { Button } from '../button/button'
 import { Chip } from '../chip/chip'
 import { chipContentIconClass } from '../chip/chrome'
 import { mobileTouchTargetClass } from '../mobile-touch-target/mobile-touch-target'
 
 const AUTO_DISMISS_MS = 5000
+
+function subscribeDocumentVisibility(onChange: () => void) {
+  document.addEventListener('visibilitychange', onChange)
+  return () => document.removeEventListener('visibilitychange', onChange)
+}
+
+const isDocumentHidden = () => document.visibilityState === 'hidden'
+const SERVER_DOCUMENT_HIDDEN = () => false
 
 /** Card width; tracks the workflow-panel inset on narrow viewports. */
 const TOAST_MAX_WIDTH_PX = 280
@@ -94,7 +103,6 @@ const ESTIMATED_TOAST_HEIGHT = 56
 const CARD_BORDER_PX = 2
 
 /** Shared expo-out easing so every card in the stack reshuffles with identical timing. */
-const TOAST_EASE = [0.22, 1, 0.36, 1] as const
 const STACK_DURATION = 0.4
 const RESIZE_DURATION = 0.3
 
@@ -444,7 +452,7 @@ function RevealText({
   const collapsedMask = `linear-gradient(to bottom, #000 ${fadeStart}px, transparent ${clampHeight}px)`
 
   return (
-    <div>
+    <div className='[overflow-wrap:anywhere]'>
       <div
         ref={headRef}
         className={cn('overflow-hidden', className)}
@@ -466,7 +474,7 @@ function RevealText({
             animate={{ height: 'auto' }}
             exit={{ height: 0 }}
             transition={
-              reduceMotion ? { duration: 0 } : { duration: RESIZE_DURATION, ease: TOAST_EASE }
+              reduceMotion ? { duration: 0 } : { duration: RESIZE_DURATION, ease: EASE_OUT }
             }
           >
             <motion.div
@@ -521,7 +529,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
     ? { duration: 0 }
     : {
         duration: STACK_DURATION,
-        ease: TOAST_EASE,
+        ease: EASE_OUT,
         height: { duration: 0 },
       }
 
@@ -534,7 +542,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
       exit={{
         opacity: 0,
         scale: 0.95,
-        transition: reduceMotion ? { duration: 0 } : { duration: 0.15, ease: 'easeIn' },
+        transition: reduceMotion ? { duration: 0 } : { duration: 0.15, ease: EASE_OUT },
       }}
       transition={transition}
       style={{
@@ -621,7 +629,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
 /**
  * Toast container, mounted once in the root layout. Toasts pile bottom-right as
  * a collapsed stack that fans open on hover or keyboard focus, mirroring the
- * Sonner / Base-UI interaction; hovering pauses auto-dismiss. On workflow pages
+ * Sonner / Base-UI interaction; hovering or a hidden tab pauses auto-dismiss. On workflow pages
  * the stack is inset by the panel and terminal, and it clears on navigation.
  *
  * @example
@@ -636,6 +644,11 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   const [{ toasts, removals }, dispatch] = useReducer(toastStateReducer, INITIAL_TOAST_STATE)
   const [heights, setHeights] = useState<Record<string, number>>({})
   const [expanded, setExpanded] = useState(false)
+  const documentHidden = useSyncExternalStore(
+    subscribeDocumentVisibility,
+    isDocumentHidden,
+    SERVER_DOCUMENT_HIDDEN
+  )
   const [mounted, setMounted] = useState(false)
   const [viewportBoundary, setViewportBoundary] = useState<HTMLElement | null>(null)
   const [viewportInsets, setViewportInsets] = useState<ToastViewportInsets | null>(null)
@@ -896,11 +909,13 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   /**
    * Per-toast auto-dismiss timers. Each timed toast runs its own timer so it
    * expires independently regardless of how many toasts are stacked; persistent
-   * toasts (`duration <= 0`) never get a timer, and hovering (`expanded`) holds
-   * every timer so a toast can't be cleared mid-read.
+   * toasts (`duration <= 0`) never get a timer. Hovering (`expanded`) and a
+   * hidden tab both hold every timer, so a toast can't be cleared mid-read or
+   * before the user is back to see it; each restarts with its full duration.
    */
+  const holdTimers = expanded || documentHidden
   useEffect(() => {
-    if (toasts.length === 0 || expanded) {
+    if (toasts.length === 0 || holdTimers) {
       for (const { timer } of timers.values()) clearTimeout(timer)
       timers.clear()
       return
@@ -929,7 +944,7 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
         timers.delete(id)
       }
     }
-  }, [toasts, expanded, dismissToast])
+  }, [toasts, holdTimers, dismissToast])
 
   useEffect(() => {
     return () => {
@@ -981,7 +996,7 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
                       opacity: 0,
                       transition: reduceMotion
                         ? { duration: 0 }
-                        : { duration: 0.2, ease: 'easeIn' },
+                        : { duration: 0.2, ease: EASE_OUT },
                     }}
                     style={{
                       right: viewportInsets

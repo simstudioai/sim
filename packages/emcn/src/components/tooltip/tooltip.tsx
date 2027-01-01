@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { createPortal } from 'react-dom'
 import { cn } from '../../lib/cn'
+import { prefersReducedMotion } from '../../lib/motion'
 import { TOOLTIP_SURFACE_CLASS } from './styles'
 
 const TOOLTIP_OFFSET = 16
@@ -238,11 +239,17 @@ export function useFloatingTooltip(
         velocity.magnitude += (Math.hypot(instantX, instantY) - velocity.magnitude) * smoothing
 
         lastPointerRef.current = { x: event.clientX, y: event.clientY, time: now }
-        apply(event.clientX, event.clientY, {
-          skew: quantize(clamp(velocity.x * 0.11, -6, 6)),
-          scaleX: quantize(1 + Math.min(0.035, velocity.magnitude / 1100)),
-          scaleY: quantize(1 - Math.min(0.02, velocity.magnitude / 1500)),
-        })
+        apply(
+          event.clientX,
+          event.clientY,
+          prefersReducedMotion()
+            ? NEUTRAL_MOTION
+            : {
+                skew: quantize(clamp(velocity.x * 0.11, -6, 6)),
+                scaleX: quantize(1 + Math.min(0.035, velocity.magnitude / 1100)),
+                scaleY: quantize(1 - Math.min(0.02, velocity.magnitude / 1500)),
+              }
+        )
       },
       onPointerLeave: hide,
       /**

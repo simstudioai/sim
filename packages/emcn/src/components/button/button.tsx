@@ -1,7 +1,13 @@
 import { type ButtonHTMLAttributes, forwardRef, type MouseEvent } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/cn'
-import { destructiveHoverClass, focusRingClass, forcedColorsSelectedClass } from '../chip/chrome'
+import {
+  controlTransitionClass,
+  destructiveHoverClass,
+  focusRingClass,
+  forcedColorsSelectedClass,
+  pressScaleClass,
+} from '../chip/chrome'
 import {
   MobileTouchTarget,
   mobileTouchTargetClass,
@@ -39,7 +45,7 @@ import { useControlTooltip } from '../tooltip/tooltip'
  * @example <Button variant='quiet' size='icon-sm' aria-label='Dismiss'><X className='size-4' /></Button>
  */
 const buttonVariants = cva(
-  `inline-flex items-center justify-center rounded-lg ${focusRingClass} transition-colors disabled:pointer-events-none disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`,
+  `inline-flex items-center justify-center rounded-lg ${focusRingClass} ${controlTransitionClass} disabled:pointer-events-none disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`,
   {
     variants: {
       variant: {
@@ -86,6 +92,8 @@ const buttonVariants = cva(
       { edge: 'start', iconPadding: 'md', className: '-ml-1.5' },
       { edge: 'end', iconPadding: 'sm', className: '-mr-1' },
       { edge: 'end', iconPadding: 'md', className: '-mr-1.5' },
+      /** The bordered button sinks when pressed; `quiet` and `ghost` only tint. */
+      { variant: ['default', 'active'], className: pressScaleClass },
       { destructiveHover: true, className: destructiveHoverClass },
     ],
     defaultVariants: {

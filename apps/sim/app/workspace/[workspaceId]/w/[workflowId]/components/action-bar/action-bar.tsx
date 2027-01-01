@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
   Duplicate,
   PlayOutline,
+  pressScaleClass,
   Spinner,
   toast,
   Tooltip,
@@ -42,7 +43,8 @@ const ACTION_BUTTON_STYLES = [
   'border-none bg-transparent text-[var(--text-icon)]',
   'hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-primary)]!',
   'dark:hover-hover:bg-[var(--surface-4)]',
-  'transition-[background-color,color,opacity,transform] duration-150 active:scale-[0.96]',
+  'transition-[background-color,color,opacity,scale] duration-150 ease-out',
+  pressScaleClass,
 ].join(' ')
 
 /**
@@ -385,7 +387,7 @@ export const ActionBar = memo(
       >
         <div
           className={cn(
-            'pointer-events-none relative flex h-full flex-row items-center gap-0.5 opacity-0 transition-opacity [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]',
+            'pointer-events-none relative flex h-full flex-row items-center gap-0.5 opacity-0 transition-opacity ease-out',
             'group-data-[action-menu-ready]:pointer-events-auto group-data-[action-menu-ready]:opacity-100 group-data-[action-menu-ready]:duration-100'
           )}
         >

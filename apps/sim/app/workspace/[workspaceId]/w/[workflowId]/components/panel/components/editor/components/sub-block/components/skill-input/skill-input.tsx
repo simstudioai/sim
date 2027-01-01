@@ -176,7 +176,7 @@ export function SkillInput({
             return (
               <div
                 key={stored.skillId}
-                className='group relative flex flex-col overflow-hidden rounded-sm border border-[var(--border)] transition-all duration-200 ease-in-out'
+                className='group relative flex flex-col overflow-hidden rounded-sm border border-[var(--border)]'
               >
                 <div className='flex items-center gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5'>
                   {openEdit ? (

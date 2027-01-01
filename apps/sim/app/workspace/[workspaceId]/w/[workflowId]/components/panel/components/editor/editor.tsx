@@ -1,7 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, DisclosureToggle, EmptyLine, FieldDivider, OverflowText, Tooltip } from '@sim/emcn'
+import {
+  Button,
+  DisclosureToggle,
+  EmptyLine,
+  FieldDivider,
+  OverflowText,
+  smoothScrollBehavior,
+  Tooltip,
+} from '@sim/emcn'
 import { BookOpen, Check, Lock, Pencil, Unlock } from '@sim/emcn/icons'
 import {
   buildCanonicalIndex,
@@ -315,7 +323,7 @@ export function Editor() {
       container.querySelector<HTMLElement>(
         `[data-workflow-search-canonical-id="${activeSearchTarget.canonicalSubBlockId}"]`
       )
-    target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    target?.scrollIntoView({ behavior: smoothScrollBehavior(), block: 'center' })
   }, [activeSearchTarget, currentBlockId, subBlocks])
 
   /**

@@ -23,7 +23,48 @@ afterEach(() => {
   container.remove()
 })
 
+function setTabHidden(hidden: boolean) {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => (hidden ? 'hidden' : 'visible'),
+  })
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
 describe('toast stack', () => {
+  it('holds a toast while the tab is hidden, then gives it its full time again on return', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'performance',
+        'Date',
+      ],
+    })
+    const elapse = (ms: number) =>
+      act(async () => {
+        vi.advanceTimersByTime(ms)
+      })
+    try {
+      act(() => {
+        toast.success('Exported 1,204 rows')
+      })
+      await elapse(3_000)
+      act(() => setTabHidden(true))
+      await elapse(60_000)
+      expect(document.body.querySelectorAll('li')).toHaveLength(1)
+
+      act(() => setTabHidden(false))
+      await elapse(4_000)
+      expect(document.body.querySelectorAll('li')).toHaveLength(1)
+    } finally {
+      act(() => setTabHidden(false))
+      vi.useRealTimers()
+    }
+  })
+
   it('never evicts a notice without a close button, the only way back to its retry', () => {
     act(() => {
       for (const view of ['Members', 'Grants', 'Secrets', 'Logs']) {

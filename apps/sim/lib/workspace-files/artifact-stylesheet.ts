@@ -974,7 +974,7 @@ export const SIM_ARTIFACT_SHELL = `<script>
       event.preventDefault()
       const id = decodeURIComponent((anchor.getAttribute('href') || '').slice(1))
       const target = id ? document.getElementById(id) : null
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      if (target) target.scrollIntoView({ block: 'start' })
     },
     true
   )
