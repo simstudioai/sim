@@ -364,6 +364,45 @@ describe('transition-all', () => {
   })
 })
 
+describe('raw-easing', () => {
+  it('flags ease-in and a literal curve in a class, in the app, emcn and the canvas renderer', () => {
+    const source =
+      "const a = cn('ease-in duration-150', 'md:ease-[cubic-bezier(0.4,0,0.2,1)] [transition-timing-function:cubic-bezier(0.2,0,0,1)]')"
+    expect(hits('apps/sim/app/workspace/[workspaceId]/w/bar.tsx', source, 'raw-easing')).toEqual([
+      'ease-in',
+      'md:ease-[cubic-bezier(0.4,0,0.2,1)]',
+      '[transition-timing-function:cubic-bezier(0.2,0,0,1)]',
+    ])
+    expect(hits('packages/emcn/src/components/chip/chip.tsx', source, 'raw-easing')).toHaveLength(3)
+    expect(
+      hits('packages/workflow-renderer/src/note/block-view.tsx', source, 'raw-easing')
+    ).toHaveLength(3)
+  })
+
+  it('flags a framer ease written as a curve array or a named curve', () => {
+    const source = [
+      'const a = { duration: 0.2, ease: [0.2, 0, 0, 1] as const }',
+      "const b = <motion.div transition={{ ease: 'easeInOut' }} />",
+    ].join('\n')
+    expect(lines('packages/emcn/src/components/toast/toast.tsx', source, 'raw-easing')).toEqual([
+      1, 2,
+    ])
+  })
+
+  it('leaves the tokens, a linear ease, look-alikes, plain CSS and tests alone', () => {
+    const source = [
+      "const a = 'ease-out ease-in-out ease-linear ease-[var(--ease-out)] animate-in'",
+      'const b = { ease: EASE_OUT, duration: 0.2 }',
+      "const c = { ease: 'linear', repeat: Infinity }",
+      "const d = 'transition: clip-path 0.2s cubic-bezier(0.4, 0, 0.2, 1);'",
+    ].join('\n')
+    expect(hits('apps/sim/app/workspace/row.tsx', source, 'raw-easing')).toEqual([])
+    expect(
+      hits('apps/sim/app/workspace/row.test.tsx', "const a = 'ease-in'", 'raw-easing')
+    ).toEqual([])
+  })
+})
+
 describe('press-scale', () => {
   it('flags a hand-written press scale outside emcn', () => {
     const source =

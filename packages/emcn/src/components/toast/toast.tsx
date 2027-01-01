@@ -26,7 +26,7 @@ import { CircleInfo } from '../../icons/circle-info'
 import { TriangleAlert } from '../../icons/triangle-alert'
 import { X } from '../../icons/x'
 import { cn } from '../../lib/cn'
-import { EASE_OUT } from '../../lib/motion'
+import { EASE_IN_OUT, EASE_OUT } from '../../lib/motion'
 import { Button } from '../button/button'
 import { Chip } from '../chip/chip'
 import { chipContentIconClass } from '../chip/chrome'
@@ -483,7 +483,7 @@ function RevealText({
               initial={reduceMotion ? false : { opacity: 0, filter: 'blur(5px)' }}
               animate={{ opacity: 1, filter: 'blur(0px)' }}
               transition={
-                reduceMotion ? { duration: 0 } : { duration: RESIZE_DURATION, ease: [0.2, 0, 0, 1] }
+                reduceMotion ? { duration: 0 } : { duration: RESIZE_DURATION, ease: EASE_IN_OUT }
               }
             >
               {leadingIcon}
