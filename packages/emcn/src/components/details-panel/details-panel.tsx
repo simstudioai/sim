@@ -244,22 +244,37 @@ interface DetailsCardRowProps {
   children?: ReactNode
 }
 
+const DETAILS_CARD_ROW_TEXT_CLASS = 'text-caption text-[var(--text-muted)] tabular-nums'
+
 /**
  * A read-only label and value on one 40px line of a {@link DetailsCard}: caption text in the muted
- * ink, the label capped at half the row and the value truncating at the end. It takes no hover,
- * because it does nothing when pressed.
+ * ink, the label capped at half the row. A clipped label or text value fades and shows its full
+ * text in a tooltip ({@link OverflowText}); a number never shrinks, and rich content truncates at
+ * the end. It takes no hover, because it does nothing when pressed.
  */
 export function DetailsCardRow({ label, children }: DetailsCardRowProps) {
   const missing =
     children === null || children === undefined || children === '' || children === false
+  const value = missing ? '—' : children
   return (
     <div className='flex h-10 min-w-0 items-center justify-between gap-4 px-3'>
-      <span className='max-w-1/2 shrink-0 truncate text-caption text-[var(--text-muted)]'>
-        {label}
-      </span>
-      <span className='min-w-0 truncate text-right text-caption text-[var(--text-muted)] tabular-nums'>
-        {missing ? '—' : children}
-      </span>
+      <OverflowText
+        label={label}
+        className='max-w-1/2 shrink-0 text-caption text-[var(--text-muted)]'
+      />
+      {typeof value === 'string' ? (
+        <OverflowText label={value} className={cn('text-right', DETAILS_CARD_ROW_TEXT_CLASS)} />
+      ) : (
+        <span
+          className={cn(
+            'text-right',
+            typeof value === 'number' ? 'shrink-0' : 'min-w-0 truncate',
+            DETAILS_CARD_ROW_TEXT_CLASS
+          )}
+        >
+          {value}
+        </span>
+      )}
     </div>
   )
 }
