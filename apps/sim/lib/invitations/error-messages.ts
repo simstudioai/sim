@@ -41,7 +41,7 @@ const INVITATION_ERROR_MESSAGES = {
   unauthorized: 'Sign in to accept this invitation',
   forbidden: "You can't accept this invitation. Check that you're signed in with the right account",
   'network-error': "Couldn't connect. Check your connection and try again",
-} as const satisfies Record<InvitationBlockedReason, string>
+} as const satisfies Record<string, string> & Record<InvitationBlockedReason, string>
 
 /** Every invitation failure code that has its own copy. */
 export type InvitationErrorCode = keyof typeof INVITATION_ERROR_MESSAGES
