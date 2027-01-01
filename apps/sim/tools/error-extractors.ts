@@ -25,9 +25,8 @@ import { describeAirtableError } from '@/tools/airtable/errors'
 import { formatAutodeskError, redactAutodeskData } from '@/tools/autodesk/shared'
 import { describeBambooHRError } from '@/tools/bamboohr/errors'
 import { describeDuoHttpFailure } from '@/tools/duo/failure'
-import { describeFreshsalesError } from '@/tools/freshsales/errors'
 import { describeExpensifyError } from '@/tools/expensify/errors'
-import { describeFreshserviceError } from '@/tools/freshservice/errors'
+import { describeFreshsalesError } from '@/tools/freshsales/errors'
 import {
   explainGoogleCalendarDeleteError,
   explainGoogleCalendarError,

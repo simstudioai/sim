@@ -34,6 +34,7 @@ import { checkrHeaders } from '@/tools/checkr/utils'
 import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
 import { buildDynatraceUrl, dynatraceHeaders } from '@/tools/dynatrace/utils'
 import { normalizeEmailBisonBaseUrl } from '@/tools/emailbison/utils'
+import { EXPENSIFY_API_URL, expensifyFormBody } from '@/tools/expensify/utils'
 import { figmaHeaders, figmaUrl } from '@/tools/figma/utils'
 import { freshdeskUrl, normalizeFreshdeskDomain } from '@/tools/freshdesk/utils'
 import {
@@ -41,8 +42,6 @@ import {
   freshsalesUrl,
   normalizeFreshsalesDomain,
 } from '@/tools/freshsales/utils'
-import { EXPENSIFY_API_URL, expensifyFormBody } from '@/tools/expensify/utils'
-import { figmaHeaders, figmaUrl } from '@/tools/figma/utils'
 import { isFreshserviceAccessError } from '@/tools/freshservice/errors'
 import {
   freshserviceHeaders,
