@@ -1,6 +1,6 @@
 import {
   buildMailchimpUrl,
-  handleMailchimpError,
+  MAILCHIMP_ERROR_EXTRACTOR,
   type MailchimpCampaign,
 } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
@@ -30,6 +30,7 @@ export const mailchimpGetCampaignTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -60,11 +61,6 @@ export const mailchimpGetCampaignTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'get_campaign')
-    }
-
     const data = await response.json()
 
     return {

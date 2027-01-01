@@ -1,7 +1,8 @@
 import {
   buildMailchimpUrl,
-  handleMailchimpError,
+  MAILCHIMP_ERROR_EXTRACTOR,
   type MailchimpCampaign,
+  withQuery,
 } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -10,6 +11,13 @@ export interface MailchimpGetCampaignsParams {
   apiKey: string
   campaignType?: string
   status?: string
+  listId?: string
+  sinceSendTime?: string
+  beforeSendTime?: string
+  sinceCreateTime?: string
+  beforeCreateTime?: string
+  sortField?: string
+  sortDir?: string
   count?: string
   offset?: string
 }
@@ -33,6 +41,7 @@ export const mailchimpGetCampaignsTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -54,6 +63,52 @@ export const mailchimpGetCampaignsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Filter by status: "save", "paused", "schedule", "sending", or "sent"',
     },
+    listId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only campaigns sent to this audience ID',
+    },
+    sinceSendTime: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only campaigns sent after this time, ISO 8601 date-time (e.g., "2024-01-01T00:00:00Z")',
+    },
+    beforeSendTime: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only campaigns sent before this time, ISO 8601 date-time (e.g., "2024-01-01T00:00:00Z")',
+    },
+    sinceCreateTime: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only campaigns created after this time, ISO 8601 date-time (e.g., "2024-01-01T00:00:00Z")',
+    },
+    beforeCreateTime: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only campaigns created before this time, ISO 8601 date-time (e.g., "2024-01-01T00:00:00Z")',
+    },
+    sortField: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Sort by "create_time" or "send_time"',
+    },
+    sortDir: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Sort direction: "ASC" or "DESC"',
+    },
     count: {
       type: 'string',
       required: false,
@@ -69,17 +124,20 @@ export const mailchimpGetCampaignsTool: ToolConfig<
   },
 
   request: {
-    url: (params) => {
-      const queryParams = new URLSearchParams()
-      if (params.campaignType) queryParams.append('type', params.campaignType)
-      if (params.status) queryParams.append('status', params.status)
-      if (params.count) queryParams.append('count', params.count)
-      if (params.offset) queryParams.append('offset', params.offset)
-
-      const query = queryParams.toString()
-      const url = buildMailchimpUrl(params.apiKey, '/campaigns')
-      return query ? `${url}?${query}` : url
-    },
+    url: (params) =>
+      withQuery(buildMailchimpUrl(params.apiKey, '/campaigns'), {
+        type: params.campaignType,
+        status: params.status,
+        list_id: params.listId,
+        since_send_time: params.sinceSendTime,
+        before_send_time: params.beforeSendTime,
+        since_create_time: params.sinceCreateTime,
+        before_create_time: params.beforeCreateTime,
+        sort_field: params.sortField,
+        sort_dir: params.sortDir,
+        count: params.count,
+        offset: params.offset,
+      }),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.apiKey}`,
@@ -88,11 +146,6 @@ export const mailchimpGetCampaignsTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'get_campaigns')
-    }
-
     const data = await response.json()
     const campaigns = data.campaigns || []
 

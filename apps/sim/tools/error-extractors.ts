@@ -33,6 +33,7 @@ import {
 } from '@/tools/google_calendar/errors'
 import { describeIruError } from '@/tools/iru/errors'
 import { describeJamfError } from '@/tools/jamf/errors'
+import { describeMailchimpError } from '@/tools/mailchimp/errors'
 import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
@@ -840,6 +841,14 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'mailchimp-errors',
+    description:
+      'Mailchimp problem-detail errors {title, detail, errors[{field, message}]}: the title, its detail, and each rejected field',
+    examples: ['Mailchimp'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeMailchimpError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
     id: 'iru-errors',
     description:
       'Iru (Kandji) errors: a bare JSON string, a list of strings, or { detail }. An unknown path answers with an HTML page, which is replaced with the status text.',
@@ -981,6 +990,7 @@ export const ErrorExtractorId = {
   FRESHSERVICE_ERRORS: 'freshservice-errors',
   FIGMA_ERRORS: 'figma-errors',
   IRU_ERRORS: 'iru-errors',
+  MAILCHIMP_ERRORS: 'mailchimp-errors',
   GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
   GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',
   GOOGLE_CALENDAR_OWNER_ERRORS: 'google-calendar-owner-errors',

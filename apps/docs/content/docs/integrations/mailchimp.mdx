@@ -10,7 +10,7 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Mailchimp](https://mailchimp.com/) in Sim to manage audiences and members, campaigns, automations, templates, segments, tags, and reports. The actions below also cover merge fields, interest categories, landing pages, signup forms, and batch operations.
+Use [Mailchimp](https://mailchimp.com/) in Sim to manage audiences and members, member notes and events, campaigns, classic automations, templates, segments, tags, and reports. The actions below also cover Customer Journey API triggers, merge fields, interest categories, landing pages, and batch operations.
 
 ## Member removal
 
@@ -21,7 +21,7 @@ Use [Mailchimp](https://mailchimp.com/) in Sim to manage audiences and members, 
 
 ## Use the block [#usage-instructions]
 
-Manage audiences (lists), list members, campaigns, automation workflows, templates, reports, segments, tags, merge fields, interest categories, landing pages, signup forms, and batch operations.
+Manage Mailchimp audiences (lists), members, member notes and events, campaigns, campaign reports, classic automations, Customer Journey API triggers, templates, segments, tags, merge fields, interest categories, landing pages, and batch operations.
 
 ## Actions
 
@@ -88,6 +88,7 @@ Create a new audience (list) in Mailchimp
 | `permissionReminder` | string | Yes | Permission reminder text shown to subscribers \(e.g., "You signed up for updates on our website"\) |
 | `campaignDefaults` | string | Yes | JSON object of default campaign settings \(e.g., \{"from_name": "Acme", "from_email": "news@acme.com", "subject": "", "language": "en"\}\) |
 | `emailTypeOption` | string | No | Support multiple email formats: "true" or "false" \(default "true"\) |
+| `doubleOptin` | boolean | No | Require new subscribers who join through a signup form to confirm by email \(default false\) |
 
 #### Output
 
@@ -114,8 +115,10 @@ Update an existing audience (list) in Mailchimp
 | `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
 | `audienceName` | string | No | The name of the audience/list \(e.g., "Newsletter Subscribers"\) |
 | `permissionReminder` | string | No | Permission reminder text shown to subscribers \(e.g., "You signed up for updates on our website"\) |
+| `contact` | string | No | JSON object of the audience contact address \(e.g., \{"company": "Acme", "address1": "1 Main St", "city": "Atlanta", "state": "GA", "zip": "30308", "country": "US"\}\) |
 | `campaignDefaults` | string | No | JSON object of default campaign settings \(e.g., \{"from_name": "Acme", "from_email": "news@acme.com"\}\) |
 | `emailTypeOption` | string | No | Whether the audience supports multiple email formats \("true" or "false"\). Leave unset to keep the current setting |
+| `doubleOptin` | boolean | No | Require new subscribers who join through a signup form to confirm by email. Leave unset to keep the current setting |
 
 #### Output
 
@@ -160,7 +163,13 @@ Retrieve a list of members from a Mailchimp audience
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
-| `status` | string | No | Filter by status: "subscribed", "unsubscribed", "cleaned", or "pending" |
+| `status` | string | No | Filter by status: "subscribed", "unsubscribed", "cleaned", "pending", "transactional", or "archived" |
+| `sinceLastChanged` | string | No | Only members whose info changed after this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
+| `beforeLastChanged` | string | No | Only members whose info changed before this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
+| `sinceTimestampOpt` | string | No | Only members who opted in after this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
+| `vipOnly` | boolean | No | Only return VIP members |
+| `sortField` | string | No | Sort by "timestamp_opt", "timestamp_signup", or "last_changed" |
+| `sortDir` | string | No | Sort direction: "ASC" or "DESC" |
 | `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
 | `offset` | string | No | Number of results to skip for pagination |
 
@@ -215,6 +224,11 @@ Add a new member to a Mailchimp audience
 | `status` | string | Yes | Subscriber status: "subscribed", "unsubscribed", "cleaned", "pending", or "transactional" |
 | `mergeFields` | string | No | JSON object of merge fields \(e.g., \{"FNAME": "John", "LNAME": "Doe"\}\) |
 | `interests` | string | No | JSON object of interest IDs and their boolean values \(e.g., \{"abc123": true\}\) |
+| `tags` | string | No | Tags to apply: a comma-separated list or JSON array of tag names \(e.g., "VIP, Newsletter"\) |
+| `language` | string | No | Subscriber language code \(e.g., "en", "fr", "es_ES"\) |
+| `vip` | boolean | No | Whether the member is a VIP |
+| `emailType` | string | No | Email format the member asked for: "html" or "text" |
+| `skipMergeValidation` | boolean | No | Accept the member even when required merge fields are missing |
 
 #### Output
 
@@ -242,8 +256,14 @@ Add a new member or update an existing member in a Mailchimp audience (upsert)
 | `subscriberEmail` | string | Yes | Member email address or MD5 hash of the lowercase email |
 | `emailAddress` | string | Yes | Member email address \(e.g., "user@example.com"\) |
 | `statusIfNew` | string | Yes | Subscriber status if new: "subscribed", "unsubscribed", "cleaned", "pending", or "transactional" |
+| `status` | string | No | Status to set when the member already exists: "subscribed", "unsubscribed", "cleaned", "pending", or "transactional". Leave empty to keep the current status |
 | `mergeFields` | string | No | JSON object of merge fields \(e.g., \{"FNAME": "John", "LNAME": "Doe"\}\) |
 | `interests` | string | No | JSON object of interest IDs and their boolean values \(e.g., \{"abc123": true\}\) |
+| `tags` | string | No | Tags to apply: a comma-separated list or JSON array of tag names \(e.g., "VIP, Newsletter"\) |
+| `language` | string | No | Subscriber language code \(e.g., "en", "fr", "es_ES"\) |
+| `vip` | boolean | No | Whether the member is a VIP |
+| `emailType` | string | No | Email format the member asked for: "html" or "text" |
+| `skipMergeValidation` | boolean | No | Accept the member even when required merge fields are missing |
 
 #### Output
 
@@ -273,6 +293,10 @@ Update an existing member in a Mailchimp audience
 | `status` | string | No | Subscriber status: "subscribed", "unsubscribed", "cleaned", "pending", or "transactional" |
 | `mergeFields` | string | No | JSON object of merge fields \(e.g., \{"FNAME": "John", "LNAME": "Doe"\}\) |
 | `interests` | string | No | JSON object of interest IDs and their boolean values \(e.g., \{"abc123": true\}\) |
+| `language` | string | No | Subscriber language code \(e.g., "en", "fr", "es_ES"\) |
+| `vip` | boolean | No | Whether the member is a VIP |
+| `emailType` | string | No | Email format the member asked for: "html" or "text" |
+| `skipMergeValidation` | boolean | No | Accept the member even when required merge fields are missing |
 
 #### Output
 
@@ -392,6 +416,13 @@ Retrieve a list of campaigns from Mailchimp
 | --------- | ---- | -------- | ----------- |
 | `campaignType` | string | No | Filter by campaign type: "regular", "plaintext", "absplit", "rss", or "variate" |
 | `status` | string | No | Filter by status: "save", "paused", "schedule", "sending", or "sent" |
+| `listId` | string | No | Only campaigns sent to this audience ID |
+| `sinceSendTime` | string | No | Only campaigns sent after this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
+| `beforeSendTime` | string | No | Only campaigns sent before this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
+| `sinceCreateTime` | string | No | Only campaigns created after this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
+| `beforeCreateTime` | string | No | Only campaigns created before this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
+| `sortField` | string | No | Sort by "create_time" or "send_time" |
+| `sortDir` | string | No | Sort direction: "ASC" or "DESC" |
 | `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
 | `offset` | string | No | Number of results to skip for pagination |
 
@@ -442,7 +473,10 @@ Create a new campaign in Mailchimp
 | --------- | ---- | -------- | ----------- |
 | `campaignType` | string | Yes | Campaign type: "regular", "plaintext", "absplit", "rss", or "variate" |
 | `campaignSettings` | string | Yes | JSON object of campaign settings \(e.g., \{"subject_line": "Newsletter", "from_name": "Acme", "reply_to": "news@acme.com"\}\) |
-| `recipients` | string | No | JSON object of recipients \(e.g., \{"list_id": "abc123"\}\) |
+| `recipients` | string | No | JSON object of recipients \(e.g., \{"list_id": "abc123", "segment_opts": \{"saved_segment_id": 123\}\}\) |
+| `variateSettings` | string | No | JSON object of A/B test settings, required for variate campaigns \(e.g., \{"winner_criteria": "opens", "subject_lines": \["A", "B"\]\}\) |
+| `rssOptions` | string | No | JSON object of RSS options, required for RSS campaigns \(e.g., \{"feed_url": "https://example.com/feed", "frequency": "daily"\}\) |
+| `tracking` | string | No | JSON object of tracking options \(e.g., \{"opens": true, "html_clicks": true, "text_clicks": false\}\) |
 
 #### Output
 
@@ -468,7 +502,10 @@ Update an existing campaign in Mailchimp
 | --------- | ---- | -------- | ----------- |
 | `campaignId` | string | Yes | The unique ID for the campaign \(e.g., "abc123def4"\) |
 | `campaignSettings` | string | No | JSON object of campaign settings \(e.g., \{"subject_line": "Newsletter", "from_name": "Acme"\}\) |
-| `recipients` | string | No | JSON object of recipients \(e.g., \{"list_id": "abc123"\}\) |
+| `recipients` | string | No | JSON object of recipients \(e.g., \{"list_id": "abc123", "segment_opts": \{"saved_segment_id": 123\}\}\) |
+| `variateSettings` | string | No | JSON object of A/B test settings, required for variate campaigns \(e.g., \{"winner_criteria": "opens", "subject_lines": \["A", "B"\]\}\) |
+| `rssOptions` | string | No | JSON object of RSS options, required for RSS campaigns \(e.g., \{"feed_url": "https://example.com/feed", "frequency": "daily"\}\) |
+| `tracking` | string | No | JSON object of tracking options \(e.g., \{"opens": true, "html_clicks": true, "text_clicks": false\}\) |
 
 #### Output
 
@@ -535,7 +572,10 @@ Schedule a Mailchimp campaign to be sent at a specific time
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `campaignId` | string | Yes | The unique ID for the campaign to schedule \(e.g., "abc123def4"\) |
-| `scheduleTime` | string | Yes | Schedule time in ISO 8601 format \(e.g., "2024-12-25T10:00:00Z"\) |
+| `scheduleTime` | string | Yes | UTC send time in ISO 8601 format, on the quarter-hour \(e.g., "2024-12-25T10:00:00Z"\) |
+| `timewarp` | boolean | No | Send at the schedule time in each recipient's own time zone. Cannot be combined with batch delivery |
+| `batchCount` | number | No | Number of batches to split the send into \(set together with batch delay\) |
+| `batchDelay` | number | No | Minutes to wait between batches \(set together with batch count\) |
 
 #### Output
 
@@ -649,6 +689,9 @@ Retrieve a list of automations from Mailchimp
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
+| `status` | string | No | Only automations with this status: "save", "paused", or "sending" |
+| `sinceCreateTime` | string | No | Only automations created after this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
+| `beforeCreateTime` | string | No | Only automations created before this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
 | `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
 | `offset` | string | No | Number of results to skip for pagination |
 
@@ -766,6 +809,7 @@ Retrieve a list of templates from Mailchimp
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
+| `templateType` | string | No | Only templates of this type \(e.g., "user" for your own templates\) |
 | `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
 | `offset` | string | No | Number of results to skip for pagination |
 
@@ -816,6 +860,7 @@ Create a new template in Mailchimp
 | --------- | ---- | -------- | ----------- |
 | `templateName` | string | Yes | The name of the template \(e.g., "Monthly Newsletter"\) |
 | `templateHtml` | string | Yes | The HTML content for the template |
+| `folderId` | string | No | ID of the template folder to put the template in |
 
 #### Output
 
@@ -842,6 +887,7 @@ Update an existing template in Mailchimp
 | `templateId` | string | Yes | The unique ID for the template \(e.g., "12345"\) |
 | `templateName` | string | No | The name of the template \(e.g., "Monthly Newsletter"\) |
 | `templateHtml` | string | No | The HTML content for the template |
+| `folderId` | string | No | ID of the template folder to put the template in |
 
 #### Output
 
@@ -885,6 +931,9 @@ Retrieve a list of campaign reports from Mailchimp
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
+| `campaignType` | string | No | Only reports for this campaign type: "regular", "plaintext", "absplit", "rss", or "variate" |
+| `sinceSendTime` | string | No | Only campaigns sent after this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
+| `beforeSendTime` | string | No | Only campaigns sent before this time, ISO 8601 date-time \(e.g., "2024-01-01T00:00:00Z"\) |
 | `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
 | `offset` | string | No | Number of results to skip for pagination |
 
@@ -934,6 +983,7 @@ Retrieve a list of segments from a Mailchimp audience
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
+| `segmentType` | string | No | Only segments of this type: "saved", "static", or "fuzzy" |
 | `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
 | `offset` | string | No | Number of results to skip for pagination |
 
@@ -986,6 +1036,7 @@ Create a new segment in a Mailchimp audience
 | `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
 | `segmentName` | string | Yes | The name of the segment \(e.g., "VIP Customers"\) |
 | `segmentOptions` | string | No | JSON object of segment options for saved segments \(e.g., \{"match": "all", "conditions": \[...\]\}\) |
+| `staticSegment` | string | No | Emails for a static segment, comma-separated or a JSON array \(e.g., "a@example.com, b@example.com"\). Cannot be combined with segment options |
 
 #### Output
 
@@ -1013,6 +1064,7 @@ Update an existing segment in a Mailchimp audience
 | `segmentId` | string | Yes | The unique ID for the segment \(e.g., "12345"\) |
 | `segmentName` | string | No | The name of the segment \(e.g., "VIP Customers"\) |
 | `segmentOptions` | string | No | JSON object of segment options \(e.g., \{"match": "all", "conditions": \[...\]\}\) |
+| `staticSegment` | string | No | Emails for a static segment, comma-separated or a JSON array \(e.g., "a@example.com, b@example.com"\). Cannot be combined with segment options |
 
 #### Output
 
@@ -1259,6 +1311,13 @@ Create a new merge field in a Mailchimp audience
 | `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
 | `mergeName` | string | Yes | The name of the merge field \(e.g., "First Name"\) |
 | `mergeType` | string | Yes | The type of the merge field: "text", "number", "address", "phone", "date", "url", "imageurl", "radio", "dropdown", "birthday", or "zip" |
+| `mergeTag` | string | No | Merge tag used in campaigns and contact data \(e.g., "COMPANY"\) |
+| `mergeRequired` | boolean | No | Whether the field is required to import a contact |
+| `mergePublic` | boolean | No | Whether the field is shown on the signup form |
+| `defaultValue` | string | No | Default value used when the field is empty |
+| `helpText` | string | No | Extra text to help the subscriber fill out the field |
+| `displayOrder` | number | No | Position of the field on the signup form |
+| `mergeOptions` | string | No | JSON object of type-specific options \(e.g., \{"choices": \["Small", "Large"\]\} for a dropdown, \{"date_format": "MM/DD/YYYY"\} for a date\) |
 
 #### Output
 
@@ -1285,6 +1344,13 @@ Update an existing merge field in a Mailchimp audience
 | `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
 | `mergeId` | string | Yes | The unique ID for the merge field \(e.g., "1" or "FNAME"\) |
 | `mergeName` | string | No | The name of the merge field \(e.g., "First Name"\) |
+| `mergeTag` | string | No | Merge tag used in campaigns and contact data \(e.g., "COMPANY"\) |
+| `mergeRequired` | boolean | No | Whether the field is required to import a contact |
+| `mergePublic` | boolean | No | Whether the field is shown on the signup form |
+| `defaultValue` | string | No | Default value used when the field is empty |
+| `helpText` | string | No | Extra text to help the subscriber fill out the field |
+| `displayOrder` | number | No | Position of the field on the signup form |
+| `mergeOptions` | string | No | JSON object of type-specific options \(e.g., \{"choices": \["Small", "Large"\]\} for a dropdown, \{"date_format": "MM/DD/YYYY"\} for a date\) |
 
 #### Output
 
@@ -1382,6 +1448,7 @@ Create a new interest category in a Mailchimp audience
 | `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
 | `interestCategoryTitle` | string | Yes | The title of the interest category \(e.g., "Email Preferences"\) |
 | `interestCategoryType` | string | Yes | The type of interest category: "checkboxes", "dropdown", "radio", or "hidden" |
+| `displayOrder` | number | No | Position of the category on the signup form |
 
 #### Output
 
@@ -1408,6 +1475,8 @@ Update an existing interest category in a Mailchimp audience
 | `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
 | `interestCategoryId` | string | Yes | The unique ID for the interest category \(e.g., "xyz789"\) |
 | `interestCategoryTitle` | string | No | The title of the interest category \(e.g., "Email Preferences"\) |
+| `interestCategoryType` | string | No | How the category is shown on the signup form: "checkboxes", "dropdown", "radio", or "hidden" |
+| `displayOrder` | number | No | Position of the category on the signup form |
 
 #### Output
 
@@ -1507,6 +1576,7 @@ Create a new interest in an interest category in a Mailchimp audience
 | `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
 | `interestCategoryId` | string | Yes | The unique ID for the interest category \(e.g., "xyz789"\) |
 | `interestName` | string | Yes | The name of the interest \(e.g., "Weekly Updates"\) |
+| `displayOrder` | number | No | Position of the interest on the signup form |
 
 #### Output
 
@@ -1534,6 +1604,7 @@ Update an existing interest in an interest category in a Mailchimp audience
 | `interestCategoryId` | string | Yes | The unique ID for the interest category \(e.g., "xyz789"\) |
 | `interestId` | string | Yes | The unique ID for the interest \(e.g., "def456"\) |
 | `interestName` | string | No | The name of the interest \(e.g., "Weekly Updates"\) |
+| `displayOrder` | number | No | Position of the interest on the signup form |
 
 #### Output
 
@@ -1629,6 +1700,10 @@ Create a new landing page in Mailchimp
 | --------- | ---- | -------- | ----------- |
 | `landingPageType` | string | Yes | The type of landing page: "signup" or "product" \("click-through" is kept for saved workflows but is not in the current API\) |
 | `landingPageTitle` | string | No | The title of the landing page \(e.g., "Join Our Newsletter"\) |
+| `landingPageName` | string | No | Internal name of the landing page |
+| `landingPageDescription` | string | No | Description of the landing page |
+| `listId` | string | No | ID of the audience that signups on the page join \(e.g., "abc123def4"\) |
+| `landingPageTemplateId` | number | No | ID of the landing page template to start from |
 
 #### Output
 
@@ -1654,6 +1729,9 @@ Update an existing landing page in Mailchimp
 | --------- | ---- | -------- | ----------- |
 | `pageId` | string | Yes | The unique ID for the landing page \(e.g., "abc123def4"\) |
 | `landingPageTitle` | string | No | The title of the landing page \(e.g., "Join Our Newsletter"\) |
+| `landingPageName` | string | No | Internal name of the landing page |
+| `landingPageDescription` | string | No | Description of the landing page |
+| `listId` | string | No | ID of the audience that signups on the page join \(e.g., "abc123def4"\) |
 
 #### Output
 
@@ -1820,6 +1898,498 @@ Delete a batch operation from Mailchimp
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `success` | boolean | Whether the batch operation was successfully deleted |
+
+</ReferenceDetails>
+
+### Search Members in Mailchimp
+
+Search for members by email address or name across all audiences, or within one audience
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | An email address or a first or last name \(e.g., "jane@example.com"\) |
+| `listId` | string | No | Only search this audience ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Search results |
+|   ↳ `exact_matches` | array | Members whose email or name matches the query exactly |
+|     ↳ `id` | string | MD5 hash of the lowercase email address |
+|     ↳ `email_address` | string | Email address |
+|     ↳ `status` | string | Subscription status |
+|     ↳ `list_id` | string | Audience ID |
+|     ↳ `merge_fields` | json | Merge field values keyed by merge tag |
+|     ↳ `tags` | json | Up to 50 tags on the member \(\[\{id, name\}\]\) |
+|     ↳ `last_changed` | string | When the member was last changed \(ISO 8601\) |
+|   ↳ `exact_matches_total` | number | Total number of exact matches |
+|   ↳ `full_search` | array | Members that partly match the query |
+|     ↳ `id` | string | MD5 hash of the lowercase email address |
+|     ↳ `email_address` | string | Email address |
+|     ↳ `status` | string | Subscription status |
+|     ↳ `list_id` | string | Audience ID |
+|     ↳ `merge_fields` | json | Merge field values keyed by merge tag |
+|     ↳ `tags` | json | Up to 50 tags on the member \(\[\{id, name\}\]\) |
+|     ↳ `last_changed` | string | When the member was last changed \(ISO 8601\) |
+|   ↳ `full_search_total` | number | Total number of partial matches |
+
+</ReferenceDetails>
+
+### Get Member Activity from Mailchimp
+
+Get a member's recent activity in an audience, such as opens, clicks, bounces, signups, and notes
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
+| `subscriberEmail` | string | Yes | Member email address or MD5 hash of the lowercase email |
+| `activityFilters` | string | No | Comma-separated activity types to return \(e.g., "open,click,bounce"\) |
+| `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
+| `offset` | string | No | Number of results to skip for pagination |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Member activity |
+|   ↳ `activity` | json | Activity events, newest first; each has an activity_type and a type-specific shape \(see Mailchimp activity schemas\) |
+|   ↳ `email_id` | string | MD5 hash of the member email address |
+|   ↳ `list_id` | string | Audience ID |
+|   ↳ `total_returned` | number | Number of events in this response |
+
+</ReferenceDetails>
+
+### Get Member Notes from Mailchimp
+
+List the notes on a member of a Mailchimp audience
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
+| `subscriberEmail` | string | Yes | Member email address or MD5 hash of the lowercase email |
+| `sortField` | string | No | Sort by "created_at", "updated_at", or "note_id" |
+| `sortDir` | string | No | Sort direction: "ASC" or "DESC" |
+| `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
+| `offset` | string | No | Number of results to skip for pagination |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Member notes |
+|   ↳ `notes` | array | Notes on this page |
+|     ↳ `id` | number | Note ID |
+|     ↳ `note` | string | Note text |
+|     ↳ `created_at` | string | When the note was created \(ISO 8601\) |
+|     ↳ `created_by` | string | Author of the note |
+|     ↳ `updated_at` | string | When the note was last updated \(ISO 8601\) |
+|     ↳ `email_id` | string | MD5 hash of the member email address |
+|     ↳ `list_id` | string | Audience ID |
+|   ↳ `total_items` | number | Total number of notes on the member |
+|   ↳ `total_returned` | number | Number of notes in this response |
+
+</ReferenceDetails>
+
+### Add Note to Mailchimp Member
+
+Add a note to a member of a Mailchimp audience
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
+| `subscriberEmail` | string | Yes | Member email address or MD5 hash of the lowercase email |
+| `note` | string | Yes | Note text, up to 1,000 characters \(e.g., "Asked for a demo on the pricing page"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Created note |
+|   ↳ `note_id` | number | Note ID |
+|   ↳ `note` | string | Note text |
+|   ↳ `created_at` | string | When the note was created \(ISO 8601\) |
+|   ↳ `created_by` | string | Author of the note |
+|   ↳ `email_id` | string | MD5 hash of the member email address |
+|   ↳ `list_id` | string | Audience ID |
+
+</ReferenceDetails>
+
+### Get Member Events from Mailchimp
+
+List the custom events recorded on a member of a Mailchimp audience
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
+| `subscriberEmail` | string | Yes | Member email address or MD5 hash of the lowercase email |
+| `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
+| `offset` | string | No | Number of results to skip for pagination |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Member events |
+|   ↳ `events` | array | Events on this page |
+|     ↳ `name` | string | Event name |
+|     ↳ `occurred_at` | string | When the event happened \(ISO 8601\) |
+|     ↳ `properties` | json | Event properties |
+|   ↳ `total_items` | number | Total number of events on the member |
+|   ↳ `total_returned` | number | Number of events in this response |
+
+</ReferenceDetails>
+
+### Add Event to Mailchimp Member
+
+Add a custom event to a member of a Mailchimp audience; events can trigger automations unless marked as syncing
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
+| `subscriberEmail` | string | Yes | Member email address or MD5 hash of the lowercase email |
+| `eventName` | string | Yes | Event name, 2-30 characters \(e.g., "purchased"\) |
+| `eventProperties` | string | No | JSON object of string properties for the event \(e.g., \{"plan": "pro"\}\) |
+| `occurredAt` | string | No | When the event happened, ISO 8601 \(e.g., "2024-01-01T12:00:00Z"\); defaults to now |
+| `isSyncing` | boolean | No | Record the event without triggering automations |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Event confirmation |
+|   ↳ `success` | boolean | Operation success |
+
+</ReferenceDetails>
+
+### Search Tags in Mailchimp Audience
+
+Find the tags in a Mailchimp audience, optionally by name
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | The unique ID for the audience/list \(e.g., "abc123def4"\) |
+| `tagName` | string | No | Tag name or the start of one to search for; leave empty to list tags |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Matching tags |
+|   ↳ `tags` | array | Matching tags |
+|     ↳ `id` | number | Tag ID |
+|     ↳ `name` | string | Tag name |
+|   ↳ `total_items` | number | Total number of matching tags |
+
+</ReferenceDetails>
+
+### Send Mailchimp Test Email
+
+Send a test email of a campaign to a list of addresses
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | The unique ID for the campaign \(e.g., "abc123def4"\) |
+| `testEmails` | string | Yes | Addresses to send the test to, comma-separated or a JSON array \(e.g., "me@example.com, team@example.com"\) |
+| `sendType` | string | No | Version to send: "html" \(default\) or "plaintext" |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Test email confirmation |
+|   ↳ `success` | boolean | Operation success |
+
+</ReferenceDetails>
+
+### Get Mailchimp Campaign Send Checklist
+
+Check whether a campaign is ready to send and list the problems to fix first
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | The unique ID for the campaign \(e.g., "abc123def4"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Send checklist |
+|   ↳ `is_ready` | boolean | Whether the campaign is ready to send |
+|   ↳ `items` | array | Checklist items to review before sending |
+|     ↳ `id` | number | Item ID |
+|     ↳ `type` | string | Item type: "success", "warning", or "error" |
+|     ↳ `heading` | string | Item heading |
+|     ↳ `details` | string | Item details |
+
+</ReferenceDetails>
+
+### Cancel Mailchimp Campaign Send
+
+Cancel a regular or plain-text campaign after sending starts, before every recipient gets it (requires Mailchimp Pro)
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | The unique ID for the campaign \(e.g., "abc123def4"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Cancel confirmation |
+|   ↳ `success` | boolean | Operation success |
+
+</ReferenceDetails>
+
+### Get Mailchimp Campaign Email Activity
+
+List each recipient of a sent campaign with their opens, clicks, and bounces
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | The unique ID for the campaign \(e.g., "abc123def4"\) |
+| `since` | string | No | Only activity after this time, ISO 8601 \(e.g., "2024-01-01T00:00:00Z"\) |
+| `filterBots` | boolean | No | Leave out activity Mailchimp flags as bot traffic |
+| `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
+| `offset` | string | No | Number of results to skip for pagination |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Get Mailchimp Campaign Email Activity |
+|   ↳ `emails` | array | Recipients on this page |
+|     ↳ `email_address` | string | Recipient email address |
+|     ↳ `email_id` | string | MD5 hash of the recipient email address |
+|     ↳ `list_id` | string | Audience ID |
+|     ↳ `activity` | json | Interactions \(\[\{action, type, timestamp, url, ip\}\]\); action is open, click, or bounce |
+|   ↳ `total_items` | number | Total number of recipients |
+|   ↳ `total_returned` | number | Number of items in this response |
+
+</ReferenceDetails>
+
+### Get Mailchimp Campaign Click Details
+
+List the links in a sent campaign with their total and unique clicks
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | The unique ID for the campaign \(e.g., "abc123def4"\) |
+| `sortField` | string | No | Sort by "total_clicks" or "unique_clicks" |
+| `sortDir` | string | No | Sort direction: "ASC" or "DESC" |
+| `filterBots` | boolean | No | Leave out clicks Mailchimp flags as bot traffic |
+| `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
+| `offset` | string | No | Number of results to skip for pagination |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Get Mailchimp Campaign Click Details |
+|   ↳ `urls_clicked` | array | Links on this page |
+|     ↳ `id` | string | Link ID |
+|     ↳ `url` | string | Link URL |
+|     ↳ `total_clicks` | number | Total clicks |
+|     ↳ `unique_clicks` | number | Unique clicks |
+|     ↳ `click_percentage` | number | Share of all clicks in the campaign |
+|     ↳ `unique_click_percentage` | number | Share of all unique clicks in the campaign |
+|     ↳ `last_click` | string | Time of the last click \(ISO 8601\) |
+|   ↳ `total_items` | number | Total number of links |
+|   ↳ `total_returned` | number | Number of items in this response |
+
+</ReferenceDetails>
+
+### Get Mailchimp Campaign Unsubscribes
+
+List the members who unsubscribed from a sent campaign, with their reasons
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | The unique ID for the campaign \(e.g., "abc123def4"\) |
+| `count` | string | No | Number of results to return \(default: 10, max: 1000\) |
+| `offset` | string | No | Number of results to skip for pagination |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Get Mailchimp Campaign Unsubscribes |
+|   ↳ `unsubscribes` | array | Unsubscribes on this page |
+|     ↳ `email_address` | string | Email address |
+|     ↳ `email_id` | string | MD5 hash of the email address |
+|     ↳ `timestamp` | string | When the member unsubscribed \(ISO 8601\) |
+|     ↳ `reason` | string | Reason the member gave, if any |
+|     ↳ `list_id` | string | Audience ID |
+|     ↳ `merge_fields` | json | Merge field values |
+|   ↳ `total_items` | number | Total number of unsubscribes |
+|   ↳ `total_returned` | number | Number of items in this response |
+
+</ReferenceDetails>
+
+### Get Mailchimp Automation Emails
+
+List the emails in a classic automation, including the IDs needed to queue subscribers
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workflowId` | string | Yes | The unique ID for the automation workflow \(e.g., "abc123def4"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Automation emails |
+|   ↳ `emails` | array | Emails in the automation |
+|     ↳ `id` | string | Workflow email ID |
+|     ↳ `workflow_id` | string | Automation ID |
+|     ↳ `position` | number | Position of the email in the automation |
+|     ↳ `status` | string | Email status |
+|     ↳ `emails_sent` | number | Emails sent so far |
+|     ↳ `send_time` | string | Last send time \(ISO 8601\) |
+|     ↳ `settings` | json | Settings \(subject_line, title, from_name, reply_to, ...\) |
+|     ↳ `delay` | json | Delay settings \(amount, type, direction, action, full_description\) |
+|     ↳ `report_summary` | json | Opens and clicks summary |
+|   ↳ `total_items` | number | Total number of emails in the automation |
+
+</ReferenceDetails>
+
+### Pause Mailchimp Automation Email
+
+Pause one email in a classic automation
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workflowId` | string | Yes | The unique ID for the automation workflow \(e.g., "abc123def4"\) |
+| `workflowEmailId` | string | Yes | The unique ID for the automation email \(from Get Automation Emails\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Pause confirmation |
+|   ↳ `success` | boolean | Operation success |
+
+</ReferenceDetails>
+
+### Start Mailchimp Automation Email
+
+Start one email in a classic automation
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workflowId` | string | Yes | The unique ID for the automation workflow \(e.g., "abc123def4"\) |
+| `workflowEmailId` | string | Yes | The unique ID for the automation email \(from Get Automation Emails\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Start confirmation |
+|   ↳ `success` | boolean | Operation success |
+
+</ReferenceDetails>
+
+### Trigger Mailchimp Customer Journey Step
+
+Trigger the API step of a Mailchimp automation flow (Customer Journey) for a contact
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `journeyId` | string | Yes | Journey ID from the URL Mailchimp shows when you add the API trigger step |
+| `stepId` | string | Yes | Step ID from the URL Mailchimp shows when you add the API trigger step |
+| `emailAddress` | string | Yes | Email address of the audience member to trigger the step for |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Operation success status |
+| `output` | object | Trigger confirmation |
+|   ↳ `success` | boolean | Operation success |
 
 </ReferenceDetails>
 

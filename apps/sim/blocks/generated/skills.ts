@@ -755,6 +755,49 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Collect Brand Assets For Personalization\n\nBuild a usable brand kit for a target company.\n\n## Steps\n1. Resolve the company domain (use Search Brands first if you only have a name).\n2. Use Get Brand to retrieve logos, colors, and fonts.\n3. Select assets fit for purpose: a high-contrast logo for a deck cover, the primary and secondary colors, and the brand font names.\n\n## Output\nReturn a brand kit object: logo URLs by theme (light/dark), an ordered color palette with hex values, and font names. Note any missing asset so the design step can fall back to a neutral default.',
     },
   ],
+  brevo: [
+    {
+      name: 'send-brevo-transactional-email',
+      description:
+        'Send a transactional email such as an order confirmation or password reset through Brevo, from a template with params or from inline HTML.',
+      content:
+        '# Send a Brevo Transactional Email\n\nSend one-to-one emails triggered by something a customer did.\n\n## Steps\n1. Prefer a Brevo template: pass its ID and the values for its placeholders in Template Params; the template supplies the sender and subject.\n2. Without a template, give a verified From Email, a Subject and HTML content.\n3. Put the recipients in To; use Message Versions to send personalized variants in one call (up to 99 recipients per version).\n4. Attach files from earlier blocks in Attachments (up to 14 MB in total).\n5. Add tags so the emails can be found later in List Transactional Emails and List Email Events.\n6. Keep the returned message ID with the record that triggered the email.\n\n## Output\nThe message ID, or the batch ID for a scheduled send.\n\nReference: https://developers.brevo.com/docs/send-a-transactional-email',
+    },
+    {
+      name: 'sync-contacts-to-brevo-list',
+      description:
+        'Create or update Brevo contacts from a signup, form or CRM and keep them in the right lists.',
+      content:
+        '# Sync Contacts to a Brevo List\n\nKeep Brevo contacts and lists current from another source.\n\n## Steps\n1. Check the attribute names in the account with List Attributes; attribute names are in capitals, such as FIRSTNAME.\n2. For one contact, use Create Contact with Update If Exists on, its attributes, and the list IDs to add it to.\n3. For many contacts, use Import Contacts with a JSON array or CSV and the target list IDs; it runs in the background.\n4. To move a contact between lists, use Update Contact with List IDs and Remove from List IDs.\n\n## Output\nThe contact ID, or the import process ID.\n\nReference: https://developers.brevo.com/docs/synchronise-contact-lists',
+    },
+    {
+      name: 'report-brevo-campaign-performance',
+      description:
+        'Summarize how Brevo email campaigns performed: delivery, opens, clicks, bounces and unsubscriptions.',
+      content:
+        '# Report Brevo Campaign Performance\n\nTurn campaign statistics into a short report.\n\n## Steps\n1. List email campaigns with status sent, a date range, and global statistics.\n2. For a campaign that needs detail, use Get Email Campaign with link or device statistics.\n3. Compare delivered, unique views, unique clicks, hard and soft bounces, complaints and unsubscriptions across campaigns.\n4. Call out campaigns with unusual bounce or unsubscription rates.\n\n## Output\nA per-campaign summary with the key rates and anything that needs attention.\n\nReference: https://developers.brevo.com/reference/get-email-campaigns',
+    },
+    {
+      name: 'investigate-brevo-email-delivery',
+      description:
+        'Find out whether a transactional email reached a recipient and why it may have failed.',
+      content:
+        '# Investigate Brevo Email Delivery\n\nAnswer "did the email arrive?" with evidence.\n\n## Steps\n1. Find the emails sent to the address with List Transactional Emails (the last 30 days by default).\n2. Read the latest one with Get Transactional Email to see its events.\n3. For a wider view, use List Email Events for that address, filtered by event such as hardBounces, blocked or spam.\n4. Report when it was sent and delivered, or the bounce reason.\n\n## Output\nThe delivery status of the email and, if it failed, the reason.\n\nReference: https://developers.brevo.com/reference/get-email-event-report',
+    },
+    {
+      name: 'send-brevo-sms-notification',
+      description:
+        'Send a transactional SMS such as an appointment reminder or order update with Brevo.',
+      content:
+        '# Send a Brevo SMS Notification\n\nReach a customer by text message.\n\n## Steps\n1. Use a sender name of up to 11 letters and digits, or a number of up to 15 digits.\n2. Put the mobile number with its country code in Recipient.\n3. Keep the text under 160 characters, or it is sent as several messages and uses more credits.\n4. Leave the type as transactional for service messages; a STOP code makes it a marketing SMS.\n5. Record the message ID and the credits used.\n\n## Output\nThe SMS message ID, the number of SMS sent, and the credits used and left.\n\nReference: https://developers.brevo.com/reference/send-transac-sms',
+    },
+    {
+      name: 'clean-brevo-lists-after-bounces',
+      description: 'Remove hard-bounced and spam-reporting addresses from Brevo marketing lists.',
+      content:
+        '# Clean Brevo Lists After Bounces\n\nProtect sender reputation by dropping addresses that should not be mailed.\n\n## Steps\n1. List Email Events for hardBounces and spam over the period to review.\n2. For each address, remove it from its lists with Remove Contacts from List (up to 150 per call).\n3. Block email campaigns to the contact with Update Contact.\n4. Keep a log of each address, event and date.\n\n## Output\nThe addresses removed and blocked, with the reason for each.\n\nReference: https://developers.brevo.com/reference/remove-contact-from-list',
+    },
+  ],
   brex: [
     {
       name: 'spend-report',
@@ -4228,6 +4271,51 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Sync Subscription Preferences\n\nKeep a user communication preferences accurate in Ketch when they opt in or out of a channel or topic.\n\n## Steps\n1. Identify the user and get their current subscription topics and controls.\n2. Determine the requested change (e.g. opt out of the newsletter, set a global unsubscribe).\n3. Set the subscription topics and controls to the new state for that user.\n4. Read the subscriptions back to confirm the change applied.\n\n## Output\nReturn the topics and controls that changed and the resulting opt-in or opt-out state per channel. Confirm any global unsubscribe was honored.',
     },
   ],
+  klaviyo: [
+    {
+      name: 'subscribe-klaviyo-signup',
+      description:
+        'Subscribe a new signup to Klaviyo email or SMS marketing with consent recorded.',
+      content:
+        '# Subscribe Klaviyo Signup\n\nRecord marketing consent for a new signup.\n\n## Steps\n1. Confirm the person agreed to marketing; never subscribe without consent.\n2. Run Subscribe Profiles with their email (and phone number for SMS), the list to add them to, and the form or page as the consent source.\n3. If the list uses double opt-in, tell the user a confirmation message was sent.\n\n## Output\nThe email or phone number subscribed, the list, and the channels.',
+    },
+    {
+      name: 'track-klaviyo-order',
+      description: 'Send a Placed Order event to Klaviyo so post-purchase flows run.',
+      content:
+        '# Track Klaviyo Order\n\nRecord a purchase for the customer.\n\n## Steps\n1. Run Create Event with the metric name Placed Order and the customer email.\n2. Put the order items and totals in the event properties, the total in Value, and the order ID in Unique ID so a retry is recorded once.\n3. For an old order being backfilled, turn on Backfill so flows do not fire.\n\n## Output\nConfirm the event was accepted and which customer it was for.',
+    },
+    {
+      name: 'report-klaviyo-revenue',
+      description: 'Report attributed revenue by flow over a date range from Klaviyo metrics.',
+      content:
+        '# Report Klaviyo Revenue\n\nSummarize attributed revenue for a period.\n\n## Steps\n1. Run List Metrics and pick the Placed Order metric ID.\n2. Run Query Metric Aggregates with sum_value and count, the date range, and Group By $attributed_flow.\n3. Rank the rows by revenue and name each flow ID with Get Flow.\n\n## Output\nA ranked table of flows with orders and revenue for the period.',
+    },
+    {
+      name: 'process-klaviyo-opt-out',
+      description: 'Unsubscribe a person from Klaviyo marketing after an opt-out request.',
+      content:
+        '# Process Klaviyo Opt-Out\n\nHonor a request to stop marketing messages.\n\n## Steps\n1. Run List Profiles filtered by the email to confirm the profile exists.\n2. Run Unsubscribe Profiles with the email and the channels asked for. Leave the list empty to unsubscribe globally.\n3. Run Get Profile with consent data to confirm the new status once the job finishes.\n\n## Output\nThe email, the channels unsubscribed, and the confirmed consent status.',
+    },
+    {
+      name: 'sync-klaviyo-catalog-item',
+      description: 'Create or update a product in the Klaviyo catalog from store data.',
+      content:
+        '# Sync Klaviyo Catalog Item\n\nKeep a product current in the Klaviyo catalog.\n\n## Steps\n1. Run Get Catalog Item with $custom:::$default::: followed by the product ID.\n2. If it exists, run Update Catalog Item with the new price, title, or images; otherwise run Create Catalog Item with the product ID, title, description, URL, and price.\n\n## Output\nThe catalog item ID and the fields that changed.',
+    },
+    {
+      name: 'audit-klaviyo-flows',
+      description: 'List Klaviyo flows and flag ones that are paused or stale.',
+      content:
+        '# Audit Klaviyo Flows\n\nReview automation health.\n\n## Steps\n1. Run List Flows, paging with the next cursor until done.\n2. Flag flows in draft or manual status and flows not updated recently.\n3. Only change a flow with Update Flow Status when the user asks, since a live flow sends messages.\n\n## Output\nA table of flows with status, trigger type, last update, and a recommendation.',
+    },
+    {
+      name: 'preview-klaviyo-template',
+      description: 'Render a Klaviyo email template with sample data to check it before sending.',
+      content:
+        '# Preview Klaviyo Template\n\nCheck a template renders correctly.\n\n## Steps\n1. Run Render Template with the template ID and sample values for its variables.\n2. Check the rendered HTML and text for empty variables, broken links, and missing unsubscribe text.\n\n## Output\nThe issues found, or confirmation that the template renders cleanly.',
+    },
+  ],
   lambda: [
     {
       name: 'invoke-lambda-function',
@@ -4689,6 +4777,27 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Pull Mailchimp campaign reports and summarize open, click, and bounce performance.',
       content:
         '# Report Campaign Performance\n\nTurn Mailchimp report data into a readable summary.\n\n## Steps\n1. Get Campaign Reports for the recent window, or Get Campaign Report for a specific campaign ID.\n2. Extract opens, clicks, bounces, and unsubscribes per campaign.\n3. Compute open rate, click rate, and bounce rate and flag campaigns that underperformed.\n\n## Output\nA per-campaign metrics summary with rates and a short list of underperformers worth revisiting.',
+    },
+    {
+      name: 'record-outside-activity',
+      description:
+        'Record product or CRM activity on a Mailchimp contact as events and notes so automations and the team can act on it.',
+      content:
+        '# Record Outside Activity\n\nBring activity from your app or CRM into Mailchimp.\n\n## Steps\n1. Find the contact with Search Members, or address them by email.\n2. Add Member Event with a short event name (2-30 characters) and string properties, such as a plan upgrade; leave Sync Only off so automations can trigger on it.\n3. Add Member Note for context a marketer should read, such as a sales call summary.\n4. Optionally Trigger Customer Journey Step when the contact should enter a journey that starts from an API trigger.\n\n## Output\nThe events and notes added per contact, and any journey steps triggered.',
+    },
+    {
+      name: 'preflight-campaign-send',
+      description:
+        'Check a Mailchimp campaign send checklist, send a test email, and only then schedule or send it.',
+      content:
+        '# Preflight Campaign Send\n\nCatch problems before a campaign reaches the audience.\n\n## Steps\n1. Get Campaign Send Checklist and stop if is_ready is false, listing every error and warning item.\n2. Send Test Email to the reviewers, in HTML or plain text.\n3. After approval, Schedule Campaign on a quarter-hour UTC time, or Send Campaign.\n\n## Output\nThe checklist result, who received the test, and the final send or schedule time.',
+    },
+    {
+      name: 'analyze-campaign-engagement',
+      description:
+        'Break a sent Mailchimp campaign down by link clicks, recipient activity, and unsubscribe reasons.',
+      content:
+        '# Analyze Campaign Engagement\n\nGo deeper than the campaign report totals.\n\n## Steps\n1. Get Campaign Click Details sorted by unique clicks to rank links.\n2. Get Campaign Email Activity, with bot filtering on, to find recipients who opened or clicked.\n3. Get Campaign Unsubscribes to collect the reasons people gave.\n4. Page through each list with count and offset instead of fetching everything at once.\n\n## Output\nTop links, engaged recipients worth following up, and a summary of unsubscribe reasons.',
     },
   ],
   mailgun: [

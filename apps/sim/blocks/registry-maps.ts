@@ -36,6 +36,7 @@ import { BitbucketBlock, BitbucketBlockMeta } from '@/blocks/blocks/bitbucket'
 import { BitpontBlock, BitpontBlockMeta } from '@/blocks/blocks/bitpont'
 import { BoxBlock, BoxBlockMeta, BoxV2Block } from '@/blocks/blocks/box'
 import { BrandfetchBlock, BrandfetchBlockMeta } from '@/blocks/blocks/brandfetch'
+import { BrevoBlock, BrevoBlockMeta } from '@/blocks/blocks/brevo'
 import { BrexBlock, BrexBlockMeta, BrexV2Block } from '@/blocks/blocks/brex'
 import { BrightDataBlock, BrightDataBlockMeta, BrightDataV2Block } from '@/blocks/blocks/brightdata'
 import {
@@ -245,6 +246,7 @@ import {
   KalshiV3Block,
 } from '@/blocks/blocks/kalshi'
 import { KetchBlock, KetchBlockMeta } from '@/blocks/blocks/ketch'
+import { KlaviyoBlock, KlaviyoBlockMeta } from '@/blocks/blocks/klaviyo'
 import { KnowledgeBlock } from '@/blocks/blocks/knowledge'
 import { LambdaBlock, LambdaBlockMeta, LambdaV2Block } from '@/blocks/blocks/lambda'
 import { LangsmithBlock, LangsmithBlockMeta, LangsmithV2Block } from '@/blocks/blocks/langsmith'
@@ -551,6 +553,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   box: BoxBlock,
   box_v2: BoxV2Block,
   brandfetch: BrandfetchBlock,
+  brevo: BrevoBlock,
   brex: BrexBlock,
   brex_v2: BrexV2Block,
   brightdata: BrightDataBlock,
@@ -758,6 +761,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   kalshi_v2: KalshiV2Block,
   kalshi_v3: KalshiV3Block,
   ketch: KetchBlock,
+  klaviyo: KlaviyoBlock,
   knowledge: KnowledgeBlock,
   lambda: LambdaBlock,
   lambda_v2: LambdaV2Block,
@@ -1079,6 +1083,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   bitpont: BitpontBlockMeta,
   box: BoxBlockMeta,
   brandfetch: BrandfetchBlockMeta,
+  brevo: BrevoBlockMeta,
   brex: BrexBlockMeta,
   brightdata: BrightDataBlockMeta,
   browser_use: BrowserUseBlockMeta,
@@ -1209,6 +1214,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   kalshi: KalshiBlockMeta,
   kalshi_v2: KalshiV2BlockMeta,
   ketch: KetchBlockMeta,
+  klaviyo: KlaviyoBlockMeta,
   lambda: LambdaBlockMeta,
   langsmith: LangsmithBlockMeta,
   latex: LatexBlockMeta,

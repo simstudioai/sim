@@ -1,5 +1,5 @@
 import type { MailchimpTemplate } from '@/tools/mailchimp/types'
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import { buildMailchimpUrl, MAILCHIMP_ERROR_EXTRACTOR } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -9,6 +9,7 @@ export interface MailchimpUpdateTemplateParams {
   templateId: string
   templateName?: string
   templateHtml?: string
+  folderId?: string
 }
 
 export interface MailchimpUpdateTemplateResponse {
@@ -30,6 +31,7 @@ export const mailchimpUpdateTemplateTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -56,6 +58,12 @@ export const mailchimpUpdateTemplateTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The HTML content for the template',
     },
+    folderId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'ID of the template folder to put the template in',
+    },
   },
 
   request: {
@@ -74,17 +82,13 @@ export const mailchimpUpdateTemplateTool: ToolConfig<
 
       if (params.templateName) body.name = params.templateName
       if (params.templateHtml) body.html = params.templateHtml
+      if (params.folderId) body.folder_id = params.folderId
 
       return body
     },
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'update_template')
-    }
-
     const data = await response.json()
 
     return {

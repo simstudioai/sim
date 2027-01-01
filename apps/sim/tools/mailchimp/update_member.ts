@@ -1,15 +1,14 @@
-import { createLogger } from '@sim/logger'
 import {
   buildMailchimpUrl,
-  handleMailchimpError,
+  buildMemberProfile,
+  MAILCHIMP_ERROR_EXTRACTOR,
   type MailchimpMember,
   mailchimpMemberSegment,
+  withSkipMergeValidation,
 } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
-
-const logger = createLogger('MailchimpUpdateMember')
 
 export interface MailchimpUpdateMemberParams {
   apiKey: string
@@ -19,6 +18,10 @@ export interface MailchimpUpdateMemberParams {
   status?: string
   mergeFields?: string
   interests?: string
+  language?: string
+  vip?: boolean | string
+  emailType?: string
+  skipMergeValidation?: boolean | string
 }
 
 export interface MailchimpUpdateMemberResponse {
@@ -40,6 +43,7 @@ export const mailchimpUpdateMemberTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -85,13 +89,40 @@ export const mailchimpUpdateMemberTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'JSON object of interest IDs and their boolean values (e.g., {"abc123": true})',
     },
+    language: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Subscriber language code (e.g., "en", "fr", "es_ES")',
+    },
+    vip: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Whether the member is a VIP',
+    },
+    emailType: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Email format the member asked for: "html" or "text"',
+    },
+    skipMergeValidation: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Accept the member even when required merge fields are missing',
+    },
   },
 
   request: {
     url: (params) =>
-      buildMailchimpUrl(
-        params.apiKey,
-        `/lists/${safeUrlPathSegment(params.listId, 'listId')}/members/${mailchimpMemberSegment(params.subscriberEmail)}`
+      withSkipMergeValidation(
+        buildMailchimpUrl(
+          params.apiKey,
+          `/lists/${safeUrlPathSegment(params.listId, 'listId')}/members/${mailchimpMemberSegment(params.subscriberEmail)}`
+        ),
+        params.skipMergeValidation
       ),
     method: 'PATCH',
     headers: (params) => ({
@@ -99,37 +130,14 @@ export const mailchimpUpdateMemberTool: ToolConfig<
       'Content-Type': 'application/json',
     }),
     body: (params) => {
-      const body: Record<string, unknown> = {}
-
+      const body: Record<string, unknown> = buildMemberProfile(params)
       if (params.emailAddress) body.email_address = params.emailAddress
       if (params.status) body.status = params.status
-
-      if (params.mergeFields) {
-        try {
-          body.merge_fields = JSON.parse(params.mergeFields)
-        } catch (error) {
-          logger.warn('Failed to parse merge fields', { error })
-        }
-      }
-
-      if (params.interests) {
-        try {
-          body.interests = JSON.parse(params.interests)
-        } catch (error) {
-          logger.warn('Failed to parse interests', { error })
-        }
-      }
-
       return body
     },
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'update_member')
-    }
-
     const data = await response.json()
 
     return {

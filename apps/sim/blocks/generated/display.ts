@@ -44,6 +44,7 @@ import {
   BoxCompanyIcon,
   BrainIcon,
   BrandfetchIcon,
+  BrevoIcon,
   BrexIcon,
   BrightDataIcon,
   BrowserUseIcon,
@@ -173,6 +174,7 @@ import {
   JupyterIcon,
   KalshiIcon,
   KetchIcon,
+  KlaviyoIcon,
   LambdaIcon,
   LangsmithIcon,
   LatexIcon,
@@ -670,6 +672,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#000000',
     icon: BrandfetchIcon,
   },
+  brevo: { type: 'brevo', name: 'Brevo', category: 'tools', bgColor: '#0B996E', icon: BrevoIcon },
   brex: {
     type: 'brex',
     name: 'Brex',
@@ -2220,6 +2223,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     hideFromToolbar: false,
   },
   ketch: { type: 'ketch', name: 'Ketch', category: 'tools', bgColor: '#9B5CFF', icon: KetchIcon },
+  klaviyo: {
+    type: 'klaviyo',
+    name: 'Klaviyo',
+    category: 'tools',
+    bgColor: '#1D1E20',
+    icon: KlaviyoIcon,
+  },
   knowledge: {
     type: 'knowledge',
     name: 'Knowledge',
