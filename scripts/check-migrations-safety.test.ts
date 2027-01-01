@@ -751,18 +751,20 @@ async function historyRepo(changes: Record<string, string | null>): Promise<stri
 
 /**
  * Moves the `base` branch to a commit with no history in common with the checked-out branch, as a
- * shallow CI clone sees a base that moved on: its tree is the branch's plus `changes`.
+ * shallow CI clone sees a base that moved on: its tree is the original base's plus `changes`.
  */
 async function moveBaseAhead(repo: string, changes: Record<string, string>): Promise<void> {
   const git = (...args: string[]) => execFileAsync('git', args, { cwd: repo })
+  await git('read-tree', 'base')
   for (const [file, content] of Object.entries(changes)) {
     writeFileSync(path.join(repo, file), content)
+    await git('add', '--', file)
   }
-  await git('add', '-A')
   const { stdout: tree } = await git('write-tree')
   const { stdout: commit } = await git(
     ...GIT_IDENTITY,
     'commit-tree',
+    '--no-gpg-sign',
     '-m',
     'Moved base',
     tree.trim()
@@ -918,6 +920,24 @@ describe('migration history audit', () => {
     expect(code).toBe(1)
     expect(output).toContain('[journal-history-changed]')
     expect(output).toContain("'0001_runs'")
+  }, 30_000)
+
+  /** The commit's parent still journals it, so the branch deleted it rather than fell behind. */
+  it('refuses removing the last applied migration when the base tip is ahead with no merge-base', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([BASE_ENTRIES[0]]),
+      'packages/db/migrations/0001_runs.sql': null,
+    })
+    await moveBaseAhead(repo, {
+      [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 3_000, tag: '0002_other' }]),
+      'packages/db/migrations/0002_other.sql': 'CREATE TABLE "other" ("id" text);',
+    })
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(code).toBe(1)
+    expect(output).toContain("'0001_runs'")
+    expect(output).toContain('[applied-migration-edited]')
+    expect(output).not.toContain("'0002_other'")
   }, 30_000)
 
   it('refuses removing the last applied migration when there is a merge-base', async () => {

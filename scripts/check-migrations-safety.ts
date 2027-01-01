@@ -1091,18 +1091,21 @@ function editedAppliedMigrations(
 }
 
 /**
- * The base's trailing entries this branch has neither an entry nor a file for. Compared with the
+ * The base's trailing entries that neither this branch nor `HEAD`'s parent has. Compared with the
  * base's tip because no merge-base is at hand (a CI job re-run after its base moved on has only the
- * tip, fetched shallow), they read as migrations the base merged after this branch was made, which
- * cannot be told apart from ones this branch deleted. A run that finds a merge-base still refuses
- * deleting them.
+ * tip, fetched shallow), those are migrations the base merged after this commit was made. The parent
+ * is the base a pull request's merge commit was built on, or the previous merge-queue entry, so an
+ * entry it has and this commit lacks was deleted here and stays checked.
  */
 function entriesBehindBase(
   baseEntries: JournalEntry[],
   entries: JournalEntry[],
   sqlFiles: string[]
 ): JournalEntry[] {
-  const tags = new Set(entries.map((entry) => entry.tag))
+  const parentRaw = git(['show', `HEAD^1:${JOURNAL}`])
+  const tags = new Set(
+    [...entries, ...(parentRaw === null ? [] : parseJournal(parentRaw))].map((entry) => entry.tag)
+  )
   let start = baseEntries.length
   while (start > 0) {
     const { tag } = baseEntries[start - 1]
