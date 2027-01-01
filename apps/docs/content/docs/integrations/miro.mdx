@@ -258,7 +258,7 @@ Rename a board, change its description or sharing policy, or move it to another 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `board` | json | The updated board |
+| `board` | json | The updated board; null when Miro queued the update |
 |   ↳ `id` | string | Board ID |
 |   ↳ `name` | string | Board name |
 |   ↳ `description` | string | Board description |
@@ -291,6 +291,7 @@ Rename a board, change its description or sharing policy, or move it to another 
 |   ↳ `createdAt` | string | When the board was created \(ISO 8601\) |
 |   ↳ `modifiedAt` | string | When the board was last modified \(ISO 8601\) |
 |   ↳ `lastOpenedAt` | string | When the board was last opened by anyone \(ISO 8601\) |
+| `queued` | boolean | Whether Miro accepted the update to apply later \(HTTP 202, no board returned\) |
 
 </ReferenceDetails>
 

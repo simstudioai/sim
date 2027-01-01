@@ -1,5 +1,5 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
-import type { MiroBoardResponse, MiroUpdateBoardParams } from '@/tools/miro/types'
+import type { MiroUpdateBoardParams, MiroUpdateBoardResponse } from '@/tools/miro/types'
 import {
   mapMiroBoard,
   MIRO_AUTH_PARAMS,
@@ -9,13 +9,14 @@ import {
   MIRO_OAUTH,
   miroBoardPath,
   miroBoardPolicy,
+  miroCompact,
   miroHeaders,
   miroText,
   miroUrl,
 } from '@/tools/miro/utils'
 import type { ToolConfig } from '@/tools/types'
 
-export const miroUpdateBoardTool: ToolConfig<MiroUpdateBoardParams, MiroBoardResponse> = {
+export const miroUpdateBoardTool: ToolConfig<MiroUpdateBoardParams, MiroUpdateBoardResponse> = {
   id: 'miro_update_board',
   name: 'Miro Update Board',
   description:
@@ -57,19 +58,34 @@ export const miroUpdateBoardTool: ToolConfig<MiroUpdateBoardParams, MiroBoardRes
     url: (params) => miroUrl(miroBoardPath(params.boardId)),
     method: 'PATCH',
     headers: miroHeaders,
-    body: (params) => ({
-      name: miroText(params.name),
-      description: miroText(params.description),
-      teamId: miroText(params.teamId),
-      projectId: miroText(params.projectId),
-      policy: miroBoardPolicy(params),
-    }),
+    body: (params) => {
+      const body = miroCompact({
+        name: miroText(params.name),
+        description: miroText(params.description),
+        teamId: miroText(params.teamId),
+        projectId: miroText(params.projectId),
+        policy: miroBoardPolicy(params),
+      })
+      if (!body) throw new Error('Provide at least one board field to change')
+      return body
+    },
   },
-  transformResponse: async (response) => ({
-    success: true,
-    output: { board: mapMiroBoard(await response.json()) },
-  }),
+  transformResponse: async (response) => {
+    if (response.status === 202) {
+      return { success: true, output: { board: null, queued: true } }
+    }
+    return { success: true, output: { board: mapMiroBoard(await response.json()), queued: false } }
+  },
   outputs: {
-    board: { type: 'json', description: 'The updated board', properties: MIRO_BOARD_PROPERTIES },
+    board: {
+      type: 'json',
+      description: 'The updated board; null when Miro queued the update',
+      properties: MIRO_BOARD_PROPERTIES,
+      nullable: true,
+    },
+    queued: {
+      type: 'boolean',
+      description: 'Whether Miro accepted the update to apply later (HTTP 202, no board returned)',
+    },
   },
 }

@@ -91,6 +91,10 @@ export interface MiroUpdateBoardParams extends MiroBoardParams, MiroBoardPolicyP
   projectId?: string
 }
 
+export interface MiroUpdateBoardResponse extends ToolResponse {
+  output: { board: MiroBoard | null; queued: boolean }
+}
+
 export interface MiroCopyBoardParams extends MiroAuthParams, MiroBoardPolicyParams {
   copyFrom: string
   name?: string
@@ -131,7 +135,7 @@ export interface MiroShareBoardParams extends MiroBoardParams {
 
 export interface MiroShareBoardResponse extends ToolResponse {
   output: {
-    successful: number[]
+    successful: string[]
     failed: Array<{ email: string | null; reason: string | null }>
   }
 }

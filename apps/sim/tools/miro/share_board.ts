@@ -1,4 +1,4 @@
-import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { MiroShareBoardParams, MiroShareBoardResponse } from '@/tools/miro/types'
@@ -13,6 +13,15 @@ import {
   miroUrl,
 } from '@/tools/miro/utils'
 import type { ToolConfig } from '@/tools/types'
+
+/**
+ * The `successful` IDs read from the raw body as decimal text. Miro sends them as int64 numbers,
+ * which `JSON.parse` would round once they pass `Number.MAX_SAFE_INTEGER`.
+ */
+function invitedIds(body: string): string[] {
+  const list = /"successful"\s*:\s*\[([^\]]*)\]/.exec(body)?.[1] ?? ''
+  return list.match(/\d+/g) ?? []
+}
 
 export const miroShareBoardTool: ToolConfig<MiroShareBoardParams, MiroShareBoardResponse> = {
   id: 'miro_share_board',
@@ -56,13 +65,12 @@ export const miroShareBoardTool: ToolConfig<MiroShareBoardParams, MiroShareBoard
     }),
   },
   transformResponse: async (response) => {
-    const data = toRecord(await response.json())
+    const text = await response.text()
+    const data = toRecord(JSON.parse(text))
     return {
       success: true,
       output: {
-        successful: toArray(data.successful)
-          .map(toNumberOrNull)
-          .filter((id): id is number => id !== null),
+        successful: invitedIds(text),
         failed: toArray(data.failed).map((entry) => {
           const record = toRecord(entry)
           return { email: toStringOrNull(record.email), reason: toStringOrNull(record.reason) }
@@ -74,7 +82,7 @@ export const miroShareBoardTool: ToolConfig<MiroShareBoardParams, MiroShareBoard
     successful: {
       type: 'array',
       description: 'IDs Miro returned for the invitations it sent',
-      items: { type: 'number' },
+      items: { type: 'string' },
     },
     failed: {
       type: 'array',

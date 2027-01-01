@@ -103,8 +103,8 @@ export interface FigmaGetFileMetadataResponse extends ToolResponse {
 
 export interface FigmaGetFileVersionsParams extends FigmaFileKeyParams {
   pageSize?: number
-  before?: number
-  after?: number
+  before?: string
+  after?: string
 }
 
 export interface FigmaGetFileVersionsResponse extends ToolResponse {

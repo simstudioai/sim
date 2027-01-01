@@ -14,6 +14,7 @@ import {
   FIGMA_READ,
   figmaInteger,
   figmaUrl,
+  figmaVersionId,
 } from '@/tools/figma/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -39,14 +40,14 @@ export const figmaGetFileVersionsTool: ToolConfig<
       description: 'Versions per page, up to 50 (default 30)',
     },
     before: {
-      type: 'number',
+      type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
         'Version ID; returns versions older than it. Pass the last version ID of a page to get the next page',
     },
     after: {
-      type: 'number',
+      type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description: 'Version ID; returns versions newer than it',
@@ -57,8 +58,8 @@ export const figmaGetFileVersionsTool: ToolConfig<
     url: (params) =>
       figmaUrl(`/v1/files/${safeUrlPathSegment(params.fileKey, 'fileKey')}/versions`, {
         page_size: figmaInteger(params.pageSize, 'pageSize', { min: 1, max: 50 }),
-        before: figmaInteger(params.before, 'before'),
-        after: figmaInteger(params.after, 'after'),
+        before: figmaVersionId(params.before, 'before'),
+        after: figmaVersionId(params.after, 'after'),
       }),
   },
   transformResponse: async (response) => {

@@ -782,8 +782,14 @@ export const FigmaBlock: BlockConfig = {
             integer: true,
             min: 1,
           }),
-          after: parseOptionalNumberInput(params.after, 'After', { integer: true }),
-          before: parseOptionalNumberInput(params.before, 'Before', { integer: true }),
+          after:
+            operation === 'figma_get_file_versions'
+              ? params.after
+              : parseOptionalNumberInput(params.after, 'After', { integer: true }),
+          before:
+            operation === 'figma_get_file_versions'
+              ? params.before
+              : parseOptionalNumberInput(params.before, 'Before', { integer: true }),
           branchData: parseOptionalBooleanInput(params.branchData),
           asMarkdown: parseOptionalBooleanInput(params.asMarkdown),
           svgIncludeId: parseOptionalBooleanInput(params.svgIncludeId),
@@ -876,8 +882,8 @@ export const FigmaBlock: BlockConfig = {
     status: { type: 'string', description: 'Webhook status: ACTIVE or PAUSED' },
     description: { type: 'string', description: 'Webhook description' },
     pageSize: { type: 'number', description: 'Results per page' },
-    after: { type: 'number', description: 'Cursor or version ID to page after' },
-    before: { type: 'number', description: 'Cursor or version ID to page before' },
+    after: { type: 'string', description: 'Cursor or version ID to page after' },
+    before: { type: 'string', description: 'Cursor or version ID to page before' },
     cursor: { type: 'string', description: 'Paging cursor' },
   },
   outputs: {

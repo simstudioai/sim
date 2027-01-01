@@ -154,8 +154,8 @@ List the version history of a Figma file, newest first, one page at a time.
 | --------- | ---- | -------- | ----------- |
 | `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
 | `pageSize` | number | No | Versions per page, up to 50 \(default 30\) |
-| `before` | number | No | Version ID; returns versions older than it. Pass the last version ID of a page to get the next page |
-| `after` | number | No | Version ID; returns versions newer than it |
+| `before` | string | No | Version ID; returns versions older than it. Pass the last version ID of a page to get the next page |
+| `after` | string | No | Version ID; returns versions newer than it |
 
 #### Output
 

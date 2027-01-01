@@ -115,6 +115,18 @@ export function figmaInteger(
   return parsed
 }
 
+/**
+ * An optional version ID from a tool param, kept as its decimal text: Figma version IDs can exceed
+ * `Number.MAX_SAFE_INTEGER`, so converting them to a number could change them.
+ */
+export function figmaVersionId(value: unknown, name: string): string | undefined {
+  if (value === undefined || value === null) return undefined
+  const id = String(value).trim()
+  if (id === '') return undefined
+  if (!/^\d+$/.test(id)) throw new Error(`${name} must be a version ID (digits only)`)
+  return id
+}
+
 /** A JSON array param, given as an array or as its JSON text. Blank is undefined. */
 export function figmaJsonArray(value: unknown, name: string): unknown[] | undefined {
   const parsed = parseJsonParam(value, name)

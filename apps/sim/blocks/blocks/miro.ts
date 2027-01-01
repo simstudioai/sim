@@ -1357,9 +1357,14 @@ export const MiroBlock: BlockConfig = {
         value: ['miro_get_board_member', 'miro_update_board_member'],
       },
     },
+    queued: {
+      type: 'boolean',
+      description: 'Whether Miro accepted the update to apply later (no board returned)',
+      condition: { field: 'operation', value: 'miro_update_board' },
+    },
     successful: {
       type: 'json',
-      description: 'IDs Miro returned for the invitations it sent',
+      description: 'IDs Miro returned for the invitations it sent, as text',
       condition: { field: 'operation', value: 'miro_share_board' },
     },
     failed: {
