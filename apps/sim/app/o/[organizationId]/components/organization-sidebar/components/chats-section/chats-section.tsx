@@ -164,6 +164,7 @@ export function ChatsSection({
               data-closes-navigation
               variant='quiet'
               size='icon-sm'
+              edge='end'
               onClick={startNewChat}
             >
               <Plus className='size-4' />

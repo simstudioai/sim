@@ -58,7 +58,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
           detail: data.person.title || data.person.email,
           controls: (
             <>
-              <ChipLink href={chartHref} leftIcon={Eye}>
+              <ChipLink href={chartHref} leftIcon={Eye} edge='end'>
                 View in org chart
               </ChipLink>
               {viewer.isAdmin && data.person.userId && (
@@ -96,7 +96,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
             empty='No direct reports'
             actions={
               data.totalReports > data.reports.length && (
-                <ChipLink href={chartHref} leftIcon={Eye}>
+                <ChipLink href={chartHref} leftIcon={Eye} edge='end'>
                   View all {formatCount(data.totalReports)}
                 </ChipLink>
               )

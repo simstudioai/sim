@@ -44,7 +44,9 @@ interface SectionProps {
   labelClassName?: string
   /**
    * Quiet buttons on the header's right that act on the whole list, sized with the header:
-   * small buttons in an `sm` header, default buttons in a default one.
+   * small buttons in an `sm` header, default buttons in a default one. The last one takes
+   * `edge='end'`, so its glyph or label sits on the rows' end edge, as the title sits on their
+   * start edge.
    */
   actions?: ReactNode
   /** `list` stacks items; `columns` lays them in two once the section is wide enough. */
@@ -158,7 +160,7 @@ export function Section({
               </button>
             )}
           </h2>
-          {actions != null && <div className='flex shrink-0 items-center pr-4.5'>{actions}</div>}
+          {actions != null && <div className='flex shrink-0 items-center pr-4'>{actions}</div>}
         </div>
         {(collapse.locked || open) && (
           <div id={contentId} className='pt-0.5'>
