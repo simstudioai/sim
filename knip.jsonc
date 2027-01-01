@@ -112,7 +112,9 @@
         "src/background.ts",
         "src/sidepanel.tsx",
         "src/meet/content.ts",
+        // new-tab.html loads both scripts: theme.js in <head>, before first paint, then new-tab.js.
         "new-tab/new-tab.js",
+        "new-tab/theme.js",
         "scripts/*.ts"
       ]
     },

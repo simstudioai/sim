@@ -5,7 +5,6 @@ import type { listSearchHistoryContract } from '@/lib/api/contracts/knowledge/se
 import { listOrganizationChats } from '@/lib/mothership/chat/organization-chats'
 import { prefetchUserProfile } from '@/lib/users/prefetch-user-profile'
 import { seedWorkspaceList } from '@/lib/workspaces/seed-workspace-list'
-import { listSearchHistory } from '@/ee/sim-search/application/search-history'
 import {
   mapChat,
   MOTHERSHIP_CHAT_LIST_STALE_TIME,
@@ -55,11 +54,14 @@ export async function prefetchSearchHistory(
 ): Promise<void> {
   await queryClient.prefetchQuery({
     queryKey: searchHistoryKeys.list(organizationId, principal.userId),
-    queryFn: async () =>
-      ({
+    queryFn: async () => {
+      // Loaded only here, where the caller has checked Search is on for this person.
+      const { listSearchHistory } = await import('@/ee/sim-search/application/search-history')
+      return {
         ...(await listSearchHistory.execute({ principal, input: { organizationId } })),
         queries: [],
-      }) satisfies ContractJsonResponse<typeof listSearchHistoryContract>,
+      } satisfies ContractJsonResponse<typeof listSearchHistoryContract>
+    },
     staleTime: SEARCH_HISTORY_STALE_TIME,
   })
 }

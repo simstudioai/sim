@@ -124,6 +124,7 @@
   "apps/sim/app/o/[organizationId]/home/home.tsx": ["sim-search (on demand)"],
   "apps/sim/app/o/[organizationId]/integrations/integrations.tsx": ["slack-search"],
   "apps/sim/app/o/[organizationId]/integrations/page.tsx": ["slack-search"],
+  "apps/sim/app/o/[organizationId]/prefetch.ts": ["sim-search (on demand)"],
   "apps/sim/app/o/[organizationId]/settings/[section]/settings.tsx": [
     "access-control (on demand)",
     "access-grants (on demand)",
