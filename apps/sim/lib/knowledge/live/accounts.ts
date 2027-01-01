@@ -203,7 +203,7 @@ export async function resolveLiveAccount(
           'source_not_listed',
           'This GitLab source is not available to your account.'
         )
-      : new NativeSearchError('reconnect', 'This search connection is unavailable.')
+      : new NativeSearchError('reconnect', 'This search connection is unavailable')
   return resolveListedLiveAccount(owner, userId, current, signal)
 }
 
