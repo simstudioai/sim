@@ -16,6 +16,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   EmptyLine,
+  isImeKeyEvent,
   RowActionsMenu,
 } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
@@ -316,6 +317,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                         maxLength={KNOWLEDGE_TAG_DISPLAY_NAME_MAX_LENGTH}
                         error={Boolean(tagNameConflict)}
                         onKeyDown={(e) => {
+                          if (isImeKeyEvent(e)) return
                           if (e.key === 'Enter' && canSaveTag()) {
                             e.preventDefault()
                             saveTagDefinition()

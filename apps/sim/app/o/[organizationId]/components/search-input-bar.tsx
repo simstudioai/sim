@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, isImeKeyEvent } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { PROMPT_TEXT_CLASSES } from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
 import { GrowingTextarea } from '@/app/workspace/[workspaceId]/home/components/user-input/components/growing-textarea'
@@ -111,7 +111,7 @@ export function SearchInputBar({
             maxHeight={200}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              if (event.key === 'Enter' && !event.shiftKey && !isImeKeyEvent(event)) {
                 event.preventDefault()
                 onSubmit()
               }

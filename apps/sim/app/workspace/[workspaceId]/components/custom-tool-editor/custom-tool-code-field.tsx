@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Badge,
   CODE_LINE_HEIGHT_PX,
+  isImeKeyEvent,
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -176,6 +177,7 @@ export function CustomToolCodeField({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Escape') {
       if (showEnvVars || showTags || showSchemaParams) {
         setShowEnvVars(false)

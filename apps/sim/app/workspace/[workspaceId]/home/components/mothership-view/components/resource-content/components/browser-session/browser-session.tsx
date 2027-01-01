@@ -30,6 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  isImeKeyEvent,
   MoreHorizontal,
   OverflowText,
   Popover,
@@ -1332,7 +1333,7 @@ export function BrowserSession({
                       return
                     }
                     // Keys during an IME composition edit the composed text, not the URL.
-                    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+                    if (isImeKeyEvent(event)) return
                     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                       // Never move a highlight through a list that is not on screen.
                       if (!suggestionsOpen) return

@@ -374,3 +374,31 @@ describe('mouse-drag-listener', () => {
     expect(hits('apps/sim/scripts/test-extension-e2e.ts', move, 'mouse-drag-listener')).toEqual([])
   })
 })
+
+describe('ime-key-guard', () => {
+  it('flags a hand-written composition test on a key event', () => {
+    const source = [
+      'const a = (e) => { if (e.nativeEvent.isComposing) return }',
+      'const b = (e) => { if (e.isComposing || e.keyCode === 229) return }',
+      'const c = (event) => !event.isComposing && event.keyCode !== 229',
+      'const d = (props) => props.event.isComposing',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ime-key-guard')).toEqual([1, 2, 2, 3, 3, 4])
+    expect(
+      hits('packages/emcn/src/components/tag-input/tag-input.tsx', source, 'ime-key-guard')
+    ).toHaveLength(6)
+    expect(hits('apps/sim/hooks/use-inline-rename.ts', source, 'ime-key-guard')).toHaveLength(6)
+  })
+
+  it('leaves the helper itself, an input event, other key codes and tests alone', () => {
+    const source = 'const a = (e) => { if (e.isComposing || e.keyCode === 229) return }'
+    expect(hits('packages/emcn/src/lib/keyboard.ts', source, 'ime-key-guard')).toEqual([])
+    expect(hits('apps/sim/app/row.test.tsx', source, 'ime-key-guard')).toEqual([])
+    const other = [
+      'const a = (e) => isImeKeyEvent(e)',
+      'const b = (n) => n instanceof InputEvent && (n.isComposing || n.inputType === "x")',
+      'const c = (e) => e.keyCode === 13',
+    ].join('\n')
+    expect(hits(COMPONENT, other, 'ime-key-guard')).toEqual([])
+  })
+})

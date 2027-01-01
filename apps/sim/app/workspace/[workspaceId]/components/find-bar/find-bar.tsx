@@ -8,6 +8,7 @@ import {
   ChipInput,
   cn,
   DisclosureChevron,
+  isImeKeyEvent,
   MENU_STYLES,
   Spinner,
   Tooltip,
@@ -111,7 +112,7 @@ export const FindBar = memo(function FindBar({
   const replaceInputRef = useRef<HTMLInputElement>(null)
   const [showReplace, setShowReplace] = useState(false)
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Enter') {
       e.preventDefault()
       // Commit an unsearched term; otherwise step — but only once the results
@@ -145,7 +146,7 @@ export const FindBar = memo(function FindBar({
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return
         event.stopPropagation()
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return
+        if (isImeKeyEvent(event)) return
         event.preventDefault()
         onClose()
       }}
@@ -295,7 +296,7 @@ export const FindBar = memo(function FindBar({
             className='min-w-0 flex-1'
             onChange={(event) => replace.onChange(event.target.value)}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.keyCode === 229) return
+              if (isImeKeyEvent(event)) return
               if (event.key === 'Enter' && replace.canReplace) {
                 event.preventDefault()
                 replace.onReplace()

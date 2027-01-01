@@ -71,6 +71,10 @@ Declare keyboard intent on the action-owning primitive; never add document-level
 - A custom field containing a search, token editor, or another input that owns Enter must set `submitOnEnter={false}` on `ChipModalField`. Do not attach a duplicate `onKeyDown` handler merely to call the footer action.
 - Initial focus goes to the first visible editable text control. With no text control, the declared real button receives focus; `'none'` focuses the dialog surface. A safe dismiss default never turns Enter in a text field into data loss—the field simply does not publish a submit action.
 
+## Keyboard
+
+- An Enter or Space that submits, commits or adds from a text field first returns on `isImeKeyEvent(event)` (`@sim/emcn`; React or native events), never a hand-written `isComposing` test: Safari sends the Enter that commits an input method's text with `isComposing` false and `keyCode` 229 (`check:source-conventions` `ime-key-guard`).
+
 ## Authoring principles
 
 - **One source of truth for shared chrome.** Compose from `chip/chrome.ts` / `chipVariants`; never duplicate the chrome string.

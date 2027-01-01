@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react'
+import { isImeKeyEvent } from '@sim/emcn'
 import type { PluginKey } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 
@@ -63,7 +64,7 @@ export function useEditorToolbar({
         event.ctrlKey ||
         event.metaKey ||
         event.shiftKey ||
-        event.isComposing ||
+        isImeKeyEvent(event) ||
         !editor.isEditable ||
         !canFocus()
       )
@@ -106,14 +107,7 @@ export function useEditorToolbar({
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (
-      event.nativeEvent.isComposing ||
-      event.nativeEvent.keyCode === 229 ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey
-    )
+    if (isImeKeyEvent(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
       return
     if (event.key === 'Escape') {
       if (!event.defaultPrevented) onEscape?.()

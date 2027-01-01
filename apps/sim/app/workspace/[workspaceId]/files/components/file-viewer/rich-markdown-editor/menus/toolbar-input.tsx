@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+import { isImeKeyEvent } from '@sim/emcn'
 
 interface ToolbarInputProps {
   label: string
@@ -37,7 +38,7 @@ export function ToolbarInput({
       readOnly={readOnly}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+        if (isImeKeyEvent(event)) {
           event.stopPropagation()
           return
         }

@@ -8,6 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  isImeKeyEvent,
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -197,6 +198,7 @@ function ReadyInlineDateEditor({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (isImeKeyEvent(e)) return
       if (e.key === 'Enter') {
         e.preventDefault()
         doSave('enter')
@@ -375,6 +377,7 @@ function InlineTextEditor({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Enter') {
       e.preventDefault()
       doSave('enter')

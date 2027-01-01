@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   focusRingOutsetClass,
+  isImeKeyEvent,
   ListFilter,
   Popover,
   POPOVER_ANIMATION_CLASSES,
@@ -354,7 +355,7 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
           const preventedBefore = event.defaultPrevented
           search.onKeyDown?.(event)
           const callerPrevented = !preventedBefore && event.defaultPrevented
-          if (callerPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing) return
+          if (callerPrevented || event.key !== 'Escape' || isImeKeyEvent(event)) return
           // The key is spent here, so page-level Escape handlers (closing a details panel) skip it.
           event.preventDefault()
           if (!search.value) {

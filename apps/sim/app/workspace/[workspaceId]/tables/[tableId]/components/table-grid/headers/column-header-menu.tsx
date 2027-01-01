@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { cn, focusRingClass, Tooltip } from '@sim/emcn'
+import { cn, focusRingClass, isImeKeyEvent, Tooltip } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import type { SortDirection, WorkflowGroup } from '@/lib/table'
 import { HeaderLabel } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/headers/header-label'
@@ -301,6 +301,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
             value={renameValue}
             onChange={(e) => onRenameValueChange(e.target.value)}
             onKeyDown={(e) => {
+              if (isImeKeyEvent(e)) return
               if (e.key === 'Enter') onRenameSubmit()
               if (e.key === 'Escape') onRenameCancel()
             }}
