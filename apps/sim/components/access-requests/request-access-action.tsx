@@ -63,6 +63,8 @@ type RequestAccessActionProps = PendingRequestProps & {
   label: string
   onViewRequest?: (requestId: string) => void
   variant?: ChipProps['variant']
+  /** `end` when a bare action ends a header row, so its label sits on the row's end edge. */
+  edge?: 'end'
   /** Opens the dialog on this choice. `workspace` words the action for someone who has the item. */
   requestedFor?: AccessRequestedFor
 }
@@ -75,6 +77,7 @@ export function RequestAccessAction({
   pendingRequestByAnother,
   onViewRequest,
   variant,
+  edge,
   requestedFor,
 }: RequestAccessActionProps) {
   if (pendingRequestId && pendingRequestByAnother)
@@ -93,6 +96,7 @@ export function RequestAccessAction({
       return (
         <Chip
           variant={variant}
+          edge={edge}
           onClick={() => onViewRequest(pendingRequestId)}
           aria-label={`View request for ${label}`}
         >
@@ -103,6 +107,7 @@ export function RequestAccessAction({
     return (
       <ChipLink
         variant={variant}
+        edge={edge}
         href={getMyAccessRequestHref(scope, pendingRequestId)}
         aria-label={`View request for ${label}`}
       >
@@ -119,6 +124,7 @@ export function RequestAccessAction({
       label={label}
       onViewRequest={onViewRequest}
       variant={variant}
+      edge={edge}
       requestedFor={requestedFor}
     />
   )
@@ -129,6 +135,7 @@ function RequestableAccessAction({
   target,
   label,
   variant,
+  edge,
   onViewRequest,
   requestedFor,
 }: RequestAccessActionProps) {
@@ -139,6 +146,7 @@ function RequestableAccessAction({
     <>
       <Chip
         variant={variant}
+        edge={edge}
         onClick={() => setOpen(true)}
         aria-label={
           creditRequest?.title ??
