@@ -737,11 +737,13 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       queries || filters?.source || !(filters?.modifiedAfter || filters?.modifiedBefore)
         ? []
         : reachable.filter((account) => !hasModifiedDate(account.provider))
-    /** A search without terms or a target skips sources that refuse one without terms. */
+    /** A search without terms or a target skips sources that refuse one, unless already skipped. */
     const termless =
       queries || filters?.source || input.query.trim()
         ? []
-        : reachable.filter((account) => !searchesWithoutTerms(account.provider))
+        : reachable.filter(
+            (account) => !searchesWithoutTerms(account.provider) && !undated.includes(account)
+          )
     const searchable = reachable.filter(
       (account) => !undated.includes(account) && !termless.includes(account)
     )

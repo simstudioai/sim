@@ -1866,6 +1866,21 @@ describe('authorized live retrieval', () => {
         expect(result.retrieval.status).toBe('complete')
       }
     )
+    it('lists a source it skips for two reasons once, under the reason that already matches nothing', async () => {
+      const airtable = { ...account, id: 'airtable-account', provider: 'airtable' as const }
+      mocks.accounts.mockResolvedValue([account, airtable])
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, query: '', filters: updatedSince },
+      })
+      const rows = result.live?.accounts.filter((row) => row.accountId === airtable.id) ?? []
+      expect(rows).toEqual([
+        expect.objectContaining({
+          status: 'ok',
+          message: expect.stringContaining('no updated date'),
+        }),
+      ])
+    })
     it.each([
       ['names it as the source', { filters: { ...updatedSince, source: 'zoom' } }],
       [
