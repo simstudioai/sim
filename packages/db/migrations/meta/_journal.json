@@ -3865,6 +3865,13 @@
       "when": 1798744799328,
       "tag": "0552_file_retention_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 553,
+      "version": "7",
+      "when": 1798761559320,
+      "tag": "0553_workspace_only_requests",
+      "breakpoints": true
     }
   ]
 }

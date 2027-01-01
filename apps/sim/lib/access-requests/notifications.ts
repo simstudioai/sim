@@ -108,14 +108,11 @@ async function loadReviewableRequest(requestId: string): Promise<NotificationReq
     .from(permissionAccessRequest)
     .where(
       and(
-        pendingEntryCondition(
-          {
-            organizationId: request.organizationId,
-            workspaceId: request.workspaceId,
-            targetKey: request.targetKey,
-          },
-          false
-        ),
+        pendingEntryCondition({
+          organizationId: request.organizationId,
+          workspaceId: request.workspaceId,
+          targetKey: request.targetKey,
+        }),
         ne(permissionAccessRequest.id, request.id)
       )
     )

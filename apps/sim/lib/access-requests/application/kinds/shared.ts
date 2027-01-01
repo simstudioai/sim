@@ -69,9 +69,9 @@ export async function lockApproverAndRequester(
 }
 
 /**
- * {@link lockApproverAndRequester} for a request others may share: everyone in its workspace with
- * an open request for the item, a superset of those the decision covers. They are read under the
- * organization lock filing takes too, so nobody joins between this and the decision.
+ * {@link lockApproverAndRequester} for a request others may share: everyone in its workspace's
+ * open entry for the item, whom the decision covers. They are read under the organization lock
+ * filing takes too, so nobody joins between this and the decision.
  */
 export async function lockApproverAndRequesters(
   tx: DbTransaction,
@@ -85,14 +85,11 @@ export async function lockApproverAndRequesters(
         .select({ requesterId: permissionAccessRequest.requesterId })
         .from(permissionAccessRequest)
         .where(
-          pendingEntryCondition(
-            {
-              organizationId: row.organizationId,
-              workspaceId: row.workspaceId,
-              targetKey: row.targetKey,
-            },
-            true
-          )
+          pendingEntryCondition({
+            organizationId: row.organizationId,
+            workspaceId: row.workspaceId,
+            targetKey: row.targetKey,
+          })
         )
     : []
   return lockApproverAnd(
