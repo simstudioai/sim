@@ -151,9 +151,20 @@ export async function createManagedSearchMcpClient(
    * connection lookup; a call with none in flight checks afresh. Every answer gets its own check.
    */
   const checkBeforeSend = () => checking ?? check()
-  const send = async (name: string, args: Record<string, unknown>) => {
+  const send = async (
+    name: string,
+    args: Record<string, unknown>,
+    record: (outcome: { pacedMs: number }) => void
+  ) => {
+    if (pace) {
+      const waitStarted = performance.now()
+      try {
+        await pace(requestSignal)
+      } finally {
+        record({ pacedMs: Math.round(performance.now() - waitStarted) })
+      }
+    }
     // The grant is checked after any wait for a slot, so a revocation meanwhile is still caught.
-    await pace?.(requestSignal)
     await checkBeforeSend()
     return session.callTool({ name, arguments: args }, { signal: requestSignal, timeoutMs: 10_000 })
   }
@@ -180,7 +191,7 @@ export async function createManagedSearchMcpClient(
     async call(name, args) {
       return withSearchRequestDiagnostics(
         { transport: 'mcp', tool: allowed.includes(name) ? name : undefined },
-        async () => {
+        async (record) => {
           signal.throwIfAborted()
           if (!allowed.includes(name))
             throw new NativeSearchError('unavailable', `${label} Search permits read-only tools.`)
@@ -194,7 +205,7 @@ export async function createManagedSearchMcpClient(
             )
           const known = byName !== undefined
           if (known) requireCompatible(name, args)
-          const sent = send(name, args)
+          const sent = send(name, args, record)
           if (!known) {
             // The listing decides first, so its failure wins and the early answer is dropped.
             sent.catch(() => {})
