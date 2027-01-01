@@ -67,7 +67,7 @@ type PopoverColorScheme = 'default' | 'inverted'
  */
 const STYLES = {
   /** Base classes shared by all interactive items */
-  itemBase: `${MENU_STYLES.rowLayout} cursor-pointer disabled:pointer-events-none disabled:opacity-40 disabled:cursor-not-allowed`,
+  itemBase: `${MENU_STYLES.rowLayout} cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed`,
 
   /** Content container */
   content: `${MENU_STYLES.surface} ${MENU_STYLES.padding}`,
@@ -665,7 +665,7 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
 
     const handleMouseEnter = (e: React.MouseEvent<HTMLDivElement>) => {
       // Don't update selection during keyboard navigation to prevent scroll jumps
-      if (itemIndex >= 0 && context && !context.isKeyboardNav) {
+      if (!disabled && itemIndex >= 0 && context && !context.isKeyboardNav) {
         context.setSelectedIndex(itemIndex)
       }
       onMouseEnter?.(e)
@@ -690,7 +690,7 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
           MENU_STYLES.sizes.md.className,
           getItemStateClasses(colorScheme, !!isActive),
           suppressHover && 'hover-hover:bg-transparent!',
-          disabled && 'pointer-events-none cursor-not-allowed opacity-40',
+          disabled && 'cursor-not-allowed opacity-40',
           className
         )}
         role='menuitem'

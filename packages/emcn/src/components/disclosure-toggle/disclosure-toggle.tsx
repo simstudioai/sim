@@ -33,7 +33,7 @@ export function DisclosureToggle({
       onClick={onToggle}
       disabled={disabled}
       className={cn(
-        'flex items-center gap-1 rounded-sm text-left text-control text-[var(--text-muted)] disabled:pointer-events-none hover-hover:text-[var(--text-primary)]',
+        'flex items-center gap-1 rounded-sm text-left text-control text-[var(--text-muted)] disabled:cursor-not-allowed hover-hover:text-[var(--text-primary)]',
         focusRingOutsetClass,
         className
       )}
