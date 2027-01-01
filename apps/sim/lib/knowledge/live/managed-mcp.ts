@@ -26,6 +26,8 @@ export interface ManagedSearchMcpClient {
   /** Optional provider features are used only when the current server advertises them. */
   hasTool?(name: string): boolean
   hasArgument?(name: string, path: string): boolean
+  /** Calls this client may still make before its request budget refuses one. */
+  remaining?(): number
 }
 
 interface ManagedSearchMcpClientOptions {
@@ -164,6 +166,7 @@ export async function createManagedSearchMcpClient(
       return session.disconnect()
     },
     listed: () => listing,
+    remaining: () => Math.max(0, budget - requests),
     hasTool: (name) => byName?.has(name) ?? false,
     hasArgument(name, path) {
       let schema: Record<string, unknown> = toRecord(byName?.get(name)?.inputSchema)

@@ -293,7 +293,7 @@ describe('authorized live retrieval', () => {
         vi.setSystemTime(new Date('2026-09-01T12:00:00Z'))
         const first = await searchLiveKnowledge.execute({ principal, input: listing })
         const cursor = first.live?.accounts[0]?.nextCursor
-        expect(cursor).toBeTruthy()
+        expect(cursor).toEqual(expect.any(String))
         /** The diagnostics a continuation of `query` from `continued` logs. */
         const loggedFor = async (query: string, continued: string) => {
           diagnosticsLogger.info.mockClear()
@@ -883,10 +883,25 @@ describe('authorized live retrieval', () => {
     ) => result.live?.accounts.find((row) => row.accountId === id)
     it('trusts a page the provider returned in date order, keeping its cursor', async () => {
       mocks.search.mockResolvedValue(ordered)
-      const result = await searchLiveKnowledge.execute({ principal, input: newest })
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...newest, topK: ordered.documents.length },
+      })
       expect(statusOf(result)).toMatchObject({ status: 'ok', nextCursor: 'next' })
       expect(statusOf(result)?.message ?? '').not.toContain(LIVE_DATE_ORDER_MESSAGE)
       expect(result.retrieval.status).toBe('complete')
+    })
+    it('marks a date-ordered account partial when its page leaves results short of topK', async () => {
+      mocks.search.mockResolvedValue(ordered)
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...newest, topK: ordered.documents.length + 3 },
+      })
+      expect(statusOf(result)).toMatchObject({
+        status: 'partial',
+        message: expect.stringContaining(LIVE_DATE_ORDER_MESSAGE),
+      })
+      expect(result.retrieval.status).toBe('partial')
     })
     it('marks a date-ordered account partial when a shown result is older than its page reaches', async () => {
       const mail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }

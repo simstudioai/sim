@@ -1252,8 +1252,12 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       input.rankedByAccount ? [] : ranked.slice(input.topK).flatMap(({ queries }) => queries)
     )
     const shown = ranked.slice(0, input.topK)
-    /** Whether a shown result sorts past `through`, where an unread later page may outrank it. */
+    /**
+     * Whether an unread later page past `through` could change the results: one would fill any
+     * room left below `topK`, or outrank a shown result that sorts past it.
+     */
     const overtakes = (through: number) =>
+      shown.length < input.topK ||
       shown.some(({ result }) => {
         const date = Date.parse(result.sourceDate ?? '')
         return !Number.isFinite(date) || (direction === 'asc' ? date > through : date < through)

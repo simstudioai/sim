@@ -404,6 +404,13 @@ describe('searchZoomMcp date filters', () => {
     expect(page.nextCursor).toBe('p2')
   })
 
+  it('reads one page when the request budget cannot fit another page of reads', async () => {
+    const { client, searches } = pagedClient({ '': { starts: OUTSIDE, next: 'p2' } })
+    const page = await search({ ...client, remaining: () => 1 })
+    expect(searches).toEqual([''])
+    expect(page.nextCursor).toBe('p2')
+  })
+
   it('stops after three pages and hands back the cursor to the fourth', async () => {
     const { client, searches } = pagedClient({
       '': { starts: { [before]: OUTSIDE[before] }, next: 'p2' },

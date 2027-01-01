@@ -260,6 +260,8 @@ export async function searchZoomMcp(
       pages >= MAX_SEARCH_PAGES ||
       retryUntil === undefined ||
       retryUntil - Date.now() < PAGE_RESERVE_MS ||
+      // Another page is its search plus up to `limit` asset reads, all within the request budget.
+      (client.remaining !== undefined && client.remaining() <= limit) ||
       page.read.results.some((document) => matchesSourceDates(document, 'zoom', filters))
     )
       break
