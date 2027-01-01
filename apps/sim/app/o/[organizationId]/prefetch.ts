@@ -27,20 +27,32 @@ export async function prefetchOrganizationSidebar(
   activeOrganizationId: string | null
 ): Promise<void> {
   await Promise.all([
-    queryClient.prefetchQuery({
-      queryKey: mothershipChatKeys.organizationList(organizationId, 'active'),
-      queryFn: async () => {
-        const chats = await listOrganizationChats.execute({
-          principal,
-          input: { organizationId, scope: 'active' },
-        })
-        return chats.map(mapChat)
-      },
-      staleTime: MOTHERSHIP_CHAT_LIST_STALE_TIME,
-    }),
+    prefetchOrganizationChats(queryClient, organizationId, principal),
     seedWorkspaceList(queryClient, principal.userId, activeOrganizationId),
     prefetchUserProfile(queryClient, principal.userId),
   ])
+}
+
+/**
+ * Settles the org's active chat list (the sidebar's history and Home's chat Recents) before
+ * hydration, through the same authorized operation as the API; a failed read stays out.
+ */
+export async function prefetchOrganizationChats(
+  queryClient: QueryClient,
+  organizationId: string,
+  principal: SessionPrincipal
+): Promise<void> {
+  await queryClient.prefetchQuery({
+    queryKey: mothershipChatKeys.organizationList(organizationId, 'active'),
+    queryFn: async () => {
+      const chats = await listOrganizationChats.execute({
+        principal,
+        input: { organizationId, scope: 'active' },
+      })
+      return chats.map(mapChat)
+    },
+    staleTime: MOTHERSHIP_CHAT_LIST_STALE_TIME,
+  })
 }
 
 /**
