@@ -332,7 +332,7 @@ jobs:
   #
   # All groups reuse the production build; compiling routes is not part of HTTP acceptance.
   # Starts beside build (e2e) rather than after it: checkout, install, services and migrations
-  # (about a minute on a hosted runner) overlap the build, and the job then waits for the build's
+  # (about a minute) overlap the build, and the job then waits for the build's
   # artifact. The wait and the suite each carry their own bound, so a slow build never shortens
   # the suite's: the job's bound is their sum plus a typical setup, download and teardown. The
   # download's own 5-minute bound only names a stalled download; the job budget does not reserve it.
@@ -340,7 +340,9 @@ jobs:
     name: e2e (${{ matrix.group }})
     needs: changes
     if: needs.changes.outputs.http == 'true'
-    runs-on: ubuntu-24.04
+    # Blacksmith: on hosted runners about 1 in 1,300 build downloads received its headers and then
+    # no body until the step timed out (actions/download-artifact), ejecting merge-queue entries.
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # Wait 9 + suite 11 + about 4 for setup (p95 1.3), download (p99 1.1) and teardown. Measured:
     # p95 9.0 min, slowest 13.3 apart from the stalled download.
     timeout-minutes: 24
@@ -386,17 +388,14 @@ jobs:
       ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
 
     steps:
-      - name: Checkout code
-        id: checkout
-        timeout-minutes: 2 # slowest healthy run 44 s
-        continue-on-error: true
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - *checkout-mirror
+      - *checkout-plain
       - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: github
+          provider: ${{ vars.CI_PROVIDER }}
 
       # No suite survives a database crash; see the script for what this does and does not change.
       - name: Turn off Postgres crash durability
