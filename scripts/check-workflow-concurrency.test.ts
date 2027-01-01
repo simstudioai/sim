@@ -26,13 +26,22 @@ describe('concurrencyProblems', () => {
     expect(problems[0]).toContain('cancel-in-progress')
   })
 
-  it('refuses a group that names the PR number as literal text, or lacks a fallback after it', () => {
+  it("refuses a group that does not key on the PR number's value, or lacks a fallback after it", () => {
     for (const group of [
       'ci-github.event.pull_request.number',
       `ci-${expr('github.event.pull_request.number')}`,
       `ci-${expr('github.ref || github.event.pull_request.number')}`,
       `ci-${expr('github.ref || github.event.pull_request.number || github.run_id')}`,
       `ci-${expr("format('{0}-github.event.pull_request.number || x', github.ref)")}`,
+      `ci-${expr("github.event.pull_request.number && 'pr' || github.ref")}`,
+      `ci-${expr("!github.event.pull_request.number && 'push' || github.ref")}`,
+      `ci-${expr('github.event.pull_request.number > 0 || github.ref')}`,
+      `ci-${expr('github.event.pull_request.numbers || github.ref')}`,
+      `ci-${expr('github.event.pull_request.number.id || github.ref')}`,
+      `ci-${expr('inputs.github.event.pull_request.number || github.ref')}`,
+      `ci-${expr('github.ref[github.event.pull_request.number] || github.ref')}`,
+      `ci-${expr("format('pr-{0}', github.event.pull_request.number) && 'pr' || github.ref")}`,
+      `ci-${expr('github.ref == github.event.pull_request.number || github.ref')}`,
     ]) {
       expect(
         concurrencyProblems('ci.yml', {
@@ -57,6 +66,17 @@ describe('concurrencyProblems', () => {
       concurrencyProblems('ci.yml', {
         on: ['push', 'pull_request', 'merge_group'],
         concurrency: { group: PR_GROUP, 'cancel-in-progress': PR_ONLY_CANCEL },
+      })
+    ).toEqual([])
+    expect(
+      concurrencyProblems('sandbox.yml', {
+        on: ['push', 'pull_request'],
+        concurrency: {
+          group: expr(
+            "github.event_name == 'pull_request' && format('sandbox-pr-{0}', github.event.pull_request.number) || github.ref"
+          ),
+          'cancel-in-progress': PR_ONLY_CANCEL,
+        },
       })
     ).toEqual([])
     expect(

@@ -5,7 +5,7 @@
  * A pull request run for a push to the PR's head branch can start after the PR merged, and then
  * has the base branch's `github.ref`. Grouped by ref, such a run joined the `main` push run's group
  * and cancelled it: that run was the production deploy. So in every workflow a pull request can
- * trigger, each `concurrency` group reads `github.event.pull_request.number` in an expression,
+ * trigger, each `concurrency` group uses the value of `github.event.pull_request.number`,
  * and when the workflow has other events too, falls back (`||`) to another value after it: a
  * fallback written first, such as `github.ref`, is always set and would win. And in every
  * workflow, `cancel-in-progress` is off or true only for pull request runs, so a push, schedule
@@ -50,16 +50,43 @@ function isPullRequestTriggered(workflow: Workflow): boolean {
 }
 
 /**
- * Whether a `${{ }}` expression in the group reads the PR number, with a `||` fallback after it
- * when the workflow also runs for other events (without one, those runs all share a group).
+ * Splits `code` at each `separator` outside parentheses; null when the parentheses do not
+ * balance. String literals must already be blanked out.
+ */
+function splitTopLevel(code: string, separator: string): string[] | null {
+  const parts: string[] = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < code.length; i++) {
+    if (code[i] === '(') depth++
+    else if (code[i] === ')' && --depth < 0) return null
+    else if (depth === 0 && code.startsWith(separator, i)) {
+      parts.push(code.slice(start, i).trim())
+      start = i + separator.length
+    }
+  }
+  return depth === 0 ? [...parts, code.slice(start).trim()] : null
+}
+
+/**
+ * Whether a `${{ }}` expression in the group evaluates to the PR number for a pull request run,
+ * with a `||` fallback after it when the workflow also runs for other events (without one, those
+ * runs all share a group). `a && b || c` yields `b` when `a` holds, so the number must be the last
+ * `&&` term before the first `||`: bare, or an argument of `format()`. Anywhere else (a condition,
+ * a comparison, an index, a longer property that reads as null) it does not name the group.
  */
 function groupSeparatesPullRequests(group: string, needsFallback: boolean): boolean {
   return [...group.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].some(([, expression]) => {
     // Blank out string literals (`''` escapes a quote) so only evaluated text counts.
     const code = expression.replace(/'(?:''|[^'])*'/g, (literal) => ' '.repeat(literal.length))
-    const at = code.indexOf(PR_NUMBER)
-    if (at === -1 || code.slice(0, at).includes('||')) return false
-    return !needsFallback || code.includes('||', at)
+    const [first = '', ...fallbacks] = splitTopLevel(code, '||') ?? []
+    const value = splitTopLevel(first, '&&')?.at(-1) ?? ''
+    const formatArgs = /^format\s*\(([\s\S]*)\)$/i.exec(value)?.[1]
+    const keyed =
+      value === PR_NUMBER ||
+      (formatArgs !== undefined &&
+        (splitTopLevel(formatArgs, ',')?.slice(1).includes(PR_NUMBER) ?? false))
+    return keyed && (!needsFallback || fallbacks.length > 0)
   })
 }
 
@@ -78,7 +105,7 @@ export function concurrencyProblems(file: string, workflow: Workflow): string[] 
       typeof concurrency === 'string' ? { group: concurrency } : concurrency
     if (prTriggered && !groupSeparatesPullRequests(group, otherTriggers)) {
       problems.push(
-        `${file} (${where}): the group must use ${PR_NUMBER} in an expression${otherTriggers ? ', with a || fallback after it for other events,' : ''} so a pull request run never shares a group with a push, schedule or manual run`
+        `${file} (${where}): for a pull request run the group must evaluate to ${PR_NUMBER} (bare or in format())${otherTriggers ? ', with a || fallback after it for other events,' : ''} so a pull request run never shares a group with a push, schedule or manual run`
       )
     }
     if (cancel !== false && cancel !== PR_ONLY_CANCEL) {
