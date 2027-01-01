@@ -582,7 +582,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
         decisionReason:
           policy.state === 'allowed'
             ? 'Access is already available.'
-            : pending.requesterId === subjectUserId
+            : pending.requesterId === actingUserId(actor)
               ? ACCESS_REQUEST_REPLACED_REASON
               : 'Membership or the governing policy changed after this request was created.',
       })
