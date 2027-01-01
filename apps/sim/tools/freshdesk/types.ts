@@ -305,7 +305,11 @@ export interface FreshdeskCreateCannedResponseParams extends FreshdeskAuthParams
   groupIds?: string
 }
 
-export interface FreshdeskListSolutionFoldersParams extends FreshdeskAuthParams {
+export interface FreshdeskListSolutionCategoriesParams
+  extends FreshdeskAuthParams, FreshdeskPageParams {}
+
+export interface FreshdeskListSolutionFoldersParams
+  extends FreshdeskAuthParams, FreshdeskPageParams {
   categoryId: string
 }
 
@@ -452,11 +456,11 @@ export interface FreshdeskCannedResponseResponse extends ToolResponse {
 }
 
 export interface FreshdeskSolutionCategoriesResponse extends ToolResponse {
-  output: { categories: FreshdeskRecord[] }
+  output: { categories: FreshdeskRecord[]; nextPage: number | null }
 }
 
 export interface FreshdeskSolutionFoldersResponse extends ToolResponse {
-  output: { folders: FreshdeskRecord[] }
+  output: { folders: FreshdeskRecord[]; nextPage: number | null }
 }
 
 export interface FreshdeskArticlesResponse extends ToolResponse {

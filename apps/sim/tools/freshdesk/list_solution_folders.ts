@@ -6,12 +6,15 @@ import type {
 import {
   FRESHDESK_AUTH_PARAMS,
   FRESHDESK_OAUTH,
+  FRESHDESK_PAGE_PARAMS,
   FRESHDESK_READ,
   freshdeskId,
+  freshdeskNextPage,
+  freshdeskPage,
   freshdeskUrl,
   mapFreshdeskList,
 } from '@/tools/freshdesk/utils'
-import { FRESHWORKS_ERROR_EXTRACTOR } from '@/tools/shared/freshworks'
+import { FRESHWORKS_ERROR_EXTRACTOR, NEXT_PAGE_OUTPUT } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
 export const freshdeskListSolutionFoldersTool: ToolConfig<
@@ -33,26 +36,30 @@ export const freshdeskListSolutionFoldersTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'ID of the knowledge base category',
     },
+    ...FRESHDESK_PAGE_PARAMS,
   },
   request: {
     ...FRESHDESK_READ,
     url: (params) =>
       freshdeskUrl(
         params.domain,
-        `/solutions/categories/${freshdeskId(params.categoryId, 'categoryId')}/folders`
+        `/solutions/categories/${freshdeskId(params.categoryId, 'categoryId')}/folders`,
+        freshdeskPage(params)
       ),
   },
   transformResponse: async (response) => ({
     success: true,
     output: {
       folders: mapFreshdeskList(await response.json(), FRESHDESK_SOLUTION_FOLDER_PROPERTIES),
+      nextPage: freshdeskNextPage(response),
     },
   }),
   outputs: {
     folders: {
       type: 'array',
-      description: 'Knowledge base folders',
+      description: 'Knowledge base folders on this page',
       items: { type: 'object', properties: FRESHDESK_SOLUTION_FOLDER_PROPERTIES },
     },
+    nextPage: NEXT_PAGE_OUTPUT,
   },
 }

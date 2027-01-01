@@ -60,6 +60,8 @@ const PAGED_OPERATIONS = [
   'list_agents',
   'list_groups',
   'list_time_entries',
+  'list_solution_categories',
+  'list_solution_folders',
   'list_articles',
 ]
 const FILTER_QUERY_OPERATIONS = ['search_tickets', 'filter_contacts', 'filter_companies']

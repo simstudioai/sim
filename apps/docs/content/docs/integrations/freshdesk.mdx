@@ -2145,18 +2145,21 @@ List the knowledge base categories.
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `categories` | array | Knowledge base categories |
+| `categories` | array | Knowledge base categories on this page |
 |   ↳ `id` | number | Category ID |
 |   ↳ `name` | string | Name |
 |   ↳ `description` | string | Description |
 |   ↳ `visibleInPortals` | array | IDs of the portals that show it |
 |   ↳ `createdAt` | string | When the category was created |
 |   ↳ `updatedAt` | string | When the category was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
 
 </ReferenceDetails>
 
@@ -2171,12 +2174,14 @@ List the knowledge base folders in a category.
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `categoryId` | string | Yes | ID of the knowledge base category |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `folders` | array | Knowledge base folders |
+| `folders` | array | Knowledge base folders on this page |
 |   ↳ `id` | number | Folder ID |
 |   ↳ `name` | string | Name |
 |   ↳ `description` | string | Description |
@@ -2187,6 +2192,7 @@ List the knowledge base folders in a category.
 |   ↳ `companyIds` | array | IDs of the companies that can see it |
 |   ↳ `createdAt` | string | When the folder was created |
 |   ↳ `updatedAt` | string | When the folder was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
 
 </ReferenceDetails>
 
