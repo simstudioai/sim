@@ -19,7 +19,7 @@ function runMigration(env: Record<string, string> = {}) {
       `bun() {
           printf 'COMMAND: %s\n' "$*"
           case "$2" in
-            db:push) printf '%s\n' "$PUSH_OUTPUT"; return "$PUSH_EXIT" ;;
+            db:push) printf 'ALLOW: %s\n%s\n' "\${SIM_DB_PUSH_ALLOW_HOST-}" "$PUSH_OUTPUT"; return "$PUSH_EXIT" ;;
             ./scripts/migrate.ts) return "$MIGRATE_EXIT" ;;
             *) return 99 ;;
           esac
@@ -58,6 +58,15 @@ describe('migration workflow exit propagation', () => {
       PUSH_OUTPUT: 'Interactive prompts require a TTY terminal',
     })
     expect(result.status).toBe(1)
+  })
+
+  /** push.ts refuses any non-local host the override does not name, which would stop every dev deploy. */
+  it('names the dev database host so the push accepts it', () => {
+    const result = runMigration({
+      DATABASE_URL: 'postgresql://sim:p%40ss@dev-db.example.internal:5432/sim?sslmode=require',
+    })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('ALLOW: dev-db.example.internal\n')
   })
 
   it.each(['staging', 'production'])(

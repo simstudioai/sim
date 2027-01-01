@@ -136,7 +136,13 @@ jobs:
             echo "Dev environment — pushing schema directly (db:push)"
             # Dev deliberately forces direct schema reconciliation; staging and
             # production use guarded versioned migrations in the other branch.
-            SIM_DEV_DB_PUSH=1 bun run db:push --force < /dev/null
+            # push.ts refuses a non-local database unless SIM_DB_PUSH_ALLOW_HOST names
+            # its host; this branch only ever holds the dev database URL.
+            dev_host="${DATABASE_URL#*://}"
+            dev_host="${dev_host%%[/?]*}"
+            dev_host="${dev_host##*@}"
+            dev_host="${dev_host%:*}"
+            SIM_DEV_DB_PUSH=1 SIM_DB_PUSH_ALLOW_HOST="$dev_host" bun run db:push --force < /dev/null
           else
             echo "Applying versioned migrations (db:migrate)"
             bun run ./scripts/migrate.ts
