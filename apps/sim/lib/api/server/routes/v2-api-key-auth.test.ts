@@ -97,14 +97,14 @@ describe('v2 API key authentication', () => {
         name: 'Key',
         access: 'write',
         scopes: ['api:write'],
-        expiresAt: new Date('2027-01-01T00:00:00.000Z'),
+        expiresAt: new Date('2099-01-01T00:00:00.000Z'),
         userBanned: false,
       },
     ])
 
     const result = await authenticateV2ApiKey({ apiKey: 'secret', bearer: null })
 
-    expect(result.keyExpiresAt).toEqual(new Date('2027-01-01T00:00:00.000Z'))
+    expect(result.keyExpiresAt).toEqual(new Date('2099-01-01T00:00:00.000Z'))
   })
 
   it('normalizes a workspace key as the workspace, not its creator', async () => {
