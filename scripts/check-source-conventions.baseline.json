@@ -1187,5 +1187,6 @@
   "curly-apostrophe": {},
   "pending-label": {},
   "row-arrow": {},
-  "modal-open-props": {}
+  "modal-open-props": {},
+  "button-edge": {}
 }
