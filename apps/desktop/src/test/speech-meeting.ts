@@ -12,8 +12,8 @@ export const RECONNECTING: CaptureEvent = { type: 'track', track: 'me', status: 
 
 /** A meeting's own track, speaking to a speech server on this machine over real sockets. */
 interface SpeechMeeting {
-  server: SpeechServer
-  track: SpeechTrack
+  readonly server: SpeechServer
+  readonly track: SpeechTrack
   /** Whether a new speech session can be opened. */
   reachable: boolean
   /** How many speech sessions were opened. */
@@ -38,14 +38,22 @@ export const range = (from: number, to: number) =>
  * and Vitest runs the files in parallel.
  */
 export function useSpeechMeeting(): SpeechMeeting {
-  const meeting = {
+  let server: SpeechServer
+  let track: SpeechTrack
+  const meeting: SpeechMeeting = {
+    get server() {
+      return server
+    },
+    get track() {
+      return track
+    },
     reachable: true,
     opened: 0,
     events: [],
     chunks: 0,
     speak(seconds) {
       for (let i = 0; i < seconds * 4; i += 1) {
-        meeting.track.push(
+        track.push(
           new Int16Array(CHUNK_SAMPLES).fill(LOUD + meeting.chunks),
           meeting.chunks * CHUNK_MS
         )
@@ -56,7 +64,7 @@ export function useSpeechMeeting(): SpeechMeeting {
       const until = meeting.chunks + seconds * 4
       await new Promise<void>((resolve) => {
         const timer = setInterval(() => {
-          meeting.track.push(new Int16Array(CHUNK_SAMPLES), meeting.chunks * CHUNK_MS)
+          track.push(new Int16Array(CHUNK_SAMPLES), meeting.chunks * CHUNK_MS)
           meeting.chunks += 1
           if (meeting.chunks < until) return
           clearInterval(timer)
@@ -65,28 +73,28 @@ export function useSpeechMeeting(): SpeechMeeting {
       })
     },
     heard(session) {
-      const { samples } = meeting.server.sessions[session]
+      const { samples } = server.sessions[session]
       return Array.from(
         { length: samples.length / CHUNK_SAMPLES },
         (_, i) => samples[i * CHUNK_SAMPLES] - LOUD
       )
     },
-  } as SpeechMeeting
+  }
 
   beforeEach(async () => {
-    meeting.server = await SpeechServer.listen()
+    server = await SpeechServer.listen()
     meeting.reachable = true
     meeting.opened = 0
     meeting.events = []
     meeting.chunks = 0
-    meeting.track = new SpeechTrack({
+    track = new SpeechTrack({
       track: 'me',
       openSession: async () => {
         if (!meeting.reachable) return { retryAfterMs: null }
         meeting.opened += 1
         return {
           protocol: 'elevenlabs-realtime',
-          url: meeting.server.url,
+          url: server.url,
           sampleRate: 16_000,
           maxDurationMs: 900_000,
         }
@@ -98,8 +106,8 @@ export function useSpeechMeeting(): SpeechMeeting {
   })
 
   afterEach(async () => {
-    await meeting.track.finish()
-    await meeting.server.close()
+    await track.finish()
+    await server.close()
   })
 
   return meeting
