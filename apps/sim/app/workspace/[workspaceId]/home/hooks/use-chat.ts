@@ -365,10 +365,11 @@ const STOP_REQUEST_TIMEOUT_MS = 15_000
 const DETACHED_CHAT_RETRY_BASE_MS = 1000
 const DETACHED_CHAT_RETRY_MAX_MS = 30_000
 
-// Stable empty array — sharing one reference keeps the selector from
-// re-rendering on unrelated store writes.
 /** Bounds the transcript read an applied steer's shown copy waits on before it goes. */
 const TRANSCRIPT_READ_TIMEOUT_MS = 10_000
+
+// Stable empty array — sharing one reference keeps the selector from
+// re-rendering on unrelated store writes.
 const EMPTY_MESSAGE_QUEUE: QueuedMothershipMessage[] = []
 
 const UNAVAILABLE_QUEUED_CONTEXT_ERROR =
