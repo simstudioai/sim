@@ -1,6 +1,6 @@
 'use client'
 
-import { type Ref, useId } from 'react'
+import { useId } from 'react'
 import {
   CheckboxRow,
   ChipConfirmModal,
@@ -12,7 +12,7 @@ import {
   MenuActionItems,
   RowActionsTrigger,
 } from '@sim/emcn'
-import { Eye, EyeOff } from '@sim/emcn/icons'
+import { Eye } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { ConnectorActionState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
@@ -21,30 +21,20 @@ interface ConnectorActionsProps {
   /** The connection's name, which the row-actions trigger is labelled with. */
   subject: string
   state: ConnectorActionState
-  triggerRef?: Ref<HTMLButtonElement>
-  history?: {
-    expanded: boolean
-    onToggle: () => void
-  }
+  onViewHistory: () => void
 }
 
-export function ConnectorActions({ subject, state, triggerRef, history }: ConnectorActionsProps) {
-  if (!state.canEdit && !history) return null
+export function ConnectorActions({ subject, state, onViewHistory }: ConnectorActionsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <RowActionsTrigger ref={triggerRef} aria-label={`Actions for ${subject}`} />
+        <RowActionsTrigger aria-label={`Actions for ${subject}`} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' width='menu'>
         <MenuActionItems
           actions={() => [
             ...state.actions,
-            history && {
-              id: 'history',
-              label: history.expanded ? 'Hide history' : 'View history',
-              icon: history.expanded ? EyeOff : Eye,
-              onSelect: history.onToggle,
-            },
+            { id: 'history', label: 'View history', icon: Eye, onSelect: onViewHistory },
           ]}
         />
       </DropdownMenuContent>

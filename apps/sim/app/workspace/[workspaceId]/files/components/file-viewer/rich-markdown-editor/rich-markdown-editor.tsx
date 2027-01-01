@@ -28,6 +28,7 @@ import {
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
 import { type FileTextEncoding, restoreByteOrderMark } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
+import { FileControls } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
 import {
   FileFindBar,
@@ -92,6 +93,7 @@ import { LinkHoverCard } from '@/app/workspace/[workspaceId]/files/components/fi
 import { TableBubbleMenu } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/menus/table-menu'
 import { normalizeMarkdownContent } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/normalize-content'
 import { isRoundTripSafe } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/round-trip-safety'
+import { InsertMenu } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/slash-command/insert-menu'
 import {
   firstHeadingTitle,
   isSelectionInLeadingHeading,
@@ -1411,6 +1413,11 @@ export function LoadedRichMarkdownEditor({
     // scroll away with the document the moment stepping moved the view.
     <div ref={surfaceRef} className='relative flex min-h-0 flex-1 flex-col'>
       {enableFind && !showPlaceholder && <FindButton onOpen={find.open} />}
+      {canEdit && editor && settled?.verdict !== false && (
+        <FileControls>
+          <InsertMenu editor={editor} disabled={!isEditable} />
+        </FileControls>
+      )}
       {canEdit && !isStreaming && settled?.verdict === false && onEditSource && (
         <div
           role='status'
