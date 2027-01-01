@@ -10,7 +10,7 @@ import { chipIconSlotClass, disclosureChevronClass } from './chrome'
  * "New column"-style buttons) instead of re-deriving the span + icon markup.
  *
  * @example
- * <button type='button' className={chipVariants()}>
+ * <button type='button' className={chipVariants({ trailing: true })}>
  *   <span className={chipContentLabelClass}>New column</span>
  *   <ChipChevronDown />
  * </button>

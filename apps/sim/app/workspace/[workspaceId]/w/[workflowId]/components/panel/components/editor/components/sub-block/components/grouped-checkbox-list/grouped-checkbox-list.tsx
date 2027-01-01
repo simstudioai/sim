@@ -141,6 +141,7 @@ export function GroupedCheckboxList({
           <ChipModalField type='custom' title='PII types'>
             <div className='flex items-center justify-between border-b border-[var(--border)] pb-3'>
               <CheckboxRow
+                bleed
                 id='select-all'
                 checked={allSelected}
                 onCheckedChange={(checked) => {
@@ -154,7 +155,12 @@ export function GroupedCheckboxList({
               >
                 <span className='text-sm'>Select all</span>
               </CheckboxRow>
-              <Button variant='ghost' onClick={handleClear} disabled={disabled || noneSelected}>
+              <Button
+                variant='ghost'
+                edge='end'
+                onClick={handleClear}
+                disabled={disabled || noneSelected}
+              >
                 <span className='flex items-center gap-1'>
                   Clear{!noneSelected && <span>({selectedValues.length})</span>}
                 </span>
@@ -185,6 +191,7 @@ export function GroupedCheckboxList({
                           }}
                         >
                           <CheckboxRow
+                            bleed
                             id={`${subBlockId}-${option.id}`}
                             checked={selectedValues.includes(option.id)}
                             onCheckedChange={() => handleToggle(option.id)}

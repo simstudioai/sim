@@ -258,6 +258,7 @@ export function MoveItemsModal({
                 ))}
               </ul>
               <CheckboxRow
+                bleed
                 id='move-clear-credentials'
                 size='sm'
                 checked={clearCredentials}

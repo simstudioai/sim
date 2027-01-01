@@ -60,10 +60,16 @@ import {
  * (`rounded-full`) for a chip sitting in a row of round controls. The radius lives in this variant rather than
  * in the base string so a raw `chipVariants({ shape: 'round' })` consumer emits exactly one radius.
  *
- * `edge='start'` aligns a bare text chip's label with the content edge it sits on: it pulls the chip
- * out by exactly its own inline padding, so a text action under a list or menu lines up with the content
- * above it while its hover pill still extends past them. It is optical alignment, not spacing, and is a no-op
- * on an `iconOnly` chip, which has no inline padding.
+ * A glyph beside a label (`leftIcon`, `rightIcon`) takes 2px less padding on its side than text does,
+ * because a glyph's box carries its own side bearing: 6px instead of 8 on the chip, 8px instead of 10
+ * on `md`, 4px instead of 6 on `sm`. `Chip` and `ChipLink` set it themselves; a raw `chipVariants`
+ * consumer passes `leading`/`trailing` when its content starts or ends with a glyph beside a label.
+ * A `fullWidth` row keeps its padding, so its icons stay in the list's column.
+ *
+ * `edge='start'` aligns a bare chip's first mark (its icon, else its label) with the content edge it
+ * sits on: it pulls the chip out by exactly its own start padding, so an action under a list or menu
+ * lines up with the content above it while its hover pill still extends past it. It is optical
+ * alignment, not spacing, and is a no-op on an `iconOnly` chip, which has no inline padding.
  *
  * The chip carries NO outer margin — spacing between chips belongs to the parent, as a `gap`, so a chip's visual
  * box is its layout box and a collapsing container can close fully.
@@ -105,6 +111,10 @@ const chipVariants = cva(
       /** A square, icon-only chip at the chip's height. Requires an `aria-label`, which it shows as its tooltip (as does any chip with no children). */
       iconOnly: { true: 'justify-center gap-0 px-0', false: '' },
       edge: { none: '', start: '' },
+      /** A glyph comes before the label: the start padding drops 2px. */
+      leading: { true: '', false: '' },
+      /** A glyph comes after the label: the end padding drops 2px. */
+      trailing: { true: '', false: '' },
       /**
        * A destructive action that is not a dialog's confirm: quiet at rest, the error tint and ink on
        * hover. Applied last (below), so it wins over every variant's own hover.
@@ -118,9 +128,18 @@ const chipVariants = cva(
       { iconOnly: true, size: 'default', className: 'w-[var(--chip-height,30px)]' },
       { iconOnly: true, size: 'md', className: 'w-8' },
       { iconOnly: true, size: 'sm', className: 'w-6' },
-      { iconOnly: false, size: 'default', edge: 'start', className: '-ml-2' },
-      { iconOnly: false, size: 'md', edge: 'start', className: '-ml-2.5' },
-      { iconOnly: false, size: 'sm', edge: 'start', className: '-ml-1.5' },
+      { leading: true, size: 'default', className: 'pl-1.5' },
+      { leading: true, size: 'md', className: 'pl-2' },
+      { leading: true, size: 'sm', className: 'pl-1' },
+      { trailing: true, size: 'default', className: 'pr-1.5' },
+      { trailing: true, size: 'md', className: 'pr-2' },
+      { trailing: true, size: 'sm', className: 'pr-1' },
+      { iconOnly: false, leading: false, size: 'default', edge: 'start', className: '-ml-2' },
+      { iconOnly: false, leading: false, size: 'md', edge: 'start', className: '-ml-2.5' },
+      { iconOnly: false, leading: false, size: 'sm', edge: 'start', className: '-ml-1.5' },
+      { iconOnly: false, leading: true, size: 'default', edge: 'start', className: '-ml-1.5' },
+      { iconOnly: false, leading: true, size: 'md', edge: 'start', className: '-ml-2' },
+      { iconOnly: false, leading: true, size: 'sm', edge: 'start', className: '-ml-1' },
       {
         variant: 'default',
         active: false,
@@ -144,6 +163,8 @@ const chipVariants = cva(
       size: 'default',
       iconOnly: false,
       edge: 'none',
+      leading: false,
+      trailing: false,
       destructiveHover: false,
     },
   }
@@ -235,7 +256,10 @@ function resolveChipSize(variant: ChipVariant | undefined, size: ChipSize | null
   return size ?? (variant ? 'md' : 'default')
 }
 
-interface ChipBaseProps extends Omit<VariantProps<typeof chipVariants>, 'variant'> {
+interface ChipBaseProps extends Omit<
+  VariantProps<typeof chipVariants>,
+  'variant' | 'leading' | 'trailing'
+> {
   variant?: ChipVariant
   /** Icon component rendered before the label. */
   leftIcon?: ChipIcon
@@ -346,6 +370,7 @@ function resolveChipChrome({
     (hasLabel(children) || labelled)
   )
   const resolvedSize = resolveChipSize(variant, size)
+  const glyphBesideLabel = !iconOnly && !fullWidth && hasLabel(children)
   return {
     compactOnMobile,
     resolvedSize,
@@ -363,6 +388,8 @@ function resolveChipChrome({
         size: resolvedSize,
         iconOnly,
         edge,
+        leading: glyphBesideLabel && leftIcon != null,
+        trailing: glyphBesideLabel && rightIcon != null,
         destructiveHover,
       }),
       (compactOnMobile || mobileCompact) && mobileTouchTargetClass,

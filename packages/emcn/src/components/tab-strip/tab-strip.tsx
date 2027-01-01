@@ -350,7 +350,11 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
         variant === 'floating' ? 'text-control' : 'text-caption',
         tab.pinned
           ? 'justify-center px-0'
-          : cn('justify-start gap-2', variant === 'floating' ? 'px-2.5' : 'px-2'),
+          : cn(
+              'justify-start gap-2',
+              variant === 'floating' ? 'px-2.5' : 'px-2',
+              tab.icon && (variant === 'floating' ? 'pl-2' : 'pl-1.5')
+            ),
         closeable && (variant === 'floating' ? 'pr-7.5' : 'pr-8'),
         closeable &&
           (variant === 'floating' || (tab.attention && !tab.active)) &&

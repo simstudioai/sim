@@ -192,7 +192,8 @@ export const FindBar = memo(function FindBar({
                 type='button'
                 variant='ghost'
                 size='icon-sm'
-                className='-mr-1 shrink-0'
+                edge='end'
+                className='shrink-0'
                 aria-label='Clear search'
                 onClick={() => {
                   onQueryChange('')

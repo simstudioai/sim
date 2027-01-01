@@ -430,7 +430,8 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
             onClick={onClose}
             disabled={closeDisabled || dismissDisabled}
             disabledReason={closeDisabled ? closeDisabledReason : IN_FLIGHT_REASON}
-            className='-my-1 -mr-1.5'
+            edge='end'
+            className='-my-1'
           >
             <X className='size-4' />
           </Button>

@@ -25,6 +25,12 @@ import { useControlTooltip } from '../tooltip/tooltip'
  * keeps a disabled button focusable (`aria-disabled`) and shows the reason as its tooltip.
  * Buttons default to `type='button'`; pass `type='submit'` to submit a form.
  *
+ * `edge` pulls a borderless button out by its own inset, so its label or glyph sits on the content
+ * edge the row shares with the text above or below while the hover fill reaches past it: `start`
+ * for a button that leads a row, `end` for one that ends it. A text size moves by its inline
+ * padding; `icon` by 6px and `icon-sm` by 5px, the inset of the 16px and 14px glyph each is drawn
+ * with; `iconPadding` by that padding.
+ *
  * Compose them with `quiet` (the usual choice) or `ghost` (where the surrounding
  * surface owns the hover) — those pairings also pick up the muted icon color.
  * `quiet` hovers with `--surface-hover`, the same fill as a bare `Chip`,
@@ -53,6 +59,8 @@ const buttonVariants = cva(
         sm: 'p-1',
         md: 'p-1.5',
       },
+      /** Which side sits on the content edge; see the component docs. */
+      edge: { none: '', start: '', end: '' },
       /** A destructive icon action: quiet at rest, the error tint and ink on hover. */
       destructiveHover: { true: '', false: '' },
     },
@@ -68,11 +76,22 @@ const buttonVariants = cva(
       },
       /** Symmetric icon padding sizes the button to its content, not the text height. */
       { iconPadding: ['sm', 'md'], className: 'h-auto' },
+      { edge: 'start', size: ['sm', 'icon'], iconPadding: undefined, className: '-ml-1.5' },
+      { edge: 'start', size: 'md', iconPadding: undefined, className: '-ml-2.5' },
+      { edge: 'start', size: 'icon-sm', iconPadding: undefined, className: '-ml-1.25' },
+      { edge: 'end', size: ['sm', 'icon'], iconPadding: undefined, className: '-mr-1.5' },
+      { edge: 'end', size: 'md', iconPadding: undefined, className: '-mr-2.5' },
+      { edge: 'end', size: 'icon-sm', iconPadding: undefined, className: '-mr-1.25' },
+      { edge: 'start', iconPadding: 'sm', className: '-ml-1' },
+      { edge: 'start', iconPadding: 'md', className: '-ml-1.5' },
+      { edge: 'end', iconPadding: 'sm', className: '-mr-1' },
+      { edge: 'end', iconPadding: 'md', className: '-mr-1.5' },
       { destructiveHover: true, className: destructiveHoverClass },
     ],
     defaultVariants: {
       variant: 'default',
       size: 'md',
+      edge: 'none',
     },
   }
 )
@@ -99,6 +118,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       variant,
       size,
       iconPadding,
+      edge,
       destructiveHover,
       mobileCompact,
       disabledReason,
@@ -122,7 +142,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           ref={ref}
           type={type}
           className={cn(
-            buttonVariants({ variant, size, iconPadding, destructiveHover }),
+            buttonVariants({ variant, size, iconPadding, edge, destructiveHover }),
             mobileCompact && mobileTouchTargetClass,
             className
           )}

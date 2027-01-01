@@ -94,7 +94,11 @@ export function OrganizationHeader({
               actions={
                 canInviteMembers && (
                   <DropdownMenuItem
-                    className={chipVariants({ variant: 'border-shadow', size: 'sm' })}
+                    className={chipVariants({
+                      variant: 'border-shadow',
+                      size: 'sm',
+                      leading: true,
+                    })}
                     onSelect={() => setIsInviteModalOpen(true)}
                   >
                     <UserPlus />

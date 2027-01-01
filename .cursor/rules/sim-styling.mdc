@@ -13,11 +13,11 @@ The style system is the tokens in `apps/sim/app/_styles/globals.css` and the com
 
 | Need | The one form |
 |---|---|
-| Action button | `Chip` / `ChipLink` (bare by default; `primary` only for a dialog's main action or a form's own submit). The button-like variants (`primary`, `destructive`, `border-shadow`) are the 32px button with a 13px label; a bare action beside one passes `size='md'`. `size='sm'` is the 24px small control; `iconOnly` (with `aria-label`) is a square icon chip; `edge='start'` lines a bare text chip's label up with the content edge (never a hand-written `-ml-2`) |
+| Action button | `Chip` / `ChipLink` (bare by default; `primary` only for a dialog's main action or a form's own submit). The button-like variants (`primary`, `destructive`, `border-shadow`) are the 32px button with a 13px label; a bare action beside one passes `size='md'`. `size='sm'` is the 24px small control; `iconOnly` (with `aria-label`) is a square icon chip; `edge='start'` lines a bare chip's first mark up with the content edge (never a hand-written `-ml-2`) |
 | Icon-only toolbar button | `Button variant='quiet'` (or `ghost` where the surface owns hover) at `size='icon'` (28px, round) or `size='icon-sm'` (24px, round); beside a `TabStrip` (a panel header's actions and new-tab button) it is `TabStripAction`, the same 28px quiet button |
 | Label, status, tag | `Badge`: `gray` (default) for neutral metadata, a colour + `dot` for status, `mono` / `field` / `workflow` / `brand` for content tags. Two heights by kind, never a size prop: 22px status, 20px content tag |
 | Select, filter, picker | `ChipDropdown` (`multiple`, `searchable`, `groups`, option `searchTerms`); `ChipCombobox` only for editable input, async options or a virtualized list. A list's filter whose options failed to load stays visible and disabled, its `ResourceFilterSection` given `unavailableReason` (`Couldn't load members`) |
-| Checkbox list | emcn `CheckboxRow` (`id`, label as children, `trailing`): the 30px row whose label toggles the box, never a `Checkbox` beside a `Label htmlFor` (`checkbox-row`) |
+| Checkbox list | emcn `CheckboxRow` (`id`, label as children, `trailing`, `bleed` under a field title or caption): the 30px row whose label toggles the box, never a `Checkbox` beside a `Label htmlFor` (`checkbox-row`) |
 | Date / time | `ChipDatePicker` / `ChipTimePicker` |
 | Text field | `ChipInput`, `ChipTextarea`, `ChipCopyInput` (view-only); the browser's address is `ChipInput shape='pill'` (Paper's 32px round well in the quiet tint, 13px type) |
 | Dialog / confirm | `ChipModal` + `ChipModalField`; `ChipConfirmModal` for every delete or remove; never the browser's `confirm`, `alert` or `prompt` (`check:source-conventions` `native-dialog`) |

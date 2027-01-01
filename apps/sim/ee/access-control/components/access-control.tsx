@@ -249,6 +249,7 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
           />
           <ChipModalField type='custom' title='Scope'>
             <CheckboxRow
+              bleed
               id='default-group'
               checked={newGroupIsDefault}
               onCheckedChange={(checked) => {
