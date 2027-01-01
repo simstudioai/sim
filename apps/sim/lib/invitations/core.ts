@@ -963,7 +963,7 @@ export async function acceptInvitation(
         return {
           success: false,
           kind: 'server-error',
-          message: "The workspace owner's workspaces changed while accepting — please try again.",
+          message: "The workspace owner's workspaces changed while accepting. Try again.",
         }
       }
       if (error instanceof AllGrantsStaleDuringAcceptError) {
