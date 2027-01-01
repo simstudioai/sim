@@ -23,7 +23,10 @@ import {
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { admitChatTurn, turnDesktopDevice } from '@/lib/mothership/chat/application/admit-turn'
-import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
+import {
+  ChatSendSupersededError,
+  SteerAlreadyAppliedError,
+} from '@/lib/mothership/chat/application/send-superseded'
 
 const hoisted = vi.hoisted(() => ({
   lease: vi.fn(),
@@ -122,6 +125,32 @@ describe('organization turn admission through current private-chat authorization
       ],
       expect.objectContaining({ streamId }),
       expect.anything()
+    )
+  })
+  /**
+   * A turn under a steer a run applied would upsert the steer's row, moving it to itself. It is
+   * refused as the worker refuses it (`input_applied`), before anything is written.
+   */
+  it('refuses a turn under an applied steer’s id under the chat lock, before writing its message', async () => {
+    queueTableRows(copilotChats, [chat])
+    queueTableRows(member, [{ role: 'member' }])
+    dbChainMockFns.returning.mockResolvedValueOnce([{ model: null }])
+    mothershipChatMessagesMockFns.mockIsAppliedSteer.mockResolvedValueOnce(true)
+
+    await expect(admitChatTurn.execute({ principal, input: input() })).rejects.toBeInstanceOf(
+      SteerAlreadyAppliedError
+    )
+    expect(mothershipChatMessagesMockFns.mockIsAppliedSteer).toHaveBeenCalledWith(
+      chatId,
+      streamId,
+      expect.anything()
+    )
+    expect(mocks.append).not.toHaveBeenCalled()
+    expect(dbChainMockFns.insert).not.toHaveBeenCalledWith(copilotRuns)
+    /** Checked under the chat row lock the move takes, which `storeAppliedSteer` waits on. */
+    expect(dbChainMockFns.update).toHaveBeenCalledWith(copilotChats)
+    expect(dbChainMockFns.update.mock.invocationCallOrder[0]).toBeLessThan(
+      mothershipChatMessagesMockFns.mockIsAppliedSteer.mock.invocationCallOrder[0]
     )
   })
   /**

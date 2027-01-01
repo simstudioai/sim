@@ -47,6 +47,7 @@ export function makeStreamLoopDeps(overrides: Partial<StreamLoopDeps> = {}): Str
     startClientComputerTool: vi.fn(),
     startClientBrowserTool: vi.fn(),
     startClientTerminalTool: vi.fn(),
+    onSteeringApplied: vi.fn(),
     startBrowserAgentRun: vi.fn(),
     endBrowserAgentRun: vi.fn(),
     clearBrowserAgentRuns: vi.fn(),

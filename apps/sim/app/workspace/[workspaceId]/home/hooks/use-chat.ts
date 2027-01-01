@@ -115,6 +115,16 @@ import {
   trackTerminalToolCall,
 } from '@/app/workspace/[workspaceId]/home/hooks/resource-activity'
 import {
+  INPUT_APPLIED_CODE,
+  type LiveRun,
+  readSteerDisposition,
+  shouldSteer,
+  STEER_RESOLUTION_ATTEMPTS,
+  steeredEntry,
+  steerLiveRun,
+  withSteer,
+} from '@/app/workspace/[workspaceId]/home/hooks/steer'
+import {
   applyTurnTerminal,
   createStreamLoopContext,
   dispatchStreamEvent,
@@ -1008,6 +1018,12 @@ export function useChat(
     []
   )
   const queueDispatchLoopRef = useRef<() => Promise<void>>(async () => {})
+  /** Set beside `steerQueuedMessage`: a run's applied steer, and the steers waiting on ended runs. */
+  const confirmSteerRef = useRef<(steeringId: string) => void>(() => {})
+  const resolvePendingSteersRef = useRef<(chatKey: string) => Promise<void>>(async () => {})
+  /** Steers whose fate was read since their run ended; the drain waits on each only once. */
+  const steerFatesReadRef = useRef<Set<string> | null>(null)
+  const steerFatesRead = (steerFatesReadRef.current ??= new Set())
   const enqueueQueueDispatchRef = useRef<(action: QueueDispatchActionInput) => Promise<void>>(
     async () => {}
   )
@@ -1504,18 +1520,38 @@ export function useChat(
       chatHistory && completedTurn?.chatId === chatHistory.id
         ? retainCompletedTurn(chatHistory.messages, completedTurn)
         : chatHistory?.messages
-    const source = historyMessages?.map(toDisplayMessage) ?? [...pendingMessages]
+    let source = historyMessages?.map(toDisplayMessage) ?? [...pendingMessages]
     /** History reads can lag the live turn; retain both its owner and current response. */
+    if (pendingTurn && !source.some((message) => message.id === pendingTurn.userMessageId)) {
+      const assistantIndex = source.findIndex(
+        (message) => message.id === pendingTurn.assistantMessageId
+      )
+      source.splice(
+        assistantIndex < 0 ? source.length : assistantIndex,
+        0,
+        pendingTurn.optimisticUserMessage
+      )
+    }
+    /** A steer waiting on its run shows in that turn, after its message, until the transcript holds its row. */
+    for (const queued of messageQueue) {
+      if (!queued.steeredInto || !queued.steeringId) continue
+      source = withSteer(source, {
+        id: queued.steeringId,
+        streamId: queued.steeredInto,
+        role: 'user',
+        content: queued.content,
+      })
+    }
     if (pendingTurn) {
-      let ownerIndex = source.findIndex((message) => message.id === pendingTurn.userMessageId)
-      if (ownerIndex < 0) {
-        const assistantIndex = source.findIndex(
-          (message) => message.id === pendingTurn.assistantMessageId
-        )
-        ownerIndex = assistantIndex < 0 ? source.length : assistantIndex
-        source.splice(ownerIndex, 0, pendingTurn.optimisticUserMessage)
-      }
-      const assistant = source[ownerIndex + 1]
+      const ownerIndex = source.findIndex((message) => message.id === pendingTurn.userMessageId)
+      /** The reply follows the turn's own message and any message steered into it. */
+      let replyIndex = ownerIndex + 1
+      while (
+        source[replyIndex]?.role === 'user' &&
+        source[replyIndex].streamId === pendingTurn.userMessageId
+      )
+        replyIndex++
+      const assistant = source[replyIndex]
       const liveAssistant = {
         ...pendingTurn.optimisticAssistantMessage,
         content: liveContent,
@@ -1524,13 +1560,21 @@ export function useChat(
       const hasLiveOutput = Boolean(liveContent) || liveBlocks.length > 0
       if (assistant?.id === pendingTurn.assistantMessageId) {
         /** A turn just attached to has replayed nothing yet; the reply already read stands in. */
-        if (hasLiveOutput) source[ownerIndex + 1] = { ...assistant, ...liveAssistant }
+        if (hasLiveOutput) source[replyIndex] = { ...assistant, ...liveAssistant }
       } else if (assistant?.role !== 'assistant') {
-        source.splice(ownerIndex + 1, 0, liveAssistant)
+        source.splice(replyIndex, 0, liveAssistant)
       }
     }
     return source.map((m) => restoreRevealedSimKeysForMessage(m, revealedSimKeys))
-  }, [chatHistory, pendingMessages, pendingTurn, liveContent, liveBlocks, completedTurn])
+  }, [
+    chatHistory,
+    pendingMessages,
+    pendingTurn,
+    liveContent,
+    liveBlocks,
+    completedTurn,
+    messageQueue,
+  ])
   const addResource = useCallback(
     (resourceUpdate: MothershipResourceUpdate): boolean => {
       // The single fan-in for tab creation, so the invariant lives here.
@@ -2491,6 +2535,7 @@ export function useChat(
       }
       const clearStreamResourceActivity = () => clearResourceActivity(activityTracker, true)
       const ctx = createStreamLoopContext({
+        onSteeringApplied: (steeringId) => confirmSteerRef.current(steeringId),
         requestMode: requestModeRef.current,
         citedSourcesEnabled: requestModeRef.current === 'assistant',
         refreshRoute: () => router.refresh(),
@@ -2642,7 +2687,9 @@ export function useChat(
       // reconnect replay, live tail) inherits the same rule.
       const terminalStatus = state.completionStatus
       const settledError =
-        terminalStatus === 'complete' ? false : state.sawStreamError || terminalStatus === 'error'
+        terminalStatus === 'complete' || state.inputApplied
+          ? false
+          : state.sawStreamError || terminalStatus === 'error'
       return { sawStreamError: settledError, sawComplete: state.sawCompleteEvent }
     },
     [
@@ -3527,6 +3574,8 @@ export function useChat(
    */
   const notifyTurnEnded = useCallback(
     (options: { error: boolean; skipQueueDispatch?: boolean }) => {
+      steerFatesRead.clear()
+      void resolvePendingSteersRef.current(chatKeyRef.current)
       const queue = useMothershipQueueStore.getState().queues[chatKeyRef.current]
       const hasQueuedFollowUp = !options.error && (queue?.some(holdsPlace) ?? false)
       if (!options.error) {
@@ -4134,6 +4183,27 @@ export function useChat(
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}))
+          /* Admission refused a turn under a steer a run already applied: the message is in that
+             run's turn, so the send is done. Its transcript shows it there once reread. */
+          if (response.status === 409 && errorData.code === INPUT_APPLIED_CODE) {
+            rollbackOptimisticSend()
+            if (queuedSendHandoff) clearQueuedSendHandoffState(queuedSendHandoff.id)
+            if (streamGenRef.current === gen) {
+              streamGenRef.current++
+              abortController.abort('send_conflict:input_applied')
+              abortControllerRef.current = null
+              clearActiveTurn()
+              setTransportIdle()
+              notifyTurnEnded({ error: false })
+            }
+            if (requestChatId) {
+              void queryClient.invalidateQueries({
+                queryKey: mothershipChatKeys.detail(requestChatId),
+                exact: true,
+              })
+            }
+            return true
+          }
           if (response.status === 409) {
             /* A deduplicated send always names itself; a chat busy with another
                turn names that turn, or nothing when its stream id is unreadable. */
@@ -4425,6 +4495,7 @@ export function useChat(
       adoptResolvedChatId,
       setTransportIdle,
       setTransportStreaming,
+      notifyTurnEnded,
     ]
   )
   /**
@@ -5308,8 +5379,28 @@ export function useChat(
         }
         if (hasPendingChatAdmission()) continue
 
-        const queueState = useMothershipQueueStore.getState()
         const activeChatKey = chatKeyRef.current
+        const queued = useMothershipQueueStore.getState().queues[activeChatKey] ?? []
+        const headIndex = queued.findIndex(holdsPlace)
+        /* A steer ahead of the head whose run ended goes first if that run never applied it. Its
+           fate is read off the loop, which drains again once it is read; until then the head
+           waits. A steer read once and still undecided no longer holds the head. */
+        const unread = queued
+          .slice(0, headIndex === -1 ? undefined : headIndex)
+          .some(
+            (entry) =>
+              entry.steeredInto &&
+              !steerFatesRead.has(entry.id) &&
+              !queuedMessageDispatchIds.has(entry.id) &&
+              !(sendingRef.current && streamIdRef.current === entry.steeredInto)
+          )
+        if (unread) {
+          void resolvePendingSteersRef
+            .current(activeChatKey)
+            .finally(() => void enqueueQueueDispatchRef.current({ type: 'send_head' }))
+          continue
+        }
+        const queueState = useMothershipQueueStore.getState()
         const msg = queueState.queues[activeChatKey]?.find(holdsPlace)
         if (!msg || msg.hold) continue
         /** An automatic retry waits out its delay; the drain effect wakes it. */
@@ -5356,6 +5447,204 @@ export function useChat(
     discardQueuedSend(chatKeyRef.current, id)
   }, [])
 
+  /** Drains the queue now, or once a Stop in progress settles; a live turn drains it when it ends. */
+  const kickQueueDispatch = useCallback(function kick(): void {
+    if (sendingRef.current) return
+    const pendingStop = pendingStopPromiseRef.current
+    if (pendingStop) {
+      void pendingStop.then(kick, () => {})
+      return
+    }
+    void enqueueQueueDispatchRef.current({ type: 'send_head' })
+  }, [])
+
+  /** Unreadable resolutions of a steer after its run ended, before it goes out as a turn. */
+  const steerResolutionFailuresRef = useRef<Map<string, number> | null>(null)
+  const steerResolutionFailures = (steerResolutionFailuresRef.current ??= new Map())
+  /** Resolutions in flight, so an overlapping trigger waits on the same read. */
+  const steerResolutionsRef = useRef<Map<string, Promise<void>> | null>(null)
+  const steerResolutions = (steerResolutionsRef.current ??= new Map())
+
+  /**
+   * Replaces a queue entry where it stands (`next` returning null removes it). False when it is no
+   * longer queued, so a message the user removed meanwhile is never put back.
+   */
+  const replaceQueued = useCallback(
+    (
+      chatKey: string,
+      id: string,
+      next: (entry: QueuedMothershipMessage) => QueuedMothershipMessage | null
+    ): boolean => {
+      const store = useMothershipQueueStore.getState()
+      const queueKey = liveQueueKey(chatKey)
+      const queue = store.queues[queueKey] ?? EMPTY_MESSAGE_QUEUE
+      const index = queue.findIndex((queued) => queued.id === id)
+      if (index === -1) return false
+      const replacement = next(queue[index])
+      store.remove(queueKey, id)
+      if (replacement) store.insertAt(queueKey, index, replacement)
+      return true
+    },
+    []
+  )
+
+  const resolveSteer = useCallback(
+    async (chatKey: string, entry: QueuedMothershipMessage) => {
+      const { steeredInto, steeringId } = entry
+      if (!steeredInto || !steeringId) return
+      const sendAsTurn = () => {
+        steerResolutionFailures.delete(entry.id)
+        replaceQueued(chatKey, entry.id, (current) => steeredEntry(current, steeringId))
+        kickQueueDispatch()
+      }
+      if (entry.steerApplied) {
+        /* The transcript holds its row; it stays shown until a read of the transcript started
+           after its run ended has it (or shows the run did not store it). */
+        await queryClient
+          .fetchQuery({ ...mothershipChatHistoryQueryOptions(chatKey), staleTime: 0 })
+          .catch(() => undefined)
+        steerFatesRead.add(entry.id)
+        replaceQueued(chatKey, entry.id, () => null)
+        return
+      }
+      const disposition = await readSteerDisposition(chatKey, steeredInto, steeringId)
+      steerFatesRead.add(entry.id)
+      if (disposition === 'applied') {
+        steerResolutionFailures.delete(entry.id)
+        replaceQueued(chatKey, entry.id, () => null)
+        return
+      }
+      if (disposition === 'not_applied' || disposition === 'gone') {
+        sendAsTurn()
+        return
+      }
+      if (disposition === undefined) {
+        const failures = (steerResolutionFailures.get(entry.id) ?? 0) + 1
+        steerResolutionFailures.set(entry.id, failures)
+        if (failures >= STEER_RESOLUTION_ATTEMPTS) sendAsTurn()
+      }
+    },
+    [replaceQueued, kickQueueDispatch, queryClient]
+  )
+
+  /**
+   * Resolves the steers of `chatKey` still waiting on a run that is no longer live here, from the
+   * disposition the worker keeps: `applied` is in the transcript (the stream that persists the run
+   * wrote it), so the entry goes; `not_applied`, a run or chat that is gone, or a fate still
+   * unreadable after a few tries goes out as a turn under its steeringId, which turn admission
+   * refuses as `input_applied` if a run did apply it. A run still live, or `queued`/`unknown`,
+   * waits for the next turn end or load.
+   */
+  const resolvePendingSteers = useCallback(
+    async (chatKey: string) => {
+      const queue = useMothershipQueueStore.getState().queues[liveQueueKey(chatKey)] ?? []
+      await Promise.all(
+        queue.map((entry) => {
+          if (!entry.steeredInto || queuedMessageDispatchIds.has(entry.id)) return undefined
+          if (sendingRef.current && streamIdRef.current === entry.steeredInto) return undefined
+          const running = steerResolutions.get(entry.id)
+          if (running) return running
+          const resolution = resolveSteer(chatKey, entry).finally(() =>
+            steerResolutions.delete(entry.id)
+          )
+          steerResolutions.set(entry.id, resolution)
+          return resolution
+        })
+      )
+    },
+    [resolveSteer]
+  )
+  resolvePendingSteersRef.current = resolvePendingSteers
+
+  /**
+   * Send now for a message that can steer the live turn: it joins that turn instead of stopping
+   * it. The entry is saved with its steeringId, held out of the drain and shown in the turn, before
+   * the steer goes out, so a reload mid-request still knows the id. True when nothing more is to be
+   * done now: the run holds it, its fate waits on the run ending, or the steered run is no longer
+   * live and it drains behind whatever runs now. False sends it the old way, stopping the steered
+   * run first: a message this turn cannot take (`shouldSteer`), or one the run refused, under its
+   * steeringId.
+   */
+  const steerQueuedMessage = useCallback(
+    async (chatKey: string, message: QueuedMothershipMessage): Promise<boolean> => {
+      const streamId = streamIdRef.current
+      const chatId = chatIdRef.current
+      const turn = activeTurnRef.current
+      const run: LiveRun | null =
+        sendingRef.current &&
+        streamId &&
+        chatId === chatKey &&
+        !pendingStopPromiseRef.current &&
+        !hasPendingChatAdmission()
+          ? {
+              streamId,
+              chatId,
+              requestMode:
+                (turn?.userMessageId === streamId
+                  ? turn.optimisticAssistantMessage.requestMode
+                  : undefined) ?? requestModeRef.current,
+            }
+          : null
+      if (!run || !shouldSteer(message, run, streamingBlocksRef.current, Date.now())) return false
+
+      const steeringId = generateId()
+      if (
+        !replaceQueued(chatKey, message.id, (entry) =>
+          steeredEntry(entry, steeringId, run.streamId)
+        )
+      )
+        return true
+      queuedMessageDispatchIds.add(message.id)
+      setDispatchingHeadId(message.id)
+      try {
+        let answer = await steerLiveRun(run, steeringId, message.content)
+        /** A retry of the same input reads its disposition back, as the worker may have it. */
+        if (answer.kind === 'unclear') answer = await steerLiveRun(run, steeringId, message.content)
+        const runStillLive = sendingRef.current && streamIdRef.current === run.streamId
+        if (answer.kind === 'in-run' && answer.settled) {
+          replaceQueued(chatKey, message.id, (entry) => ({ ...entry, steerApplied: true }))
+        }
+        if (answer.kind !== 'refused') {
+          /** The run may have ended while the steer was out, past the end that resolves it. */
+          if (!runStillLive) {
+            queuedMessageDispatchIds.delete(message.id)
+            void resolvePendingSteers(chatKey)
+          }
+          return true
+        }
+        if (!replaceQueued(chatKey, message.id, (entry) => steeredEntry(entry, steeringId)))
+          return true
+        if (runStillLive) return false
+        kickQueueDispatch()
+        return true
+      } finally {
+        queuedMessageDispatchIds.delete(message.id)
+        userRemovedDuringDispatch.delete(message.id)
+        setDispatchingHeadId((current) => (current === message.id ? null : current))
+      }
+    },
+    [hasPendingChatAdmission, replaceQueued, resolvePendingSteers, kickQueueDispatch]
+  )
+
+  /**
+   * The run reported applying a steer (`steering_applied`): it is in that turn, so it never goes out
+   * as a turn of its own. Its entry was saved before the steer went out, so marking it here settles
+   * it whatever order this and the steer's answer arrive in; it stays shown until the chat's
+   * transcript holds the row the server stores for it.
+   */
+  const confirmSteer = useCallback(
+    (steeringId: string) => {
+      const { queues } = useMothershipQueueStore.getState()
+      for (const [queueKey, queue] of Object.entries(queues)) {
+        const entry = queue.find((queued) => queued.steeringId === steeringId && queued.steeredInto)
+        if (entry)
+          replaceQueued(queueKey, entry.id, (current) => ({ ...current, steerApplied: true }))
+      }
+    },
+    [replaceQueued]
+  )
+  confirmSteerRef.current = confirmSteer
+
   const sendQueuedMessageImmediately = useCallback(
     async (id?: string) => {
       const queueState = useMothershipQueueStore.getState()
@@ -5395,6 +5684,16 @@ export function useChat(
       }
       if (liveMessage.hasUnavailableContexts) {
         toast.info(UNAVAILABLE_QUEUED_CONTEXT_ERROR)
+        return
+      }
+      if (await steerQueuedMessage(chatKey, liveMessage)) return
+      /* A steer that did not take may have waited on the network: only a message still queued
+         in this view may stop the turn and go out. */
+      if (
+        chatKeyRef.current !== chatKey ||
+        !surfaceMountedRef.current ||
+        !useMothershipQueueStore.getState().queues[chatKey]?.some((queued) => queued.id === msg.id)
+      ) {
         return
       }
       const admissionPending = hasPendingChatAdmission()
@@ -5452,6 +5751,7 @@ export function useChat(
       checkResend,
       applyResendVerdict,
       toast,
+      steerQueuedMessage,
     ]
   )
 
@@ -5532,6 +5832,12 @@ export function useChat(
   const queueHeadHeld = queueHead?.hold !== undefined
   const queueHeadNotBefore = queueHead?.retry?.notBefore
   const [sendRetryWakeup, setSendRetryWakeup] = useState(0)
+  /** A steer still waiting after a reload or a return to its chat is resolved once no run is live. */
+  const hasPendingSteers = messageQueue.some((queued) => queued.steeredInto)
+  useEffect(() => {
+    if (!hasPendingSteers || sendingRef.current || (resolvedChatId && !chatHistoryReady)) return
+    void resolvePendingSteersRef.current(chatKey)
+  }, [hasPendingSteers, chatKey, resolvedChatId, chatHistoryReady, remoteActiveStreamId])
   useEffect(() => {
     if (!scopeKey) return
     if (!hasQueueHead || queueHeadHeld || chatPlanRequired) return
@@ -5620,6 +5926,15 @@ export function useChat(
     void refetchChatHistory()
   }, [refetchChatHistory])
 
+  /** A steer waiting on its run is in the transcript, not the queue the user sees. */
+  const visibleQueue = useMemo(
+    () =>
+      messageQueue.some((queued) => queued.steeredInto)
+        ? messageQueue.filter((queued) => !queued.steeredInto)
+        : messageQueue,
+    [messageQueue]
+  )
+
   return {
     messages,
     isChatHistoryPending,
@@ -5643,7 +5958,7 @@ export function useChat(
     addResource,
     removeResource,
     reorderResources,
-    messageQueue,
+    messageQueue: visibleQueue,
     removeFromQueue,
     sendNow,
     editQueuedMessage,

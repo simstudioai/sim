@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { copilotChats, copilotMessages } from '@sim/db/schema'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   displayContentOf,
@@ -84,6 +84,106 @@ export async function appendCopilotChatMessages(
         updatedAt: sql`now()`,
       },
     })
+}
+
+/**
+ * Whether `messageId` is a steer a run of the chat applied: only an applied steer is stored as a
+ * user row under another run's stream (`storeAppliedSteer`). A turn sent under that id must be
+ * refused before anything is written, or its upsert would move the steer's row to itself.
+ */
+export async function isAppliedSteer(
+  chatId: string,
+  messageId: string,
+  executor: DbOrTx = db
+): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: copilotMessages.id })
+    .from(copilotMessages)
+    .where(
+      and(
+        eq(copilotMessages.chatId, chatId),
+        eq(copilotMessages.messageId, messageId),
+        eq(copilotMessages.role, 'user'),
+        ne(copilotMessages.streamId, messageId)
+      )
+    )
+    .limit(1)
+  return row !== undefined
+}
+
+/**
+ * Stores a steer run `streamId` applied, as a user message of that turn, under the chat row lock
+ * `finalizeAssistantTurn` and turn admission take, so no reply or later turn is reordered:
+ * - the run's reply is stored: the steer takes the reply's `seq`, just before it;
+ * - the run is still the chat's turn with no reply: the steer is appended;
+ * - otherwise (a later turn holds the chat, or the turn ended with no reply): the steer takes the
+ *   `seq` of the run's last user message, just after it, so it stays ahead of any later turn.
+ * Within a `seq`, `created_at` keeps steers in the order they were sent (their stash time). A row
+ * already stored under the steer's id is kept as it is. Returns whether the steer is stored.
+ */
+export async function storeAppliedSteer(
+  chatId: string,
+  streamId: string,
+  steer: PersistedMessage
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [chat] = await tx
+      .select({ conversationId: copilotChats.conversationId })
+      .from(copilotChats)
+      .where(eq(copilotChats.id, chatId))
+      .for('update')
+      .limit(1)
+    if (!chat) return false
+    const runRows = (role: 'user' | 'assistant') =>
+      and(
+        eq(copilotMessages.chatId, chatId),
+        eq(copilotMessages.streamId, streamId),
+        eq(copilotMessages.role, role),
+        isNull(copilotMessages.deletedAt),
+        sql`${copilotMessages.seq} IS NOT NULL`
+      )
+    const sentAt = new Date(steer.timestamp)
+    const at = (seq: number, createdAt: Date) => ({
+      ...toRow(chatId, steer, seq, { streamId }),
+      createdAt,
+      updatedAt: createdAt,
+    })
+    let row: typeof copilotMessages.$inferInsert | undefined
+    const [reply] = await tx
+      .select({ seq: copilotMessages.seq, createdAt: copilotMessages.createdAt })
+      .from(copilotMessages)
+      .where(runRows('assistant'))
+      .orderBy(asc(copilotMessages.seq), asc(copilotMessages.createdAt))
+      .limit(1)
+    if (reply && reply.seq !== null) {
+      const justBefore = reply.createdAt.getTime() - 1
+      row = at(reply.seq, new Date(Math.min(sentAt.getTime(), justBefore)))
+    } else if (chat.conversationId === streamId) {
+      const [maxRow] = await tx
+        .select({ maxSeq: sql<number | null>`max(${copilotMessages.seq})` })
+        .from(copilotMessages)
+        .where(eq(copilotMessages.chatId, chatId))
+      row = toRow(chatId, steer, (maxRow?.maxSeq ?? -1) + 1, { streamId })
+    } else {
+      const [last] = await tx
+        .select({ seq: copilotMessages.seq, createdAt: copilotMessages.createdAt })
+        .from(copilotMessages)
+        .where(runRows('user'))
+        .orderBy(desc(copilotMessages.seq), desc(copilotMessages.createdAt))
+        .limit(1)
+      if (last && last.seq !== null) {
+        const justAfter = last.createdAt.getTime() + 1
+        row = at(last.seq, new Date(Math.max(sentAt.getTime(), justAfter)))
+      }
+    }
+    if (!row) return false
+    const inserted = await tx
+      .insert(copilotMessages)
+      .values(row)
+      .onConflictDoNothing({ target: [copilotMessages.chatId, copilotMessages.messageId] })
+      .returning({ id: copilotMessages.id })
+    return inserted.length > 0
+  })
 }
 
 /**

@@ -1,8 +1,8 @@
 import { vi } from 'vitest'
 
 /**
- * Controllable mock functions for `@/lib/mothership/chat/messages-store`. Both writers
- * resolve `undefined` (the real `Promise<void>` success result).
+ * Controllable mock functions for `@/lib/mothership/chat/messages-store`. The turn writers
+ * resolve `undefined` (the real `Promise<void>` success result); `storeAppliedSteer` resolves `true`.
  *
  * @example
  * ```ts
@@ -17,6 +17,8 @@ import { vi } from 'vitest'
 export const mothershipChatMessagesMockFns = {
   mockAppendCopilotChatMessages: vi.fn(async (..._args: unknown[]): Promise<void> => {}),
   mockPersistCopilotChatTurn: vi.fn(async (..._args: unknown[]): Promise<void> => {}),
+  mockStoreAppliedSteer: vi.fn(async (..._args: unknown[]): Promise<boolean> => true),
+  mockIsAppliedSteer: vi.fn(async (..._args: unknown[]): Promise<boolean> => false),
 }
 
 /**
@@ -30,4 +32,6 @@ export const mothershipChatMessagesMockFns = {
 export const mothershipChatMessagesMock = {
   appendCopilotChatMessages: mothershipChatMessagesMockFns.mockAppendCopilotChatMessages,
   persistCopilotChatTurn: mothershipChatMessagesMockFns.mockPersistCopilotChatTurn,
+  storeAppliedSteer: mothershipChatMessagesMockFns.mockStoreAppliedSteer,
+  isAppliedSteer: mothershipChatMessagesMockFns.mockIsAppliedSteer,
 }
