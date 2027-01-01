@@ -14,7 +14,7 @@ const MEMBERSHIP_STATES: Record<UnconnectedMembership, { title: string; action?:
   not_enrolled: { title: 'Your account is not connected', action: 'Connect your account' },
   invited: { title: 'Your account is not connected', action: 'Connect your account' },
   needs_reauth: { title: 'Your account needs to be reconnected', action: 'Reconnect' },
-  revoked: { title: 'An admin removed your access to Connections' },
+  revoked: { title: 'An admin removed your access' },
   unverified_email: { title: 'Verify your email address before connecting an account' },
 }
 

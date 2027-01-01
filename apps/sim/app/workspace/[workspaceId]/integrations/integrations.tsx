@@ -74,7 +74,7 @@ function IntegrationItem({
 interface ConnectedDisplayItem {
   credential: WorkspaceCredential
   name: string
-  description: string
+  description?: string
   /**
    * Extra haystack for the search box: the service name plus every integration
    * the credential authenticates, so searching "jira" surfaces an Atlassian
@@ -88,7 +88,7 @@ interface ConnectedDisplayItem {
 interface ConnectedItemProps {
   href: string
   name: string
-  description: string
+  description?: string
   icon: ComponentType<{ className?: string }>
   /** ISO time the saved token stops working, when its vendor stated one. */
   expiresAt?: string
@@ -247,7 +247,7 @@ function IntegrationsContent() {
       (isAllCategorySelected || item.integrationType === selectedCategory) &&
       (!normalizedSearch ||
         item.name.toLowerCase().includes(normalizedSearch) ||
-        item.description.toLowerCase().includes(normalizedSearch) ||
+        item.description?.toLowerCase().includes(normalizedSearch) ||
         item.searchText.toLowerCase().includes(normalizedSearch))
   )
 

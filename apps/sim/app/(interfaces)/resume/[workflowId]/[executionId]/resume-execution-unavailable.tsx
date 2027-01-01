@@ -5,7 +5,7 @@ import { AuthShell } from '@/app/(auth)/components'
 export function ResumeExecutionUnavailable() {
   return (
     <AuthShell>
-      <AuthStatusContent title='Execution not found' description='It may have already completed.'>
+      <AuthStatusContent title='Run not found' description='It may have already completed.'>
         <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>
           Open Sim
         </AuthLinkButton>

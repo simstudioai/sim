@@ -107,7 +107,7 @@ export function AssistantAccountIntegrations({
                   ? undefined
                   : ready
                     ? 'No account connected'
-                    : 'Connections unavailable'
+                    : 'Unavailable'
             }
             href={serializeIntegrationView(organizationRoutes(organizationId).integrations, {
               integration: `app:${option.provider}`,

@@ -521,7 +521,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
               accept={ACCEPT_ATTRIBUTE}
               multiple
               onChange={processFiles}
-              description='Up to 20 files, 100MB each, 500MB total'
+              description='Up to 20 files, 100 MB each, 500 MB total'
               error={fileError}
             />
           )}

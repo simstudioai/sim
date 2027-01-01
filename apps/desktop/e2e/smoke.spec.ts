@@ -430,7 +430,7 @@ test.describe('desktop shell smoke', () => {
     await expect(picker.locator('#server-origin-errors')).toHaveCount(0)
     await expect(serverUrl).not.toHaveAttribute('aria-invalid', 'true')
     await picker.getByRole('button', { name: 'Connect', exact: true }).click()
-    await expect(picker.getByRole('status')).toHaveText('Already connected to this server.')
+    await expect(picker.getByRole('status')).toHaveText('Already connected to this server')
     await expect.poll(() => dialogFits(picker)).toBe(true)
 
     // Offline, Sim's theme is unknown, so the picker follows the system's, like every shell page.

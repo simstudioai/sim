@@ -71,7 +71,6 @@ interface NormalizedInputField {
 interface ResponseStructureRow {
   id: string
   name: string
-  type: string
   value: any
 }
 
@@ -479,16 +478,9 @@ export default function ResumeExecutionPage({
         if (!entry || typeof entry !== 'object') return null
         const name =
           typeof entry.name === 'string' && entry.name.length > 0 ? entry.name : `field_${index}`
-        const type =
-          typeof entry.type === 'string' && entry.type.length > 0
-            ? entry.type
-            : Array.isArray(entry.value)
-              ? 'array'
-              : typeof entry.value
         return {
           id: entry.id ?? `${name}_${index}`,
           name,
-          type,
           value: entry.value,
         } as ResponseStructureRow
       })
@@ -604,7 +596,7 @@ export default function ResumeExecutionPage({
         resumePayload = parsedInput
       }
     } catch (err) {
-      setError(getUserFacingErrorMessage(err, "Couldn't resume execution."))
+      setError(getUserFacingErrorMessage(err, "Couldn't submit response."))
       setLoadingAction(false)
       return
     }
@@ -616,7 +608,7 @@ export default function ResumeExecutionPage({
         input: resumePayload,
       })
       if (!ok) {
-        setError(payload.error || "Couldn't resume execution.")
+        setError(payload.error || "Couldn't submit response.")
         return
       }
       const nextStatus = payload.status === 'queued' ? 'queued' : 'resuming'
@@ -659,7 +651,7 @@ export default function ResumeExecutionPage({
       })
       setMessage(payload.status === 'queued' ? 'Resume queued.' : 'Resume started.')
     } catch (err) {
-      setError(getUserFacingErrorMessage(err, "Couldn't resume execution."))
+      setError(getUserFacingErrorMessage(err, "Couldn't submit response."))
     } finally {
       setLoadingAction(false)
     }
@@ -713,7 +705,7 @@ export default function ResumeExecutionPage({
   const getBlockName = (pause: PausePointWithQueue) => pause.blockName || 'Human'
 
   if (loadingExecution) {
-    return <ResumeLoading>Loading execution…</ResumeLoading>
+    return <ResumeLoading>Loading run…</ResumeLoading>
   }
 
   if (executionBlocked) {
@@ -725,7 +717,7 @@ export default function ResumeExecutionPage({
     }
     return (
       <AuthShell>
-        <AuthStatusContent title="Couldn't load execution">
+        <AuthStatusContent title="Couldn't load run">
           <AuthButton
             variant='primary'
             loading={refreshingExecution}
@@ -759,11 +751,11 @@ export default function ResumeExecutionPage({
       <div className='mx-auto w-full max-w-page px-page-inline py-page-block'>
         {executionLoadError != null && (
           <div className='mb-6'>
-            <QueryLoadError query={executionQuery} fallback="Couldn't load execution." />
+            <QueryLoadError query={executionQuery} fallback="Couldn't load run." />
           </div>
         )}
         <div className='mb-8 flex items-center justify-between gap-4'>
-          <h1 className={pageHeadingClassName}>Paused execution</h1>
+          <h1 className={pageHeadingClassName}>Paused run</h1>
           <Chip
             onClick={handleRefreshExecution}
             disabled={refreshingExecution}
@@ -843,7 +835,7 @@ export default function ResumeExecutionPage({
                 </SettingsSection>
 
                 {selectedStatus === 'resumed' || selectedStatus === 'failed' ? (
-                  <SettingsSection label='Resume form'>
+                  <SettingsSection label='Response'>
                     {selectedStatus === 'failed' && (
                       <FieldError>{latestResumeEntry?.failureReason}</FieldError>
                     )}
@@ -874,13 +866,12 @@ export default function ResumeExecutionPage({
                   </SettingsSection>
                 ) : (
                   <>
-                    <SettingsSection label='Display data'>
+                    <SettingsSection label='Details'>
                       {responseStructureRows.length > 0 ? (
                         <Table>
                           <TableHeader>
                             <TableRow>
                               <TableHead>Field</TableHead>
-                              <TableHead>Type</TableHead>
                               <TableHead>Value</TableHead>
                             </TableRow>
                           </TableHeader>
@@ -888,7 +879,6 @@ export default function ResumeExecutionPage({
                             {responseStructureRows.map((row) => (
                               <TableRow key={row.id}>
                                 <TableCell>{row.name}</TableCell>
-                                <TableCell>{row.type}</TableCell>
                                 <TableCell>{renderStructuredValuePreview(row.value)}</TableCell>
                               </TableRow>
                             ))}
@@ -900,7 +890,7 @@ export default function ResumeExecutionPage({
                     </SettingsSection>
 
                     {isHumanMode && hasInputFormat ? (
-                      <SettingsSection label='Resume form'>
+                      <SettingsSection label='Response'>
                         {inputFormatFields.map((field) => (
                           <div key={field.id} className='flex flex-col gap-2'>
                             <Label>
@@ -922,7 +912,7 @@ export default function ResumeExecutionPage({
                         ))}
                       </SettingsSection>
                     ) : (
-                      <SettingsSection label='Resume input (JSON)'>
+                      <SettingsSection label='Response (JSON)'>
                         <ChipTextarea
                           value={resumeInput}
                           onChange={(e) => {
@@ -956,7 +946,7 @@ export default function ResumeExecutionPage({
                       disabled={resumeDisabled}
                       disabledReason={resumeDisabledReason}
                     >
-                      {loadingAction ? 'Resuming…' : 'Resume execution'}
+                      {loadingAction ? 'Submitting…' : 'Submit'}
                     </Chip>
                   </>
                 )}
