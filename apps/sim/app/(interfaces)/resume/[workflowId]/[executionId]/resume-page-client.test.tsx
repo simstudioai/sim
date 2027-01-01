@@ -105,8 +105,8 @@ describe('ResumeExecutionPage', () => {
 
     renderPage('context-1')
 
-    expect(container.textContent).toContain('Execution not found')
-    expect(container.textContent).not.toContain("Couldn't load execution")
+    expect(container.textContent).toContain('Run not found')
+    expect(container.textContent).not.toContain("Couldn't load run")
     expect(mocks.pauseContextDetail).toHaveBeenLastCalledWith(
       params.workflowId,
       params.executionId,

@@ -51,7 +51,7 @@ export function useProfilePictureUpload({
 
   const validateFile = useCallback((file: File): string | null => {
     if (file.size > MAX_FILE_SIZE) {
-      return `File "${file.name}" is too large. Maximum size is 5MB`
+      return `File "${file.name}" is too large. Maximum size is 5 MB`
     }
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
       return `File "${file.name}" is not a supported image format. Use PNG, JPEG, SVG, or WebP`

@@ -77,7 +77,8 @@
  *   A place's name ({@link NAME_ICONS}: `Files`, `Tables`, …) is held to its sidebar mark on any
  *   object pairing the label with an icon, command or not. Icon-only controls are not read. An
  *   emcn `Chip`, `ChipLink` or `Button` labelled `Try again`/`Retry` with no icon prop, icon child
- *   or spread is flagged too: a retry control leads with `RefreshCw`.
+ *   or spread is flagged too, as is a toast `action`/`secondaryAction` object so labelled with no
+ *   `icon`: a retry control leads with `RefreshCw`.
  * - `labelled-button` (`sim-styling.md` "The sanctioned forms"): an emcn `Button` outside the
  *   workflow canvas and its preview that is not the icon-only toolbar button (`size='icon'`,
  *   `'icon-sm'` or `iconPadding`). A labelled action is a `Chip`. A `p-0` button (inline text, or an
@@ -788,6 +789,24 @@ function isUnmarkedRetry(element: Node, imports: Map<string, ImportBinding>): bo
   return !(element.children as Node[]).some((child) => child.type === 'JSXElement')
 }
 
+/** The toast option keys that take a `{ label, onClick, icon }` action. */
+const TOAST_ACTION_KEYS = new Set(['action', 'secondaryAction'])
+
+/**
+ * A toast action object (`action: { label: 'Try again', onClick }`) with a retry label and no
+ * `icon` or spread: the toast's retry chip leads with `RefreshCw` like every other.
+ */
+function unmarkedToastRetry(action: Node): string | undefined {
+  let label: string | undefined
+  for (const property of action.properties as Node[]) {
+    if (property.type !== 'ObjectProperty') return undefined
+    const key = propertyKeyName(property)
+    if (key === 'icon') return undefined
+    if (key === 'label') label = stringValue(unwrap(property.value as Node))
+  }
+  return label !== undefined && RETRY_LABEL.test(label) ? label : undefined
+}
+
 /**
  * A command whose visible label and icon are both written out where the label's verb has one
  * mark: a menu action object (`label` and `icon` beside `onSelect`, `href` or `children`), or an
@@ -814,6 +833,21 @@ function findActionIcons(file: string, program: Node): Violation[] {
   }
   walk(program, (node) => {
     if (node.type === 'ObjectExpression') {
+      for (const property of node.properties as Node[]) {
+        if (property.type !== 'ObjectProperty') continue
+        if (!TOAST_ACTION_KEYS.has(propertyKeyName(property) ?? '')) continue
+        const action = unwrap(property.value as Node)
+        if (action?.type !== 'ObjectExpression') continue
+        const retry = unmarkedToastRetry(action)
+        if (retry) {
+          violations.push({
+            rule: 'action-icon',
+            file,
+            line: lineOf(action),
+            detail: `'${retry}' with no icon → icon: RefreshCw`,
+          })
+        }
+      }
       let label: string | undefined
       let icon: string | undefined
       let command = false

@@ -58,10 +58,10 @@ export function ServerModal({ server, configuration }: ServerModalProps) {
       if (!result.ok) {
         setError(result.error)
       } else if (result.unchanged) {
-        setMessage('Already connected to this server.')
+        setMessage('Already connected to this server')
       }
     } catch {
-      setError("Couldn't change server.")
+      setError("Couldn't switch servers")
     } finally {
       requestInFlight.current = false
       setPending(false)

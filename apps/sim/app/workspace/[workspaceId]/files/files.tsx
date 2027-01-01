@@ -15,7 +15,7 @@ import {
   toast,
   Upload,
 } from '@sim/emcn'
-import { Download } from '@sim/emcn/icons'
+import { Download, RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
@@ -1199,7 +1199,7 @@ function FilesContent() {
     setSaveStatus(status)
     if (status === 'error' && retry) {
       toast.error(`Couldn't save "${selectedFileRef.current?.name ?? 'file'}"`, {
-        action: { label: 'Try again', onClick: () => void retry() },
+        action: { label: 'Try again', icon: RefreshCw, onClick: () => void retry() },
       })
     }
   }, [])

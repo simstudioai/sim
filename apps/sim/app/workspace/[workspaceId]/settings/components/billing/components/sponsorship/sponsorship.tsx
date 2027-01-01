@@ -14,6 +14,7 @@ import {
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatDollars } from '@sim/utils/formatting'
 import { useQueryState } from 'nuqs'
@@ -111,7 +112,7 @@ export function useSponsorshipActions(
           onError: (error) => {
             logger.error('Failed to confirm sponsorship continuation', { error })
             toastError("Couldn't continue on paid", error, {
-              action: { label: 'Try again', onClick: confirmSetup },
+              action: { label: 'Try again', icon: RefreshCw, onClick: confirmSetup },
             })
           },
         }

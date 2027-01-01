@@ -837,6 +837,27 @@ describe('action-icon retry chips', () => {
     ].join('\n')
     expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([])
   })
+
+  it('flags a toast action labelled Try again or Retry with no icon', () => {
+    const source = [
+      "toast.error('x', { action: { label: 'Try again', onClick: retry } })",
+      "toastError('x', e, { secondaryAction: { label: 'Retry', onClick: retry } })",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'action-icon')).toEqual([1, 2])
+    expect(hits(COMPONENT, source, 'action-icon')).toEqual([
+      "'Try again' with no icon → icon: RefreshCw",
+      "'Retry' with no icon → icon: RefreshCw",
+    ])
+  })
+
+  it('leaves a marked or spread toast action and other action labels alone', () => {
+    const source = [
+      "toast.error('x', { action: { label: 'Try again', icon: RefreshCw, onClick: retry } })",
+      "toast.error('x', { action: { ...retryAction, label: 'Try again' } })",
+      "toast.success('x', { action: { label: 'View', onClick: open } })",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'action-icon')).toEqual([])
+  })
 })
 
 describe('icon-button-resize', () => {

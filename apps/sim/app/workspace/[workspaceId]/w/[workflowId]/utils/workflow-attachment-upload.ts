@@ -52,7 +52,7 @@ export async function uploadWorkflowAttachments({
       uploadedFiles.push(result)
     } catch (uploadError) {
       throw new Error(
-        `Couldn't upload ${fileData.name}: ${getUserFacingErrorMessage(uploadError, 'Try again')}`
+        `Couldn't upload ${fileData.name} (${getUserFacingErrorMessage(uploadError, 'Try again')})`
       )
     }
   }

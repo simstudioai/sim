@@ -239,7 +239,7 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
     }
 
     if (changeInFlight) {
-      return { ok: false, error: 'A server change is already in progress.' }
+      return { ok: false, error: 'A server change is already in progress' }
     }
     changeInFlight = true
     try {
@@ -262,17 +262,10 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
       })
       if (surviving.length > 0) {
         logger.error('Refusing to change server; deployment-scoped state survived', { surviving })
-        // Deliberately describes the whole teardown, not just what failed. The
-        // stores clear independently, so one may already be empty by now, and
-        // there is nothing to roll back to — a revoked cookie jar and deleted
-        // security-scoped bookmarks cannot be un-deleted. Saying "some may have
-        // been cleared" is the honest account, and a retry is safe: clearing an
-        // already-empty store succeeds, so it finishes the job rather than
-        // repeating it.
-        return {
-          ok: false,
-          error: `Couldn't clear ${surviving.join(' or ')} from the current server, so the server was not changed. Some local access may already have been cleared. Try again to finish, or sign out first.`,
-        }
+        // A retry is safe: the stores clear independently and clearing an
+        // already-empty one succeeds, so it finishes the job rather than
+        // repeating it. What survived goes to the log above.
+        return { ok: false, error: "Couldn't switch servers. Try again, or sign out first" }
       }
 
       const transaction: {
@@ -291,7 +284,7 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
           logger.error('Refusing to change server while account-data recovery is active')
           return {
             ok: false,
-            error: 'Finish signing out or restart Sim before changing servers.',
+            error: 'Finish signing out or restart Sim before changing servers',
           }
         }
       } catch (error) {

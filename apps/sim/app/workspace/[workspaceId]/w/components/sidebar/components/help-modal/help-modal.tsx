@@ -267,7 +267,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
             type='file'
             title='Attach images'
             label='Drop images here or click to browse'
-            description='PNG, JPEG, WebP, GIF (max 20MB each)'
+            description='PNG, JPEG, WebP, GIF (max 20 MB each)'
             accept={ACCEPTED_IMAGE_TYPES.join(',')}
             multiple
             onChange={processFiles}

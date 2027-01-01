@@ -51,6 +51,7 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
         <ReviewSection
           title='Awaiting review'
           emptyLabel='No documents awaiting review'
+          errorFallback="Couldn't load documents awaiting review"
           dateLabel='Archives {date} if unanswered'
           workspaceId={workspaceId}
           query={awaiting}
@@ -59,6 +60,7 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
         <ReviewSection
           title='Archived'
           emptyLabel='No archived documents'
+          errorFallback="Couldn't load archived documents"
           dateLabel='Archived {date}'
           workspaceId={workspaceId}
           query={archived}
@@ -81,6 +83,7 @@ const ANSWER_LABELS: Record<
 interface ReviewSectionProps {
   title: string
   emptyLabel: string
+  errorFallback: string
   /** How a row's date reads, `{date}` standing for it. */
   dateLabel: string
   workspaceId: string
@@ -95,6 +98,7 @@ interface ReviewSectionProps {
 function ReviewSection({
   title,
   emptyLabel,
+  errorFallback,
   dateLabel,
   workspaceId,
   query,
@@ -106,9 +110,7 @@ function ReviewSection({
   const loadFailed = query.error && (blocked || !query.isFetchNextPageError)
   return (
     <SettingsSection label={title}>
-      {loadFailed && (
-        <QueryLoadError query={query} fallback={`Couldn't load ${title.toLowerCase()}`} />
-      )}
+      {loadFailed && <QueryLoadError query={query} fallback={errorFallback} />}
       {documents.length === 0 ? (
         !loadFailed && <EmptyLine>{emptyLabel}</EmptyLine>
       ) : (
