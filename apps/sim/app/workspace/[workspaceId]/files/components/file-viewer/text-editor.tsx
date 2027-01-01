@@ -186,7 +186,7 @@ export const TextEditor = memo(function TextEditor({
   useEffect(() => {
     if (!isResizing) return
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       const container = containerRef.current
       if (!container) return
       const rect = container.getBoundingClientRect()
@@ -197,16 +197,18 @@ export const TextEditor = memo(function TextEditor({
       setSplitPct(Math.min(SPLIT_MAX_PCT, Math.max(SPLIT_MIN_PCT, pct)))
     }
 
-    const handleMouseUp = () => setIsResizing(false)
+    const handlePointerUp = () => setIsResizing(false)
 
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
+    document.addEventListener('pointermove', handlePointerMove)
+    document.addEventListener('pointerup', handlePointerUp)
+    document.addEventListener('pointercancel', handlePointerUp)
     document.body.style.cursor = 'ew-resize'
     document.body.style.userSelect = 'none'
 
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
+      document.removeEventListener('pointermove', handlePointerMove)
+      document.removeEventListener('pointerup', handlePointerUp)
+      document.removeEventListener('pointercancel', handlePointerUp)
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
     }
@@ -403,7 +405,9 @@ export const TextEditor = memo(function TextEditor({
                 <div className='h-full w-px bg-[var(--border)]' />
                 <PanelResizer
                   className='absolute top-0 -left-0.75 z-10 h-full w-1.5'
-                  onMouseDown={() => setIsResizing(true)}
+                  onPointerDown={(e) => {
+                    if (e.button === 0) setIsResizing(true)
+                  }}
                   onStep={handleSplitStep}
                   aria-label='Resize split'
                   aria-controls={sourcePaneId}

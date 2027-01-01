@@ -74,7 +74,7 @@ export function stepPanelSize(
 
 export interface PanelResizerProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
-  'role' | 'tabIndex' | 'aria-orientation' | 'onKeyDown' | 'aria-valuenow'
+  'role' | 'tabIndex' | 'aria-orientation' | 'onKeyDown' | 'aria-valuenow' | 'onMouseDown'
 > {
   /** Names the pane it sizes: `Resize log details panel`. */
   'aria-label': string
@@ -96,8 +96,9 @@ export interface PanelResizerProps extends Omit<
 /**
  * The one resize handle between two panes: a `separator` that takes focus, moves with the arrow
  * keys along its axis and Home/End (`onStep`, sized with {@link stepPanelSize}), reports its
- * value, and starts a drag from the caller's `onPointerDown` (or `onMouseDown`). Position and hit
- * area come from `className`.
+ * value, and starts a drag from the caller's `onPointerDown` (mouse, touch and pen alike; track the
+ * drag with `pointermove`, `pointerup` and `pointercancel`). Position and hit area come from
+ * `className`.
  *
  * @example
  * <PanelResizer aria-label='Resize log details panel' value={width} aria-valuemin={320}

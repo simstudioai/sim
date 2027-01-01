@@ -8,13 +8,14 @@ import {
   DropdownMenuTrigger,
   focusRingClass,
 } from '@sim/emcn'
-import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
+import { ChevronDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import { isEqual } from 'es-toolkit'
 import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { EnvVarDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/env-var-dropdown'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
+import { TextareaResizeGrip } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/textarea-resize-grip'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
@@ -115,12 +116,6 @@ export function MessagesInput({
   const overlayRefs = useRef<Record<string, HTMLDivElement | null>>({})
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
   const userResizedRef = useRef<Record<string, boolean>>({})
-  const isResizingRef = useRef(false)
-  const resizeStateRef = useRef<{
-    fieldId: string
-    startY: number
-    startHeight: number
-  } | null>(null)
 
   /**
    * Updates a specific message's content
@@ -296,64 +291,32 @@ export function MessagesInput({
     [syncOverlay]
   )
 
-  const handleResizeStart = useCallback(
-    (fieldId: string, e: React.MouseEvent<HTMLDivElement>) => {
-      e.preventDefault()
-      e.stopPropagation()
+  const getFieldHeight = (fieldId: string) => {
+    const textarea = textareaRefs.current[fieldId]
+    return textarea?.offsetHeight || textarea?.scrollHeight || MIN_TEXTAREA_HEIGHT_PX
+  }
 
-      const textarea = textareaRefs.current[fieldId]
-      if (!textarea) return
+  const resizeField = (fieldId: string, nextHeight: number) => {
+    const textarea = textareaRefs.current[fieldId]
+    const overlay = overlayRefs.current[fieldId]
 
-      const startHeight = textarea.offsetHeight || textarea.scrollHeight || MIN_TEXTAREA_HEIGHT_PX
+    if (textarea) {
+      textarea.style.height = `${nextHeight}px`
+    }
 
-      isResizingRef.current = true
-      resizeStateRef.current = {
-        fieldId,
-        startY: e.clientY,
-        startHeight,
+    if (overlay) {
+      overlay.style.height = `${nextHeight}px`
+      if (textarea) {
+        overlay.scrollTop = textarea.scrollTop
+        overlay.scrollLeft = textarea.scrollLeft
       }
+    }
+  }
 
-      const handleMouseMove = (moveEvent: MouseEvent) => {
-        if (!isResizingRef.current || !resizeStateRef.current) return
-
-        const { fieldId: activeFieldId, startY, startHeight } = resizeStateRef.current
-        const deltaY = moveEvent.clientY - startY
-        const nextHeight = Math.max(MIN_TEXTAREA_HEIGHT_PX, startHeight + deltaY)
-
-        const activeTextarea = textareaRefs.current[activeFieldId]
-        const overlay = overlayRefs.current[activeFieldId]
-
-        if (activeTextarea) {
-          activeTextarea.style.height = `${nextHeight}px`
-        }
-
-        if (overlay) {
-          overlay.style.height = `${nextHeight}px`
-          if (activeTextarea) {
-            overlay.scrollTop = activeTextarea.scrollTop
-            overlay.scrollLeft = activeTextarea.scrollLeft
-          }
-        }
-      }
-
-      const handleMouseUp = () => {
-        if (resizeStateRef.current) {
-          const { fieldId: activeFieldId } = resizeStateRef.current
-          userResizedRef.current[activeFieldId] = true
-          syncOverlay(activeFieldId)
-        }
-
-        isResizingRef.current = false
-        resizeStateRef.current = null
-        document.removeEventListener('mousemove', handleMouseMove)
-        document.removeEventListener('mouseup', handleMouseUp)
-      }
-
-      document.addEventListener('mousemove', handleMouseMove)
-      document.addEventListener('mouseup', handleMouseUp)
-    },
-    [syncOverlay]
-  )
+  const finishFieldResize = (fieldId: string) => {
+    userResizedRef.current[fieldId] = true
+    syncOverlay(fieldId)
+  }
 
   useLayoutEffect(() => {
     currentMessages.forEach((_, index) => {
@@ -597,17 +560,13 @@ export function MessagesInput({
                   />
 
                   {!isPreview && !disabled && (
-                    <div
-                      role='separator'
-                      aria-orientation='horizontal'
-                      className='absolute right-1 bottom-1 z-3 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-5)]'
-                      onMouseDown={(e) => handleResizeStart(fieldId, e)}
-                      onDragStart={(e) => {
-                        e.preventDefault()
-                      }}
-                    >
-                      <ChevronsUpDown className='size-3 text-[var(--text-muted)]' />
-                    </div>
+                    <TextareaResizeGrip
+                      className='z-3'
+                      getStartHeight={() => getFieldHeight(fieldId)}
+                      minHeight={MIN_TEXTAREA_HEIGHT_PX}
+                      onResize={(height) => resizeField(fieldId, height)}
+                      onResizeEnd={() => finishFieldResize(fieldId)}
+                    />
                   )}
                 </div>
               </>
