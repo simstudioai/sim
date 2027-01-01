@@ -5,7 +5,6 @@ import { Chip, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from 
 import { PanelLeft, Search } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
-import { formatShortcut } from '@/lib/core/utils/platform'
 import { DOCS_URL, SLACK_COMMUNITY_URL } from '@/lib/help-links'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { captureEvent } from '@/lib/posthog/client'
@@ -25,7 +24,7 @@ import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organ
 import { OrganizationSettingsSidebar } from '@/app/o/[organizationId]/settings/organization-settings-sidebar'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
-import { createCommands } from '@/app/workspace/[workspaceId]/utils/commands'
+import { createCommands, formatCommandShortcut } from '@/app/workspace/[workspaceId]/utils/commands'
 import {
   HelpModal,
   isNavItemActive,
@@ -40,7 +39,10 @@ import {
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
-import { isSidebarBackgroundClick } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
+import {
+  isSidebarBackgroundClick,
+  isSidebarSelectionEscape,
+} from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { usePostHog } from '@/hooks/use-posthog'
 import { useFolderStore } from '@/stores/folders/store'
@@ -166,8 +168,11 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   }
 
   const handleSidebarClick = (event: React.MouseEvent<HTMLElement>) => {
-    if (!isSidebarBackgroundClick(event)) return
-    useFolderStore.getState().clearChatSelection()
+    if (isSidebarBackgroundClick(event)) useFolderStore.getState().clearChatSelection()
+  }
+
+  const handleSidebarKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (isSidebarSelectionEscape(event)) useFolderStore.getState().clearChatSelection()
   }
 
   useRegisterGlobalCommands(() =>
@@ -190,12 +195,12 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
 
   return (
     <div className='relative h-full'>
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a click on the sidebar's empty background clears the chat selection; there is no background for the keyboard to activate */}
       <aside
         className='group/rail sidebar-container relative h-full overflow-hidden bg-[var(--surface-1)] [&_.group.cursor-pointer]:duration-0'
         data-collapsed={isCollapsed || undefined}
         aria-label='Organization sidebar'
         onClick={handleSidebarClick}
+        onKeyDown={handleSidebarKeyDown}
       >
         <div className='flex h-full flex-col'>
           {/* The peek card already sits below the lane; reserving it again doubles the offset. */}
@@ -226,7 +231,11 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                 isCollapsed ? 'w-0 opacity-0' : 'w-16.5 [[data-sim-desktop-title-bar=inset]_&]:w-8'
               )}
             >
-              <SidebarTooltip label='Search' enabled={!isCollapsed} shortcut={formatShortcut('K')}>
+              <SidebarTooltip
+                label='Search'
+                enabled={!isCollapsed}
+                shortcut={formatCommandShortcut('open-search')}
+              >
                 <Chip
                   leftIcon={Search}
                   aria-label='Search'
@@ -237,7 +246,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
               <SidebarTooltip
                 label='Collapse sidebar'
                 enabled={!isCollapsed}
-                shortcut={formatShortcut('B')}
+                shortcut={formatCommandShortcut('toggle-sidebar')}
               >
                 <Chip
                   leftIcon={PanelLeft}

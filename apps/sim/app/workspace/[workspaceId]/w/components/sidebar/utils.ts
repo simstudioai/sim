@@ -1,4 +1,4 @@
-import type { MouseEvent, PointerEvent } from 'react'
+import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import type { MothershipResource } from '@/lib/mothership/resource-types'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
@@ -22,6 +22,19 @@ export function isSidebarBackgroundClick(event: MouseEvent<HTMLElement>): boolea
     !event.target.closest(
       'a, button, input, textarea, select, [role="button"], [contenteditable]:not([contenteditable="false"])'
     )
+  )
+}
+
+/**
+ * An Escape pressed inside the sidebar itself that nothing else handled: a rename field or menu
+ * that closes on Escape keeps it, and a portaled overlay is outside the sidebar.
+ */
+export function isSidebarSelectionEscape(event: KeyboardEvent<HTMLElement>): boolean {
+  return (
+    event.key === 'Escape' &&
+    !event.defaultPrevented &&
+    event.target instanceof Node &&
+    event.currentTarget.contains(event.target)
   )
 }
 

@@ -1,11 +1,13 @@
 ---
 title: Keyboard shortcuts
-description: Keyboard and pointer controls for workspace navigation, workflows, and tables.
+description: Keyboard and pointer controls for navigation, workflows, chat, lists, logs, files, and tables.
 ---
 
 `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux. Shortcuts act on whatever has focus. [Sim Desktop](/desktop#keyboard-shortcuts) adds window, tab, and browser shortcuts.
 
 ## Workspace navigation
+
+`Mod` + `K` and `Mod` + `B` also work in your organization.
 
 | Shortcut | Action |
 | --- | --- |
@@ -24,25 +26,81 @@ description: Keyboard and pointer controls for workspace navigation, workflows, 
 | --- | --- |
 | `Mod` + `Enter` | Run the workflow, or stop it while running |
 | `Mod` + `Shift` + `A` | Add an Agent block to the active workflow |
-| `Mod` + `Z` | Undo |
-| `Mod` + `Shift` + `Z` | Redo |
-| `Mod` + `C` / `X` / `V` | Copy / cut / paste selected blocks |
-| `Delete` or `Backspace` | Delete selected blocks or connections |
-| `Shift` + `L` | Auto layout the workflow |
 | `Mod` + `Shift` + `F` | Fit the workflow to the view |
 | `Mod` + `F` | Open workflow search and replace |
 | `Mod` + `Shift` + `Enter` | Accept Sim's proposed workflow changes |
 | `Mod` + `Alt` + `F` | Open Toolbar and focus its search |
 | `Mod` + `D` | Clear the editor's Logs panel; persisted run logs remain |
 
+### Canvas
+
+These need focus outside a text field.
+
+| Shortcut | Action |
+| --- | --- |
+| `Mod` + `Z` | Undo |
+| `Mod` + `Shift` + `Z` | Redo |
+| `Mod` + `C` / `X` / `V` | Copy / cut / paste selected blocks |
+| `Delete` or `Backspace` | Delete selected blocks or connections |
+| Arrow keys | With one block selected, select the next or previous block |
+| `Shift` + `L` | Auto layout the workflow |
+| `Escape` | Cancel the connection you're dragging |
+
 ### Pointer controls
 
 | Task | Control |
 | --- | --- |
-| Pan the builder | Middle-drag, left-drag in Hand mode, or scroll / use a trackpad |
-| Select multiple blocks | Left-drag on empty space in Select mode, or `Shift` + drag in Hand mode |
+| Pan the builder | Middle-drag, left-drag in **Mover** mode, or scroll / use a trackpad |
+| Select multiple blocks | Left-drag on empty space in **Pointer** mode, or `Shift` + drag in **Mover** mode |
 | Move a block | Left-drag its header |
 | Add blocks to the selection | `Mod` or `Shift` + click |
+
+### Test chat
+
+| Shortcut | Action |
+| --- | --- |
+| `Enter` | Send the message |
+| `↑` / `↓` | Step through messages you sent |
+
+## Chat
+
+| Shortcut | Action |
+| --- | --- |
+| `Enter` | Send the message |
+| `Shift` + `Enter` | Start a new line |
+| `↑` / `↓` | In an empty message box, edit your queued message or step through messages you sent |
+| `Mod` + `F` | Find in the chat |
+| `@` | Reference a resource, such as a workflow or file |
+| `/` | Add a skill |
+
+## Lists
+
+In the Files, Tables, and Knowledge lists, outside a text field:
+
+| Shortcut | Action |
+| --- | --- |
+| `Mod` + click | Select or deselect a row |
+| `Shift` + click | Select a range of rows |
+| `Mod` + `A` | Select all rows |
+| `Escape` | Clear the selection |
+| `Delete` or `Backspace` | Delete the selected rows, after you confirm |
+| `Enter` | Open the focused row |
+| `Shift` + `F10` or `Menu` | Open the focused row's menu |
+
+## Logs
+
+| Shortcut | Action |
+| --- | --- |
+| `↑` / `↓` | Select the previous or next run |
+| `Enter` | Open or close the selected run's details |
+| `Escape` | Close the details |
+
+## Files
+
+| Shortcut | Action |
+| --- | --- |
+| `Mod` + `F` | Find files by name in the list, or find in the open file |
+| `Mod` + `S` | Save the open file, or the knowledge chunk you're editing |
 
 ## Tables
 

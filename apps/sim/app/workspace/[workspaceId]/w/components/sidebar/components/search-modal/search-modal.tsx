@@ -54,7 +54,6 @@ import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-kn
 import { supportsAtomicBrowserPanelOcclusion } from '@/lib/browser-agent/transport'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
-import { formatShortcut } from '@/lib/core/utils/platform'
 import { getFolderPathNames } from '@/lib/folders/tree'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
@@ -64,6 +63,7 @@ import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folde
 import { copyRecordId, copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useCanOpenFileShare } from '@/app/workspace/[workspaceId]/files/components/share-modal/share-access'
 import { useInvokeGlobalCommand } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
+import { formatCommandShortcut } from '@/app/workspace/[workspaceId]/utils/commands'
 import { MemoizedActionItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
 import { SearchEntryGroup } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/search-groups'
 import type {
@@ -331,7 +331,7 @@ function SearchModalContent({
         name: 'Run workflow',
         keywords: 'execute start play test',
         icon: PlayOutline,
-        shortcut: formatShortcut('Enter'),
+        shortcut: formatCommandShortcut('run-workflow'),
         context: 'workflow',
         run: invoke('run-workflow'),
       })
@@ -353,7 +353,7 @@ function SearchModalContent({
         name: 'Fit workflow to view',
         keywords: 'zoom center recenter canvas reset',
         icon: SelectAll,
-        shortcut: formatShortcut('F', { shift: true }),
+        shortcut: formatCommandShortcut('fit-to-view'),
         context: 'workflow',
         run: invoke('fit-to-view'),
       },
@@ -375,6 +375,7 @@ function SearchModalContent({
         keywords: 'create add build workflows',
         exactQueries: ['workflows'],
         icon: Plus,
+        shortcut: formatCommandShortcut('add-workflow'),
         context: 'global',
         run: onCreateWorkflow,
       })

@@ -113,6 +113,7 @@
     "check:route-boundaries": "bun run scripts/check-route-boundaries.ts",
     "check:docs-retired-terms": "bun run scripts/check-docs-retired-terms.ts",
     "check:docs-settings-paths": "bun run scripts/check-docs-settings-paths.ts",
+    "check:docs-shortcuts": "bun run scripts/check-docs-shortcuts.ts",
     "check:source-conventions": "bun run scripts/check-source-conventions.ts",
     "check:deleted-styles": "bun run scripts/check-deleted-styles.ts",
     "check:test-types": "bun run scripts/check-test-types.ts",
