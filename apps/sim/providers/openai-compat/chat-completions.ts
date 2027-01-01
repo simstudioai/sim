@@ -219,9 +219,9 @@ export async function executeChatCompletionRequest(
 
     Object.assign(payload, resolveRequestFields(config.requestFields, false))
     const initialCallTime = Date.now()
-    const originalToolChoice = payload.tool_choice
     const forcedTools = preparedTools?.forcedTools || []
     let usedForcedTools: string[] = []
+    let toolChoice = payload.tool_choice
 
     let currentResponse = await client.chat.completions.create(
       await prepareConversationGeneration(request, 'chat-completions', payload),
@@ -259,7 +259,7 @@ export async function executeChatCompletionRequest(
 
     const forcedToolResult = checkForForcedToolUsageOpenAI(
       currentResponse,
-      originalToolChoice ?? 'auto',
+      toolChoice ?? 'auto',
       providerName,
       forcedTools,
       usedForcedTools
@@ -455,18 +455,18 @@ export async function executeChatCompletionRequest(
       const thisToolsTime = Date.now() - toolsStartTime
       toolsTime += thisToolsTime
 
+      if (typeof toolChoice === 'object' && hasUsedForcedTool && forcedTools.length > 0) {
+        const remainingTools = forcedTools.filter((tool) => !usedForcedTools.includes(tool))
+        toolChoice =
+          remainingTools.length > 0
+            ? { type: 'function', function: { name: remainingTools[0] } }
+            : 'auto'
+      }
+
       const nextPayload = {
         ...payload,
         messages: currentMessages,
-      }
-
-      if (typeof originalToolChoice === 'object' && hasUsedForcedTool && forcedTools.length > 0) {
-        const remainingTools = forcedTools.filter((tool) => !usedForcedTools.includes(tool))
-        if (remainingTools.length > 0) {
-          nextPayload.tool_choice = { type: 'function', function: { name: remainingTools[0] } }
-        } else {
-          nextPayload.tool_choice = 'auto'
-        }
+        tool_choice: toolChoice,
       }
 
       const nextModelStartTime = Date.now()
@@ -484,7 +484,7 @@ export async function executeChatCompletionRequest(
       }
       const nextForcedToolResult = checkForForcedToolUsageOpenAI(
         currentResponse,
-        nextPayload.tool_choice ?? 'auto',
+        toolChoice ?? 'auto',
         providerName,
         forcedTools,
         usedForcedTools

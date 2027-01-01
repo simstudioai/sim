@@ -7,7 +7,10 @@ import {
   type AnthropicUsageLike,
   createAnthropicUsageAccumulator,
 } from '@/providers/anthropic/usage'
+import { recordProviderConversationUsage } from '@/providers/conversation-history'
+import type { ModelUsage } from '@/providers/pricing'
 import type { AgentStreamEvent } from '@/providers/stream-events'
+import type { ProviderRequest } from '@/providers/types'
 import { trackForcedToolUsage } from '@/providers/utils'
 
 const logger = createLogger('AnthropicUtils')
@@ -18,6 +21,24 @@ export interface AnthropicStreamComplete {
   /** Assembled thinking text for traces (redacted blocks become `[redacted]`). */
   thinking: string
   nativeContent: Anthropic.Messages.ContentBlock[]
+  stopReason: string | null
+}
+
+/**
+ * Claude models after 5.5 can stop with `schema_enforcement_failed` on an HTTP 200, and the text
+ * sent with it may be cut short. The answer is discarded but its usage still counts. The installed
+ * SDK's stop reasons do not include it yet.
+ *
+ * Source: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+ */
+export async function assertAnthropicSchemaEnforced(
+  request: ProviderRequest,
+  stopReason: string | null | undefined,
+  usage: ModelUsage
+): Promise<void> {
+  if (stopReason !== 'schema_enforcement_failed') return
+  await recordProviderConversationUsage(request, usage)
+  throw new Error("The model's answer did not match the requested response format. Try again.")
 }
 
 /**
@@ -40,6 +61,7 @@ export function createReadableStreamFromAnthropicStream(
         const thinkingBlocks: string[] = []
         let currentThinking = ''
         let usageSnapshot: AnthropicUsageLike = {}
+        let stopReason: string | null = null
         const nativeBlocks = new Map<number, Anthropic.Messages.ContentBlock>()
 
         const flushThinkingBlock = () => {
@@ -60,6 +82,7 @@ export function createReadableStreamFromAnthropicStream(
           }
 
           if (event.type === 'message_delta') {
+            stopReason = event.delta.stop_reason
             usageSnapshot = {
               ...usageSnapshot,
               input_tokens: event.usage.input_tokens ?? usageSnapshot.input_tokens,
@@ -136,6 +159,7 @@ export function createReadableStreamFromAnthropicStream(
             nativeContent: [...nativeBlocks.entries()]
               .sort(([left], [right]) => left - right)
               .map(([, block]) => block),
+            stopReason,
           })
         }
 
