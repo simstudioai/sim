@@ -497,7 +497,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: RETURN_ADDRESS_PLACEHOLDER,
       mode: 'advanced',
       condition: { field: 'operation', value: 'accept_dispute_claim' },
-      wandConfig: RETURN_ADDRESS_WAND,
     },
     {
       id: 'offerType',
@@ -553,7 +552,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: RETURN_ADDRESS_PLACEHOLDER,
       mode: 'advanced',
       condition: { field: 'operation', value: 'make_dispute_offer' },
-      wandConfig: RETURN_ADDRESS_WAND,
     },
     {
       id: 'message',
@@ -601,7 +599,6 @@ export const PayPalBlock: BlockConfig = {
         '[{"evidence_type": "PROOF_OF_FULFILLMENT", "evidence_info": {"tracking_info": [{"carrier_name": "UPS", "tracking_number": "1Z999AA10123456784"}]}, "notes": "Delivered on 2025-01-03"}]',
       condition: { field: 'operation', value: 'provide_dispute_evidence' },
       required: { field: 'operation', value: 'provide_dispute_evidence' },
-      wandConfig: EVIDENCE_WAND,
     },
     {
       id: 'evidenceReturnAddress',
@@ -611,7 +608,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: RETURN_ADDRESS_PLACEHOLDER,
       mode: 'advanced',
       condition: { field: 'operation', value: 'provide_dispute_evidence' },
-      wandConfig: RETURN_ADDRESS_WAND,
     },
     {
       id: 'appealEvidence',
@@ -622,7 +618,6 @@ export const PayPalBlock: BlockConfig = {
         '[{"evidence_type": "PROOF_OF_DELIVERY_SIGNATURE", "notes": "Signed for by the buyer on 2025-01-03"}]',
       condition: { field: 'operation', value: 'appeal_dispute' },
       required: { field: 'operation', value: 'appeal_dispute' },
-      wandConfig: EVIDENCE_WAND,
     },
     {
       id: 'appealReturnAddress',
@@ -632,7 +627,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: RETURN_ADDRESS_PLACEHOLDER,
       mode: 'advanced',
       condition: { field: 'operation', value: 'appeal_dispute' },
-      wandConfig: RETURN_ADDRESS_WAND,
     },
     {
       id: 'notes',
@@ -1325,7 +1319,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: '2025-01-01T00:00:00.000Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_disputes' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'createTimeBefore',
@@ -1334,7 +1327,6 @@ export const PayPalBlock: BlockConfig = {
       placeholder: '2025-01-31T23:59:59.000Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_disputes' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'disputePage',
