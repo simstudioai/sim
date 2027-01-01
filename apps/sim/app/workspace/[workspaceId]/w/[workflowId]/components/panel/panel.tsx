@@ -902,6 +902,8 @@ export const Panel = memo(function Panel() {
                   !_hasHydrated || activeTab === 'copilot' ? 'flex h-full flex-col' : 'hidden'
                 }
                 data-tab-content='copilot'
+                // The chat's transcript takes focus; Delete or ⌘V there must not edit the canvas.
+                data-canvas-keys='off'
               >
                 {/* Copilot Header */}
                 <PanelSectionHeader>

@@ -122,7 +122,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
         }}
         defaultAction='none'
         title={`Revoke ${pending?.label ?? 'app'}`}
-        text="It's signed out for every member. Members can reconnect"
+        text="It's signed out for every member. Members can reconnect unless a permission group blocks it"
         confirm={{
           label: 'Revoke',
           onClick: confirmRevoke,
