@@ -43,6 +43,7 @@ import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
 import { getAllBlocks, getBlock } from '@/blocks'
 import { BlockType } from '@/executor/constants'
 import { isRetryableBlockError } from '@/executor/execution/block-retry'
+import type { SideEffectPolicy } from '@/executor/execution/types'
 import { AgentBlockHandler } from '@/executor/handlers/agent/handler'
 import * as agentMemory from '@/executor/handlers/agent/memory'
 import type { AgentInputs, Message } from '@/executor/handlers/agent/types'
@@ -87,6 +88,7 @@ vi.mock('@/lib/internal/llm/bedrock-credential', () => llmBedrockCredentialMock)
 
 vi.mock('@/lib/memory/agent-turn-session', () => ({
   openAgentTurnSession: mockOpenAgentTurnSession,
+  findStoredAgentConversation: async () => undefined,
 }))
 
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({
@@ -525,13 +527,19 @@ describe('AgentBlockHandler', () => {
     }
 
     it.each([
-      ['with memory as resending its prompt', 'conversation', true],
-      ['without memory as not saying', 'none', undefined],
-    ] as const)('marks an agent %s', async (_label, memoryType, reusesPrompt) => {
+      ['with memory as resending its prompt', 'conversation', undefined, true],
+      [
+        'whose run saves no memory as not saying',
+        'conversation',
+        {} as SideEffectPolicy,
+        undefined,
+      ],
+      ['without memory as not saying', 'none', undefined, undefined],
+    ] as const)('marks an agent %s', async (_label, memoryType, sideEffects, reusesPrompt) => {
       vi.spyOn(agentMemory.memoryService, 'fetchMemoryMessages').mockResolvedValue([])
       vi.spyOn(agentMemory.memoryService, 'appendToMemory').mockResolvedValue()
 
-      await handler.execute(mockContext, mockBlock, { ...inputs, memoryType })
+      await handler.execute({ ...mockContext, sideEffects }, mockBlock, { ...inputs, memoryType })
 
       expect(mockExecuteProviderRequest.mock.calls[0][1].reusesPrompt).toBe(reusesPrompt)
     })

@@ -34,6 +34,9 @@ const window = {
   to: anchor,
 } as const
 
+/** The organization's rows {@link seedLedger} puts in the window: in each workspace, and in all. */
+const WINDOW_ROWS = { dominant: 16_200, minor: 2_700, organization: 18_900 } as const
+
 /**
  * Ledger rows a minute apart over sixty days. The organization's rows go mostly to the dominant
  * workspace and an eighth to the minor one, and an unrelated organization's workspace holds as
@@ -99,6 +102,15 @@ async function awaitSnapshotsAfter(xid: string) {
 const coveringScan = (nodes: PlanNode[]) =>
   nodes.find((node) => node['Index Name'] === COVERING_INDEX)
 
+/** The rows a scan read in all its loops: those it returned and those its filter dropped. */
+const rowsRead = (scan?: PlanNode) =>
+  ((scan?.['Actual Rows'] ?? 0) + (scan?.['Rows Removed by Filter'] ?? 0)) *
+  (scan?.['Actual Loops'] ?? 0)
+
+/** The plan PostgreSQL chose, shown when a read does not use the index expected of it. */
+const describePlan = (nodes: PlanNode[]) =>
+  JSON.stringify(nodes.map((node) => [node['Node Type'], node['Index Name']]))
+
 describe('Workspaces drill-down plans in PostgreSQL', () => {
   beforeAll(async () => {
     assertDisposableTestDatabaseUrl(process.env.DATABASE_URL ?? '')
@@ -160,19 +172,26 @@ describe('Workspaces drill-down plans in PostgreSQL', () => {
     'reads the $label of the $share workspace index-only from its rows in the window',
     async ({ share, read }) => {
       const scope = buildUsageAnalyticsScope(organization, window, workspaces[share])
-      const scan = coveringScan(await explainCaptured(db, () => read(scope)))
-      expect(scan?.['Node Type']).toBe('Index Only Scan')
+      const nodes = await explainCaptured(db, () => read(scope), { analyze: true })
+      const scan = coveringScan(nodes)
+      expect(scan?.['Node Type'], describePlan(nodes)).toBe('Index Only Scan')
       expect(scan?.['Index Cond']).toMatch(/^\(\(workspace_id = .+\) AND \(created_at >= .+\)/)
+      expect(rowsRead(scan), describePlan(nodes)).toBeGreaterThan(0)
+      expect(rowsRead(scan), describePlan(nodes)).toBeLessThanOrEqual(WINDOW_ROWS[share])
     }
   )
 
   it('reads the organization-wide workflow ranking index-only from its rows with a workflow', async () => {
     const scope = buildUsageAnalyticsScope(organization, window)
-    const nodes = await explainCaptured(db, () => readUsageBreakdown(scope, 'workflow'))
+    const nodes = await explainCaptured(db, () => readUsageBreakdown(scope, 'workflow'), {
+      analyze: true,
+    })
     const scan = nodes.find(
       (node) => node['Index Name'] === 'usage_log_billing_entity_workflow_created_at_idx'
     )
-    expect(scan?.['Node Type']).toBe('Index Only Scan')
+    expect(scan?.['Node Type'], describePlan(nodes)).toBe('Index Only Scan')
     expect(scan?.['Index Cond']).toMatch(/billing_entity_id = .+\) AND \(created_at >= /)
+    expect(rowsRead(scan), describePlan(nodes)).toBeGreaterThan(0)
+    expect(rowsRead(scan), describePlan(nodes)).toBeLessThanOrEqual(WINDOW_ROWS.organization)
   })
 })

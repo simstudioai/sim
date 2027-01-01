@@ -3032,7 +3032,7 @@ export class AgentBlockHandler implements BlockHandler {
       verbosity: inputs.verbosity,
       thinkingLevel: inputs.thinkingLevel,
       promptCaching: inputs.promptCaching === true,
-      reusesPrompt: inputs.memoryType && inputs.memoryType !== 'none' ? true : undefined,
+      reusesPrompt: persistsMemory(ctx, inputs) || undefined,
       /** Agent-events remains the opt-in for exposing thinking and tool lifecycle events. */
       agentEvents: streaming && ctx.metadata?.agentEvents === true,
     }
