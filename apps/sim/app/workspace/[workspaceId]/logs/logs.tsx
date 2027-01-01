@@ -852,7 +852,7 @@ export default function Logs() {
   const menuActsOnSelection = contextMenuLog !== null && selectedRowIds.has(contextMenuLog.id)
 
   const openPurge = useCallback((targets: WorkflowLogSummary[]) => {
-    setPurgeRunIds(targets.flatMap((log) => log.executionId ?? []))
+    setPurgeRunIds([...new Set(targets.flatMap((log) => log.executionId ?? []))])
     setIsPurgeOpen(true)
   }, [])
 

@@ -378,8 +378,9 @@ export async function addLargeValueReference(
   const execDb = dbFor('exec')
 
   const [existingRef] = await execDb
-    .select({ key: executionLargeValueReferences.key })
+    .select({ deletedAt: executionLargeValues.deletedAt })
     .from(executionLargeValueReferences)
+    .leftJoin(executionLargeValues, eq(executionLargeValues.key, executionLargeValueReferences.key))
     .where(
       and(
         eq(executionLargeValueReferences.workspaceId, workspaceId),
@@ -390,8 +391,9 @@ export async function addLargeValueReference(
     )
     .limit(1)
 
+  /** A purge only marks a value whose recorded uses are of the runs it purges. */
   if (existingRef) {
-    return true
+    return existingRef.deletedAt === null
   }
 
   const existingRefs = await execDb

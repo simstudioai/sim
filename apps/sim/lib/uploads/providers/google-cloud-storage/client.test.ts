@@ -53,7 +53,9 @@ vi.mock('@google-cloud/storage', () => ({
 
 vi.mock('@/lib/uploads/config', () => uploadsConfigMock)
 
+import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
 import {
+  abortGcsMultipartUpload,
   completeGcsMultipartUpload,
   deleteFromGcs,
   deleteGcsObjectVersion,
@@ -268,6 +270,22 @@ describe('GCS Client', () => {
       expect(mockFetch.mock.calls[1][0]).toContain(
         'uploadId=provider-upload-1&part-number-marker=1'
       )
+    })
+
+    it('tells an upload that is gone from a bucket that is missing, which both answer 404', async () => {
+      const refusal = (code: string) => {
+        mockFetch.mockResolvedValueOnce(
+          new Response(`<?xml version='1.0'?><Error><Code>${code}</Code></Error>`, { status: 404 })
+        )
+        return abortGcsMultipartUpload('workspace/ws-1/file.bin', 'provider-upload-1').catch(
+          (error: unknown) => error
+        )
+      }
+
+      expect(await refusal('NoSuchUpload')).toMatchObject({ code: 'NoSuchUpload', statusCode: 404 })
+      const missingBucket = await refusal('NoSuchBucket')
+      expect(missingBucket).toMatchObject({ code: 'NoSuchBucket', statusCode: 404 })
+      expect(isObjectNotFoundError(missingBucket)).toBe(false)
     })
 
     it('should complete a multipart upload with sorted parts XML', async () => {

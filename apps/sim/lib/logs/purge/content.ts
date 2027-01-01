@@ -28,7 +28,7 @@ import {
 import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import { deleteProgressMarkers } from '@/lib/logs/execution/progress-markers'
 import { TRACE_STORE_REF_KEY } from '@/lib/logs/execution/trace-store'
-import { contentIdsOf, type PurgeTarget } from '@/lib/logs/purge/plan'
+import { contentIdsOf, type PurgeTarget, runIdIn } from '@/lib/logs/purge/plan'
 import { UPLOAD_SWEEP_EVENT } from '@/lib/logs/purge/upload-sweep-event'
 import { isUsingCloudStorage } from '@/lib/uploads/config'
 import { executionFolder } from '@/lib/uploads/contexts/execution/utils'
@@ -81,7 +81,7 @@ async function readRecordedRun({ runId, kind }: PurgeTarget): Promise<RecordedRu
   return {
     workflowId: run?.workflowId ?? null,
     executionData: toRecord(run?.executionData),
-    /** A key with a dot segment names no object, and storage refuses to delete it. */
+    /** Storage can refuse a key with a dot segment, so its object is deleted only when a folder lists it. */
     fileKeys: toArray(run?.files)
       .flatMap((file) => toStringOrNull(toRecord(file).key) ?? [])
       .filter((key) => !hasDotSegment(key)),
@@ -113,6 +113,10 @@ function runFolderOf(key: string, runIds: ReadonlySet<string>): ExecutionFolder 
     ? folder
     : null
 }
+
+/** Where the files of `folder` were stored while keys had no `execution/` first. */
+const olderExecutionFolder = ({ workspaceId, workflowId, executionId }: ExecutionFolder) =>
+  `${workspaceId}/${workflowId}/${executionId}/`
 
 /** Those of `workflowIds` that are in the workspace now. What they stored before a move came along. */
 async function findWorkflowsIn(
@@ -315,7 +319,7 @@ const storedFolder = (folder: string): string =>
   isUsingCloudStorage() ? folder : sanitizeFileKey(folder)
 
 /** The run id in an execution key, as {@link storedFolder} names its folder. */
-const storedRunName = (key: AnyColumn) => sql`translate(split_part(${key}, '/', 4), '.:', '__')`
+const storedRunName = (key: AnyColumn) => sql`translate(${runIdIn(key)}, '.:', '__')`
 
 interface RunFolders {
   folders: readonly string[]
@@ -439,7 +443,7 @@ interface DeleteObjectsOptions {
 
 /**
  * Deletes the objects at `keys` with their file and upload rows, except stored values that something
- * outside `purging` uses. Returns how many it kept. Repeating it is safe.
+ * outside `purging` uses. Returns the keys it kept. Repeating it is safe.
  *
  * A file's row goes before its object, since a retry finds the file by its object. A stored value's
  * row goes after: should nobody retry, log retention finds the object through that row.
@@ -447,11 +451,11 @@ interface DeleteObjectsOptions {
 async function deleteStoredObjects(
   keys: readonly string[],
   { purging, keepRowsOf, signal }: DeleteObjectsOptions
-): Promise<number> {
-  let kept = 0
+): Promise<string[]> {
+  const kept: string[] = []
   for (const chunk of chunkArray([...keys], KEY_CHUNK_SIZE)) {
     const used = await claimUnusedLargeValues(chunk, purging)
-    kept += used.size
+    kept.push(...used)
     const doomed = chunk.filter((key) => !used.has(key))
     const spentRows = doomed.filter((key) => !keepRowsOf.has(key))
     await deleteFileRows(spentRows.filter((key) => !parseLargeValueStorageKey(key)))
@@ -535,6 +539,7 @@ export async function purgeRunContent(
   )
   if (run.workflowId) workflowIds.add(run.workflowId)
   for (const pause of target.pauses) workflowIds.add(pause.workflowId)
+  for (const workflowId of target.workflowIds) workflowIds.add(workflowId)
 
   /** The log lists every file a caller named in the run's input, whoever stored it. */
   const listed = [...traceKeys, ...run.fileKeys].flatMap((key) => {
@@ -578,7 +583,10 @@ export async function purgeRunContent(
       .filter(isOwnFolder)
   )
   const stored = await listRunObjects({
-    folders: [...folders, ...keyFolders].map(executionFolder),
+    folders: [...folders, ...keyFolders].flatMap((folder) => [
+      executionFolder(folder),
+      olderExecutionFolder(folder),
+    ]),
     runIds,
     workspaceId: target.workspaceId,
     signal,
@@ -608,8 +616,9 @@ export async function purgeRunContent(
     deleteRunJobs(target),
   ])
   const keptTraces = await deleteStoredObjects(doomedTraces, options)
+  const keptKeys = new Set([...usedElsewhere, ...kept, ...keptTraces])
   return {
-    keptValueCount: usedElsewhere.size + kept + keptTraces,
-    fileKeys: [...rowsToKeep].filter((key) => !usedElsewhere.has(key)),
+    keptValueCount: keptKeys.size,
+    fileKeys: [...rowsToKeep].filter((key) => !keptKeys.has(key)),
   }
 }

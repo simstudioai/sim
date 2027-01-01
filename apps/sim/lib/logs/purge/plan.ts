@@ -1,10 +1,13 @@
 import { db } from '@sim/db'
 import {
+  agentMemoryTurn,
   asyncJobs,
   executionLargeValues,
   jobExecutionLogs,
   pausedExecutions,
   resumeQueue,
+  tableRowExecutions,
+  userTableDefinitions,
   workflow,
   workflowExecutionLogs,
   workspace,
@@ -16,6 +19,7 @@ import {
   eq,
   gte,
   inArray,
+  isNotNull,
   isNull,
   lte,
   notExists,
@@ -62,7 +66,7 @@ export interface PurgeTarget {
   runId: string
   /**
    * Where the run is logged. An `unlogged` run has lost its log to retention, and left stored values,
-   * files or the record of a pause behind.
+   * files, agent working state, reports on table cells or the record of a pause behind.
    */
   kind: 'workflow' | 'job' | 'unlogged'
   workspaceId: string
@@ -70,6 +74,8 @@ export interface PurgeTarget {
   jobIds: string[]
   /** Files an `unlogged` run left, which no log lists. */
   fileKeys: string[]
+  /** Workflows whose agents kept working state of an `unlogged` run, which no log names. */
+  workflowIds: string[]
   /**
    * The workflow the run paused in and the ids it was resumed under, one entry for each. A resume logs
    * under the run's own id, but it streams, and stores values too large for its stream, under its own.
@@ -84,6 +90,7 @@ export const contentIdsOf = ({ runId, pauses }: PurgeTarget): string[] => [
 
 interface LoadedRun extends Pick<PurgeTarget, 'runId' | 'kind' | 'workspaceId'> {
   fileKeys?: string[]
+  workflowIds?: string[]
   /** Null for an unlogged run, whose times are the widest that fit what it left. */
   status: string | null
   startedAt: Date
@@ -117,12 +124,16 @@ const notStoredByResume = (executionId: AnyColumn | SQL) =>
       .where(eq(resumeQueue.newExecutionId, executionId))
   )
 
-/** The run an execution file belongs to, which its key names. Older keys have no `execution/` first. */
-const fileRunId = sql<string>`split_part(${workspaceFiles.key}, '/', CASE WHEN ${workspaceFiles.key} LIKE 'execution/%' THEN 4 ELSE 3 END)`
+/** The run that `key`, the key of an execution file, names. Older keys have no `execution/` first. */
+export const runIdIn = (key: AnyColumn) =>
+  sql<string>`split_part(${key}, '/', CASE WHEN ${key} LIKE 'execution/%' THEN 4 ELSE 3 END)`
+
+const fileRunId = runIdIn(workspaceFiles.key)
 
 /**
  * The runs among `runIds`, none of which has a log, that still have something in the workspace. For
- * those in `purgedIds` that is a value the purge kept, not the records of the values it deleted.
+ * those in `purgedIds` that is a value the purge kept, not the records of the values it deleted or of
+ * the agent turns it cleared.
  */
 async function loadUnloggedRuns(
   workspaceId: string,
@@ -130,7 +141,7 @@ async function loadUnloggedRuns(
   purgedIds: string[]
 ): Promise<LoadedRun[]> {
   if (runIds.length === 0) return []
-  const [stored, pauses, files] = await Promise.all([
+  const [stored, pauses, turns, cells, files] = await Promise.all([
     db
       .select({
         runId: executionLargeValues.ownerExecutionId,
@@ -161,6 +172,45 @@ async function loadUnloggedRuns(
       .where(
         and(inArray(pausedExecutions.executionId, runIds), eq(workflow.workspaceId, workspaceId))
       ),
+    /** Retention never removes these. No index covers the run, so the workspace's workflows narrow it. */
+    db
+      .select({
+        runId: agentMemoryTurn.executionId,
+        workflowId: agentMemoryTurn.workflowId,
+        first: agentMemoryTurn.createdAt,
+        last: agentMemoryTurn.updatedAt,
+      })
+      .from(agentMemoryTurn)
+      .innerJoin(workflow, eq(workflow.id, agentMemoryTurn.workflowId))
+      .where(
+        and(
+          eq(workflow.workspaceId, workspaceId),
+          inArray(agentMemoryTurn.executionId, runIds),
+          or(
+            isNotNull(agentMemoryTurn.encryptedState),
+            notInArray(agentMemoryTurn.executionId, purgedIds)
+          )
+        )
+      ),
+    db
+      .select({
+        runId: sql<string>`${tableRowExecutions.executionId}`,
+        first: tableRowExecutions.updatedAt,
+        last: tableRowExecutions.updatedAt,
+      })
+      .from(tableRowExecutions)
+      .innerJoin(userTableDefinitions, eq(userTableDefinitions.id, tableRowExecutions.tableId))
+      .where(
+        and(
+          inArray(tableRowExecutions.executionId, runIds),
+          eq(userTableDefinitions.workspaceId, workspaceId),
+          or(
+            isNotNull(tableRowExecutions.error),
+            sql`${tableRowExecutions.blockErrors} <> '{}'::jsonb`,
+            isNotNull(tableRowExecutions.enrichmentDetails)
+          )
+        )
+      ),
     /** Retention can expire a run and leave its files, whose records then stay too. */
     db
       .select({
@@ -180,8 +230,11 @@ async function loadUnloggedRuns(
         )
       ),
   ])
-  const traces = new Map<string, { first: Date; last: Date; fileKey?: string }[]>()
-  for (const { runId, ...trace } of [...stored, ...pauses, ...files])
+  const traces = new Map<
+    string,
+    { first: Date; last: Date; fileKey?: string; workflowId?: string }[]
+  >()
+  for (const { runId, ...trace } of [...stored, ...pauses, ...turns, ...cells, ...files])
     traces.set(runId, [...(traces.get(runId) ?? []), trace])
   const longestRunMs = getMaxExecutionTimeout()
   return [...traces].map(([runId, left]) => ({
@@ -189,6 +242,7 @@ async function loadUnloggedRuns(
     kind: 'unlogged',
     workspaceId,
     fileKeys: left.flatMap(({ fileKey }) => fileKey ?? []),
+    workflowIds: left.flatMap(({ workflowId }) => workflowId ?? []),
     status: null,
     startedAt: new Date(Math.min(...left.map(({ first }) => first.getTime())) - longestRunMs),
     endedAt: new Date(Math.max(...left.map(({ last }) => last.getTime())) + longestRunMs),
@@ -437,15 +491,16 @@ export async function planRunPurge({
     loadPauses([...runs.keys()]),
   ])
   const targets = new Map(
-    [...runs.values()].map(({ runId, kind, workspaceId, fileKeys = [] }): [string, PurgeTarget] => [
-      runId,
+    [...runs.values()].map((run): [string, PurgeTarget] => [
+      run.runId,
       {
-        runId,
-        kind,
-        workspaceId,
-        fileKeys,
-        jobIds: jobIds.get(runId) ?? [],
-        pauses: pauses.get(runId) ?? [],
+        runId: run.runId,
+        kind: run.kind,
+        workspaceId: run.workspaceId,
+        fileKeys: run.fileKeys ?? [],
+        workflowIds: run.workflowIds ?? [],
+        jobIds: jobIds.get(run.runId) ?? [],
+        pauses: pauses.get(run.runId) ?? [],
       },
     ])
   )

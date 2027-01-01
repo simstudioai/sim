@@ -79,6 +79,7 @@ import { externalizeExecutionData, TRACE_STORE_REF_KEY } from '@/lib/logs/execut
 import { uploadSweepOutboxHandlers } from '@/lib/logs/purge/upload-sweep'
 import { UPLOAD_SWEEP_EVENT } from '@/lib/logs/purge/upload-sweep-event'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution/file-manager'
+import { executionFolder } from '@/lib/uploads/contexts/execution/utils'
 import { UPLOAD_DIR_SERVER } from '@/lib/uploads/core/setup.server'
 import { writeLocalMultipartPart, writeLocalPutObject } from '@/lib/uploads/upload-session/provider'
 import { UPLOAD_SESSION_PUT_MAX_BYTES } from '@/lib/uploads/upload-session/service'
@@ -173,6 +174,21 @@ interface SeedRun {
 }
 
 /** A run as the executor leaves it: archived trace, stored value, file, stream and progress. */
+/** Stores a value that `context`'s run built, and returns its key. */
+async function storeFor(
+  context: { workspaceId: string; workflowId: string; executionId: string; userId: string },
+  value: object
+): Promise<string> {
+  const json = JSON.stringify(value)
+  const { key } = await storeLargeValue(value, json, json.length, {
+    ...context,
+    requireDurable: true,
+  })
+  if (!key?.startsWith(executionFolder(context)))
+    throw new Error(`Expected a value stored for run ${context.executionId}, got ${key}`)
+  return key
+}
+
 async function seedRun({ phrase, runId = generateId(), status = 'completed', ...run }: SeedRun) {
   seededRunIds.push(runId)
   const inWorkspace = run.workspaceId ?? workspaceId
@@ -317,6 +333,53 @@ async function seedAgentTurn(runId: string, workflowId: string, encryptedState: 
   })
 }
 
+/** A table cell the run filled, with what it reported there. */
+async function seedCell(
+  runId: string,
+  workflowId: string,
+  report: Partial<typeof tableRowExecutions.$inferInsert>,
+  inWorkspace = workspaceId
+) {
+  const [tableId, rowId] = [generateId(), generateId()]
+  await db.insert(userTableDefinitions).values({
+    id: tableId,
+    workspaceId: inWorkspace,
+    name: `Leads ${tableId}`,
+    createdBy: people.owner,
+    schema: { columns: [] },
+  })
+  await db
+    .insert(userTableRows)
+    .values({ id: rowId, tableId, workspaceId: inWorkspace, data: {}, position: 0 })
+  await db.insert(tableRowExecutions).values({
+    tableId,
+    rowId,
+    groupId: 'group',
+    status: 'completed',
+    executionId: runId,
+    workflowId,
+    ...report,
+  })
+}
+
+/** Stores a file under the older form of key, which had no `execution/` first, with Sim's record of it. */
+async function seedOlderFile(key: string, phrase: string) {
+  const file = path.join(UPLOAD_DIR_SERVER, sanitizeFileKey(key))
+  await mkdir(path.dirname(file), { recursive: true })
+  await writeFile(file, phrase)
+  await db.insert(workspaceFiles).values({
+    id: generateId(),
+    key,
+    userId: people.owner,
+    workspaceId,
+    context: 'execution',
+    originalName: 'older.txt',
+    contentType: 'text/plain',
+    sizeBytes: phrase.length,
+    uploadedAt: new Date(Date.now() - HOUR),
+  })
+}
+
 /** The record a paused run leaves, which stays after it resumed. */
 async function seedPause(
   runId: string,
@@ -373,11 +436,17 @@ async function sweepUploadsDueWithin(hours: number, runId: string): Promise<void
   ])
 }
 
+/** Where the files of the fixture workspaces' runs are. Keys once had no `execution/` first. */
+const fileRoots = () =>
+  workspaceIds.flatMap((id) => [
+    path.join(UPLOAD_DIR_SERVER, 'execution', id),
+    path.join(UPLOAD_DIR_SERVER, id),
+  ])
+
 /** Every stored file of the fixture workspaces that holds `phrase`, in its bytes or its path. */
 async function storedFilesHolding(phrase: string): Promise<string[]> {
   const held: string[] = []
-  for (const id of workspaceIds) {
-    const root = path.join(UPLOAD_DIR_SERVER, 'execution', id)
+  for (const root of fileRoots()) {
     const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => [])
     for (const entry of entries) {
       if (!entry.isFile()) continue
@@ -528,8 +597,7 @@ afterAll(async () => {
       )
     )
   await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
-  for (const id of workspaceIds)
-    await rm(path.join(UPLOAD_DIR_SERVER, 'execution', id), { recursive: true, force: true })
+  for (const root of fileRoots()) await rm(root, { recursive: true, force: true })
   await db
     .delete(organization)
     .where(inArray(organization.id, [organizationId, otherOrganizationId]))
@@ -575,25 +643,7 @@ describe('Purging run logs', () => {
     })
     await seedLiveCopies(resumedRunId, run.context, phrase)
 
-    const tableId = generateId()
-    const rowId = generateId()
-    await db.insert(userTableDefinitions).values({
-      id: tableId,
-      workspaceId,
-      name: 'Leads',
-      createdBy: people.owner,
-      schema: { columns: [] },
-    })
-    await db
-      .insert(userTableRows)
-      .values({ id: rowId, tableId, workspaceId, data: {}, position: 0 })
-    await db.insert(tableRowExecutions).values({
-      tableId,
-      rowId,
-      groupId: 'group',
-      status: 'completed',
-      executionId: runId,
-      workflowId,
+    await seedCell(runId, workflowId, {
       error: phrase,
       blockErrors: { agent: phrase },
       enrichmentDetails: { note: phrase } as never,
@@ -770,6 +820,20 @@ describe('Purging run logs', () => {
     expect(await storedFilesHolding(phrase)).toEqual([path.join(UPLOAD_DIR_SERVER, first.valueKey)])
     expect(await tablesHolding(turnPhrase)).toEqual(['agent_memory_turn'])
 
+    /** The same when the log had expired: the value stays readable, so the record of its file stays. */
+    const expired = await seedRun({ phrase: newPhrase(), workflowId })
+    await addLargeValueReference({ ...second.context, source: 'execution_log' }, expired.valueKey)
+    await db
+      .delete(workflowExecutionLogs)
+      .where(eq(workflowExecutionLogs.executionId, expired.runId))
+    const expiredFiles = () =>
+      db
+        .select({ key: workspaceFiles.key })
+        .from(workspaceFiles)
+        .where(inArray(workspaceFiles.key, [expired.valueKey, expired.file.key]))
+    expect(await purge([expired.runId])).toMatchObject([{ outcome: 'purged', keptValueCount: 1 }])
+    expect(await expiredFiles()).toEqual([{ key: expired.valueKey }])
+
     /** The last two users go in one request, so neither keeps the value for the other. */
     expect(await purge([second.runId, third.runId])).toMatchObject([
       { outcome: 'purged', keptValueCount: 0 },
@@ -777,6 +841,7 @@ describe('Purging run logs', () => {
     ])
     expect(await storedFilesHolding(phrase)).toEqual([])
     expect(await tablesHolding(turnPhrase)).toEqual([])
+    expect(await expiredFiles()).toEqual([])
   })
 
   check('deletes a value kept for agent memory once that memory is gone', async () => {
@@ -964,7 +1029,7 @@ describe('Purging run logs', () => {
         largeValueExecutionIds: [doomed.runId],
       })
     let late: unknown = 'not read'
-    let built: Awaited<ReturnType<typeof storeLargeValue>> | undefined
+    let builtKey: string | undefined
     const wrapper = { wrapped: doomed.value }
     const settled = await purgeDuring(doomed, holdFiles(doomed), async () => {
       await replaceLargeValueReferenceKeysWithClient(
@@ -972,17 +1037,14 @@ describe('Purging run logs', () => {
         { ...reader.context, source: 'paused_snapshot' },
         [doomed.valueKey]
       )
-      built = await storeLargeValue(wrapper, JSON.stringify(wrapper), 4096, {
-        ...reader.context,
-        requireDurable: true,
-      })
+      builtKey = await storeFor(reader.context, wrapper)
       late = await readDoomed()
     })
     expect(settled).toMatchObject({ value: [{ outcome: 'purged', keptValueCount: 0 }] })
     expect(late).toBeUndefined()
     /** Nor afterwards, though this process stored the value and still has it in memory. */
     expect(await readDoomed()).toBeUndefined()
-    expect(built?.key).toBeTruthy()
+    if (!builtKey) throw new Error('The value was not stored during the purge')
     expect(
       await db
         .select()
@@ -993,7 +1055,7 @@ describe('Purging run logs', () => {
       await db
         .select()
         .from(executionLargeValueDependencies)
-        .where(eq(executionLargeValueDependencies.parentKey, built?.key ?? ''))
+        .where(eq(executionLargeValueDependencies.parentKey, builtKey))
     ).toEqual([])
 
     /** A run that passes a value on without reading it records the use when its log is completed. */
@@ -1016,11 +1078,8 @@ describe('Purging run logs', () => {
       const user = await seedRun({ phrase: newPhrase() })
       /** One value the other run's log names, and one only reachable through a value built from it. */
       const wrapper = { wrapped: nested.value }
-      const built = await storeLargeValue(wrapper, JSON.stringify(wrapper), 4096, {
-        ...user.context,
-        requireDurable: true,
-      })
-      for (const key of [direct.valueKey, built.key ?? ''])
+      const builtKey = await storeFor(user.context, wrapper)
+      for (const key of [direct.valueKey, builtKey])
         await addLargeValueReference({ ...user.context, source: 'execution_log' }, key)
       const unrecorded = [direct.valueKey, nested.valueKey]
       await db.delete(executionLargeValues).where(inArray(executionLargeValues.key, unrecorded))
@@ -1166,19 +1225,11 @@ describe('Purging run logs', () => {
     /** Two more, used only inside another value: one the run stored, and one it uses of an expired run. */
     const nested = [await seedRun({ phrase: newPhrase() }), await seedRun({ phrase: newPhrase() })]
     const builder = await seedRun({ phrase: newPhrase() })
-    const store = async (value: object, { context }: typeof stuck) => {
-      const json = JSON.stringify(value)
-      const stored = await storeLargeValue(value, json, json.length, {
-        ...context,
-        requireDurable: true,
-      })
-      return stored.key ?? ''
-    }
     const text = `${phrase} `.repeat(40)
-    await store({ inner: nested[0].value, text }, stuck)
+    await storeFor(stuck.context, { inner: nested[0].value, text })
     const used = [
-      await store({ inner: nested[1].value, text }, builder),
-      await store({ text }, builder),
+      await storeFor(builder.context, { inner: nested[1].value, text }),
+      await storeFor(builder.context, { text }),
     ]
     for (const key of used)
       await addLargeValueReference({ ...stuck.context, source: 'execution_log' }, key)
@@ -1208,6 +1259,13 @@ describe('Purging run logs', () => {
     expect(
       await db.select().from(workspaceFiles).where(inArray(workspaceFiles.key, earlierKeys))
     ).toHaveLength(6)
+    /** The run recorded its use of this one before the purge, and its object is still stored. */
+    expect(
+      await materializeLargeValueRef(earlier[0].value, {
+        ...stuck.context,
+        largeValueExecutionIds: [earlier[0].runId],
+      })
+    ).toBeUndefined()
     /** Cleanup may run before anyone retries, and must leave the retry a way to find them. */
     await pruneLargeValueMetadata({
       workspaceIds: [workspaceId],
@@ -1243,11 +1301,7 @@ describe('Purging run logs', () => {
       }))
     )
     const wrapper = { inner: run.value, text: 'text '.repeat(40) }
-    const built = await storeLargeValue(wrapper, JSON.stringify(wrapper), 4096, {
-      ...run.context,
-      requireDurable: true,
-    })
-    const builtKey = built.key ?? ''
+    const builtKey = await storeFor(run.context, wrapper)
 
     const settled = await purgeDuring(
       run,
@@ -1274,11 +1328,7 @@ describe('Purging run logs', () => {
       ].sort((a, b) => compareStrings(a.valueKey, b.valueKey))
       const reader = await seedRun({ phrase: newPhrase() })
       const wrapper = { inner: first.value, text: 'text '.repeat(40) }
-      const built = await storeLargeValue(wrapper, JSON.stringify(wrapper), 4096, {
-        ...builder.context,
-        requireDurable: true,
-      })
-      const builtKey = built.key ?? ''
+      const builtKey = await storeFor(builder.context, wrapper)
       let second = builder
       if (builtBy === 'an expired run') {
         second = other
@@ -1475,6 +1525,8 @@ describe('Purging run logs', () => {
       requireDurable: true,
     })
     await addLargeValueReference({ ...other.context, source: 'execution_log' }, shared.key ?? '')
+    await seedOlderFile([workspaceId, workflowId, dotted.runId, 'mine.txt'].join('/'), phrase)
+    await seedOlderFile([workspaceId, workflowId, other.runId, 'theirs.txt'].join('/'), otherPhrase)
     const otherFiles = await storedFilesHolding(otherPhrase)
     expect(otherFiles).not.toEqual([])
 
@@ -1689,21 +1741,23 @@ describe('Purging run logs', () => {
       }
       const expiredKey = [expired.workspaceFolder, run.workflowId, expired.runId, 'a.txt'].join('/')
       folders.push(expired.workspaceFolder)
-      await mkdir(path.dirname(pathOf(expiredKey)), { recursive: true })
-      await writeFile(pathOf(expiredKey), phrase)
-      await db.insert(workspaceFiles).values({
-        id: generateId(),
-        key: expiredKey,
-        userId: people.owner,
-        workspaceId,
-        context: 'execution',
-        originalName: 'a.txt',
-        contentType: 'text/plain',
-        sizeBytes: phrase.length,
-        uploadedAt: new Date(Date.now() - HOUR),
-      })
-      expect(await purge([expired.runId])).toMatchObject([{ outcome: 'purged' }])
-      await expect(readFile(pathOf(expiredKey))).rejects.toMatchObject({ code: 'ENOENT' })
+      await seedOlderFile(expiredKey, phrase)
+      /** Nothing names these two, so only their folders lead to them. */
+      const unlisted = await seedRun({ phrase: newPhrase() })
+      const unnamed = [
+        path.join(path.dirname(pathOf(expiredKey)), 'unnamed.txt'),
+        pathOf([workspaceId, unlisted.workflowId, unlisted.runId, 'unnamed.txt'].join('/')),
+      ]
+      for (const file of unnamed) {
+        await mkdir(path.dirname(file), { recursive: true })
+        await writeFile(file, phrase)
+      }
+      expect(await purge([expired.runId, unlisted.runId])).toMatchObject([
+        { outcome: 'purged' },
+        { outcome: 'purged' },
+      ])
+      for (const file of [pathOf(expiredKey), ...unnamed])
+        await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' })
       expect(
         await db.select().from(workspaceFiles).where(eq(workspaceFiles.key, expiredKey))
       ).toEqual([])
@@ -1716,8 +1770,10 @@ describe('Purging run logs', () => {
     const phrase = newPhrase()
     const runId = generateId()
     seededRunIds.push(runId)
+    const workflowId = await seedWorkflow()
+    await seedAgentTurn(runId, workflowId, phrase)
     const file = await uploadExecutionFile(
-      { workspaceId, workflowId: await seedWorkflow(), executionId: runId },
+      { workspaceId, workflowId, executionId: runId },
       Buffer.from(phrase),
       `${phrase}.txt`,
       'text/plain',
@@ -1745,6 +1801,67 @@ describe('Purging run logs', () => {
     expect(await storedFilesHolding(phrase)).toEqual([])
     expect(await tablesHolding(phrase)).toEqual([])
     expect(await purge([runId])).toMatchObject([{ outcome: 'not_found' }])
+  })
+
+  check('removes an expired run of which only agent state is left, also on a retry', async () => {
+    const [phrase, otherPhrase] = [newPhrase(), newPhrase()]
+    const [runId, elsewhere] = [generateId(), generateId()]
+    seededRunIds.push(runId, elsewhere)
+    await seedAgentTurn(runId, await seedWorkflow(), phrase)
+    await seedAgentTurn(elsewhere, await seedWorkflow(publisherWorkspaceId), otherPhrase)
+    const customBlockRun = await seedRun({
+      phrase,
+      workspaceId: publisherWorkspaceId,
+      invokerRunId: runId,
+    })
+
+    /** The first attempt clears the state, and must still leave a way back to the run it started. */
+    const folder = path.dirname(path.join(UPLOAD_DIR_SERVER, customBlockRun.file.key))
+    await chmod(folder, 0o555)
+    try {
+      expect(await purge([runId, elsewhere])).toMatchObject([
+        { outcome: 'failed' },
+        { outcome: 'not_found' },
+      ])
+      expect(await tablesHolding(phrase)).not.toContain('agent_memory_turn')
+    } finally {
+      await chmod(folder, 0o755)
+    }
+    expect(await purge([runId])).toMatchObject([{ outcome: 'purged', customBlockRunCount: 1 }])
+    expect(await storedFilesHolding(phrase)).toEqual([])
+    expect(await tablesHolding(phrase)).toEqual([])
+    expect(await tablesHolding(otherPhrase)).toEqual(['agent_memory_turn'])
+    expect(await purge([runId])).toMatchObject([{ outcome: 'not_found' }])
+  })
+
+  check('removes what an expired run reported on table cells', async () => {
+    const [phrase, otherPhrase] = [newPhrase(), newPhrase()]
+    const workflowId = await seedWorkflow()
+    const expired: string[] = []
+    for (const report of [
+      { error: phrase },
+      { blockErrors: { agent: phrase } },
+      { enrichmentDetails: { note: phrase } as never },
+    ]) {
+      const runId = generateId()
+      await seedCell(runId, workflowId, report)
+      expired.push(runId)
+    }
+    const [silent, elsewhere] = [generateId(), generateId()]
+    await seedCell(silent, workflowId, {})
+    await seedCell(elsewhere, workflowId, { error: otherPhrase }, publisherWorkspaceId)
+    seededRunIds.push(...expired, silent, elsewhere)
+
+    expect((await purge([...expired, silent, elsewhere])).map((run) => run.outcome)).toEqual([
+      'purged',
+      'purged',
+      'purged',
+      'not_found',
+      'not_found',
+    ])
+    expect(await tablesHolding(phrase)).toEqual([])
+    expect(await tablesHolding(otherPhrase)).toEqual(['table_row_executions'])
+    expect((await purge(expired)).map((run) => run.outcome)).toEqual(expired.map(() => 'not_found'))
   })
 
   check('removes the pause record of an expired run, and only through the run itself', async () => {
@@ -1893,6 +2010,7 @@ describe('Purging run logs', () => {
       summary: phrase,
     })
     const [finished, running, restarted] = ['completed', 'running', 'completed'].map(jobRun)
+    seededRunIds.push(finished.executionId, running.executionId, restarted.executionId)
     await db.insert(jobExecutionLogs).values([finished, running, restarted])
 
     expect(await purge([finished.executionId, running.executionId])).toMatchObject([
