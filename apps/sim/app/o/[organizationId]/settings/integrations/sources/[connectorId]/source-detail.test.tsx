@@ -54,11 +54,11 @@ vi.mock(
   })
 )
 vi.mock(
-  '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form',
+  '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/use-connector-settings-form',
   () => ({ useConnectorSettingsForm: mocks.form })
 )
 vi.mock(
-  '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-settings-fields',
+  '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/connector-settings-fields',
   () => ({ ConnectorSettingsFields: () => <p>Source configuration</p> })
 )
 

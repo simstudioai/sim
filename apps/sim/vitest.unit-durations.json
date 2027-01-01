@@ -564,7 +564,7 @@
   "apps/sim/app/workspace/[workspaceId]/integrations/hooks/use-saved-token-expiry-label.test.tsx": 0.33,
   "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connector-entitlements.test.ts": 0.42,
   "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connector-selector-field/connector-selector-field.test.tsx": 0.41,
-  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form.test.tsx": 0.89,
+  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/use-connector-settings-form.test.tsx": 0.89,
   "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields.test.tsx": 0.37,
   "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-scope.test.ts": 0.06,
   "apps/sim/app/workspace/[workspaceId]/knowledge/hooks/use-knowledge-upload.test.tsx": 0.63,

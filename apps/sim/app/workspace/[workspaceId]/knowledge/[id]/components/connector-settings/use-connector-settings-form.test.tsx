@@ -47,7 +47,7 @@ vi.mock('@/hooks/use-permission-config', () => ({
   }),
 }))
 
-import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form'
+import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/use-connector-settings-form'
 
 kbConnectorsQueriesMockFns.mockUseUpdateConnector.mockImplementation(() => ({
   mutate: mocks.update,

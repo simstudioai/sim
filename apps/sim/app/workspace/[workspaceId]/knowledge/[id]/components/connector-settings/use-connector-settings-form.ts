@@ -19,7 +19,7 @@ import {
   isConnectorFieldRequired,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
 import type { ConnectorAccessSelection } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access-field'
-import type { ConnectorSettingsFieldsProps } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-settings-fields'
+import type { ConnectorSettingsFieldsProps } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/connector-settings-fields'
 import {
   type ConfigFieldMap,
   useConnectorConfigFields,
