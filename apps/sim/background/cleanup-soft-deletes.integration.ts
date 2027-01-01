@@ -187,3 +187,89 @@ describe('Retention lookup of expired files', () => {
     }
   )
 })
+
+describe('Orphan knowledge-base binding sweep', () => {
+  const prefix = generateId()
+  const workspaceId = `${prefix}-ws`
+  const otherWorkspaceId = `${prefix}-other`
+  const knowledgeBaseId = `${prefix}-kb`
+  const key = (name: string) => `kb/${prefix}/${name}`
+  const sweep = () =>
+    runCleanupSoftDeletes({
+      label: 'kb-orphans-integration',
+      plan: 'free',
+      retentionHours: 24,
+      workspaceIds: [workspaceId],
+    })
+
+  beforeAll(async () => {
+    await control.begin(async (tx) => {
+      await tx`INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at)
+        VALUES (${prefix}, 'Orphan sweep', ${`${prefix}@example.test`}, true, now(), now())`
+      for (const id of [workspaceId, otherWorkspaceId]) {
+        await tx`INSERT INTO project (id, name, owner_id) VALUES (${id}, ${id}, ${prefix})`
+        await tx`INSERT INTO workspace (id, project_id, name, owner_id, billed_account_user_id)
+          VALUES (${id}, ${id}, ${id}, ${prefix}, ${prefix})`
+      }
+      await tx`INSERT INTO knowledge_base (id, workspace_id, user_id, name)
+        VALUES (${knowledgeBaseId}, ${workspaceId}, ${prefix}, 'Orphan sweep')`
+      await tx`
+        INSERT INTO workspace_files (id, key, user_id, workspace_id, context, original_name, content_type, uploaded_at)
+        VALUES
+          (${`${prefix}-orphan`}, ${key('orphan')}, ${prefix}, ${workspaceId}, 'knowledge-base', 'orphan.txt', 'text/plain', ${expired}),
+          (${`${prefix}-bound`}, ${key('bound')}, ${prefix}, ${workspaceId}, 'knowledge-base', 'bound.txt', 'text/plain', ${expired}),
+          (${`${prefix}-fresh`}, ${key('fresh')}, ${prefix}, ${workspaceId}, 'knowledge-base', 'fresh.txt', 'text/plain', now())`
+      await tx`INSERT INTO document (id, knowledge_base_id, filename, file_url, storage_key, file_size, mime_type, processing_status)
+        VALUES (${`${prefix}-doc`}, ${knowledgeBaseId}, 'bound.txt', ${key('bound')}, ${key('bound')}, 1, 'text/plain', 'completed')`
+      /** The workspace's other files, and other workspaces' bindings, the sweep must not read. */
+      await tx`
+        INSERT INTO workspace_files (id, key, user_id, workspace_id, context, original_name, content_type, uploaded_at)
+        SELECT ${prefix} || '-noise-' || n, ${prefix} || '/noise/' || n, ${prefix},
+          CASE WHEN n <= 3000 THEN ${workspaceId} ELSE ${otherWorkspaceId} END,
+          CASE WHEN n <= 3000 THEN 'execution' ELSE 'knowledge-base' END,
+          'noise.txt', 'text/plain', ${expired}
+        FROM generate_series(1, 6000) n`
+    })
+    await control`ANALYZE workspace_files`
+  })
+
+  afterAll(async () => {
+    await control.begin(async (tx) => {
+      await tx`DELETE FROM document WHERE knowledge_base_id = ${knowledgeBaseId}`
+      await tx`DELETE FROM knowledge_base WHERE id = ${knowledgeBaseId}`
+      await tx`DELETE FROM workspace_files WHERE user_id = ${prefix}`
+      await tx`DELETE FROM workspace WHERE owner_id = ${prefix}`
+      await tx`DELETE FROM project WHERE owner_id = ${prefix}`
+      await tx`DELETE FROM "user" WHERE id = ${prefix}`
+    })
+  })
+
+  it('soft-deletes only bindings past the grace window that no document references', async () => {
+    await sweep()
+
+    const rows = await control<{ id: string; swept: boolean }[]>`
+      SELECT id, deleted_at IS NOT NULL AS swept FROM workspace_files
+      WHERE workspace_id = ${workspaceId} AND context = 'knowledge-base' ORDER BY id`
+    expect(rows).toEqual([
+      { id: `${prefix}-bound`, swept: false },
+      { id: `${prefix}-fresh`, swept: false },
+      { id: `${prefix}-orphan`, swept: true },
+    ])
+    const [{ live }] = await control<{ live: number }[]>`
+      SELECT count(*)::int AS live FROM workspace_files
+      WHERE user_id = ${prefix} AND id LIKE ${`${prefix}-noise-%`} AND deleted_at IS NULL`
+    expect(live).toBe(6000)
+  })
+
+  it("reads only the workspace's live bindings, not its other files or other workspaces' bindings", async () => {
+    const nodes = await explainCaptured(dbFor('cleanup'), sweep, {
+      match: /NOT EXISTS \(\s*SELECT 1 FROM "document"/,
+      analyze: true,
+    })
+
+    const rowsRead = nodes.map(
+      (node) => (node['Actual Rows'] ?? 0) + (node['Rows Removed by Filter'] ?? 0)
+    )
+    expect(Math.max(...rowsRead)).toBeLessThanOrEqual(2)
+  })
+})

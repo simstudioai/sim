@@ -12,10 +12,6 @@ import {
   knowledgeDocumentsServiceMockFns,
 } from '@sim/testing/mocks/knowledge-documents-service.mock'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import {
-  uploadsMetadataMock,
-  uploadsMetadataMockFns,
-} from '@sim/testing/mocks/uploads-metadata.mock'
 import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import { workflowsUtilsMock, workflowsUtilsMockFns } from '@sim/testing/mocks/workflows-utils.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -69,8 +65,6 @@ vi.mock('@/lib/knowledge/documents/service', () => knowledgeDocumentsServiceMock
 
 vi.mock('@/lib/uploads', () => uploadsMock)
 
-vi.mock('@/lib/uploads/server/metadata', () => uploadsMetadataMock)
-
 vi.mock('@/lib/file-retention/folders', () => ({
   cleanupArchivedWorkspaceFileFolders: vi.fn(async () => 0),
 }))
@@ -87,10 +81,8 @@ const { mockHardDeleteDocuments } = knowledgeDocumentsServiceMockFns
 mockHardDeleteDocuments.mockImplementation(async (ids: string[]) => ids.length)
 
 const { mockDeleteFiles } = storageServiceMockFns
-const { mockDeleteFileMetadata } = uploadsMetadataMockFns
 const { mockIsUsingCloudStorage } = uploadsMockFns
 const { mockDeduplicateWorkflowName } = workflowsUtilsMockFns
-mockDeleteFileMetadata.mockImplementation(async () => true)
 mockDeduplicateWorkflowName.mockImplementation(async (name: string) => name)
 
 const basePayload = {
@@ -234,19 +226,6 @@ describe('cleanup soft deletes', () => {
     expect(remaining).toBeLessThan(mockKnowledgeBaseContainerDelete.mock.invocationCallOrder[0])
   })
 
-  it('soft-deletes abandoned KB bindings and removes their storage objects', async () => {
-    dbChainMockFns.limit
-      .mockResolvedValueOnce([{ key: 'kb/orphan-1' }, { key: 'kb/orphan-2' }])
-      .mockResolvedValueOnce([])
-
-    await runCleanupSoftDeletes(basePayload)
-
-    expect(mockDeleteFiles).toHaveBeenCalledWith(['kb/orphan-1', 'kb/orphan-2'], 'knowledge-base')
-    expect(mockDeleteFileMetadata).toHaveBeenCalledWith('kb/orphan-1')
-    expect(mockDeleteFileMetadata).toHaveBeenCalledWith('kb/orphan-2')
-    expect(mockDeleteFileMetadata).toHaveBeenCalledTimes(2)
-  })
-
   it('keeps an orphan KB binding when its object deletion fails', async () => {
     dbChainMockFns.limit.mockResolvedValueOnce([{ key: 'kb/orphan-retry' }])
     mockDeleteFiles.mockResolvedValueOnce({
@@ -256,17 +235,19 @@ describe('cleanup soft deletes', () => {
 
     await runCleanupSoftDeletes(basePayload)
 
-    expect(mockDeleteFileMetadata).not.toHaveBeenCalled()
+    expect(dbChainMockFns.set).not.toHaveBeenCalledWith({ deletedAt: expect.any(Date) })
   })
 
   it('stops the batch loop when binding deletion makes no progress', async () => {
     dbChainMockFns.limit.mockResolvedValue([{ key: 'kb/stuck' }])
-    mockDeleteFileMetadata.mockRejectedValue(new Error('db down'))
+    dbChainMockFns.set.mockImplementation(() => {
+      throw new Error('db down')
+    })
 
     await runCleanupSoftDeletes(basePayload)
 
     // One batch attempted, then the no-progress guard breaks the loop.
-    expect(mockDeleteFileMetadata).toHaveBeenCalledTimes(1)
+    expect(dbChainMockFns.set).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -528,7 +509,7 @@ describe('organization-owned Search retention cleanup', () => {
     queueTableRows(schemaMock.workspaceFiles, [])
     await runCleanupSoftDeletes(organizationPayload)
     expect(mockDeleteFiles).toHaveBeenCalledWith(['knowledge-base/orphan'], 'knowledge-base')
-    expect(mockDeleteFileMetadata).toHaveBeenCalledWith('knowledge-base/orphan')
+    expect(dbChainMockFns.set).toHaveBeenCalledWith({ deletedAt: expect.any(Date) })
     expect(dbChainMockFns.transaction).not.toHaveBeenCalled()
   })
 

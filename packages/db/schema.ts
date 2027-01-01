@@ -4618,6 +4618,19 @@ export const workspaceFiles = pgTable(
       .where(
         sql`${table.organizationId} IS NOT NULL AND ${table.workspaceId} IS NULL AND ${table.deletedAt} IS NOT NULL`
       ),
+    /**
+     * Serves the orphan knowledge-base binding sweep, which checks every live binding in a batch of
+     * workspaces against `document` each run. Without it the sweep reached those bindings through
+     * the workspace and context indexes and read every other file in the workspace from the heap.
+     * `key` makes the scan and the anti-join probe index-only. The predicate repeats the sweep's
+     * filter, `organization_id IS NULL` included, or the planner cannot prove the index covers it.
+     */
+    workspaceKnowledgeBindingIdx: index('workspace_files_workspace_kb_binding_idx')
+      .on(table.workspaceId, table.uploadedAt, table.key)
+      .concurrently()
+      .where(
+        sql`${table.context} = 'knowledge-base' AND ${table.deletedAt} IS NULL AND ${table.organizationId} IS NULL`
+      ),
   })
 )
 

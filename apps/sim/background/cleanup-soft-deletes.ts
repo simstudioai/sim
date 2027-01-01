@@ -44,7 +44,6 @@ import { requireWorkspaceFolder } from '@/lib/folders/scope'
 import { settleDetachedConnectorReservations } from '@/lib/knowledge/connectors/detachment'
 import { hardDeleteDocuments } from '@/lib/knowledge/documents/service'
 import { isUsingCloudStorage, StorageService } from '@/lib/uploads'
-import { deleteFileMetadata } from '@/lib/uploads/server/metadata'
 import { deduplicateWorkflowName } from '@/lib/workflows/utils'
 
 const logger = createLogger('CleanupSoftDeletes')
@@ -419,13 +418,26 @@ async function cleanupOrphanedKnowledgeBaseBindings(
       }
 
       let deletedThisBatch = 0
-      for (const key of deletableKeys) {
+      if (deletableKeys.length > 0) {
         try {
-          await deleteFileMetadata(key)
-          deletedThisBatch++
+          await cleanupDb
+            .update(workspaceFiles)
+            .set({ deletedAt: new Date() })
+            .where(
+              and(
+                inArray(workspaceFiles.key, deletableKeys),
+                eq(workspaceFiles.context, 'knowledge-base'),
+                isNull(workspaceFiles.deletedAt)
+              )
+            )
+          deletedThisBatch = deletableKeys.length
         } catch (error) {
-          stats.failed++
-          logger.error(`Failed to delete orphan KB binding ${key}:`, { label, error })
+          stats.failed += deletableKeys.length
+          logger.error('Failed to delete orphan KB bindings', {
+            label,
+            count: deletableKeys.length,
+            error,
+          })
         }
       }
       stats.deleted += deletedThisBatch
