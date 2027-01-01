@@ -1,4 +1,5 @@
 import { folder, workflow, workflowExecutionLogs } from '@sim/db/schema'
+import { escapeLikePattern } from '@sim/utils/string'
 import { and, eq, gt, gte, inArray, lt, lte, ne, type SQL, sql } from 'drizzle-orm'
 import type { TimeRange } from '@/stores/logs/filters/types'
 
@@ -171,12 +172,12 @@ function buildSearchConditions(params: {
   const conditions: SQL[] = []
 
   if (params.search) {
-    const searchTerm = `%${params.search}%`
+    const searchTerm = `%${escapeLikePattern(params.search)}%`
     conditions.push(sql`${workflowExecutionLogs.executionId} ILIKE ${searchTerm}`)
   }
 
   if (params.workflowName) {
-    const nameTerm = `%${params.workflowName}%`
+    const nameTerm = `%${escapeLikePattern(params.workflowName)}%`
     conditions.push(sql`${workflow.name} ILIKE ${nameTerm}`)
   }
 
@@ -191,7 +192,7 @@ function buildSearchConditions(params: {
    * caller of this builder would have to make.
    */
   if (params.folderName) {
-    const folderTerm = `%${params.folderName}%`
+    const folderTerm = `%${escapeLikePattern(params.folderName)}%`
     conditions.push(
       // Scoped to the workspace and to workflow folders: `folder` holds every
       // resource kind for every tenant, so an unscoped subquery is a full-table

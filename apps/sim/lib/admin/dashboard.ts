@@ -14,7 +14,7 @@ import {
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
-import { and, count, countDistinct, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import {
   organizationWindow,
   readDashboardHistoricalActorSpend,
@@ -26,6 +26,7 @@ import {
   getOrganizationUsageLimitFallbackDollars,
   getTeamOrganizationEconomics,
 } from '@/lib/admin/organization-economics'
+import { searchFilter } from '@/lib/api/list-query'
 import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults'
 import { getBillingConcurrencyLimit } from '@/lib/billing/concurrency-limits'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
@@ -387,7 +388,7 @@ export async function listDashboardUsers({ search, limit, offset }: PaginationIn
     )
   )`
   const searchMatch = trimmed
-    ? or(ilike(user.name, `%${trimmed}%`), ilike(user.email, `%${trimmed}%`), eq(user.id, trimmed))
+    ? or(searchFilter(user.name, trimmed), searchFilter(user.email, trimmed), eq(user.id, trimmed))
     : undefined
   const where = searchMatch ? and(visibleUser, searchMatch) : visibleUser
   const [totalRow, rows] = await Promise.all([
@@ -548,7 +549,7 @@ async function getDashboardOrganizationSummary(organizationId: string) {
 export async function listDashboardOrganizations({ search, limit, offset }: PaginationInput) {
   const trimmed = search.trim()
   const where = trimmed
-    ? or(ilike(organization.name, `%${trimmed}%`), eq(organization.id, trimmed))
+    ? or(searchFilter(organization.name, trimmed), eq(organization.id, trimmed))
     : undefined
   const [totalRow, orgRows] = await Promise.all([
     db.select({ total: count() }).from(organization).where(where),
@@ -1763,7 +1764,7 @@ export async function getDashboardMemberTransferPreflight(
   })
   const matchingPersonalWorkspacesWhere = and(
     allPersonalWorkspacesWhere,
-    search ? or(eq(workspace.id, search), ilike(workspace.name, `%${search}%`)) : undefined
+    search ? or(eq(workspace.id, search), searchFilter(workspace.name, search)) : undefined
   )
   const [[destination], [target], personalWorkspaceCount, personalWorkspaces, selectionRows] =
     await Promise.all([

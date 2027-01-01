@@ -11,6 +11,7 @@
  * substrings like `::timestamptz` against the generated SQL.
  */
 import { describe, expect, it } from 'vitest'
+import { TableQueryValidationError } from '@/lib/table/errors'
 import {
   MULTI_SELECT_FILTER_OPERATORS,
   SINGLE_SELECT_FILTER_OPERATORS,
@@ -552,9 +553,23 @@ describe('SQL Builder', () => {
 })
 
 describe('fieldPredicate (shared leaf)', () => {
-  it('empty in/nin arrays are a no-op (undefined)', () => {
-    expect(fieldPredicate(TABLE, 'wins', 'in', [], undefined)).toBeUndefined()
+  it('an empty in matches no row and an empty nin restricts nothing', () => {
+    expect(render(fieldPredicate(TABLE, 'wins', 'in', [], undefined))).toBe('false')
+    expect(render(fieldPredicate(TABLE, 'id', 'in', [], undefined))).toBe('false')
     expect(fieldPredicate(TABLE, 'wins', 'nin', [], undefined)).toBeUndefined()
+    expect(fieldPredicate(TABLE, 'id', 'nin', [], undefined)).toBeUndefined()
+  })
+
+  it('refuses an in/nin operand that is not a list', () => {
+    for (const field of ['wins', 'id']) {
+      for (const op of ['in', 'nin'] as const) {
+        for (const value of ['a', 1, null, undefined]) {
+          expect(() => fieldPredicate(TABLE, field, op, value, undefined)).toThrow(
+            TableQueryValidationError
+          )
+        }
+      }
+    }
   })
 
   it('isNull / isNotNull are strict null checks (no empty-string clause)', () => {
@@ -770,9 +785,19 @@ describe('buildPredicateClause (v2 grammar)', () => {
     expect(out).toContain(' OR ')
   })
 
-  it('an empty group is a no-op (undefined)', () => {
+  it('an empty all restricts nothing and an empty any matches no row', () => {
     expect(buildPredicateClause({ all: [] }, TABLE, [])).toBeUndefined()
-    expect(buildPredicateClause({ any: [] }, TABLE, [])).toBeUndefined()
+    expect(render(buildPredicateClause({ any: [] }, TABLE, []))).toBe('false')
+  })
+
+  it('refuses an any alternative that restricts nothing', () => {
+    const p: TablePredicate = {
+      any: [
+        { field: 'a', op: 'nin', value: [] },
+        { field: 'b', op: 'eq', value: 1 },
+      ],
+    }
+    expect(() => buildPredicateClause(p, TABLE, [])).toThrow(TableQueryValidationError)
   })
 
   it('validates leaf field names', () => {

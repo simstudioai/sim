@@ -1,5 +1,6 @@
 import {
   db,
+  foldedEmail,
   mothershipInboxAllowedSender,
   mothershipInboxTask,
   mothershipInboxWebhook,
@@ -11,6 +12,7 @@ import { createLogger } from '@sim/logger'
 import { verifyStandardWebhook } from '@sim/security/standard-webhooks'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { normalizeEmail } from '@sim/utils/string'
 import { tasks } from '@trigger.dev/sdk'
 import { and, eq, gt, ne, sql } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
@@ -395,7 +397,7 @@ async function isSenderAllowed(email: string, workspaceId: string): Promise<bool
         and(
           eq(permissions.entityType, 'workspace'),
           eq(permissions.entityId, workspaceId),
-          sql`lower(${user.email}) = ${email}`
+          eq(foldedEmail(user.email), normalizeEmail(email))
         )
       )
       .limit(1),
