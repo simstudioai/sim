@@ -1646,7 +1646,7 @@ Get the next invoice number: your last invoice number with its number part incre
 
 ### PayPal Create Payout
 
-Send money from your PayPal balance to one or more people by email, phone or PayPal ID. Payouts are processed in the background; check them with Get Payout Batch.
+Send money from your PayPal balance to one or more people by email, phone, PayPal ID or Venmo username. Payouts are processed in the background; check them with Get Payout Batch.
 
 <ReferenceDetails>
 
@@ -1654,7 +1654,7 @@ Send money from your PayPal balance to one or more people by email, phone or Pay
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `receiver` | string | No | For one payout: the recipient email, phone number or PayPal ID |
+| `receiver` | string | No | For one payout: the recipient email, phone number, PayPal ID or Venmo username \(set recipientType to match\) |
 | `amount` | string | No | For one payout: the amount as a decimal string, such as 50.00 |
 | `currencyCode` | string | No | For one payout: the three-letter currency code, such as USD |
 | `note` | string | No | For one payout: a note to the recipient |

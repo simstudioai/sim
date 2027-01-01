@@ -82,6 +82,16 @@ export const brexListUsersTool: ToolConfig<BrexListUsersParams, BrexListUsersRes
   request: {
     url: (params) => {
       const query = new URLSearchParams()
+      const hasFilters = [
+        params.name,
+        params.statuses,
+        params.departmentIds,
+        params.locationIds,
+        params.managerIds,
+      ].some((value) => value?.trim())
+      if (params.email?.trim() && hasFilters) {
+        throw new Error('Brex looks up a user by email alone: clear the other filters or the email')
+      }
       if (params.email) query.append('email', params.email.trim())
       if (params.name) query.append('name', params.name.trim())
       appendBrexArrayParam(query, 'status[]', params.statuses)

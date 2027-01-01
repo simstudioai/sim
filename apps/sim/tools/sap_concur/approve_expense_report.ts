@@ -43,7 +43,7 @@ export const approveExpenseReportTool: InternalToolConfig<
   operation: {
     input: (params) => {
       const reportId = safeUrlPathSegment(params.reportId, 'reportId')
-      const userId = params.userId?.trim()
+      const userId = typeof params.userId === 'string' ? params.userId.trim() : params.userId
       return {
         ...baseSapConcurInput(params),
         path: userId

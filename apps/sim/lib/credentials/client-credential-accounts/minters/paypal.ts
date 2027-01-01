@@ -86,7 +86,7 @@ export async function mintPaypalServiceAccountToken(
   const label = PAYPAL_ENVIRONMENTS[environment].label
   return {
     accessToken: minted.accessToken,
-    expiresInSeconds: Math.max(1, Math.floor((minted.expiresAt.getTime() - startedAt) / 1000)),
+    expiresInSeconds: Math.max(1, Math.floor((minted.expiresAt.getTime() - Date.now()) / 1000)),
     domain: environment,
     identity: {
       displayName: `PayPal ${label} app`,

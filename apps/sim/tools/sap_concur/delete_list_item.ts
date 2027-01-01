@@ -33,7 +33,7 @@ export const deleteListItemTool: InternalToolConfig<DeleteListItemParams, SapCon
   operation: {
     input: (params) => {
       const itemSegment = safeUrlPathSegment(params.itemId, 'itemId')
-      const listId = params.listId?.trim()
+      const listId = typeof params.listId === 'string' ? params.listId.trim() : params.listId
       return {
         ...baseSapConcurInput(params),
         path: listId

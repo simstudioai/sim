@@ -32,9 +32,11 @@ export function describePaypalError(data: unknown): string | undefined {
       ? data.message
       : typeof data.error_description === 'string' && data.error_description
         ? data.error_description
-        : typeof data.name === 'string' && data.name
-          ? data.name
-          : undefined
+        : typeof data.error === 'string' && data.error
+          ? data.error
+          : typeof data.name === 'string' && data.name
+            ? data.name
+            : undefined
   if (!message && details.length === 0) return undefined
   const text = [message, details.join('; ')].filter(Boolean).join(': ')
   return typeof data.debug_id === 'string' && data.debug_id

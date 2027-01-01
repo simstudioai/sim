@@ -28,6 +28,7 @@ const fiscalPeriodItem: NonNullable<OutputProperty['items']> = {
       type: 'string',
       description: 'Current date once the period has started, otherwise null',
       optional: true,
+      nullable: true,
     },
     currentPeriod: {
       type: 'boolean',

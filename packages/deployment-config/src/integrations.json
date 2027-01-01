@@ -4470,7 +4470,7 @@
         },
         {
           "name": "Update Budget",
-          "description": "Update a Brex budget's name, description, amount, period, limit type, owners, parent, or dates"
+          "description": "Update a Brex budget's name, description, amount, period, owners, parent, or dates"
         },
         {
           "name": "Archive Budget",
@@ -25047,7 +25047,7 @@
         },
         {
           "name": "Create Payout",
-          "description": "Send money from your PayPal balance to one or more people by email, phone or PayPal ID. Payouts are processed in the background; check them with Get Payout Batch."
+          "description": "Send money from your PayPal balance to one or more people by email, phone, PayPal ID or Venmo username. Payouts are processed in the background; check them with Get Payout Batch."
         },
         {
           "name": "Get Payout Batch",

@@ -20,7 +20,7 @@ import type { ToolConfig } from '@/tools/types'
 const RECIPIENT_TYPES = new Set(['EMAIL', 'PHONE', 'PAYPAL_ID', 'USER_HANDLE'])
 
 /** The payout items given, or one built from the single-recipient fields. */
-function payoutItems(params: PaypalCreatePayoutParams): unknown[] {
+function payoutItems(params: PaypalCreatePayoutParams, recipientType?: string): unknown[] {
   const items = readJsonArray(params.items, 'items must be a JSON array')
   if (items) {
     if (!items.length) throw new Error('items must list at least one payout')
@@ -36,6 +36,8 @@ function payoutItems(params: PaypalCreatePayoutParams): unknown[] {
       receiver,
       amount: { value: money.value, currency: money.currency_code },
       note: paypalText(params.note),
+      // PayPal sends to a PayPal wallet unless told otherwise, and a Venmo username only exists on Venmo.
+      recipient_wallet: recipientType === 'USER_HANDLE' ? 'VENMO' : undefined,
     }),
   ]
 }
@@ -47,7 +49,7 @@ export const paypalCreatePayoutTool: ToolConfig<
   id: 'paypal_create_payout',
   name: 'PayPal Create Payout',
   description:
-    'Send money from your PayPal balance to one or more people by email, phone or PayPal ID. Payouts are processed in the background; check them with Get Payout Batch.',
+    'Send money from your PayPal balance to one or more people by email, phone, PayPal ID or Venmo username. Payouts are processed in the background; check them with Get Payout Batch.',
   version: '1.0.0',
   effect: 'write',
   oauth: PAYPAL_OAUTH,
@@ -58,7 +60,8 @@ export const paypalCreatePayoutTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'For one payout: the recipient email, phone number or PayPal ID',
+      description:
+        'For one payout: the recipient email, phone number, PayPal ID or Venmo username (set recipientType to match)',
     },
     amount: {
       type: 'string',
@@ -130,7 +133,7 @@ export const paypalCreatePayoutTool: ToolConfig<
           email_subject: paypalText(params.emailSubject),
           email_message: paypalText(params.emailMessage),
         }),
-        items: payoutItems(params),
+        items: payoutItems(params, recipientType),
       }
     },
   },

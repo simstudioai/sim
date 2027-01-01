@@ -28,8 +28,7 @@ export const brexUpdateBudgetTool: ToolConfig<
 > = {
   id: 'brex_update_budget',
   name: 'Brex Update Budget',
-  description:
-    "Update a Brex budget's name, description, amount, period, limit type, owners, parent, or dates",
+  description: "Update a Brex budget's name, description, amount, period, owners, parent, or dates",
   version: '1.0.0',
   effect: 'write',
   oauth: BREX_CREDENTIAL_OAUTH,

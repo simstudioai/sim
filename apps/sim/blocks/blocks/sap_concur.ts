@@ -1190,6 +1190,17 @@ export const SapConcurBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
+      id: 'approverUserId',
+      title: 'Approver User ID',
+      type: 'short-input',
+      placeholder: 'Only with a user-level token: approver UUID',
+      condition: {
+        field: 'operation',
+        value: ['sap_concur_approve_expense_report', 'sap_concur_send_back_expense_report'],
+      },
+      mode: 'advanced',
+    },
+    {
       id: 'versionNumber',
       title: 'Version Number',
       type: 'short-input',
@@ -3141,7 +3152,7 @@ Return ONLY the JSON object - no explanations, no extra text.`,
             return {
               ...auth,
               reportId: params.reportId,
-              userId: toolCallArg(context, params.userId),
+              userId: params.approverUserId || toolCallArg(context, params.userId),
               body: params.body || undefined,
             }
           case 'sap_concur_list_reports_to_approve':
@@ -3923,6 +3934,10 @@ Return ONLY the JSON object - no explanations, no extra text.`,
     attendeeTypeCode: { type: 'string', description: 'Attendee type code filter' },
     externalId: { type: 'string', description: 'Attendee external identifier filter' },
     attendeeUserId: { type: 'string', description: 'User UUID the attendee call acts for' },
+    approverUserId: {
+      type: 'string',
+      description: 'Approver UUID for approve or send back with a user-level token',
+    },
     versionNumber: { type: 'number', description: 'Attendee version number' },
     includeDeleted: { type: 'boolean', description: 'Include deleted attendees' },
     imageId: { type: 'string', description: 'Spend document receipt image ID' },
