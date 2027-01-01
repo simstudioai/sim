@@ -165,4 +165,14 @@ describe('Workspaces drill-down plans in PostgreSQL', () => {
       expect(scan?.['Index Cond']).toMatch(/^\(\(workspace_id = .+\) AND \(created_at >= .+\)/)
     }
   )
+
+  it('reads the organization-wide workflow ranking index-only from its rows with a workflow', async () => {
+    const scope = buildUsageAnalyticsScope(organization, window)
+    const nodes = await explainCaptured(db, () => readUsageBreakdown(scope, 'workflow'))
+    const scan = nodes.find(
+      (node) => node['Index Name'] === 'usage_log_billing_entity_workflow_created_at_idx'
+    )
+    expect(scan?.['Node Type']).toBe('Index Only Scan')
+    expect(scan?.['Index Cond']).toMatch(/billing_entity_id = .+\) AND \(created_at >= /)
+  })
 })
