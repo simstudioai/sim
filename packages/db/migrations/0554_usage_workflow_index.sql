@@ -1,6 +1,7 @@
 -- The organization usage breakdown by workflow over a `created_at` window (SIM-2228). The
 -- entity index it used lacks `workflow_id`, so a large organization's read fetched every row in
--- the window from the heap and ran past the replica's statement timeout. This one covers it.
+-- the window from the heap and ran long enough for the read replica to cancel it. This one
+-- covers it.
 --
 -- Replay-safety: as 0547. `usage_log` takes writes, so the build is CONCURRENTLY, below an
 -- embedded COMMIT, and a failure there replays the whole file from the top. A replay moves only an

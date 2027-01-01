@@ -8024,8 +8024,8 @@ export const usageLog = pgTable(
     /**
      * Serves the organization usage breakdown by workflow over a `created_at` window
      * index-only. The index above lacks `workflow_id`, so on a large organization that
-     * read fetched every row in the window from the heap and ran past the replica's
-     * statement timeout.
+     * read fetched every row in the window from the heap and ran long enough for the read
+     * replica to cancel it.
      *
      * Only rows with a workflow are kept, as that breakdown reads no others. `workflow_id`
      * and `cost` are payload, as keys because the ORM cannot declare `INCLUDE` columns.
