@@ -1,6 +1,6 @@
 import { paypalDisputeActionTool } from '@/tools/paypal/dispute_action'
 import type { PaypalProvideDisputeSupportingInfoParams } from '@/tools/paypal/types'
-import { paypalText } from '@/tools/paypal/utils'
+import { paypalRequiredText } from '@/tools/paypal/utils'
 
 export const paypalProvideDisputeSupportingInfoTool =
   paypalDisputeActionTool<PaypalProvideDisputeSupportingInfoParams>({
@@ -17,6 +17,6 @@ export const paypalProvideDisputeSupportingInfoTool =
         description: 'Notes that describe your defense, up to 2000 characters',
       },
     },
-    body: (params) => ({ notes: paypalText(params.notes) }),
+    body: (params) => ({ notes: paypalRequiredText(params.notes, 'notes') }),
     returnsWarnings: true,
   })

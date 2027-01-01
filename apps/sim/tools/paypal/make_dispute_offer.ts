@@ -4,7 +4,10 @@ import {
   paypalReturnAddress,
 } from '@/tools/paypal/dispute_action'
 import type { PaypalMakeDisputeOfferParams } from '@/tools/paypal/types'
-import { paypalMoney, paypalText } from '@/tools/paypal/utils'
+import { paypalMoney, paypalRequiredText, paypalText } from '@/tools/paypal/utils'
+
+/** Offer types PayPal documents as needing `offer_amount`: all but a replacement without refund. */
+const REFUND_OFFER_TYPES = new Set(['REFUND', 'REFUND_WITH_RETURN', 'REFUND_WITH_REPLACEMENT'])
 
 export const paypalMakeDisputeOfferTool = paypalDisputeActionTool<PaypalMakeDisputeOfferParams>({
   id: 'paypal_make_dispute_offer',
@@ -30,7 +33,8 @@ export const paypalMakeDisputeOfferTool = paypalDisputeActionTool<PaypalMakeDisp
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Amount offered, as a decimal such as 10.00, with currencyCode',
+      description:
+        'Amount offered, as a decimal such as 10.00, with currencyCode. Required for every offer type but REPLACEMENT_WITHOUT_REFUND',
     },
     currencyCode: {
       type: 'string',
@@ -46,12 +50,19 @@ export const paypalMakeDisputeOfferTool = paypalDisputeActionTool<PaypalMakeDisp
     },
     ...PAYPAL_RETURN_ADDRESS_PARAM,
   },
-  body: (params) => ({
-    note: paypalText(params.note),
-    offer_type: paypalText(params.offerType)?.toUpperCase(),
-    offer_amount: paypalMoney(params.offerAmount, params.currencyCode, 'offerAmount'),
-    invoice_id: paypalText(params.invoiceId),
-    return_shipping_address_info: paypalReturnAddress(params.returnShippingAddress),
-  }),
+  body: (params) => {
+    const offerType = paypalRequiredText(params.offerType, 'offerType').toUpperCase()
+    const offerAmount = paypalMoney(params.offerAmount, params.currencyCode, 'offerAmount')
+    if (REFUND_OFFER_TYPES.has(offerType) && !offerAmount) {
+      throw new Error(`A ${offerType} offer needs offerAmount`)
+    }
+    return {
+      note: paypalRequiredText(params.note, 'note'),
+      offer_type: offerType,
+      offer_amount: offerAmount,
+      invoice_id: paypalText(params.invoiceId),
+      return_shipping_address_info: paypalReturnAddress(params.returnShippingAddress),
+    }
+  },
   returnsWarnings: true,
 })

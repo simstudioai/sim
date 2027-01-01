@@ -60,6 +60,12 @@ const SUBSCRIPTION_ID_OPERATIONS = [
   'list_subscription_transactions',
 ]
 const REASON_OPERATIONS = ['cancel_subscription', 'suspend_subscription', 'activate_subscription']
+/** Offer amount and currency: required for every offer type but a replacement without refund. */
+const REFUND_OFFER_REQUIRED = {
+  field: 'operation',
+  value: 'make_dispute_offer',
+  and: { field: 'offerType', value: 'REPLACEMENT_WITHOUT_REFUND', not: true },
+}
 const PAGED_OPERATIONS = [
   'list_invoices',
   'search_invoices',
@@ -549,6 +555,7 @@ export const PayPalBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Decimal amount, such as 25.00',
       condition: { field: 'operation', value: 'make_dispute_offer' },
+      required: REFUND_OFFER_REQUIRED,
     },
     {
       id: 'offerCurrencyCode',
@@ -556,6 +563,7 @@ export const PayPalBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Three-letter code, such as USD',
       condition: { field: 'operation', value: 'make_dispute_offer' },
+      required: REFUND_OFFER_REQUIRED,
     },
     {
       id: 'offerInvoiceId',

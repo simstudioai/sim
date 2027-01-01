@@ -193,6 +193,13 @@ export function paypalText(value: unknown): string | undefined {
   return text ? text : undefined
 }
 
+/** A text field PayPal requires, refused when blank so the request never goes out without it. */
+export function paypalRequiredText(value: unknown, name: string): string {
+  const text = paypalText(value)
+  if (!text) throw new Error(`${name} is required`)
+  return text
+}
+
 /** A comma-separated list, or an array, as trimmed non-blank strings. */
 export function paypalList(value: unknown): string[] | undefined {
   const list = splitList(value)
