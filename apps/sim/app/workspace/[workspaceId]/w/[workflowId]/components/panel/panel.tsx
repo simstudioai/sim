@@ -774,7 +774,13 @@ export const Panel = memo(function Panel() {
             <div className='flex gap-1.5'>
               <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant='quiet' size='icon' mobileCompact aria-label='Workflow actions'>
+                  <Button
+                    variant='quiet'
+                    size='icon'
+                    edge='start'
+                    mobileCompact
+                    aria-label='Workflow actions'
+                  >
                     <MoreHorizontal className='size-3.5' />
                   </Button>
                 </DropdownMenuTrigger>

@@ -1144,6 +1144,7 @@ const DataRow = memo(function DataRow({
             ref={menuButtonRef}
             leftIcon={MoreHorizontal}
             mobileIconOnly
+            edge='end'
             aria-haspopup='menu'
             aria-label={rowName ? `Actions for ${rowName}` : 'Row actions'}
             className='size-8 justify-center max-md:size-11 pointer-coarse:size-11'

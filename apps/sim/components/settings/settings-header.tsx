@@ -213,8 +213,11 @@ interface SettingsActionChipProps {
   /** Overrides `action.onPrefetch`, same reason. */
   onPrefetch?: () => void
   mobileIconOnly?: boolean
-  /** `end` on the cluster's last chip, so its label ends on the column's edge (see `Chip`). */
-  edge?: 'end'
+  /**
+   * `end` on a cluster's last chip, so its label ends on the column's edge; `start` on a bar's
+   * first chip, so its mark starts there (see `Chip`).
+   */
+  edge?: 'start' | 'end'
 }
 
 /**
@@ -389,6 +392,9 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
             <div
               className={cn(
                 'flex flex-wrap justify-between gap-x-4 gap-y-2',
+                // A phone's cards stay unpulled, so the title and last action inset to the card
+                // text like every section header (`SETTINGS_SECTION_HEADER_CLASS`).
+                'max-md:px-5.25',
                 // Centred on the title, so a phone's taller touch chip stays level with it.
                 dataLine ? 'items-start' : 'items-center',
                 // A phone's top bar already names a top-level page, so its heading stays for
