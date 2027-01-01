@@ -370,13 +370,6 @@ export const BrevoBlock: BlockConfig = {
       language: 'json',
       condition: { field: 'operation', value: CONTACT_WRITE_OPERATIONS },
       placeholder: '{"FIRSTNAME": "Ada", "LASTNAME": "Lovelace", "SMS": "+15551234567"}',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of Brevo contact attribute values keyed by attribute name in capitals, such as FIRSTNAME, LASTNAME or SMS (with country code). Return ONLY the JSON object.',
-        placeholder: 'Describe the contact details to set...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'listIds',
@@ -467,12 +460,6 @@ export const BrevoBlock: BlockConfig = {
       condition: { field: 'operation', value: 'brevo_list_contacts' },
       placeholder: '2026-01-31T09:00:00.000Z',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time with milliseconds and a timezone, such as 2026-01-31T09:00:00.000Z. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'modifiedSince',
@@ -481,12 +468,6 @@ export const BrevoBlock: BlockConfig = {
       condition: { field: 'operation', value: ['brevo_list_contacts', 'brevo_list_list_contacts'] },
       placeholder: '2026-01-31T09:00:00.000Z',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time with milliseconds and a timezone, such as 2026-01-31T09:00:00.000Z. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
 
     // Import
@@ -497,13 +478,6 @@ export const BrevoBlock: BlockConfig = {
       language: 'json',
       condition: { field: 'operation', value: IMPORT },
       placeholder: '[{"email": "ada@example.com", "attributes": {"FIRSTNAME": "Ada"}}]',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Brevo contacts to import. Each item has "email" and an optional "attributes" object keyed by attribute name in capitals. Return ONLY the JSON array.',
-        placeholder: 'Describe the contacts to import...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'fileBody',
@@ -832,13 +806,6 @@ export const BrevoBlock: BlockConfig = {
       },
       placeholder: '{"FNAME": "Ada", "ORDER": "1234"}',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of template placeholder values keyed by placeholder name. Return ONLY the JSON object.',
-        placeholder: 'Describe the values to fill in...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'cc',
@@ -898,12 +865,6 @@ export const BrevoBlock: BlockConfig = {
       condition: { field: 'operation', value: [SEND_EMAIL, ...CAMPAIGN_WRITE_OPERATIONS] },
       placeholder: '2026-02-01T09:00:00.000+01:00',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time with milliseconds and a timezone offset, such as 2026-02-01T09:00:00.000+01:00. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'batchId',
@@ -1018,12 +979,6 @@ export const BrevoBlock: BlockConfig = {
       condition: { field: 'operation', value: DATE_RANGE_OPERATIONS },
       placeholder: '2026-01-01',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date as YYYY-MM-DD (or an ISO 8601 date-time for lists and campaigns). Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -1032,12 +987,6 @@ export const BrevoBlock: BlockConfig = {
       condition: { field: 'operation', value: DATE_RANGE_OPERATIONS },
       placeholder: '2026-01-31',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date as YYYY-MM-DD (or an ISO 8601 date-time for lists and campaigns). Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
 
     // Templates

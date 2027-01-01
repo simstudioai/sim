@@ -657,12 +657,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'min_amount',
@@ -758,12 +752,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'to_created_at',
@@ -773,12 +761,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'from_updated_at',
@@ -788,12 +770,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'to_updated_at',
@@ -803,12 +779,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'invoice_number',
@@ -867,12 +837,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'to_issued_date',
@@ -882,12 +846,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'from_paid_at',
@@ -897,12 +855,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'to_paid_at',
@@ -912,12 +864,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'direction',
@@ -955,12 +901,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'to_transaction_date',
@@ -970,12 +910,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'from_submitted_at',
@@ -985,12 +919,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'to_submitted_at',
@@ -1000,12 +928,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'updated_after',
@@ -1015,12 +937,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'memo',
