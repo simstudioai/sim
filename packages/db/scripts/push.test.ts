@@ -2,6 +2,8 @@ import { runPush } from '@sim/db/scripts/push'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@sim/logger', () => ({ createLogger: () => ({ info: vi.fn(), error: vi.fn() }) }))
+const { connect } = vi.hoisted(() => ({ connect: vi.fn() }))
+vi.mock('postgres', () => ({ default: connect }))
 
 interface SpawnOptions {
   env?: NodeJS.ProcessEnv
@@ -36,5 +38,39 @@ describe('db:push policy and process boundaries', () => {
   it('rejects interactive renames without a terminal before any database commands', async () => {
     expect(await runPush(['--interactive-renames', '--force'])).toBe(1)
     expect(spawn).not.toHaveBeenCalled()
+  })
+
+  /**
+   * Push reconciles straight to schema.ts and `--force` drops what it no longer declares, so a
+   * stray `.env` pointing at a shared database must stop before any command runs. The override
+   * names one host, so an override left set for dev never reaches another database.
+   */
+  it.each([
+    ['a remote host', 'postgresql://sim@db.example.com:5432/sim', undefined],
+    [
+      'a remote host another override names',
+      'postgresql://sim@db.example.com/sim',
+      'dev.example.com',
+    ],
+    [
+      'a remote host in the host parameter',
+      'postgresql://sim@localhost/sim?host=db.example.com',
+      undefined,
+    ],
+    [
+      'a remote host with a socket host parameter',
+      'postgresql://sim@db.example.com/sim?host=/tmp',
+      undefined,
+    ],
+  ])('refuses %s before connecting to it', async (_case, url, allowHost) => {
+    vi.stubEnv('DATABASE_URL', url)
+    vi.stubEnv('SIM_DB_PUSH_ALLOW_HOST', allowHost)
+    try {
+      expect(await runPush(['--force'])).toBe(1)
+      expect(connect).not.toHaveBeenCalled()
+      expect(spawn).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })

@@ -32,13 +32,23 @@ Never put expand and contract in the same PR. If this PR both removes the code t
 | Rename a column/table | add the new name; code dual-writes / reads new-then-old | drop the old name |
 | Drop a column/table | stop all reads/writes in code; ship it | `DROP` (annotate) |
 | Change a column type | add a new column of the new type; dual-write | backfill, swap reads, drop old |
-| Add FK / CHECK | `ADD CONSTRAINT ... NOT VALID` | `VALIDATE CONSTRAINT` separately |
+| Add FK / CHECK | `ADD CONSTRAINT ... NOT VALID`, then `VALIDATE CONSTRAINT` after a `COMMIT;` breakpoint (same migration, as `0548` does, or a later one). A constraint left NOT VALID is never checked (`constraint-never-validated`) | — |
+| Add UNIQUE / PRIMARY KEY to an existing table | `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS` (index pattern below), then `ADD CONSTRAINT ... UNIQUE USING INDEX` | — |
+| Add a column filled per row (`gen_random_uuid()` default, serial, identity, stored generated) | add it nullable or with a constant default; `SET DEFAULT` for new rows separately; batched backfill | `SET NOT NULL` |
+| Add an enum value and use it | `ALTER TYPE ... ADD VALUE IF NOT EXISTS`, then a `COMMIT;` before anything uses the value: PostgreSQL refuses it until the `ADD VALUE` commits, and a release's migrations share one transaction | — |
 | Index an existing table | `COMMIT;` breakpoint → `SET lock_timeout = 0` → `CREATE INDEX CONCURRENTLY IF NOT EXISTS` → `SET lock_timeout = '5s'` (see `packages/db/scripts/migrate.ts`) | — |
 | Drop an index | `COMMIT;` breakpoint → `DROP INDEX CONCURRENTLY IF EXISTS` — plain `DROP INDEX` takes ACCESS EXCLUSIVE on the table | — |
 | Backfill data | batched + idempotent `UPDATE` (keyset/`WHERE`, bounded) | — |
 | Anything in a migration with a `COMMIT;`, or in a later one released with it | write every statement to run twice: `IF NOT EXISTS` / `IF EXISTS`, `OR REPLACE`, `ADD VALUE IF NOT EXISTS`, and `ADD CONSTRAINT` or `CREATE TYPE` inside a `DO` block that checks the catalog first (see `0540` and `0541`) | — |
 
 A `CREATE INDEX`, `ADD COLUMN`, or `ADD CONSTRAINT` against a table **created in the same migration** is always safe (no rows, no live traffic) — the lint already suppresses those. Replay safety is the exception: drizzle journals a migration only after its last statement, so once a `COMMIT;` has ended its transaction a failed run replays the whole file, and every later one, from the top (`not-replay-safe`).
+
+## The history is append-only
+
+drizzle trusts `packages/db/migrations/meta/_journal.json` without checking, and `check:migrations` guards it:
+
+- **`when` must be above every earlier entry's.** drizzle applies a migration only when its `when` is above the newest one the database already ran, and never says it skipped one. A migration renumbered after another merged keeps its older generation time, so raise its `when` by hand above the last entry on `origin/staging`, or every existing database skips it while fresh ones (CI included) run it (`journal-when-order`).
+- **Never edit or delete a migration the base already journals**, nor its journal entry. Databases that ran it never see the edit, and drizzle does not compare hashes, so fresh installs silently diverge from them. Make the change in a new migration (`applied-migration-edited`, `journal-history-changed`).
 
 ## Tracking the contract (don't let it rot)
 
@@ -76,8 +86,8 @@ The lint flags risky *shapes*; it cannot know whether a given drop is *safe righ
 1. Edit `packages/db/schema.ts`, then `cd packages/db && bunx drizzle-kit generate` to produce the SQL. If this is an expand that defers a drop, leave a `contract-pending` marker on the legacy column (see "Tracking the contract"). If this is the contract, delete the marker it resolves.
 2. Hand-edit the generated SQL where the playbook requires it: `CONCURRENTLY` + `COMMIT;` breakpoint for indexes on existing tables, `NOT VALID` for constraints, batching for backfills.
 3. Run `bun run check:migrations` (base defaults to `origin/staging`).
-   - **Hard errors** (`add-not-null-no-default`, `rename`, `index-not-concurrent`, `concurrent-index-not-idempotent`, `concurrent-index-no-commit`, `drop-index-not-concurrent`, `concurrent-drop-index-not-idempotent`, `concurrent-drop-index-no-commit`, `constraint-not-valid`, `not-replay-safe`, …): rewrite into expand/contract. Do **not** try to annotate them away — the lint won't accept it.
-   - **Annotate tier** (`drop-table`, `drop-column`, `drop-constraint`, `drop-default`, `set-not-null`, `alter-type`): only after you've confirmed steps 1–3 above, add a comment on the line directly above the statement:
+   - **Hard errors** (`add-not-null-no-default`, `rename`, `index-not-concurrent`, `concurrent-index-not-idempotent`, `concurrent-index-no-commit`, `drop-index-not-concurrent`, `concurrent-drop-index-not-idempotent`, `concurrent-drop-index-no-commit`, `constraint-not-valid`, `constraint-builds-index`, `add-column-rewrites-table`, `not-replay-safe`, the journal and history rules, …): rewrite into expand/contract. Do **not** try to annotate them away — the lint won't accept it.
+   - **Annotate tier** (`drop-table`, `drop-column`, `drop-constraint`, `drop-default`, `set-not-null`, `alter-type`; `constraint-never-validated` when existing rows must be repaired before a later VALIDATE, with a reason that says what validates it; `enum-value-used-before-commit` only when the literal never reaches that enum): only after you've confirmed steps 1–3 above, add a comment on the line directly above the statement:
      ```sql
      -- migration-safe: `secret` read removed in v0.6.1 (#1234), shipped two deploys ago
      ALTER TABLE "webhook" DROP COLUMN "secret";

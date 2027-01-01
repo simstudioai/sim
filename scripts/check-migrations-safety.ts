@@ -24,6 +24,14 @@
  * Only the checked files count: a COMMIT already on the base ref is not seen, so two migrations
  * merged in separate PRs meet in the release check against main.
  *
+ * Against a base ref it also guards the migration history, which drizzle trusts without checking:
+ *   - Every entry of `meta/_journal.json` has a `when` above the one before it, a tag that starts
+ *     with its idx, and every file has an entry. drizzle applies a migration only when its `when` is
+ *     above the newest applied one, so an entry that lands below it is skipped forever on an
+ *     existing database while a fresh one runs it.
+ *   - A migration the base already journals is applied somewhere and drizzle never compares its
+ *     hash, so editing or deleting it, or its journal entry, only changes fresh databases.
+ *
  * Scope is new migration files only (git diff vs base); the existing corpus is
  * grandfathered. Usage:
  *   bun run scripts/check-migrations-safety.ts [baseRef]   # base defaults to origin/staging
@@ -38,6 +46,12 @@ import path from 'node:path'
 const ROOT = path.resolve(import.meta.dir, '..')
 const MIGRATIONS_DIR = 'packages/db/migrations'
 const ANNOTATION_PREFIX = '-- migration-safe:'
+const JOURNAL = `${MIGRATIONS_DIR}/meta/_journal.json`
+/**
+ * A file no journal entry names never runs. This one was committed without its entry (the journal's
+ * 0091 is another file) and has never run anywhere, so deleting it is the only change it may take.
+ */
+const UNJOURNALED_FILES = new Set(['0091_backfill_user_stats.sql'])
 
 type Tier = 'error' | 'warn'
 
@@ -267,6 +281,34 @@ interface RawMatch {
   kind: 'error' | 'annotate' | 'warn'
   rule: string
   message: string
+  /** For `annotate`: when to acknowledge it, in place of the contract-phase guidance. */
+  guidance?: string
+}
+
+/**
+ * A column definition that fills every existing row, so adding it rewrites the table under ACCESS
+ * EXCLUSIVE: a volatile default, a serial or identity column, or a stored generated column. A
+ * constant or stable default (`now()`) is stored once in the catalog and rewrites nothing.
+ */
+const REWRITING_COLUMN =
+  /\b(?:gen_random_uuid|gen_random_bytes|uuid_generate_v(?:1mc|[14])|uuidv[47]|random|clock_timestamp|timeofday|nextval) ?\(|\b(?:small|big)?serial[248]?\b|\bAS IDENTITY\b|\bGENERATED ALWAYS AS ?\((?![^;]*\bVIRTUAL\b)/i
+
+/**
+ * The definition of each column an `ALTER TABLE` adds, up to the next clause. Quoted identifiers are
+ * blanked, so a column named like a keyword is not read as one.
+ */
+function addedColumns(s: string): string[] {
+  return s
+    .split(/\bADD COLUMN\b/i)
+    .slice(1)
+    .map(
+      (rest) =>
+        rest
+          .replace(/"[^"]*"/g, '""')
+          .split(
+            /;|, ?(?:ADD|ALTER|DROP|RENAME|SET|VALIDATE|OWNER|ENABLE|DISABLE|INHERIT|NO|CLUSTER|REPLICA|FORCE|ATTACH|DETACH)\b/i
+          )[0]
+    )
 }
 
 /**
@@ -353,6 +395,33 @@ function classify(sql: string, createdTables: Set<string>, sawCommit: boolean): 
       message:
         'ADD CONSTRAINT FOREIGN KEY/CHECK on an existing table locks it and rejects old writes that violate it. Add it NOT VALID, then VALIDATE CONSTRAINT in a separate step.',
     })
+  }
+
+  if (targetTable !== null && !onNewTable) {
+    const columns = addedColumns(s)
+    const addsIndexedConstraint = new RegExp(
+      String.raw`\bADD (?:CONSTRAINT ${IDENTIFIER} )?(?:UNIQUE|PRIMARY KEY)\b(?! USING INDEX\b)`,
+      'i'
+    ).test(s)
+    if (
+      addsIndexedConstraint ||
+      columns.some((column) => /\b(?:UNIQUE|PRIMARY KEY)\b/i.test(column))
+    ) {
+      matches.push({
+        kind: 'error',
+        rule: 'constraint-builds-index',
+        message:
+          'A UNIQUE or PRIMARY KEY constraint on an existing table builds its index under an ACCESS EXCLUSIVE lock, blocking reads and writes for the whole build. Build the unique index with CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS after a COMMIT; breakpoint, then ADD CONSTRAINT … USING INDEX.',
+      })
+    }
+    if (columns.some((column) => REWRITING_COLUMN.test(column))) {
+      matches.push({
+        kind: 'error',
+        rule: 'add-column-rewrites-table',
+        message:
+          'This column fills every existing row (a volatile default such as gen_random_uuid(), a serial or identity column, or a stored generated column), so adding it rewrites the table under an ACCESS EXCLUSIVE lock. Add it nullable or with a constant default, set the default for new rows in a separate ALTER COLUMN … SET DEFAULT, and backfill in batches.',
+      })
+    }
   }
 
   if (!onNewTable) {
@@ -629,16 +698,126 @@ const ANNOTATE_GUIDANCE =
 
 const isCommit = (sql: string) => /^COMMIT\b/i.test(sql.trim())
 
+/** A constraint added NOT VALID, waiting for a VALIDATE in a later transaction. */
+interface UnvalidatedConstraint {
+  key: string | null
+  transaction: number
+  validated: boolean
+  /** The finding to report if nothing validates it; null when annotated as deliberate. */
+  finding: Finding | null
+  /** The findings of the migration that added it. */
+  findings: Finding[]
+}
+
 /**
- * Lint a single migration's SQL. `committedBefore` says whether an earlier migration of the same
- * run ended the migration transaction; `committed` says whether it is ended once this one runs.
- * drizzle journals a migration only after its last statement, so a COMMIT; also commits the
- * statements above it, and the whole file replays.
+ * What the checked migrations share, read in the order drizzle applies them. drizzle runs a batch in
+ * one transaction until a `COMMIT;`, after which every statement commits on its own until an explicit
+ * `BEGIN;`. `transaction` numbers the transaction the current statement runs in.
  */
-function lintSql(
-  content: string,
-  committedBefore: boolean
-): { findings: Finding[]; committed: boolean } {
+interface RunState {
+  /** Whether a COMMIT; in an earlier checked migration ended the batch transaction. */
+  committed: boolean
+  inTransaction: boolean
+  transaction: number
+  /** Enum labels added by ALTER TYPE … ADD VALUE in the still-open transaction. */
+  uncommittedLabels: Set<string>
+  constraints: UnvalidatedConstraint[]
+}
+
+function newRunState(): RunState {
+  return {
+    committed: false,
+    inTransaction: true,
+    transaction: 0,
+    uncommittedLabels: new Set(),
+    constraints: [],
+  }
+}
+
+const ADDED_LABEL = /\bALTER TYPE [^;]*?\bADD VALUE (?:IF NOT EXISTS )?'((?:[^']|'')*)'/gi
+/** A literal compared as text, which never casts it to the enum. */
+const TEXT_CONTEXT_BEFORE =
+  /::\s*(?:text|varchar|character varying)\s*(?:=|<>|!=|IN\s*\((?:\s*'(?:[^']|'')*'\s*,)*)\s*$/i
+const TEXT_CONTEXT_AFTER = /^\s*::\s*(?:text|varchar|character varying)\b/i
+
+/**
+ * Enum labels this statement uses that were added earlier in its still-open transaction. PostgreSQL
+ * refuses a label until the `ADD VALUE` that created it commits ("unsafe use of new value"), so the
+ * whole batch fails on deploy. Only the literal is matched, so one compared as text is allowed.
+ */
+function uncommittedLabelUses(sql: string, labels: Set<string>): string[] {
+  if (labels.size === 0 || /^(?:ALTER|CREATE) TYPE\b/i.test(sql.trim())) return []
+  const used = new Set<string>()
+  for (const literal of sql.matchAll(/'((?:[^']|'')*)'/g)) {
+    const label = literal[1].replace(/''/g, "'")
+    if (!labels.has(label)) continue
+    const at = literal.index ?? 0
+    const before = sql.slice(0, at)
+    const after = sql.slice(at + literal[0].length)
+    if (TEXT_CONTEXT_BEFORE.test(before) || TEXT_CONTEXT_AFTER.test(after)) continue
+    used.add(label)
+  }
+  return [...used]
+}
+
+const NOT_VALID_CONSTRAINT = new RegExp(
+  String.raw`\bADD (?:CONSTRAINT (${IDENTIFIER}) )?(?:FOREIGN KEY|CHECK)\b[^;]*?\bNOT VALID\b`,
+  'gi'
+)
+const VALIDATE_CONSTRAINT = new RegExp(String.raw`\bVALIDATE CONSTRAINT (${IDENTIFIER})`, 'gi')
+
+/** The qualified table of the `ALTER TABLE` before `at`, or '' when there is none. */
+function alteredTable(s: string, at: number): string {
+  const table = [...s.slice(0, at).matchAll(ALTER_TABLE)].at(-1)?.[1]
+  return table ? qualifiedName(table) : ''
+}
+
+/** A constraint's identity: its table and name. */
+function constraintKey(table: string, name: string | undefined): string | null {
+  return name ? `${table}\u0000${identifiers(name)[0] ?? ''}` : null
+}
+
+const UNVALIDATED_MESSAGE =
+  "A constraint added NOT VALID is never checked against existing rows, and no later statement in these migrations validates it, so it stays unvalidated on every database. Run ALTER TABLE … VALIDATE CONSTRAINT … in a later transaction: after a COMMIT; breakpoint, as 0548 does (a VALIDATE in the transaction that added it holds the ADD's lock for the whole scan)."
+const UNVALIDATED_GUIDANCE =
+  'If existing rows must be repaired first, acknowledge with a `-- migration-safe: <reason>` comment on the line above that says what validates it and when.'
+
+/** The finding a match produces, or null when an annotation acknowledges it. */
+function toFinding(
+  match: RawMatch,
+  lines: string[],
+  sql: string,
+  startLine: number
+): Finding | null {
+  if (match.kind !== 'annotate') {
+    return {
+      line: startLine,
+      statement: sql,
+      tier: match.kind,
+      rule: match.rule,
+      message: match.message,
+    }
+  }
+  const ann = readAnnotation(lines, startLine)
+  if (ann.allowed) return null
+  return {
+    line: startLine,
+    statement: sql,
+    tier: 'error',
+    rule: match.rule,
+    message: ann.missingReason
+      ? `${match.message}: \`-- migration-safe:\` annotation has no reason. Give it a real justification.`
+      : `${match.message} ${match.guidance ?? ANNOTATE_GUIDANCE}`,
+  }
+}
+
+/**
+ * Lint a single migration's SQL, advancing `state` past it. drizzle journals a migration only after
+ * its last statement, so a COMMIT; also commits the statements above it, and the whole file replays.
+ * A NOT VALID constraint is reported by {@link unvalidatedConstraints} once every migration is read,
+ * since a later one may validate it.
+ */
+function lintSql(content: string, state: RunState): Finding[] {
   const lines = content.split('\n')
   const statements = parseStatements(content)
   const createdTables = new Set<string>()
@@ -651,48 +830,87 @@ function lintSql(
   }
 
   const findings: Finding[] = []
-  const committed = committedBefore || statements.some(({ sql }) => isCommit(sql))
+  const committed = state.committed || statements.some(({ sql }) => isCommit(sql))
   const dropped = new Set<string>()
   let sawCommit = false
   for (const { sql, startLine } of statements) {
-    for (const match of [
+    const s = executableSql(sql).replace(/\s+/g, ' ').trim()
+    if (isCommit(sql)) {
+      state.inTransaction = false
+      state.uncommittedLabels.clear()
+      state.transaction++
+    } else if (!state.inTransaction && /^(?:BEGIN|START TRANSACTION)\b/i.test(s)) {
+      state.inTransaction = true
+      state.transaction++
+    } else if (!state.inTransaction) {
+      state.transaction++
+    }
+
+    const matches = [
       ...classify(sql, createdTables, sawCommit),
       ...ownershipMatches(sql, newTables),
       ...(committed ? replayMatches(sql, dropped) : []),
-    ]) {
-      if (match.kind === 'error') {
-        findings.push({
-          line: startLine,
-          statement: sql,
-          tier: 'error',
-          rule: match.rule,
-          message: match.message,
-        })
-      } else if (match.kind === 'warn') {
-        findings.push({
-          line: startLine,
-          statement: sql,
-          tier: 'warn',
-          rule: match.rule,
-          message: match.message,
-        })
-      } else {
-        const ann = readAnnotation(lines, startLine)
-        if (ann.allowed) continue
-        findings.push({
-          line: startLine,
-          statement: sql,
-          tier: 'error',
-          rule: match.rule,
-          message: ann.missingReason
-            ? `${match.message}: \`-- migration-safe:\` annotation has no reason. Give it a real justification.`
-            : `${match.message} ${ANNOTATE_GUIDANCE}`,
-        })
+    ]
+    for (const label of uncommittedLabelUses(sql, state.uncommittedLabels)) {
+      matches.push({
+        kind: 'annotate',
+        rule: 'enum-value-used-before-commit',
+        message: `Enum value '${label}' is used in the transaction that adds it, which PostgreSQL refuses until the ADD VALUE commits, failing the whole deploy. Put a COMMIT; breakpoint between the ALTER TYPE … ADD VALUE and its first use.`,
+        guidance:
+          'If the literal never reaches the enum (a text column, or an enum type created in this transaction), acknowledge with a `-- migration-safe: <reason>` comment on the line above.',
+      })
+    }
+    for (const match of matches) {
+      const finding = toFinding(match, lines, sql, startLine)
+      if (finding) findings.push(finding)
+    }
+
+    for (const validate of s.matchAll(VALIDATE_CONSTRAINT)) {
+      const key = constraintKey(alteredTable(s, validate.index ?? 0), validate[1])
+      for (const constraint of state.constraints) {
+        if (constraint.key === key && constraint.transaction !== state.transaction) {
+          constraint.validated = true
+        }
+      }
+    }
+    for (const added of s.matchAll(NOT_VALID_CONSTRAINT)) {
+      const table = alteredTable(s, added.index ?? 0)
+      if (createdTables.has(table)) continue
+      const key = constraintKey(table, added[1])
+      state.constraints.push({
+        key,
+        transaction: state.transaction,
+        validated: false,
+        finding: toFinding(
+          {
+            kind: 'annotate',
+            rule: 'constraint-never-validated',
+            message: UNVALIDATED_MESSAGE,
+            guidance: UNVALIDATED_GUIDANCE,
+          },
+          lines,
+          sql,
+          startLine
+        ),
+        findings,
+      })
+    }
+    if (state.inTransaction) {
+      for (const added of sql.matchAll(ADDED_LABEL)) {
+        state.uncommittedLabels.add(added[1].replace(/''/g, "'"))
       }
     }
     if (isCommit(sql)) sawCommit = true
   }
-  return { findings, committed }
+  state.committed = committed
+  return findings
+}
+
+/** Adds a finding to its migration for every NOT VALID constraint nothing validated. */
+function unvalidatedConstraints(state: RunState): void {
+  for (const constraint of state.constraints) {
+    if (!constraint.validated && constraint.finding) constraint.findings.push(constraint.finding)
+  }
 }
 
 function git(args: string[]): string | null {
@@ -725,12 +943,11 @@ class BaseRefUnusableError extends Error {
   }
 }
 
-/** New migration files on this branch vs base, plus uncommitted ones locally. */
-function changedMigrationFiles(baseRef: string): string[] {
+/** New migration files on this branch vs `mergeBase`, plus uncommitted ones locally. */
+function changedMigrationFiles(baseRef: string, mergeBase: string): string[] {
   const files = new Set<string>()
   const inDir = (p: string) => p.startsWith(`${MIGRATIONS_DIR}/`) && p.endsWith('.sql')
 
-  const mergeBase = git(['merge-base', baseRef, 'HEAD']) ?? baseRef
   const committed = git([
     'diff',
     '--name-only',
@@ -757,6 +974,120 @@ function changedMigrationFiles(baseRef: string): string[] {
   return [...files].filter((f) => existsSync(path.join(ROOT, f)))
 }
 
+interface JournalEntry {
+  idx: number
+  when: number
+  tag: string
+}
+
+/** A finding about the migration history rather than one statement. */
+interface HistoryFinding {
+  file: string
+  rule: string
+  message: string
+}
+
+function parseJournal(raw: string): JournalEntry[] {
+  const entries = (JSON.parse(raw) as { entries?: unknown }).entries
+  if (!Array.isArray(entries)) throw new Error(`${JOURNAL} has no entries array`)
+  return entries as JournalEntry[]
+}
+
+/**
+ * The journal's own invariants, plus, when the base journals migrations, that every one of them is
+ * unchanged. drizzle applies entries in journal order and skips any whose `when` is not above the
+ * newest applied `when`, so each entry's `when` must be above the one before it.
+ */
+function journalFindings(
+  entries: JournalEntry[],
+  baseEntries: JournalEntry[] | null,
+  sqlFiles: string[]
+): HistoryFinding[] {
+  const findings: HistoryFinding[] = []
+  const report = (rule: string, message: string) => findings.push({ file: JOURNAL, rule, message })
+
+  entries.forEach((entry, i) => {
+    const previous = entries[i - 1]
+    const prefix = /^(\d{4})_[\w-]+$/.exec(entry.tag)?.[1]
+    if (prefix === undefined || Number(prefix) !== entry.idx) {
+      report(
+        'journal-tag-mismatch',
+        `Entry idx ${entry.idx} names '${entry.tag}'. A tag starts with its four-digit idx.`
+      )
+    }
+    if (!previous) return
+    if (!(entry.when > previous.when)) {
+      report(
+        'journal-when-order',
+        `Entry '${entry.tag}' has when ${entry.when}, not above ${previous.when} of '${previous.tag}' before it. drizzle applies a migration only when its when is above the newest applied one, so a database that already ran '${previous.tag}' skips this one forever while a fresh one runs it. Set its when above ${previous.when} (a renumbered migration keeps its generation time, so raise it by hand).`
+      )
+    }
+  })
+
+  const tags = new Set(entries.map((entry) => entry.tag))
+  for (const file of sqlFiles) {
+    if (!tags.has(file.slice(0, -'.sql'.length)) && !UNJOURNALED_FILES.has(file)) {
+      findings.push({
+        file: `${MIGRATIONS_DIR}/${file}`,
+        rule: 'journal-missing-entry',
+        message: `No journal entry names ${file}, so it never runs. Generate migrations with drizzle-kit, which adds the entry.`,
+      })
+    }
+  }
+
+  baseEntries?.forEach((base, i) => {
+    const entry = entries[i]
+    if (entry?.tag === base.tag && entry.idx === base.idx && entry.when === base.when) return
+    report(
+      'journal-history-changed',
+      `The base journals '${base.tag}' (idx ${base.idx}, when ${base.when}) as entry ${i}, and this change ${entry ? `has '${entry.tag}' (idx ${entry.idx}, when ${entry.when}) there` : 'removes it'}. Databases already ran it: keep its entry, and add new migrations after the last one.`
+    )
+  })
+  return findings
+}
+
+/**
+ * Migrations the base already journals, edited or deleted here. drizzle records each applied
+ * migration by its `when` and never compares hashes, so an edit reaches only fresh databases and
+ * they silently diverge from every existing one. Change the schema with a new migration.
+ */
+function editedAppliedMigrations(
+  baseRef: string,
+  mergeBase: string,
+  baseEntries: JournalEntry[]
+): HistoryFinding[] {
+  const applied = new Set(baseEntries.map((entry) => `${MIGRATIONS_DIR}/${entry.tag}.sql`))
+  const diff = git(['diff', '--name-status', '--no-renames', mergeBase, '--', MIGRATIONS_DIR])
+  if (diff === null) throw new BaseRefUnusableError(baseRef)
+  const findings: HistoryFinding[] = []
+  for (const line of diff.split('\n')) {
+    const [status, file] = line.split('\t')
+    if (!file || !applied.has(file) || status === 'A') continue
+    findings.push({
+      file,
+      rule: 'applied-migration-edited',
+      message: `${status === 'D' ? 'Deleted' : 'Edited'} a migration the base already journals. Databases that applied it never see the change, and drizzle does not compare hashes, so fresh ones silently diverge from them. Revert it and make the change in a new migration.`,
+    })
+  }
+  return findings
+}
+
+/** The journal and applied-migration checks against `mergeBase`, or none when there is no journal. */
+async function historyFindings(baseRef: string, mergeBase: string): Promise<HistoryFinding[]> {
+  const journalPath = path.join(ROOT, JOURNAL)
+  if (!existsSync(journalPath)) return []
+  const entries = parseJournal(await readFile(journalPath, 'utf8'))
+  const baseRaw = git(['show', `${mergeBase}:${JOURNAL}`])
+  const baseEntries = baseRaw === null ? null : parseJournal(baseRaw)
+  const sqlFiles = (await readdir(path.join(ROOT, MIGRATIONS_DIR))).filter((f) =>
+    f.endsWith('.sql')
+  )
+  return [
+    ...journalFindings(entries, baseEntries, sqlFiles),
+    ...(baseEntries ? editedAppliedMigrations(baseRef, mergeBase, baseEntries) : []),
+  ]
+}
+
 async function listSqlFiles(dir: string): Promise<string[]> {
   const out: string[] = []
   const entries = await readdir(dir, { withFileTypes: true })
@@ -768,15 +1099,22 @@ async function listSqlFiles(dir: string): Promise<string[]> {
   return out
 }
 
-async function resolveFiles(argv: string[]): Promise<string[] | null> {
+interface Resolved {
+  files: string[]
+  history: HistoryFinding[]
+}
+
+async function resolveFiles(argv: string[]): Promise<Resolved | null> {
   if (argv.includes('--all')) {
-    return (await listSqlFiles(path.join(ROOT, MIGRATIONS_DIR))).map((f) => path.relative(ROOT, f))
+    const files = await listSqlFiles(path.join(ROOT, MIGRATIONS_DIR))
+    return { files: files.map((f) => path.relative(ROOT, f)), history: [] }
   }
   const dirIdx = argv.indexOf('--dir')
   if (dirIdx !== -1) {
     const dir = argv[dirIdx + 1]
     if (!dir) throw new Error('--dir requires a path')
-    return (await listSqlFiles(path.resolve(dir))).map((f) => path.relative(ROOT, f))
+    const files = await listSqlFiles(path.resolve(dir))
+    return { files: files.map((f) => path.relative(ROOT, f)), history: [] }
   }
   const baseRef = argv.find((a) => !a.startsWith('--')) ?? 'origin/staging'
   /* Checked before the diff: without git there is nothing to compare, and that is the
@@ -785,13 +1123,17 @@ async function resolveFiles(argv: string[]): Promise<string[] | null> {
     console.warn('⚠ git unavailable — skipping migration safety check.')
     return null
   }
-  return changedMigrationFiles(baseRef)
+  const mergeBase = git(['merge-base', baseRef, 'HEAD']) ?? baseRef
+  return {
+    files: changedMigrationFiles(baseRef, mergeBase),
+    history: await historyFindings(baseRef, mergeBase),
+  }
 }
 
 async function main() {
-  let files: string[] | null
+  let resolved: Resolved | null
   try {
-    files = await resolveFiles(process.argv.slice(2))
+    resolved = await resolveFiles(process.argv.slice(2))
   } catch (error) {
     if (error instanceof BaseRefUnusableError) {
       console.error(`✗ Migration safety check could not run.\n  ${error.message}`)
@@ -799,24 +1141,33 @@ async function main() {
     }
     throw error
   }
-  if (files === null) process.exit(0)
+  if (resolved === null) process.exit(0)
+  const { files, history } = resolved
 
-  if (files.length === 0) {
+  let errors = 0
+  let warnings = 0
+  for (const finding of history) {
+    errors++
+    console.error(`\n  ✗ ${finding.file}  [${finding.rule}]`)
+    console.error(`    → ${finding.message}`)
+  }
+
+  if (files.length === 0 && errors === 0) {
     console.log('✓ No new migrations to check.')
     process.exit(0)
   }
 
-  let errors = 0
-  let warnings = 0
   /* migrate.ts applies pending migrations in filename order, and a COMMIT in one leaves every
      later one in autocommit. */
-  let committed = false
+  const state = newRunState()
+  const findingsByFile = new Map<string, Finding[]>()
   for (const rel of files.sort()) {
-    const content = await readFile(path.join(ROOT, rel), 'utf8')
-    const { findings, committed: endsCommitted } = lintSql(content, committed)
-    committed = endsCommitted
-    if (findings.length === 0) continue
+    findingsByFile.set(rel, lintSql(await readFile(path.join(ROOT, rel), 'utf8'), state))
+  }
+  unvalidatedConstraints(state)
 
+  for (const [rel, findings] of findingsByFile) {
+    if (findings.length === 0) continue
     console.error(`\n${rel}`)
     for (const f of findings.sort((a, b) => a.line - b.line)) {
       const icon = f.tier === 'error' ? '✗' : '⚠'
