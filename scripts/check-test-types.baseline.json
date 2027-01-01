@@ -434,7 +434,7 @@
     "TS2322": 4,
     "TS2550": 1
   },
-  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form.test.tsx": {
+  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/use-connector-settings-form.test.tsx": {
     "TS2322": 1
   },
   "apps/sim/app/workspace/[workspaceId]/knowledge/hooks/use-knowledge-upload.test.tsx": {

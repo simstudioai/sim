@@ -23,9 +23,9 @@ import { ConnectorDocuments } from '@/app/workspace/[workspaceId]/knowledge/[id]
 import { ConnectorRecovery } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-recovery'
 import { ConnectorSyncHistory } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-history'
 import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-state'
-import { ConnectorDocumentsTabFilter } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-documents-tab'
-import { ConnectorSettingsFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-settings-fields'
-import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form'
+import { ConnectorDocumentsTabFilter } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/connector-documents-tab'
+import { ConnectorSettingsFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/connector-settings-fields'
+import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/use-connector-settings-form'
 import { BrandIcon } from '@/blocks/brand-icon'
 
 export type ConnectorDetailsTab = 'settings' | 'documents' | 'history'
