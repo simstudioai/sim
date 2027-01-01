@@ -50,7 +50,6 @@ import { useSession } from '@/lib/auth/client'
 import { focusVisibleBrowserOmnibox } from '@/lib/browser-agent/renderer-shortcuts'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { formatDayTime } from '@/lib/core/utils/date-display'
-import { formatShortcut } from '@/lib/core/utils/platform'
 import { buildFolderTree, getFolderPathNames } from '@/lib/folders/tree'
 import { DOCS_URL, SLACK_COMMUNITY_URL } from '@/lib/help-links'
 import { isIntegrationUsable } from '@/lib/integrations/access'
@@ -66,7 +65,7 @@ import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/provide
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import type { SettingsSection } from '@/app/workspace/[workspaceId]/settings/navigation'
-import { createCommands } from '@/app/workspace/[workspaceId]/utils/commands'
+import { createCommands, formatCommandShortcut } from '@/app/workspace/[workspaceId]/utils/commands'
 import {
   ChatNavigationLink,
   CollapsedChatFlyoutItem,
@@ -120,6 +119,7 @@ import {
   createSidebarDragGhost,
   groupWorkflowsByFolder,
   isSidebarBackgroundClick,
+  isSidebarSelectionEscape,
   isWorkflowSectionEmpty,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useImportWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
@@ -222,6 +222,7 @@ const SidebarChatItem = memo(function SidebarChatItem({
   isMenuOpen,
   showCollapsedTooltips,
   onMultiSelectClick,
+  onRename,
   onContextMenu,
   onMorePointerDown,
   onMoreClick,
@@ -237,6 +238,7 @@ const SidebarChatItem = memo(function SidebarChatItem({
   isMenuOpen: boolean
   showCollapsedTooltips: boolean
   onMultiSelectClick: (chatId: string, shiftKey: boolean) => void
+  onRename: (chatId: string, name: string) => void
   onContextMenu: (e: React.MouseEvent, chatId: string) => void
   onMorePointerDown: () => void
   onMoreClick: (e: React.MouseEvent<HTMLButtonElement>, chatId: string) => void
@@ -286,7 +288,16 @@ const SidebarChatItem = memo(function SidebarChatItem({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <OverflowText label={chat.name} className='flex-1' />
+        <div
+          className='min-w-0 flex-1'
+          onDoubleClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            onRename(chat.id, chat.name)
+          }}
+        >
+          <OverflowText label={chat.name} className='block' />
+        </div>
         <RowActions
           open={isMenuOpen}
           indicator={
@@ -836,7 +847,7 @@ export const Sidebar = memo(function Sidebar({
                 name: item.label,
                 icon: item.icon,
                 href: item.href,
-                shortcut: item.id === 'logs' ? formatShortcut('L') : undefined,
+                shortcut: item.id === 'logs' ? formatCommandShortcut('goto-logs') : undefined,
               },
             ]
           : []
@@ -980,10 +991,17 @@ export const Sidebar = memo(function Sidebar({
     [workspaces, handleWorkspaceSwitch]
   )
 
-  const handleSidebarClick = (e: React.MouseEvent<HTMLElement>) => {
-    if (!isSidebarBackgroundClick(e)) return
+  const resetSelection = () => {
     const { selectOnly, clearAllSelection } = useFolderStore.getState()
     workflowId ? selectOnly(workflowId) : clearAllSelection()
+  }
+
+  const handleSidebarClick = (e: React.MouseEvent<HTMLElement>) => {
+    if (isSidebarBackgroundClick(e)) resetSelection()
+  }
+
+  const handleSidebarKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (isSidebarSelectionEscape(e)) resetSelection()
   }
 
   const chatsCollapsedIcon = <Task className='size-4 shrink-0 text-[var(--text-icon)]' />
@@ -1077,12 +1095,12 @@ export const Sidebar = memo(function Sidebar({
         onChange={handleImportFileChange}
       />
       <div className='relative h-full'>
-        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a click on the sidebar's empty background clears the selection; there is no background for the keyboard to activate */}
         <aside
           className='group/rail sidebar-container relative h-full overflow-hidden bg-[var(--surface-1)] [&_.group.cursor-pointer]:duration-0'
           data-collapsed={isCollapsed || undefined}
           aria-label='Workspace sidebar'
           onClick={handleSidebarClick}
+          onKeyDown={handleSidebarKeyDown}
         >
           <div className='flex h-full flex-col'>
             {/* The peek card already sits below the lane; reserving it again doubles the offset. */}
@@ -1143,7 +1161,7 @@ export const Sidebar = memo(function Sidebar({
                 <SidebarTooltip
                   label='Search'
                   enabled={!isCollapsed}
-                  shortcut={formatShortcut('K')}
+                  shortcut={formatCommandShortcut('open-search')}
                 >
                   <Chip
                     leftIcon={Search}
@@ -1159,7 +1177,7 @@ export const Sidebar = memo(function Sidebar({
                 <SidebarTooltip
                   label='Collapse sidebar'
                   enabled={!isCollapsed}
-                  shortcut={formatShortcut('B')}
+                  shortcut={formatCommandShortcut('toggle-sidebar')}
                 >
                   <Chip
                     leftIcon={PanelLeft}
@@ -1271,7 +1289,7 @@ export const Sidebar = memo(function Sidebar({
                                 <Plus />
                                 {isCreatingWorkflow ? 'Creating workflow…' : 'New workflow'}
                                 <DropdownMenuShortcut>
-                                  {formatShortcut('P', { shift: true })}
+                                  {formatCommandShortcut('add-workflow')}
                                 </DropdownMenuShortcut>
                               </DropdownMenuItem>
                               <DropdownMenuItem
@@ -1511,6 +1529,7 @@ export const Sidebar = memo(function Sidebar({
                                       isMenuOpen={menuOpenChatId === chat.id}
                                       showCollapsedTooltips={isCollapsed}
                                       onMultiSelectClick={handleChatClick}
+                                      onRename={chatFlyoutRename.startRename}
                                       onContextMenu={chatActions.onContextMenu}
                                       onMorePointerDown={chatActions.onMorePointerDown}
                                       onMoreClick={chatActions.onMoreClick}

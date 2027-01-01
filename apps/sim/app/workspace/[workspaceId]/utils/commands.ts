@@ -1,3 +1,4 @@
+import { formatShortcut } from '@/lib/core/utils/platform'
 import type { GlobalCommand } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 
 /**
@@ -149,4 +150,14 @@ export function createCommand(input: CreateCommandInput): GlobalCommand {
  */
 export function createCommands(inputs: CreateCommandInput[]): GlobalCommand[] {
   return inputs.map((input) => createCommand(input))
+}
+
+/** A command's shortcut as the platform shows it (`⇧⌘P` on macOS, `Ctrl+Shift+P` elsewhere). */
+export function formatCommandShortcut(id: CommandId): string {
+  const parts = COMMAND_DEFINITIONS[id].shortcut.split('+')
+  return formatShortcut(parts[parts.length - 1], {
+    shift: parts.includes('Shift'),
+    alt: parts.includes('Alt'),
+    primary: parts.includes('Mod'),
+  })
 }

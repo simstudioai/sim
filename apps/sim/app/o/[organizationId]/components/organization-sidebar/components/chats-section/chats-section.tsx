@@ -43,6 +43,7 @@ interface ChatRowProps {
   isSelected: boolean
   isMenuOpen: boolean
   onSelectChat: (chatId: string, shiftKey: boolean) => void
+  onRename: (chatId: string, name: string) => void
   onContextMenu: (e: React.MouseEvent, chatId: string) => void
   onMorePointerDown: () => void
   onMoreClick: (e: React.MouseEvent<HTMLButtonElement>, chatId: string) => void
@@ -54,6 +55,7 @@ function ChatRow({
   isSelected,
   isMenuOpen,
   onSelectChat,
+  onRename,
   onContextMenu,
   onMorePointerDown,
   onMoreClick,
@@ -70,7 +72,16 @@ function ChatRow({
       onContextMenu={(e) => onContextMenu(e, chat.id)}
       onSelectChat={onSelectChat}
     >
-      <OverflowText label={chat.name} className='flex-1' />
+      <div
+        className='min-w-0 flex-1'
+        onDoubleClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          onRename(chat.id, chat.name)
+        }}
+      >
+        <OverflowText label={chat.name} className='block' />
+      </div>
       <RowActions
         open={isMenuOpen}
         indicator={chatStatusIndicator({
@@ -235,6 +246,7 @@ export function ChatsSection({
                       isSelected={selectedChats.size > 1 && selectedChats.has(chat.id)}
                       isMenuOpen={menuOpenChatId === chat.id}
                       onSelectChat={actions.handleChatClick}
+                      onRename={rename.startRename}
                       onContextMenu={actions.onContextMenu}
                       onMorePointerDown={actions.onMorePointerDown}
                       onMoreClick={actions.onMoreClick}
