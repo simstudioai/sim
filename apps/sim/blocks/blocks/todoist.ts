@@ -276,13 +276,6 @@ export const TodoistBlock: BlockConfig = {
         ],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Todoist filter query from the user request, or, when they want to find a project, section or label by name, just the name text (use * as a wildcard).
-Filter syntax: today, overdue, no date, 7 days, due before: May 5, p1 to p4, #Project, ##Project (with sub-projects), /Section, @label, assigned to: me, search: keyword. Combine with & (and), | (or), ! (not) and parentheses. Never join filters with a comma.
-Return ONLY the query.`,
-        placeholder: 'Describe the tasks to find',
-      },
     },
     {
       id: 'taskId',
@@ -498,13 +491,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'todoist_list_completed_tasks' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Generate an ISO 8601 UTC timestamp for the start of the range from the user request. Return ONLY the timestamp string.',
-        placeholder: 'Describe when the range starts',
-      },
     },
     {
       id: 'until',
@@ -513,13 +499,6 @@ Return ONLY the query.`,
       placeholder: '2026-02-01T00:00:00Z',
       condition: { field: 'operation', value: 'todoist_list_completed_tasks' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Generate an ISO 8601 UTC timestamp for the end of the range (exclusive) from the user request. Return ONLY the timestamp string.',
-        placeholder: 'Describe when the range ends',
-      },
     },
     {
       id: 'by',
@@ -583,12 +562,6 @@ Return ONLY the query.`,
       placeholder: '#Work & @email',
       condition: { field: 'operation', value: 'todoist_list_completed_tasks' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Todoist filter query from the user request, using #Project, ##Project (with sub-projects), /Section, @label, assigned to: me, search: keyword, combined with & (and), | (or), ! (not) and parentheses.
-Return ONLY the query.`,
-        placeholder: 'Describe which completed tasks to include',
-      },
     },
     {
       id: 'filterLang',
@@ -637,12 +610,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-15',
       condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a date as YYYY-MM-DD from the user request. Return ONLY the date string.',
-        placeholder: 'Describe the due date',
-      },
     },
     {
       id: 'dueDatetime',
@@ -651,13 +618,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-15T17:00:00Z',
       condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Generate an RFC 3339 timestamp in UTC from the user request. Return ONLY the timestamp string.',
-        placeholder: 'Describe the due date and time',
-      },
     },
     {
       id: 'dueLang',
@@ -674,12 +634,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31',
       condition: { field: 'operation', value: TASK_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a date as YYYY-MM-DD from the user request. Return ONLY the date string.',
-        placeholder: 'Describe the deadline',
-      },
     },
     {
       id: 'duration',

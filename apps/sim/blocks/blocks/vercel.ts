@@ -18,15 +18,6 @@ import { getTrigger } from '@/triggers'
  */
 const DEPLOY_TARGET_PROJECT_FIELD = ['name', 'project'] as const
 
-/** Vercel's since/until filters are Unix timestamps in milliseconds. */
-const EPOCH_MS_WAND = {
-  enabled: true,
-  prompt:
-    'Convert the described date or time to a Unix timestamp in milliseconds (UTC), e.g. "yesterday" -> epoch ms for yesterday at 00:00 UTC. Return ONLY the number.',
-  placeholder: 'Describe the time (e.g., "yesterday", "7 days ago")...',
-  generationType: 'timestamp',
-} as const
-
 export const VercelBlock: BlockConfig = {
   type: 'vercel',
   hideFromToolbar: true,
@@ -423,7 +414,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only deployments created after this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_deployments' },
       mode: 'advanced',
-      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'deploymentsUntil',
@@ -432,7 +422,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: "Timestamp in ms; pass the previous page's nextTimestamp (optional)",
       condition: { field: 'operation', value: 'list_deployments' },
       mode: 'advanced',
-      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'deploymentsLimit',
@@ -547,7 +536,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Timestamp to start pulling build logs from (optional)',
       condition: { field: 'operation', value: 'get_deployment_events' },
       mode: 'advanced',
-      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'eventsUntil',
@@ -556,7 +544,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Timestamp to stop pulling build logs at (optional)',
       condition: { field: 'operation', value: 'get_deployment_events' },
       mode: 'advanced',
-      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'name',
@@ -601,13 +588,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: '{"type":"github","org":"owner","repo":"repo","ref":"main"}',
       condition: { field: 'operation', value: 'create_deployment' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Vercel deployment gitSource JSON object from the user\'s description. Shapes: {"type":"github","org":"<owner>","repo":"<repo>","ref":"<branch>"}, {"type":"gitlab","projectId":<id>,"ref":"<branch>"}, {"type":"bitbucket","owner":"<workspace>","slug":"<repo>","ref":"<branch>"}. Add "sha" only to pin a commit. Return ONLY the JSON object.',
-        placeholder: 'Describe the repository and branch to deploy...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'deploymentForceNew',
@@ -642,13 +622,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: '{"source":"sim","ticket":"123"}',
       condition: { field: 'operation', value: 'create_deployment' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of deployment metadata from the user\'s description. Keys and values must both be strings, at most 100 keys, e.g. {"source":"sim","ticket":"123"}. Return ONLY the JSON object.',
-        placeholder: 'Describe the metadata to attach...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'deploymentProjectSettings',
@@ -657,13 +630,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: '{"framework":"nextjs","buildCommand":"npm run build"}',
       condition: { field: 'operation', value: 'create_deployment' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Vercel projectSettings JSON object from the user\'s description. Allowed keys: framework, buildCommand, installCommand, devCommand, outputDirectory, rootDirectory, nodeVersion, commandForIgnoringBuildStep, serverlessFunctionRegion, sourceFilesOutsideRootDirectory, skipGitConnectDuringLink. Example: {"framework":"nextjs","buildCommand":"npm run build"}. Return ONLY the JSON object.',
-        placeholder: 'Describe the build settings...',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -847,13 +813,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: '{"type":"github","repo":"owner/repo"}',
       condition: { field: 'operation', value: 'create_project' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Vercel gitRepository JSON object from the user\'s description: {"type":"<github|gitlab|bitbucket>","repo":"<owner>/<repo>"}. Return ONLY the JSON object.',
-        placeholder: 'Describe the repository to connect...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'environmentVariables',
@@ -863,13 +822,6 @@ export const VercelBlock: BlockConfig = {
         '[{"key":"API_URL","value":"https://example.com","target":["production","preview"],"type":"plain"}]',
       condition: { field: 'operation', value: 'create_project' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Vercel environment variables from the user\'s description. Each item: {"key":"NAME","value":"value","target":["production","preview","development"],"type":"plain|encrypted|sensitive"}; gitBranch is allowed only with target preview. Return ONLY the JSON array.',
-        placeholder: 'Describe the variables to create...',
-        generationType: 'json-array',
-      },
     },
 
     {
@@ -1022,7 +974,6 @@ export const VercelBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: EPOCH_MS_WAND,
     },
 
     {
@@ -1553,13 +1504,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: '[{"operation":"upsert","key":"my-key","value":"my-value"}]',
       condition: { field: 'operation', value: 'update_edge_config_items' },
       required: { field: 'operation', value: 'update_edge_config_items' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Vercel Edge Config item operations from the user\'s description. Each item: {"operation":"create|update|upsert|delete","key":"<key>","value":<any JSON>}; delete needs only operation and key; keys use letters, digits, _ and -. Return ONLY the JSON array.',
-        placeholder: 'Describe the items to change...',
-        generationType: 'json-array',
-      },
     },
 
     {
@@ -1709,13 +1653,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: '{"metrics":{"FCP":{"value":1200,"source":"web-vitals"}}}',
       condition: { field: 'operation', value: 'update_check' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Vercel check output JSON object from the user\'s description, with a "metrics" object that must include FCP, LCP, CLS, and TBT and may include virtualExperienceScore, each as {"value":<number>,"previousValue":<number, optional>,"source":"web-vitals"}. Return ONLY the JSON object.',
-        placeholder: 'Describe the check results...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'checkAutoUpdate',
@@ -1797,13 +1734,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: '[{"projectId":"prj_123","role":"PROJECT_DEVELOPER"}]',
       condition: { field: 'operation', value: ['invite_team_member', 'update_team_member'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Vercel project roles from the user\'s description. Each item: {"projectId":"<project ID>","role":"ADMIN|PROJECT_VIEWER|PROJECT_DEVELOPER"}; PROJECT_GUEST is allowed only when inviting. Return ONLY the JSON array.',
-        placeholder: 'Describe the project access to grant...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'memberConfirmed',
@@ -1844,7 +1774,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only members added since this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_team_members' },
       mode: 'advanced',
-      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'teamMembersUntil',
@@ -1853,7 +1782,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only members added until this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_team_members' },
       mode: 'advanced',
-      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'teamMembersSearch',
@@ -1878,7 +1806,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only teams created since this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_teams' },
       mode: 'advanced',
-      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'teamsUntil',
@@ -1887,7 +1814,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only teams created until this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_teams' },
       mode: 'advanced',
-      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'activityTypes',
@@ -1928,7 +1854,6 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only events after this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_events' },
       mode: 'advanced',
-      wandConfig: EPOCH_MS_WAND,
     },
 
     {
