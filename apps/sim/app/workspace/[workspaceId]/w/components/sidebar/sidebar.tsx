@@ -2,7 +2,6 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Button,
   Chip,
   chipVariants,
   cn,
@@ -102,6 +101,7 @@ import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sid
 import {
   SIDEBAR_EDGE_PAD_ABOVE_CLASS,
   SIDEBAR_EDGE_PAD_BELOW_CLASS,
+  SIDEBAR_EDGE_ROW_INSET_CLASS,
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SCROLL_EVENT,
   SIDEBAR_SECTION_GAP_CLASS,
@@ -1101,7 +1101,8 @@ export const Sidebar = memo(function Sidebar({
             )}
             <div
               className={cn(
-                'relative flex shrink-0 items-center px-2 pt-3',
+                'relative flex shrink-0 items-center pt-3',
+                isCollapsed ? 'px-2' : SIDEBAR_EDGE_ROW_INSET_CLASS,
                 !isPeeking &&
                   '[[data-sim-desktop-title-bar=inset]_&]:pt-[var(--desktop-title-bar-height)]'
               )}
@@ -1137,11 +1138,15 @@ export const Sidebar = memo(function Sidebar({
                * cluster never claims more than its chips: it refuses to flex-shrink
                * (min-width: auto) while the workspace chip's wrapper is `min-w-0
                * flex-1`, so an `auto` width would crush the workspace chip instead.
+               *
+               * Below `md` the cluster is a 44px slot holding Search alone: `justify-end`
+               * keeps the 32px chip's glyph on the row actions' column, and on a touch
+               * phone `justify-center` centres the glyph in the chip's 44px target.
                */}
               <div
                 inert={isCollapsed}
                 className={cn(
-                  'flex h-7.5 items-center gap-0.5 overflow-hidden max-md:min-h-11 max-md:w-11',
+                  'flex h-7.5 items-center justify-end gap-0.5 overflow-hidden max-md:min-h-11 max-md:w-11',
                   isCollapsed
                     ? 'w-0 opacity-0'
                     : 'w-16.5 [[data-sim-desktop-title-bar=inset]_&]:w-8'
@@ -1155,6 +1160,7 @@ export const Sidebar = memo(function Sidebar({
                   <Chip
                     leftIcon={Search}
                     aria-label='Search'
+                    className='justify-center'
                     /* Called with no args — the store setter's first parameter is an
                        options object, which a raw handler would fill with the event. */
                     onClick={() => openSearchModal()}
@@ -1262,13 +1268,13 @@ export const Sidebar = memo(function Sidebar({
                         isCollapsed || !hasEditRole ? undefined : (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button aria-label='Add workflows' variant='quiet' size='icon-sm'>
+                              <SidebarRowAction aria-label='Add workflows'>
                                 {isCreatingWorkflow || isImporting || isCreatingFolder ? (
                                   <Spinner />
                                 ) : (
                                   <Plus className='size-4' />
                                 )}
-                              </Button>
+                              </SidebarRowAction>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align='start' sideOffset={8} width='menu'>
                               <DropdownMenuItem
@@ -1410,15 +1416,13 @@ export const Sidebar = memo(function Sidebar({
                         className={cn(SIDEBAR_SECTION_GAP_CLASS, 'chats-section shrink-0')}
                         actions={
                           isCollapsed ? undefined : (
-                            <Button
+                            <SidebarRowAction
                               aria-label='New chat'
                               data-closes-navigation
-                              variant='quiet'
-                              size='icon-sm'
                               onClick={startNewChat}
                             >
                               <Plus className='size-4' />
-                            </Button>
+                            </SidebarRowAction>
                           )
                         }
                       >

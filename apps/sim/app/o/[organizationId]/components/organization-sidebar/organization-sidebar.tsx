@@ -36,6 +36,7 @@ import {
 import {
   SIDEBAR_EDGE_PAD_ABOVE_CLASS,
   SIDEBAR_EDGE_PAD_BELOW_CLASS,
+  SIDEBAR_EDGE_ROW_INSET_CLASS,
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
@@ -217,7 +218,8 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
           )}
           <div
             className={cn(
-              'relative flex shrink-0 items-center px-2 pt-3',
+              'relative flex shrink-0 items-center pt-3',
+              isCollapsed ? 'px-2' : SIDEBAR_EDGE_ROW_INSET_CLASS,
               !isPeeking &&
                 '[[data-sim-desktop-title-bar=inset]_&]:pt-[var(--desktop-title-bar-height)]'
             )}
@@ -232,7 +234,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
             <div
               inert={isCollapsed}
               className={cn(
-                'flex h-7.5 items-center gap-0.5 overflow-hidden max-md:min-h-11 max-md:w-11',
+                'flex h-7.5 items-center justify-end gap-0.5 overflow-hidden max-md:min-h-11 max-md:w-11',
                 isCollapsed ? 'w-0 opacity-0' : 'w-16.5 [[data-sim-desktop-title-bar=inset]_&]:w-8'
               )}
             >
@@ -244,6 +246,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                 <Chip
                   leftIcon={Search}
                   aria-label='Search'
+                  className='justify-center'
                   onClick={() => openSearch()}
                   tabIndex={isCollapsed ? -1 : undefined}
                 />
