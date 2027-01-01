@@ -48,6 +48,10 @@ export function parseJsonObjectParam(
   const parsed = parseJsonParam(value, label)
   if (parsed === undefined) return undefined
   if (!isRecordLike(parsed)) throw new Error(`${label} must be a JSON object`)
+  return parsed
+}
+
+/**
  * A JSON array given as an array or as JSON text. Blank is undefined.
  * @throws `message` for invalid JSON or anything but an array
  */
