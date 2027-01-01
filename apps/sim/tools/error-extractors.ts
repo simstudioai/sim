@@ -839,6 +839,8 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       if (typeof message === 'string' && message) return message
       return errorInfo?.statusText
     },
+  },
+  {
     id: 'mailchimp-errors',
     description:
       'Mailchimp problem-detail errors {title, detail, errors[{field, message}]}: the title, its detail, and each rejected field',
