@@ -21,6 +21,7 @@ import {
   scrollFadeAttributes,
   scrollFadeClass,
   Section,
+  smoothScrollBehavior,
   Spinner,
   Upload,
   useScrollEdges,
@@ -434,7 +435,7 @@ export const Sidebar = memo(function Sidebar({
           const { top: ctTop, bottom: ctBottom } = container.getBoundingClientRect()
 
           if (elBottom <= ctTop || elTop >= ctBottom) {
-            element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            element.scrollIntoView({ behavior: smoothScrollBehavior(), block: 'center' })
           }
         })
       }

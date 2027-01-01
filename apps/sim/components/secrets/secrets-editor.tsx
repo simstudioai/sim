@@ -18,6 +18,7 @@ import {
   overflowTextFadeClass,
   RowActionsMenu,
   SearchField,
+  smoothScrollBehavior,
   toast,
   useIsOverflowing,
 } from '@sim/emcn'
@@ -636,7 +637,7 @@ export function SecretsEditor({
     const handlePendingCreateRequest = (event: Event) => {
       const request = (event as CustomEvent<PendingCredentialCreateRequest>).detail
       if (!request) return
-      applyPendingCredentialCreateRequest(request, 'smooth')
+      applyPendingCredentialCreateRequest(request, smoothScrollBehavior())
     }
 
     window.addEventListener(
@@ -761,7 +762,7 @@ export function SecretsEditor({
         const existingVars = prev.filter((v) => v.key || v.value)
         return [...existingVars, ...parsedVars, createEmptyEnvVar()]
       })
-      scrollToEnd(personalRowsRef, 'smooth')
+      scrollToEnd(personalRowsRef, smoothScrollBehavior())
     }
   }
 
@@ -800,7 +801,7 @@ export function SecretsEditor({
         const existing = current.rows.filter((v) => v.key || v.value)
         return { ...current, rows: [...existing, ...parsedVars, createEmptyEnvVar()] }
       })
-      scrollToEnd(workspaceRowsRef, 'smooth')
+      scrollToEnd(workspaceRowsRef, smoothScrollBehavior())
     }
   }
 

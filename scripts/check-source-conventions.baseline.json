@@ -1189,5 +1189,9 @@
   "row-arrow": {},
   "modal-open-props": {},
   "button-edge": {},
-  "mouse-drag-listener": {}
+  "mouse-drag-listener": {},
+  "transition-all": {},
+  "press-scale": {},
+  "disclosure-chevron": {},
+  "smooth-scroll": {}
 }

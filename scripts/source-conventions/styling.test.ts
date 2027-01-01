@@ -341,6 +341,56 @@ describe('hover-scale', () => {
   })
 })
 
+describe('transition-all', () => {
+  it('flags transition-all at rest and behind variants, in the app, emcn and the canvas renderer', () => {
+    const source = "const a = cn('transition-all duration-200', 'md:transition-all')"
+    expect(
+      hits('apps/sim/app/workspace/[workspaceId]/tables/table.tsx', source, 'transition-all')
+    ).toEqual(['transition-all', 'md:transition-all'])
+    expect(
+      hits('packages/emcn/src/components/chip/chip.tsx', source, 'transition-all')
+    ).toHaveLength(2)
+    expect(
+      hits('packages/workflow-renderer/src/note/block-view.tsx', source, 'transition-all')
+    ).toHaveLength(2)
+  })
+
+  it('leaves an explicit property list, a look-alike and tests alone', () => {
+    const source = "const a = 'transition-colors transition-[opacity,scale] transition-allowed'"
+    expect(hits('apps/sim/app/workspace/row.tsx', source, 'transition-all')).toEqual([])
+    expect(
+      hits('apps/sim/app/workspace/row.test.tsx', "const a = 'transition-all'", 'transition-all')
+    ).toEqual([])
+  })
+})
+
+describe('press-scale', () => {
+  it('flags a hand-written press scale outside emcn', () => {
+    const source =
+      "const a = cn('active:scale-[0.96]', 'active:not-disabled:scale-97 motion-safe:active:scale-95')"
+    expect(hits('apps/sim/app/workspace/[workspaceId]/w/bar.tsx', source, 'press-scale')).toEqual([
+      'active:scale-[0.96]',
+      'active:not-disabled:scale-97',
+      'motion-safe:active:scale-95',
+    ])
+    expect(
+      hits('packages/workflow-renderer/src/note/block-view.tsx', source, 'press-scale')
+    ).toHaveLength(3)
+  })
+
+  it('leaves emcn, an unpressed scale and other press states alone', () => {
+    const source = "const a = 'active:scale-[0.96] scale-95 active:bg-[var(--surface-active)]'"
+    expect(hits('packages/emcn/src/components/chip/chrome.ts', source, 'press-scale')).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/row.tsx',
+        "const a = 'scale-95 active:opacity-80'",
+        'press-scale'
+      )
+    ).toEqual([])
+  })
+})
+
 describe('arbitrary-radius-shadow', () => {
   const COMPONENT = 'apps/sim/components/ui/panel.tsx'
 

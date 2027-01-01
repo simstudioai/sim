@@ -608,7 +608,7 @@ export function SubflowNodeView({
         >
           <div
             className={cn(
-              'relative z-10 flex min-w-0 flex-1 items-center transition-opacity duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]',
+              'relative z-10 flex min-w-0 flex-1 items-center transition-opacity duration-150 ease-out',
               !isEnabled && 'opacity-50'
             )}
           >
@@ -624,7 +624,7 @@ export function SubflowNodeView({
               variant={blockTypeAccent.variant}
               tone={blockTypeAccent.tone}
               className={cn(
-                'shrink-0 justify-center transition-opacity duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]',
+                'shrink-0 justify-center transition-opacity duration-150 ease-out',
                 !isEnabled && 'opacity-50'
               )}
               data-subflow-type-tag={data.kind}

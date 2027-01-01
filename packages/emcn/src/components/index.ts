@@ -26,6 +26,7 @@ export {
   disclosureChevronClass,
   focusRingClass,
   focusRingOutsetClass,
+  pressScaleClass,
   textLinkClass,
   titleLinkClass,
 } from './chip/chrome'

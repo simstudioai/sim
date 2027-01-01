@@ -10,6 +10,7 @@ import {
   ChipInput,
   FloatingTooltip,
   isTextClipped,
+  smoothScrollBehavior,
   Spinner,
   toast,
   Tooltip,
@@ -1675,7 +1676,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
       const el = scrollRef.current
       if (el) {
         requestAnimationFrame(() => {
-          el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+          el.scrollTo({ top: el.scrollHeight, behavior: smoothScrollBehavior() })
         })
       }
     }

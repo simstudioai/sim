@@ -20,6 +20,7 @@ import {
   InfoCard,
   Label,
   OverflowText,
+  smoothScrollBehavior,
 } from '@sim/emcn'
 import { humanizeBlockName } from '@sim/workflow-renderer'
 import { WORKFLOW_SOURCE_HANDLE_ID, WORKFLOW_TARGET_HANDLE_ID } from '@sim/workflow-types/workflow'
@@ -113,7 +114,9 @@ export function ChangeList({
 
   useEffect(() => {
     if (!selectedBlockId) return
-    cardRefs.current?.get(selectedBlockId)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    cardRefs.current
+      ?.get(selectedBlockId)
+      ?.scrollIntoView({ block: 'nearest', behavior: smoothScrollBehavior() })
   }, [selectedBlockId])
 
   if (!summary.hasChanges) {

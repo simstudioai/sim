@@ -9,6 +9,7 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  smoothScrollBehavior,
   toast,
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
@@ -143,7 +144,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
       const timer = setTimeout(() => {
         scrollContainer.scrollTo({
           top: scrollContainer.scrollHeight,
-          behavior: 'smooth',
+          behavior: smoothScrollBehavior(),
         })
       }, SCROLL_DELAY_MS)
       return () => clearTimeout(timer)

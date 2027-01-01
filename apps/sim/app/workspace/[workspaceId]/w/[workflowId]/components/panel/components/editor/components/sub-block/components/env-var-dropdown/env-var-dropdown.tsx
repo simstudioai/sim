@@ -221,7 +221,7 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
               setTimeout(() => {
                 const selectedElement = document.querySelector(`[data-env-var-index="${newIndex}"]`)
                 if (selectedElement) {
-                  selectedElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+                  selectedElement.scrollIntoView({ block: 'nearest' })
                 }
               }, 0)
               return newIndex
@@ -235,7 +235,7 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
               setTimeout(() => {
                 const selectedElement = document.querySelector(`[data-env-var-index="${newIndex}"]`)
                 if (selectedElement) {
-                  selectedElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+                  selectedElement.scrollIntoView({ block: 'nearest' })
                 }
               }, 0)
               return newIndex

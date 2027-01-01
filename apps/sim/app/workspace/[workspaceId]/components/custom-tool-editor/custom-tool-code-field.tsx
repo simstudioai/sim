@@ -106,7 +106,7 @@ export function CustomToolCodeField({
   useEffect(() => {
     if (!showSchemaParams || schemaParamSelectedIndex < 0) return
     const element = schemaParamItemRefs.current?.get(schemaParamSelectedIndex)
-    element?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    element?.scrollIntoView({ block: 'nearest' })
   }, [schemaParamSelectedIndex, showSchemaParams])
 
   const handleChange = (newValue: string) => {

@@ -5,11 +5,14 @@ import { cn, MENU_STYLES } from '@sim/emcn'
  * the `@` mention menu — composed from the platform menu styles so they read like every other menu.
  */
 
-/** The floating panel: the menu surface with the enter animation, width-capped like the chat mention menu. */
+/**
+ * The floating panel: the menu surface, width-capped like the chat mention menu. It opens with no
+ * animation: it answers a typed `/` or `@`, and a keystroke's result appears at once, as ⌘K does.
+ */
 export const SUGGESTION_SURFACE_CLASS = cn(
   MENU_STYLES.surface,
   MENU_STYLES.padding,
-  'max-w-80 min-w-55 origin-top-left animate-in duration-100 fade-in-0 zoom-in-95 slide-in-from-top-2 motion-reduce:animate-none'
+  'max-w-80 min-w-55'
 )
 
 /**

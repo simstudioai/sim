@@ -11,7 +11,14 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Badge, chipGeometryClass, chipHoverSurfaceClass, cn, DisclosureChevron } from '@sim/emcn'
+import {
+  Badge,
+  chipGeometryClass,
+  chipHoverSurfaceClass,
+  cn,
+  DisclosureChevron,
+  smoothScrollBehavior,
+} from '@sim/emcn'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { isUserFileDisplayMetadata } from '@/lib/core/utils/user-file'
@@ -887,7 +894,7 @@ export const StructuredOutput = memo(function StructuredOutput({
       const match = internalRef.current?.querySelector(
         `[data-match-index="${currentMatchIndex}"]`
       ) as HTMLElement | null
-      match?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      match?.scrollIntoView({ block: 'center', behavior: smoothScrollBehavior() })
     })
 
     return () => cancelAnimationFrame(rafId)

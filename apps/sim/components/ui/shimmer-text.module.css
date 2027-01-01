@@ -46,6 +46,10 @@
     background-clip: initial;
     color: var(--shimmer-rest, var(--text-primary));
     animation: shimmer-pulse 2.2s ease-in-out infinite;
+    /* The global reduced-motion rule cuts every animation to one 0.01ms run; this
+       pulse is the vestibular-safe fallback, so it keeps its own timing. */
+    animation-duration: 2.2s !important;
+    animation-iteration-count: infinite !important;
   }
 }
 

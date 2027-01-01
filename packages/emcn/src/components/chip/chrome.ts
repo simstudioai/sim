@@ -177,15 +177,32 @@ export const chipActiveSurfaceClass = `bg-[var(--surface-active)] ${forcedColors
  */
 export const chipDropTargetSurfaceClass = `${chipActiveSurfaceClass} outline outline-1 outline-[var(--text-subtle)] outline-offset-[-1px]`
 /**
- * The disclosure chevron's chrome: 14px at `--text-icon`, animating on the same 150ms curve the
- * section body expands on so the chevron and what it reveals read as one gesture, and still under
- * reduced motion. Opacity is in the property list for the consumers that also fade the chevron in.
+ * The disclosure chevron's chrome: 14px at `--text-icon`, turning in 150ms, a quick acknowledgement
+ * of the click whatever the body below does (most bodies appear at once; `ExpandableContent` grows
+ * over 300ms), and still under reduced motion. Opacity is in the property list for the consumers
+ * that also fade the chevron in.
  *
  * A disclosure renders `DisclosureChevron`, which owns the one motion (right while collapsed, down
  * while expanded). The class alone is for a chevron that is not a disclosure but sits beside one.
  */
 export const disclosureChevronClass =
   'size-3.5 shrink-0 text-[var(--text-icon)] transition-[opacity,transform] duration-150 motion-reduce:transition-none'
+/**
+ * A control's state transition: `transition-colors`' properties plus `scale`, so a control that
+ * takes {@link pressScaleClass} eases into and out of the press. `Chip` and `Button` use it.
+ */
+export const controlTransitionClass =
+  'transition-[color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,scale]'
+
+/**
+ * Press feedback for a filled or bordered action: it sinks to 97% while held, so a click visibly
+ * lands. Never while disabled, and not at all under reduced motion. Only for a control with its own
+ * shape (a primary, destructive or bordered button); a bare chip, a full-width row and a menu row
+ * answer with their tint. The element's transition list must include `scale`
+ * ({@link controlTransitionClass}). `check:source-conventions` keeps `active:scale-` to emcn.
+ */
+export const pressScaleClass = 'motion-safe:active:not-disabled:not-aria-disabled:scale-97'
+
 /** The 16px square a chip-row icon or chevron centers in, so every row's label starts on the same baseline. */
 export const chipIconSlotClass = 'inline-flex size-4 shrink-0 items-center justify-center'
 /**

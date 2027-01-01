@@ -772,7 +772,7 @@ export function WorkflowBlockView({
         >
           <div
             className={cn(
-              'relative z-10 flex min-w-0 flex-1 items-center transition-opacity duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]',
+              'relative z-10 flex min-w-0 flex-1 items-center transition-opacity duration-150 ease-out',
               !isEnabled && 'opacity-50'
             )}
           >
@@ -928,7 +928,7 @@ export function WorkflowBlockView({
         {hasContentBelowHeader && (
           <div
             className={cn(
-              'relative z-10 flex flex-col gap-2 p-2 transition-opacity duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]',
+              'relative z-10 flex flex-col gap-2 p-2 transition-opacity duration-150 ease-out',
               !isEnabled && 'opacity-50'
             )}
           >

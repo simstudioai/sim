@@ -18,7 +18,7 @@ import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 import { defaultRehypePlugins, Streamdown, type StreamdownProps } from 'streamdown'
 import 'streamdown/styles.css'
-import { Button, cn, handleKeyboardActivation, Tooltip } from '@sim/emcn'
+import { Button, cn, handleKeyboardActivation, pressScaleClass, Tooltip } from '@sim/emcn'
 import { getEmbedInfo } from '@sim/utils/media-embed'
 import { BLOCK_DIMENSIONS, clampNoteBlockHeight, estimateNoteBlockHeight } from '../dimensions'
 import { OverflowSpan } from '../lib/overflow-span'
@@ -932,7 +932,7 @@ export function NoteBlockView({
           role={isInlineEditable ? undefined : 'button'}
           tabIndex={isInlineEditable ? -1 : 0}
           className={cn(
-            'relative z-20 rounded-2xl transition-[color,width,height] [transition-duration:150ms,280ms,280ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] select-none motion-reduce:transition-none',
+            'relative z-20 rounded-2xl transition-[color,width,height] [transition-duration:150ms,280ms,280ms] ease-out select-none motion-reduce:transition-none',
             isExpanded
               ? 'nodrag cursor-default'
               : [
@@ -995,7 +995,7 @@ export function NoteBlockView({
           />
 
           <div className='relative z-10 flex h-10 items-center justify-between px-2'>
-            <div className='flex min-w-0 flex-1 items-center transition-opacity duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]'>
+            <div className='flex min-w-0 flex-1 items-center transition-opacity duration-150 ease-out'>
               {editingField === 'title' ? (
                 <input
                   ref={titleInputRef}
@@ -1056,7 +1056,10 @@ export function NoteBlockView({
                       event.stopPropagation()
                       onExpandedChange(!isExpanded)
                     }}
-                    className='nodrag nopan nowheel pointer-events-none ml-1 size-[24px] shrink-0 rounded-md border-none bg-transparent p-0 text-current opacity-0 transition-[background-color,color,opacity,transform] duration-150 group-hover:pointer-events-auto group-hover:opacity-70 group-data-[node-selected]:pointer-events-auto group-data-[node-selected]:opacity-70 active:scale-[0.96] hover-hover:bg-current/10 hover-hover:opacity-100'
+                    className={cn(
+                      'nodrag nopan nowheel pointer-events-none ml-1 size-[24px] shrink-0 rounded-md border-none bg-transparent p-0 text-current opacity-0 transition-[background-color,color,opacity,scale] duration-150 ease-out group-hover:pointer-events-auto group-hover:opacity-70 group-data-[node-selected]:pointer-events-auto group-data-[node-selected]:opacity-70 hover-hover:bg-current/10 hover-hover:opacity-100',
+                      pressScaleClass
+                    )}
                   >
                     <span className='relative size-3.5'>
                       <Expand

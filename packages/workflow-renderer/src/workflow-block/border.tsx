@@ -877,7 +877,6 @@ const resolveRing = (ringStyles: string) => {
   return {
     color,
     width: ringStyles.includes('3.5px') ? 7 : 4.5,
-    pulse: ringStyles.includes('animate-ring-pulse'),
     solid: ringStyles.includes('--text-secondary'),
   }
 }
@@ -1735,13 +1734,7 @@ export function WorkflowBlockBorder({
         </defs>
       )}
       {hasRing && !isSelected && !ring.solid && path && (
-        <path
-          d={path}
-          fill='none'
-          stroke={ring.color}
-          strokeWidth={ring.width}
-          className={ring.pulse ? 'animate-ring-pulse' : undefined}
-        />
+        <path d={path} fill='none' stroke={ring.color} strokeWidth={ring.width} />
       )}
       {path && (
         <>

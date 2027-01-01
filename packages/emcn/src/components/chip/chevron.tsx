@@ -32,7 +32,7 @@ interface DisclosureChevronProps {
 
 /**
  * The one expand/collapse chevron: 14px in `--text-icon`, pointing right while collapsed and
- * turning down on the 150ms curve the content opens on (still under reduced motion). Hidden from
+ * turning down in 150ms (still under reduced motion). Hidden from
  * assistive tech; the control that holds it carries `aria-expanded`.
  *
  * It trails the label on a text toggle, a row or a chip (`rightAdornment`), and leads only on a

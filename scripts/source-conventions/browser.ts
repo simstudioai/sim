@@ -35,6 +35,11 @@
  *   subscribes to nothing (`() => () => {}`, inline or a same-file function). That is a browser
  *   value read once hydrated, which `useHydrated() && read()` (`@/hooks/use-hydrated`) already
  *   says; `use-hydrated.ts` itself is not counted.
+ * - `smooth-scroll` (`sim-styling.md` "Tailwind" 5): an object property `behavior: 'smooth'` in
+ *   any `apps/*` or `packages/*` module. An explicit smooth behavior overrides the global
+ *   reduced-motion `scroll-behavior` rule, so the scroll animates for someone who asked it not to.
+ *   A scroll after a keypress passes no behavior (instant); any other takes
+ *   `smoothScrollBehavior()` from `@sim/emcn`. A computed behavior is not counted.
  */
 import {
   type Check,
@@ -44,6 +49,7 @@ import {
   jsxAttributeName,
   lineOf,
   type Node,
+  propertyKeyName,
   type RuleSet,
   stringValue,
   unwrap,
@@ -62,6 +68,8 @@ const FIXES = {
     'Register find highlights with `registerFindHighlights(name)` from `@/app/workspace/[workspaceId]/components/find-bar`, and call its `dispose` in the effect cleanup.',
   'static-external-store':
     'Read a browser value that never changes after load as `useHydrated() && read()` (`@/hooks/use-hydrated`), not a `useSyncExternalStore` with a subscribe that subscribes to nothing.',
+  'smooth-scroll':
+    'A scroll that follows a keypress (arrowing through a list) passes no `behavior`, so it lands at once; any other smooth scroll takes `behavior: smoothScrollBehavior()` from `@sim/emcn`, which is instant under reduced motion (.claude/rules/sim-styling.md "Tailwind" 5).',
   'render-browser-global':
     'For a browser value that never changes after load, read it as `useHydrated() && read()` (`@/hooks/use-hydrated`): false on the server and during hydration, the browser value after. For one that changes, subscribe with `useSyncExternalStore(subscribe, read, () => serverValue)`, whose server snapshot keeps the server render and hydration in step. A hook initializer runs during the server render, where `window` and `document` do not exist, so the page throws.',
 }
@@ -435,6 +443,22 @@ function findStaticExternalStores(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** Object properties `behavior: 'smooth'`, the scroll option that ignores reduced motion. */
+function findSmoothScrolls(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'ObjectProperty' || propertyKeyName(node) !== 'behavior') return
+    if (stringValue(unwrap(node.value as Node)) !== 'smooth') return
+    violations.push({
+      rule: 'smooth-scroll',
+      file,
+      line: lineOf(node),
+      detail: "behavior: 'smooth'",
+    })
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<BrowserRule>> = [
   {
     wants: (f) =>
@@ -482,6 +506,10 @@ const CHECKS: Array<Check<BrowserRule>> = [
       f.path !== USE_HYDRATED &&
       f.source.includes('useSyncExternalStore'),
     find: (f, program) => findStaticExternalStores(f.path, program),
+  },
+  {
+    wants: (f) => !f.test && /\bbehavior\s*:\s*['"`]smooth/.test(f.source),
+    find: (f, program) => findSmoothScrolls(f.path, program),
   },
 ]
 

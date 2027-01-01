@@ -203,3 +203,31 @@ describe('static-external-store', () => {
     expect(hits('apps/sim/hooks/use-x.test.ts', empty, 'static-external-store')).toEqual([])
   })
 })
+
+describe('smooth-scroll', () => {
+  it('flags a literal smooth scroll behavior in the app and the packages', () => {
+    const source = [
+      "el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })",
+      'container.scrollTo({ top: 0, behavior: "smooth" })',
+      'window.scrollBy({ behavior: `smooth`, top: 40 })',
+    ].join('\n')
+    expect(
+      lines('apps/sim/app/workspace/[workspaceId]/w/list.tsx', source, 'smooth-scroll')
+    ).toEqual([1, 2, 3])
+    expect(
+      lines('packages/emcn/src/components/combobox/combobox.tsx', source, 'smooth-scroll')
+    ).toHaveLength(3)
+  })
+
+  it('leaves the helper, a computed behavior, an instant scroll, comments and tests alone', () => {
+    const source = [
+      "el.scrollIntoView({ behavior: smoothScrollBehavior(), block: 'nearest' })",
+      "el.scrollIntoView({ behavior: 'auto' })",
+      "const scrollOptions = { smooth: 'behavior' }",
+      "// behavior: 'smooth' overrides the reduced-motion rule",
+    ].join('\n')
+    expect(hits('apps/sim/app/workspace/list.tsx', source, 'smooth-scroll')).toEqual([])
+    const literal = "el.scrollIntoView({ behavior: 'smooth' })"
+    expect(hits('apps/sim/app/workspace/list.test.tsx', literal, 'smooth-scroll')).toEqual([])
+  })
+})
