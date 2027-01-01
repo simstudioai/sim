@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { toRecordOrNull } from '@sim/utils/object'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { storeAppliedSteer } from '@/lib/mothership/chat/messages-store'
@@ -46,20 +47,17 @@ export async function persistAppliedSteer(params: {
   const { chatId, streamId, steeringId } = params
   const raw = await getRedisClient().get(stashKey(chatId, steeringId))
   const stash = toRecordOrNull(raw ? JSON.parse(raw) : null)
-  if (
-    !stash ||
-    stash.streamId !== streamId ||
-    typeof stash.content !== 'string' ||
-    typeof stash.timestamp !== 'string'
-  ) {
+  const content = toStringOrNull(stash?.content)
+  const timestamp = toStringOrNull(stash?.timestamp)
+  if (!stash || stash.streamId !== streamId || content === null || timestamp === null) {
     logger.warn('Applied steer has no stashed text for its run', { chatId, streamId, steeringId })
     return false
   }
   const stored = await storeAppliedSteer(chatId, streamId, {
     id: steeringId,
     role: 'user',
-    content: stash.content,
-    timestamp: stash.timestamp,
+    content,
+    timestamp,
   })
   if (!stored) logger.info('Applied steer not stored', { chatId, streamId, steeringId })
   return stored

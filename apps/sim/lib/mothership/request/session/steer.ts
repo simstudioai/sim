@@ -1,4 +1,5 @@
 import type { Context } from '@opentelemetry/api'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { toRecordOrNull } from '@sim/utils/object'
 import { SteerDispositionResponse, SteerV2Response } from '@/lib/mothership/generated/protocol'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
@@ -54,8 +55,8 @@ async function postSteerRoute<T>(params: {
         ? { ok: true, disposition: parsed.data }
         : { ok: false, status: response.status }
     }
-    const code = toRecordOrNull(json)?.code
-    return { ok: false, status: response.status, ...(typeof code === 'string' ? { code } : {}) }
+    const code = toStringOrNull(toRecordOrNull(json)?.code)
+    return { ok: false, status: response.status, ...(code === null ? {} : { code }) }
   } finally {
     clearTimeout(timeout)
   }
