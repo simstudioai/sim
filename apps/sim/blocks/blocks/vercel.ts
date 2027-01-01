@@ -2893,8 +2893,12 @@ export const VercelBlock: BlockConfig = {
     },
     deploymentId: {
       type: 'string',
-      description: 'The deployment production traffic now points to',
-      condition: { field: 'operation', value: 'rollback_deployment' },
+      description:
+        'Deployment ID: the one production traffic now points to (rollback), or the deployment an alias or check belongs to',
+      condition: {
+        field: 'operation',
+        value: ['rollback_deployment', 'get_alias', 'get_check', 'create_check', 'update_check'],
+      },
     },
     key: {
       type: 'string',

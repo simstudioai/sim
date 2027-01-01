@@ -33454,7 +33454,7 @@
         },
         {
           "name": "List Comments",
-          "description": "List the comments on a task or a project. Give exactly one of taskId or projectId. Returns one page; pass nextCursor back as cursor for the next."
+          "description": "List the comments on a task or a project. Give taskId or projectId, not both. Returns one page; pass nextCursor back as cursor for the next."
         },
         {
           "name": "Get Comment",

@@ -21,7 +21,7 @@ export const todoistListCommentsTool: ToolConfig<
   id: 'todoist_list_comments',
   name: 'Todoist List Comments',
   description:
-    'List the comments on a task or a project. Give exactly one of taskId or projectId. Returns one page; pass nextCursor back as cursor for the next.',
+    'List the comments on a task or a project. Give taskId or projectId, not both. Returns one page; pass nextCursor back as cursor for the next.',
   version: '1.0.0',
   effect: 'read',
   oauth: TODOIST_OAUTH,
@@ -45,8 +45,8 @@ export const todoistListCommentsTool: ToolConfig<
   request: {
     ...TODOIST_READ,
     url: (params) => {
-      if (Boolean(optionalText(params.taskId)) === Boolean(optionalText(params.projectId))) {
-        throw new Error('Give exactly one of taskId or projectId')
+      if (optionalText(params.taskId) && optionalText(params.projectId)) {
+        throw new Error('Give only one of taskId or projectId')
       }
       return todoistUrl('/comments', {
         task_id: params.taskId,
