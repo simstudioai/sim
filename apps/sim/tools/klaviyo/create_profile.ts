@@ -30,9 +30,13 @@ export const klaviyoCreateProfileTool: ToolConfig<
     url: () => klaviyoUrl('/profiles'),
     method: 'POST',
     headers: (params) => klaviyoHeaders(params.accessToken),
-    body: (params) => ({
-      data: { type: 'profile', attributes: buildKlaviyoProfileAttributes(params) },
-    }),
+    body: (params) => {
+      const attributes = buildKlaviyoProfileAttributes(params)
+      if (!attributes.email && !attributes.phone_number && !attributes.external_id) {
+        throw new Error('Give an email, phoneNumber or externalId for the profile')
+      }
+      return { data: { type: 'profile', attributes } }
+    },
   },
   transformResponse: async (response) => ({
     success: true,

@@ -156,8 +156,8 @@ Create a contact from an email address, an SMS number (the SMS attribute) or an 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | number | ID of the new contact; null when an existing contact was updated |
-| `updated` | boolean | Whether an existing contact was updated instead of created |
+| `id` | number | ID of the new contact, or of the surviving contact after a force merge; null when an existing contact was updated |
+| `updated` | boolean | Whether an existing contact was updated instead of created; null after a force merge, where Brevo does not say which |
 
 </ReferenceDetails>
 
@@ -426,9 +426,9 @@ Add up to 150 existing contacts to a list by email, contact ID or ext_id (one ki
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `succeeded` | array | Emails, contact IDs or ext_ids that were changed |
-| `failed` | array | Emails, contact IDs or ext_ids that were not changed: not found, or already in or out of the list |
-| `total` | number | Number of contacts removed, when all contacts were removed |
-| `processId` | number | ID of the background process, when all contacts were removed |
+| `failed` | array | Emails, contact IDs or ext_ids that were not changed: not found, or already in the list \(add\) or not in it \(remove\) |
+| `total` | number | Number of contacts handled by a background process, when Brevo starts one |
+| `processId` | number | ID of the background process, when Brevo starts one \(removing all contacts\) |
 
 </ReferenceDetails>
 
@@ -453,9 +453,9 @@ Remove up to 150 contacts from a list by email, contact ID or ext_id (one kind p
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `succeeded` | array | Emails, contact IDs or ext_ids that were changed |
-| `failed` | array | Emails, contact IDs or ext_ids that were not changed: not found, or already in or out of the list |
-| `total` | number | Number of contacts removed, when all contacts were removed |
-| `processId` | number | ID of the background process, when all contacts were removed |
+| `failed` | array | Emails, contact IDs or ext_ids that were not changed: not found, or already in the list \(add\) or not in it \(remove\) |
+| `total` | number | Number of contacts handled by a background process, when Brevo starts one |
+| `processId` | number | ID of the background process, when Brevo starts one \(removing all contacts\) |
 
 </ReferenceDetails>
 

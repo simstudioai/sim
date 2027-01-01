@@ -55,7 +55,11 @@ export const brevoCreateEmailCampaignTool: ToolConfig<
     headers: brevoJsonHeaders,
     body: (params) => {
       const templateId = parseIntegerParam(params.templateId, 'templateId', { min: 1 })
-      const body = { name: params.name, ...campaignFieldsBody(params), templateId }
+      const body: Record<string, unknown> = {
+        name: params.name,
+        ...campaignFieldsBody(params),
+        templateId,
+      }
       if (!body.sender) throw new Error('Give a senderEmail or senderId')
       const contentSources = [body.htmlContent, body.htmlUrl, templateId].filter(
         (source) => source !== undefined

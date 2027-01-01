@@ -73,6 +73,9 @@ export function templateFieldsBody(params: BrevoTemplateFieldParams): Record<str
   const senderId = parseIntegerParam(params.senderId, 'senderId', { min: 1 })
   const senderEmail = params.senderEmail?.trim()
   const senderName = params.senderName?.trim()
+  if (senderName && senderId === undefined && !senderEmail) {
+    throw new Error('Give a senderEmail or senderId with senderName')
+  }
   const sender =
     senderId !== undefined
       ? { id: senderId, ...(senderName ? { name: senderName } : {}) }

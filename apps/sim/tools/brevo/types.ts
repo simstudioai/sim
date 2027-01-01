@@ -337,7 +337,7 @@ export interface BrevoContactResponse extends ToolResponse {
 }
 
 export interface BrevoCreateContactResponse extends ToolResponse {
-  output: { id: number | null; updated: boolean }
+  output: { id: number | null; updated: boolean | null }
 }
 
 export interface BrevoContactIdentifierResponse extends ToolResponse {

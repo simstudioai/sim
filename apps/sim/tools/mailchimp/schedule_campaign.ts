@@ -89,6 +89,9 @@ export const mailchimpScheduleCampaignTool: ToolConfig<
       const batchCount = parseIntegerParam(params.batchCount, 'Batch count')
       const batchDelay = parseIntegerParam(params.batchDelay, 'Batch delay')
       if (batchCount !== undefined || batchDelay !== undefined) {
+        if (timewarp === true) {
+          throw new Error('Timewarp cannot be combined with batch delivery')
+        }
         if (batchCount === undefined || batchDelay === undefined) {
           throw new Error('Batch delivery needs both a batch count and a batch delay')
         }

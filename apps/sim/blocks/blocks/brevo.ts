@@ -50,6 +50,13 @@ const ATTRIBUTE_OPERATIONS = [
   'brevo_update_attribute',
   'brevo_delete_attribute',
 ]
+const ATTRIBUTE_CATEGORY_OPTIONS = [
+  { label: 'Normal', id: 'normal' },
+  { label: 'Category', id: 'category' },
+  { label: 'Transactional', id: 'transactional' },
+  { label: 'Calculated', id: 'calculated' },
+  { label: 'Global', id: 'global' },
+]
 const ATTRIBUTE_VALUE_OPERATIONS = ['brevo_create_attribute', 'brevo_update_attribute']
 const TEMPLATE_ID_REQUIRED_OPERATIONS = [
   'brevo_get_template',
@@ -648,13 +655,11 @@ export const BrevoBlock: BlockConfig = {
       title: 'Attribute Category',
       type: 'dropdown',
       condition: { field: 'operation', value: ATTRIBUTE_OPERATIONS },
-      options: [
-        { label: 'Normal', id: 'normal' },
-        { label: 'Category', id: 'category' },
-        { label: 'Transactional', id: 'transactional' },
-        { label: 'Calculated', id: 'calculated' },
-        { label: 'Global', id: 'global' },
-      ],
+      dependsOn: ['operation'],
+      options: (params) =>
+        params?.values.operation === 'brevo_update_attribute'
+          ? ATTRIBUTE_CATEGORY_OPTIONS.filter((option) => option.id !== 'transactional')
+          : ATTRIBUTE_CATEGORY_OPTIONS,
       value: () => 'normal',
       required: true,
     },

@@ -18,6 +18,9 @@ import { brevoJsonHeaders, brevoUrl } from '@/tools/brevo/utils'
  */
 const MAX_ATTACHMENT_BYTES = 14 * 1024 * 1024
 
+/** Brevo's 20 MB message cap, read as decimal megabytes to stay on the safe side. */
+const MAX_MESSAGE_BYTES = 20 * 1000 * 1000
+
 export const brevoSendEmailInputSchema = z.object({
   accessToken: z.string().min(1),
   body: z.record(z.string(), z.unknown()),
@@ -27,7 +30,10 @@ export const brevoSendEmailInputSchema = z.object({
 type BrevoSendEmailInput = z.output<typeof brevoSendEmailInputSchema>
 
 function tooLarge(): Response {
-  return Response.json({ message: 'Attachments must total 14 MB or less' }, { status: 413 })
+  return Response.json(
+    { message: 'Attachments must total 14 MB or less, and the whole email 20 MB or less' },
+    { status: 413 }
+  )
 }
 
 /** Bytes of the base64 `content` attachments given inline, as Brevo will decode them. */
@@ -50,14 +56,19 @@ export async function executeBrevoSendEmail(
   const body = { ...input.body }
   const attachment = [...toArray(body.attachment)]
   const inlineBytes = inlineAttachmentBytes(attachment)
-  if (inlineBytes > MAX_ATTACHMENT_BYTES) return tooLarge()
+  const messageBytes = Buffer.byteLength(JSON.stringify(body))
+  if (inlineBytes > MAX_ATTACHMENT_BYTES || messageBytes > MAX_MESSAGE_BYTES) return tooLarge()
 
   if (input.files?.length) {
     let files: Awaited<ReturnType<typeof materializeAuthorizedMailAttachments>>
     try {
       files = await materializeAuthorizedMailAttachments(input.files, context, {
         label: 'Attachments',
-        maxTotalBytes: MAX_ATTACHMENT_BYTES - inlineBytes,
+        // Base64 turns every 3 bytes of a file into 4 bytes of the message.
+        maxTotalBytes: Math.min(
+          MAX_ATTACHMENT_BYTES - inlineBytes,
+          Math.floor(((MAX_MESSAGE_BYTES - messageBytes) * 3) / 4)
+        ),
         preflightDeclaredSize: true,
       })
     } catch (error) {

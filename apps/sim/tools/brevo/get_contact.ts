@@ -50,12 +50,18 @@ export const brevoGetContactTool: ToolConfig<BrevoGetContactParams, BrevoContact
   },
   request: {
     ...BREVO_READ,
-    url: (params) =>
-      brevoUrl(`/contacts/${brevoSegment(params.identifier, 'identifier')}`, {
+    url: (params) => {
+      const startDate = params.startDate?.trim() || undefined
+      const endDate = params.endDate?.trim() || undefined
+      if (Boolean(startDate) !== Boolean(endDate)) {
+        throw new Error('Give startDate and endDate together')
+      }
+      return brevoUrl(`/contacts/${brevoSegment(params.identifier, 'identifier')}`, {
         identifierType: identifierTypeQuery(params.identifierType),
-        startDate: params.startDate?.trim(),
-        endDate: params.endDate?.trim(),
-      }),
+        startDate,
+        endDate,
+      })
+    },
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())

@@ -400,8 +400,10 @@ export function klaviyoConsentProfiles(params: {
       id: klaviyoOptionalText(record.id),
     }
   })
-  if (profiles.length === 0 || profiles.some((p) => !p.email && !p.phoneNumber && !p.id)) {
-    throw new Error('Each profile needs an email, a phone number, or a profile ID')
+  if (profiles.length === 0 || profiles.some((p) => !p.email && !p.phoneNumber)) {
+    throw new Error(
+      'Each profile needs an email or a phone number; a profile ID alone is not enough'
+    )
   }
   return profiles
 }
@@ -424,7 +426,14 @@ function klaviyoConsentChannels(
         `Unknown channel ${unknown.join(', ')}; use ${KLAVIYO_CONSENT_CHANNELS.join(', ')}`
       )
     }
-    return [...new Set(named)] as KlaviyoConsentChannel[]
+    const channels = [...new Set(named)] as KlaviyoConsentChannel[]
+    if (channels.includes('email_marketing') && !profile.email) {
+      throw new Error('The email_marketing channel needs an email address for every profile')
+    }
+    if (channels.some((channel) => channel !== 'email_marketing') && !profile.phoneNumber) {
+      throw new Error('SMS channels need a phone number for every profile')
+    }
+    return channels
   }
   const defaults: KlaviyoConsentChannel[] = []
   if (profile.email) defaults.push('email_marketing')
@@ -579,7 +588,10 @@ export function buildKlaviyoCatalogItem(params: {
   }
   if (typeof params.price === 'number') attributes.price = params.price
   const images = parseKlaviyoList(params.images)
-  if (images.length > 0) attributes.images = images
+  const clearsImages =
+    Array.isArray(params.images) ||
+    (typeof params.images === 'string' && params.images.trim() === '[]')
+  if (images.length > 0 || clearsImages) attributes.images = images
   const customMetadata = parseJsonObjectParam(params.customMetadata, 'customMetadata')
   if (customMetadata) attributes.custom_metadata = customMetadata
   if (typeof params.published === 'boolean') attributes.published = params.published

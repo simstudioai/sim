@@ -327,8 +327,8 @@ Subscribe up to 1,000 profiles to email marketing, SMS marketing, or transaction
 | --------- | ---- | -------- | ----------- |
 | `email` | string | No | Email address of the profile. Required for email channels. |
 | `phoneNumber` | string | No | Phone number of the profile in E.164 format. Required for SMS channels. |
-| `profileId` | string | No | Klaviyo profile ID, used to look up the profile when given |
-| `profiles` | json | No | Several profiles instead of the single profile fields, as a JSON array of objects with email, phoneNumber, and/or id |
+| `profileId` | string | No | Klaviyo profile ID, used to look up the profile alongside its email or phone number \(not on its own\) |
+| `profiles` | json | No | Several profiles instead of the single profile fields, as a JSON array of objects with email and/or phoneNumber, plus an optional id |
 | `channels` | array | No | Channels to subscribe: email_marketing, sms_marketing, sms_transactional, as an array or comma-separated list. Defaults to email marketing for profiles with an email and SMS marketing for profiles with a phone number. |
 | `listId` | string | No | List to add the subscribed profiles to. Without it, the account's default opt-in setting applies. |
 | `customSource` | string | No | Custom source or method detail stored on the consent records |
@@ -355,8 +355,8 @@ Unsubscribe up to 100 profiles from email marketing, SMS marketing, or transacti
 | --------- | ---- | -------- | ----------- |
 | `email` | string | No | Email address of the profile. Required for email channels. |
 | `phoneNumber` | string | No | Phone number of the profile in E.164 format. Required for SMS channels. |
-| `profileId` | string | No | Klaviyo profile ID, used to look up the profile when given |
-| `profiles` | json | No | Several profiles instead of the single profile fields, as a JSON array of objects with email, phoneNumber, and/or id |
+| `profileId` | string | No | Klaviyo profile ID, used to look up the profile alongside its email or phone number \(not on its own\) |
+| `profiles` | json | No | Several profiles instead of the single profile fields, as a JSON array of objects with email and/or phoneNumber, plus an optional id |
 | `channels` | array | No | Channels to unsubscribe: email_marketing, sms_marketing, sms_transactional, as an array or comma-separated list. Defaults to email marketing for profiles with an email and SMS marketing for profiles with a phone number. |
 | `listId` | string | No | List to unsubscribe the profiles from |
 
@@ -1544,7 +1544,7 @@ Add a product to the Klaviyo custom catalog so it can appear in product blocks a
 | `price` | number | No | Price shown for the item in emails |
 | `imageFullUrl` | string | No | URL of a full-size image of the item |
 | `imageThumbnailUrl` | string | No | URL of a thumbnail image of the item |
-| `images` | array | No | Image URLs, as an array or comma-separated list |
+| `images` | array | No | Image URLs, as an array or comma-separated list. Pass \[\] to remove every image |
 | `customMetadata` | json | No | Flat JSON object of custom metadata \(max 100 KB\) |
 | `published` | boolean | No | Whether the item is published |
 | `categoryIds` | array | No | Catalog category IDs the item belongs to \(e.g. $custom:::$default:::APPAREL\), as an array or comma-separated list |
@@ -1587,7 +1587,7 @@ Update a product in the Klaviyo catalog, such as its price, title, images, or pu
 | `price` | number | No | Price shown for the item in emails |
 | `imageFullUrl` | string | No | URL of a full-size image of the item |
 | `imageThumbnailUrl` | string | No | URL of a thumbnail image of the item |
-| `images` | array | No | Image URLs, as an array or comma-separated list |
+| `images` | array | No | Image URLs, as an array or comma-separated list. Pass \[\] to remove every image |
 | `customMetadata` | json | No | Flat JSON object of custom metadata \(max 100 KB\) |
 | `published` | boolean | No | Whether the item is published |
 | `categoryIds` | array | No | Catalog category IDs the item belongs to \(e.g. $custom:::$default:::APPAREL\), as an array or comma-separated list |

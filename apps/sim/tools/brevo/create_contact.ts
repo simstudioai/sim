@@ -53,21 +53,29 @@ export const brevoCreateContactTool: ToolConfig<
         getId: toBooleanFromInput(params.forceMerge) || undefined,
       }),
   },
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     if (response.status === 204) {
       return { success: true, output: { id: null, updated: true } }
     }
-    return { success: true, output: { id: await createdId(response), updated: false } }
+    // A force merge returns the surviving contact's ID, which may belong to an existing contact.
+    const merged = toBooleanFromInput(params?.forceMerge) === true
+    return {
+      success: true,
+      output: { id: await createdId(response), updated: merged ? null : false },
+    }
   },
   outputs: {
     id: {
       type: 'number',
-      description: 'ID of the new contact; null when an existing contact was updated',
+      description:
+        'ID of the new contact, or of the surviving contact after a force merge; null when an existing contact was updated',
       nullable: true,
     },
     updated: {
       type: 'boolean',
-      description: 'Whether an existing contact was updated instead of created',
+      description:
+        'Whether an existing contact was updated instead of created; null after a force merge, where Brevo does not say which',
+      nullable: true,
     },
   },
 }

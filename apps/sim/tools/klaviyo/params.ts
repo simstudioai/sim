@@ -160,14 +160,15 @@ export const KLAVIYO_CONSENT_PROFILE_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Klaviyo profile ID, used to look up the profile when given',
+    description:
+      'Klaviyo profile ID, used to look up the profile alongside its email or phone number (not on its own)',
   },
   profiles: {
     type: 'json',
     required: false,
     visibility: 'user-or-llm',
     description:
-      'Several profiles instead of the single profile fields, as a JSON array of objects with email, phoneNumber, and/or id',
+      'Several profiles instead of the single profile fields, as a JSON array of objects with email and/or phoneNumber, plus an optional id',
   },
 } as const satisfies KlaviyoParamDefinitions
 
@@ -196,7 +197,7 @@ export const KLAVIYO_CATALOG_ITEM_WRITE_PARAMS = {
     items: { type: 'string' },
     required: false,
     visibility: 'user-or-llm',
-    description: 'Image URLs, as an array or comma-separated list',
+    description: 'Image URLs, as an array or comma-separated list. Pass [] to remove every image',
   },
   customMetadata: {
     type: 'json',

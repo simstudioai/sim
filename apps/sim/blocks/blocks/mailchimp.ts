@@ -2389,7 +2389,8 @@ Return ONLY the JSON object - no explanations or markdown.`,
       dependsOn: ['operation'],
       options: (params) => [
         { label: 'Default', id: '' },
-        ...(SORT_FIELD_OPTIONS[String(params?.values.operation ?? '')] ?? []),
+        ...(SORT_FIELD_OPTIONS[String(params?.values.operation ?? '')] ??
+          Object.values(SORT_FIELD_OPTIONS).flat()),
       ],
       value: () => '',
       mode: 'advanced',

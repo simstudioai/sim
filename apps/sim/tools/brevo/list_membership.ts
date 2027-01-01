@@ -1,5 +1,5 @@
 import { toNumberOrNull } from '@sim/utils/coerce'
-import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
+import { toArray, toRecord } from '@sim/utils/object'
 import type { BrevoListMembershipParams, BrevoListMembershipResponse } from '@/tools/brevo/types'
 import { brevoIdList, brevoList } from '@/tools/brevo/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -58,12 +58,12 @@ export async function membershipResult(
   response: Response
 ): Promise<BrevoListMembershipResponse['output']> {
   const data = toRecord(await response.json())
-  const contacts = isRecordLike(data.contacts) ? data.contacts : data
+  const contacts = toRecord(data.contacts)
   return {
-    succeeded: toArray(contacts.success).filter(isEmailOrId),
-    failed: toArray(contacts.failure).filter(isEmailOrId),
-    total: toNumberOrNull(contacts.total),
-    processId: toNumberOrNull(contacts.processId),
+    succeeded: toArray(contacts.success ?? data.success).filter(isEmailOrId),
+    failed: toArray(contacts.failure ?? data.failure).filter(isEmailOrId),
+    total: toNumberOrNull(contacts.total ?? data.total),
+    processId: toNumberOrNull(contacts.processId ?? data.processId),
   }
 }
 
@@ -75,16 +75,16 @@ export const LIST_MEMBERSHIP_OUTPUTS = {
   failed: {
     type: 'array',
     description:
-      'Emails, contact IDs or ext_ids that were not changed: not found, or already in or out of the list',
+      'Emails, contact IDs or ext_ids that were not changed: not found, or already in the list (add) or not in it (remove)',
   },
   total: {
     type: 'number',
-    description: 'Number of contacts removed, when all contacts were removed',
+    description: 'Number of contacts handled by a background process, when Brevo starts one',
     nullable: true,
   },
   processId: {
     type: 'number',
-    description: 'ID of the background process, when all contacts were removed',
+    description: 'ID of the background process, when Brevo starts one (removing all contacts)',
     nullable: true,
   },
 } as const satisfies ToolConfig['outputs']
