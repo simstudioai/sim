@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { permissionAccessRequest, user } from '@sim/db/schema'
 import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { chunkArray } from '@sim/utils/helpers'
@@ -368,7 +369,13 @@ export async function closeExpiredAccessRequestsTx(
   now: Date = new Date()
 ): Promise<number> {
   const expired = await executor
-    .select({ id: permissionAccessRequest.id })
+    .select({
+      id: permissionAccessRequest.id,
+      organizationId: permissionAccessRequest.organizationId,
+      workspaceId: permissionAccessRequest.workspaceId,
+      requesterId: permissionAccessRequest.requesterId,
+      target: permissionAccessRequest.target,
+    })
     .from(permissionAccessRequest)
     .where(
       and(
@@ -390,6 +397,27 @@ export async function closeExpiredAccessRequestsTx(
     { status: 'closed', decisionReason: reason },
     now
   )
+  const closedIds = new Set(closed)
+  for (const row of expired.filter(({ id }) => closedIds.has(id)))
+    await recordAuditOnce(
+      `access-request-expired:${row.id}`,
+      {
+        workspaceId: row.workspaceId,
+        actorId: null,
+        actorName: 'System',
+        action: AuditAction.PERMISSION_ACCESS_REQUEST_CLOSED,
+        resourceType: AuditResourceType.PERMISSION_ACCESS_REQUEST,
+        resourceId: row.id,
+        description: reason,
+        metadata: {
+          organizationId: row.organizationId,
+          requesterId: row.requesterId,
+          target: row.target,
+        },
+        detached: true,
+      },
+      executor
+    )
   return closed.length
 }
 

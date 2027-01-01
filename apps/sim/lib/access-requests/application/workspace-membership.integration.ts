@@ -1462,6 +1462,12 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     await expirePendingAccessRequests()
     expect(await requestsFor('target')).toMatchObject([{ status: 'closed' }, { status: 'closed' }])
     expect(await decidedEvents(refiled.requested[0].requestId)).toHaveLength(1)
+    expect(
+      await db
+        .select({ action: auditLog.action, actorId: auditLog.actorId })
+        .from(auditLog)
+        .where(eq(auditLog.resourceId, refiled.requested[0].requestId))
+    ).toContainEqual({ action: 'permission_access_request.closed', actorId: null })
   })
 
   it('leaves a request the sweep already closed as it is when a filing that read it as pending closes it', async () => {
