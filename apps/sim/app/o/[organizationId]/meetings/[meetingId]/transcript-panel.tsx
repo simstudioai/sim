@@ -236,7 +236,9 @@ export function TranscriptPanel({
         </div>
       )}
       {meeting.transcriptUnavailable ? (
-        <EmptyState inset='panel' title={UNAVAILABLE[meeting.transcriptUnavailable]} />
+        <div className={gutterClass}>
+          <EmptyState inset='none' title={UNAVAILABLE[meeting.transcriptUnavailable]} />
+        </div>
       ) : !caughtUp ? (
         <LoadingStatus>Loading transcript…</LoadingStatus>
       ) : lines.length > 0 || saying ? (

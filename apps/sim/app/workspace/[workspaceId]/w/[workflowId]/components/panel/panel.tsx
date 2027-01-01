@@ -933,7 +933,7 @@ export const Panel = memo(function Panel() {
                       }}
                     >
                       <DropdownMenuTrigger asChild>
-                        <Button variant='quiet' size='icon-sm' aria-label='Chat history'>
+                        <Button variant='quiet' size='icon-sm' edge='end' aria-label='Chat history'>
                           <BubbleChatDelay className='size-3.5' />
                         </Button>
                       </DropdownMenuTrigger>
@@ -1005,6 +1005,7 @@ export const Panel = memo(function Panel() {
                   chatId={copilotResolvedChatId}
                   draftScopeKey={copilotDraftScopeKey}
                   layout='copilot-view'
+                  gutter='sm'
                 />
               </div>
             )}

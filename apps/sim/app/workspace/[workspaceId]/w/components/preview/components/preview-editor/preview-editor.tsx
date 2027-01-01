@@ -564,7 +564,13 @@ function PreviewEditorContent({
         <PanelSectionHeader topBorder={false}>
           <BlockTile blockType={block.type} size='lg' />
           <OverflowText label={subflowName} className='flex-1 text-sm text-[var(--text-primary)]' />
-          <Button aria-label='Close preview' variant='quiet' size='icon-sm' onClick={onClose}>
+          <Button
+            aria-label='Close preview'
+            variant='quiet'
+            size='icon-sm'
+            edge='end'
+            onClick={onClose}
+          >
             <X className='size-3.5' />
           </Button>
         </PanelSectionHeader>
@@ -635,7 +641,13 @@ function PreviewEditorContent({
           label={block.name || blockConfig.name}
           className='flex-1 text-sm text-[var(--text-primary)]'
         />
-        <Button aria-label='Close preview' variant='quiet' size='icon-sm' onClick={onClose}>
+        <Button
+          aria-label='Close preview'
+          variant='quiet'
+          size='icon-sm'
+          edge='end'
+          onClick={onClose}
+        >
           <X className='size-3.5' />
         </Button>
       </PanelSectionHeader>

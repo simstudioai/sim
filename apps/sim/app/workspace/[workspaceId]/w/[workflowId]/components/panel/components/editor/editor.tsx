@@ -514,6 +514,7 @@ export function Editor() {
             <Button
               variant='quiet'
               size='icon-sm'
+              edge='end'
               onClick={handleOpenDocs}
               aria-label='Open documentation'
             >

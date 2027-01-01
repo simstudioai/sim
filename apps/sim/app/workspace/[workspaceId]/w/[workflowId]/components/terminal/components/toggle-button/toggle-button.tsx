@@ -11,13 +11,15 @@ export interface ToggleButtonProps {
 }
 
 /**
- * Toggle button component for terminal expand/collapse
+ * The terminal's expand/collapse toggle. It ends both terminal headers, so its glyph sits on the
+ * header's end line with the hover fill past it.
  */
 export const ToggleButton = memo(function ToggleButton({ isExpanded, onClick }: ToggleButtonProps) {
   return (
     <Button
       variant='quiet'
       size='icon-sm'
+      edge='end'
       mobileCompact
       onClick={onClick}
       aria-label={isExpanded ? 'Hide logs' : 'Show logs'}

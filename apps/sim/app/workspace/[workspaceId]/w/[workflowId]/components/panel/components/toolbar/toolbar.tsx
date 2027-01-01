@@ -348,7 +348,7 @@ const ToolbarSection = memo(function ToolbarSection({
 
   return (
     <section>
-      <div className='sticky top-0 z-10 flex w-full shrink-0 items-center gap-2 bg-[var(--bg)] px-4 pt-3 pb-2'>
+      <div className='sticky top-0 z-10 flex w-full shrink-0 items-center gap-2 bg-[var(--bg)] px-2 pt-3 pb-2'>
         <DisclosureToggle
           label={label}
           expanded={expanded}
@@ -359,7 +359,7 @@ const ToolbarSection = memo(function ToolbarSection({
       </div>
       <Expandable expanded={expanded}>
         <ExpandableContent className={animate ? undefined : 'animate-none!'}>
-          <div className='flex flex-col gap-0.5 px-2'>
+          <div className='flex flex-col gap-0.5'>
             {items.map((item, index) => (
               <ToolbarItem
                 key={item.type}
@@ -891,6 +891,7 @@ export const Toolbar = memo(
               <Button
                 variant='quiet'
                 size='icon-sm'
+                edge='end'
                 aria-label='Search toolbar'
                 onClick={focusSearch}
               >
@@ -985,13 +986,13 @@ export const Toolbar = memo(
           />
           {filteredRestrictedItems.length > 0 && (
             <section aria-label='Access required'>
-              <div className='sticky top-0 z-10 flex w-full items-center gap-2 bg-[var(--bg)] px-4 pt-3 pb-2'>
+              <div className='sticky top-0 z-10 flex w-full items-center gap-2 bg-[var(--bg)] px-2 pt-3 pb-2'>
                 <span className='flex-1 text-control text-[var(--text-muted)]'>
                   Access required
                 </span>
                 <Info>Ask your organization admin for access to these blocks</Info>
               </div>
-              <div className='flex flex-col gap-0.5 px-2'>
+              <div className='flex flex-col gap-0.5'>
                 {filteredRestrictedItems.map((item, index) => (
                   <ToolbarItem
                     key={`${item.section}-${item.type}`}
