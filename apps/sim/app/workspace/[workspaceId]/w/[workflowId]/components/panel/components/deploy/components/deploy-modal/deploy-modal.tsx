@@ -774,8 +774,13 @@ export function DeployModal({
 
 type DeploymentAttemptStatus = DeploymentOperationSummary['status']
 
-/** An attempt still in flight or one that failed: the ones {@link StatusBadge} draws. */
-function hasAttemptBadge(attemptStatus?: DeploymentAttemptStatus) {
+/**
+ * An attempt still in flight or one that failed: the ones {@link StatusBadge} draws, so the footer
+ * makes room for the badge exactly when it renders one.
+ */
+function hasAttemptBadge(
+  attemptStatus?: DeploymentAttemptStatus
+): attemptStatus is Extract<DeploymentAttemptStatus, 'preparing' | 'activating' | 'failed'> {
   return (
     attemptStatus === 'preparing' || attemptStatus === 'activating' || attemptStatus === 'failed'
   )
@@ -795,7 +800,9 @@ interface StatusBadgeProps {
  * draft changed.
  */
 function StatusBadge({ isDeployed, attemptStatus, attemptErrorMessage }: StatusBadgeProps) {
-  if (attemptStatus === 'preparing' || attemptStatus === 'activating') {
+  if (!hasAttemptBadge(attemptStatus)) return null
+
+  if (attemptStatus !== 'failed') {
     const isRetrying = Boolean(attemptErrorMessage)
     return (
       <Tooltip.Root>
@@ -820,25 +827,21 @@ function StatusBadge({ isDeployed, attemptStatus, attemptErrorMessage }: StatusB
     )
   }
 
-  if (attemptStatus === 'failed') {
-    return (
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <Badge variant='red' dot className='cursor-default'>
-            Failed
-          </Badge>
-        </Tooltip.Trigger>
-        <Tooltip.Content className='max-w-80'>
-          <p className='text-caption'>{attemptErrorMessage || 'Deployment failed'}</p>
-          <p className='text-caption'>
-            {isDeployed ? 'The previous version is still live' : 'Not deployed'}
-          </p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-    )
-  }
-
-  return null
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <Badge variant='red' dot className='cursor-default'>
+          Failed
+        </Badge>
+      </Tooltip.Trigger>
+      <Tooltip.Content className='max-w-80'>
+        <p className='text-caption'>{attemptErrorMessage || 'Deployment failed'}</p>
+        <p className='text-caption'>
+          {isDeployed ? 'The previous version is still live' : 'Not deployed'}
+        </p>
+      </Tooltip.Content>
+    </Tooltip.Root>
+  )
 }
 
 interface GeneralFooterProps {
