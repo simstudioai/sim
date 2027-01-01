@@ -1408,7 +1408,9 @@ export function SearchDialog({
    * hiding the palette never does. Focus another surface took on close (a dialog a row opened)
    * stays where it is.
    */
-  const [previous] = useState(() => document.activeElement)
+  const [previous] = useState(() =>
+    typeof document === 'undefined' ? null : document.activeElement
+  )
   useEffect(() => {
     const dialog = dialogRef.current
     return () => {
