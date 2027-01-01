@@ -4479,25 +4479,25 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       name: 'answer-data-question',
       description: 'Answer a business question with a Looker query on the right Explore.',
       content:
-        '# Answer Data Question\n\nAnswer a question with live Looker data.\n\n## Steps\n1. Run List LookML Models to find the model and Explore that covers the topic.\n2. Run Get Explore for its dimensions and measures, and pick the field names the question needs.\n3. Run Run Inline Query with those fields, filters such as {"orders.created_date": "last 30 days"}, sorts, and a small row limit.\n4. Explain the result, naming the fields and filters used.\n\n## Output\nThe answer, the numbers behind it, and the query used.',
+        '# Answer Data Question\n\nAnswer a question with live Looker data.\n\n## Steps\n1. Run List LookML Models to find the model and Explore that covers the topic.\n2. Run Get Explore for its dimensions and measures, and pick the field names the question needs.\n3. Call Run Inline Query with those fields, filters such as {"orders.created_date": "last 30 days"}, sorts, and a small row limit.\n4. Explain the result, naming the fields and filters used.\n\n## Output\nThe answer, the numbers behind it, and the query used.',
     },
     {
       name: 'summarize-look',
       description: 'Run a saved Looker Look and summarize its results.',
       content:
-        '# Summarize Look\n\nTurn a saved Look into a short summary.\n\n## Steps\n1. If only a name is known, run Search Looks with the title to find the Look ID.\n2. Run Get Look to see its model, Explore, fields, and filters.\n3. Run Run Look with the JSON format.\n4. Summarize the highest and lowest values and any notable change.\n\n## Output\nA few sentences on what the Look shows, with the key numbers.',
+        '# Summarize Look\n\nTurn a saved Look into a short summary.\n\n## Steps\n1. If only a name is known, run Search Looks with the title to find the Look ID.\n2. Run Get Look to see its model, Explore, fields, and filters.\n3. Call Run Look with the JSON format.\n4. Summarize the highest and lowest values and any notable change.\n\n## Output\nA few sentences on what the Look shows, with the key numbers.',
     },
     {
       name: 'explain-dashboard',
       description: 'Explain what a Looker dashboard shows, tile by tile.',
       content:
-        '# Explain Dashboard\n\nDescribe a Looker dashboard and its current numbers.\n\n## Steps\n1. Run Search Dashboards with the title to find the dashboard ID.\n2. Run Get Dashboard for its tiles and filters.\n3. For each tile with a query, run Run Inline Query with the JSON format, a small row limit, and the tile query model, view, fields, sorts, and filters. Run Query on a tile query ID applies only the saved query filters, not the dashboard filters, so add each dashboard filter that has a default value and a dimension on the same model and Explore to the filters, keyed by that dimension.\n4. Describe each tile in one or two sentences.\n\n## Output\nThe dashboard title, the dashboard filter values applied, and a short explanation of each tile.',
+        '# Explain Dashboard\n\nDescribe a Looker dashboard and its current numbers.\n\n## Steps\n1. Run Search Dashboards with the title to find the dashboard ID.\n2. Run Get Dashboard for its tiles and filters.\n3. For each tile with a query, call Run Inline Query with the JSON format, a small row limit, and the tile query model, view, fields, pivots, sorts, filters, filter expression, dynamic fields, and time zone. Run Query on a tile query ID applies only the saved query filters, not the dashboard filters, so for each entry in the tile filterListens whose dashboard filter has a default value, add that value to the filters keyed by the entry field. Apply no other dashboard filter to the tile, even one on the same Explore.\n4. Describe each tile in one or two sentences.\n\n## Output\nThe dashboard title, the dashboard filter values applied, and a short explanation of each tile.',
     },
     {
       name: 'deliver-report-now',
       description: 'Send a Looker scheduled report now, optionally to someone else.',
       content:
-        "# Deliver Report Now\n\nDeliver an existing Looker schedule on demand.\n\n## Steps\n1. Run List Scheduled Plans (with All Users' Schedules on if allowed) and find the plan by name or content title.\n2. Run Get Scheduled Plan to confirm what it sends and where.\n3. Run Run Scheduled Plan Once, with Changes for This Run setting scheduled_plan_destination when it should go to a different address.\n\n## Output\nConfirm which plan ran and where it was delivered.",
+        "# Deliver Report Now\n\nDeliver an existing Looker schedule on demand.\n\n## Steps\n1. Run List Scheduled Plans (with All Users' Schedules on if allowed) and find the plan by name or content title.\n2. Run Get Scheduled Plan to confirm what it sends and where.\n3. Call Run Scheduled Plan Once, with Changes for This Run setting scheduled_plan_destination when it should go to a different address.\n\n## Output\nConfirm which plan ran and where it was delivered.",
     },
     {
       name: 'find-stale-content',

@@ -425,7 +425,7 @@ Request an asynchronous semantic model refresh and return acceptance immediately
 | `type` | string | No | Enhanced refresh processing type: Full, ClearValues, Calculate, DataOnly, Automatic, or Defragment; Power BI defaults to Automatic |
 | `commitMode` | string | No | Enhanced refresh commit mode: Transactional \(default\) or PartialBatch, which commits each command separately |
 | `objects` | json | No | Enhanced refresh tables and partitions to process, e.g. \[\{"table":"Sales"\},\{"table":"Orders","partition":"Orders-2024"\}\]; omit to refresh the whole model |
-| `applyRefreshPolicy` | boolean | No | Whether to apply an incremental refresh policy, when one is defined; Power BI defaults to true. Must be false with PartialBatch |
+| `applyRefreshPolicy` | boolean | No | Whether to apply an incremental refresh policy, when one is defined; Power BI defaults to true. PartialBatch supports only false, which is sent when this is left out |
 | `effectiveDate` | string | No | Date that overrides the current date when an incremental refresh policy is applied, e.g. 2024-06-30 |
 | `maxParallelism` | number | No | Maximum threads that process in parallel; Power BI defaults to 10 |
 | `retryCount` | number | No | Times to retry before failing; Power BI defaults to 0 |

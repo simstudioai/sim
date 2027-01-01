@@ -23,8 +23,8 @@ const TIMEOUT_PATTERN = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$/
 
 /**
  * Reads the tables and partitions to refresh, or undefined when none were given. An empty list or a
- * blank partition is refused rather than dropped, since dropping it widens the refresh to the whole
- * model or table.
+ * blank or null partition is refused rather than dropped, since dropping it widens the refresh to
+ * the whole model or table.
  */
 function refreshObjects(
   value: PowerBIRefreshDatasetParams['objects']
@@ -39,7 +39,7 @@ function refreshObjects(
     const { table, partition } = toRecord(entry)
     const tableName = typeof table === 'string' ? table.trim() : ''
     if (!tableName) throw new Error('Each refresh object needs a table name')
-    if (partition === undefined || partition === null) return { table: tableName }
+    if (partition === undefined) return { table: tableName }
     const partitionName = typeof partition === 'string' ? partition.trim() : ''
     if (!partitionName) {
       throw new Error(
@@ -60,14 +60,20 @@ function refreshBody(params: PowerBIRefreshDatasetParams): Record<string, unknow
   if (timeout && !TIMEOUT_PATTERN.test(timeout)) {
     throw new Error('timeout must be hh:mm:ss, for example 02:00:00')
   }
+  const commitMode = powerBIEnum(params.commitMode, COMMIT_MODES, 'commitMode')
+  const requestedPolicy =
+    typeof params.applyRefreshPolicy === 'boolean' ? params.applyRefreshPolicy : undefined
+  // Power BI defaults applyRefreshPolicy to true, which PartialBatch does not support.
+  if (commitMode === 'PartialBatch' && requestedPolicy === true) {
+    throw new Error('applyRefreshPolicy must be false with the PartialBatch commit mode')
+  }
   const enhanced = {
     type: powerBIEnum(params.type, REFRESH_TYPES, 'type'),
-    commitMode: powerBIEnum(params.commitMode, COMMIT_MODES, 'commitMode'),
+    commitMode,
     maxParallelism: powerBIInteger(params.maxParallelism, 'maxParallelism', 1),
     retryCount: powerBIInteger(params.retryCount, 'retryCount', 0),
     objects,
-    applyRefreshPolicy:
-      typeof params.applyRefreshPolicy === 'boolean' ? params.applyRefreshPolicy : undefined,
+    applyRefreshPolicy: commitMode === 'PartialBatch' ? false : requestedPolicy,
     effectiveDate: params.effectiveDate?.trim() || undefined,
     timeout: timeout || undefined,
   }
@@ -135,7 +141,7 @@ export const powerbiRefreshDatasetTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Whether to apply an incremental refresh policy, when one is defined; Power BI defaults to true. Must be false with PartialBatch',
+        'Whether to apply an incremental refresh policy, when one is defined; Power BI defaults to true. PartialBatch supports only false, which is sent when this is left out',
     },
     effectiveDate: {
       type: 'string',

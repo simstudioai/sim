@@ -1,5 +1,5 @@
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
+import { isRecordLike, toArray, toRecordOrNull } from '@sim/utils/object'
 import { normalizeLookerInstanceUrl } from '@/lib/looker/instance-url'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -180,13 +180,13 @@ export async function readLookerRecords(response: Response): Promise<Record<stri
 }
 
 function records(value: unknown): Record<string, unknown>[] {
-  return Array.isArray(value) ? value.filter(isRecordLike) : []
+  return toArray(value).filter(isRecordLike)
 }
 
 function strings(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.map((entry) => toStringOrNull(entry)).filter((entry) => entry !== null)
-    : []
+  return toArray(value)
+    .map((entry) => toStringOrNull(entry))
+    .filter((entry) => entry !== null)
 }
 
 function nullableString(description: string): OutputProperty {
@@ -421,7 +421,22 @@ export const LOOKER_DASHBOARD_PROPERTIES = {
   url: nullableString('Relative URL of the dashboard'),
 } satisfies Record<string, OutputProperty>
 
-/** A dashboard tile (`DashboardElement`): its title, type, text, and what it runs. */
+/**
+ * The dashboard filters a tile listens to (`result_maker.filterables[].listen[]`), each with the
+ * tile field it filters. Looker sets these per tile, so a filter on the same Explore may still not
+ * apply to a tile.
+ */
+function mapTileFilterListens(element: Record<string, unknown>) {
+  const resultMaker = toRecordOrNull(element.result_maker)
+  return records(resultMaker?.filterables).flatMap((filterable) =>
+    records(filterable.listen).map((listen) => ({
+      dashboardFilterName: toStringOrNull(listen.dashboard_filter_name),
+      field: toStringOrNull(listen.field),
+    }))
+  )
+}
+
+/** A dashboard tile (`DashboardElement`): its title, type, text, what it runs, and its filters. */
 function mapLookerDashboardElement(element: Record<string, unknown>) {
   const query = toRecordOrNull(element.query)
   return {
@@ -431,6 +446,7 @@ function mapLookerDashboardElement(element: Record<string, unknown>) {
     lookId: toStringOrNull(element.look_id),
     queryId: toStringOrNull(element.query_id),
     query: query && mapLookerQuery(query),
+    filterListens: mapTileFilterListens(element),
     resultMakerId: toStringOrNull(element.result_maker_id),
     titleText: toStringOrNull(element.title_text),
     subtitleText: toStringOrNull(element.subtitle_text),
@@ -481,6 +497,18 @@ export const LOOKER_DASHBOARD_DETAIL_PROPERTIES = {
           description: 'Query it runs',
           nullable: true,
           properties: LOOKER_QUERY_PROPERTIES,
+        },
+        filterListens: {
+          type: 'array',
+          description:
+            'Dashboard filters this tile listens to; a filter not listed here does not apply to it',
+          items: {
+            type: 'object',
+            properties: {
+              dashboardFilterName: nullableString('Name of the dashboard filter'),
+              field: nullableString('Tile field the filter value is applied to'),
+            },
+          },
         },
         resultMakerId: nullableString('Result maker ID'),
         titleText: nullableString('Text tile title'),
