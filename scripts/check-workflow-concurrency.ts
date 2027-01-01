@@ -55,9 +55,11 @@ function isPullRequestTriggered(workflow: Workflow): boolean {
  */
 function groupSeparatesPullRequests(group: string, needsFallback: boolean): boolean {
   return [...group.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].some(([, expression]) => {
-    const at = expression.indexOf(PR_NUMBER)
-    if (at === -1 || expression.slice(0, at).includes('||')) return false
-    return !needsFallback || expression.includes('||', at)
+    // Blank out string literals (`''` escapes a quote) so only evaluated text counts.
+    const code = expression.replace(/'(?:''|[^'])*'/g, (literal) => ' '.repeat(literal.length))
+    const at = code.indexOf(PR_NUMBER)
+    if (at === -1 || code.slice(0, at).includes('||')) return false
+    return !needsFallback || code.includes('||', at)
   })
 }
 

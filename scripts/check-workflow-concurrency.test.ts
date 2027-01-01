@@ -32,6 +32,7 @@ describe('concurrencyProblems', () => {
       `ci-${expr('github.event.pull_request.number')}`,
       `ci-${expr('github.ref || github.event.pull_request.number')}`,
       `ci-${expr('github.ref || github.event.pull_request.number || github.run_id')}`,
+      `ci-${expr("format('{0}-github.event.pull_request.number || x', github.ref)")}`,
     ]) {
       expect(
         concurrencyProblems('ci.yml', {
