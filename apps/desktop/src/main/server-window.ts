@@ -264,8 +264,12 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
         logger.error('Refusing to change server; deployment-scoped state survived', { surviving })
         // A retry is safe: the stores clear independently and clearing an
         // already-empty one succeeds, so it finishes the job rather than
-        // repeating it. What survived goes to the log above.
-        return { ok: false, error: "Couldn't switch servers. Try again, or sign out first" }
+        // repeating it. Naming what survived, and that the rest may be gone,
+        // keeps the message from reading as "nothing happened".
+        return {
+          ok: false,
+          error: `Couldn't clear ${surviving.join(' or ')}, so the server didn't change. Other local access may already have been cleared: try again, or sign out first`,
+        }
       }
 
       const transaction: {
