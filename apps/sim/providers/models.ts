@@ -130,6 +130,11 @@ export interface ModelDefinition {
   recommended?: boolean
   speedOptimized?: boolean
   /**
+   * Sim's own key cannot run this model, so it is never hosted or billed even where its
+   * provider's other models are: it runs on the workspace's BYOK key or the caller's own.
+   */
+  byokOnly?: boolean
+  /**
    * The open-weight model this entry serves when other providers serve the same weights.
    * Presentation only: pickers group the hosts under one readable name (`open-models.ts`);
    * the id, routing, and billing are unchanged.
@@ -3633,6 +3638,26 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       toolUsageControl: true,
     },
     models: [
+      {
+        id: 'grok-5-beta',
+        pricing: {
+          input: 1.0,
+          cachedInput: 0.1,
+          output: 3.0,
+          tiers: [{ aboveInputTokens: 255999, input: 2.0, cachedInput: 0.2, output: 6.0 }],
+          updatedAt: '2026-12-31',
+        },
+        capabilities: {
+          temperature: { min: 0, max: 2 },
+          reasoningEffort: {
+            values: ['low', 'medium', 'high', 'max'],
+            streamed: 'summary',
+          },
+        },
+        contextWindow: 576000,
+        releaseDate: '2026-12-31',
+        byokOnly: true,
+      },
       {
         id: 'grok-4.7',
         pricing: {
@@ -7275,6 +7300,17 @@ export function getProvidersWithToolUsageControl(): string[] {
   return providers
 }
 
+const BYOK_ONLY_MODELS: ReadonlySet<string> = new Set(
+  Object.values(PROVIDER_DEFINITIONS).flatMap((provider) =>
+    provider.models.filter((model) => model.byokOnly).map((model) => model.id.toLowerCase())
+  )
+)
+
+/** Whether `modelId` never runs on Sim's key ({@link ModelDefinition.byokOnly}). */
+export function isBYOKOnlyModel(modelId: string): boolean {
+  return BYOK_ONLY_MODELS.has(modelId.toLowerCase())
+}
+
 export function getHostedModels(): string[] {
   return [
     ...getProviderModels('typesafe'),
@@ -7289,7 +7325,7 @@ export function getHostedModels(): string[] {
     // merges a workspace's own dynamic ids into. Those must never enter the
     // hosted set: it gates both billing and the platform-key handout.
     ...STATIC_FIREWORKS_MODELS.map((model) => model.id),
-  ]
+  ].filter((modelId) => !isBYOKOnlyModel(modelId))
 }
 
 export function getComputerUseModels(): string[] {

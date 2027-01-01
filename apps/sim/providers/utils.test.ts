@@ -1279,6 +1279,14 @@ describe('Cost Calculation', () => {
         expect(longCachedCost.input).toBeCloseTo(longCached * 0.2, 10)
       }
     )
+
+    it('applies grok-5-beta long-context rates from 256k prompt tokens', () => {
+      const shortContext = calculateCost('grok-5-beta', 255_999, 100_000)
+      const longContext = calculateCost('grok-5-beta', 256_000, 100_000)
+
+      expect(shortContext).toMatchObject({ input: 0.255999, output: 0.3 })
+      expect(longContext).toMatchObject({ input: 0.512, output: 0.6 })
+    })
   })
 
   describe('formatCost', () => {
@@ -1295,6 +1303,11 @@ describe('Cost Calculation', () => {
 })
 
 describe('shouldBillModelUsage', () => {
+  it('does not bill a model of a hosted provider that runs only on the caller key', () => {
+    expect(shouldBillModelUsage('grok-4.7')).toBe(true)
+    expect(shouldBillModelUsage('grok-5-beta')).toBe(false)
+  })
+
   it('should return false for versioned model names not in hosted list', () => {
     expect(shouldBillModelUsage('claude-sonnet-4-20250514')).toBe(false)
     expect(shouldBillModelUsage('gpt-4o-2024-08-06')).toBe(false)

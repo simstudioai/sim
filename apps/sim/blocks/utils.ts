@@ -636,7 +636,7 @@ function keepsOwnAzureCredentials(
 }
 
 /**
- * Whether the API Key field must be filled where it shows. A provider that runs on the workspace's
+ * Whether the API Key field must be filled where it shows. A model that runs on the workspace's
  * BYOK key ({@link runsOnWorkspaceKey}) needs nothing typed here; the field stays visible, and a
  * key typed into it is used when the workspace has no BYOK key. A run with no key anywhere fails
  * with `MissingApiKeyError`, which names both places.
@@ -647,7 +647,7 @@ export function getApiKeyRequiredCondition() {
     // A reference after the namespace still names its provider; a bare reference names none.
     const literalProvider = model && !containsReference(model.split('/')[0])
     const provider = literalProvider ? findConfiguredModelProvider(model) : null
-    if (provider && runsOnWorkspaceKey(provider, getDeploymentShape().hosted)) {
+    if (provider && runsOnWorkspaceKey(provider, model.trim(), getDeploymentShape().hosted)) {
       return { field: 'model', value: model, not: true }
     }
     return REQUIRED_WHERE_SHOWN

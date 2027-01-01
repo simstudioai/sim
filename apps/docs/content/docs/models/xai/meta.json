@@ -1,6 +1,7 @@
 {
   "title": "xAI",
   "pages": [
+    "grok-5-beta",
     "grok-4-7",
     "grok-4-6",
     "grok-4-5",
@@ -19,6 +20,7 @@
     "grok-3-fast-latest"
   ],
   "labels": {
+    "grok-5-beta": "Grok 5 Beta",
     "grok-4-7": "Grok 4.7",
     "grok-4-6": "Grok 4.6",
     "grok-4-5": "Grok 4.5",

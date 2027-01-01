@@ -899,6 +899,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'models/xai/grok-4-fast-non-reasoning.mdx',
   'models/xai/grok-4-fast-reasoning.mdx',
   'models/xai/grok-4-latest.mdx',
+  'models/xai/grok-5-beta.mdx',
   'models/xai/grok-code-fast-1.mdx',
   'models/zai.mdx',
   'models/zai/glm-4-32b-0414-128k.mdx',
