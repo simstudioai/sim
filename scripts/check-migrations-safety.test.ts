@@ -552,6 +552,8 @@ describe('migration safety audit', () => {
       'ALTER TABLE "jobs" ADD COLUMN "state" text DEFAULT \'open\' NOT NULL',
       'ALTER TABLE "jobs" ADD COLUMN "serial" text, ALTER COLUMN "ref" SET DEFAULT gen_random_uuid()',
       'ALTER TABLE "jobs" ALTER COLUMN "n" ADD GENERATED ALWAYS AS IDENTITY',
+      'ALTER TABLE "jobs" ADD serial text',
+      'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS random text',
       'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_key_unique" UNIQUE USING INDEX "jobs_key_idx"',
       'CREATE TABLE "runs" ("id" text)',
       'ALTER TABLE "runs" ADD CONSTRAINT "runs_pk" PRIMARY KEY ("id"), ADD COLUMN "ref" uuid DEFAULT gen_random_uuid()',

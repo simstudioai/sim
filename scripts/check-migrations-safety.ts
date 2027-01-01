@@ -294,8 +294,8 @@ const REWRITING_COLUMN =
   /\b(?:gen_random_uuid|gen_random_bytes|uuid_generate_v(?:1mc|[14])|uuidv[47]|random|clock_timestamp|timeofday|nextval) ?\(|\b(?:small|big)?serial[248]?\b|\bAS IDENTITY\b|\bGENERATED ALWAYS AS ?\((?![^;]*\bVIRTUAL\b)/i
 
 /**
- * The definition of each column an `ALTER TABLE` adds, up to the next clause. Quoted identifiers are
- * blanked, so a column named like a keyword is not read as one.
+ * The definition of each column an `ALTER TABLE` adds, after its name and up to the next clause.
+ * Quoted identifiers are blanked, so a column named like a keyword is not read as one.
  */
 function addedColumns(s: string): string[] {
   return s
@@ -306,6 +306,7 @@ function addedColumns(s: string): string[] {
     .map(
       (rest) =>
         rest
+          .replace(/^ (?:IF NOT EXISTS )?(?:"[^"]*"|[\w$]+)/i, '')
           .replace(/"[^"]*"/g, '""')
           .split(
             /;|, ?(?:ADD|ALTER|DROP|RENAME|SET|VALIDATE|OWNER|ENABLE|DISABLE|INHERIT|NO|CLUSTER|REPLICA|FORCE|ATTACH|DETACH)\b/i
