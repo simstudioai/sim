@@ -33,7 +33,7 @@ function mountSurface(parent: HTMLElement, size: { width: number; height: number
 function pressFind() {
   const event = new KeyboardEvent('keydown', {
     key: 'f',
-    metaKey: true,
+    ctrlKey: true,
     bubbles: true,
     cancelable: true,
   })

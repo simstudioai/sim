@@ -748,18 +748,6 @@ function KnowledgeContent() {
     listRename.cancelRename,
   ])
 
-  /**
-   * A dialog owns the keyboard while it is open. Without this, Escape closes the dialog AND
-   * clears the selection behind it, so a bulk-delete confirm submits against a selection the
-   * user just emptied; Delete and Cmd/Ctrl+A leak through the same way.
-   */
-  const isAnyDialogOpen = () =>
-    isCreateModalOpen ||
-    isDeleteModalOpen ||
-    isBulkDeleteModalOpen ||
-    isTagsModalOpen ||
-    folderPendingDelete !== null
-
   const visibleRowIds = useMemo(() => rows.map((row) => row.id), [rows])
 
   const {
@@ -769,8 +757,7 @@ function KnowledgeContent() {
     clearSelection,
   } = useResourceRowSelection({
     visibleRowIds,
-    isKeyboardBlocked: () =>
-      !hasEditRole || listRenameRef.current.editingId !== null || isAnyDialogOpen(),
+    isKeyboardBlocked: () => !hasEditRole || listRenameRef.current.editingId !== null,
     onDeleteSelected: () => handleBulkDelete(),
   })
 

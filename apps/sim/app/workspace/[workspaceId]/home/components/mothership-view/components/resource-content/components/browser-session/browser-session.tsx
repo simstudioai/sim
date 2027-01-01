@@ -85,12 +85,14 @@ import {
   supportsAtomicBrowserPanelOcclusion,
   supportsBrowserPanelAction,
 } from '@/lib/browser-agent/transport'
-import { formatShortcut, hasPrimaryModifier } from '@/lib/core/utils/platform'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { getDesktopBridge } from '@/lib/desktop'
 import { browserThemeFor } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
 import { truncateSelectionTitle } from '@/lib/mothership/chat/selection-context'
 import { addMothershipContext } from '@/lib/mothership/events'
+import { useFindShortcut } from '@/app/workspace/[workspaceId]/components/find-bar'
 import {
   BrowserContinueSignInMenuItems,
   BrowserContinueSignInNotice,
@@ -783,27 +785,30 @@ export function BrowserSession({
     if (canAskAboutPage && hasPage) sendBrowserPanelAction('ask-about-page', {}, scopeId)
   }, [canAskAboutPage, hasPage, scopeId])
 
+  const handleFindShortcut = useFindShortcut({
+    enabled: panelVisible,
+    containerRef: panelRef,
+    onOpen: openFind,
+  })
+
+  /**
+   * A native listener, not `onKeyDown`: the URL field stops React propagation, and Mod+F and
+   * Mod+E must still reach the panel from there.
+   */
   useEffect(() => {
     if (!panelVisible) return
     const panel = panelRef.current
     if (!panel) return
     const handleShortcut = (event: KeyboardEvent) => {
-      if (!hasPrimaryModifier(event) || event.altKey || event.shiftKey) return
-      // Caps Lock makes `key` 'F'. The shell-side handler already lowercases,
-      // so without this Mod+F worked with the page focused and silently did
-      // nothing with Sim's own chrome focused.
-      const key = event.key.toLowerCase()
-      if (key === 'f') {
-        event.preventDefault()
-        openFind()
-      } else if (key === 'e' && canAskAboutPage) {
+      handleFindShortcut(event)
+      if (canAskAboutPage && matchesShortcut(event, 'e')) {
         event.preventDefault()
         askAboutPage()
       }
     }
     panel.addEventListener('keydown', handleShortcut)
     return () => panel.removeEventListener('keydown', handleShortcut)
-  }, [panelVisible, openFind, askAboutPage, canAskAboutPage])
+  }, [panelVisible, handleFindShortcut, askAboutPage, canAskAboutPage])
 
   // Unmounting the bar strands focus on a removed node; the shell hands it back
   // to the page when it stops the find, which is where native focus is owned.
@@ -1317,13 +1322,7 @@ export function BrowserSession({
                   }}
                   onKeyDown={(event) => {
                     event.stopPropagation()
-                    if (
-                      canAskAboutPage &&
-                      hasPrimaryModifier(event) &&
-                      !event.altKey &&
-                      !event.shiftKey &&
-                      event.key.toLowerCase() === 'e'
-                    ) {
+                    if (canAskAboutPage && matchesShortcut(event, 'e')) {
                       event.preventDefault()
                       askAboutPage()
                       return

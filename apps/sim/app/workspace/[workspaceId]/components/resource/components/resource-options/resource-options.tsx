@@ -334,6 +334,7 @@ interface SearchSectionProps {
 }
 
 const SearchSection = memo(function SearchSection({ search }: SearchSectionProps) {
+  const clearSearch = search.onClearAll ?? (() => search.onChange(''))
   return (
     <div
       className={cn(
@@ -348,7 +349,18 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
         value={search.value}
         maxLength={search.maxLength}
         onChange={(e) => search.onChange(e.target.value)}
-        onKeyDown={search.onKeyDown}
+        onKeyDown={(event) => {
+          // Escape as in `SearchField`: clears a typed term, then leaves the empty field.
+          const preventedBefore = event.defaultPrevented
+          search.onKeyDown?.(event)
+          const callerPrevented = !preventedBefore && event.defaultPrevented
+          if (callerPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing) return
+          if (!search.value) {
+            event.currentTarget.blur()
+            return
+          }
+          clearSearch()
+        }}
         placeholder={search.placeholder ?? 'Search…'}
         className={cn(chipFieldTextClass, 'min-w-20 flex-1 bg-transparent')}
       />
@@ -360,7 +372,7 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
             'mr-0.5 flex size-3.5 shrink-0 items-center justify-center text-[var(--text-muted)] transition-colors max-md:size-11 hover-hover:text-[var(--text-primary)]',
             focusRingOutsetClass
           )}
-          onClick={search.onClearAll ?? (() => search.onChange(''))}
+          onClick={clearSearch}
         >
           <X className='size-3.5' />
         </button>

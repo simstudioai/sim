@@ -52,7 +52,7 @@ const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
  */
 export type SettingsAction = Pick<
   MenuAction,
-  'label' | 'disabled' | 'disabledReason' | 'destructive'
+  'label' | 'disabled' | 'disabledReason' | 'destructive' | 'shortcut'
 > & {
   variant?: 'primary'
   onSelect: () => void
@@ -213,8 +213,6 @@ interface SettingsActionChipProps {
   /** Overrides `action.onPrefetch`, same reason. */
   onPrefetch?: () => void
   mobileIconOnly?: boolean
-  /** The key that runs this action, shown in its tooltip (`formatShortcut` output). */
-  shortcut?: string
 }
 
 /**
@@ -228,7 +226,6 @@ export function SettingsActionChip({
   onSelect = action.onSelect,
   onPrefetch = action.onPrefetch,
   mobileIconOnly,
-  shortcut,
 }: SettingsActionChipProps) {
   const chip = (
     <Chip
@@ -244,7 +241,7 @@ export function SettingsActionChip({
       {action.label}
     </Chip>
   )
-  if (!shortcut) return chip
+  if (!action.shortcut) return chip
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>{chip}</Tooltip.Trigger>
@@ -252,7 +249,7 @@ export function SettingsActionChip({
         {action.disabled && action.disabledReason ? (
           action.disabledReason
         ) : (
-          <Tooltip.Shortcut keys={shortcut}>{action.label}</Tooltip.Shortcut>
+          <Tooltip.Shortcut keys={action.shortcut}>{action.label}</Tooltip.Shortcut>
         )}
       </Tooltip.Content>
     </Tooltip.Root>
@@ -417,8 +414,12 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
                 {orderHeaderActions(actions).map(({ action, index }) => (
                   <SettingsActionChip
                     key={action.id ?? action.label}
-                    action={action}
-                    shortcut={action.id === 'save' ? formatShortcut('S') : undefined}
+                    // Save answers Mod+S here (the listener above), so its tooltip says so.
+                    action={
+                      action.id === 'save' && !action.shortcut
+                        ? { ...action, shortcut: formatShortcut('S') }
+                        : action
+                    }
                     onSelect={() => configRef?.current?.actions?.[index]?.onSelect()}
                     onPrefetch={
                       action.onPrefetch

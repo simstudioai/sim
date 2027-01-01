@@ -17,6 +17,7 @@ import {
 import { cn, PanelResizer, type PanelResizerKey, toast, writeTextToClipboard } from '@sim/emcn'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { CodeEditor, type CodeEditorHandle } from '@/components/code-editor/code-editor'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import {
   buildFileSelectionLabel,
@@ -56,10 +57,6 @@ const SPLIT_MIN_PCT = 20
 const SPLIT_MAX_PCT = 80
 const SPLIT_DEFAULT_PCT = 50
 const SPLIT_KEYBOARD_STEP_PCT = 5
-
-function isSaveShortcut(event: ReactKeyboardEvent): boolean {
-  return (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's'
-}
 
 interface TextEditorProps {
   file: WorkspaceFileRecord
@@ -236,7 +233,7 @@ export const TextEditor = memo(function TextEditor({
   )
 
   const handleSourceKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!isSaveShortcut(event)) return
+    if (!matchesShortcut(event, 's')) return
     event.preventDefault()
     saveImmediately()
   }

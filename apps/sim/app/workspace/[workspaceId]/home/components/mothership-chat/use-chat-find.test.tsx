@@ -73,7 +73,7 @@ function renderFind(props: Omit<HarnessProps, 'onRender'>) {
     search(query: string) {
       act(() => {
         host.firstElementChild?.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'f', metaKey: true, bubbles: true })
+          new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true })
         )
       })
       act(() => find?.onQueryChange(query))
