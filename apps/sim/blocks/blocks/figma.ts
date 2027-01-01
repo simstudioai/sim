@@ -89,14 +89,6 @@ const DEFAULT_YES_NO_OPTIONS = [
   { label: 'No', id: 'false' },
 ]
 
-const VARIABLE_CHANGE_WAND = {
-  enabled: true,
-  prompt:
-    'Write the JSON array for the Figma variables API change list the user describes, using only documented fields (action, id, name, variableCollectionId, resolvedType, variableId, modeId, value). Return ONLY the JSON array.',
-  placeholder: 'Describe the variables to change...',
-  generationType: 'json-array',
-} as const
-
 export const FigmaBlock: BlockConfig = {
   type: 'figma',
   name: 'Figma',
@@ -502,7 +494,6 @@ export const FigmaBlock: BlockConfig = {
       language: 'json',
       placeholder: '[{"action": "CREATE", "id": "tmp_colors", "name": "Colors"}]',
       condition: { field: 'operation', value: 'figma_update_variables' },
-      wandConfig: VARIABLE_CHANGE_WAND,
     },
     {
       id: 'variableModes',
@@ -512,7 +503,6 @@ export const FigmaBlock: BlockConfig = {
       placeholder:
         '[{"action": "CREATE", "id": "tmp_dark", "name": "Dark", "variableCollectionId": "tmp_colors"}]',
       condition: { field: 'operation', value: 'figma_update_variables' },
-      wandConfig: VARIABLE_CHANGE_WAND,
     },
     {
       id: 'variables',
@@ -522,7 +512,6 @@ export const FigmaBlock: BlockConfig = {
       placeholder:
         '[{"action": "CREATE", "id": "tmp_primary", "name": "primary", "variableCollectionId": "tmp_colors", "resolvedType": "COLOR"}]',
       condition: { field: 'operation', value: 'figma_update_variables' },
-      wandConfig: VARIABLE_CHANGE_WAND,
     },
     {
       id: 'variableModeValues',
@@ -532,7 +521,6 @@ export const FigmaBlock: BlockConfig = {
       placeholder:
         '[{"variableId": "tmp_primary", "modeId": "tmp_dark", "value": {"r": 0.1, "g": 0.4, "b": 1, "a": 1}}]',
       condition: { field: 'operation', value: 'figma_update_variables' },
-      wandConfig: VARIABLE_CHANGE_WAND,
     },
     {
       id: 'assetType',
