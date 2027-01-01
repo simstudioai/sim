@@ -260,20 +260,27 @@ async function decideAccessRequestsTx(
   return ids
 }
 
-/** {@link decideAccessRequestsTx} for one request, which must exist, read back as decided. */
+/**
+ * {@link decideAccessRequestsTx} for one request, which must exist, read back. Only a pending
+ * request is decided: one the expiry sweep or another caller ended since it was read is returned
+ * as they left it, so a request is never decided, or announced, twice.
+ */
 export async function decideAccessRequest(
   executor: DbTransaction,
   requestId: string,
   outcome: AccessRequestOutcome,
   now: Date = new Date()
 ): Promise<StoredAccessRequest> {
-  const where = eq(permissionAccessRequest.id, requestId)
-  const [decidedId] = await decideAccessRequestsTx(executor, where, outcome, now)
-  const [decided] = decidedId
-    ? await executor.select().from(permissionAccessRequest).where(where).limit(1)
-    : []
-  if (!decided) throw new OrchestrationError('not_found', 'Access request not found')
-  return decided
+  const byId = eq(permissionAccessRequest.id, requestId)
+  await decideAccessRequestsTx(
+    executor,
+    and(byId, eq(permissionAccessRequest.status, 'pending')) as SQL,
+    outcome,
+    now
+  )
+  const [row] = await executor.select().from(permissionAccessRequest).where(byId).limit(1)
+  if (!row) throw new OrchestrationError('not_found', 'Access request not found')
+  return row
 }
 
 /**

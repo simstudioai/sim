@@ -42,6 +42,7 @@ import {
   resolveAccessRequest,
 } from '@/lib/access-requests/application/review'
 import { expirePendingAccessRequests } from '@/lib/access-requests/expiry'
+import { decideAccessRequest } from '@/lib/access-requests/filing'
 import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/lib/access-requests/notification-events'
 import { ADMIN_INVITATION_OPERATION_EVENT_TYPE } from '@/lib/admin/invitation-operation-event'
 import { hashApiKey } from '@/lib/api-key/crypto'
@@ -1415,6 +1416,21 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     await expirePendingAccessRequests()
     expect(await requestsFor('target')).toMatchObject([{ status: 'closed' }, { status: 'closed' }])
     expect(await decidedEvents(refiled.requested[0].requestId)).toHaveLength(1)
+  })
+
+  it('leaves a request the sweep already closed as it is when a filing that read it as pending closes it', async () => {
+    const requestId = await fileForTarget()
+    await db
+      .update(permissionAccessRequest)
+      .set({ expiresAt: sql`now() - interval '1 minute'` })
+      .where(eq(permissionAccessRequest.id, requestId))
+    await expirePendingAccessRequests()
+
+    const stale = await db.transaction((tx) =>
+      decideAccessRequest(tx, requestId, { status: 'closed', decisionReason: 'Stale filing' })
+    )
+    expect(stale).toMatchObject({ status: 'closed', decisionReason: 'Expired after 30 days' })
+    expect(await decidedEvents(requestId)).toHaveLength(1)
   })
 
   it('marks a request whose access the directory now owns as not applicable, and keeps it pending', async () => {
