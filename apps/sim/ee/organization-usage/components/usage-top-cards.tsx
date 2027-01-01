@@ -73,7 +73,7 @@ export function UsageTopCards({
         title='Top models'
         actions={
           models.data?.rows.length ? (
-            <Chip leftIcon={Eye} onClick={() => onViewAll('model')}>
+            <Chip leftIcon={Eye} edge='end' onClick={() => onViewAll('model')}>
               View all
             </Chip>
           ) : undefined
@@ -93,7 +93,7 @@ export function UsageTopCards({
         title='Top members'
         actions={
           overview?.members.rows.length ? (
-            <Chip leftIcon={Eye} onClick={() => onViewAll('member')}>
+            <Chip leftIcon={Eye} edge='end' onClick={() => onViewAll('member')}>
               View all
             </Chip>
           ) : undefined

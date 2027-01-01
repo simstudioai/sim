@@ -633,6 +633,7 @@ function GrantForm({
             actions={
               <Chip
                 leftIcon={Plus}
+                edge='end'
                 disabled={forWorkspaces && !groups.data}
                 disabledReason="Permission groups haven't loaded yet"
                 onClick={() => setPickerOpen(true)}
@@ -740,6 +741,7 @@ function GrantForm({
                 grant?.personalUserId ? undefined : (
                   <Chip
                     leftIcon={Plus}
+                    edge='end'
                     onClick={() => {
                       setAddPeopleEndsAt(null)
                       setAddPeopleError(null)

@@ -196,6 +196,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
               matchTriggerWidth={false}
             />
             <Chip
+              edge='end'
               onClick={handleIssue}
               disabled={issueCredential.isPending || atTokenLimit}
               disabledReason={atTokenLimit ? 'Max two active tokens. Revoke one first' : undefined}
@@ -299,7 +300,9 @@ export function ScimSection({ organizationId, active, onOpenDomains }: ScimSecti
         label='Directory provisioning'
         actions={
           !enabled && hasNoVerifiedDomain ? (
-            <Chip onClick={onOpenDomains}>Manage domains</Chip>
+            <Chip edge='end' onClick={onOpenDomains}>
+              Manage domains
+            </Chip>
           ) : undefined
         }
       >

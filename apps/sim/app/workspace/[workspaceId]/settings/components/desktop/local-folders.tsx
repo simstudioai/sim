@@ -46,6 +46,7 @@ export function LocalFolders() {
       actions={
         <Chip
           leftIcon={Plus}
+          edge='end'
           {...busy}
           onClick={() => run({ operation: 'mount_directory' }, "Couldn't add folder")}
         >

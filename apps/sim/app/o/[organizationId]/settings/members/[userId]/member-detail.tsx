@@ -216,7 +216,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
               member.role === 'member' &&
               !isSearchOnlySeat(member.seatClass) &&
               addableWorkspaces.length > 0 ? (
-                <Chip leftIcon={Plus} onClick={() => setDialog('add-workspace')}>
+                <Chip leftIcon={Plus} edge='end' onClick={() => setDialog('add-workspace')}>
                   Add to workspace
                 </Chip>
               ) : undefined

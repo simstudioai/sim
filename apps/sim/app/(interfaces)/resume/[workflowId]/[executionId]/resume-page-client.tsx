@@ -770,7 +770,7 @@ export default function ResumeExecutionPage({
         <div
           className={cn(
             'grid grid-cols-1 gap-6',
-            pausePoints.length > 1 && 'md:grid-cols-[280px_minmax(0,1fr)]'
+            pausePoints.length > 1 && 'md:grid-cols-[280px_minmax(0,1fr)] md:gap-x-12'
           )}
         >
           {pausePoints.length > 1 && (

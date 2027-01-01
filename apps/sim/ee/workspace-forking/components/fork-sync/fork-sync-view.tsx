@@ -1044,7 +1044,9 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
           label='Blocking sync'
           actions={
             controller.droppableBlockerCount > 1 ? (
-              <Chip onClick={controller.dropAllDeletedRefs}>Drop all deleted</Chip>
+              <Chip edge='end' onClick={controller.dropAllDeletedRefs}>
+                Drop all deleted
+              </Chip>
             ) : undefined
           }
         >

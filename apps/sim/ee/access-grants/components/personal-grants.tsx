@@ -48,6 +48,7 @@ export function PersonalGrants({ organizationId, userId }: PersonalGrantsProps) 
               new URLSearchParams({ 'access-user': userId })
             )}
             leftIcon={ShieldCheck}
+            edge='end'
           >
             Check access
           </ChipLink>
