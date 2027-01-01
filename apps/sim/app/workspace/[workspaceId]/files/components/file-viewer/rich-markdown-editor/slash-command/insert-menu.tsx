@@ -33,7 +33,7 @@ export function InsertMenu({ editor, disabled }: InsertMenuProps) {
         </Chip>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align='end'
+        align='start'
         width='menu'
         onCloseAutoFocus={(event) => {
           if (editor.isFocused) event.preventDefault()
