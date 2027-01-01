@@ -520,6 +520,10 @@ describe('migration safety audit', () => {
       'add-column-rewrites-table',
       'ALTER TABLE "jobs" ADD COLUMN "ref" uuid DEFAULT gen_random_uuid() NOT NULL;',
     ],
+    [
+      'constraint-builds-index',
+      'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_no_overlap" EXCLUDE USING gist ("span" WITH &&);',
+    ],
     ['add-column-rewrites-table', 'ALTER TABLE "jobs" ADD COLUMN "seq" bigserial;'],
     ['add-column-rewrites-table', 'ALTER TABLE "jobs" ADD "ref" uuid DEFAULT gen_random_uuid();'],
     [
@@ -574,6 +578,12 @@ describe('migration safety audit', () => {
       'a statement after a multi-line ADD VALUE',
       {
         '0001_state.sql': `ALTER TYPE "job_state"\n  ADD VALUE IF NOT EXISTS\n  'paused';--> statement-breakpoint\nUPDATE "jobs" SET "state" = 'paused' WHERE "stalled";`,
+      },
+    ],
+    [
+      'a text literal cast on to the enum',
+      {
+        '0001_state.sql': `ALTER TYPE "job_state" ADD VALUE IF NOT EXISTS 'paused';--> statement-breakpoint\nUPDATE "jobs" SET "state" = 'paused'::text::"job_state" WHERE "stalled";`,
       },
     ],
     [

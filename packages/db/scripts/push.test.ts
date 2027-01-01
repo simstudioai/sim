@@ -1,9 +1,8 @@
 import { runPush } from '@sim/db/scripts/push'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@sim/logger', () => ({ createLogger: () => ({ info: vi.fn(), error: vi.fn() }) }))
-const { connect } = vi.hoisted(() => ({ connect: vi.fn() }))
-vi.mock('postgres', () => ({ default: connect }))
+const { logError } = vi.hoisted(() => ({ logError: vi.fn() }))
+vi.mock('@sim/logger', () => ({ createLogger: () => ({ info: vi.fn(), error: logError }) }))
 
 interface SpawnOptions {
   env?: NodeJS.ProcessEnv
@@ -22,6 +21,7 @@ function setTerminal(enabled: boolean) {
 }
 
 beforeEach(() => {
+  logError.mockReset()
   spawn.mockReset().mockImplementation(() => ({ exited: Promise.resolve(0) }))
   vi.stubGlobal('Bun', { spawn })
   setTerminal(false)
@@ -46,38 +46,41 @@ describe('db:push policy and process boundaries', () => {
    * names one host, so an override left set for dev never reaches another database.
    */
   it.each([
-    ['a remote host', 'postgresql://sim@db.example.com:5432/sim', undefined],
+    ['a remote host', 'postgresql://sim@db.example.invalid:5432/sim', undefined],
     [
       'a remote host another override names',
-      'postgresql://sim@db.example.com/sim',
-      'dev.example.com',
+      'postgresql://sim@db.example.invalid/sim',
+      'dev.example.invalid',
     ],
     [
       'a remote host in the host parameter',
-      'postgresql://sim@localhost/sim?host=db.example.com',
+      'postgresql://sim@localhost/sim?host=db.example.invalid',
       undefined,
     ],
     [
       'a second remote host the override does not name',
-      'postgresql://sim@dev.example.com/sim?host=db.example.com',
-      'dev.example.com',
+      'postgresql://sim@dev.example.invalid/sim?host=db.example.invalid',
+      'dev.example.invalid',
     ],
     [
       'a remote host in a repeated host parameter',
-      'postgresql://sim@localhost/sim?host=/tmp&host=db.example.com',
+      'postgresql://sim@localhost/sim?host=/tmp&host=db.example.invalid',
       undefined,
     ],
     [
       'a remote host with a socket host parameter',
-      'postgresql://sim@db.example.com/sim?host=/tmp',
+      'postgresql://sim@db.example.invalid/sim?host=/tmp',
       undefined,
     ],
-  ])('refuses %s before connecting to it', async (_case, url, allowHost) => {
+  ])('refuses %s before any database command', async (_case, url, allowHost) => {
     vi.stubEnv('DATABASE_URL', url)
     vi.stubEnv('SIM_DB_PUSH_ALLOW_HOST', allowHost)
     try {
       expect(await runPush(['--force'])).toBe(1)
-      expect(connect).not.toHaveBeenCalled()
+      expect(logError).toHaveBeenCalledWith(
+        'Refusing to push schema to a non-local database',
+        expect.objectContaining({ host: 'db.example.invalid' })
+      )
       expect(spawn).not.toHaveBeenCalled()
     } finally {
       vi.unstubAllEnvs()

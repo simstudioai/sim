@@ -402,7 +402,7 @@ function classify(sql: string, createdTables: Set<string>, sawCommit: boolean): 
   if (targetTable !== null && !onNewTable) {
     const columns = addedColumns(s)
     const addsIndexedConstraint = new RegExp(
-      String.raw`\bADD (?:CONSTRAINT ${IDENTIFIER} )?(?:UNIQUE|PRIMARY KEY)\b(?! USING INDEX\b)`,
+      String.raw`\bADD (?:CONSTRAINT ${IDENTIFIER} )?(?:UNIQUE|PRIMARY KEY|EXCLUDE)\b(?! USING INDEX\b)`,
       'i'
     ).test(s)
     if (
@@ -413,7 +413,7 @@ function classify(sql: string, createdTables: Set<string>, sawCommit: boolean): 
         kind: 'error',
         rule: 'constraint-builds-index',
         message:
-          'A UNIQUE or PRIMARY KEY constraint on an existing table builds its index under an ACCESS EXCLUSIVE lock, blocking reads and writes for the whole build. Build the unique index with CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS after a COMMIT; breakpoint, then ADD CONSTRAINT … USING INDEX.',
+          'A UNIQUE, PRIMARY KEY or EXCLUDE constraint on an existing table builds its index under an ACCESS EXCLUSIVE lock, blocking reads and writes for the whole build. Build the unique index with CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS after a COMMIT; breakpoint, then ADD CONSTRAINT … USING INDEX (an exclusion constraint has no such form; ask for a maintenance window).',
       })
     }
     if (columns.some((column) => REWRITING_COLUMN.test(column))) {
@@ -741,7 +741,7 @@ const ADDED_LABEL =
 /** A literal compared as text, which never casts it to the enum. */
 const TEXT_CONTEXT_BEFORE =
   /::\s*(?:text|varchar|character varying)\s*(?:=|<>|!=|IN\s*\((?:\s*'(?:[^']|'')*'\s*,)*)\s*$/i
-const TEXT_CONTEXT_AFTER = /^\s*::\s*(?:text|varchar|character varying)\b/i
+const TEXT_CONTEXT_AFTER = /^\s*::\s*(?:text|varchar|character varying)\b(?!\s*::)/i
 
 /**
  * Enum labels this statement uses that were added earlier in its still-open transaction. PostgreSQL
@@ -898,7 +898,7 @@ function lintSql(content: string, state: RunState): Finding[] {
         findings,
       })
     }
-    if (state.inTransaction) {
+    if (state.inTransaction && /\bALTER TYPE\b[^;]*\bADD VALUE\b/i.test(s)) {
       for (const added of sql.matchAll(ADDED_LABEL)) {
         state.uncommittedLabels.add(added[1].replace(/''/g, "'"))
       }
