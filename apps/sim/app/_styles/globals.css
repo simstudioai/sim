@@ -197,7 +197,7 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   /**
    * The ease-in-out for something already on screen that moves or resizes (`ease-in-out`): a
-   * tab's indicator, a section opening in place. The same curve is `EASE_IN_OUT` in `@sim/emcn`.
+   * tab's indicator, a section opening in place. The same curve is emcn's `EASE_IN_OUT` for its framer-motion code.
    */
   --ease-in-out: cubic-bezier(0.2, 0, 0, 1);
 
