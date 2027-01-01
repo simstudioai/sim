@@ -168,12 +168,6 @@ export const LookerBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'orders.created_date, orders.count',
       condition: { field: 'operation', value: QUERY_DEFINITION_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Looker field names in view.field form (for example orders.created_date, orders.count) for the user request. Return ONLY the list.',
-        placeholder: 'Describe the fields to select',
-      },
     },
     {
       id: 'filters',
@@ -182,13 +176,6 @@ export const LookerBlock: BlockConfig = {
       language: 'json',
       placeholder: '{"orders.created_date": "last 7 days", "orders.status": "complete"}',
       condition: { field: 'operation', value: QUERY_DEFINITION_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a JSON object mapping Looker field names (view.field) to Looker filter expressions, such as "last 7 days", ">100", or "complete,pending". Return ONLY the JSON object.',
-        placeholder: 'Describe how to filter',
-      },
     },
     {
       id: 'sorts',
@@ -558,13 +545,6 @@ export const LookerBlock: BlockConfig = {
         '{"scheduled_plan_destination": [{"type": "email", "format": "csv", "address": "ops@example.com"}]}',
       mode: 'advanced',
       condition: { field: 'operation', value: ['looker_run_scheduled_plan_once'] },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a JSON object of Looker scheduled plan fields to change for one run, using Looker field names such as filters_string or scheduled_plan_destination (an array of objects with type, format, and address). Return ONLY the JSON object.',
-        placeholder: 'Describe what to change for this run',
-      },
     },
     {
       id: 'allUsers',
@@ -580,13 +560,6 @@ export const LookerBlock: BlockConfig = {
       placeholder: 'SELECT * FROM orders LIMIT 100',
       condition: { field: 'operation', value: ['looker_create_sql_query'] },
       required: { field: 'operation', value: ['looker_create_sql_query'] },
-      wandConfig: {
-        enabled: true,
-        generationType: 'sql-query',
-        prompt:
-          "Write a SQL query for the user request in the connection's SQL dialect. Return ONLY the SQL.",
-        placeholder: 'Describe the data you want',
-      },
     },
     {
       id: 'connectionName',

@@ -389,13 +389,6 @@ export const NetlifyBlock: BlockConfig = {
         '{"provider": "github", "repo_path": "owner/repo", "repo_branch": "main", "cmd": "npm run build", "dir": "dist"}',
       condition: { field: 'operation', value: SITE_SETTINGS_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Netlify site repo settings JSON object with any of these keys: provider, repo_path, repo_branch, repo_url, cmd (build command), dir (publish directory), functions_dir, deploy_key_id, installation_id, allowed_branches (array), stop_builds (boolean). Return ONLY the JSON object.',
-        placeholder: 'Describe the repository and build command',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'configureDns',
@@ -654,13 +647,6 @@ export const NetlifyBlock: BlockConfig = {
         '[{"value": "https://api.example.com", "context": "production"}, {"value": "https://staging.example.com", "context": "deploy-preview"}]',
       condition: { field: 'operation', value: ENV_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Netlify environment variable values. Each item has value (string), context (one of all, dev, dev-server, branch-deploy, deploy-preview, production, branch) and, when context is branch, context_parameter (the branch name). Return ONLY the JSON array.',
-        placeholder: 'Describe the value for each deploy context',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'scopes',

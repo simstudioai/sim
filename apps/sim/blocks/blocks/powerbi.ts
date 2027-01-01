@@ -439,12 +439,6 @@ export const PowerBIBlock: BlockConfig = {
       mode: 'advanced',
       condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
       tooltip: 'Enhanced refresh only. Leave empty to refresh the whole model.',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON array of Power BI semantic model tables and optional partitions to refresh, each as {"table": "Name"} or {"table": "Name", "partition": "Partition"}. Use only the table and partition names the user gives. Return ONLY the JSON array.',
-        placeholder: 'Describe which tables or partitions to refresh...',
-      },
     },
     {
       id: 'refreshCommitMode',
@@ -507,13 +501,6 @@ export const PowerBIBlock: BlockConfig = {
       mode: 'advanced',
       condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
       tooltip: 'Overrides the current date when an incremental refresh policy is applied.',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Generate the date the user describes in ISO 8601 format (YYYY-MM-DD). Return ONLY the date.',
-        placeholder: 'Describe the date, e.g. end of last month...',
-      },
     },
     {
       id: 'updateDetails',
@@ -524,12 +511,6 @@ export const PowerBIBlock: BlockConfig = {
       required: true,
       tooltip:
         'Names are case-sensitive and must exist. Refresh the model afterwards to apply the new values.',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON array of Power BI semantic model parameter updates, each as {"name": "ParameterName", "newValue": "value"} with the value as a string. Use only parameter names the user gives. Return ONLY the JSON array.',
-        placeholder: 'Describe which parameters to set and to what...',
-      },
     },
     {
       id: 'scheduleEnabled',
