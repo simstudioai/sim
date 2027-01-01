@@ -1,7 +1,5 @@
 'use client'
 
-import { ChipLink } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { type ErrorBoundaryProps, ErrorState } from '@/app/workspace/[workspaceId]/components/error'
@@ -15,14 +13,7 @@ export default function OrganizationMemberError({ error, reset }: ErrorBoundaryP
       reset={reset}
       title="Couldn't load member"
       loggerName='OrganizationMemberError'
-    >
-      <ChipLink
-        href={organizationRoutes(organizationId).settingsSection('members')}
-        leftIcon={ArrowLeft}
-        size='md'
-      >
-        Back
-      </ChipLink>
-    </ErrorState>
+      backHref={organizationRoutes(organizationId).settingsSection('members')}
+    />
   )
 }

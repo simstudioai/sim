@@ -178,17 +178,85 @@ describe('checkbox-row', () => {
     expect(lines(COMPONENT, source, 'checkbox-row')).toEqual([1, 2])
   })
 
-  it('leaves CheckboxRow, a sibling Label and emcn alone', () => {
+  it('flags a Checkbox whose id a Label or label in the same file points at', () => {
+    const source = [
+      "const a = <div><Checkbox id='x' /><Label htmlFor='x'>Tag</Label></div>",
+      'const b = <div><Checkbox id={id} /><label htmlFor={id}>Tag</label></div>',
+      'const c = <Checkbox id={`${block}-${option.id}`} />',
+      'const d = <Label htmlFor={`${block}-${option.id}`}>Tag</Label>',
+      "const e = <div><Checkbox id={'y'} /><Label htmlFor='y'>Tag</Label></div>",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'checkbox-row')).toEqual([1, 2, 3, 5])
+  })
+
+  it('leaves CheckboxRow, a label for another control, other ids and emcn alone', () => {
     const source = [
       "const a = <CheckboxRow id='x' checked>Tag</CheckboxRow>",
-      "const b = <div><Checkbox id='x' /><Label htmlFor='x'>Tag</Label></div>",
+      "const b = <div><Switch id='s' /><Label htmlFor='s'>Sync</Label></div>",
       "const c = <label htmlFor='x'>Tag</label>",
+      "const d = <div><Checkbox id='y' aria-label='Tag' /><Label htmlFor='z'>Other</Label></div>",
+      'const e = <div><Checkbox id={`${a}-one`} /><Label htmlFor={`${a}-two`}>Two</Label></div>',
     ].join('\n')
     expect(hits(COMPONENT, source, 'checkbox-row')).toEqual([])
     const emcn = "const a = <label htmlFor='x'><Checkbox id='x' />Tag</label>"
     expect(
       hits('packages/emcn/src/components/checkbox-row/checkbox-row.tsx', emcn, 'checkbox-row')
     ).toEqual([])
+  })
+})
+
+describe('row-arrow', () => {
+  const COMPONENT = 'apps/sim/app/o/[organizationId]/people/import-source.tsx'
+
+  it('flags an ActivityRow that ends in an arrow, inline or bound to a name', () => {
+    const source = [
+      "const ARROW = <ArrowRight aria-hidden className='size-4' />",
+      'const a = <ActivityRow title={name} textMetadata={ARROW} onOpen={open} />',
+      'const b = <ActivityRow title={name} actions={<ChevronRight />} onOpen={open} />',
+      'const c = <ActivityRow title={name} textMetadata={<ArrowUpRight />} />',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'row-arrow')).toEqual([
+      'textMetadata={<ArrowRight>}',
+      'actions={<ChevronRight>}',
+      'textMetadata={<ArrowUpRight>}',
+    ])
+  })
+
+  it('leaves text metadata, other actions and arrows outside an ActivityRow alone', () => {
+    const source = [
+      "const a = <ActivityRow title={name} textMetadata='Admin' onOpen={open} />",
+      'const b = <ActivityRow title={name} actions={<RowActionsMenu actions={items} />} />',
+      'const c = <Chip rightIcon={<ArrowRight />}>Next</Chip>',
+      'const META = <span>3 members</span>',
+      'const d = <ActivityRow title={name} textMetadata={META} />',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'row-arrow')).toEqual([])
+  })
+})
+
+describe('modal-open-props', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/row-modal.tsx'
+
+  it('flags an isOpen prop in a file that renders a chip modal', () => {
+    const source = [
+      'interface RowModalProps { isOpen: boolean; onClose: () => void }',
+      'type DeleteProps = { isOpen?: boolean }',
+      'export function RowModal({ isOpen }: RowModalProps) { return <ChipModal open={isOpen} /> }',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'modal-open-props')).toEqual([1, 2])
+  })
+
+  it('leaves open/onOpenChange, and isOpen where no chip modal renders', () => {
+    const open = [
+      'interface RowModalProps { open: boolean; onOpenChange: (open: boolean) => void }',
+      'export function RowModal({ open }: RowModalProps) { return <ChipConfirmModal open={open} /> }',
+    ].join('\n')
+    expect(hits(COMPONENT, open, 'modal-open-props')).toEqual([])
+    const popover = [
+      'interface MenuProps { isOpen: boolean }',
+      'export function Menu({ isOpen }: MenuProps) { return <Popover open={isOpen} /> }',
+    ].join('\n')
+    expect(hits(COMPONENT, popover, 'modal-open-props')).toEqual([])
   })
 })
 

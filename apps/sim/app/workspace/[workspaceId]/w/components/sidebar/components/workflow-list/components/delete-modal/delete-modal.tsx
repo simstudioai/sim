@@ -4,14 +4,8 @@ import { ChipConfirmModal } from '@sim/emcn'
 import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 
 interface DeleteModalProps {
-  /**
-   * Whether the modal is open
-   */
-  isOpen: boolean
-  /**
-   * Callback when modal should close
-   */
-  onClose: () => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
   /**
    * Callback when delete is confirmed
    */
@@ -47,8 +41,8 @@ const ITEM_NOUNS: Record<DeleteModalProps['itemType'], { one: string; many: stri
  * @returns Delete confirmation modal
  */
 export function DeleteModal({
-  isOpen,
-  onClose,
+  open,
+  onOpenChange,
   onConfirm,
   isDeleting,
   itemType,
@@ -87,8 +81,8 @@ export function DeleteModal({
 
   return (
     <ChipConfirmModal
-      open={isOpen}
-      onOpenChange={onClose}
+      open={open}
+      onOpenChange={onOpenChange}
       title={title}
       defaultAction={defaultAction}
       text={[

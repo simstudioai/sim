@@ -5,11 +5,11 @@ import {
   cn,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuEmpty,
   DropdownMenuItemLabel,
   DropdownMenuLabel,
   DropdownMenuSearchInput,
   DropdownMenuSeparator,
-  MENU_STYLES,
   MenuLoadingRow,
   OverflowText,
 } from '@sim/emcn'
@@ -513,7 +513,7 @@ export const PlusMenuDropdown = React.memo(
               ) : isHydrating ? (
                 <MenuLoadingRow />
               ) : (
-                <div className={MENU_STYLES.empty}>No matching resources</div>
+                <DropdownMenuEmpty>No matching resources</DropdownMenuEmpty>
               ))}
           </div>
         </DropdownMenuContent>

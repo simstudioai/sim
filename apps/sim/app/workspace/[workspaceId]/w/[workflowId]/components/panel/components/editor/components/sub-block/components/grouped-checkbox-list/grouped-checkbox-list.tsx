@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
-  Checkbox,
+  CheckboxRow,
   ChipModal,
   ChipModalBody,
   ChipModalField,
@@ -140,26 +140,20 @@ export function GroupedCheckboxList({
         <ChipModalBody onWheel={(e) => e.stopPropagation()}>
           <ChipModalField type='custom' title='PII types'>
             <div className='flex items-center justify-between border-b border-[var(--border)] pb-3'>
-              <div className='flex items-center gap-2'>
-                <Checkbox
-                  id='select-all'
-                  checked={allSelected}
-                  onCheckedChange={(checked) => {
-                    if (checked) {
-                      handleSelectAll()
-                    } else {
-                      handleClear()
-                    }
-                  }}
-                  disabled={disabled}
-                />
-                <label
-                  htmlFor='select-all'
-                  className='cursor-pointer text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
-                >
-                  Select all
-                </label>
-              </div>
+              <CheckboxRow
+                id='select-all'
+                checked={allSelected}
+                onCheckedChange={(checked) => {
+                  if (checked) {
+                    handleSelectAll()
+                  } else {
+                    handleClear()
+                  }
+                }}
+                disabled={disabled}
+              >
+                <span className='text-sm'>Select all</span>
+              </CheckboxRow>
               <Button variant='ghost' onClick={handleClear} disabled={disabled || noneSelected}>
                 <span className='flex items-center gap-1'>
                   Clear{!noneSelected && <span>({selectedValues.length})</span>}
@@ -171,7 +165,7 @@ export function GroupedCheckboxList({
               {Object.entries(groupedOptions).map(([groupName, groupOptions]) => (
                 <div key={groupName}>
                   <h3 className='mb-2 text-caption text-[var(--text-muted)]'>{groupName}</h3>
-                  <div className='flex flex-col gap-3'>
+                  <div className='flex flex-col'>
                     {groupOptions.map((option) => {
                       const optionIndex = options.findIndex(
                         (candidate) => candidate.id === option.id
@@ -189,20 +183,17 @@ export function GroupedCheckboxList({
                           ref={(element) => {
                             optionRefs.current[optionIndex] = element
                           }}
-                          className='flex items-center gap-2'
                         >
-                          <Checkbox
+                          <CheckboxRow
                             id={`${subBlockId}-${option.id}`}
                             checked={selectedValues.includes(option.id)}
                             onCheckedChange={() => handleToggle(option.id)}
                             disabled={disabled}
-                          />
-                          <label
-                            htmlFor={`${subBlockId}-${option.id}`}
-                            className='cursor-pointer text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
                           >
-                            {formatDisplayText(option.label, { workflowSearchHighlight })}
-                          </label>
+                            <span className='text-sm'>
+                              {formatDisplayText(option.label, { workflowSearchHighlight })}
+                            </span>
+                          </CheckboxRow>
                         </div>
                       )
                     })}

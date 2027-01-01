@@ -17,6 +17,15 @@ export function MenuLoadingRow() {
   )
 }
 
+/** The one line a menu or picker shows when it has no rows: muted caption text, announced as a status. */
+export function DropdownMenuEmpty({ children }: { children: ReactNode }) {
+  return (
+    <div role='status' className={MENU_STYLES.empty}>
+      {children}
+    </div>
+  )
+}
+
 /** Why a menu's or picker's rows did not arrive, in a heading's place above its `Retry` row. */
 export function MenuErrorLine({ children }: { children: ReactNode }) {
   return (

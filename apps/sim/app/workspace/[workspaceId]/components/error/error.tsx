@@ -17,8 +17,8 @@ export interface ErrorBoundaryProps {
 export interface ErrorStateProps extends ErrorBoundaryProps {
   title: string
   loggerName: string
-  /** Extra action buttons rendered before the default "Try again". */
-  children?: ReactNode
+  /** The list a record route came from: renders a Back link before "Try again". */
+  backHref?: string
 }
 
 interface ErrorShellProps {
@@ -93,10 +93,9 @@ export function NotFoundState({ homeHref }: NotFoundStateProps) {
 
 /**
  * Workspace error boundary view. Logs and reports the error once per occurrence and renders
- * `ErrorShell` with a primary "Try again" action. Pass extra chips (a Back link) via `children`,
- * at `size='md'` so they match the primary chip; they render before "Try again".
+ * `ErrorShell` with a primary "Try again" action, after a Back link to `backHref` when given.
  */
-export function ErrorState({ error, reset, title, loggerName, children }: ErrorStateProps) {
+export function ErrorState({ error, reset, title, loggerName, backHref }: ErrorStateProps) {
   useEffect(() => {
     createLogger(loggerName).error(`${loggerName} error:`, {
       error: error.message,
@@ -107,7 +106,11 @@ export function ErrorState({ error, reset, title, loggerName, children }: ErrorS
 
   return (
     <ErrorShell title={title}>
-      {children}
+      {backHref && (
+        <ChipLink href={backHref} leftIcon={ArrowLeft} size='md'>
+          Back
+        </ChipLink>
+      )}
       <Chip leftIcon={RefreshCw} variant='primary' onClick={reset}>
         Try again
       </Chip>

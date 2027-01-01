@@ -7,11 +7,11 @@ import {
   cn,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuEmpty,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuStatus,
   DropdownMenuTrigger,
-  MENU_STYLES,
   scrollFadeAttributes,
   scrollFadeClass,
   useScrollEdges,
@@ -109,7 +109,7 @@ export function ExtensionHeader({
                 </DropdownMenuItem>
               ))
             ) : (
-              <div className={MENU_STYLES.empty}>No chats yet</div>
+              <DropdownMenuEmpty>No chats yet</DropdownMenuEmpty>
             )}
           </DropdownMenuStatus>
         </DropdownMenuContent>

@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from 'react'
 import Link from 'next/link'
-import { MENU_STYLES } from '#menu-styles'
 import { MoreHorizontal } from '../../icons'
 import { isAbsoluteHref } from '../activity-row/activity-row'
 import { Chip } from '../chip/chip'
@@ -25,7 +24,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './dropdown-menu'
-import { DropdownMenuStatus } from './menu-status'
+import { DropdownMenuEmpty, DropdownMenuStatus } from './menu-status'
 
 /**
  * A record command's slot in the one row-menu order: Pin, Open in new tab, the copies,
@@ -230,7 +229,7 @@ function withReasonTooltip(row: ReactNode, reason: string) {
  */
 export function MenuActionItems({ actions }: { actions: MenuActions }) {
   const rows = orderActions(typeof actions === 'function' ? actions() : actions)
-  if (rows.length === 0) return <div className={MENU_STYLES.empty}>No actions available</div>
+  if (rows.length === 0) return <DropdownMenuEmpty>No actions available</DropdownMenuEmpty>
   return rows.map((action, index) => (
     <Fragment key={action.id ?? action.label}>
       {index > 0 &&

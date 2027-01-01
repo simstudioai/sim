@@ -1376,8 +1376,8 @@ export function Document({
         chunk={chunkToDelete}
         knowledgeBaseId={knowledgeBaseId}
         documentId={documentId}
-        isOpen={chunkToDelete !== null}
-        onClose={handleCloseDeleteModal}
+        open={chunkToDelete !== null}
+        onOpenChange={(open) => !open && handleCloseDeleteModal()}
       />
 
       <ChipConfirmModal

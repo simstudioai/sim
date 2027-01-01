@@ -3,6 +3,7 @@ import {
   Chip,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuEmpty,
   DropdownMenuItem,
   DropdownMenuItemAction,
   DropdownMenuSeparator,
@@ -80,7 +81,7 @@ export function CollapsedResourceFlyout({
 }: CollapsedResourceFlyoutProps) {
   if (isLoading) return <MenuLoadingRow />
   if (entries.length === 0) {
-    return <DropdownMenuItem disabled>{emptyLabel}</DropdownMenuItem>
+    return <DropdownMenuEmpty>{emptyLabel}</DropdownMenuEmpty>
   }
   return (
     <>

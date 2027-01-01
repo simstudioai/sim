@@ -35,8 +35,16 @@
  *   wraps a `Button`, `Chip` or `ChipLink` with a literal `aria-label`, and whose `Tooltip.Content`
  *   is only that same literal text. The emcn control already shows its `aria-label` as its tooltip;
  *   a content that adds anything (a shortcut, another element, other words) is not counted.
- * - `checkbox-row` (`sim-styling.md` "The sanctioned forms"): a `<label>` that wraps a `Checkbox`. The labelled
- *   checkbox row is emcn's `CheckboxRow`, which owns the hit area, hover tint and spacing.
+ * - `checkbox-row` (`sim-styling.md` "The sanctioned forms"): a `<label>` that wraps a `Checkbox`, or a
+ *   `Checkbox` whose `id` is the `htmlFor` of a `Label`/`label` in the same file (the same literal,
+ *   identifier or template text). The labelled checkbox row is emcn's `CheckboxRow`, which owns the
+ *   hit area, hover tint and spacing.
+ * - `row-arrow` (`sim-styling.md` "Never"): an `ActivityRow` whose `textMetadata` or `actions` is a
+ *   JSX `ArrowRight`, `ArrowUpRight` or `ChevronRight`, or a name bound to one in the same file. A
+ *   selectable row shows it can be chosen by its hover and focus, never a trailing arrow.
+ * - `modal-open-props` (`emcn-components.md` "Component catalogue"): in a `.tsx` file that renders a
+ *   `ChipModal` or `ChipConfirmModal`, a props interface or type with an `isOpen` field. A
+ *   controlled modal takes `open` and `onOpenChange`, as `ChipModal` does.
  * - `menu-width` (`sim-styling.md` "Never"): a `DropdownMenuContent` whose `className` sets
  *   `w-[…]` or `min-w-[…]`. A wide menu is `width='menu'`; the default fits its rows.
  * - `native-control` (`sim-styling.md` "The sanctioned forms"): a JSX `<select>`, or an `<input>`
@@ -142,6 +150,10 @@ const FIXES = {
     'Drop the `Tooltip` wrapper: the control already shows its `aria-label` as its tooltip. Keep a `Tooltip` only when it says more than the label (.claude/rules/sim-ui-copy.md "Tooltip").',
   'checkbox-row':
     'Render the labelled checkbox as emcn `CheckboxRow` (`id`, the label as children, `trailing`), which owns the hit area, hover tint and spacing (.claude/rules/sim-styling.md "The sanctioned forms").',
+  'row-arrow':
+    'Drop the trailing arrow from the `ActivityRow`: its hover and focus already show it can be chosen (.claude/rules/sim-styling.md "Never").',
+  'modal-open-props':
+    'Name the modal\'s props `open` and `onOpenChange: (open: boolean) => void`, as `ChipModal` does; a caller passes its setter or `(open) => !open && close()` (.claude/rules/emcn-components.md "Component catalogue").',
   'menu-width':
     'Size the menu with `width=\'menu\'` (or leave the default, which fits its rows); never an arbitrary `w-[…]`/`min-w-[…]` on `DropdownMenuContent` (.claude/rules/sim-styling.md "Never").',
   'native-control':
@@ -405,9 +417,43 @@ function containsElement(root: Node, matches: (name: string) => boolean): boolea
 
 const MENU_WIDTH = /^(?:min-)?w-\[/
 
+/** An `id`/`htmlFor` value as comparable text: a literal's value, else the expression's source. */
+function idKey(attribute: Node | undefined, source: string): string | undefined {
+  if (!attribute) return undefined
+  const literal = jsxAttributeText(attribute)
+  if (literal !== undefined) return `'${literal}'`
+  const expression = attributeExpression(attribute)
+  if (!expression) return undefined
+  return source.slice(expression.start as number, expression.end as number)
+}
+
 /** `checkbox-row` and `menu-width`: hand-built versions of an emcn part. */
-function findHandBuiltParts(file: string, program: Node): Violation[] {
+function findHandBuiltParts(file: string, program: Node, source: string): Violation[] {
   const violations: Violation[] = []
+  const labelled = new Set<string>()
+  const checkboxes: Array<{ key: string; node: Node }> = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const name = jsxElementName(node)
+    if (name === 'Label' || name === 'label') {
+      if (containsElement(node, (child) => child === 'Checkbox')) return
+      const key = idKey(attributeNamed(node, 'htmlFor'), source)
+      if (key) labelled.add(key)
+    } else if (name === 'Checkbox') {
+      const key = idKey(attributeNamed(node, 'id'), source)
+      if (key) checkboxes.push({ key, node })
+    }
+  })
+  for (const { key, node } of checkboxes) {
+    if (labelled.has(key)) {
+      violations.push({
+        rule: 'checkbox-row',
+        file,
+        line: lineOf(node),
+        detail: `Checkbox id={${key}} + Label htmlFor`,
+      })
+    }
+  }
   walk(program, (node) => {
     if (node.type !== 'JSXElement') return
     const name = jsxElementName(node)
@@ -1100,6 +1146,56 @@ function findConnectionFlagReads(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** The glyphs that read as "go there" at the end of a row. */
+const ROW_ARROWS = new Set(['ArrowRight', 'ArrowUpRight', 'ChevronRight'])
+
+/** `row-arrow`: an `ActivityRow` that ends in an arrow, written inline or bound to a name. */
+function findRowArrows(file: string, program: Node): Violation[] {
+  const bound = new Map<string, Node>()
+  walk(program, (node) => {
+    const id = node.id as Node | undefined
+    if (node.type === 'VariableDeclarator' && id?.type === 'Identifier' && node.init) {
+      bound.set(id.name as string, node.init as Node)
+    }
+  })
+  const arrowOf = (value: Node | undefined): string | undefined => {
+    let current = unwrap(value)
+    if (current?.type === 'Identifier') current = unwrap(bound.get(current.name as string))
+    if (current?.type !== 'JSXElement') return undefined
+    const name = jsxElementName(current)
+    return name && ROW_ARROWS.has(name) ? name : undefined
+  }
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement' || jsxElementName(node) !== 'ActivityRow') return
+    for (const prop of ['textMetadata', 'actions']) {
+      const arrow = arrowOf(attributeExpression(attributeNamed(node, prop)))
+      if (arrow) {
+        violations.push({
+          rule: 'row-arrow',
+          file,
+          line: lineOf(node),
+          detail: `${prop}={<${arrow}>}`,
+        })
+      }
+    }
+  })
+  return violations
+}
+
+/** `modal-open-props`: an `isOpen` field in a props type of a file that renders a chip modal. */
+function findModalOpenProps(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'TSPropertySignature') return
+    const key = node.key as Node
+    if (key.type === 'Identifier' && key.name === 'isOpen') {
+      violations.push({ rule: 'modal-open-props', file, line: lineOf(node), detail: 'isOpen' })
+    }
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<ComponentsRule>> = [
   {
     // Components and hooks take too many declaration forms for a reliable text gate.
@@ -1137,8 +1233,21 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     find: (f, program) => findRepeatedTooltipLabels(f.path, program),
   },
   {
-    wants: (f) => f.ui && f.tsx && /<label\b|<DropdownMenuContent/.test(f.source),
-    find: (f, program) => findHandBuiltParts(f.path, program),
+    wants: (f) => f.ui && f.tsx && /<label\b|<Checkbox\b|<DropdownMenuContent/.test(f.source),
+    find: (f, program) => findHandBuiltParts(f.path, program, f.source),
+  },
+  {
+    wants: (f) =>
+      f.ui &&
+      f.tsx &&
+      f.source.includes('<ActivityRow') &&
+      /Arrow(?:Up)?Right|ChevronRight/.test(f.source),
+    find: (f, program) => findRowArrows(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.ui && f.tsx && /<Chip(?:Confirm)?Modal\b/.test(f.source) && /\bisOpen\??:/.test(f.source),
+    find: (f, program) => findModalOpenProps(f.path, program),
   },
   {
     wants: (f) => f.ui && f.tsx && /<(?:select|input)\b/.test(f.source),

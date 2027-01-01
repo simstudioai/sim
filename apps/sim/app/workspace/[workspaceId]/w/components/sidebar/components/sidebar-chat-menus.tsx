@@ -36,8 +36,8 @@ export function SidebarChatMenus({ actions }: SidebarChatMenusProps) {
         selectedCount={actions.selectedCount}
       />
       <DeleteModal
-        isOpen={actions.chatsToDelete.length > 0}
-        onClose={actions.cancelDelete}
+        open={actions.chatsToDelete.length > 0}
+        onOpenChange={(open) => !open && actions.cancelDelete()}
         onConfirm={actions.confirmDelete}
         isDeleting={actions.isDeleting}
         itemType='chat'

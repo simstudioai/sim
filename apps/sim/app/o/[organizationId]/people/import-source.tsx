@@ -6,7 +6,7 @@ import {
   ChipModalDescription,
   ChipModalField,
 } from '@sim/emcn'
-import { ArrowRight, RefreshCw, ShieldCheck, Table } from '@sim/emcn/icons'
+import { RefreshCw, ShieldCheck, Table } from '@sim/emcn/icons'
 import { MicrosoftIcon, OktaIcon } from '@/components/icons'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -21,11 +21,6 @@ export const IMPORT_SOURCES = {
 } as const
 
 export type ImportSource = keyof typeof IMPORT_SOURCES
-
-/** The arrow on a source row: choosing it moves on to that source's step. */
-export const SOURCE_ROW_ARROW = (
-  <ArrowRight aria-hidden className='size-4 shrink-0 text-[var(--text-icon)]' />
-)
 
 interface ImportSourcePickerProps {
   canProvision: boolean
@@ -49,7 +44,6 @@ export function ImportSourcePicker({ canProvision, onChoose }: ImportSourcePicke
                   key={source}
                   leading={<Icon aria-hidden />}
                   title={name}
-                  textMetadata={SOURCE_ROW_ARROW}
                   onOpen={() => onChoose(source)}
                   aria-label={name}
                 />

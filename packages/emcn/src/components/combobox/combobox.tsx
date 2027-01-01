@@ -26,7 +26,12 @@ import {
   fieldOutlineClass,
   forcedColorsCursorClass,
 } from '../chip/chrome'
-import { MenuErrorLine, MenuLoadingRow, MenuRetryRow } from '../dropdown-menu/menu-status'
+import {
+  DropdownMenuEmpty,
+  MenuErrorLine,
+  MenuLoadingRow,
+  MenuRetryRow,
+} from '../dropdown-menu/menu-status'
 import { Input } from '../input/input'
 import { OverflowText } from '../overflow-text/overflow-text'
 import { Popover, PopoverAnchor, PopoverContent, PopoverScrollArea } from '../popover/popover'
@@ -1076,7 +1081,7 @@ const Combobox = memo(
                       {onRetry && <MenuRetryRow onRetry={onRetry} />}
                     </>
                   ) : filteredOptions.length === 0 ? (
-                    <div className={MENU_STYLES.empty}>{resolvedEmptyMessage}</div>
+                    <DropdownMenuEmpty>{resolvedEmptyMessage}</DropdownMenuEmpty>
                   ) : filteredGroups ? (
                     // Render grouped options with section headers
                     <div className='space-y-0.5'>
