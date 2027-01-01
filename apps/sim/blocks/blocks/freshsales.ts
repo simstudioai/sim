@@ -237,7 +237,7 @@ export const FreshsalesBlock: BlockConfig = {
         { label: 'Delete Sales Activity', id: 'freshsales_delete_sales_activity' },
         { label: 'Search', id: 'freshsales_search' },
       ],
-      value: () => 'freshsales_create_contact',
+      value: () => 'freshsales_list_tasks',
     },
     {
       id: 'credential',
