@@ -53,7 +53,8 @@ export function ActivityWidget({ organizationId, onHide }: ActivityWidgetProps) 
     <Widget
       name='Tasks run'
       onHide={onHide}
-      figure={data ? formatCount(total) : undefined}
+      // A blank figure holds its line while the read is pending, so the chart never moves down.
+      figure={data ? formatCount(total) : summary.isPending ? '\u00a0' : undefined}
       action={
         <ChipDropdown
           variant='ghost'

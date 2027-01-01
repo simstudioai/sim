@@ -47,7 +47,9 @@ export interface HomeWidgetChoices {
  * here. A widget whose read is refused (403/404), though the viewer looked eligible, drops out.
  * Nothing is offered before hydration, when the browser's stored choices are not yet known, or
  * while `onHome` is false (a chat, Search results, or a mode kept mounted behind another), so a
- * view that shows no widgets never reads usage tracking or the accounts inventory.
+ * view that shows no widgets never reads usage tracking or the accounts inventory. Nothing is
+ * offered either until the accounts read settles, so Email and Calendar never arrive after Tasks
+ * run and reflow the grid.
  */
 export function useHomeWidgetChoices(onHome: boolean): HomeWidgetChoices {
   const { organization, viewer, settingsFeatures } = useOrganizationContext()
@@ -72,9 +74,14 @@ export function useHomeWidgetChoices(onHome: boolean): HomeWidgetChoices {
     if (connection && !refused[widget] && (connection.connected || connection.targets.length > 0))
       connections[widget] = connection
   }
-  const available = (['Activity', 'Email', 'Calendar'] as const).filter((widget) =>
-    widget === 'Activity' ? canReadActivity && !activity.refused : connections[widget] !== undefined
-  )
+  const available =
+    accountConnections === undefined
+      ? []
+      : (['Activity', 'Email', 'Calendar'] as const).filter((widget) =>
+          widget === 'Activity'
+            ? canReadActivity && !activity.refused
+            : connections[widget] !== undefined
+        )
   return {
     available,
     connections,
