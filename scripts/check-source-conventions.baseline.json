@@ -786,7 +786,7 @@
     "apps/sim/app/workspace/providers/socket-provider.tsx": 10,
     "apps/sim/background/cleanup-file-versions.ts": 1,
     "apps/sim/background/cleanup-logs.ts": 13,
-    "apps/sim/background/cleanup-soft-deletes.ts": 9,
+    "apps/sim/background/cleanup-soft-deletes.ts": 8,
     "apps/sim/background/cleanup-stale-executions.ts": 9,
     "apps/sim/background/cleanup-tasks.ts": 4,
     "apps/sim/background/knowledge-connector-directory-sync.ts": 1,
