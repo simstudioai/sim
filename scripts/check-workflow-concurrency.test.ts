@@ -26,6 +26,20 @@ describe('concurrencyProblems', () => {
     expect(problems[0]).toContain('cancel-in-progress')
   })
 
+  it('refuses a group that names the PR number as literal text or has no fallback for pushes', () => {
+    for (const group of [
+      'ci-github.event.pull_request.number',
+      `ci-${expr('github.event.pull_request.number')}`,
+    ]) {
+      expect(
+        concurrencyProblems('ci.yml', {
+          on: ['push', 'pull_request'],
+          concurrency: { group, 'cancel-in-progress': PR_ONLY_CANCEL },
+        })
+      ).toHaveLength(1)
+    }
+  })
+
   it('checks job-level groups of a workflow a pull request can trigger', () => {
     expect(
       concurrencyProblems('docs.yml', {
@@ -40,6 +54,12 @@ describe('concurrencyProblems', () => {
       concurrencyProblems('ci.yml', {
         on: ['push', 'pull_request', 'merge_group'],
         concurrency: { group: PR_GROUP, 'cancel-in-progress': PR_ONLY_CANCEL },
+      })
+    ).toEqual([])
+    expect(
+      concurrencyProblems('cache-cleanup.yml', {
+        on: { pull_request: { types: ['closed'] } },
+        concurrency: `cache-cleanup-${expr('github.event.pull_request.number')}`,
       })
     ).toEqual([])
     expect(

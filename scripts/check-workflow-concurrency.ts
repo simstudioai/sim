@@ -5,7 +5,8 @@
  * A pull request run for a push to the PR's head branch can start after the PR merged, and then
  * has the base branch's `github.ref`. Grouped by ref, such a run joined the `main` push run's group
  * and cancelled it: that run was the production deploy. So in every workflow a pull request can
- * trigger, each `concurrency` group carries `github.event.pull_request.number`. And in every
+ * trigger, each `concurrency` group reads `github.event.pull_request.number` in an expression,
+ * falling back (`||`) to another value when the workflow has other events too. And in every
  * workflow, `cancel-in-progress` is off or true only for pull request runs: a push, schedule or
  * manual run is never cut off, and a newer one waits for it instead.
  *
@@ -46,9 +47,21 @@ function isPullRequestTriggered(workflow: Workflow): boolean {
   return triggers(workflow.on).some((event) => PR_EVENTS.includes(event))
 }
 
+/**
+ * Whether a `${{ }}` expression in the group reads the PR number, with a `||` fallback to another
+ * value when the workflow also runs for other events (without one, those runs all share a group).
+ */
+function groupSeparatesPullRequests(group: string, needsFallback: boolean): boolean {
+  return [...group.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].some(
+    ([, expression]) =>
+      expression.includes(PR_NUMBER) && (!needsFallback || expression.includes('||'))
+  )
+}
+
 /** Lists what is wrong with each `concurrency` block of one workflow; empty when it is sound. */
 export function concurrencyProblems(file: string, workflow: Workflow): string[] {
   const prTriggered = isPullRequestTriggered(workflow)
+  const otherTriggers = triggers(workflow.on).some((event) => !PR_EVENTS.includes(event))
   const blocks: Array<[string, Concurrency]> = []
   if (workflow.concurrency) blocks.push(['workflow', workflow.concurrency])
   for (const [name, job] of Object.entries(workflow.jobs ?? {})) {
@@ -58,9 +71,9 @@ export function concurrencyProblems(file: string, workflow: Workflow): string[] 
   for (const [where, concurrency] of blocks) {
     const { group = '', 'cancel-in-progress': cancel = false } =
       typeof concurrency === 'string' ? { group: concurrency } : concurrency
-    if (prTriggered && !group.includes(PR_NUMBER)) {
+    if (prTriggered && !groupSeparatesPullRequests(group, otherTriggers)) {
       problems.push(
-        `${file} (${where}): the group must include ${PR_NUMBER}, so a pull request run never shares a group with a push, schedule or manual run`
+        `${file} (${where}): the group must use ${PR_NUMBER} in an expression${otherTriggers ? ', with a || fallback for other events,' : ''} so a pull request run never shares a group with a push, schedule or manual run`
       )
     }
     if (cancel !== false && cancel !== PR_ONLY_CANCEL) {
