@@ -14,9 +14,21 @@ You need workspace **Admin** access to deploy or change live versions. Organizat
 3. Click **Deploy** for the first version, or **Update** to deploy your current draft.
 4. Check **Live workflow** and the **Versions** list to confirm the new version is live.
 
-A deployment freezes the workflow definition as a numbered version that records who deployed it and when. Editing blocks or connections changes the draft, not the live version. Referenced tables, files, secrets, and external services stay separate resources; deployment does not freeze their contents.
+### Snapshot
 
-One version is live at a time. **Live workflow** shows it in a read-only preview. When the draft differs from it, the **Deploy** button at the top of the panel reads **Update**.
+A deployment freezes the workflow definition. Editing blocks or connections changes the draft, not the snapshot. Referenced tables, files, secrets, and external services stay separate resources; deployment does not freeze their contents.
+
+### Version
+
+Each deployment is a numbered version that records who deployed it and when. Earlier versions stay available to compare, name, describe, load into the draft, or promote.
+
+### Live version
+
+One version is live at a time. **Live workflow** shows it in a read-only preview.
+
+### Update
+
+When the draft differs from the live version, the **Deploy** button at the top of the panel reads **Update**. Click it to deploy the draft as the next version.
 
 Redeploy after changing automatic trigger settings or the workflow inputs used by an MCP tool.
 
@@ -29,8 +41,12 @@ Use a version's **⋯** menu:
 | **Rename** | Give the version a descriptive name |
 | **Add description** / **Edit description** | Record what changed |
 | **Compare** | Compare workflow versions |
-| **Promote to live** | Make that version live again, without creating a new version or changing the draft |
+| **Promote to live** | Make that version live again |
 | **Load deployment** | Replace the draft with that version; it does not go live |
+
+### Promote to live
+
+Promotion makes an earlier version live again. It reuses that version: it doesn't create a new one or change the draft.
 
 ## Undeploy
 
