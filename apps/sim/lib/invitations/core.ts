@@ -93,6 +93,7 @@ export interface InvitationWithGrants {
     id: string
     workspaceId: string
     permission: 'admin' | 'write' | 'read'
+    senderHoldsGrants: boolean
     workspaceName: string | null
     workspaceLogoUrl: string | null
   }>
@@ -244,6 +245,7 @@ async function hydrateInvitation(
       id: invitationWorkspaceGrant.id,
       workspaceId: invitationWorkspaceGrant.workspaceId,
       permission: invitationWorkspaceGrant.permission,
+      senderHoldsGrants: invitationWorkspaceGrant.senderHoldsGrants,
       workspaceName: workspace.name,
       workspaceLogoUrl: workspace.logoUrl,
     })
@@ -291,6 +293,7 @@ async function hydrateInvitation(
       id: grant.id,
       workspaceId: grant.workspaceId,
       permission: grant.permission,
+      senderHoldsGrants: grant.senderHoldsGrants,
       workspaceName: grant.workspaceName,
       workspaceLogoUrl: grant.workspaceLogoUrl,
     })),
@@ -1429,16 +1432,20 @@ async function acceptLockedInvitation(
       /**
        * An invitation sent before the inviter's group required approval, or by an admin since
        * demoted, adds no one the inviter could not add today: the access waits for an
-       * organization admin, as a request the inviter files, as inviting now would.
+       * organization admin, as a request the inviter files, as inviting now would. A grant a Chat
+       * turn added standing in for an admin gets no admin's exemption.
        */
       const approval = await readInvitationApproval(inv.inviterId, grant.workspaceId, {
-        holdsGrants: true,
+        holdsGrants: grant.senderHoldsGrants,
         executor: tx,
       })
       if (
         raises &&
         approval.organizationId &&
-        (await invitationNeedsApproval(inv.inviterId, grant.workspaceId, tx, approval)) &&
+        (await invitationNeedsApproval(inv.inviterId, grant.workspaceId, {
+          approval,
+          executor: tx,
+        })) &&
         !permissionSatisfies(
           await resolveEffectiveWorkspacePermission(
             input.userId,
@@ -1569,7 +1576,7 @@ async function fileWithheldGrantRequest(
     const filed = await tx.transaction((savepoint) =>
       fileWorkspaceMembershipRequestTx(savepoint, {
         inviterId: inv.inviterId,
-        inviterHoldsGrants: true,
+        inviterHoldsGrants: grant.senderHoldsGrants,
         inviterName: inv.inviterName ?? inv.inviterEmail ?? 'A workspace admin',
         workspaceId: grant.workspaceId,
         organizationId,

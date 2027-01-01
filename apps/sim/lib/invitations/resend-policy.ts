@@ -33,7 +33,7 @@ export async function lockInvitationResendPolicy(
   actorHoldsGrants: boolean,
   assertedOrganizationId?: string
 ): Promise<void> {
-  const workspaces: WorkspaceWithOwner[] = []
+  const targets: Array<{ workspace: WorkspaceWithOwner; senderHoldsGrants: boolean }> = []
   for (const grant of invitation.grants) {
     const workspace = await getWorkspaceWithOwner(grant.workspaceId, { executor: tx })
     if (!workspace)
@@ -41,8 +41,9 @@ export async function lockInvitationResendPolicy(
         'conflict',
         'Invitation references a workspace that no longer exists'
       )
-    workspaces.push(workspace)
+    targets.push({ workspace, senderHoldsGrants: grant.senderHoldsGrants })
   }
+  const workspaces = targets.map((target) => target.workspace)
   const organizationIds = [
     ...new Set([
       ...(invitation.organizationId ? [invitation.organizationId] : []),
@@ -74,7 +75,7 @@ export async function lockInvitationResendPolicy(
       { organizationId: admissionOrganizationId },
       tx
     )
-  for (const workspace of workspaces) {
+  for (const { workspace, senderHoldsGrants } of targets) {
     await validateInvitationsAllowed(
       actorUserId,
       actorHoldsGrants,
@@ -85,7 +86,12 @@ export async function lockInvitationResendPolicy(
      * Acceptance honours an invitation by its inviter's approval, whoever resends it, so resending
      * checks the same: an invitation its inviter could no longer send unapproved is not sent again.
      */
-    if (await invitationNeedsApproval(invitation.inviterId, workspace.id, tx))
+    if (
+      await invitationNeedsApproval(invitation.inviterId, workspace.id, {
+        holdsGrants: senderHoldsGrants,
+        executor: tx,
+      })
+    )
       throw new InvitationApprovalChangedError(INVITER_NEEDS_APPROVAL_MESSAGE)
     const policy = await getWorkspaceInvitePolicy(workspace, tx)
     if (!policy.allowed)

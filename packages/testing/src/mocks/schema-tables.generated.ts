@@ -1212,6 +1212,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'invitationId',
     'workspaceId',
     'permission',
+    'senderHoldsGrants',
     'createdAt',
     'updatedAt',
   ],

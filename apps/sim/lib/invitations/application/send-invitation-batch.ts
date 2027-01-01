@@ -468,6 +468,7 @@ async function inviteBatch(
     }
     return createWorkspaceInvitation({
       context: workspaceContext,
+      senderHoldsGrants: actorHoldsGrants,
       email,
       permission: input.permission,
       membership: input.membership,

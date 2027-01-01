@@ -5180,6 +5180,12 @@ export const invitationWorkspaceGrant = pgTable(
       .notNull()
       .references(() => workspace.id, { onDelete: 'cascade' }),
     permission: permissionTypeEnum('permission').notNull(),
+    /**
+     * Whoever added this grant acted as themselves (`principalHoldsGrants`). False for one a Chat
+     * turn standing in for them added, so later approval checks give it no organization admin's
+     * exemption.
+     */
+    senderHoldsGrants: boolean('sender_holds_grants').notNull().default(true),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
