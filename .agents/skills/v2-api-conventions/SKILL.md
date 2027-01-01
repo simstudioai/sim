@@ -102,6 +102,8 @@ Every paged list's binding is declared in `lib/api/contracts/v2/list-pagination.
 
 **A keyset's key list must end in a unique column (`id`).** A non-unique trailing key cannot separate tied rows, so the page boundary either repeats or drops them.
 
+**A timestamp key compares at the precision it orders by.** `timestamp` columns store microseconds and a JS `Date` keeps milliseconds, so a cursor position read back into a `Date` and compared against the raw column drops every row after it that shares its millisecond. Use a `list-query` key (`timestampKey` truncates both sides, `preciseTimestampKey` keeps both exact), or read the position in SQL with `preciseTimestampText`.
+
 Return `nextCursor: null` on the last page and only then. Never construct a cursor client-side.
 
 **Ordering is `sortBy` + `sortOrder`, except where there is nothing to sort by.** Nearly every paged list takes the pair; `CURSOR_BINDINGS` in `contracts/v2/list-pagination.test.ts` is the authoritative set. Exactly one — `GET /workflows/{workflowId}/runs` — has a single sortable column (start time), so there is no `sortBy` to pair with and the direction rides on a single `order` param; `sortBy`/`sortOrder` are not accepted there. That is the *only* sanctioned deviation, and it is documented in its contract. A new list picks the pair. Do not "fix" it by accepting `sortOrder` as an alias: an alias is a second spelling of one thing with undefined precedence when both arrive, which is its own inconsistency.

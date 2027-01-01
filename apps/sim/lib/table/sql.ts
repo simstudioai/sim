@@ -180,10 +180,13 @@ function buildFilterClauseInternal(
       )
     }
 
-    // If we encounter an array here, it's likely malformed input (e.g., { name: [filter1, filter2] })
-    // which doesn't have a clear semantic meaning, so we skip it.
+    // An array on a regular field (`{ id: ['a', 'b'] }`) has no defined meaning. Skipping it
+    // would drop the term from the AND and widen a bulk delete or update; `$in` says it.
     if (Array.isArray(condition)) {
-      continue
+      throw new TableQueryValidationError(
+        `Filter on column "${columnLabel(field, columnMap.get(field))}" is an array. Use { "$in": [...] } to match any of several values.`,
+        'INVALID_FILTER'
+      )
     }
 
     // Build SQL conditions for this field. Returns array of SQL fragments for each operator.
@@ -206,7 +209,8 @@ function buildFilterClauseInternal(
  * Builds a WHERE clause from a v2 `TablePredicate` (nestable `all`/`any` groups
  * of `{ field, op, value }` leaves). Sibling of `buildFilterClause`: same engine,
  * same `fieldPredicate` leaf — only the grammar differs. Returns `undefined` when
- * the tree contributes no conditions (empty groups, all-no-op leaves).
+ * the tree restricts nothing (an empty `all`, or only `nin` of empty lists); an
+ * empty `any` matches no row, and an `any` alternative that restricts nothing is refused.
  *
  * @throws {TableQueryValidationError} if a field name is invalid or an operator is not allowed
  */
@@ -230,14 +234,10 @@ function buildPredicateNode(
   if (isPredicateGroup(node)) {
     const isAll = 'all' in node
     const members = isAll ? node.all : node.any
-    const clauses: SQL[] = []
-    for (const member of members) {
-      const clause = buildPredicateNode(member, tableName, columnMap)
-      if (clause) clauses.push(clause)
-    }
-    if (clauses.length === 0) return undefined
-    if (clauses.length === 1) return clauses[0]
-    return isAll ? sql`(${sql.join(clauses, sql.raw(' AND '))})` : joinAlternatives(clauses)
+    return combineClauses(
+      members.map((member) => buildPredicateNode(member, tableName, columnMap)),
+      isAll ? 'AND' : 'OR'
+    )
   }
 
   const leaf = node as Predicate
@@ -483,7 +483,15 @@ function buildFieldCondition(
   const conditions: SQL[] = []
 
   if (isRecordLike(condition)) {
-    for (const [op, value] of Object.entries(condition)) {
+    const operators = Object.entries(condition)
+    // `{ field: {} }` names a column but no test. Skipping it would drop the term from the AND.
+    if (operators.length === 0) {
+      throw new TableQueryValidationError(
+        `Filter on column "${label}" has no operator. Use a value for equality or an operator such as { "$eq": ... }.`,
+        'INVALID_FILTER'
+      )
+    }
+    for (const [op, value] of operators) {
       // Validate against the legacy `$`-whitelist, then normalize onto the shared
       // `FilterOp` so v1 and v2 emit byte-identical leaf SQL.
       validateOperator(op)
@@ -535,8 +543,10 @@ function buildFieldCondition(
  * defined exactly once, so "find the row" and "is this value unique" can never
  * disagree.
  *
- * Returns `undefined` when the predicate is a no-op (empty `in`/`nin` array),
- * matching the legacy behavior of emitting no clause.
+ * Returns `undefined` only when the predicate restricts nothing (`nin` of an
+ * empty list). `in` of an empty list matches no row (`false`), and a
+ * non-list `in`/`nin` operand is refused, so a list that resolved empty or
+ * wrong can never drop its term and widen the query.
  *
  * Equality (`eq`/`ne`/`in`/`nin`) uses case-sensitive JSONB containment (GIN
  * indexed), except types with an equality projection, which use their database
@@ -652,15 +662,15 @@ export function fieldPredicate(
       return buildComparisonClause(tableName, field, column, '<=', value as number | string)
 
     case 'in': {
-      const values = containmentValue
-      if (!Array.isArray(values) || values.length === 0) return undefined
+      const values = membershipList(label, op, containmentValue)
+      if (values.length === 0) return sql`false`
       if (values.length === 1) return equalityClause(values[0])
       return joinAlternatives(values.map(equalityClause))
     }
 
     case 'nin': {
-      const values = containmentValue
-      if (!Array.isArray(values) || values.length === 0) return undefined
+      const values = membershipList(label, op, containmentValue)
+      if (values.length === 0) return undefined
       const excluded = values.map(equalityClause)
       const match = combinedScalarMatch(excluded)
       // No index serves a negated containment, so a long list needs only the membership test.
@@ -737,17 +747,33 @@ function buildLogicalClause(
   operator: 'OR' | 'AND',
   columnMap: ColumnMap
 ): SQL | undefined {
-  const clauses: SQL[] = []
-  for (const subFilter of subFilters) {
-    const clause = buildFilterClauseInternal(subFilter, tableName, columnMap)
-    if (clause) {
-      clauses.push(clause)
+  return combineClauses(
+    subFilters.map((subFilter) => buildFilterClauseInternal(subFilter, tableName, columnMap)),
+    operator
+  )
+}
+
+/**
+ * Joins the compiled members of a group, where `undefined` is a member that restricts nothing.
+ * Such a member drops out of an AND. In an OR it is refused: it would make the whole OR restrict
+ * nothing, and an empty alternative (`{}`, a member built from values that were all missing) is
+ * far more often a mistake than a request for every row, so honouring it would widen a bulk write
+ * and dropping it would narrow a read. An empty OR matches no row, so a list of alternatives that
+ * resolved empty never reads as "no filter".
+ */
+function combineClauses(members: Array<SQL | undefined>, operator: 'OR' | 'AND'): SQL | undefined {
+  if (operator === 'OR') {
+    if (members.length === 0) return sql`false`
+    if (members.some((member) => member === undefined)) {
+      throw new TableQueryValidationError(
+        'An "or" alternative has no condition that restricts rows. Remove it, or give it a condition.',
+        'INVALID_FILTER'
+      )
     }
   }
-
+  const clauses = members.filter((member): member is SQL => member !== undefined)
   if (clauses.length === 0) return undefined
   if (clauses.length === 1) return clauses[0]
-
   return operator === 'OR'
     ? joinAlternatives(clauses)
     : sql`(${sql.join(clauses, sql.raw(' AND '))})`
@@ -854,12 +880,14 @@ function buildSystemColumnClause(
     case 'lte':
       return sql`${col} <= ${bind(value)}`
     case 'in': {
-      if (!Array.isArray(value) || value.length === 0) return undefined
-      return sql`${col} IN (${sql.join(value.map(bind), sql.raw(', '))})`
+      const values = membershipList(field, op, value)
+      if (values.length === 0) return sql`false`
+      return sql`${col} IN (${sql.join(values.map(bind), sql.raw(', '))})`
     }
     case 'nin': {
-      if (!Array.isArray(value) || value.length === 0) return undefined
-      return sql`${col} NOT IN (${sql.join(value.map(bind), sql.raw(', '))})`
+      const values = membershipList(field, op, value)
+      if (values.length === 0) return undefined
+      return sql`${col} NOT IN (${sql.join(values.map(bind), sql.raw(', '))})`
     }
     case 'isNull':
     case 'isEmpty':
@@ -872,6 +900,21 @@ function buildSystemColumnClause(
         `Operator "${op}" is not supported on the built-in column "${field}" — use eq, ne, gt, gte, lt, lte, in, nin, isNull, isNotNull.`
       )
   }
+}
+
+/**
+ * The operand of `in`/`nin`, which must be a list. Anything else (a string from a block reference
+ * that did not resolve to an array, a number, `null`) is refused: compiled as "no condition" it
+ * would drop the term from its AND and widen a bulk delete or update to every other match.
+ */
+function membershipList(label: string, op: FilterOp, value: JsonValue | undefined): JsonValue[] {
+  if (!Array.isArray(value)) {
+    throw new TableQueryValidationError(
+      `Operator "${op}" on column "${label}" requires an array value, got ${value === null ? 'null' : typeof value}.`,
+      'INVALID_FILTER'
+    )
+  }
+  return value
 }
 
 /**

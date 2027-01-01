@@ -14,23 +14,11 @@ import {
 import { isOrgAdminRole, permissionSatisfies } from '@sim/platform-authz/workspace'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { normalizeEmail } from '@sim/utils/string'
-import {
-  and,
-  count,
-  desc,
-  eq,
-  gt,
-  ilike,
-  inArray,
-  isNull,
-  ne,
-  notInArray,
-  or,
-  sql,
-} from 'drizzle-orm'
+import { and, count, desc, eq, gt, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { parseAdminInvitationOperationPayload } from '@/lib/admin/invitation-operation'
 import { ADMIN_INVITATION_OPERATION_EVENT_TYPE } from '@/lib/admin/invitation-operation-event'
+import { searchFilter } from '@/lib/api/list-query'
 import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults'
 import { getBillingConcurrencyLimit } from '@/lib/billing/concurrency-limits'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
@@ -412,7 +400,7 @@ export async function getEnterpriseIssuancePreflight({
   const personalWorkspaceWhere = and(
     allPersonalWorkspacesWhere,
     trimmedSearch
-      ? or(ilike(workspace.name, `%${trimmedSearch}%`), eq(workspace.id, trimmedSearch))
+      ? or(searchFilter(workspace.name, trimmedSearch), eq(workspace.id, trimmedSearch))
       : undefined
   )
   const [personalWorkspaceCount, personalWorkspaces, selectionRows] = await Promise.all([

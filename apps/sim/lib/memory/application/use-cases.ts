@@ -7,6 +7,7 @@ import { db } from '@sim/db'
 import { memory, memorySecretProvenance } from '@sim/db/schema'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { escapeLikePattern } from '@sim/utils/string'
 import { and, eq, isNull, like, type SQL } from 'drizzle-orm'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { assertBillingAttributionSnapshot } from '@/lib/billing/core/attribution'
@@ -176,7 +177,7 @@ export const listMemoriesUseCase = defineAuthorizedWorkspaceUseCase({
     }
     input.signal?.throwIfAborted()
     const conditions = [isNull(memory.deletedAt), eq(memory.workspaceId, context.workspaceId)]
-    if (input.query) conditions.push(like(memory.key, `%${input.query}%`))
+    if (input.query) conditions.push(like(memory.key, `%${escapeLikePattern(input.query)}%`))
     const rows = await selectMemoryRows(and(...conditions), input.limit)
     input.signal?.throwIfAborted()
     return readMemoryResults(rows, principal, context.workspaceId, input)
