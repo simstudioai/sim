@@ -52,12 +52,17 @@ export const todoistMoveTaskTool: ToolConfig<TodoistMoveTaskParams, TodoistTaskR
   request: {
     ...TODOIST_WRITE,
     url: (params) => todoistUrl(`/tasks/${todoistId(params.taskId, 'taskId')}/move`),
-    body: (params) =>
-      filterUndefined({
+    body: (params) => {
+      const destination = filterUndefined({
         project_id: optionalText(params.projectId),
         section_id: optionalText(params.sectionId),
         parent_id: optionalText(params.parentId),
-      }),
+      })
+      if (Object.keys(destination).length !== 1) {
+        throw new Error('Give exactly one of projectId, sectionId or parentId')
+      }
+      return destination
+    },
   },
   transformResponse: async (response) => ({
     success: true,

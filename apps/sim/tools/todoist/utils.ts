@@ -266,14 +266,19 @@ export function userIdList(value: unknown, paramName: string): number[] | undefi
 
 /**
  * The body fields a task create or update shares, in Todoist's names. A blank field is left out
- * so it keeps its value. `labels` replaces the whole list when given; an empty array clears it.
+ * so it keeps its value, a blank `labels` string included. `labels` replaces the whole list when
+ * given; an empty array clears it.
  */
 export function taskFieldsBody(params: TodoistTaskFields): Record<string, unknown> {
   return filterUndefined({
     content: optionalText(params.content),
     description: optionalText(params.description),
     labels:
-      params.labels === undefined || params.labels === null ? undefined : splitList(params.labels),
+      params.labels === undefined ||
+      params.labels === null ||
+      (typeof params.labels === 'string' && !params.labels.trim())
+        ? undefined
+        : splitList(params.labels),
     priority: params.priority ?? undefined,
     due_string: optionalText(params.dueString),
     due_date: optionalText(params.dueDate),

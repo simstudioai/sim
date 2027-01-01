@@ -2891,6 +2891,11 @@ export const VercelBlock: BlockConfig = {
       description: 'Whether Vercel accepted the rollback',
       condition: { field: 'operation', value: 'rollback_deployment' },
     },
+    deploymentId: {
+      type: 'string',
+      description: 'The deployment production traffic now points to',
+      condition: { field: 'operation', value: 'rollback_deployment' },
+    },
     key: {
       type: 'string',
       description: 'Environment variable or Edge Config item key',

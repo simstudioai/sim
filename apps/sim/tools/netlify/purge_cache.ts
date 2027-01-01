@@ -41,9 +41,12 @@ export const netlifyPurgeCacheTool: ToolConfig<NetlifyPurgeCacheParams, NetlifyP
       headers: (params) => netlifyHeaders(params.accessToken, true),
       body: (params) => {
         const cacheTags = parseStringList(params.cacheTags, 'cacheTags')
+        if (cacheTags?.length === 0) {
+          throw new Error('cacheTags has no tags; leave it blank to purge the whole site')
+        }
         return {
           site_id: params.siteId.trim(),
-          ...(cacheTags && cacheTags.length > 0 ? { cache_tags: cacheTags } : {}),
+          ...(cacheTags ? { cache_tags: cacheTags } : {}),
         }
       },
     },

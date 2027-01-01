@@ -11,6 +11,12 @@ interface VercelEventPayload {
   userId?: string
 }
 
+/** `/v3/events` takes its `since`/`until` filters as ISO 8601 strings, not milliseconds. */
+function isoTimestamp(value: number | string): string {
+  const millis = Number(value)
+  return Number.isFinite(millis) ? new Date(millis).toISOString() : String(value).trim()
+}
+
 export const vercelListEventsTool: ToolConfig<VercelListEventsParams, VercelListEventsResponse> = {
   id: 'vercel_list_events',
   name: 'Vercel List Activity Events',
@@ -83,8 +89,8 @@ export const vercelListEventsTool: ToolConfig<VercelListEventsParams, VercelList
     url: (params: VercelListEventsParams) => {
       const query = new URLSearchParams()
       if (params.limit) query.set('limit', String(params.limit))
-      if (params.since) query.set('since', String(params.since))
-      if (params.until) query.set('until', String(params.until))
+      if (params.since) query.set('since', isoTimestamp(params.since))
+      if (params.until) query.set('until', isoTimestamp(params.until))
       if (params.types) query.set('types', params.types.trim())
       if (params.principalId) query.set('principalId', params.principalId.trim())
       if (params.projectIds) query.set('projectIds', params.projectIds.trim())

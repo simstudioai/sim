@@ -78,7 +78,7 @@ export const vercelRollbackDeploymentTool: ToolConfig<
       success: true,
       output: {
         rolledBack: true,
-        deploymentId: params?.deploymentId?.trim() ?? null,
+        deploymentId: params?.deploymentId != null ? String(params.deploymentId).trim() : null,
       },
     }
   },

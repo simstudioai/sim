@@ -74,10 +74,10 @@ export const vercelGetEdgeConfigItemTool: ToolConfig<
         success: true,
         output: {
           exists: false,
-          key: params?.itemKey?.trim() ?? '',
+          key: String(params?.itemKey ?? '').trim(),
           value: null,
           description: null,
-          edgeConfigId: params?.edgeConfigId?.trim() ?? '',
+          edgeConfigId: String(params?.edgeConfigId ?? '').trim(),
           createdAt: null,
           updatedAt: null,
         },

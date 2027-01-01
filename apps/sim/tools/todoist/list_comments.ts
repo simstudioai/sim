@@ -3,6 +3,7 @@ import {
   COMMENT_PROPERTIES,
   mapComment,
   NEXT_CURSOR_OUTPUT,
+  optionalText,
   readPage,
   TODOIST_AUTH_PARAMS,
   TODOIST_ERROR_EXTRACTOR,
@@ -43,13 +44,17 @@ export const todoistListCommentsTool: ToolConfig<
   },
   request: {
     ...TODOIST_READ,
-    url: (params) =>
-      todoistUrl('/comments', {
+    url: (params) => {
+      if (Boolean(optionalText(params.taskId)) === Boolean(optionalText(params.projectId))) {
+        throw new Error('Give exactly one of taskId or projectId')
+      }
+      return todoistUrl('/comments', {
         task_id: params.taskId,
         project_id: params.projectId,
         cursor: params.cursor,
         limit: params.limit,
-      }),
+      })
+    },
   },
   transformResponse: async (response) => {
     const { results, nextCursor } = await readPage(response)
