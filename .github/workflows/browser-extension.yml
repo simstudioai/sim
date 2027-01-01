@@ -28,8 +28,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: browser-extension-${{ github.ref }}
-  cancel-in-progress: true
+  group: browser-extension-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   transport:

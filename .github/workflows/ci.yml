@@ -41,8 +41,11 @@ on:
   merge_group:
     types: [checks_requested]
 
+# Pull request runs are grouped by PR number: a run that starts after its PR merged has the base
+# branch's ref, and grouped by ref it cancelled that branch's push run, the production deploy.
+# See scripts/check-workflow-concurrency.ts.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
