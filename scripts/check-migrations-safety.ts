@@ -35,6 +35,8 @@
  * Scope is new migration files only (git diff vs base); the existing corpus is
  * grandfathered. Usage:
  *   bun run scripts/check-migrations-safety.ts [baseRef]   # base defaults to origin/staging
+ *   bun run scripts/check-migrations-safety.ts <baseRef> --base-may-have-moved
+ *     # a pull request's merge commit, which a re-run checks out again after the base moved on
  *   bun run scripts/check-migrations-safety.ts --all          # whole corpus
  *   bun run scripts/check-migrations-safety.ts --dir <path>   # a directory
  */
@@ -1117,12 +1119,14 @@ function entriesBehindBase(
 
 /**
  * The journal and applied-migration checks against `mergeBase`, or none when there is no journal.
- * With no merge-base (`null`) they compare with the tip of `baseRef`, leaving out the migrations it
- * merged after this branch.
+ * With no merge-base (`null`) they compare with the tip of `baseRef`. When `baseMayHaveMoved`, that
+ * tip can be ahead of this commit, so the migrations it merged after this commit are left out.
+ * Elsewhere (a push, the merge queue) the base is behind this commit, and every entry stays checked.
  */
 async function historyFindings(
   baseRef: string,
-  mergeBase: string | null
+  mergeBase: string | null,
+  baseMayHaveMoved: boolean
 ): Promise<HistoryFinding[]> {
   const journalPath = path.join(ROOT, JOURNAL)
   const base = mergeBase ?? baseRef
@@ -1143,7 +1147,7 @@ async function historyFindings(
     f.endsWith('.sql')
   )
   let baseEntries = baseRaw === null ? null : parseJournal(baseRaw)
-  if (baseEntries && mergeBase === null) {
+  if (baseEntries && mergeBase === null && baseMayHaveMoved) {
     const behind = entriesBehindBase(baseEntries, entries, sqlFiles)
     if (behind.length > 0) {
       console.warn(
@@ -1196,7 +1200,7 @@ async function resolveFiles(argv: string[]): Promise<Resolved | null> {
   const mergeBase = git(['merge-base', baseRef, 'HEAD'])
   return {
     files: changedMigrationFiles(baseRef, mergeBase ?? baseRef),
-    history: await historyFindings(baseRef, mergeBase),
+    history: await historyFindings(baseRef, mergeBase, argv.includes('--base-may-have-moved')),
   }
 }
 

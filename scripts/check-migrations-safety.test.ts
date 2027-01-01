@@ -775,11 +775,14 @@ async function moveBaseAhead(repo: string, changes: Record<string, string>): Pro
   await git('clean', '--force', '--quiet', '--', 'packages/db/migrations')
 }
 
-async function runHistoryAudit(repo: string): Promise<{ code: number; output: string }> {
+async function runHistoryAudit(
+  repo: string,
+  ...flags: string[]
+): Promise<{ code: number; output: string }> {
   try {
     const { stdout, stderr } = await execFileAsync(
       'bun',
-      ['run', path.join(repo, 'scripts', path.basename(SCRIPT)), 'base'],
+      ['run', path.join(repo, 'scripts', path.basename(SCRIPT)), 'base', ...flags],
       { cwd: repo }
     )
     return { code: 0, output: `${stdout}${stderr}` }
@@ -790,6 +793,7 @@ async function runHistoryAudit(repo: string): Promise<{ code: number; output: st
 }
 
 const JOURNAL_PATH = 'packages/db/migrations/meta/_journal.json'
+const MOVED = '--base-may-have-moved'
 
 describe('migration history audit', () => {
   it('accepts a new migration journaled after the last one', async () => {
@@ -899,7 +903,7 @@ describe('migration history audit', () => {
         [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 2_500, tag: '0002_other' }]),
         'packages/db/migrations/0002_other.sql': 'CREATE TABLE "other" ("id" text);',
       })
-      const { code, output } = await runHistoryAudit(repo)
+      const { code, output } = await runHistoryAudit(repo, MOVED)
 
       expect(output).not.toMatch(/journal-|applied-migration-edited/)
       expect(code).toBe(0)
@@ -915,7 +919,7 @@ describe('migration history audit', () => {
       [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 3_000, tag: '0002_other' }]),
       'packages/db/migrations/0002_other.sql': 'CREATE TABLE "other" ("id" text);',
     })
-    const { code, output } = await runHistoryAudit(repo)
+    const { code, output } = await runHistoryAudit(repo, MOVED)
 
     expect(code).toBe(1)
     expect(output).toContain('[journal-history-changed]')
@@ -932,12 +936,34 @@ describe('migration history audit', () => {
       [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 3_000, tag: '0002_other' }]),
       'packages/db/migrations/0002_other.sql': 'CREATE TABLE "other" ("id" text);',
     })
-    const { code, output } = await runHistoryAudit(repo)
+    const { code, output } = await runHistoryAudit(repo, MOVED)
 
     expect(code).toBe(1)
     expect(output).toContain("'0001_runs'")
     expect(output).toContain('[applied-migration-edited]')
     expect(output).not.toContain("'0002_other'")
+  }, 30_000)
+
+  /**
+   * A multi-commit push whose earlier commit deleted the newest migration: the base is behind, not
+   * ahead, and neither HEAD nor its parent journals the migration, so only the caller can say so.
+   */
+  it('refuses removing the last applied migration with no merge-base unless the base may have moved', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([BASE_ENTRIES[0]]),
+      'packages/db/migrations/0001_runs.sql': null,
+    })
+    await execFileAsync(
+      'git',
+      [...GIT_IDENTITY, 'commit', '--no-gpg-sign', '--quiet', '--allow-empty', '-m', 'Later'],
+      { cwd: repo }
+    )
+    await moveBaseAhead(repo, {})
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(code).toBe(1)
+    expect(output).toContain('[journal-history-changed]')
+    expect(output).toContain('[applied-migration-edited]')
   }, 30_000)
 
   it('refuses removing the last applied migration when there is a merge-base', async () => {
