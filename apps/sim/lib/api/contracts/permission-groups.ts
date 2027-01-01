@@ -8,7 +8,6 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   permissionGroupConfigSchema,
   permissionGroupReadShape,
-  removedPermissionGroupReadShape,
 } from '@/lib/permission-groups/fields'
 
 /**
@@ -19,10 +18,7 @@ import {
  * a key this schema omitted, or ordered differently, would read as an unsaved
  * change forever.
  */
-export const permissionGroupFullConfigSchema = z.object({
-  ...permissionGroupReadShape,
-  ...removedPermissionGroupReadShape,
-})
+export const permissionGroupFullConfigSchema = z.object(permissionGroupReadShape)
 
 /** Route params for organization-scoped permission-group collection routes (`id` = organizationId). */
 const permissionGroupParamsSchema = z.object({
