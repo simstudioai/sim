@@ -52,6 +52,7 @@ import {
   CONTEXT_WINDOW_PROVIDER_COUNT,
   getLargestContextByProvider,
 } from '../apps/sim/lib/model-catalog/context-windows'
+import { isBYOKOnlyModel } from '../apps/sim/providers/models'
 import { formatGeneratedSource } from './format-generated-source'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -193,7 +194,7 @@ function modelPage(provider: CatalogProvider, model: CatalogModel) {
         ? `${text(provider.name)} has retired this model, and it no longer appears in the model picker. Workflows that still name it run on ${link(replacement.displayName, replacement.href)} in its place, billed at that model's price. To choose a different model, select it in their [Agent blocks](${AGENT_BLOCK}).`
         : model.retired
           ? `${text(provider.name)} has retired this model, so API calls to it fail and it no longer appears in the model picker. Workflows that still name it keep validating; switch their [Agent blocks](${AGENT_BLOCK}) to a current model${successor ? ` such as ${link(successor.displayName, successor.href)}` : ''}.`
-          : `Select **${text(model.displayName)}** in the model picker of an [Agent block](${AGENT_BLOCK}).${model.deprecated ? ` ${text(provider.name)} has superseded this model; it still accepts requests, but new agents should use a current model${successor ? ` such as ${link(successor.displayName, successor.href)}` : ''}.` : ''} Each Agent block selects its own model, so you can change it without changing the rest of the workflow.`,
+          : `Select **${text(model.displayName)}** in the model picker of an [Agent block](${AGENT_BLOCK}).${model.deprecated ? ` ${text(provider.name)} has superseded this model; it still accepts requests, but new agents should use a current model${successor ? ` such as ${link(successor.displayName, successor.href)}` : ''}.` : ''}${isBYOKOnlyModel(model.id) ? ` It runs only on your own ${text(provider.name)} API key, and that key needs access to the model.` : ''} Each Agent block selects its own model, so you can change it without changing the rest of the workflow.`,
       comparisons.length ? `## Compare ${text(model.displayName)}` : '',
       comparisons.length ? comparisonLinks(comparisons) : '',
       related.length ? '## Related models' : '',

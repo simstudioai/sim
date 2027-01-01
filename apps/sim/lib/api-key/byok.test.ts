@@ -57,7 +57,7 @@ import {
 import { useProvidersStore } from '@/stores/providers/store'
 
 const mockDecryptSecret = encryptionMockFns.mockDecryptSecret
-const { mockGetHostedModels } = providersModelsMockFns
+const { mockGetHostedModels, mockIsBYOKOnlyModel } = providersModelsMockFns
 
 setEnvFlags({ isHosted: true })
 setEnv({
@@ -674,6 +674,34 @@ describe.each([
       getApiKeyWithBYOK(provider, model, uniqueWorkspaceId(), 'caller-key')
     ).resolves.toEqual({ apiKey: 'caller-key', isBYOK: false, source: 'caller' })
     await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).rejects.toThrow(
+      'Add one under Settings → BYOK'
+    )
+    expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
+  })
+})
+
+describe('getApiKeyWithBYOK for a BYOK-only model of a hosted provider', () => {
+  beforeEach(() => {
+    resetDbChainMock()
+    setEnvFlags({ isHosted: true })
+    mockGetHostedModels.mockReturnValue(['grok-4.7'])
+    mockIsBYOKOnlyModel.mockImplementation((model) => model === 'grok-5-beta')
+    mockGetRotatingApiKey.mockReturnValue('platform-key')
+    mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
+      decrypted: encrypted.replace('encrypted-', 'decrypted-'),
+    }))
+  })
+
+  afterEach(() => mockIsBYOKOnlyModel.mockReturnValue(false))
+
+  it("runs on the workspace's key, and never on Sim's", async () => {
+    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey('xai-workspace')])
+    await expect(
+      getApiKeyWithBYOK('xai', 'grok-5-beta', uniqueWorkspaceId())
+    ).resolves.toMatchObject({ apiKey: 'decrypted-xai-workspace', isBYOK: true })
+
+    dbChainMockFns.orderBy.mockResolvedValue([])
+    await expect(getApiKeyWithBYOK('xai', 'grok-5-beta', uniqueWorkspaceId())).rejects.toThrow(
       'Add one under Settings → BYOK'
     )
     expect(mockGetRotatingApiKey).not.toHaveBeenCalled()

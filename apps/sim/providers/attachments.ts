@@ -657,7 +657,7 @@ export function buildOpenAIMessageContent(
             } satisfies OpenAI.Responses.ResponseInputImage)
           : ({
               type: 'input_image',
-              image_url: attachment.dataUrl,
+              image_url: attachment.remoteUrl ?? attachment.dataUrl,
               detail: 'auto',
             } satisfies OpenAI.Responses.ResponseInputImage)
       )
