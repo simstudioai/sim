@@ -450,6 +450,105 @@ describe('ui-copy product wording', () => {
       )
     ).toEqual([])
   })
+
+  it('flags a way back that names where it goes, in a copy prop, JSX text or a toast title', () => {
+    const source = [
+      "const a = <Chip aria-label='Back to settings' />",
+      'const b = <ChipLink href={href}>Back to tables</ChipLink>',
+      "const c = { label: 'Back to workflows', onSelect: open }",
+      "toast.info('Back to the start')",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'ui-copy')).toEqual([
+      "'Back to settings' → Back",
+      "'Back to tables' → Back",
+      "'Back to workflows' → Back",
+      "'Back to the start' → Back",
+    ])
+  })
+
+  it('leaves Back, the destinations that leave the app, panel or workspace, and public pages alone', () => {
+    const source = [
+      "const a = <Chip aria-label='Back' />",
+      'const b = <ChipLink href="/">Back to Sim</ChipLink>',
+      "const c = <TabStripAction aria-label='Back to chat' />",
+      'const d = <SettingsGuardedLink href={href}>Back to organization</SettingsGuardedLink>',
+      "const e = <Info description='Backed up to S3' />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'ui-copy')).toEqual([])
+    const away = 'const a = <ChipLink href="/login">Back to sign in</ChipLink>'
+    expect(hits('apps/sim/app/(auth)/reset/reset.tsx', away, 'ui-copy')).toEqual([])
+    expect(hits('apps/sim/app/invite/[id]/invite.tsx', away, 'ui-copy')).toEqual([])
+    expect(hits('apps/sim/app/workspace/reset.tsx', away, 'ui-copy')).toHaveLength(1)
+  })
+})
+
+describe('curly-apostrophe', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags a curly quote mark in strings, templates and JSX text', () => {
+    const source = [
+      "const a = 'Couldn\u2019t load files'",
+      'const b = `${name}\u2019s files`',
+      'const c = <p>Don\u2019t close this tab</p>',
+      'const d = <p>Don&rsquo;t close this tab</p>',
+      "const e = <Chip aria-label='\u2018Quoted\u2019' />",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'curly-apostrophe')).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('leaves straight apostrophes and comments alone', () => {
+    const source = [
+      '// Don\u2019t reorder: the list keeps its order',
+      'const a = "Couldn\'t load files"',
+      '/** The file\u2019s name. */',
+      "const b = <p>Don't close this tab</p>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'curly-apostrophe')).toEqual([])
+  })
+
+  it('reads UI modules, emcn and the shells, not the server, lib or tests', () => {
+    const copy = "const a = 'Couldn\u2019t load files'"
+    expect(hits('packages/emcn/src/components/x/x.tsx', copy, 'curly-apostrophe')).toHaveLength(1)
+    expect(hits('apps/extension/src/popup.tsx', copy, 'curly-apostrophe')).toHaveLength(1)
+    expect(hits('apps/sim/ee/sso/components/form.tsx', copy, 'curly-apostrophe')).toHaveLength(1)
+    expect(hits('apps/sim/app/api/files/route.ts', copy, 'curly-apostrophe')).toEqual([])
+    expect(hits('apps/sim/lib/files/upload.ts', copy, 'curly-apostrophe')).toEqual([])
+    expect(hits('apps/sim/app/workspace/files.test.tsx', copy, 'curly-apostrophe')).toEqual([])
+  })
+})
+
+describe('pending-label', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags a pending label that is not one -ing verb with an ellipsis', () => {
+    const source = [
+      "const a = <ChipConfirmModal pendingLabel='Saving' />",
+      "const b = <ChipConfirmModal pendingLabel='Saving...' />",
+      "const c = { label: 'Delete', pendingLabel: 'Please wait…' }",
+      "const d = { pendingLabel: isSelf ? 'Leaving…' : 'Remove…' }",
+      "const e = <ChipConfirmModal pendingLabel={'Deleting the workspace…'} />",
+      "const f = <ChipConfirmModal pendingLabel='deleting…' />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'pending-label')).toEqual([
+      'Saving',
+      'Saving...',
+      'Please wait…',
+      'Remove…',
+      'Deleting the workspace…',
+      'deleting…',
+    ])
+  })
+
+  it('leaves the -ing form and computed labels alone', () => {
+    const source = [
+      "const a = <ChipConfirmModal pendingLabel='Deleting…' />",
+      "const b = { pendingLabel: isDemotion ? 'Demoting…' : 'Promoting…' }",
+      "const c = <ChipConfirmModal pendingLabel='Signing out…' />",
+      'const d = <ChipConfirmModal pendingLabel={label} />',
+      "const e = { pendingLabel: config.mode === 'create' ? 'Creating…' : undefined }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'pending-label')).toEqual([])
+  })
 })
 
 describe('copy-period', () => {

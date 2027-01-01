@@ -489,14 +489,14 @@ function SlashCommandsEditor({ commands, onChange, error }: SlashCommandsEditorP
                 <ChipInput
                   value={entry.description}
                   onChange={(event) => updateCommand(entry.id, 'description', event.target.value)}
-                  placeholder='Short description shown in Slack'
+                  placeholder='Ask Sim a question'
                   maxLength={2000}
                   aria-label={`Slash command ${index + 1} description`}
                 />
                 <ChipInput
                   value={entry.usageHint ?? ''}
                   onChange={(event) => updateCommand(entry.id, 'usageHint', event.target.value)}
-                  placeholder='Usage hint (optional), e.g. question or task'
+                  placeholder='question or task'
                   maxLength={1000}
                   aria-label={`Slash command ${index + 1} usage hint`}
                 />

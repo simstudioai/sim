@@ -2,8 +2,9 @@
  * How UI is assembled: emcn parts over hand-built ones, the props a component or hook declares,
  * and the keys a settings sub-view puts in the URL. Unless a rule says otherwise, it reads the
  * app's UI modules (`UI_MODULE` in `core.ts`); the chrome rules (`native-title`, `icon-only-label`,
- * `loading-state`, `action-icon`, `destructive-item`) also read emcn's own source
- * (`packages/emcn/src`), and `native-title` and `icon-only-label` the extension and desktop shells.
+ * `tooltip-repeats-label`, `loading-state`, `action-icon`, `destructive-item`) also read emcn's own
+ * source (`packages/emcn/src`), and `native-title`, `icon-only-label` and `tooltip-repeats-label`
+ * the extension and desktop shells.
  * Tests are not read.
  *
  * - `inline-props` (`.claude/rules/sim-components.md`, `sim-hooks.md` "Rules" 1; ratcheted):
@@ -30,6 +31,10 @@
  * - `icon-only-label` (`sim-ui-copy.md` "Tooltip"): a `Button size='icon' | 'icon-sm'` or a
  *   `Chip`/`ChipLink` with `iconOnly` and no `aria-label`/`aria-labelledby`. An element with a
  *   spread may receive its label through it and is not counted.
+ * - `tooltip-repeats-label` (`sim-ui-copy.md` "Tooltip"): a `Tooltip.Root` whose `Tooltip.Trigger`
+ *   wraps a `Button`, `Chip` or `ChipLink` with a literal `aria-label`, and whose `Tooltip.Content`
+ *   is only that same literal text. The emcn control already shows its `aria-label` as its tooltip;
+ *   a content that adds anything (a shortcut, another element, other words) is not counted.
  * - `checkbox-row` (`sim-styling.md` "The sanctioned forms"): a `<label>` that wraps a `Checkbox`. The labelled
  *   checkbox row is emcn's `CheckboxRow`, which owns the hit area, hover tint and spacing.
  * - `menu-width` (`sim-styling.md` "Never"): a `DropdownMenuContent` whose `className` sets
@@ -133,6 +138,8 @@ const FIXES = {
     'Drop the native `title=` tooltip: a clipped label is `OverflowText`, an icon-only control names itself with `aria-label`, anything else is the emcn `Tooltip` (.claude/rules/sim-styling.md "Never").',
   'icon-only-label':
     'Give the icon-only control an `aria-label`: it is the accessible name and the tooltip the control shows (.claude/rules/sim-ui-copy.md "Tooltip").',
+  'tooltip-repeats-label':
+    'Drop the `Tooltip` wrapper: the control already shows its `aria-label` as its tooltip. Keep a `Tooltip` only when it says more than the label (.claude/rules/sim-ui-copy.md "Tooltip").',
   'checkbox-row':
     'Render the labelled checkbox as emcn `CheckboxRow` (`id`, the label as children, `trailing`), which owns the hit area, hover tint and spacing (.claude/rules/sim-styling.md "The sanctioned forms").',
   'menu-width':
@@ -342,6 +349,44 @@ function findUnlabelledIconControls(file: string, program: Node): Violation[] {
         line: lineOf(node),
         detail: `<${name.name}>`,
       })
+    }
+  })
+  return violations
+}
+
+/** The emcn controls that show their own `aria-label` as a tooltip. */
+const SELF_TOOLTIP_CONTROLS = new Set(['Button', 'Chip', 'ChipLink'])
+
+/** An element's text when its children are only text and string literals; undefined otherwise. */
+function literalChildrenText(element: Node): string | undefined {
+  const parts: string[] = []
+  for (const child of element.children as Node[]) {
+    if (child.type === 'JSXText') parts.push(child.value as string)
+    else if (child.type !== 'JSXExpressionContainer') return undefined
+    else {
+      const text = stringValue(child.expression)
+      if (text === undefined) return undefined
+      parts.push(text)
+    }
+  }
+  return parts.join('').trim()
+}
+
+function findRepeatedTooltipLabels(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement' || jsxElementName(node) !== 'Tooltip.Root') return
+    const parts = (node.children as Node[]).filter((child) => child.type === 'JSXElement')
+    const trigger = parts.find((part) => jsxElementName(part) === 'Tooltip.Trigger')
+    const content = parts.find((part) => jsxElementName(part) === 'Tooltip.Content')
+    const control = (trigger?.children as Node[] | undefined)?.find(
+      (child) => child.type === 'JSXElement'
+    )
+    if (!content || !control || !SELF_TOOLTIP_CONTROLS.has(jsxElementName(control) ?? '')) return
+    const labelAttribute = attributeNamed(control, 'aria-label')
+    const label = labelAttribute && jsxAttributeText(labelAttribute)
+    if (label && literalChildrenText(content) === label) {
+      violations.push({ rule: 'tooltip-repeats-label', file, line: lineOf(node), detail: label })
     }
   })
   return violations
@@ -1086,6 +1131,10 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     wants: (f) =>
       (f.chrome || f.styled) && f.tsx && /\biconOnly\b|['"`]icon(?:-sm)?['"`]/.test(f.source),
     find: (f, program) => findUnlabelledIconControls(f.path, program),
+  },
+  {
+    wants: (f) => (f.chrome || f.styled) && f.tsx && f.source.includes('Tooltip.Content'),
+    find: (f, program) => findRepeatedTooltipLabels(f.path, program),
   },
   {
     wants: (f) => f.ui && f.tsx && /<label\b|<DropdownMenuContent/.test(f.source),

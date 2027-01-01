@@ -135,6 +135,38 @@ describe('icon-only-label', () => {
   })
 })
 
+describe('tooltip-repeats-label', () => {
+  const COMPONENT = 'apps/sim/components/ui/toolbar.tsx'
+  const wrap = (control: string, content: string) =>
+    `const a = <Tooltip.Root><Tooltip.Trigger asChild>${control}</Tooltip.Trigger><Tooltip.Content>${content}</Tooltip.Content></Tooltip.Root>`
+
+  it("flags a Tooltip whose content repeats the wrapped control's literal aria-label", () => {
+    const source = [
+      wrap("<Button size='icon' aria-label='Close'><X /></Button>", 'Close'),
+      wrap("<Chip iconOnly leftIcon={Copy} aria-label='Copy link' />", "{'Copy link'}"),
+      wrap("<ChipLink iconOnly href='/x' leftIcon={X} aria-label={'Open'} />", ' Open '),
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'tooltip-repeats-label')).toEqual(['Close', 'Copy link', 'Open'])
+    expect(
+      hits('packages/emcn/src/components/x/x.tsx', source, 'tooltip-repeats-label')
+    ).toHaveLength(3)
+  })
+
+  it('leaves a Tooltip that says more, a computed label and other triggers alone', () => {
+    const source = [
+      wrap(
+        "<Button size='icon' aria-label='Search'><X /></Button>",
+        "Search <Tooltip.Shortcut keys='/' />"
+      ),
+      wrap("<Button size='icon' aria-label='Close'><X /></Button>", 'Close the panel'),
+      wrap('<Chip aria-label={label} leftIcon={X} />', '{label}'),
+      wrap("<button aria-label='Close'><X /></button>", 'Close'),
+      wrap("<Button size='icon' aria-label='Close'><X /></Button>", '{tooltip}'),
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'tooltip-repeats-label')).toEqual([])
+  })
+})
+
 describe('checkbox-row', () => {
   const COMPONENT = 'apps/sim/components/ui/tags.tsx'
 

@@ -2247,8 +2247,8 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
       trailing={
         <InteractionCardSubmitButton
           label='Save'
-          tooltip={isSaving ? 'Saving' : 'Save'}
           disabled={!canSave}
+          disabledReason={isSaving ? 'Saving…' : undefined}
           onClick={() => void handleSave()}
         />
       }
