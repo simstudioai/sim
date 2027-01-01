@@ -329,6 +329,26 @@ Return ONLY the JSON array.`,
       },
     },
     {
+      id: 'toolSelection',
+      title: 'Tool Selection',
+      type: 'dropdown',
+      description:
+        'Use the full catalog, choose relevant individual operations to reduce input tokens, or select whole MCP server toolkits to keep related operations together. Selection applies to broad MCP server attachments in Auto mode. Explicitly selected and forced tools stay available. Prompt Caching on supported models uses the full catalog.',
+      options: [
+        { label: 'Full catalog', id: 'full' },
+        { label: 'Individual tools', id: 'individual' },
+        { label: 'Toolkits', id: 'toolkit' },
+      ],
+      value: () => 'full',
+      preserveLabelCase: true,
+      mode: 'advanced',
+      condition: {
+        field: 'model',
+        value: EVALUATION_MODELS,
+        not: true,
+      },
+    },
+    {
       id: 'skills',
       title: 'Skills',
       type: 'skill-input',
@@ -635,6 +655,11 @@ Return ONLY the JSON array.`,
     },
     ...MODEL_FALLBACK_INPUTS,
     tools: { type: 'json', description: 'Available tools configuration' },
+    toolSelection: {
+      type: 'string',
+      description:
+        'Tool selection mode for broad MCP server attachments: full, individual, or toolkit',
+    },
     skills: { type: 'json', description: 'Selected skills configuration' },
   },
   outputs: {

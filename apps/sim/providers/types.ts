@@ -141,6 +141,8 @@ export interface ProviderResponse {
 
 export type ToolUsageControl = 'auto' | 'force' | 'none'
 
+export type ToolSelectionMode = 'individual' | 'toolkit'
+
 export interface ProviderToolConfig {
   /** Canonical registry id when {@link id} is a request-scoped provider wire alias. */
   canonicalId?: string
@@ -153,6 +155,12 @@ export interface ProviderToolConfig {
     required: string[]
   }
   usageControl?: ToolUsageControl
+  /** Selection strategy for this eligible operation. */
+  selectionMode?: ToolSelectionMode
+  /** Attached server or connection identity shared by its eligible operations. */
+  selectionGroup?: { id: string; name: string }
+  /** Original discovered operation name, before request-scoped provider aliasing. */
+  selectionName?: string
   /**
    * Params the model may never supply, because the tool declares them
    * `user-only` or `hidden`. Stripped from the model's arguments before they

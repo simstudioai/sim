@@ -22,6 +22,7 @@ export interface AgentInputs {
   model?: string
   responseFormat?: string | object
   tools?: ToolInput[]
+  toolSelection?: boolean | string
   skills?: SkillInput[]
   // Legacy inputs (backward compatible)
   systemPrompt?: string

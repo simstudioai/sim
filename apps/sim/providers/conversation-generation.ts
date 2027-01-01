@@ -21,6 +21,10 @@ import {
   isConversationHistoryNotice,
 } from '@/providers/conversation-metadata'
 import { getConversationModelLimits } from '@/providers/conversation-model'
+import {
+  type ConversationToolSelectionContext,
+  selectConversationGenerationTools,
+} from '@/providers/conversation-tool-selection'
 import { priceModelUsage, resolveModelCostPolicy } from '@/providers/cost-policy'
 import { assertRunWithinUsageLimit, RunUsageLimitError } from '@/providers/run-usage-limit'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
@@ -48,9 +52,8 @@ type ConversationGenerationCompactor = (options: {
   maxSummaryTokens: number
 }) => Promise<Message | undefined>
 
-interface GenerationContext {
+interface GenerationContext extends ConversationToolSelectionContext {
   contextWindow?: number
-  prompt?: Message
   summary?: Message
   compact?: ConversationGenerationCompactor
 }
@@ -340,6 +343,12 @@ export async function prepareConversationGeneration<T>(
   protocol: ConversationProtocol,
   payload: T
 ): Promise<T> {
+  payload = selectConversationGenerationTools(
+    request,
+    protocol,
+    payload,
+    getGenerationContext(request)
+  )
   const runtime = getConversationRequestContext(request)
   /** Checked once the payload is final, so the call holds the messages it actually sends. */
   const assertCallWithinUsageLimit = () =>
