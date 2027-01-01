@@ -703,7 +703,7 @@ describe('Confluence pages slow to render', () => {
     expect(formats()).toEqual([`${v2}/pages/123?view`])
   })
 
-  it('does not read the stored body once the caller stopped the read', async () => {
+  it('does not read the stored body once the read stopped because the site is gone', async () => {
     vi.useFakeTimers()
     const { api, formats } = confluence({
       [`${v2}/pages/123?view`]: 'late',
