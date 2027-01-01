@@ -128,7 +128,7 @@ const RAMP_ACCOUNTING_FIELD_SELECTIONS_OUTPUT = {
   items: { type: 'object', properties: RAMP_ACCOUNTING_FIELD_SELECTION_PROPERTIES },
 } as const satisfies OutputProperty
 
-export interface RampMerchantLocation {
+interface RampMerchantLocation {
   city: string | null
   country: string | null
   postal_code: string | null
@@ -142,7 +142,7 @@ const RAMP_MERCHANT_LOCATION_PROPERTIES = {
   state: { type: 'string', description: 'State', nullable: true },
 } as const satisfies Record<string, OutputProperty>
 
-export interface RampDeclineDetails {
+interface RampDeclineDetails {
   reason: string | null
   declined_amount: RampAmount | null
 }
@@ -169,7 +169,7 @@ const RAMP_BILL_OWNER_PROPERTIES = {
   last_name: { type: 'string', description: 'Last name', nullable: true },
 } as const satisfies Record<string, OutputProperty>
 
-export interface RampBillPayment {
+interface RampBillPayment {
   id: string | null
   amount: RampCurrencyAmount | null
   payment_method: string | null
@@ -204,7 +204,7 @@ const RAMP_BILL_PAYMENT_PROPERTIES = {
   },
 } as const satisfies Record<string, OutputProperty>
 
-export interface RampVendorAddress {
+interface RampVendorAddress {
   address_line_1: string | null
   address_line_2: string | null
   city: string | null
@@ -388,12 +388,12 @@ export interface RampUser {
   managed_by_integration: RampUserIntegration | null
 }
 
-export interface RampUserCustomField {
+interface RampUserCustomField {
   name: string | null
   value: string | null
 }
 
-export interface RampUserIntegration {
+interface RampUserIntegration {
   integration_name: string | null
   integration_type: string | null
   last_synced_at: string | null
@@ -599,7 +599,7 @@ export interface RampPhysicalCard {
   fulfillment: RampCardFulfillment | null
 }
 
-export interface RampCardFulfillment {
+interface RampCardFulfillment {
   fulfillment_status: string | null
   shipping_date: string | null
   shipping_eta: string | null
