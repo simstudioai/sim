@@ -511,6 +511,44 @@ class SkipError extends Error {}
 class BreakageError extends Error {}
 
 const results: ShotResult[] = []
+/** SIM-1933 optical-alignment probe: findings per light lane at 1440 and 390, by lane key. */
+const ALIGNMENT_PROBE = await readFile(
+  resolve(import.meta.dirname, 'fixtures/alignment-probe.js'),
+  'utf8'
+)
+const alignment = new Map<string, Record<string, unknown>[]>()
+
+function alignmentLaneKey(lane: Lane) {
+  const flags = [
+    lane.desktop && 'desktop',
+    lane.sidebarCollapsed && 'collapsed',
+    !lane.cookie && 'signed-out',
+  ].filter(Boolean)
+  return [lane.theme, lane.width, ...flags].join('-')
+}
+
+async function probeAlignment(
+  page: Page,
+  lane: Lane,
+  name: string,
+  step: Step,
+  finalPath?: string
+) {
+  if (lane.theme !== 'light' || (lane.width !== 1440 && lane.width !== 390) || lane.variant) return
+  const key = alignmentLaneKey(lane)
+  const entry: Record<string, unknown> = {
+    step: name,
+    path: step.path,
+    finalPath,
+    viewport: page.viewportSize(),
+  }
+  try {
+    Object.assign(entry, toRecord(await page.evaluate(ALIGNMENT_PROBE)))
+  } catch (error) {
+    entry.error = getErrorMessage(error)
+  }
+  alignment.set(key, [...(alignment.get(key) ?? []), entry])
+}
 const seedingNotes: string[] = []
 const discovered: { workspaceSettings: string[]; organizationSettings: string[] } = {
   workspaceSettings: [],
@@ -1163,6 +1201,7 @@ async function shoot(page: Page, holder: StepObserver, lane: Lane, step: Step) {
       timeout: 15_000,
     })
     result.file = file
+    await probeAlignment(page, lane, name, step, result.finalPath)
     logger.info('Captured page', { name })
   } catch (error) {
     if (error instanceof SkipError) {
@@ -6367,6 +6406,13 @@ try {
       .map((result) => `${result.name}: ${result.reason ?? ''}`),
   }
   await mkdir(dirname(reportPath), { recursive: true })
+  await mkdir(artifactDirectory, { recursive: true })
+  for (const [key, entries] of alignment) {
+    await writeFile(
+      resolve(artifactDirectory, `alignment-${key}.json`),
+      JSON.stringify({ lane: key, entries }, null, 2)
+    )
+  }
   await writeFile(
     reportPath,
     JSON.stringify(
