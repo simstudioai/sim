@@ -82,6 +82,12 @@ interface ToolbarItemProps {
   pausedReason?: string
 }
 
+/**
+ * A section's rows: 2px in from the panel edge, and each row pads 6px, so a row's tile sits on the
+ * section label's 8px line with its hover fill past it (as the editor's Connections rows do).
+ */
+const TOOLBAR_LIST_CLASS = 'flex flex-col gap-0.5 px-0.5'
+
 const ToolbarItem = memo(function ToolbarItem({
   item,
   isTrigger,
@@ -149,7 +155,7 @@ const ToolbarItem = memo(function ToolbarItem({
       onContextMenu={item.restricted ? undefined : handleContextMenu}
       className={cn(
         chipVariants({ fullWidth: true }),
-        'focus-visible:bg-[var(--surface-hover)]',
+        'px-1.5 focus-visible:bg-[var(--surface-hover)]',
         paused
           ? 'cursor-not-allowed opacity-40'
           : draggable
@@ -359,7 +365,7 @@ const ToolbarSection = memo(function ToolbarSection({
       </div>
       <Expandable expanded={expanded}>
         <ExpandableContent className={animate ? undefined : 'animate-none!'}>
-          <div className='flex flex-col gap-0.5'>
+          <div className={TOOLBAR_LIST_CLASS}>
             {items.map((item, index) => (
               <ToolbarItem
                 key={item.type}
@@ -992,7 +998,7 @@ export const Toolbar = memo(
                 </span>
                 <Info>Ask your organization admin for access to these blocks</Info>
               </div>
-              <div className='flex flex-col gap-0.5'>
+              <div className={TOOLBAR_LIST_CLASS}>
                 {filteredRestrictedItems.map((item, index) => (
                   <ToolbarItem
                     key={`${item.section}-${item.type}`}

@@ -1421,6 +1421,8 @@ function ChipModalFooterShell({
  * {@link ChipModalFooterCustomAction}'s control verbatim. `leadsFooter` marks the
  * footer's first control: a bare chip there puts its label on the dialog's 24px
  * inset with the header and fields (`edge='start'`); a filled one keeps its box there.
+ * A `custom` control is rendered as given, so a bare one leading the footer sets its
+ * own `edge='start'`.
  */
 function renderFooterSlotAction(
   action: ChipModalFooterSlotAction,

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipDatePicker, ChipDropdown, type ChipDropdownOption } from '@sim/emcn'
+import { ChipDatePicker, ChipDropdown, type ChipDropdownOption, cn } from '@sim/emcn'
 
 interface DateRangeFilterProps {
   /** The preset periods, including the one that means a custom range. */
@@ -27,7 +27,8 @@ interface DateRangeFilterProps {
   variant?: 'ghost'
   /**
    * A ghost filter that leads (`start`) or ends (`end`) its row: the first or last chip puts its
-   * mark on the content edge, as `Chip`'s `edge` does.
+   * mark on the content edge, as `Chip`'s `edge` does. An `end` filter also keeps to its row's
+   * end when a flex row wraps it onto a line of its own.
    */
   edge?: 'start' | 'end'
 }
@@ -56,7 +57,7 @@ export function DateRangeFilter({
   const showsRange = isCustom || picking
 
   return (
-    <div className='flex shrink-0 items-center gap-2'>
+    <div className={cn('flex shrink-0 items-center gap-2', edge === 'end' && 'ml-auto')}>
       <ChipDropdown
         aria-label='Time range'
         variant={variant}

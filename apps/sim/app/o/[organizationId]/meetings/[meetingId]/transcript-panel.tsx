@@ -49,10 +49,10 @@ const UNAVAILABLE = {
 const TRACKS = ['me', 'others'] as const
 
 /**
- * The transcript's inline gutter: in a side panel, the `DetailsPanelHeader` title's 12px line; as
- * a page's own column (the meeting window), the page header's 16px.
+ * The transcript's inline gutter: in a side panel, the `DetailsPanelHeader` title's line (12px, 14px
+ * on a touch phone); as a page's own column (the meeting window), the page header's 16px.
  */
-const GUTTER_CLASS = { panel: 'px-3', page: 'px-4' } as const
+const GUTTER_CLASS = { panel: 'px-3 max-md:pointer-coarse:px-3.5', page: 'px-4' } as const
 
 interface BeingSaidProps {
   partials: LiveTranscript['partials']
