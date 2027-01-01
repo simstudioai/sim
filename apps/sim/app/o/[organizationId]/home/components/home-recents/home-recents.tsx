@@ -229,7 +229,7 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
           ref={setRow}
           role='group'
           aria-label='Recents'
-          className={cn('flex scrollbar-none gap-0.5 overflow-x-auto', scrollFadeXClass)}
+          className={cn('flex scrollbar-none gap-0.5 overflow-x-auto pl-0.5', scrollFadeXClass)}
           onKeyDown={handleRowKeyDown}
           {...scrollFadeAttributes(edges)}
         >
