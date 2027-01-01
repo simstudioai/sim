@@ -28,6 +28,7 @@ import { getDashboardHost } from '@/tools/amplitude/utils'
 import { ashbyAuthHeaders } from '@/tools/ashby/utils'
 import { bambooHRHeaders, bambooHRUrl } from '@/tools/bamboohr/utils'
 import { BITBUCKET_API_BASE, bitbucketHeaders } from '@/tools/bitbucket/utils'
+import { brevoHeaders, brevoUrl } from '@/tools/brevo/utils'
 import { CBINSIGHTS_API_BASE } from '@/tools/cbinsights/utils'
 import { checkrHeaders } from '@/tools/checkr/utils'
 import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
@@ -52,6 +53,7 @@ import {
   normalizeJumpCloudOrgId,
 } from '@/tools/jumpcloud/utils'
 import { buildKalshiAuthHeaders, buildKalshiUrl } from '@/tools/kalshi/types'
+import { klaviyoHeaders, klaviyoUrl } from '@/tools/klaviyo/utils'
 import { LANGSMITH_REGIONS } from '@/tools/langsmith/utils'
 import { LAUNCHDARKLY_INSTANCES } from '@/tools/launchdarkly/utils'
 import {
@@ -320,6 +322,18 @@ export const validateAzureDevOpsServiceAccount = tokenCheckValidator({
       !(typeof user.descriptor === 'string' && user.descriptor.startsWith('System:PublicAccess'))
     )
   },
+})
+
+/**
+ * Brevo's account endpoint is the read its docs name for checking a key: 200 for a valid key,
+ * 401 otherwise. https://developers.brevo.com/docs/api-key-authentication
+ */
+export const validateBrevoServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Brevo',
+  request: ({ apiToken }) => ({
+    url: brevoUrl('/account'),
+    headers: brevoHeaders({ accessToken: apiToken }),
+  }),
 })
 
 /**
@@ -1345,6 +1359,29 @@ export const validateMailchimpServiceAccount = tokenCheckValidator({
       url: `https://${dataCenter}.api.mailchimp.com/3.0/ping`,
       headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
     }
+  },
+})
+
+/**
+ * Klaviyo's Get Accounts answers 200 with the key's account for a private key with the
+ * `accounts:read` scope. Klaviyo answers 401 for a missing or invalid key and its JSON:API 403
+ * only for a valid key without the scope, so a Custom key without Accounts access still connects.
+ * https://developers.klaviyo.com/en/reference/get_accounts
+ * https://developers.klaviyo.com/en/docs/rate_limits_and_error_handling
+ */
+export const validateKlaviyoServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Klaviyo',
+  forbiddenMeansScoped: true,
+  request: ({ apiToken }) => ({
+    url: klaviyoUrl('/accounts'),
+    headers: klaviyoHeaders(apiToken),
+  }),
+  acceptsBody: (body) => {
+    const attributes = toRecord(toRecord(toArray(toRecord(body).data)[0]).attributes)
+    const organization = toRecord(attributes.contact_information).organization_name
+    return typeof organization === 'string' && organization.trim()
+      ? { displayName: `Klaviyo (${organization.trim()})` }
+      : true
   },
 })
 

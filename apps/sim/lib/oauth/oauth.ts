@@ -18,6 +18,7 @@ import {
   BambooHRIcon,
   BitbucketIcon,
   BoxCompanyIcon,
+  BrevoIcon,
   BrexIcon,
   BrightDataIcon,
   BrowserUseIcon,
@@ -104,6 +105,7 @@ import {
   JumpCloudIcon,
   JupyterIcon,
   KalshiIcon,
+  KlaviyoIcon,
   LangsmithIcon,
   LaunchDarklyIcon,
   LemlistIcon,
@@ -2409,6 +2411,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'kalshi',
   },
+  klaviyo: {
+    name: 'Klaviyo',
+    icon: KlaviyoIcon,
+    services: {
+      klaviyo: {
+        name: 'Klaviyo',
+        description: 'Manage Klaviyo profiles, lists, events, campaigns, flows, and templates.',
+        providerId: 'klaviyo',
+        serviceAccountProviderId: 'klaviyo-service-account',
+        icon: KlaviyoIcon,
+        baseProviderIcon: KlaviyoIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'klaviyo',
+  },
   duo: {
     name: 'Duo',
     icon: DuoIcon,
@@ -2641,6 +2660,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'apollo',
+  },
+  brevo: {
+    name: 'Brevo',
+    icon: BrevoIcon,
+    services: {
+      brevo: {
+        name: 'Brevo',
+        description:
+          'Manage contacts and lists, send email campaigns, and send transactional email and SMS with Brevo.',
+        providerId: 'brevo',
+        serviceAccountProviderId: 'brevo-service-account',
+        icon: BrevoIcon,
+        baseProviderIcon: BrevoIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'brevo',
   },
   brex: {
     name: 'Brex',

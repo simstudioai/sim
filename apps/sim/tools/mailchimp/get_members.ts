@@ -1,7 +1,9 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import {
   buildMailchimpUrl,
-  handleMailchimpError,
+  MAILCHIMP_ERROR_EXTRACTOR,
   type MailchimpMember,
+  withQuery,
 } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -11,6 +13,12 @@ export interface MailchimpGetMembersParams {
   apiKey: string
   listId: string
   status?: string
+  sinceLastChanged?: string
+  beforeLastChanged?: string
+  sinceTimestampOpt?: string
+  vipOnly?: boolean | string
+  sortField?: string
+  sortDir?: string
   count?: string
   offset?: string
 }
@@ -34,6 +42,7 @@ export const mailchimpGetMembersTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -52,7 +61,47 @@ export const mailchimpGetMembersTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Filter by status: "subscribed", "unsubscribed", "cleaned", or "pending"',
+      description:
+        'Filter by status: "subscribed", "unsubscribed", "cleaned", "pending", "transactional", or "archived"',
+    },
+    sinceLastChanged: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only members whose info changed after this time, ISO 8601 date-time (e.g., "2024-01-01T00:00:00Z")',
+    },
+    beforeLastChanged: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only members whose info changed before this time, ISO 8601 date-time (e.g., "2024-01-01T00:00:00Z")',
+    },
+    sinceTimestampOpt: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only members who opted in after this time, ISO 8601 date-time (e.g., "2024-01-01T00:00:00Z")',
+    },
+    vipOnly: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only return VIP members',
+    },
+    sortField: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Sort by "timestamp_opt", "timestamp_signup", or "last_changed"',
+    },
+    sortDir: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Sort direction: "ASC" or "DESC"',
     },
     count: {
       type: 'string',
@@ -69,19 +118,24 @@ export const mailchimpGetMembersTool: ToolConfig<
   },
 
   request: {
-    url: (params) => {
-      const queryParams = new URLSearchParams()
-      if (params.status) queryParams.append('status', params.status)
-      if (params.count) queryParams.append('count', params.count)
-      if (params.offset) queryParams.append('offset', params.offset)
-
-      const query = queryParams.toString()
-      const url = buildMailchimpUrl(
-        params.apiKey,
-        `/lists/${safeUrlPathSegment(params.listId, 'listId')}/members`
-      )
-      return query ? `${url}?${query}` : url
-    },
+    url: (params) =>
+      withQuery(
+        buildMailchimpUrl(
+          params.apiKey,
+          `/lists/${safeUrlPathSegment(params.listId, 'listId')}/members`
+        ),
+        {
+          status: params.status,
+          since_last_changed: params.sinceLastChanged,
+          before_last_changed: params.beforeLastChanged,
+          since_timestamp_opt: params.sinceTimestampOpt,
+          vip_only: toBooleanFromInput(params.vipOnly) ? 'true' : undefined,
+          sort_field: params.sortField,
+          sort_dir: params.sortDir,
+          count: params.count,
+          offset: params.offset,
+        }
+      ),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.apiKey}`,
@@ -90,11 +144,6 @@ export const mailchimpGetMembersTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'get_members')
-    }
-
     const data = await response.json()
     const members = data.members || []
 

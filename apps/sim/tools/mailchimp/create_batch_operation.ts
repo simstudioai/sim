@@ -1,5 +1,5 @@
 import type { MailchimpBatchOperation } from '@/tools/mailchimp/types'
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import { buildMailchimpUrl, MAILCHIMP_ERROR_EXTRACTOR } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -27,6 +27,7 @@ export const mailchimpCreateBatchOperationTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -77,11 +78,6 @@ export const mailchimpCreateBatchOperationTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'create_batch_operation')
-    }
-
     const data = await response.json()
 
     return {

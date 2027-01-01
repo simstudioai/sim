@@ -281,11 +281,16 @@ export interface ProviderResponse {
   body: ReadableStream<Uint8Array> | null
 }
 
-/** Whether a 403 is the vendor's own JSON answer; an HTML one is a firewall or CDN page. */
+/**
+ * Whether a 403 is the vendor's own JSON answer: `application/json` or a `+json` type such as
+ * JSON:API's `application/vnd.api+json` (RFC 6839). An HTML one is a firewall or CDN page.
+ */
 export function isVendorJsonForbidden(response: ProviderResponse): boolean {
+  if (response.status !== 403) return false
+  const mediaType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
   return (
-    response.status === 403 &&
-    (response.headers.get('content-type') ?? '').toLowerCase().includes('application/json')
+    mediaType === 'application/json' ||
+    (mediaType.startsWith('application/') && mediaType.endsWith('+json'))
   )
 }
 

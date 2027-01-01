@@ -1,6 +1,6 @@
 import {
   buildMailchimpUrl,
-  handleMailchimpError,
+  MAILCHIMP_ERROR_EXTRACTOR,
   type MailchimpMember,
   mailchimpMemberSegment,
 } from '@/tools/mailchimp/types'
@@ -32,6 +32,7 @@ export const mailchimpGetMemberTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -68,11 +69,6 @@ export const mailchimpGetMemberTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'get_member')
-    }
-
     const data = await response.json()
 
     return {

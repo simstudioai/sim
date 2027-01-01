@@ -1,0 +1,1668 @@
+---
+title: Klaviyo
+description: Manage Klaviyo profiles, consent, lists, events, campaigns, flows, and templates
+integration:
+  type: "klaviyo"
+  color: "#1D1E20"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Klaviyo](https://www.klaviyo.com/) is an email and SMS marketing platform built around customer profiles, events, and automated flows.
+
+With the Klaviyo block, you can:
+
+- **Profiles and consent**: create, update, and look up profiles, subscribe or unsubscribe them from email and SMS marketing, and suppress or unsuppress email addresses
+- **Lists and segments**: manage lists and their members, and read segments and the profiles in them
+- **Events and metrics**: track events such as Placed Order that trigger flows, and query metric totals over time by campaign, flow, or message
+- **Campaigns, flows, and templates**: send or stop campaigns, turn flows on or off, and create, render, and update email templates
+- **Catalog**: add, update, and remove products in the Klaviyo catalog
+
+Connect with a private API key from Settings > API keys in Klaviyo. A Custom key needs read access to Accounts plus the areas your workflows use.
+
+In Sim, the Klaviyo block lets your agents sync signups and orders from other tools, answer consent requests, and report on campaign and flow revenue.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Create, update, and look up Klaviyo profiles, subscribe or unsubscribe them from email and SMS marketing, and suppress or unsuppress email addresses. Manage lists and their members, read segments and who is in them, track events that trigger flows, and query metric totals over time. List, read, send, or cancel campaigns, turn flows on or off, work with email templates, and keep the product catalog in sync. Connects with a Klaviyo private API key.
+
+## Actions
+
+### Klaviyo List Profiles
+
+List Klaviyo profiles one page at a time, optionally filtered by email, phone number, external ID, or created and updated dates.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. equals\(email,"person@example.com"\). Combine conditions with and\(...\). Allowed: id and email and phone_number and external_id \(any, equals\); _kx \(equals\); created and updated \(greater-than, less-than\); subscriptions.email.marketing.suppression.reason and .list_suppressions.reason and .list_suppressions.list_id \(equals\); subscriptions.email.marketing.suppression.timestamp and .list_suppressions.timestamp \(greater-or-equal, greater-than, less-or-equal, less-than\). |
+| `sort` | string | No | Field to sort by; prefix with "-" for descending. One of: created, email, id, updated, subscriptions.email.marketing.suppression.timestamp, subscriptions.email.marketing.list_suppressions.timestamp. |
+| `additionalFields` | array | No | Extra profile data to include, as an array or comma-separated list of: subscriptions, predictive_analytics, hashed_email, hashed_phone_number. Predictive analytics lowers the rate limit. |
+| `pageSize` | number | No | Results per page, from 1 to 100. Defaults to 20. |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `profiles` | array | Profiles on this page |
+|   ↳ `id` | string | Profile ID |
+|   ↳ `email` | string | Email address |
+|   ↳ `phoneNumber` | string | Phone number in E.164 format |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `organization` | string | Company or organization |
+|   ↳ `locale` | string | Locale \(IETF BCP 47\) |
+|   ↳ `title` | string | Job title |
+|   ↳ `image` | string | Profile image URL |
+|   ↳ `created` | string | When the profile was created |
+|   ↳ `updated` | string | When the profile was last updated |
+|   ↳ `lastEventDate` | string | When the most recent event updated the profile |
+|   ↳ `location` | json | Location |
+|     ↳ `address1` | string | First line of street address |
+|     ↳ `address2` | string | Second line of street address |
+|     ↳ `city` | string | City |
+|     ↳ `country` | string | Country |
+|     ↳ `region` | string | State, province, or region |
+|     ↳ `zip` | string | Zip code |
+|     ↳ `timezone` | string | IANA time zone |
+|     ↳ `ip` | string | IP address |
+|     ↳ `latitude` | string | Latitude \(string or number\) |
+|     ↳ `longitude` | string | Longitude \(string or number\) |
+|   ↳ `properties` | json | Custom profile properties |
+|   ↳ `subscriptions` | json | Consent by channel \(email, sms, mobile_push, whatsapp, data_sharing_and_selling\) as Klaviyo returns it; only when requested with additional fields |
+|   ↳ `predictiveAnalytics` | json | Predictive analytics as Klaviyo returns it \(historic_clv, predicted_clv, total_clv, churn_probability, expected_date_of_next_order, ...\); only when requested with additional fields |
+|   ↳ `hashedEmail` | string | SHA-256 hash of the email address; only when requested with additional fields |
+|   ↳ `hashedPhoneNumber` | string | SHA-256 hash of the phone number; only when requested with additional fields |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Get Profile
+
+Get a Klaviyo profile by ID, optionally with its consent status, predictive analytics, and hashed identifiers.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `profileId` | string | Yes | Klaviyo profile ID \(e.g. 01GDDKASAP8TKDDA2GRZDSVP4H\) |
+| `additionalFields` | array | No | Extra profile data to include, as an array or comma-separated list of: subscriptions, predictive_analytics, hashed_email, hashed_phone_number. Predictive analytics lowers the rate limit. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `profile` | json | The profile |
+|   ↳ `id` | string | Profile ID |
+|   ↳ `email` | string | Email address |
+|   ↳ `phoneNumber` | string | Phone number in E.164 format |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `organization` | string | Company or organization |
+|   ↳ `locale` | string | Locale \(IETF BCP 47\) |
+|   ↳ `title` | string | Job title |
+|   ↳ `image` | string | Profile image URL |
+|   ↳ `created` | string | When the profile was created |
+|   ↳ `updated` | string | When the profile was last updated |
+|   ↳ `lastEventDate` | string | When the most recent event updated the profile |
+|   ↳ `location` | json | Location |
+|     ↳ `address1` | string | First line of street address |
+|     ↳ `address2` | string | Second line of street address |
+|     ↳ `city` | string | City |
+|     ↳ `country` | string | Country |
+|     ↳ `region` | string | State, province, or region |
+|     ↳ `zip` | string | Zip code |
+|     ↳ `timezone` | string | IANA time zone |
+|     ↳ `ip` | string | IP address |
+|     ↳ `latitude` | string | Latitude \(string or number\) |
+|     ↳ `longitude` | string | Longitude \(string or number\) |
+|   ↳ `properties` | json | Custom profile properties |
+|   ↳ `subscriptions` | json | Consent by channel \(email, sms, mobile_push, whatsapp, data_sharing_and_selling\) as Klaviyo returns it; only when requested with additional fields |
+|   ↳ `predictiveAnalytics` | json | Predictive analytics as Klaviyo returns it \(historic_clv, predicted_clv, total_clv, churn_probability, expected_date_of_next_order, ...\); only when requested with additional fields |
+|   ↳ `hashedEmail` | string | SHA-256 hash of the email address; only when requested with additional fields |
+|   ↳ `hashedPhoneNumber` | string | SHA-256 hash of the phone number; only when requested with additional fields |
+
+</ReferenceDetails>
+
+### Klaviyo Create Profile
+
+Create a Klaviyo profile. Include an email, phone number, or external ID to identify the person. Use Create or Update Profile when the person may already exist. This does not subscribe the profile to marketing.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | No | Individual's email address |
+| `phoneNumber` | string | No | Individual's phone number in E.164 format \(e.g. +15005550006\) |
+| `externalId` | string | No | Your ID for this person in an external system, such as a point-of-sale system |
+| `firstName` | string | No | Individual's first name |
+| `lastName` | string | No | Individual's last name |
+| `organization` | string | No | Company or organization the individual works for |
+| `locale` | string | No | Locale as an IETF BCP 47 language tag \(e.g. en-US\) |
+| `title` | string | No | Individual's job title |
+| `image` | string | No | URL of a profile image |
+| `location` | json | No | Location as a JSON object with any of: address1, address2, city, country, region, zip, timezone, ip, latitude, longitude |
+| `properties` | json | No | Custom profile properties as a JSON object of key/value pairs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `profile` | json | The created profile |
+|   ↳ `id` | string | Profile ID |
+|   ↳ `email` | string | Email address |
+|   ↳ `phoneNumber` | string | Phone number in E.164 format |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `organization` | string | Company or organization |
+|   ↳ `locale` | string | Locale \(IETF BCP 47\) |
+|   ↳ `title` | string | Job title |
+|   ↳ `image` | string | Profile image URL |
+|   ↳ `created` | string | When the profile was created |
+|   ↳ `updated` | string | When the profile was last updated |
+|   ↳ `lastEventDate` | string | When the most recent event updated the profile |
+|   ↳ `location` | json | Location |
+|     ↳ `address1` | string | First line of street address |
+|     ↳ `address2` | string | Second line of street address |
+|     ↳ `city` | string | City |
+|     ↳ `country` | string | Country |
+|     ↳ `region` | string | State, province, or region |
+|     ↳ `zip` | string | Zip code |
+|     ↳ `timezone` | string | IANA time zone |
+|     ↳ `ip` | string | IP address |
+|     ↳ `latitude` | string | Latitude \(string or number\) |
+|     ↳ `longitude` | string | Longitude \(string or number\) |
+|   ↳ `properties` | json | Custom profile properties |
+|   ↳ `subscriptions` | json | Consent by channel \(email, sms, mobile_push, whatsapp, data_sharing_and_selling\) as Klaviyo returns it; only when requested with additional fields |
+|   ↳ `predictiveAnalytics` | json | Predictive analytics as Klaviyo returns it \(historic_clv, predicted_clv, total_clv, churn_probability, expected_date_of_next_order, ...\); only when requested with additional fields |
+|   ↳ `hashedEmail` | string | SHA-256 hash of the email address; only when requested with additional fields |
+|   ↳ `hashedPhoneNumber` | string | SHA-256 hash of the phone number; only when requested with additional fields |
+
+</ReferenceDetails>
+
+### Klaviyo Update Profile
+
+Update a Klaviyo profile by ID. Only the fields you set change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `profileId` | string | Yes | ID of the profile to update |
+| `email` | string | No | Individual's email address |
+| `phoneNumber` | string | No | Individual's phone number in E.164 format \(e.g. +15005550006\) |
+| `externalId` | string | No | Your ID for this person in an external system, such as a point-of-sale system |
+| `firstName` | string | No | Individual's first name |
+| `lastName` | string | No | Individual's last name |
+| `organization` | string | No | Company or organization the individual works for |
+| `locale` | string | No | Locale as an IETF BCP 47 language tag \(e.g. en-US\) |
+| `title` | string | No | Individual's job title |
+| `image` | string | No | URL of a profile image |
+| `location` | json | No | Location as a JSON object with any of: address1, address2, city, country, region, zip, timezone, ip, latitude, longitude |
+| `properties` | json | No | Custom profile properties as a JSON object of key/value pairs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `profile` | json | The updated profile |
+|   ↳ `id` | string | Profile ID |
+|   ↳ `email` | string | Email address |
+|   ↳ `phoneNumber` | string | Phone number in E.164 format |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `organization` | string | Company or organization |
+|   ↳ `locale` | string | Locale \(IETF BCP 47\) |
+|   ↳ `title` | string | Job title |
+|   ↳ `image` | string | Profile image URL |
+|   ↳ `created` | string | When the profile was created |
+|   ↳ `updated` | string | When the profile was last updated |
+|   ↳ `lastEventDate` | string | When the most recent event updated the profile |
+|   ↳ `location` | json | Location |
+|     ↳ `address1` | string | First line of street address |
+|     ↳ `address2` | string | Second line of street address |
+|     ↳ `city` | string | City |
+|     ↳ `country` | string | Country |
+|     ↳ `region` | string | State, province, or region |
+|     ↳ `zip` | string | Zip code |
+|     ↳ `timezone` | string | IANA time zone |
+|     ↳ `ip` | string | IP address |
+|     ↳ `latitude` | string | Latitude \(string or number\) |
+|     ↳ `longitude` | string | Longitude \(string or number\) |
+|   ↳ `properties` | json | Custom profile properties |
+|   ↳ `subscriptions` | json | Consent by channel \(email, sms, mobile_push, whatsapp, data_sharing_and_selling\) as Klaviyo returns it; only when requested with additional fields |
+|   ↳ `predictiveAnalytics` | json | Predictive analytics as Klaviyo returns it \(historic_clv, predicted_clv, total_clv, churn_probability, expected_date_of_next_order, ...\); only when requested with additional fields |
+|   ↳ `hashedEmail` | string | SHA-256 hash of the email address; only when requested with additional fields |
+|   ↳ `hashedPhoneNumber` | string | SHA-256 hash of the phone number; only when requested with additional fields |
+
+</ReferenceDetails>
+
+### Klaviyo Create or Update Profile
+
+Create a Klaviyo profile, or update the one matching the given ID, email, phone number, or external ID. Only the fields you set change. This does not subscribe the profile to marketing.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `profileId` | string | No | ID of an existing profile to update |
+| `email` | string | No | Individual's email address |
+| `phoneNumber` | string | No | Individual's phone number in E.164 format \(e.g. +15005550006\) |
+| `externalId` | string | No | Your ID for this person in an external system, such as a point-of-sale system |
+| `firstName` | string | No | Individual's first name |
+| `lastName` | string | No | Individual's last name |
+| `organization` | string | No | Company or organization the individual works for |
+| `locale` | string | No | Locale as an IETF BCP 47 language tag \(e.g. en-US\) |
+| `title` | string | No | Individual's job title |
+| `image` | string | No | URL of a profile image |
+| `location` | json | No | Location as a JSON object with any of: address1, address2, city, country, region, zip, timezone, ip, latitude, longitude |
+| `properties` | json | No | Custom profile properties as a JSON object of key/value pairs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `profile` | json | The created or updated profile |
+|   ↳ `id` | string | Profile ID |
+|   ↳ `email` | string | Email address |
+|   ↳ `phoneNumber` | string | Phone number in E.164 format |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `organization` | string | Company or organization |
+|   ↳ `locale` | string | Locale \(IETF BCP 47\) |
+|   ↳ `title` | string | Job title |
+|   ↳ `image` | string | Profile image URL |
+|   ↳ `created` | string | When the profile was created |
+|   ↳ `updated` | string | When the profile was last updated |
+|   ↳ `lastEventDate` | string | When the most recent event updated the profile |
+|   ↳ `location` | json | Location |
+|     ↳ `address1` | string | First line of street address |
+|     ↳ `address2` | string | Second line of street address |
+|     ↳ `city` | string | City |
+|     ↳ `country` | string | Country |
+|     ↳ `region` | string | State, province, or region |
+|     ↳ `zip` | string | Zip code |
+|     ↳ `timezone` | string | IANA time zone |
+|     ↳ `ip` | string | IP address |
+|     ↳ `latitude` | string | Latitude \(string or number\) |
+|     ↳ `longitude` | string | Longitude \(string or number\) |
+|   ↳ `properties` | json | Custom profile properties |
+|   ↳ `subscriptions` | json | Consent by channel \(email, sms, mobile_push, whatsapp, data_sharing_and_selling\) as Klaviyo returns it; only when requested with additional fields |
+|   ↳ `predictiveAnalytics` | json | Predictive analytics as Klaviyo returns it \(historic_clv, predicted_clv, total_clv, churn_probability, expected_date_of_next_order, ...\); only when requested with additional fields |
+|   ↳ `hashedEmail` | string | SHA-256 hash of the email address; only when requested with additional fields |
+|   ↳ `hashedPhoneNumber` | string | SHA-256 hash of the phone number; only when requested with additional fields |
+| `created` | boolean | True when a new profile was created, false when an existing one was updated |
+
+</ReferenceDetails>
+
+### Klaviyo Subscribe Profiles
+
+Subscribe up to 1,000 profiles to email marketing, SMS marketing, or transactional SMS, optionally adding them to a list. A list with double opt-in sends a confirmation message first. Also removes unsubscribe, spam report, and manual suppressions. Runs as an asynchronous job.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | No | Email address of the profile. Required for email channels. |
+| `phoneNumber` | string | No | Phone number of the profile in E.164 format. Required for SMS channels. |
+| `profileId` | string | No | Klaviyo profile ID, used to look up the profile alongside its email or phone number \(not on its own\) |
+| `profiles` | json | No | Several profiles instead of the single profile fields, as a JSON array of objects with email and/or phoneNumber, plus an optional id |
+| `channels` | array | No | Channels to subscribe: email_marketing, sms_marketing, sms_transactional, as an array or comma-separated list. Defaults to email marketing for profiles with an email and SMS marketing for profiles with a phone number. |
+| `listId` | string | No | List to add the subscribed profiles to. Without it, the account's default opt-in setting applies. |
+| `customSource` | string | No | Custom source or method detail stored on the consent records |
+| `historicalImport` | boolean | No | Import consent collected in the past: skips double opt-in and "Added to list" flows. Requires Consented At. |
+| `consentedAt` | string | No | When consent was collected, in ISO 8601 \(must be in the past\). Only for a historical import. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Klaviyo accepted the subscribe job; it runs asynchronously |
+
+</ReferenceDetails>
+
+### Klaviyo Unsubscribe Profiles
+
+Unsubscribe up to 100 profiles from email marketing, SMS marketing, or transactional SMS. Profiles not in the given list are unsubscribed globally, so check list membership first. To take someone off a list without changing consent, use Remove Profiles from List. Runs as an asynchronous job.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | No | Email address of the profile. Required for email channels. |
+| `phoneNumber` | string | No | Phone number of the profile in E.164 format. Required for SMS channels. |
+| `profileId` | string | No | Klaviyo profile ID, used to look up the profile alongside its email or phone number \(not on its own\) |
+| `profiles` | json | No | Several profiles instead of the single profile fields, as a JSON array of objects with email and/or phoneNumber, plus an optional id |
+| `channels` | array | No | Channels to unsubscribe: email_marketing, sms_marketing, sms_transactional, as an array or comma-separated list. Defaults to email marketing for profiles with an email and SMS marketing for profiles with a phone number. |
+| `listId` | string | No | List to unsubscribe the profiles from |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Klaviyo accepted the unsubscribe job; it runs asynchronously |
+
+</ReferenceDetails>
+
+### Klaviyo Suppress Profiles
+
+Suppress profiles from email marketing by email address (up to 100), or every current member of a list or segment. Suppressed profiles get no email marketing whatever their consent. Runs as an asynchronous job.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `emails` | array | No | Email addresses, as an array or comma-separated list \(at most 100\). Give only one of emails, list, or segment. |
+| `listId` | string | No | Suppress every current member of this list |
+| `segmentId` | string | No | Suppress every current member of this segment |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `job` | json | The suppress job |
+|   ↳ `id` | string | Job ID |
+|   ↳ `status` | string | Job status: queued, processing, complete, or cancelled |
+|   ↳ `createdAt` | string | When the job was created |
+|   ↳ `totalCount` | number | Operations the job will process |
+|   ↳ `completedCount` | number | Operations completed |
+|   ↳ `completedAt` | string | When the job completed |
+|   ↳ `skippedCount` | number | Profiles skipped |
+
+</ReferenceDetails>
+
+### Klaviyo Unsuppress Profiles
+
+Remove manual (USER_SUPPRESSED) email suppressions by email address (up to 100), or for every current member of a list or segment. Unsubscribes, hard bounces, and invalid emails stay suppressed. Runs as an asynchronous job.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `emails` | array | No | Email addresses, as an array or comma-separated list \(at most 100\). Give only one of emails, list, or segment. |
+| `listId` | string | No | Unsuppress every current member of this list |
+| `segmentId` | string | No | Unsuppress every current member of this segment |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `job` | json | The unsuppress job |
+|   ↳ `id` | string | Job ID |
+|   ↳ `status` | string | Job status: queued, processing, complete, or cancelled |
+|   ↳ `createdAt` | string | When the job was created |
+|   ↳ `totalCount` | number | Operations the job will process |
+|   ↳ `completedCount` | number | Operations completed |
+|   ↳ `completedAt` | string | When the job completed |
+|   ↳ `skippedCount` | number | Profiles skipped |
+
+</ReferenceDetails>
+
+### Klaviyo Get Profile Lists
+
+Get the lists a Klaviyo profile belongs to.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `profileId` | string | Yes | Klaviyo profile ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `lists` | array | Lists the profile belongs to |
+|   ↳ `id` | string | List ID |
+|   ↳ `name` | string | List name |
+|   ↳ `created` | string | When the list was created |
+|   ↳ `updated` | string | When the list was last updated |
+|   ↳ `optInProcess` | string | Opt-in process: single_opt_in or double_opt_in |
+|   ↳ `profileCount` | number | Number of profiles in the list; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo Get Profile Segments
+
+Get the segments a Klaviyo profile belongs to.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `profileId` | string | Yes | Klaviyo profile ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `segments` | array | Segments the profile belongs to |
+|   ↳ `id` | string | Segment ID |
+|   ↳ `name` | string | Segment name |
+|   ↳ `definition` | json | Segment definition \(condition groups\) as Klaviyo returns it |
+|   ↳ `created` | string | When the segment was created |
+|   ↳ `updated` | string | When the segment was last updated |
+|   ↳ `isActive` | boolean | Whether the segment is active and its membership updates |
+|   ↳ `isProcessing` | boolean | Whether the segment is processing |
+|   ↳ `isStarred` | boolean | Whether the segment is starred |
+|   ↳ `profileCount` | number | Number of profiles in the segment; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo List Lists
+
+List Klaviyo lists, up to 10 per page, optionally filtered by name, ID, or date.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. equals\(name,"Newsletter"\). Combine conditions with and\(...\). Allowed: name and id \(any, equals\); created and updated \(greater-than\). |
+| `sort` | string | No | Field to sort by; prefix with "-" for descending. One of: created, id, name, updated. |
+| `pageSize` | number | No | Results per page, from 1 to 10. Defaults to 10. |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `lists` | array | Lists on this page |
+|   ↳ `id` | string | List ID |
+|   ↳ `name` | string | List name |
+|   ↳ `created` | string | When the list was created |
+|   ↳ `updated` | string | When the list was last updated |
+|   ↳ `optInProcess` | string | Opt-in process: single_opt_in or double_opt_in |
+|   ↳ `profileCount` | number | Number of profiles in the list; only when requested |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Get List
+
+Get a Klaviyo list by ID, optionally with its profile count.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | Klaviyo list ID \(e.g. Y6nRLr\) |
+| `includeProfileCount` | boolean | No | Include the number of profiles in the list. Lowers the rate limit to 1 request per second. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `list` | json | The list |
+|   ↳ `id` | string | List ID |
+|   ↳ `name` | string | List name |
+|   ↳ `created` | string | When the list was created |
+|   ↳ `updated` | string | When the list was last updated |
+|   ↳ `optInProcess` | string | Opt-in process: single_opt_in or double_opt_in |
+|   ↳ `profileCount` | number | Number of profiles in the list; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo Create List
+
+Create a Klaviyo list. Klaviyo allows 150 list creations per day per account.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Name of the list |
+| `optInProcess` | string | No | Opt-in process: single_opt_in or double_opt_in. Defaults to the account's setting. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `list` | json | The created list |
+|   ↳ `id` | string | List ID |
+|   ↳ `name` | string | List name |
+|   ↳ `created` | string | When the list was created |
+|   ↳ `updated` | string | When the list was last updated |
+|   ↳ `optInProcess` | string | Opt-in process: single_opt_in or double_opt_in |
+|   ↳ `profileCount` | number | Number of profiles in the list; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo Update List
+
+Rename a Klaviyo list or change its opt-in process.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | ID of the list to update |
+| `name` | string | No | New name of the list |
+| `optInProcess` | string | No | Opt-in process: single_opt_in or double_opt_in |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `list` | json | The updated list |
+|   ↳ `id` | string | List ID |
+|   ↳ `name` | string | List name |
+|   ↳ `created` | string | When the list was created |
+|   ↳ `updated` | string | When the list was last updated |
+|   ↳ `optInProcess` | string | Opt-in process: single_opt_in or double_opt_in |
+|   ↳ `profileCount` | number | Number of profiles in the list; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo Delete List
+
+Delete a Klaviyo list by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | ID of the list to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the list was deleted |
+
+</ReferenceDetails>
+
+### Klaviyo Get List Profiles
+
+List the profiles in a Klaviyo list one page at a time, optionally filtered by email, phone number, or when they joined.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | Klaviyo list ID |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. greater-than\(joined_group_at,2024-01-01T00:00:00Z\). Combine conditions with and\(...\). Allowed: email and phone_number and push_token \(any, equals\); _kx \(equals\); joined_group_at \(greater-or-equal, greater-than, less-or-equal, less-than\). |
+| `sort` | string | No | Field to sort by; prefix with "-" for descending. One of: joined_group_at. |
+| `additionalFields` | array | No | Extra profile data to include, as an array or comma-separated list of: subscriptions, predictive_analytics, hashed_email, hashed_phone_number. Predictive analytics lowers the rate limit. |
+| `pageSize` | number | No | Results per page, from 1 to 100. Defaults to 20. |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `profiles` | array | Profiles on this page |
+|   ↳ `id` | string | Profile ID |
+|   ↳ `email` | string | Email address |
+|   ↳ `phoneNumber` | string | Phone number in E.164 format |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `organization` | string | Company or organization |
+|   ↳ `locale` | string | Locale \(IETF BCP 47\) |
+|   ↳ `title` | string | Job title |
+|   ↳ `image` | string | Profile image URL |
+|   ↳ `created` | string | When the profile was created |
+|   ↳ `updated` | string | When the profile was last updated |
+|   ↳ `lastEventDate` | string | When the most recent event updated the profile |
+|   ↳ `location` | json | Location |
+|     ↳ `address1` | string | First line of street address |
+|     ↳ `address2` | string | Second line of street address |
+|     ↳ `city` | string | City |
+|     ↳ `country` | string | Country |
+|     ↳ `region` | string | State, province, or region |
+|     ↳ `zip` | string | Zip code |
+|     ↳ `timezone` | string | IANA time zone |
+|     ↳ `ip` | string | IP address |
+|     ↳ `latitude` | string | Latitude \(string or number\) |
+|     ↳ `longitude` | string | Longitude \(string or number\) |
+|   ↳ `properties` | json | Custom profile properties |
+|   ↳ `subscriptions` | json | Consent by channel \(email, sms, mobile_push, whatsapp, data_sharing_and_selling\) as Klaviyo returns it; only when requested with additional fields |
+|   ↳ `predictiveAnalytics` | json | Predictive analytics as Klaviyo returns it \(historic_clv, predicted_clv, total_clv, churn_probability, expected_date_of_next_order, ...\); only when requested with additional fields |
+|   ↳ `hashedEmail` | string | SHA-256 hash of the email address; only when requested with additional fields |
+|   ↳ `hashedPhoneNumber` | string | SHA-256 hash of the phone number; only when requested with additional fields |
+|   ↳ `joinedGroupAt` | string | When the profile most recently joined the list or segment |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Add Profiles to List
+
+Add up to 1,000 profiles to a Klaviyo list by profile ID. This does not change their consent; use Subscribe Profiles to give marketing consent.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | Klaviyo list ID |
+| `profileIds` | array | Yes | Profile IDs, as an array or comma-separated list \(at most 1,000\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `listId` | string | ID of the list the profiles were added to |
+| `profileIds` | array | IDs of the profiles added |
+
+</ReferenceDetails>
+
+### Klaviyo Remove Profiles from List
+
+Remove up to 1,000 profiles from a Klaviyo list by profile ID. They stop getting marketing from this list, but their consent does not change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `listId` | string | Yes | Klaviyo list ID |
+| `profileIds` | array | Yes | Profile IDs, as an array or comma-separated list \(at most 1,000\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `listId` | string | ID of the list the profiles were removed from |
+| `profileIds` | array | IDs of the profiles removed |
+
+</ReferenceDetails>
+
+### Klaviyo List Segments
+
+List Klaviyo segments, up to 10 per page, optionally filtered by name, ID, date, or whether they are active or starred.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. equals\(is_active,true\). Combine conditions with and\(...\). Allowed: name and id \(any, equals\); created and updated \(greater-than\); is_active \(any, equals\); is_starred \(equals\). |
+| `sort` | string | No | Field to sort by; prefix with "-" for descending. One of: created, id, name, updated. |
+| `pageSize` | number | No | Results per page, from 1 to 10. Defaults to 10. |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `segments` | array | Segments on this page |
+|   ↳ `id` | string | Segment ID |
+|   ↳ `name` | string | Segment name |
+|   ↳ `definition` | json | Segment definition \(condition groups\) as Klaviyo returns it |
+|   ↳ `created` | string | When the segment was created |
+|   ↳ `updated` | string | When the segment was last updated |
+|   ↳ `isActive` | boolean | Whether the segment is active and its membership updates |
+|   ↳ `isProcessing` | boolean | Whether the segment is processing |
+|   ↳ `isStarred` | boolean | Whether the segment is starred |
+|   ↳ `profileCount` | number | Number of profiles in the segment; only when requested |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Get Segment
+
+Get a Klaviyo segment by ID with its definition, optionally with its profile count.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `segmentId` | string | Yes | Klaviyo segment ID |
+| `includeProfileCount` | boolean | No | Include the number of profiles in the segment. Lowers the rate limit to 1 request per second. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `segment` | json | The segment |
+|   ↳ `id` | string | Segment ID |
+|   ↳ `name` | string | Segment name |
+|   ↳ `definition` | json | Segment definition \(condition groups\) as Klaviyo returns it |
+|   ↳ `created` | string | When the segment was created |
+|   ↳ `updated` | string | When the segment was last updated |
+|   ↳ `isActive` | boolean | Whether the segment is active and its membership updates |
+|   ↳ `isProcessing` | boolean | Whether the segment is processing |
+|   ↳ `isStarred` | boolean | Whether the segment is starred |
+|   ↳ `profileCount` | number | Number of profiles in the segment; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo Get Segment Profiles
+
+List the profiles in a Klaviyo segment one page at a time, optionally filtered by profile ID, email, phone number, or when they joined.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `segmentId` | string | Yes | Klaviyo segment ID |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. greater-than\(joined_group_at,2024-01-01T00:00:00Z\). Combine conditions with and\(...\). Allowed: profile_id and email and phone_number and push_token \(any, equals\); _kx \(equals\); joined_group_at \(greater-or-equal, greater-than, less-or-equal, less-than\). |
+| `sort` | string | No | Field to sort by; prefix with "-" for descending. One of: joined_group_at. |
+| `additionalFields` | array | No | Extra profile data to include, as an array or comma-separated list of: subscriptions, predictive_analytics, hashed_email, hashed_phone_number. Predictive analytics lowers the rate limit. |
+| `pageSize` | number | No | Results per page, from 1 to 100. Defaults to 20. |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `profiles` | array | Profiles on this page |
+|   ↳ `id` | string | Profile ID |
+|   ↳ `email` | string | Email address |
+|   ↳ `phoneNumber` | string | Phone number in E.164 format |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `organization` | string | Company or organization |
+|   ↳ `locale` | string | Locale \(IETF BCP 47\) |
+|   ↳ `title` | string | Job title |
+|   ↳ `image` | string | Profile image URL |
+|   ↳ `created` | string | When the profile was created |
+|   ↳ `updated` | string | When the profile was last updated |
+|   ↳ `lastEventDate` | string | When the most recent event updated the profile |
+|   ↳ `location` | json | Location |
+|     ↳ `address1` | string | First line of street address |
+|     ↳ `address2` | string | Second line of street address |
+|     ↳ `city` | string | City |
+|     ↳ `country` | string | Country |
+|     ↳ `region` | string | State, province, or region |
+|     ↳ `zip` | string | Zip code |
+|     ↳ `timezone` | string | IANA time zone |
+|     ↳ `ip` | string | IP address |
+|     ↳ `latitude` | string | Latitude \(string or number\) |
+|     ↳ `longitude` | string | Longitude \(string or number\) |
+|   ↳ `properties` | json | Custom profile properties |
+|   ↳ `subscriptions` | json | Consent by channel \(email, sms, mobile_push, whatsapp, data_sharing_and_selling\) as Klaviyo returns it; only when requested with additional fields |
+|   ↳ `predictiveAnalytics` | json | Predictive analytics as Klaviyo returns it \(historic_clv, predicted_clv, total_clv, churn_probability, expected_date_of_next_order, ...\); only when requested with additional fields |
+|   ↳ `hashedEmail` | string | SHA-256 hash of the email address; only when requested with additional fields |
+|   ↳ `hashedPhoneNumber` | string | SHA-256 hash of the phone number; only when requested with additional fields |
+|   ↳ `joinedGroupAt` | string | When the profile most recently joined the list or segment |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Create Event
+
+Track an event (such as Placed Order or Viewed Product) for a profile, creating the profile if it doesn't exist. Events can trigger flows. Klaviyo processes the event asynchronously.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `metricName` | string | Yes | Name of the event metric \(e.g. Placed Order\), under 128 characters |
+| `properties` | json | Yes | Event properties as a JSON object \(at most 400 properties\), e.g. \{"ProductName": "Winnie the Pooh", "ProductID": 1111\} |
+| `profileId` | string | No | Klaviyo profile ID of the person |
+| `email` | string | No | Email address of the person |
+| `phoneNumber` | string | No | Phone number of the person in E.164 format |
+| `externalId` | string | No | Your ID for the person in an external system |
+| `profileProperties` | json | No | Custom properties to set on the profile, as a JSON object |
+| `time` | string | No | When the event happened, in ISO 8601 \(after 1990, at most a year ahead\). Defaults to when Klaviyo receives it. |
+| `value` | number | No | Monetary value of the event, such as an order total |
+| `valueCurrency` | string | No | ISO 4217 currency code of the value \(e.g. USD\) |
+| `uniqueId` | string | No | Unique event ID; a repeat for the same profile and metric is recorded only once |
+| `backfill` | boolean | No | Record the event without triggering flows, for historical backfills |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Klaviyo accepted the event for processing |
+
+</ReferenceDetails>
+
+### Klaviyo List Events
+
+List Klaviyo events one page at a time, optionally filtered by metric, profile, event property, or time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. and\(equals\(metric_id,"UMTLbD"\),greater-than\(datetime,2024-01-01T00:00:00Z\)\). Combine conditions with and\(...\). Allowed: metric_id and profile_id \(equals; custom metrics are not supported\); profile and metric \(has\); properties.&lt;key&gt; \(equals\); datetime and timestamp \(greater-or-equal, greater-than, less-or-equal, less-than\). |
+| `sort` | string | No | Field to sort by; prefix with "-" for descending. One of: datetime, timestamp. |
+| `pageSize` | number | No | Results per page, from 1 to 1000. Defaults to 200. |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `events` | array | Events on this page |
+|   ↳ `id` | string | Event ID |
+|   ↳ `timestamp` | number | Event time in Unix seconds |
+|   ↳ `datetime` | string | Event time in ISO 8601 |
+|   ↳ `uuid` | string | Unique event identifier |
+|   ↳ `eventProperties` | json | Event properties, including identifiers and extra properties |
+|   ↳ `metricId` | string | ID of the event metric |
+|   ↳ `profileId` | string | ID of the profile |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Get Event
+
+Get a Klaviyo event by ID with its properties and the IDs of its profile and metric.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `eventId` | string | Yes | Klaviyo event ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `event` | json | The event |
+|   ↳ `id` | string | Event ID |
+|   ↳ `timestamp` | number | Event time in Unix seconds |
+|   ↳ `datetime` | string | Event time in ISO 8601 |
+|   ↳ `uuid` | string | Unique event identifier |
+|   ↳ `eventProperties` | json | Event properties, including identifiers and extra properties |
+|   ↳ `metricId` | string | ID of the event metric |
+|   ↳ `profileId` | string | ID of the profile |
+
+</ReferenceDetails>
+
+### Klaviyo List Metrics
+
+List the metrics (event types such as Placed Order or Opened Email) in a Klaviyo account, up to 200 per page, optionally filtered by integration.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. equals\(integration.name,"Shopify"\). Combine conditions with and\(...\). Allowed: integration.name and integration.category \(equals\). |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metrics` | array | Metrics on this page |
+|   ↳ `id` | string | Metric ID |
+|   ↳ `name` | string | Metric name |
+|   ↳ `metricType` | string | Profile \(individual events are available\) or Aggregate \(pre-aggregated counts only\) |
+|   ↳ `created` | string | When the metric was created |
+|   ↳ `updated` | string | When the metric was last updated |
+|   ↳ `integration` | json | The integration that records the metric |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Get Metric
+
+Get a Klaviyo metric by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `metricId` | string | Yes | Klaviyo metric ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metric` | json | The metric |
+|   ↳ `id` | string | Metric ID |
+|   ↳ `name` | string | Metric name |
+|   ↳ `metricType` | string | Profile \(individual events are available\) or Aggregate \(pre-aggregated counts only\) |
+|   ↳ `created` | string | When the metric was created |
+|   ↳ `updated` | string | When the metric was last updated |
+|   ↳ `integration` | json | The integration that records the metric |
+
+</ReferenceDetails>
+
+### Klaviyo Query Metric Aggregates
+
+Count, sum, or count unique profiles for a metric over a time range, grouped by interval and optionally by dimensions such as campaign, flow, or message. Returns at most Page Size rows (500 by default). For numbers that match the Klaviyo reporting UI, Klaviyo recommends its Reporting API.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `metricId` | string | Yes | ID of the metric to aggregate \(custom metrics are not supported\) |
+| `measurements` | array | Yes | What to measure: count, sum_value, and/or unique, as an array or comma-separated list |
+| `startDate` | string | Yes | Start of the range, inclusive, in ISO 8601 \(e.g. 2024-01-01T00:00:00\) |
+| `endDate` | string | Yes | End of the range, exclusive, in ISO 8601 \(e.g. 2024-02-01T00:00:00\) |
+| `interval` | string | No | Bucket size: hour, day, week, or month. Defaults to day. |
+| `by` | array | No | Dimensions to group by, as an array or comma-separated list, e.g. $message, $flow, $attributed_channel, Campaign Name, List, URL |
+| `additionalFilters` | array | No | More filter conditions beyond the date range, as an array of strings, e.g. \["equals\($message,\"01GMRWDSA0ARTAKE1SFX8JGXAY\"\)"\] |
+| `timezone` | string | No | IANA time zone for the query \(e.g. America/New_York\). Defaults to UTC. |
+| `pageSize` | number | No | Maximum rows of results. Defaults to 500. |
+| `sort` | string | No | Sort key: a grouping dimension or a measurement \(count, sum_value, unique\); prefix with "-" for descending \(e.g. -count\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dates` | array | Dates of the query range, one per interval |
+| `data` | array | One row per combination of grouping dimensions |
+|   ↳ `dimensions` | array | Values of the grouping dimensions for this row |
+|   ↳ `measurements` | json | Each requested measurement \(count, sum_value, unique\) mapped to its values, one per date |
+
+</ReferenceDetails>
+
+### Klaviyo List Campaigns
+
+List Klaviyo campaigns one page at a time, optionally filtered by name, ID, builder, archived state, or date.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. contains\(name,"Black Friday"\). Combine conditions with and\(...\). Allowed: id \(any\); name \(contains\); archived \(equals\); builder \(equals\); created_at and updated_at \(greater-or-equal, greater-than, less-or-equal, less-than\). |
+| `sort` | string | No | Field to sort by; prefix with "-" for descending. One of: created_at, id, name, updated_at. |
+| `pageSize` | number | No | Results per page, from 1 to 100. Defaults to 100. |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaigns` | array | Campaigns on this page |
+|   ↳ `id` | string | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `builder` | string | Builder type: canvas or wizard |
+|   ↳ `archived` | boolean | Whether the campaign is archived |
+|   ↳ `color` | string | Display color as a 6-digit hex string |
+|   ↳ `description` | string | Campaign description |
+|   ↳ `sendSettings` | json | Send settings |
+|     ↳ `send_timezone` | string | IANA send time zone |
+|     ↳ `send_strategy` | string | Send strategy |
+|     ↳ `send_passed_rltz_immediately` | boolean | Send to past-timezone recipients immediately |
+|     ↳ `exit_condition_enabled` | boolean | Whether exit conditions are enabled |
+|     ↳ `exit_condition_conversion_metric_id` | string | Conversion metric ID used for exit conditions |
+|   ↳ `createdAt` | string | When the campaign was created |
+|   ↳ `updatedAt` | string | When the campaign was last updated |
+|   ↳ `messageIds` | array | IDs of the campaign messages |
+|   ↳ `audienceIds` | array | IDs of the campaign audiences |
+|   ↳ `tagIds` | array | IDs of the campaign tags |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Get Campaign
+
+Get a Klaviyo campaign by ID with its send settings and the IDs of its messages, audiences, and tags.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | Klaviyo campaign ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaign` | json | The campaign |
+|   ↳ `id` | string | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `builder` | string | Builder type: canvas or wizard |
+|   ↳ `archived` | boolean | Whether the campaign is archived |
+|   ↳ `color` | string | Display color as a 6-digit hex string |
+|   ↳ `description` | string | Campaign description |
+|   ↳ `sendSettings` | json | Send settings |
+|     ↳ `send_timezone` | string | IANA send time zone |
+|     ↳ `send_strategy` | string | Send strategy |
+|     ↳ `send_passed_rltz_immediately` | boolean | Send to past-timezone recipients immediately |
+|     ↳ `exit_condition_enabled` | boolean | Whether exit conditions are enabled |
+|     ↳ `exit_condition_conversion_metric_id` | string | Conversion metric ID used for exit conditions |
+|   ↳ `createdAt` | string | When the campaign was created |
+|   ↳ `updatedAt` | string | When the campaign was last updated |
+|   ↳ `messageIds` | array | IDs of the campaign messages |
+|   ↳ `audienceIds` | array | IDs of the campaign audiences |
+|   ↳ `tagIds` | array | IDs of the campaign tags |
+
+</ReferenceDetails>
+
+### Klaviyo Send Campaign
+
+Send a Klaviyo campaign to its audience now. This delivers real messages to recipients; the send runs asynchronously, so check it with Get Campaign Send Job.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | ID of the campaign to send |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaignId` | string | ID of the campaign being sent |
+| `status` | string | Send job status: queued, processing, complete, or cancelled |
+
+</ReferenceDetails>
+
+### Klaviyo Get Campaign Send Job
+
+Check the status of a Klaviyo campaign send started with Send Campaign.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | ID of the campaign being sent \(the send job has the same ID\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaignId` | string | ID of the campaign being sent |
+| `status` | string | Send job status: queued, processing, complete, or cancelled |
+
+</ReferenceDetails>
+
+### Klaviyo Cancel Campaign Send
+
+Stop a Klaviyo campaign that is sending: cancel it permanently, or revert it to a draft.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | ID of the campaign that is sending |
+| `action` | string | Yes | cancel to cancel the campaign permanently, or revert to set it back to draft |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaignId` | string | ID of the campaign |
+| `action` | string | The action taken: cancel or revert |
+
+</ReferenceDetails>
+
+### Klaviyo List Flows
+
+List Klaviyo flows, up to 50 per page, optionally filtered by name, status, trigger type, archived state, or date.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. equals\(status,"live"\). Combine conditions with and\(...\). Allowed: id \(any\); name \(contains, ends-with, equals, starts-with\); status \(equals\); archived \(equals\); created and updated \(equals, greater-or-equal, greater-than, less-or-equal, less-than\); trigger_type \(equals: 'Metric', 'Added to List', 'Unconfigured', 'Date Based', 'Price Drop', 'Low Inventory'\). |
+| `sort` | string | No | Field to sort by; prefix with "-" for descending. One of: created, id, name, status, trigger_type, updated. |
+| `pageSize` | number | No | Results per page, from 1 to 50. Defaults to 50. |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `flows` | array | Flows on this page |
+|   ↳ `id` | string | Flow ID |
+|   ↳ `name` | string | Flow name |
+|   ↳ `status` | string | Flow status \(draft, manual, or live\) |
+|   ↳ `archived` | boolean | Whether the flow is archived |
+|   ↳ `created` | string | When the flow was created |
+|   ↳ `updated` | string | When the flow was last updated |
+|   ↳ `triggerType` | string | What triggers the flow: Added to List, Date Based, Low Inventory, Metric, Price Drop, or Unconfigured |
+|   ↳ `definition` | json | Flow definition \(triggers, actions, entry action\); only when requested |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Get Flow
+
+Get a Klaviyo flow by ID, optionally with its full definition of triggers and actions.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `flowId` | string | Yes | Klaviyo flow ID |
+| `includeDefinition` | boolean | No | Include the flow definition \(triggers, profile filter, actions\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `flow` | json | The flow |
+|   ↳ `id` | string | Flow ID |
+|   ↳ `name` | string | Flow name |
+|   ↳ `status` | string | Flow status \(draft, manual, or live\) |
+|   ↳ `archived` | boolean | Whether the flow is archived |
+|   ↳ `created` | string | When the flow was created |
+|   ↳ `updated` | string | When the flow was last updated |
+|   ↳ `triggerType` | string | What triggers the flow: Added to List, Date Based, Low Inventory, Metric, Price Drop, or Unconfigured |
+|   ↳ `definition` | json | Flow definition \(triggers, actions, entry action\); only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo Update Flow Status
+
+Set a Klaviyo flow and all its actions to draft, manual, or live. A live flow sends its messages to the people who trigger it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `flowId` | string | Yes | ID of the flow to update |
+| `status` | string | Yes | New status: draft, manual, or live |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `flow` | json | The updated flow |
+|   ↳ `id` | string | Flow ID |
+|   ↳ `name` | string | Flow name |
+|   ↳ `status` | string | Flow status \(draft, manual, or live\) |
+|   ↳ `archived` | boolean | Whether the flow is archived |
+|   ↳ `created` | string | When the flow was created |
+|   ↳ `updated` | string | When the flow was last updated |
+|   ↳ `triggerType` | string | What triggers the flow: Added to List, Date Based, Low Inventory, Metric, Price Drop, or Unconfigured |
+|   ↳ `definition` | json | Flow definition \(triggers, actions, entry action\); only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo List Templates
+
+List Klaviyo email templates, up to 10 per page with their HTML, optionally filtered by name, ID, or date.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. contains\(name,"Newsletter"\). Combine conditions with and\(...\). Allowed: id \(any, equals\); name \(any, contains, equals\); created and updated \(equals, greater-or-equal, greater-than, less-or-equal, less-than\). |
+| `sort` | string | No | Field to sort by; prefix with "-" for descending. One of: created, id, name, updated. |
+| `includeDefinition` | boolean | No | Include the drag-and-drop definition of SYSTEM_DRAGGABLE templates |
+| `pageSize` | number | No | Results per page, from 1 to 10. Defaults to 10. |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `templates` | array | Templates on this page |
+|   ↳ `id` | string | Template ID |
+|   ↳ `name` | string | Template name |
+|   ↳ `editorType` | string | Editor type: SYSTEM_DRAGGABLE, SIMPLE, CODE, or USER_DRAGGABLE |
+|   ↳ `html` | string | Template HTML |
+|   ↳ `text` | string | Plain-text version |
+|   ↳ `amp` | string | AMP version |
+|   ↳ `created` | string | When the template was created |
+|   ↳ `updated` | string | When the template was last updated |
+|   ↳ `screenshotUrl` | string | Presigned screenshot URL, valid for 24 hours |
+|   ↳ `definition` | json | Drag-and-drop template definition; only when requested |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Get Template
+
+Get a Klaviyo email template by ID with its HTML, plain text, and AMP versions, optionally with its drag-and-drop definition.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateId` | string | Yes | Klaviyo template ID |
+| `includeDefinition` | boolean | No | Include the drag-and-drop definition of a SYSTEM_DRAGGABLE template |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `template` | json | The template |
+|   ↳ `id` | string | Template ID |
+|   ↳ `name` | string | Template name |
+|   ↳ `editorType` | string | Editor type: SYSTEM_DRAGGABLE, SIMPLE, CODE, or USER_DRAGGABLE |
+|   ↳ `html` | string | Template HTML |
+|   ↳ `text` | string | Plain-text version |
+|   ↳ `amp` | string | AMP version |
+|   ↳ `created` | string | When the template was created |
+|   ↳ `updated` | string | When the template was last updated |
+|   ↳ `screenshotUrl` | string | Presigned screenshot URL, valid for 24 hours |
+|   ↳ `definition` | json | Drag-and-drop template definition; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo Create Template
+
+Create a Klaviyo email template from HTML (CODE or USER_DRAGGABLE) or a drag-and-drop definition (SYSTEM_DRAGGABLE). An account can create at most 1,000 templates through the API.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Name of the template |
+| `editorType` | string | Yes | Editor type: CODE, USER_DRAGGABLE, or SYSTEM_DRAGGABLE |
+| `html` | string | No | HTML of the template. Required for CODE and USER_DRAGGABLE; not allowed for SYSTEM_DRAGGABLE. |
+| `text` | string | No | Plain-text version of the template |
+| `amp` | string | No | AMP version of the template \(needs AMP Email enabled; not for SYSTEM_DRAGGABLE\) |
+| `definition` | json | No | Drag-and-drop definition for a SYSTEM_DRAGGABLE template, as a JSON object |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `template` | json | The created template |
+|   ↳ `id` | string | Template ID |
+|   ↳ `name` | string | Template name |
+|   ↳ `editorType` | string | Editor type: SYSTEM_DRAGGABLE, SIMPLE, CODE, or USER_DRAGGABLE |
+|   ↳ `html` | string | Template HTML |
+|   ↳ `text` | string | Plain-text version |
+|   ↳ `amp` | string | AMP version |
+|   ↳ `created` | string | When the template was created |
+|   ↳ `updated` | string | When the template was last updated |
+|   ↳ `screenshotUrl` | string | Presigned screenshot URL, valid for 24 hours |
+|   ↳ `definition` | json | Drag-and-drop template definition; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo Update Template
+
+Update a Klaviyo email template: its name, HTML, plain text, AMP version, or drag-and-drop definition.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateId` | string | Yes | ID of the template to update |
+| `name` | string | No | New name of the template |
+| `html` | string | No | New HTML \(not allowed for SYSTEM_DRAGGABLE templates\) |
+| `text` | string | No | New plain-text version |
+| `amp` | string | No | New AMP version \(not allowed for SYSTEM_DRAGGABLE templates\) |
+| `definition` | json | No | New drag-and-drop definition for a SYSTEM_DRAGGABLE template, as a JSON object |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `template` | json | The updated template |
+|   ↳ `id` | string | Template ID |
+|   ↳ `name` | string | Template name |
+|   ↳ `editorType` | string | Editor type: SYSTEM_DRAGGABLE, SIMPLE, CODE, or USER_DRAGGABLE |
+|   ↳ `html` | string | Template HTML |
+|   ↳ `text` | string | Plain-text version |
+|   ↳ `amp` | string | AMP version |
+|   ↳ `created` | string | When the template was created |
+|   ↳ `updated` | string | When the template was last updated |
+|   ↳ `screenshotUrl` | string | Presigned screenshot URL, valid for 24 hours |
+|   ↳ `definition` | json | Drag-and-drop template definition; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo Delete Template
+
+Delete a Klaviyo email template by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateId` | string | Yes | ID of the template to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the template was deleted |
+
+</ReferenceDetails>
+
+### Klaviyo Render Template
+
+Render a Klaviyo email template with sample data and get back its HTML, plain text, and AMP versions. Saves nothing.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateId` | string | Yes | ID of the template to render |
+| `context` | json | No | Values for the template variables as a JSON object, e.g. \{"first_name": "Jane"\}. Variables without a value render as nothing. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `template` | json | The rendered template; html, text, and amp hold the rendered content |
+|   ↳ `id` | string | Template ID |
+|   ↳ `name` | string | Template name |
+|   ↳ `editorType` | string | Editor type: SYSTEM_DRAGGABLE, SIMPLE, CODE, or USER_DRAGGABLE |
+|   ↳ `html` | string | Template HTML |
+|   ↳ `text` | string | Plain-text version |
+|   ↳ `amp` | string | AMP version |
+|   ↳ `created` | string | When the template was created |
+|   ↳ `updated` | string | When the template was last updated |
+|   ↳ `screenshotUrl` | string | Presigned screenshot URL, valid for 24 hours |
+|   ↳ `definition` | json | Drag-and-drop template definition; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo Clone Template
+
+Copy a Klaviyo email template under a new name. An account can create at most 1,000 templates through the API.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateId` | string | Yes | ID of the template to copy |
+| `name` | string | No | Name of the copy |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `template` | json | The new copy |
+|   ↳ `id` | string | Template ID |
+|   ↳ `name` | string | Template name |
+|   ↳ `editorType` | string | Editor type: SYSTEM_DRAGGABLE, SIMPLE, CODE, or USER_DRAGGABLE |
+|   ↳ `html` | string | Template HTML |
+|   ↳ `text` | string | Plain-text version |
+|   ↳ `amp` | string | AMP version |
+|   ↳ `created` | string | When the template was created |
+|   ↳ `updated` | string | When the template was last updated |
+|   ↳ `screenshotUrl` | string | Presigned screenshot URL, valid for 24 hours |
+|   ↳ `definition` | json | Drag-and-drop template definition; only when requested |
+
+</ReferenceDetails>
+
+### Klaviyo List Catalog Items
+
+List products in the Klaviyo catalog, up to 100 per page, optionally filtered by IDs, category, title, or published state.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter in Klaviyo's JSON:API syntax, e.g. contains\(title,"shirt"\). Combine conditions with and\(...\). Allowed: ids \(any\); category.id \(equals\); title \(contains\); published \(equals\). |
+| `sort` | string | No | Field to sort by; prefix with "-" for descending. One of: created. |
+| `pageSize` | number | No | Results per page, from 1 to 100. Defaults to 100. |
+| `pageCursor` | string | No | Cursor from a previous response \(nextCursor\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Catalog items on this page |
+|   ↳ `id` | string | Catalog item ID \(\{integration\}:::\{catalog\}:::\{external_id\}\) |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `title` | string | Item title |
+|   ↳ `description` | string | Item description |
+|   ↳ `price` | number | Price shown in emails |
+|   ↳ `url` | string | Item URL on your website |
+|   ↳ `imageFullUrl` | string | Full-size image URL |
+|   ↳ `imageThumbnailUrl` | string | Thumbnail image URL |
+|   ↳ `images` | array | Image URLs |
+|   ↳ `customMetadata` | json | Custom metadata |
+|   ↳ `published` | boolean | Whether the item is published |
+|   ↳ `created` | string | When the item was created |
+|   ↳ `updated` | string | When the item was last updated |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Klaviyo Get Catalog Item
+
+Get a product from the Klaviyo catalog by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `catalogItemId` | string | Yes | Catalog item ID in the form $custom:::$default:::\{external ID\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The catalog item |
+|   ↳ `id` | string | Catalog item ID \(\{integration\}:::\{catalog\}:::\{external_id\}\) |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `title` | string | Item title |
+|   ↳ `description` | string | Item description |
+|   ↳ `price` | number | Price shown in emails |
+|   ↳ `url` | string | Item URL on your website |
+|   ↳ `imageFullUrl` | string | Full-size image URL |
+|   ↳ `imageThumbnailUrl` | string | Thumbnail image URL |
+|   ↳ `images` | array | Image URLs |
+|   ↳ `customMetadata` | json | Custom metadata |
+|   ↳ `published` | boolean | Whether the item is published |
+|   ↳ `created` | string | When the item was created |
+|   ↳ `updated` | string | When the item was last updated |
+
+</ReferenceDetails>
+
+### Klaviyo Create Catalog Item
+
+Add a product to the Klaviyo custom catalog so it can appear in product blocks and recommendations.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `externalId` | string | Yes | ID of the product in your system |
+| `title` | string | Yes | Product title |
+| `description` | string | Yes | Product description |
+| `url` | string | Yes | URL of the product on your website |
+| `price` | number | No | Price shown for the item in emails |
+| `imageFullUrl` | string | No | URL of a full-size image of the item |
+| `imageThumbnailUrl` | string | No | URL of a thumbnail image of the item |
+| `images` | array | No | Image URLs, as an array or comma-separated list. Pass \[\] to remove every image |
+| `customMetadata` | json | No | Flat JSON object of custom metadata \(max 100 KB\) |
+| `published` | boolean | No | Whether the item is published |
+| `categoryIds` | array | No | Catalog category IDs the item belongs to \(e.g. $custom:::$default:::APPAREL\), as an array or comma-separated list |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The created catalog item |
+|   ↳ `id` | string | Catalog item ID \(\{integration\}:::\{catalog\}:::\{external_id\}\) |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `title` | string | Item title |
+|   ↳ `description` | string | Item description |
+|   ↳ `price` | number | Price shown in emails |
+|   ↳ `url` | string | Item URL on your website |
+|   ↳ `imageFullUrl` | string | Full-size image URL |
+|   ↳ `imageThumbnailUrl` | string | Thumbnail image URL |
+|   ↳ `images` | array | Image URLs |
+|   ↳ `customMetadata` | json | Custom metadata |
+|   ↳ `published` | boolean | Whether the item is published |
+|   ↳ `created` | string | When the item was created |
+|   ↳ `updated` | string | When the item was last updated |
+
+</ReferenceDetails>
+
+### Klaviyo Update Catalog Item
+
+Update a product in the Klaviyo catalog, such as its price, title, images, or published state.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `catalogItemId` | string | Yes | Catalog item ID in the form $custom:::$default:::\{external ID\} |
+| `title` | string | No | New product title |
+| `description` | string | No | New product description |
+| `url` | string | No | New product URL |
+| `price` | number | No | Price shown for the item in emails |
+| `imageFullUrl` | string | No | URL of a full-size image of the item |
+| `imageThumbnailUrl` | string | No | URL of a thumbnail image of the item |
+| `images` | array | No | Image URLs, as an array or comma-separated list. Pass \[\] to remove every image |
+| `customMetadata` | json | No | Flat JSON object of custom metadata \(max 100 KB\) |
+| `published` | boolean | No | Whether the item is published |
+| `categoryIds` | array | No | Catalog category IDs the item belongs to \(e.g. $custom:::$default:::APPAREL\), as an array or comma-separated list |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The updated catalog item |
+|   ↳ `id` | string | Catalog item ID \(\{integration\}:::\{catalog\}:::\{external_id\}\) |
+|   ↳ `externalId` | string | ID in an external system |
+|   ↳ `title` | string | Item title |
+|   ↳ `description` | string | Item description |
+|   ↳ `price` | number | Price shown in emails |
+|   ↳ `url` | string | Item URL on your website |
+|   ↳ `imageFullUrl` | string | Full-size image URL |
+|   ↳ `imageThumbnailUrl` | string | Thumbnail image URL |
+|   ↳ `images` | array | Image URLs |
+|   ↳ `customMetadata` | json | Custom metadata |
+|   ↳ `published` | boolean | Whether the item is published |
+|   ↳ `created` | string | When the item was created |
+|   ↳ `updated` | string | When the item was last updated |
+
+</ReferenceDetails>
+
+### Klaviyo Delete Catalog Item
+
+Delete a product from the Klaviyo catalog by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `catalogItemId` | string | Yes | Catalog item ID in the form $custom:::$default:::\{external ID\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the catalog item was deleted |
+
+</ReferenceDetails>
+
+### Klaviyo Get Account
+
+Get the Klaviyo account the API key belongs to: organization and sender details, time zone, currency, locale, and public API key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `account` | json | The account, or null if none was returned |
+|   ↳ `id` | string | Account ID |
+|   ↳ `testAccount` | boolean | Whether this is a test account |
+|   ↳ `contactInformation` | json | Contact information |
+|     ↳ `default_sender_name` | string | Default sender name |
+|     ↳ `default_sender_email` | string | Default sender email |
+|     ↳ `website_url` | string | Website URL |
+|     ↳ `organization_name` | string | Organization name |
+|     ↳ `street_address` | json | Street address \(address1, address2, city, region, country, zip\) |
+|   ↳ `industry` | string | Industry |
+|   ↳ `timezone` | string | IANA time zone |
+|   ↳ `preferredCurrency` | string | Preferred currency |
+|   ↳ `publicApiKey` | string | Public API key \(site ID\) for client-side calls |
+|   ↳ `locale` | string | Account locale |
+
+</ReferenceDetails>
+
+

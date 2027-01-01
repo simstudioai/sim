@@ -1,11 +1,9 @@
-import { createLogger } from '@sim/logger'
 import { toBooleanFromInput } from '@sim/utils/coerce'
 import type { MailchimpAudience } from '@/tools/mailchimp/types'
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import { buildMailchimpUrl, MAILCHIMP_ERROR_EXTRACTOR } from '@/tools/mailchimp/types'
+import { parseJsonObjectParam } from '@/tools/shared/json-param'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
-
-const logger = createLogger('MailchimpCreateAudience')
 
 export interface MailchimpCreateAudienceParams {
   apiKey: string
@@ -14,6 +12,7 @@ export interface MailchimpCreateAudienceParams {
   permissionReminder: string
   campaignDefaults: string
   emailTypeOption?: string | boolean | null
+  doubleOptin?: boolean | string
 }
 
 export interface MailchimpCreateAudienceResponse {
@@ -43,6 +42,7 @@ export const mailchimpCreateAudienceTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -84,6 +84,13 @@ export const mailchimpCreateAudienceTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Support multiple email formats: "true" or "false" (default "true")',
     },
+    doubleOptin: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Require new subscribers who join through a signup form to confirm by email (default false)',
+    },
   },
 
   request: {
@@ -100,32 +107,18 @@ export const mailchimpCreateAudienceTool: ToolConfig<
         email_type_option: resolveEmailTypeOption(params.emailTypeOption),
       }
 
-      if (params.contact) {
-        try {
-          body.contact = JSON.parse(params.contact)
-        } catch (error) {
-          logger.warn('Failed to parse contact', { error })
-        }
-      }
-
-      if (params.campaignDefaults) {
-        try {
-          body.campaign_defaults = JSON.parse(params.campaignDefaults)
-        } catch (error) {
-          logger.warn('Failed to parse campaign defaults', { error })
-        }
-      }
+      const contact = parseJsonObjectParam(params.contact, 'Contact')
+      if (contact) body.contact = contact
+      const campaignDefaults = parseJsonObjectParam(params.campaignDefaults, 'Campaign defaults')
+      if (campaignDefaults) body.campaign_defaults = campaignDefaults
+      const doubleOptin = toBooleanFromInput(params.doubleOptin)
+      if (doubleOptin !== undefined) body.double_optin = doubleOptin
 
       return body
     },
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'create_audience')
-    }
-
     const data = await response.json()
 
     return {

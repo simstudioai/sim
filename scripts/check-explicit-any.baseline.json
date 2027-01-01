@@ -87,7 +87,6 @@
     "apps/sim/blocks/blocks/kalshi.ts": 1,
     "apps/sim/blocks/blocks/linear.ts": 1,
     "apps/sim/blocks/blocks/logs.ts": 4,
-    "apps/sim/blocks/blocks/mailchimp.ts": 1,
     "apps/sim/blocks/blocks/mem0.ts": 3,
     "apps/sim/blocks/blocks/memory.ts": 3,
     "apps/sim/blocks/blocks/microsoft_teams.ts": 1,

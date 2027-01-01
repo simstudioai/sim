@@ -305,6 +305,7 @@ export const BUFFER_SERVICE_ACCOUNT_PROVIDER_ID = 'buffer-service-account' as co
 export const BROWSER_USE_SERVICE_ACCOUNT_PROVIDER_ID = 'browser-use-service-account' as const
 export const BRIGHTDATA_SERVICE_ACCOUNT_PROVIDER_ID = 'brightdata-service-account' as const
 export const BREX_SERVICE_ACCOUNT_PROVIDER_ID = 'brex-service-account' as const
+export const BREVO_SERVICE_ACCOUNT_PROVIDER_ID = 'brevo-service-account' as const
 export const APOLLO_SERVICE_ACCOUNT_PROVIDER_ID = 'apollo-service-account' as const
 export const APIFY_SERVICE_ACCOUNT_PROVIDER_ID = 'apify-service-account' as const
 export const AHREFS_SERVICE_ACCOUNT_PROVIDER_ID = 'ahrefs-service-account' as const
@@ -314,6 +315,7 @@ export const AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID = 'affinity-service-account' a
 export const TAVILY_SERVICE_ACCOUNT_PROVIDER_ID = 'tavily-service-account' as const
 export const AMPLITUDE_SERVICE_ACCOUNT_PROVIDER_ID = 'amplitude-service-account' as const
 export const KALSHI_SERVICE_ACCOUNT_PROVIDER_ID = 'kalshi-service-account' as const
+export const KLAVIYO_SERVICE_ACCOUNT_PROVIDER_ID = 'klaviyo-service-account' as const
 export const DUO_SERVICE_ACCOUNT_PROVIDER_ID = 'duo-service-account' as const
 export const SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID = 'splunk-service-account' as const
 export const CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID = 'cbinsights-service-account' as const
@@ -453,6 +455,7 @@ export type TokenServiceAccountProviderId =
   | typeof BROWSER_USE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof BRIGHTDATA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof BREX_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof BREVO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof APOLLO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof APIFY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AHREFS_SERVICE_ACCOUNT_PROVIDER_ID
@@ -462,6 +465,7 @@ export type TokenServiceAccountProviderId =
   | typeof TAVILY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AMPLITUDE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof KALSHI_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof KLAVIYO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DUO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1068,6 +1072,20 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     ],
     docsUrl: 'https://docs.sim.ai/integrations/apollo',
     helpText: 'Account, bulk, deal creation, and email account operations need a master API key.',
+  },
+  [BREVO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: BREVO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Brevo',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      { id: 'apiToken', label: 'API key', placeholder: 'Paste your Brevo API key', secret: true },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/brevo',
+    helpText:
+      'In Brevo, open SMTP & API, then the API keys tab, and generate a new API key. Use an API key, not an SMTP key. If your account blocks unknown IP addresses, authorize the address Sim connects from.',
+    invalidCredentialsHelp:
+      'Brevo rejected this key. Paste a Brevo API key (not an SMTP key), and check that it has not been deleted and that IP security is not blocking the request.',
   },
   [BREX_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: BREX_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -2924,6 +2942,25 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'In Kalshi, open Account Settings > Profile Settings > API Keys and create a key, then paste its key ID and the private key Kalshi shows only once. Ed25519 and RSA keys both work. The key can trade for your account, so share this credential only with people who may place orders.',
     invalidCredentialsHelp:
       'Kalshi rejected this key. Check that the key ID and private key belong to the same API key, that the key has not been deleted, and that you pasted the whole private key file.',
+  },
+  [KLAVIYO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: KLAVIYO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Klaviyo',
+    tokenNoun: 'private API key',
+    connectNoun: 'private API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'Private API key',
+        placeholder: 'Enter your private API key',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/klaviyo',
+    helpText:
+      'In Klaviyo, open Settings > API keys and click Create Private API Key. Choose Full Access, Read-Only, or a Custom key with access to the areas your workflows use. Klaviyo shows the full key only once, so copy it before leaving the page.',
+    invalidCredentialsHelp:
+      'Klaviyo rejected this key. Check that it is a private API key (not the public site ID) and that it has not been revoked in Settings > API keys.',
   },
   [DUO_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: DUO_SERVICE_ACCOUNT_PROVIDER_ID,

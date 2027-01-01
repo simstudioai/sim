@@ -1,5 +1,6 @@
 import type { MailchimpInterestCategory } from '@/tools/mailchimp/types'
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import { buildMailchimpUrl, MAILCHIMP_ERROR_EXTRACTOR } from '@/tools/mailchimp/types'
+import { parseIntegerParam } from '@/tools/shared/integer-param'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -9,6 +10,8 @@ export interface MailchimpUpdateInterestCategoryParams {
   listId: string
   interestCategoryId: string
   interestCategoryTitle?: string
+  interestCategoryType?: string
+  displayOrder?: number | string
 }
 
 export interface MailchimpUpdateInterestCategoryResponse {
@@ -30,6 +33,7 @@ export const mailchimpUpdateInterestCategoryTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -56,6 +60,19 @@ export const mailchimpUpdateInterestCategoryTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The title of the interest category (e.g., "Email Preferences")',
     },
+    interestCategoryType: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'How the category is shown on the signup form: "checkboxes", "dropdown", "radio", or "hidden"',
+    },
+    displayOrder: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Position of the category on the signup form',
+    },
   },
 
   request: {
@@ -71,19 +88,15 @@ export const mailchimpUpdateInterestCategoryTool: ToolConfig<
     }),
     body: (params) => {
       const body: Record<string, unknown> = {}
-
       if (params.interestCategoryTitle) body.title = params.interestCategoryTitle
-
+      if (params.interestCategoryType) body.type = params.interestCategoryType
+      const displayOrder = parseIntegerParam(params.displayOrder, 'Display order')
+      if (displayOrder !== undefined) body.display_order = displayOrder
       return body
     },
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'update_interest_category')
-    }
-
     const data = await response.json()
 
     return {

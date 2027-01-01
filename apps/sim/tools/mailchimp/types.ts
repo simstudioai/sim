@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto'
-import { createLogger } from '@sim/logger'
+import { toBooleanFromInput } from '@sim/utils/coerce'
+import { filterUndefined } from '@sim/utils/object'
+import { ErrorExtractorId } from '@/tools/error-extractors'
+import { parseIntegerParam } from '@/tools/shared/integer-param'
+import { parseJsonObjectParam, parseJsonParam } from '@/tools/shared/json-param'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
-const logger = createLogger('Mailchimp')
-
-// Base params
+/** Reads Mailchimp's problem-detail error bodies; registered in `tools/error-extractors.ts`. */
+export const MAILCHIMP_ERROR_EXTRACTOR = ErrorExtractorId.MAILCHIMP_ERRORS
 
 // Member/Subscriber
 export interface MailchimpMember {
@@ -358,21 +361,26 @@ export interface MailchimpTag {
   [key: string]: unknown
 }
 
-// Error Response
+/** A data center like `us21`; anything else could point a request at another host. */
+const DATA_CENTER = /^[a-z]+\d+$/
 
-// Helper function to extract server prefix from API key
-export function extractServerPrefix(apiKey: string): string {
-  const parts = apiKey.split('-')
-  if (parts.length < 2) {
-    throw new Error('Invalid Mailchimp API key format. Expected format: key-dc (e.g., abc123-us19)')
+/**
+ * The data center an API key belongs to, from its `-us21` suffix. The suffix names the API host,
+ * so it must look like a data center before any URL is built from it.
+ */
+function extractServerPrefix(apiKey: string): string {
+  const dashIndex = apiKey.lastIndexOf('-')
+  const dataCenter = dashIndex > 0 ? apiKey.slice(dashIndex + 1).trim() : ''
+  if (!DATA_CENTER.test(dataCenter)) {
+    throw new Error(
+      'Invalid Mailchimp API key format. Expected the key followed by its data center (e.g., abc123-us19)'
+    )
   }
-  return parts[parts.length - 1]
+  return dataCenter
 }
 
-// Helper function to build Mailchimp API URLs
 export function buildMailchimpUrl(apiKey: string, path: string): string {
-  const serverPrefix = extractServerPrefix(apiKey)
-  return `https://${serverPrefix}.api.mailchimp.com/3.0${path}`
+  return `https://${extractServerPrefix(apiKey)}.api.mailchimp.com/3.0${path}`
 }
 
 /**
@@ -434,12 +442,157 @@ export function buildMemberTags(
   return tags
 }
 
-// Helper function for consistent error handling
-export function handleMailchimpError(data: unknown, status: number, operation: string): never {
-  logger.error(`Mailchimp API request failed for ${operation}`, { data, status })
+/** Optional profile fields every member write accepts (add, add-or-update, update). */
+interface MailchimpMemberProfileParams {
+  mergeFields?: unknown
+  interests?: unknown
+  language?: string
+  vip?: boolean | string
+  emailType?: string
+}
 
-  const errorData = data as Record<string, unknown>
-  const errorMessage =
-    errorData.detail || errorData.title || errorData.error || errorData.message || 'Unknown error'
-  throw new Error(`Mailchimp ${operation} failed: ${errorMessage}`)
+/** The documented member profile fields, set only when given. */
+export function buildMemberProfile(params: MailchimpMemberProfileParams): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  const mergeFields = parseJsonObjectParam(params.mergeFields, 'Merge fields')
+  if (mergeFields) body.merge_fields = mergeFields
+  const interests = parseJsonObjectParam(params.interests, 'Interests')
+  if (interests) body.interests = interests
+  if (typeof params.language === 'string' && params.language.trim()) {
+    body.language = params.language.trim()
+  }
+  const vip = toBooleanFromInput(params.vip)
+  if (vip !== undefined) body.vip = vip
+  if (typeof params.emailType === 'string' && params.emailType.trim()) {
+    body.email_type = params.emailType.trim()
+  }
+  return body
+}
+
+/** A member write URL, with `skip_merge_validation` when asked for. */
+export function withSkipMergeValidation(url: string, skip: boolean | string | undefined): string {
+  return toBooleanFromInput(skip) ? `${url}?skip_merge_validation=true` : url
+}
+
+/**
+ * Tag names for the `tags` array that adding or upserting a member accepts. That array can only
+ * apply tags, so a tag marked inactive is refused rather than silently applied.
+ */
+export function buildMemberTagNames(raw: unknown): string[] | undefined {
+  if (raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim())) {
+    return undefined
+  }
+  const tags = buildMemberTags(raw, 'active')
+  if (tags.some((tag) => tag.status === 'inactive')) {
+    throw new Error('Adding a member can only apply tags; use Remove Member Tags to remove one')
+  }
+  return tags.map((tag) => tag.name)
+}
+
+/** Appends each set query value to a URL. */
+export function withQuery(url: string, query: Record<string, unknown>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null) continue
+    const text = String(value).trim()
+    if (text) search.append(key, text)
+  }
+  const queryString = search.toString()
+  return queryString ? `${url}?${queryString}` : url
+}
+
+/** Optional JSON sections a campaign create or update accepts. */
+interface MailchimpCampaignOptionsParams {
+  campaignSettings?: unknown
+  recipients?: unknown
+  variateSettings?: unknown
+  rssOptions?: unknown
+  tracking?: unknown
+}
+
+/** The documented campaign sections that were given, parsed from JSON. */
+export function buildCampaignOptions(
+  params: MailchimpCampaignOptionsParams
+): Record<string, unknown> {
+  return filterUndefined({
+    settings: parseJsonObjectParam(params.campaignSettings, 'Campaign settings'),
+    recipients: parseJsonObjectParam(params.recipients, 'Recipients'),
+    variate_settings: parseJsonObjectParam(params.variateSettings, 'Variate settings'),
+    rss_opts: parseJsonObjectParam(params.rssOptions, 'RSS options'),
+    tracking: parseJsonObjectParam(params.tracking, 'Tracking'),
+  })
+}
+
+/** Optional fields a segment create or update accepts. */
+interface MailchimpSegmentBodyParams {
+  segmentName?: string
+  segmentOptions?: unknown
+  staticSegment?: unknown
+}
+
+/**
+ * The segment name, conditions, and static member emails that were given. Mailchimp refuses
+ * conditions together with a static list, so asking for both is refused here.
+ */
+export function buildSegmentBody(params: MailchimpSegmentBodyParams): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  if (params.segmentName) body.name = params.segmentName
+  const options = parseJsonObjectParam(params.segmentOptions, 'Segment options')
+  if (options) body.options = options
+  const staticSegment = parseEmailList(params.staticSegment)
+  if (staticSegment) {
+    if (options) throw new Error('Use either segment options or static segment emails, not both')
+    body.static_segment = staticSegment
+  }
+  return body
+}
+
+/**
+ * Emails from a comma- or newline-separated list or a JSON array. Only an explicit `[]` is an
+ * empty list, which Mailchimp reads as removing every member of a static segment.
+ */
+function parseEmailList(raw: unknown): string[] | undefined {
+  if (typeof raw === 'string' && raw.trim() && !raw.trim().startsWith('[')) {
+    const emails = raw
+      .split(/[,\n]/)
+      .map((email) => email.trim())
+      .filter(Boolean)
+    return emails.length > 0 ? emails : undefined
+  }
+  const parsed = parseJsonParam(raw, 'Static segment emails')
+  if (parsed === undefined) return undefined
+  if (!Array.isArray(parsed)) throw new Error('Static segment emails must be a list of emails')
+  return parsed.map((email) => String(email).trim()).filter(Boolean)
+}
+
+/** Optional merge field settings shared by create and update. */
+interface MailchimpMergeFieldBodyParams {
+  mergeName?: string
+  mergeTag?: string
+  mergeRequired?: boolean | string
+  mergePublic?: boolean | string
+  defaultValue?: string
+  helpText?: string
+  displayOrder?: number | string
+  mergeOptions?: unknown
+}
+
+/** The documented merge field settings that were given. */
+export function buildMergeFieldBody(
+  params: MailchimpMergeFieldBodyParams
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  if (params.mergeName) body.name = params.mergeName
+  if (params.mergeTag?.trim()) body.tag = params.mergeTag.trim()
+  const required = toBooleanFromInput(params.mergeRequired)
+  if (required !== undefined) body.required = required
+  const isPublic = toBooleanFromInput(params.mergePublic)
+  if (isPublic !== undefined) body.public = isPublic
+  if (params.defaultValue) body.default_value = params.defaultValue
+  if (params.helpText) body.help_text = params.helpText
+  const displayOrder = parseIntegerParam(params.displayOrder, 'Display order')
+  if (displayOrder !== undefined) body.display_order = displayOrder
+  const options = parseJsonObjectParam(params.mergeOptions, 'Merge field options')
+  if (options) body.options = options
+  return body
 }

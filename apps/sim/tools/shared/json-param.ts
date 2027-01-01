@@ -36,3 +36,17 @@ export function readJsonObject(
   if (!isRecordLike(parsed)) throw new Error(message)
   return parsed
 }
+
+/**
+ * Like {@link parseJsonParam}, but the value must be a JSON object. Blank means absent.
+ * @throws `${label} must be valid JSON` for bad JSON, `${label} must be a JSON object` otherwise
+ */
+export function parseJsonObjectParam(
+  value: unknown,
+  label: string
+): Record<string, unknown> | undefined {
+  const parsed = parseJsonParam(value, label)
+  if (parsed === undefined) return undefined
+  if (!isRecordLike(parsed)) throw new Error(`${label} must be a JSON object`)
+  return parsed
+}
