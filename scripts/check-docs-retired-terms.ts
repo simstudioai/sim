@@ -9,8 +9,9 @@
  * - every row menu is `⋯`, never `⋮`;
  * - the builder's canvas modes are **Mover** and **Pointer**, not Hand or Select mode.
  *
- * Generated pages are not read: `integrations/**` and `models/**` come from the block and model
- * registries, and `cli/**` documents a real terminal. Fix the page to the name the app shows.
+ * Generated text is not read: `models/**` comes from the model registry and `cli/**` documents a
+ * real terminal, and of an `integrations/**` page only its hand-written `MANUAL-CONTENT` sections
+ * are read, since the rest comes from the block registry. Fix the page to the name the app shows.
  *
  * Usage: bun run check:docs-retired-terms
  */
@@ -21,7 +22,10 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DOCS = 'apps/docs/content/docs/'
-const EXCLUDED_DOCS = [/\/integrations\//, /\/models\//, /\/cli\//]
+const EXCLUDED_DOCS = [/\/models\//, /\/cli\//]
+const GENERATED_DOCS = /\/integrations\//
+const MANUAL_CONTENT_START = /\{\/\*\s*MANUAL-CONTENT-START:\w+\s*\*\/\}/
+const MANUAL_CONTENT_END = /\{\/\*\s*MANUAL-CONTENT-END\s*\*\/\}/
 
 const RETIRED: { pattern: RegExp; use: string }[] = [
   {
@@ -40,10 +44,20 @@ export interface RetiredTermFinding {
   use: string
 }
 
-/** The retired phrases one docs page uses, with what to write instead. */
-export function findRetiredTerms(mdx: string): RetiredTermFinding[] {
+/**
+ * The retired phrases one docs page uses, with what to write instead; with `manualContentOnly`,
+ * only inside its `MANUAL-CONTENT` sections.
+ */
+export function findRetiredTerms(
+  mdx: string,
+  { manualContentOnly = false }: { manualContentOnly?: boolean } = {}
+): RetiredTermFinding[] {
   const findings: RetiredTermFinding[] = []
+  let inManualContent = false
   mdx.split('\n').forEach((line, index) => {
+    if (MANUAL_CONTENT_START.test(line)) inManualContent = true
+    if (MANUAL_CONTENT_END.test(line)) inManualContent = false
+    if (manualContentOnly && !inManualContent) return
     for (const { pattern, use } of RETIRED) {
       const match = line.match(pattern)
       if (match) findings.push({ line: index + 1, text: match[0], use })
@@ -66,7 +80,9 @@ function main(): void {
         !EXCLUDED_DOCS.some((pattern) => pattern.test(file))
     )
   const findings = docs.flatMap((doc) =>
-    findRetiredTerms(readFileSync(path.join(ROOT, doc), 'utf8')).map((finding) => ({
+    findRetiredTerms(readFileSync(path.join(ROOT, doc), 'utf8'), {
+      manualContentOnly: GENERATED_DOCS.test(doc),
+    }).map((finding) => ({
       doc,
       ...finding,
     }))

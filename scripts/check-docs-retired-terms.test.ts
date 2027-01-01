@@ -31,4 +31,14 @@ describe('docs retired terms', () => {
       )
     ).toEqual([])
   })
+
+  it('reads only the hand-written sections of a generated integration page', () => {
+    const page =
+      '| `fileData` | json | File, or text in advanced mode |\n' +
+      '{/* MANUAL-CONTENT-START:usage */}\nSwitch a field to advanced mode.\n{/* MANUAL-CONTENT-END */}\n' +
+      'Generated advanced mode text.'
+    expect(
+      findRetiredTerms(page, { manualContentOnly: true }).map(({ line, text }) => [line, text])
+    ).toEqual([[3, 'advanced mode']])
+  })
 })
