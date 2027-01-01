@@ -23,11 +23,11 @@ import type { ResourceScope } from '@/lib/core/resource-scope'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { ConnectorSettingsFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/connector-settings-fields'
+import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/use-connector-settings-form'
 import { ConnectorActionFeedback } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-actions'
 import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-state'
 import { useConnectorActions } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
-import { ConnectorSettingsFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/connector-settings-fields'
-import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/use-connector-settings-form'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import {
   isConnectorSyncingOrPending,
