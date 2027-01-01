@@ -70,6 +70,8 @@ interface NativeProvider {
   requiresEveryTerm?: true
   /** Items carry no modification time, so an updated-date filter matches none of them. */
   noModifiedDate?: true
+  /** Search refuses a query without terms, whatever its filters. */
+  requiresTerms?: true
   /**
    * Full text for a search preview, for providers whose search returns only an excerpt or
    * metadata. At most one request; undefined for kinds without a cheap text form.
@@ -98,6 +100,7 @@ interface ManagedMcpProvider {
 const LIVE_SEARCH_PROVIDERS = {
   hex: {
     transport: 'managed_mcp',
+    requiresTerms: true,
     guide: {
       syntax:
         'Nonempty plain project search terms, at most 400 characters, without wildcards. Searches published and unpublished projects and verifies at most ten candidates. No search continuation or whole-workspace inventory is available.',
@@ -291,6 +294,7 @@ const LIVE_SEARCH_PROVIDERS = {
     read: (client, reference, options) => readJama(client, reference, options.origin),
   },
   flow: {
+    requiresTerms: true,
     guide: {
       syntax:
         'Nonempty plain text up to 1024 characters, searched by Flow across accessible engineering items. Results are bounded; the API provides no search cursor.',
@@ -337,6 +341,7 @@ const LIVE_SEARCH_PROVIDERS = {
   },
   airtable: {
     noModifiedDate: true,
+    requiresTerms: true,
     guide: {
       syntax:
         'Nonempty plain keywords. Airtable has no search API, so Sim keeps records whose text fields (text, long text, rich text, email, URL, phone and single select) contain every query word, case-insensitively, up to six words. Quotes, grouping and AND/OR are ignored and -word or NOT word drops that word. Only records containing every word return, so use fewer, distinctive words. Without project it searches the first 7 readable bases the member granted, at least 3 tables per base and up to 10 when fewer bases are granted, 20 records per table, with no continuation. All nativeQueries of one search share 24 table searches per base, so split alternatives across queries only when needed.',

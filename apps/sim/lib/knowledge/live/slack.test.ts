@@ -392,6 +392,21 @@ describe('Slack search rate limits', () => {
     })
   })
 
+  it('paces a rate limit Slack reports in the response body the same way', async () => {
+    const api = fileClient({})
+    api.json.mockResolvedValue({ ok: false, error: 'ratelimited' })
+    const refusal = await searchSlack(api, {
+      query: 'plan',
+      limit: 10,
+      scopes: ['search:read.public'],
+    }).catch((error: unknown) => error)
+    expect(refusal).toMatchObject({
+      status: 'rate_limited',
+      diagnosticCode: 'provider_rate_limited',
+      message: expect.stringContaining('about a minute'),
+    })
+  })
+
   it('says when to search again when Slack names the wait', async () => {
     expect(await refusedWith(slackLimit(45))).toMatchObject({
       retryAfterSeconds: 45,

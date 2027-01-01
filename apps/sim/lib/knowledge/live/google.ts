@@ -136,7 +136,7 @@ export async function searchDrive(
     documents,
     // Drive keeps relevance order for a fullText query, whatever orderBy asks.
     ...(direction &&
-    !query.includes('fullText') &&
+    !/\bfullText\s+contains\b/i.test(query) &&
     inSourceDateOrder(documents, 'google_drive', direction)
       ? { dateOrdered: true as const }
       : {}),

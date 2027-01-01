@@ -95,6 +95,14 @@ describe('Drive date order', () => {
     expect((await searchDrive(listing(inOrder), newest)).dateOrdered).toBe(true)
   })
 
+  it('trusts the order of a native query that only names fullText inside a value', async () => {
+    const page = await searchDrive(listing(inOrder), {
+      ...newest,
+      native: { provider: 'google_drive', query: "name contains 'fullText notes'" },
+    })
+    expect(page.dateOrdered).toBe(true)
+  })
+
   it('does not trust the order of a text search, which Drive ranks by relevance', async () => {
     const page = await searchDrive(listing(inOrder), { ...newest, query: 'launch' })
     expect(page.dateOrdered).toBeUndefined()
