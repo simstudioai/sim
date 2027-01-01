@@ -463,6 +463,7 @@ function SlashCommandsEditor({ commands, onChange, error }: SlashCommandsEditorP
     <ChipModalField type='custom' title='Slash commands' error={error}>
       <Chip
         className='w-fit'
+        edge='start'
         leftIcon={Plus}
         onClick={addCommand}
         disabled={atLimit}

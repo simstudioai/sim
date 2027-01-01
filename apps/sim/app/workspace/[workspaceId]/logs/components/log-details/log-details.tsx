@@ -286,7 +286,7 @@ export function LogDetailsContent({
                     rel='noopener noreferrer'
                     prefetch={false}
                     className={cn(
-                      'group -mx-1.5 -my-0.5 flex w-fit max-w-[calc(100%+0.75rem)] min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover-hover:bg-[var(--surface-hover)]',
+                      'group -my-0.5 -mr-1.5 -ml-1 flex w-fit max-w-[calc(100%+0.625rem)] min-w-0 items-center gap-1.5 rounded-md py-0.5 pr-1.5 pl-1 transition-colors hover-hover:bg-[var(--surface-hover)]',
                       focusRingClass
                     )}
                   >
