@@ -212,8 +212,8 @@ function firstSignInText(isAutomatic: boolean, seatClass: SeatClass): string {
     return 'Invite or provision new members before they sign in. Existing members keep access'
   }
   return seatClass === 'search'
-    ? 'New users join with Sim Search only and use no seat. SCIM rules can turn this off'
-    : 'New users join as Members and use a seat, without workspace access. SCIM rules can turn this off'
+    ? "New users join with Sim Search only and don't use a seat. SCIM rules can turn this off"
+    : 'New users join as members and use a seat, without workspace access. SCIM rules can turn this off'
 }
 
 type ProviderFormData = typeof DEFAULT_FORM_DATA

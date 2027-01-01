@@ -3,6 +3,7 @@
 import type { ComponentProps } from 'react'
 import { Badge } from '@sim/emcn'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
+import { SEAT_CLASS_LABELS } from '@/components/permissions'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import type {
@@ -90,7 +91,7 @@ export function OrganizationMemberDirectory({
           (member.suspendedAt || searchOnly) && (
             <>
               {member.suspendedAt && <Badge>Deactivated</Badge>}
-              {searchOnly && <Badge>Search-only</Badge>}
+              {searchOnly && <Badge>{SEAT_CLASS_LABELS.search}</Badge>}
             </>
           )
         }
@@ -119,7 +120,7 @@ export function OrganizationMemberDirectory({
         invitation.workspaces.length > 0
           ? `Invite pending · ${describeGrants(invitation.workspaces)}`
           : isSearchOnlySeat(invitation.seatClass)
-            ? 'Invite pending · Search-only'
+            ? `Invite pending · ${SEAT_CLASS_LABELS.search}`
             : 'Invite pending'
       }
       role={

@@ -198,7 +198,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
 
     try {
       if (!hasAvailableSlots(createTagForm.fieldType)) {
-        throw new Error(`No ${createTagForm.fieldType} tag slots left`)
+        throw new Error(`${FIELD_TYPE_LABELS[createTagForm.fieldType]} tag limit reached`)
       }
 
       await createTagMutation.mutateAsync({

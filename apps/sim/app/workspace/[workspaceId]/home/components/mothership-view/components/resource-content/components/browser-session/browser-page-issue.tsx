@@ -230,8 +230,8 @@ export function BrowserPageIssueView({ issue, onReload, focusRecovery }: Browser
             <li key={suggestion}>{suggestion}</li>
           ))}
         </ul>
-        <p className='mt-3 font-mono text-caption break-all text-[var(--text-muted)]'>
-          {copy.code}
+        <p className='mt-3 text-caption break-all text-[var(--text-muted)]'>
+          Error code: <span className='font-mono'>{copy.code}</span>
         </p>
         <div className='mt-3 flex items-center gap-2'>
           <Chip leftIcon={RefreshCw} onClick={onReload}>

@@ -493,7 +493,6 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
               hasCopyContent={Boolean(getOrchestratorMessageText(blocks, message.content).trim())}
               prepareContentForCopy={prepareContentForCopy}
               userQuery={precedingUserContent}
-              requestId={message.requestId}
               messageId={message.id}
             />
           ) : undefined

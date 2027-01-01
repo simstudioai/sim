@@ -979,7 +979,7 @@ export function SecretsEditor({
           onPaste={(e) => handlePaste(e, originalIndex)}
           unmasked={isConflicted}
           readOnly={isConflicted}
-          placeholder={isConflicted ? 'Overridden by workspace' : 'sk-…'}
+          placeholder={isConflicted ? 'Overridden by a workspace secret' : 'sk-…'}
           name={`env_variable_value_${envVar.id || originalIndex}_${autofillSalt}`}
           className={cn('font-mono', isConflicted && 'cursor-not-allowed')}
         />

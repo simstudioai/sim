@@ -14,6 +14,11 @@ import { acceptInvitationContract, type MyInvitation } from '@/lib/api/contracts
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { describeInvitationAcceptance } from '@/lib/invitations/acceptance-notice'
+import {
+  getInvitationErrorMessage,
+  type InvitationErrorCode,
+  isInvitationErrorCode,
+} from '@/lib/invitations/error-messages'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildAuthCrossLink, buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure, InviteLayout, InviteStatusCard } from '@/app/invite/components'
@@ -118,165 +123,65 @@ function runBestEffortCacheRefresh(cache: string, refresh: () => Promise<unknown
     })
 }
 
-type InviteErrorCode =
-  | 'missing-token'
-  | 'invalid-token'
-  | 'expired'
-  | 'already-processed'
-  | 'already-accepted'
-  | 'declined'
-  | 'cancelled'
-  | 'email-mismatch'
-  | 'email-not-verified'
-  | 'workspace-not-found'
-  | 'disclosure-outdated'
-  | 'user-not-found'
-  | 'already-member'
-  | 'already-in-organization'
-  | 'search-only-member'
-  | 'no-seats-available'
-  | 'upgrade-required'
-  | 'external-requires-paid-plan'
-  | 'invalid-invitation'
-  | 'missing-invitation-id'
-  | 'server-error'
-  | 'unauthorized'
-  | 'forbidden'
-  | 'network-error'
-  | 'unknown'
+type InviteErrorCode = InvitationErrorCode | 'unknown'
 
-interface InviteError {
-  code: InviteErrorCode
-  message: string
+interface InviteErrorBehaviour {
   requiresAuth?: boolean
   canRetry?: boolean
   canOpenApp?: boolean
 }
 
-function getInviteError(code: string): InviteError {
-  const errorMap: Record<string, InviteError> = {
-    'missing-token': {
-      code: 'missing-token',
-      message: 'This invitation link is invalid.',
-    },
-    'invalid-token': {
-      code: 'invalid-token',
-      message: 'This invitation link is invalid or has already been used.',
-    },
-    expired: {
-      code: 'expired',
-      message: 'This invitation has expired. Ask for a new one.',
-    },
-    'already-processed': {
-      code: 'already-processed',
-      message: 'This invitation has already been accepted or declined.',
-    },
-    'already-accepted': {
-      code: 'already-accepted',
-      message: 'You have already accepted this invitation.',
-      canOpenApp: true,
-    },
-    declined: {
-      code: 'declined',
-      message: 'You declined this invitation. Ask for a new one to join.',
-    },
-    cancelled: {
-      code: 'cancelled',
-      message: 'This invitation was cancelled. Ask for a new one to join.',
-    },
-    'email-mismatch': {
-      code: 'email-mismatch',
-      message: 'This invitation was sent to a different email address.',
-      requiresAuth: true,
-    },
-    'email-not-verified': {
-      code: 'email-not-verified',
-      message: 'Verify your email address to accept this invitation.',
-    },
-    'workspace-not-found': {
-      code: 'workspace-not-found',
-      message: "The workspace for this invitation couldn't be found.",
-    },
-    'disclosure-outdated': {
-      code: 'disclosure-outdated',
-      message: 'Your workspaces changed. Review the update and accept again.',
-      canRetry: true,
-    },
-    'user-not-found': {
-      code: 'user-not-found',
-      message: "Your account couldn't be found. Sign out and sign back in.",
-      requiresAuth: true,
-    },
-    'already-member': {
-      code: 'already-member',
-      message: "You're already a member.",
-    },
-    'already-in-organization': {
-      code: 'already-in-organization',
-      message: "You're already in an organization. Leave it before accepting.",
-    },
-    'search-only-member': {
-      code: 'search-only-member',
-      message:
-        "You have Search-only access here, so you can't join its workspaces. Ask an admin for Platform access, then accept again.",
-      canRetry: true,
-      canOpenApp: true,
-    },
-    'no-seats-available': {
-      code: 'no-seats-available',
-      message: 'This organization has no seats left. Ask an admin to add seats, then try again.',
-      canRetry: true,
-    },
-    'upgrade-required': {
-      code: 'upgrade-required',
-      message:
-        'The workspace owner needs an active paid plan before you can join. Ask them to upgrade, then try again.',
-      canRetry: true,
-    },
-    'external-requires-paid-plan': {
-      code: 'external-requires-paid-plan',
-      message:
-        'External collaborators need their own paid plan. Upgrade, or ask the organization to invite you as a member, which uses one of their seats.',
-      canRetry: true,
-    },
-    'invalid-invitation': {
-      code: 'invalid-invitation',
-      message: 'This invitation is invalid or unavailable.',
-    },
-    'not-found': {
-      code: 'invalid-invitation',
-      message: 'This invitation is invalid or unavailable.',
-    },
-    'server-error': {
-      code: 'server-error',
-      message: "Couldn't process your invitation. Try again later.",
-      canRetry: true,
-    },
-    unauthorized: {
-      code: 'unauthorized',
-      message: 'Sign in to accept this invitation.',
-      requiresAuth: true,
-    },
-    forbidden: {
-      code: 'forbidden',
-      message:
-        "You can't accept this invitation. Check that you're signed in with the right account.",
-      requiresAuth: true,
-    },
-    'network-error': {
-      code: 'network-error',
-      message: "Couldn't connect. Check your connection and try again.",
-      canRetry: true,
-    },
-  }
+interface InviteError extends InviteErrorBehaviour {
+  code: InviteErrorCode
+  message: string
+}
 
-  return (
-    errorMap[code] || {
+/** What this page offers for each failure; the wording is the shared invitation copy. */
+const INVITE_ERROR_BEHAVIOUR: Record<InvitationErrorCode, InviteErrorBehaviour> = {
+  'missing-token': {},
+  'invalid-token': {},
+  'invalid-invitation': {},
+  'not-found': {},
+  expired: {},
+  'already-processed': {},
+  'already-accepted': { canOpenApp: true },
+  declined: {},
+  cancelled: {},
+  'email-mismatch': { requiresAuth: true },
+  'email-not-verified': {},
+  'user-not-found': { requiresAuth: true },
+  'already-member': {},
+  'already-in-organization': {},
+  'search-only-member': { canRetry: true, canOpenApp: true },
+  'no-seats-available': { canRetry: true },
+  'upgrade-required': { canRetry: true },
+  'external-requires-paid-plan': { canRetry: true },
+  'disclosure-outdated': { canRetry: true },
+  'workspace-not-found': {},
+  'server-error': { canRetry: true },
+  unauthorized: { requiresAuth: true },
+  forbidden: { requiresAuth: true },
+  'network-error': { canRetry: true },
+}
+
+/** A public page writes its lines as sentences. */
+function asSentence(line: string): string {
+  return `${line}.`
+}
+
+function getInviteError(code: string): InviteError {
+  if (!isInvitationErrorCode(code)) {
+    return {
       code: 'unknown',
       message: "Couldn't process your invitation. Try again or contact support.",
       canRetry: true,
     }
-  )
+  }
+  return {
+    code,
+    message: asSentence(getInvitationErrorMessage(code, '')),
+    ...INVITE_ERROR_BEHAVIOUR[code],
+  }
 }
 
 const CLOSED_INVITATION_CODES: Record<string, InviteErrorCode> = {
@@ -305,11 +210,11 @@ function codeFromStatus(status: number): InviteErrorCode {
 }
 
 function codeFromApiClientError(error: ApiClientError): string {
-  if (error.code && getInviteError(error.code).code !== 'unknown') return error.code
+  if (error.code && isInvitationErrorCode(error.code)) return error.code
 
   if (error.body && typeof error.body === 'object') {
     const code = (error.body as { error?: unknown }).error
-    if (typeof code === 'string' && getInviteError(code).code !== 'unknown') return code
+    if (typeof code === 'string' && isInvitationErrorCode(code)) return code
   }
 
   return codeFromStatus(error.status)

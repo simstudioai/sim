@@ -187,7 +187,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
             />
           </SettingsRow>
           {!isExternal && (
-            <SettingsRow label='Access' description='Platform or Search only'>
+            <SettingsRow label='Access'>
               <SeatClassControl
                 organizationId={organizationId}
                 member={member}
