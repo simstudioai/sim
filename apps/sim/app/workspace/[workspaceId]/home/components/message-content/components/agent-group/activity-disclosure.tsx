@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useId } from 'react'
-import { ChevronDown, cn, Expandable, ExpandableContent } from '@sim/emcn'
+import { cn, DisclosureChevron, Expandable, ExpandableContent } from '@sim/emcn'
 import { ActivityViewport } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/activity-viewport'
 
 export interface ActivityDisclosureProps {
@@ -41,12 +41,11 @@ export function ActivityDisclosure({
           <span id={headerId} className='flex min-w-0'>
             {header}
           </span>
-          <ChevronDown
-            aria-hidden
+          <DisclosureChevron
+            expanded={expanded}
             className={cn(
-              'size-3.5 shrink-0 text-[var(--text-icon)] transition-[transform,opacity] duration-150',
               !expanded &&
-                '-rotate-90 opacity-0 group-hover/agent:opacity-100 group-focus-visible/agent:opacity-100'
+                'opacity-0 group-hover/agent:opacity-100 group-focus-visible/agent:opacity-100'
             )}
           />
         </button>

@@ -1,11 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { cn, DetailsPanel, EmptyLine, focusRingClass, SearchField } from '@sim/emcn'
+import {
+  cn,
+  DetailsPanel,
+  DetailsPanelHeader,
+  EmptyLine,
+  focusRingClass,
+  SearchField,
+} from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
 import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
-import { SidebarHeader } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { ALL_ENRICHMENTS } from '@/enrichments'
 import { getEnrichment } from '@/enrichments/registry'
 import type { EnrichmentConfig as EnrichmentDef } from '@/enrichments/types'
@@ -74,7 +80,7 @@ function EnrichmentsSidebarBody({
   if (editGroup && !editEnrichment) {
     return (
       <div className='flex h-full flex-col'>
-        <SidebarHeader title='Enrichment' onClose={onClose} />
+        <DetailsPanelHeader title='Enrichment' onClose={onClose} />
         <EmptyState
           inset='panel'
           title='Enrichment not found'
@@ -108,7 +114,7 @@ function EnrichmentsSidebarBody({
 
   return (
     <div className='flex h-full flex-col'>
-      <SidebarHeader title='Enrichments' onClose={onClose} />
+      <DetailsPanelHeader title='Enrichments' onClose={onClose} />
 
       <div className='px-2 pt-3'>
         <SearchField value={query} onChange={setQuery} placeholder='Search enrichments…' />

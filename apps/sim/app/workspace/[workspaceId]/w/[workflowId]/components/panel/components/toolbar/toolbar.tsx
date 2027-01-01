@@ -15,6 +15,7 @@ import {
   Button,
   chipVariants,
   cn,
+  DisclosureToggle,
   Expandable,
   ExpandableContent,
   focusRingClass,
@@ -28,7 +29,6 @@ import { RequestAccessModal } from '@/components/access-requests/request-access-
 import { captureEvent } from '@/lib/posthog/client'
 import { getTriggersForSidebar, hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { DisclosureToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/disclosure-toggle'
 import { PanelSectionHeader } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/panel-section-header'
 import {
   type DragItemInfo,

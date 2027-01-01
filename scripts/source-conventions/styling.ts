@@ -56,15 +56,24 @@
  *   `leading-none` (a glyph's box) is allowed. A mention chip that must scale with the heading it
  *   sits in keeps its unitless leading (`STOCK_LEADING_EXEMPT`). Read in UI modules, the shells
  *   and emcn's own source.
+ * - `disclosure-chevron` (`.claude/rules/emcn-components.md` → `DisclosureChevron`): a JSX `Chevron*` icon
+ *   with a `rotate-*` class, or a conditional choosing between two `Chevron*` icons (as components
+ *   or as elements). Show/hide is emcn's `DisclosureChevron` (right while collapsed, down while
+ *   open, one curve) or `DisclosureToggle`, so every expand gesture moves the same way. A menu
+ *   trigger turning with its menu's open state (`group-data-[state=open]:rotate-180`, as emcn's
+ *   `Combobox`) is not a disclosure and is allowed; so are the chevrons in
+ *   `CHEVRON_NOT_DISCLOSURE`. UI modules and the shells only; emcn's own source is not read.
  * - `scrim-colour` (`sim-styling.md` "Type, spacing, radii, shadows"): `bg-black` or
  *   `bg-black/N`. A dimmed backdrop is `bg-[var(--scrim)]` (`--scrim-media` behind a photo). The
  *   workflow canvas (`/w/[workflowId]/`) keeps its own palette and is not read. Read in UI
  *   modules, the shells and emcn's own source.
  */
 import {
+  attributeNamed,
   type Check,
   classTokens,
   jsxAttributeName,
+  jsxElementName,
   lineOf,
   type Node,
   propertyKeyName,
@@ -103,6 +112,8 @@ const FIXES = {
     'Use the line-height scale: `leading-4.5` (12px captions), `leading-5`, `leading-5.25`, `leading-6`, `leading-7`, `leading-body` (14px prose); `leading-none` for a glyph box (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
   'scrim-colour':
     'A backdrop dims with `bg-[var(--scrim)]` (`bg-[var(--scrim-media)]` behind a photo or video), never a raw `bg-black/…` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+  'disclosure-chevron':
+    'Render `<DisclosureChevron expanded={open} />` from `@sim/emcn` (a muted show/hide label is `DisclosureToggle`; a chip takes it as `rightAdornment`): it points right while collapsed and turns down on the shared curve. Never rotate or swap chevrons by hand (.claude/rules/emcn-components.md → `DisclosureChevron`).',
   'arbitrary-radius-shadow':
     'Use a radius or shadow token (`rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-card`, `rounded-2xl`; `shadow-subtle`, `shadow-medium`, `shadow-overlay`, `shadow-kbd`, …), or `rounded-[inherit]` / one `var(--…)` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
 }
@@ -373,6 +384,69 @@ const STOCK_LEADING_EXEMPT = new Set([
 
 const RAW_SCRIM = /^bg-black(?:\/\S+)?$/
 
+const CHEVRON = /^Chevron(?:Down|Right|Up|Left)$/
+
+/** A rotation behind a Radix open-state variant: a menu trigger following its menu, not a disclosure. */
+const MENU_STATE_VARIANT = /data-\[state=open\]:/
+
+/** Chevrons that point somewhere other than at content they show. */
+const CHEVRON_NOT_DISCLOSURE = new Set([
+  // The canvas-mode menu opens above its trigger; the chevron turns toward it while open.
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-controls/workflow-controls.tsx',
+  // The terminal's show/hide button points the way the panel will move.
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/components/toggle-button/toggle-button.tsx',
+])
+
+/** The chevron a JSX element or a bare component reference names, if it names one. */
+function chevronName(node: Node | undefined): string | undefined {
+  const current = unwrap(node)
+  if (!current) return undefined
+  const name =
+    current.type === 'JSXElement'
+      ? jsxElementName(current)
+      : current.type === 'Identifier'
+        ? (current.name as string)
+        : undefined
+  return name && CHEVRON.test(name) ? name : undefined
+}
+
+/** A `Chevron*` turned by a `rotate-*` class, or an open state swapping one chevron for another. */
+function findDisclosureChevrons(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type === 'JSXElement') {
+      const name = chevronName(node)
+      const attribute = name ? attributeNamed(node, 'className') : undefined
+      if (!name || !attribute) return
+      for (const { text, line } of stringChunks(attribute)) {
+        for (const { token, line: tokenLine } of classTokens(text, line)) {
+          if (!/^-?rotate-/.test(utilityOf(token))) continue
+          if (MENU_STATE_VARIANT.test(variantPrefixOf(token))) continue
+          violations.push({
+            rule: 'disclosure-chevron',
+            file,
+            line: tokenLine,
+            detail: `${name} ${token}`,
+          })
+        }
+      }
+      return
+    }
+    if (node.type !== 'ConditionalExpression') return
+    const consequent = chevronName(node.consequent as Node)
+    const alternate = chevronName(node.alternate as Node)
+    if (consequent && alternate && consequent !== alternate) {
+      violations.push({
+        rule: 'disclosure-chevron',
+        file,
+        line: lineOf(node),
+        detail: `${consequent} / ${alternate}`,
+      })
+    }
+  })
+  return violations
+}
+
 /** Every class token of a file that `matches`, reported under one rule. */
 function findTokens(
   file: string,
@@ -443,6 +517,14 @@ const CHECKS: Array<Check<StylingRule>> = [
       /leading-(?:tight|snug|normal|relaxed|loose|\[\d*\.?\d)/.test(f.source),
     find: (f, program) =>
       findTokens(f.path, program, 'stock-leading', (token) => STOCK_LEADING.test(utilityOf(token))),
+  },
+  {
+    wants: (f) =>
+      f.styled &&
+      f.tsx &&
+      !CHEVRON_NOT_DISCLOSURE.has(f.path) &&
+      /\bChevron(?:Down|Right|Up|Left)\b/.test(f.source),
+    find: (f, program) => findDisclosureChevrons(f.path, program),
   },
   {
     wants: (f) =>

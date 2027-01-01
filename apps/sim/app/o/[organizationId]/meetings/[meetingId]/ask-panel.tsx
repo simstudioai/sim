@@ -1,8 +1,7 @@
 'use client'
 
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
-import { Button, Chip, cn, ComposerSubmitButton } from '@sim/emcn'
-import { X } from '@sim/emcn/icons'
+import { Chip, cn, ComposerSubmitButton, DetailsPanelHeader } from '@sim/emcn'
 import { noop } from '@sim/utils/helpers'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
@@ -247,12 +246,7 @@ export function AskPanel({ className, onClose, ...props }: AskPanelProps) {
         className
       )}
     >
-      <div className='flex h-12 shrink-0 items-center gap-1 px-4'>
-        <h2 className='min-w-0 flex-1 text-sm text-[var(--text-primary)]'>Ask</h2>
-        <Button variant='quiet' size='icon-sm' aria-label='Close Ask' onClick={onClose}>
-          <X className='size-3.5' />
-        </Button>
-      </div>
+      <DetailsPanelHeader title='Ask' onClose={onClose} closeLabel='Close Ask' />
       <Ask {...props} />
     </aside>
   )

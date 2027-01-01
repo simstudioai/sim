@@ -6,13 +6,13 @@ import {
   ActivityRow,
   Chip,
   cn,
+  DisclosureChevron,
   Expandable,
   ExpandableContent,
   focusRingOutsetClass,
   type MenuAction,
   RowActionsMenu,
 } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -209,12 +209,7 @@ function StepRow({ count, onDone, onGone, ...listProps }: StepRowProps) {
             <span className='text-[var(--text-primary)]'>{title}</span>
             <span className='text-caption text-pretty text-[var(--text-muted)]'>{detail}</span>
           </span>
-          <ChevronDown
-            className={cn(
-              'mt-0.75 size-3.5 shrink-0 text-[var(--text-icon)] transition-transform',
-              open && 'rotate-180'
-            )}
-          />
+          <DisclosureChevron expanded={open} className='mt-0.75' />
         </button>
         <ExpandableContent>
           <StepList

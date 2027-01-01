@@ -11,6 +11,7 @@ import {
   ChipModalHeader,
   ChipSwitch,
   cn,
+  DisclosureChevron,
   EmptyLine,
   OverflowText,
   scrollFadeAttributes,
@@ -18,7 +19,6 @@ import {
   SearchField,
   useScrollEdges,
 } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
 import { accessItemKey } from '@/lib/permission-groups/access-items'
 import { PLATFORM_CATEGORY_ORDER, PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import { OAUTH_APP_IDS, OAUTH_APPS } from '@/lib/permission-groups/oauth-apps'
@@ -266,12 +266,7 @@ export function GrantItemPicker({
               aria-label={`${isExpanded ? 'Hide' : 'Show'} ${item.label} options`}
               onClick={() => toggleExpanded(item.key)}
             >
-              <ChevronDown
-                className={cn(
-                  'size-3.5 text-[var(--text-icon)] transition-transform motion-reduce:transition-none',
-                  isExpanded && 'rotate-180'
-                )}
-              />
+              <DisclosureChevron expanded={isExpanded} />
             </Button>
           ) : undefined
         }

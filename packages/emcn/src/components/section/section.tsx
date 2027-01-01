@@ -1,10 +1,10 @@
 'use client'
 
 import { Children, isValidElement, type ReactNode, useId, useState } from 'react'
-import { ChevronDown } from '../../icons'
 import { cn } from '../../lib/cn'
 import { ActivityRow } from '../activity-row/activity-row'
-import { disclosureChevronClass, focusRingClass } from '../chip/chrome'
+import { DisclosureChevron } from '../chip/chevron'
+import { focusRingClass } from '../chip/chrome'
 import { EmptyLine } from '../empty-line/empty-line'
 import { OverflowText } from '../overflow-text/overflow-text'
 
@@ -151,12 +151,9 @@ export function Section({
                 className={cn('group/toggle cursor-pointer', COLLAPSE_TITLE_CLASS, focusRingClass)}
               >
                 {title}
-                <ChevronDown
-                  className={cn(
-                    disclosureChevronClass,
-                    'opacity-0 group-hover/section:opacity-100 group-focus-visible/toggle:opacity-100 max-md:pointer-coarse:opacity-100',
-                    !open && '-rotate-90'
-                  )}
+                <DisclosureChevron
+                  expanded={open}
+                  className='opacity-0 group-hover/section:opacity-100 group-focus-visible/toggle:opacity-100 max-md:pointer-coarse:opacity-100'
                 />
               </button>
             )}

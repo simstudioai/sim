@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, cn, disclosureChevronClass, EmptyLine, PanelResizer } from '@sim/emcn'
+import { cn, DisclosureChevron, EmptyLine, PanelResizer } from '@sim/emcn'
 import { formatDuration } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
@@ -156,9 +156,7 @@ const IterationNodeRow = memo(function IterationNodeRow({
           <span className={hasError ? ROW_STYLES.labelError : ROW_STYLES.label}>
             {iterationLabel}
           </span>
-          {hasChildren && (
-            <ChevronDown className={cn(disclosureChevronClass, !isExpanded && '-rotate-90')} />
-          )}
+          {hasChildren && <DisclosureChevron expanded={isExpanded} />}
         </span>
         <span className={cn(ROW_STYLES.status, !hasRunningChild && ROW_STYLES.statusIdle)}>
           <StatusDisplay
@@ -232,9 +230,7 @@ const SubflowNodeRow = memo(function SubflowNodeRow({
         <span className={ROW_STYLES.content}>
           <EntryBlockTile blockType={entry.blockType} />
           <span className={hasError ? ROW_STYLES.labelError : ROW_STYLES.label}>{displayName}</span>
-          {hasChildren && (
-            <ChevronDown className={cn(disclosureChevronClass, !isExpanded && '-rotate-90')} />
-          )}
+          {hasChildren && <DisclosureChevron expanded={isExpanded} />}
         </span>
         <span className={cn(ROW_STYLES.status, !hasRunningDescendant && ROW_STYLES.statusIdle)}>
           <StatusDisplay
@@ -319,9 +315,7 @@ const WorkflowNodeRow = memo(function WorkflowNodeRow({
           <span className={hasError ? ROW_STYLES.labelError : ROW_STYLES.label}>
             {entry.blockName}
           </span>
-          {hasChildren && (
-            <ChevronDown className={cn(disclosureChevronClass, !isExpanded && '-rotate-90')} />
-          )}
+          {hasChildren && <DisclosureChevron expanded={isExpanded} />}
         </span>
         <span className={cn(ROW_STYLES.status, !hasRunningDescendant && ROW_STYLES.statusIdle)}>
           <StatusDisplay

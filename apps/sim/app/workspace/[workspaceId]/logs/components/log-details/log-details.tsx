@@ -1,19 +1,22 @@
 'use client'
 
-import { memo, type ReactNode, type Ref, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, type Ref, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   Button,
   Chip,
   ChipSwitch,
   cn,
   CopyButton,
+  DetailsCard,
+  DetailsCardRow,
   DetailsPanel,
+  DetailsPanelHeader,
   focusRingClass,
   isOverlayOpen,
   Redo,
   Tooltip,
 } from '@sim/emcn'
-import { ChevronDown, ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
+import { ChevronDown, ChevronUp, Workflow, Wrench } from '@sim/emcn/icons'
 import { formatCount, formatDuration } from '@sim/utils/formatting'
 import { isRecordLike } from '@sim/utils/object'
 import Link from 'next/link'
@@ -115,8 +118,6 @@ const LOG_DETAILS_TABS: { value: LogDetailsTab; label: string }[] = [
 interface LogDetailsContentProps {
   log: WorkflowLogRow
   onActiveTabChange?: (tab: LogDetailsTab) => void
-  /** The side panel's own controls (previous, next, close). Given, the content renders the panel header. */
-  panelControls?: ReactNode
   /** Run again; left out for someone who can't edit, which hides the action. */
   onRetryExecution?: () => void
   isRetryPending?: boolean
@@ -125,7 +126,6 @@ interface LogDetailsContentProps {
 export function LogDetailsContent({
   log,
   onActiveTabChange,
-  panelControls,
   onRetryExecution,
   isRetryPending = false,
 }: LogDetailsContentProps) {
@@ -254,238 +254,188 @@ export function LogDetailsContent({
     log.status === 'failed' && (!!failureMessage || canTroubleshoot || canRunAgain)
 
   return (
-    <>
-      {panelControls !== undefined && (
-        <div className='flex items-center justify-between'>
-          <h2 className='text-sm text-[var(--text-primary)]'>Log details</h2>
-          <div className='flex items-center gap-0.5'>{panelControls}</div>
-        </div>
-      )}
-      <div className='mt-4 flex min-h-0 flex-1 flex-col'>
-        <ChipSwitch
-          className='shrink-0 self-start'
-          options={showTraceTab ? LOG_DETAILS_TABS : LOG_DETAILS_TABS.slice(0, 1)}
-          value={resolvedTab}
-          onChange={setActiveTab}
-          aria-label='Log details view'
-        />
+    <div className='mt-4 flex min-h-0 flex-1 flex-col'>
+      <ChipSwitch
+        className='shrink-0 self-start'
+        options={showTraceTab ? LOG_DETAILS_TABS : LOG_DETAILS_TABS.slice(0, 1)}
+        value={resolvedTab}
+        onChange={setActiveTab}
+        aria-label='Log details view'
+      />
 
-        {/* Overview Tab */}
-        {resolvedTab === 'overview' && (
-          <div ref={scrollAreaRef} className='mt-4 min-h-0 flex-1 overflow-y-auto'>
-            <div className='flex flex-col gap-2.5 pb-4'>
-              {/* Timestamp + Workflow header */}
-              <div className='grid grid-cols-2 gap-x-3 pb-0.5'>
-                <div className='flex min-w-0 flex-col gap-0.5'>
-                  <span className='text-caption text-[var(--text-muted)]'>Timestamp</span>
-                  <span className='text-sm text-[var(--text-muted)] tabular-nums'>
-                    {formatDayTime(log.createdAt)}
-                  </span>
-                </div>
-                <div className='flex min-w-0 flex-col gap-0.5'>
-                  <span className='text-caption text-[var(--text-muted)]'>
-                    {log.trigger === 'mothership' ? 'Job' : 'Workflow'}
-                  </span>
-                  {openableWorkflowId ? (
-                    <Link
-                      href={workflowEditorPath(workspaceId, openableWorkflowId)}
-                      target='_blank'
-                      rel='noopener noreferrer'
-                      prefetch={false}
-                      className={cn(
-                        'group -mx-1.5 -my-0.5 flex w-fit max-w-[calc(100%+0.75rem)] min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover-hover:bg-[var(--surface-hover)]',
-                        focusRingClass
-                      )}
-                    >
-                      <Workflow className='size-3.5 shrink-0 text-[var(--text-icon)]' />
-                      <span className='min-w-0 truncate text-sm text-[var(--text-muted)] transition-colors group-hover:text-[var(--text-primary)] group-focus-visible:text-[var(--text-primary)]'>
-                        {workflowLabel}
-                      </span>
-                      <span className='sr-only'>(opens in a new tab)</span>
-                    </Link>
-                  ) : (
-                    <div className='flex min-w-0 items-center gap-1.5'>
-                      <Workflow className='size-3.5 shrink-0 text-[var(--text-icon)]' />
-                      <span className='min-w-0 truncate text-sm text-[var(--text-muted)]'>
-                        {workflowLabel}
-                      </span>
-                    </div>
-                  )}
-                </div>
+      {/* Overview Tab */}
+      {resolvedTab === 'overview' && (
+        <div ref={scrollAreaRef} className='mt-4 min-h-0 flex-1 overflow-y-auto'>
+          <div className='flex flex-col gap-2.5 pb-4'>
+            {/* Timestamp + Workflow header */}
+            <div className='grid grid-cols-2 gap-x-3 pb-0.5'>
+              <div className='flex min-w-0 flex-col gap-0.5'>
+                <span className='text-caption text-[var(--text-muted)]'>Timestamp</span>
+                <span className='text-sm text-[var(--text-muted)] tabular-nums'>
+                  {formatDayTime(log.createdAt)}
+                </span>
               </div>
-
-              {showFailure && (
-                <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
-                  <span className='text-caption text-[var(--text-error)]'>Error</span>
-                  {failureMessage && (
-                    <p className='max-h-30 overflow-y-auto text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
-                      {failureMessage}
-                    </p>
-                  )}
-                  {(canTroubleshoot || canRunAgain) && (
-                    <div className='flex flex-wrap items-center gap-1.5'>
-                      {canTroubleshoot && (
-                        <Chip size='sm' leftIcon={Wrench} onClick={() => fixInChat(log)}>
-                          Fix in chat
-                        </Chip>
-                      )}
-                      {canRunAgain && (
-                        <Chip
-                          size='sm'
-                          leftIcon={Redo}
-                          onClick={onRetryExecution}
-                          disabled={isRetryPending}
-                        >
-                          {isRetryPending ? 'Starting…' : 'Run again'}
-                        </Chip>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Details Section */}
-              <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)]'>
-                {log.executionId && (
-                  <div className='flex h-10 min-w-0 items-center justify-between gap-4 px-3'>
-                    <span className='shrink-0 text-caption text-[var(--text-muted)]'>Run ID</span>
-                    <div className='flex min-w-0 items-center gap-1'>
-                      <span className='min-w-0 truncate text-caption text-[var(--text-muted)] tabular-nums'>
-                        {log.executionId}
-                      </span>
-                      <CopyButton value={log.executionId} label='Copy run ID' />
-                    </div>
-                  </div>
-                )}
-
-                <div className='flex h-10 items-center justify-between px-3'>
-                  <span className='text-caption text-[var(--text-muted)]'>Status</span>
-                  <RunStatusText status={logStatus} className='text-caption' />
-                </div>
-
-                {/* Trigger */}
-                <div className='flex h-10 items-center justify-between px-3'>
-                  <span className='text-caption text-[var(--text-muted)]'>Trigger</span>
-                  {log.trigger ? (
-                    <TriggerLabel trigger={log.trigger} className='text-caption' />
-                  ) : (
-                    <span className='text-caption text-[var(--text-muted)]'>None</span>
-                  )}
-                </div>
-
-                {/* Duration */}
-                <div className='flex h-10 items-center justify-between px-3'>
-                  <span className='text-caption text-[var(--text-muted)]'>Duration</span>
-                  <span className='text-caption text-[var(--text-muted)] tabular-nums'>
-                    {formatDuration(log.duration, { precision: 2 }) || '—'}
-                  </span>
-                </div>
-
-                {/* Version */}
-                {log.deploymentVersion && (
-                  <div className='flex h-10 items-center gap-2 px-3'>
-                    <span className='shrink-0 text-caption text-[var(--text-muted)]'>Version</span>
-                    <div className='flex w-0 flex-1 justify-end'>
-                      <span className='truncate text-caption text-[var(--text-muted)]'>
-                        {log.deploymentVersionName || `v${log.deploymentVersion}`}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Workflow input */}
-              {isWorkflowExecutionLog && workflowInput && canViewTrace && (
-                <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
-                  <span className='text-caption text-[var(--text-muted)]'>Workflow input</span>
-                  <WorkflowOutputSection output={workflowInput} />
-                </div>
-              )}
-
-              {/* Workflow output */}
-              {isWorkflowExecutionLog && workflowOutput && canViewTrace && (
-                <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
-                  <span
+              <div className='flex min-w-0 flex-col gap-0.5'>
+                <span className='text-caption text-[var(--text-muted)]'>
+                  {log.trigger === 'mothership' ? 'Job' : 'Workflow'}
+                </span>
+                {openableWorkflowId ? (
+                  <Link
+                    href={workflowEditorPath(workspaceId, openableWorkflowId)}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    prefetch={false}
                     className={cn(
-                      'text-caption',
-                      workflowOutput.error ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
+                      'group -mx-1.5 -my-0.5 flex w-fit max-w-[calc(100%+0.75rem)] min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover-hover:bg-[var(--surface-hover)]',
+                      focusRingClass
                     )}
                   >
-                    Workflow output
-                  </span>
-                  <WorkflowOutputSection output={workflowOutput} />
-                </div>
-              )}
-
-              {/* Files */}
-              {log.files && log.files.length > 0 && (
-                <FileCards files={log.files} run={finishedRunOf(log)} />
-              )}
-
-              {/* Cost Breakdown */}
-              {hasCostInfo && costBreakdown && (
-                <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)]'>
-                  {costBreakdown.rows.map((row) => (
-                    <div key={row.key} className='flex h-10 items-center justify-between px-3'>
-                      <span className='min-w-0 truncate text-caption text-[var(--text-muted)]'>
-                        {row.label}
-                      </span>
-                      <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
-                        {creditLabel(row.credits, row.dollars)}
-                      </span>
-                    </div>
-                  ))}
-                  <div className='flex h-10 items-center justify-between px-3'>
-                    <span className='text-caption text-[var(--text-muted)]'>Total</span>
-                    <span className='text-caption text-[var(--text-primary)] tabular-nums'>
-                      {creditLabel(costBreakdown.totalCredits, costBreakdown.totalDollars)}
+                    <Workflow className='size-3.5 shrink-0 text-[var(--text-icon)]' />
+                    <span className='min-w-0 truncate text-sm text-[var(--text-muted)] transition-colors group-hover:text-[var(--text-primary)] group-focus-visible:text-[var(--text-primary)]'>
+                      {workflowLabel}
+                    </span>
+                    <span className='sr-only'>(opens in a new tab)</span>
+                  </Link>
+                ) : (
+                  <div className='flex min-w-0 items-center gap-1.5'>
+                    <Workflow className='size-3.5 shrink-0 text-[var(--text-icon)]' />
+                    <span className='min-w-0 truncate text-sm text-[var(--text-muted)]'>
+                      {workflowLabel}
                     </span>
                   </div>
-                  {(costBreakdown.tokens.input > 0 || costBreakdown.tokens.output > 0) && (
-                    <div className='flex h-10 items-center justify-between px-3'>
-                      <span className='text-caption text-[var(--text-muted)]'>Tokens</span>
-                      <span className='text-caption text-[var(--text-muted)] tabular-nums'>
-                        {formatCount(costBreakdown.tokens.input)} in ·{' '}
-                        {formatCount(costBreakdown.tokens.output)} out
-                      </span>
-                    </div>
-                  )}
-                  <div className='px-3 py-2'>
-                    <p className='text-caption text-[var(--text-muted)]'>
-                      Total includes a {formatCost(BASE_EXECUTION_CHARGE)} base charge plus model
-                      and tool usage
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Trace Tab */}
-        {showTraceTab && resolvedTab === 'trace' && (
-          <div className='mt-3 min-h-0 flex-1 overflow-hidden focus-visible:outline-hidden'>
-            {traceContent.status === 'loading' ? (
-              <div className='flex h-full'>
-                <LoadingStatus>Loading trace…</LoadingStatus>
+                )}
               </div>
-            ) : traceContent.status === 'error' ? (
-              <ResourceLoadError
-                message={getUserFacingErrorMessage(traceContent.error, "Couldn't load trace")}
-                onRetry={traceContent.retry}
-                isRetrying={traceContent.isRetrying}
-              />
-            ) : (
-              <TraceView
-                traceSpans={traceSpans ?? []}
-                status={logStatus}
-                runCostDollars={log.cost?.total}
-              />
+            </div>
+
+            {showFailure && (
+              <DetailsCard layout='block' label='Error' error>
+                {failureMessage && (
+                  <p className='max-h-30 overflow-y-auto text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
+                    {failureMessage}
+                  </p>
+                )}
+                {(canTroubleshoot || canRunAgain) && (
+                  <div className='flex flex-wrap items-center gap-1.5'>
+                    {canTroubleshoot && (
+                      <Chip size='sm' leftIcon={Wrench} onClick={() => fixInChat(log)}>
+                        Fix in chat
+                      </Chip>
+                    )}
+                    {canRunAgain && (
+                      <Chip
+                        size='sm'
+                        leftIcon={Redo}
+                        onClick={onRetryExecution}
+                        disabled={isRetryPending}
+                      >
+                        {isRetryPending ? 'Starting…' : 'Run again'}
+                      </Chip>
+                    )}
+                  </div>
+                )}
+              </DetailsCard>
+            )}
+
+            {/* Details Section */}
+            <DetailsCard>
+              <DetailsCardRow label='Run ID'>
+                {log.executionId && (
+                  <span className='flex min-w-0 items-center gap-1'>
+                    <span className='min-w-0 truncate'>{log.executionId}</span>
+                    <CopyButton value={log.executionId} label='Copy run ID' />
+                  </span>
+                )}
+              </DetailsCardRow>
+              <DetailsCardRow label='Status'>
+                <RunStatusText status={logStatus} className='text-caption' />
+              </DetailsCardRow>
+              <DetailsCardRow label='Trigger'>
+                {log.trigger && <TriggerLabel trigger={log.trigger} className='text-caption' />}
+              </DetailsCardRow>
+              <DetailsCardRow label='Duration'>
+                {formatDuration(log.duration, { precision: 2 })}
+              </DetailsCardRow>
+              <DetailsCardRow label='Version'>
+                {log.deploymentVersion &&
+                  (log.deploymentVersionName || `v${log.deploymentVersion}`)}
+              </DetailsCardRow>
+            </DetailsCard>
+
+            {/* Workflow input */}
+            {isWorkflowExecutionLog && workflowInput && canViewTrace && (
+              <DetailsCard layout='block' label='Workflow input'>
+                <WorkflowOutputSection output={workflowInput} />
+              </DetailsCard>
+            )}
+
+            {/* Workflow output */}
+            {isWorkflowExecutionLog && workflowOutput && canViewTrace && (
+              <DetailsCard
+                layout='block'
+                label='Workflow output'
+                error={Boolean(workflowOutput.error)}
+              >
+                <WorkflowOutputSection output={workflowOutput} />
+              </DetailsCard>
+            )}
+
+            {/* Files */}
+            {log.files && log.files.length > 0 && (
+              <FileCards files={log.files} run={finishedRunOf(log)} />
+            )}
+
+            {/* Cost Breakdown */}
+            {hasCostInfo && costBreakdown && (
+              <DetailsCard>
+                {costBreakdown.rows.map((row) => (
+                  <DetailsCardRow key={row.key} label={row.label}>
+                    {creditLabel(row.credits, row.dollars)}
+                  </DetailsCardRow>
+                ))}
+                <DetailsCardRow label='Total'>
+                  <span className='text-[var(--text-primary)]'>
+                    {creditLabel(costBreakdown.totalCredits, costBreakdown.totalDollars)}
+                  </span>
+                </DetailsCardRow>
+                {(costBreakdown.tokens.input > 0 || costBreakdown.tokens.output > 0) && (
+                  <DetailsCardRow label='Tokens'>
+                    {formatCount(costBreakdown.tokens.input)} in ·{' '}
+                    {formatCount(costBreakdown.tokens.output)} out
+                  </DetailsCardRow>
+                )}
+                <p className='px-3 py-2 text-caption text-[var(--text-muted)]'>
+                  Total includes a {formatCost(BASE_EXECUTION_CHARGE)} base charge plus model and
+                  tool usage
+                </p>
+              </DetailsCard>
             )}
           </div>
-        )}
-      </div>
-    </>
+        </div>
+      )}
+
+      {/* Trace Tab */}
+      {showTraceTab && resolvedTab === 'trace' && (
+        <div className='mt-3 min-h-0 flex-1 overflow-hidden focus-visible:outline-hidden'>
+          {traceContent.status === 'loading' ? (
+            <div className='flex h-full'>
+              <LoadingStatus>Loading trace…</LoadingStatus>
+            </div>
+          ) : traceContent.status === 'error' ? (
+            <ResourceLoadError
+              message={getUserFacingErrorMessage(traceContent.error, "Couldn't load trace")}
+              onRetry={traceContent.retry}
+              isRetrying={traceContent.isRetrying}
+            />
+          ) : (
+            <TraceView
+              traceSpans={traceSpans ?? []}
+              status={logStatus}
+              runCostDollars={log.cost?.total}
+            />
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -542,24 +492,24 @@ export const LogDetails = memo(function LogDetails({
       aria-label='Log details sidebar'
     >
       {log && (
-        <div className='flex h-full flex-col px-3.5 pt-3'>
-          <LogDetailsContent
-            log={log}
-            onRetryExecution={onRetryExecution}
-            isRetryPending={isRetryPending}
-            panelControls={
+        <div className='flex h-full flex-col'>
+          <DetailsPanelHeader
+            title='Log details'
+            onClose={onClose}
+            escapeCloses
+            actions={
               <>
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
                     <Button
                       variant='ghost'
-                      size='icon-sm'
+                      size='icon'
                       onClick={() => hasPrev && onNavigatePrev?.()}
                       disabled={!hasPrev}
                       disabledReason='Already first'
                       aria-label='Previous log'
                     >
-                      <ChevronUp className='size-3.5' />
+                      <ChevronUp className='size-4' />
                     </Button>
                   </Tooltip.Trigger>
                   <Tooltip.Content>
@@ -574,13 +524,13 @@ export const LogDetails = memo(function LogDetails({
                   <Tooltip.Trigger asChild>
                     <Button
                       variant='ghost'
-                      size='icon-sm'
+                      size='icon'
                       onClick={() => hasNext && onNavigateNext?.()}
                       disabled={!hasNext}
                       disabledReason='Already last'
                       aria-label='Next log'
                     >
-                      <ChevronDown className='size-3.5' />
+                      <ChevronDown className='size-4' />
                     </Button>
                   </Tooltip.Trigger>
                   <Tooltip.Content>
@@ -591,20 +541,17 @@ export const LogDetails = memo(function LogDetails({
                     )}
                   </Tooltip.Content>
                 </Tooltip.Root>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button variant='ghost' size='icon-sm' onClick={onClose} aria-label='Close'>
-                      <X className='size-3.5' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>
-                    <Tooltip.Shortcut keys='Esc'>Close</Tooltip.Shortcut>
-                  </Tooltip.Content>
-                </Tooltip.Root>
               </>
             }
-            onActiveTabChange={onActiveTabChange}
           />
+          <div className='flex min-h-0 flex-1 flex-col px-3.5'>
+            <LogDetailsContent
+              log={log}
+              onRetryExecution={onRetryExecution}
+              isRetryPending={isRetryPending}
+              onActiveTabChange={onActiveTabChange}
+            />
+          </div>
         </div>
       )}
     </DetailsPanel>

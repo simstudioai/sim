@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { cn, PanelResizer, type PanelResizerKey } from '@sim/emcn'
-import { DisclosureToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/disclosure-toggle'
+import { cn, DisclosureToggle, PanelResizer, type PanelResizerKey } from '@sim/emcn'
 import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
 
 interface ConnectionsSectionProps {

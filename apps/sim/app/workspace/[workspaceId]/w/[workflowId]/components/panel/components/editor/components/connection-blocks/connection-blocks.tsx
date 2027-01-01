@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
-import { ChevronDown, cn, handleKeyboardActivation } from '@sim/emcn'
+import { cn, DisclosureChevron, handleKeyboardActivation } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -130,14 +130,7 @@ function ConnectionItem({
         >
           {connection.name}
         </span>
-        {hasFields && (
-          <ChevronDown
-            className={cn(
-              'size-3.5 shrink-0 text-[var(--text-icon)] transition-transform duration-100',
-              !isExpanded && '-rotate-90'
-            )}
-          />
-        )}
+        {hasFields && <DisclosureChevron expanded={isExpanded} />}
       </div>
 
       {isExpanded && hasFields && (

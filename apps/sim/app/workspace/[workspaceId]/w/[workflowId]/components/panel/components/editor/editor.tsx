@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, EmptyLine, FieldDivider, OverflowText, Tooltip } from '@sim/emcn'
+import { Button, DisclosureToggle, EmptyLine, FieldDivider, OverflowText, Tooltip } from '@sim/emcn'
 import { BookOpen, Check, Lock, Pencil, Unlock } from '@sim/emcn/icons'
 import {
   buildCanonicalIndex,
@@ -28,7 +28,6 @@ import {
 } from '@/lib/workflows/subblocks/visibility'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
-import { DisclosureToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/disclosure-toggle'
 import {
   ConnectionBlocks,
   ConnectionsSection,

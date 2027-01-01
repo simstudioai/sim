@@ -4,13 +4,14 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   Button,
   cn,
+  DisclosureChevron,
   Input,
   scrollFadeAttributes,
   scrollFadeClass,
   toast,
   useScrollEdges,
 } from '@sim/emcn'
-import { ChevronDown, ChevronRight, ChevronUp, X } from '@sim/emcn/icons'
+import { ChevronDown, ChevronUp, X } from '@sim/emcn/icons'
 import { useShallow } from 'zustand/react/shallow'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { getPanelWidth, getTerminalHeight } from '@/lib/workflows/layout'
@@ -648,12 +649,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
               aria-label={isReplaceShown ? 'Hide replace controls' : 'Show replace controls'}
               onClick={() => setIsReplaceExpanded((expanded) => !expanded)}
             >
-              <ChevronRight
-                className={cn(
-                  'size-4 text-[var(--text-icon)] transition-transform',
-                  isReplaceShown && 'rotate-90'
-                )}
-              />
+              <DisclosureChevron expanded={isReplaceShown} />
             </Button>
           )}
           <Input
