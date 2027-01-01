@@ -56,14 +56,21 @@ export const paypalAcceptDisputeClaimTool = paypalDisputeActionTool<PaypalAccept
       },
       ...PAYPAL_RETURN_ADDRESS_PARAM,
     },
-    body: (params) => ({
-      note: paypalText(params.note),
-      accept_claim_type: paypalText(params.acceptClaimType)?.toUpperCase(),
-      accept_claim_reason: paypalText(params.acceptClaimReason)?.toUpperCase(),
-      refund_amount: paypalMoney(params.refundAmount, params.currencyCode, 'refundAmount'),
-      invoice_id: paypalText(params.invoiceId),
-      return_shipping_address_info: paypalReturnAddress(params.returnShippingAddress),
-    }),
+    body: (params) => {
+      const acceptClaimType = paypalText(params.acceptClaimType)?.toUpperCase()
+      const refundAmount = paypalMoney(params.refundAmount, params.currencyCode, 'refundAmount')
+      if (acceptClaimType === 'PARTIAL_REFUND' && !refundAmount) {
+        throw new Error('A partial refund needs refundAmount')
+      }
+      return {
+        note: paypalText(params.note),
+        accept_claim_type: acceptClaimType,
+        accept_claim_reason: paypalText(params.acceptClaimReason)?.toUpperCase(),
+        refund_amount: refundAmount,
+        invoice_id: paypalText(params.invoiceId),
+        return_shipping_address_info: paypalReturnAddress(params.returnShippingAddress),
+      }
+    },
     returnsWarnings: true,
   }
 )

@@ -10,7 +10,7 @@ export const paypalMakeDisputeOfferTool = paypalDisputeActionTool<PaypalMakeDisp
   id: 'paypal_make_dispute_offer',
   name: 'PayPal Make Dispute Offer',
   description:
-    "Offer the buyer a refund, return or replacement to resolve a dispute in the INQUIRY stage. PayPal refunds automatically if the buyer accepts. The offer types open to you are in the dispute's allowed_response_options.",
+    "Offer the buyer a refund, return or replacement to resolve a dispute in the INQUIRY stage. A full REFUND offer closes the dispute at once; other offers wait for the buyer, and PayPal refunds automatically if they accept. The offer types open to you are in the dispute's allowed_response_options.",
   action: 'make-offer',
   params: {
     note: {

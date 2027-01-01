@@ -31,11 +31,12 @@ export const LIST_MEMBERSHIP_PARAMS = {
 
 /** The kinds of contact identifier given, each with its values. */
 export function givenContacts(params: BrevoListMembershipParams): [string, unknown[]][] {
-  return Object.entries({
-    emails: brevoList(params.emails, 'emails'),
-    ids: brevoIdList(params.ids, 'ids'),
-    extIds: brevoList(params.extIds, 'extIds'),
-  }).filter((entry): entry is [string, unknown[]] => entry[1] !== undefined)
+  const kinds: [string, unknown[] | undefined][] = [
+    ['emails', brevoList(params.emails, 'emails')],
+    ['ids', brevoIdList(params.ids, 'ids')],
+    ['extIds', brevoList(params.extIds, 'extIds')],
+  ]
+  return kinds.filter((entry): entry is [string, unknown[]] => entry[1] !== undefined)
 }
 
 /**

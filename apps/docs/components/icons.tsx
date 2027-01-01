@@ -5442,14 +5442,7 @@ export function PowerBIIcon(props: SVGProps<SVGSVGElement>) {
   const id = useId()
   return (
     <svg {...props} viewBox='0 0 48 48' fill='none' xmlns='http://www.w3.org/2000/svg'>
-      <mask
-        id={`${id}-mask`}
-        width='30'
-        height='40'
-        x='9'
-        y='4'
-        maskUnits='userSpaceOnUse'
-      >
+      <mask id={`${id}-mask`} width='30' height='40' x='9' y='4' maskUnits='userSpaceOnUse'>
         <path
           fill='#fff'
           d='M25.667 5.667c0-.92.746-1.667 1.666-1.667h10C38.253 4 39 4.746 39 5.667v36.665c0 .92-.746 1.667-1.667 1.667H10.667c-.92 0-1.667-.746-1.667-1.667V25.666c0-.92.747-1.666 1.667-1.666h6.667v-8.334c0-.92.746-1.666 1.666-1.666h6.667z'

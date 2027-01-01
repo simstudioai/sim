@@ -229,7 +229,7 @@ export const PayPalBlock: BlockConfig = {
         get_dispute: [{ text: 'Read dispute', field: 'disputeId', core: true }],
         accept_dispute_claim: [{ text: 'Accept claim on dispute', field: 'disputeId', core: true }],
         make_dispute_offer: [
-          { text: 'Offer', field: 'offerType' },
+          { text: 'Offer', field: 'offerType', core: true },
           { text: 'on dispute', field: 'disputeId', core: true },
         ],
         send_dispute_message: [
