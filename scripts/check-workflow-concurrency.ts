@@ -5,7 +5,7 @@
  * A pull request run for a push to the PR's head branch can start after the PR merged, and then
  * has the base branch's `github.ref`. Grouped by ref, such a run joined the `main` push run's group
  * and cancelled it: that run was the production deploy. So in every workflow a pull request can
- * trigger, each `concurrency` group reads `github.event.pull_request.number` in an expression,
+ * trigger, each `concurrency` group uses the value of `github.event.pull_request.number`,
  * and when the workflow has other events too, falls back (`||`) to another value after it: a
  * fallback written first, such as `github.ref`, is always set and would win. And in every
  * workflow, `cancel-in-progress` is off or true only for pull request runs, so a push, schedule
@@ -28,6 +28,8 @@ const WORKFLOWS_DIR = path.resolve(
 )
 const PR_EVENTS = ['pull_request', 'pull_request_target']
 const PR_NUMBER = 'github.event.pull_request.number'
+// The number itself: `numbers` or `number.id` reads as null, and every PR would fall back.
+const PR_NUMBER_READS = /(?<![\w.-])github\.event\.pull_request\.number(?![\w.[-])/g
 const PR_ONLY_CANCEL = `\${{ github.event_name == 'pull_request' }}`
 
 /** The parts of a GitHub Actions workflow file this check reads. */
@@ -50,16 +52,21 @@ function isPullRequestTriggered(workflow: Workflow): boolean {
 }
 
 /**
- * Whether a `${{ }}` expression in the group reads the PR number, with a `||` fallback after it
- * when the workflow also runs for other events (without one, those runs all share a group).
+ * Whether a `${{ }}` expression in the group uses the PR number's value, with a `||` fallback
+ * after it when the workflow also runs for other events (without one, those runs all share a
+ * group). An operand of `&&`, `!` or a comparison only picks a branch, so it does not count.
  */
 function groupSeparatesPullRequests(group: string, needsFallback: boolean): boolean {
   return [...group.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].some(([, expression]) => {
     // Blank out string literals (`''` escapes a quote) so only evaluated text counts.
     const code = expression.replace(/'(?:''|[^'])*'/g, (literal) => ' '.repeat(literal.length))
-    const at = code.indexOf(PR_NUMBER)
-    if (at === -1 || code.slice(0, at).includes('||')) return false
-    return !needsFallback || code.includes('||', at)
+    return [...code.matchAll(PR_NUMBER_READS)].some(({ index }) => {
+      const before = code.slice(0, index)
+      const after = code.slice(index + PR_NUMBER.length)
+      const onlyTested = /[!=<>]\s*$/.test(before) || /^\s*(&&|[!=<>])/.test(after)
+      if (before.includes('||') || onlyTested) return false
+      return !needsFallback || after.includes('||')
+    })
   })
 }
 
@@ -78,7 +85,7 @@ export function concurrencyProblems(file: string, workflow: Workflow): string[] 
       typeof concurrency === 'string' ? { group: concurrency } : concurrency
     if (prTriggered && !groupSeparatesPullRequests(group, otherTriggers)) {
       problems.push(
-        `${file} (${where}): the group must use ${PR_NUMBER} in an expression${otherTriggers ? ', with a || fallback after it for other events,' : ''} so a pull request run never shares a group with a push, schedule or manual run`
+        `${file} (${where}): the group must use the value of ${PR_NUMBER}${otherTriggers ? ', with a || fallback after it for other events,' : ''} so a pull request run never shares a group with a push, schedule or manual run`
       )
     }
     if (cancel !== false && cancel !== PR_ONLY_CANCEL) {
