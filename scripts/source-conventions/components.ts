@@ -69,6 +69,12 @@
  *   workflow canvas and its preview that is not the icon-only toolbar button (`size='icon'`,
  *   `'icon-sm'` or `iconPadding`). A labelled action is a `Chip`. A `p-0` button (inline text, or an
  *   icon control sized by hand) and one with a spread or a computed `size` are not counted.
+ * - `icon-button-resize` (`emcn-components.md` "Component catalogue"; ratcheted): an emcn
+ *   `Button` (by its imported name) with a literal `size='icon' | 'icon-sm'` whose `className` sets
+ *   a size, width or height (`size-5`, `h-6`, `min-w-[20px]`). The two icon sizes are the 28px and 24px controls, so
+ *   every icon button in a row lines up; a tighter row sizes its container, never the button. A
+ *   phone or touch enlargement of the hit target (`max-sm:`, `max-md:`, `pointer-coarse:`) and a
+ *   pseudo-element's box (`before:`, `after:`) do not resize the control and are not counted.
  * - `destructive-item` (`emcn-components.md` "DropdownMenu"): a `DropdownMenuItem` whose text
  *   opens `Delete`/`Remove` (not `Remove from`, which keeps the item) without
  *   `variant='destructive'`, or a spread-free menu action object (`label` beside `onSelect`)
@@ -109,6 +115,7 @@ import {
   titleStarts,
   unwrap,
   utilityOf,
+  variantPrefixOf,
   type Violation as SourceViolation,
   walk,
 } from './core'
@@ -148,6 +155,8 @@ const FIXES = {
     "A labelled action is a `Chip` (`size='sm'` for the 24px control, `leftIcon` for its mark, `edge='start'` to line a bare one up with the content edge); emcn `Button` outside the workflow canvas is the icon-only toolbar button (`size='icon'`, `'icon-sm'` or `iconPadding`, with `aria-label`) (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'offline-pause':
     'This control saves over HTTP, so it must not pause while the realtime workflow connection is down: gate it on the role alone (`hasEditRole`/`hasAdminRole` from `useUserPermissionsContext()`; `canEdit`/`canAdmin` there also turn false offline) and drop `editPausedReason`. Only edits sent through the workflow connection, inside `w/[workflowId]/`, pause (.claude/rules/sim-styling.md "Read-only").',
+  'icon-button-resize':
+    "Drop the size, width or height class: an icon button is `size='icon'` (28px) or `size='icon-sm'` (24px), so every one lines up. If it doesn't fit, change its container (a fixed-height row with the button centred in it), never the button (.claude/rules/emcn-components.md \"Component catalogue\").",
   'destructive-item':
     'Mark the Delete/Remove row destructive: `variant=\'destructive\'` on a `DropdownMenuItem`, `destructive: true` on a menu action (or build it with `deleteAction(fn, { label })` from `…/components/row-actions`), never a hand-coloured className (.claude/rules/emcn-components.md "DropdownMenu").',
 }
@@ -792,6 +801,37 @@ function findLabelledButtons(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** A size, width or height utility with a number or arbitrary value: what resizes a control. */
+const SIZE_UTILITY = /^(?:size|[hw]|min-[hw])-(?:\d|\[)/
+
+/** Variants that enlarge a touch target on a phone, or size a pseudo-element, not the control. */
+const HIT_TARGET_VARIANT = /(?:^|:)(?:max-sm|max-md|pointer-coarse|before|after):/
+
+/** An emcn `Button` at one of the icon sizes, resized through its `className`. */
+function findIconButtonResizes(file: string, program: Node): Violation[] {
+  const imports = importBindings(program)
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const binding = imports.get(jsxElementName(node) ?? '')
+    if (binding?.source !== '@sim/emcn' || binding.imported !== 'Button') return
+    const size = attributeNamed(node, 'size')
+    if (!size || !jsxAttributeTexts(size).some((text) => ICON_BUTTON_SIZES.has(text))) return
+    const className = attributeNamed(node, 'className')
+    for (const { text, line } of className ? stringChunks(className) : []) {
+      for (const { token, line: tokenLine } of classTokens(text, line)) {
+        if (
+          SIZE_UTILITY.test(utilityOf(token)) &&
+          !HIT_TARGET_VARIANT.test(variantPrefixOf(token))
+        ) {
+          violations.push({ rule: 'icon-button-resize', file, line: tokenLine, detail: token })
+        }
+      }
+    }
+  })
+  return violations
+}
+
 /**
  * Delete and Remove commands: the menu row paints them with `destructive`, never by hand. `Remove
  * from …` takes an item out of a container and keeps it (Leave's mark), so it is not destructive.
@@ -1091,6 +1131,14 @@ const CHECKS: Array<Check<ComponentsRule>> = [
   {
     wants: (f) => f.ui && f.tsx && !CANVAS_MODULE.test(f.path) && /\bButton\b/.test(f.source),
     find: (f, program) => findLabelledButtons(f.path, program),
+  },
+  {
+    wants: (f) =>
+      (f.chrome || f.styled) &&
+      f.tsx &&
+      /['"`]icon(?:-sm)?['"`]/.test(f.source) &&
+      /\bButton\b/.test(f.source),
+    find: (f, program) => findIconButtonResizes(f.path, program),
   },
   {
     wants: (f) => f.chrome && /\b(?:Delete|Remove)\b/.test(f.source),

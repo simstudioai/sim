@@ -738,3 +738,36 @@ describe('action-icon retry chips', () => {
     expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([])
   })
 })
+
+describe('icon-button-resize', () => {
+  const IMPORT = "import { Button } from '@sim/emcn'\n"
+  const FILE = 'apps/sim/app/workspace/[workspaceId]/tables/[tableId]/row.tsx'
+
+  it('flags a size, width or height class on an icon-sized emcn Button', () => {
+    const source = [
+      "const a = <Button variant='ghost' size='icon-sm' className='size-5' aria-label='Run row'><X /></Button>",
+      "const b = <Button size='icon' className={cn('shrink-0', 'h-6 w-6')} aria-label='Close'><X /></Button>",
+      "const c = <Button size={'icon-sm'} className='md:min-w-[20px]' aria-label='Close'><X /></Button>",
+    ].join('\n')
+    expect(hits(FILE, IMPORT + source, 'icon-button-resize')).toEqual([
+      'size-5',
+      'h-6',
+      'w-6',
+      'md:min-w-[20px]',
+    ])
+  })
+
+  it('leaves other classes, other sizes and other Buttons alone', () => {
+    const source = [
+      "const a = <Button size='icon-sm' className='shrink-0' aria-label='Close'><X /></Button>",
+      "const b = <Button size='icon' className='w-full-bleed h-auto' aria-label='Close'><X /></Button>",
+      "const c = <Button variant='ghost' size='sm' className='h-5 p-0'>{time}</Button>",
+      "const d = <Button size='icon-sm' className='max-md:pointer-coarse:size-11' aria-label='Close'><X /></Button>",
+      "const e = <Button size='icon' className='max-sm:size-10 after:size-9' aria-label='More'><X /></Button>",
+    ].join('\n')
+    expect(hits(FILE, IMPORT + source, 'icon-button-resize')).toEqual([])
+    const other =
+      "import { Button } from './button'\nconst a = <Button size='icon' className='size-5' />"
+    expect(hits(FILE, other, 'icon-button-resize')).toEqual([])
+  })
+})

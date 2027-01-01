@@ -105,9 +105,9 @@ export function checkboxColLayout(
   // room, min 32). The select-all header checkbox centers in the same region so it
   // lines up with the per-row checkboxes.
   const numRegionWidth = Math.max(32, numWidth + 12)
-  // A row run/stop button adds 20px (+6px gap, +4px pad) to the right of
+  // A row run/stop button adds 24px (+6px gap, +4px pad) to the right of
   // the region; the checkbox stays centered in the space that remains.
-  const colWidth = numRegionWidth + (hasRunButton ? 30 : 0)
+  const colWidth = numRegionWidth + (hasRunButton ? 34 : 0)
   return { colWidth, numRegionWidth }
 }
 
