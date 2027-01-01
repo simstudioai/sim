@@ -1,16 +1,27 @@
 /** @vitest-environment jsdom */
 
 import { act } from 'react'
-import { organizationAccountsQueriesMock } from '@sim/testing/mocks/organization-accounts-queries.mock'
-import { organizationProviderMock } from '@sim/testing/mocks/organization-provider.mock'
+import {
+  organizationAccountsQueriesMock,
+  organizationAccountsQueriesMockFns,
+} from '@sim/testing/mocks/organization-accounts-queries.mock'
+import {
+  organizationProviderMock,
+  organizationProviderMockFns,
+} from '@sim/testing/mocks/organization-provider.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 vi.mock('@/hooks/queries/organization-accounts', () => organizationAccountsQueriesMock)
 vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
-vi.mock('@/hooks/queries/search-integrations', () => ({ useSearchIntegrations: vi.fn() }))
+vi.mock('@/hooks/queries/search-integrations', () => ({
+  useSearchIntegrations: vi.fn(() => ({ isPending: false, data: [] })),
+}))
 
-import { AccountWidgetFrame } from '@/app/o/[organizationId]/home/components/home-widgets/account-widget'
+import {
+  AccountWidgetFrame,
+  useAccountWidgetConnections,
+} from '@/app/o/[organizationId]/home/components/home-widgets/account-widget'
 
 let root: Root
 let container: HTMLDivElement
@@ -58,4 +69,27 @@ it('offers Try again when the read succeeds but every provider was unreachable',
   )
   await act(async () => retry?.click())
   expect(refetch).toHaveBeenCalledTimes(1)
+})
+
+it('tells a pending accounts read apart from an ineligible viewer, so Home holds its widgets', async () => {
+  const context = (canConnect: boolean) => ({
+    organization: { id: 'org-1' },
+    viewer: { canConnectSearchIntegrations: canConnect },
+    connectedAccountsAvailable: true,
+    searchAccess: { memberScoped: true },
+  })
+  const seen: unknown[] = []
+  function Probe() {
+    seen.push(useAccountWidgetConnections(true))
+    return null
+  }
+  organizationProviderMockFns.mockUseOrganizationContext.mockReturnValue(context(true))
+  await act(async () => root.render(<Probe />))
+  organizationProviderMockFns.mockUseOrganizationContext.mockReturnValue(context(false))
+  await act(async () => root.render(<Probe key='ineligible' />))
+  expect(organizationAccountsQueriesMockFns.mockUseOrganizationAccounts).toHaveBeenCalledWith(
+    'org-1'
+  )
+  expect(seen.at(0)).toBeUndefined()
+  expect(seen.at(-1)).toBeNull()
 })
