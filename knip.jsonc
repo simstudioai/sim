@@ -27,6 +27,7 @@
         "trigger.config.ts",
         "background/**/*.ts",
         "scripts/**/*.{ts,tsx}",
+        "scripts/fixtures/alignment-probe.js",
         "**/*.integration.ts",
         "vitest.integration.setup.ts",
         // Vitest loads the unit-test runner by path from `test.runner`.
