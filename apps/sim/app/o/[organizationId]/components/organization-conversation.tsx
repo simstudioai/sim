@@ -143,6 +143,10 @@ export function OrganizationConversation(props: OrganizationConversationProps) {
     useOrganizationContext()
   const isClient = useHydrated()
   const isRestoredChatEntry = useRestoredChatEntry({ chatId: props.chatId })
+  // A page that opens onto an existing chat paints its transcript first, so fetch it at once.
+  useEffect(() => {
+    if (props.chatId) prefetchMothershipChat()
+  }, [props.chatId])
   if (
     !mothershipAvailable ||
     (props.requestMode === 'assistant' ? !searchAccess.memberScoped : !canBuild)

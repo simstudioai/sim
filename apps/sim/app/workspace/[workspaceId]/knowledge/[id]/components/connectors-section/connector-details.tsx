@@ -11,12 +11,13 @@ import {
   ChipSwitch,
 } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
-import { formatCount, formatRelativeTime } from '@sim/utils/formatting'
+import { formatRelativeTime } from '@sim/utils/formatting'
 import type {
   ConnectorData,
   ConnectorDocumentFilter,
 } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { StatusText } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { ConnectorDocuments } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-documents/connector-documents'
 import { ConnectorRecovery } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-recovery'
@@ -181,7 +182,7 @@ function ConnectorHistory({
   const schedule = [
     !syncsPerMember &&
       connector.lastSyncDocCount !== null &&
-      `${formatCount(connector.lastSyncDocCount)} docs`,
+      countLabel(connector.lastSyncDocCount, 'doc'),
     nextSyncAt &&
       connector.status === 'active' &&
       !syncInFlight &&

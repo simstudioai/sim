@@ -146,7 +146,8 @@ export function getDescendantBlockIds(
  * use the keys themselves, and regions that opt out with `data-canvas-keys="off"`.
  */
 const NON_CANVAS_KEY_TARGETS = [
-  '[role="dialog"][aria-modal="true"]',
+  // Any dialog, modal or not: a floating panel or popover must never delete or paste blocks.
+  '[role="dialog"]',
   '[role="alertdialog"]',
   'input',
   'textarea',

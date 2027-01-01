@@ -3,6 +3,7 @@
 import type React from 'react'
 import { useCallback, useEffect } from 'react'
 import { matchesShortcut } from '@/lib/core/utils/keyboard'
+import { hasPrimaryModifier } from '@/lib/core/utils/platform'
 
 /** Focuses a find bar's input with its term selected, once an open has painted the bar. */
 export function focusFindInput(inputRef: React.RefObject<HTMLInputElement | null>) {
@@ -73,7 +74,8 @@ export function useFindShortcut({
         (!(event.target instanceof Node) || !containerRef.current?.contains(event.target))
       )
         return
-      if (!matchesShortcut(event, 'f')) return
+      // Ctrl+F on macOS moves the caret forward in a text field; only ⌘F finds there.
+      if (!hasPrimaryModifier(event) || !matchesShortcut(event, 'f')) return
       if (event.defaultPrevented) return
       const surface = surfaceRef?.current
       if (surface) {

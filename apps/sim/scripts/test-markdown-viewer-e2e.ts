@@ -19,6 +19,17 @@ import postgres from 'postgres'
  * The fixture exercises syntax described by https://spec.commonmark.org/0.31.2/
  * and https://github.github.com/gfm/, plus Sim's Mermaid and raw-source nodes.
  */
+
+/**
+ * The key the page treats as its shortcut modifier. The app reads macOS from the user agent, and
+ * Playwright's WebKit reports a Mac one on every host, so the host OS can't decide it.
+ */
+async function primaryModifier(page: Page): Promise<'Meta' | 'Control'> {
+  return (await page.evaluate(() => /Mac|iPhone|iPod|iPad/i.test(navigator.userAgent)))
+    ? 'Meta'
+    : 'Control'
+}
+
 const logger = createLogger('MarkdownViewerE2E')
 function required(name: string): string {
   const value = process.env[name]
@@ -721,7 +732,7 @@ async function proveWarmNavigation(page: Page, browserName: string) {
         instance.commands.selectAll()
       })
       if (keepFindOpen) {
-        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f')
+        await page.keyboard.press(`${await primaryModifier(page)}+f`)
         const find = page.getByRole('textbox', { name: 'Find in document', exact: true })
         await find.fill('stable')
       }
@@ -783,7 +794,7 @@ async function proveWarmNavigation(page: Page, browserName: string) {
     await expect(lastParagraph.locator('strong')).toHaveText('Last paragraph.')
     await expect(editor).toBeFocused()
 
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f')
+    await page.keyboard.press(`${await primaryModifier(page)}+f`)
     await find.fill('document')
     await expect(page.getByText('1 of 2', { exact: true })).toBeVisible()
     await expect(editor.locator('.rich-find-match')).toHaveCount(2)
