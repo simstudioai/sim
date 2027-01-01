@@ -903,7 +903,7 @@ export function useCollaborativeWorkflow() {
             diffStore.clearExternalUpdatePending(workflowId)
             diffStore.setWorkflowReconciliationError(
               workflowId,
-              "Couldn't save changes, so the latest updates weren't loaded"
+              "Couldn't save changes. The latest updates weren't loaded"
             )
             return
           }

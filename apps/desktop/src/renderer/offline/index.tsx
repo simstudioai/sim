@@ -18,7 +18,7 @@ const ERROR_COPY = {
   },
   tls: {
     title: "Connection isn't secure",
-    message: "The server's TLS certificate couldn't be verified, so the connection was refused.",
+    message: "The server's TLS certificate couldn't be verified. The connection was refused.",
   },
   timeout: {
     title: "The server isn't responding",

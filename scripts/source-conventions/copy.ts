@@ -54,7 +54,10 @@
  *   `const { error } = useThing()`, a value narrowed by `instanceof Error`, `TypeError`,
  *   `SyntaxError`, `RangeError`, `DOMException` or `ApiClientError` in an `if`, a conditional or
  *   the left of `&&`), a query's or mutation's `save.error?.message`, or a local that holds one
- *   of these. That text can be a 5xx's, a dropped connection's or a contract failure's;
+ *   of these; and any of these worked into the message of an error the code throws (a template's
+ *   `${getErrorMessage(e)}`, a `+` operand), which `getUserFacingErrorMessage` then shows as
+ *   written (a message that is the value alone passes it on and is not read). That text
+ *   can be a 5xx's, a dropped connection's or a contract failure's;
  *   `getUserFacingErrorMessage(error, "Couldn't …")` shows only a 4xx body's message or the
  *   caller's copy. An error narrowed to a
  *   class of ours (`if (listing.error instanceof ZipListingError)`, `listing.error instanceof
@@ -107,16 +110,19 @@
  *   manifest are not read; a page-shell description is `page-description-period`'s, so write it in
  *   place, not in a local. A tooltip's `content` and an `aria-label` are not read.
  * - `copy-voice` (`sim-ui-copy.md` "Voice"): product copy, read where `copy-period` reads it (and
- *   in the same modules) plus JSX text and a toast's title, that joins two clauses with a semicolon
- *   (`word; word`, not a CSS declaration list) or a `, so` chain, or says `please`, `in order to`
- *   or `lets you`, or opens a sentence `You can` (but `You can restore …`, a delete confirm's
- *   reassurance). Each literal piece is read on its own, so nothing matches across a template's
+ *   in the same modules) plus JSX text, a toast's title and the message of an error the code
+ *   throws (`getUserFacingErrorMessage` shows it as written), that joins two clauses with a
+ *   semicolon (`word; word`, not a CSS declaration list) or a `, so` chain, or says `please`,
+ *   `in order to` or `lets you`, or opens a sentence `You can` (but `You can restore …`, a delete
+ *   confirm's reassurance). The public pages, written as sentences, are read for the joined
+ *   clauses only. Each literal piece is read on its own, so nothing matches across a template's
  *   interpolation. A tooltip's content, an `aria-label` and other strings are not read.
- * - `ui-internal-terms` (`sim-ui-copy.md` "Voice"): copy in the sinks `copy-voice` reads, in
- *   product modules, public pages and emcn (not the email templates), that names an
- *   implementation term: `Mothership`, `Copilot` (not `GitHub Copilot`), `principal` (not
- *   `Service principal`), `use case`, `seat class`, `workspace key`, `orchestrat…`, `subblock`,
- *   `hydrat…`, `payload`, `enum`, `UUID`, `tag slot`, `partial results` or `loaded options`.
+ * - `ui-internal-terms` (`sim-ui-copy.md` "Voice"): copy in the sinks `copy-voice` reads but an
+ *   error's message (an invariant may name the code), in product modules, public pages and emcn
+ *   (not the email templates), that names an implementation term: `Mothership`, `Copilot` (not
+ *   `GitHub Copilot`), `principal` (not `Service principal`), `use case`, `seat class`,
+ *   `workspace key`, `orchestrat…`, `subblock`, `hydrat…`, `payload`, `enum`, `UUID`, `tag slot`,
+ *   `partial results` or `loaded options`.
  * - `page-description-period` (`sim-ui-copy.md` "Auth subtitle", "Error or public page"): the
  *   `description` (or `subtitle`) of an `AuthHeader`, `AuthStatusContent`, `DesktopHandoffShell`,
  *   `PublicFileAuthShell`, `ErrorShell` or `WorkspaceStatusCard` that does not end in `.` or `…`.
@@ -803,6 +809,10 @@ function findRawErrorText(file: string, program: Node): Violation[] {
       for (const argument of current.arguments as Node[]) flag(argument, 'a state setter', scope)
     } else if (toastCall(current)) {
       for (const argument of current.arguments as Node[]) flag(argument, 'a toast', scope)
+    } else if (errorClassName(current)) {
+      for (const part of interpolations((current.arguments as Node[])[0])) {
+        flag(part, 'an error message', scope)
+      }
     } else if (current.type === 'ReturnStatement' && scope.hook) {
       flagErrorFields(current.argument as Node, scope)
     }
@@ -1541,20 +1551,63 @@ function findNamedNotFound(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** The class `new Error(…)`, `new TypeError(…)`, `new ApiClientError(…)` or one of ours names. */
+function errorClassName(node: Node): string | undefined {
+  if (node.type !== 'NewExpression') return undefined
+  const callee = unwrap(node.callee as Node)
+  const name = callee?.type === 'Identifier' ? (callee.name as string) : undefined
+  return name && ERROR_CLASS.test(name) ? name : undefined
+}
+
+/**
+ * The values a message works in beside its own text: a template's interpolations, the non-literal
+ * operands of a `+` chain, through either branch of a conditional. A message that is one value
+ * alone (`new HttpError(cause.message, status)`) passes it on rather than composing copy.
+ */
+function interpolations(message: Node | undefined): Node[] {
+  const current = unwrap(message)
+  if (current?.type === 'TemplateLiteral') return current.expressions as Node[]
+  if (current?.type === 'ConditionalExpression') {
+    return [
+      ...interpolations(current.consequent as Node),
+      ...interpolations(current.alternate as Node),
+    ]
+  }
+  if (current?.type !== 'BinaryExpression' || current.operator !== '+') return []
+  return [current.left as Node, current.right as Node].flatMap((operand) => {
+    const part = unwrap(operand)
+    if (part?.type === 'StringLiteral') return []
+    return part?.type === 'BinaryExpression' || part?.type === 'TemplateLiteral'
+      ? interpolations(part)
+      : [operand]
+  })
+}
+
+/** A wording rule's pattern; `publicPages` holds it on the public pages' sentences too. */
+interface WordingPattern {
+  pattern: RegExp
+  unless?: RegExp
+  fix: string
+  publicPages?: boolean
+}
+
 /**
  * Wording the voice cuts (`sim-ui-copy.md` "Voice"): two clauses joined by a semicolon or a
  * `, so` chain (split them into two sentences), `please`, `in order to`, `lets you`, and a sentence
  * that opens `You can` (but `You can restore …`, a delete confirm's reassurance). Each pattern
  * reads one literal piece, so a template's interpolation is a boundary nothing matches across.
+ * The public pages write sentences, so only the joined clauses are read there: `You can close
+ * this tab.` is a sentence an auth page may end on.
  */
-const VOICE_PATTERNS: Array<{ pattern: RegExp; unless?: RegExp; fix: string }> = [
+const VOICE_PATTERNS: WordingPattern[] = [
   {
     pattern: /[A-Za-z)]; [A-Za-z]/,
     // A CSS declaration list (`color: red; width: 2px`), whose semicolons are not prose.
     unless: /[a-z-]+:\s*[^;]+;\s*[a-z-]+:/,
     fix: 'two sentences, no semicolon',
+    publicPages: true,
   },
-  { pattern: /, so /, fix: "two sentences, no ', so' chain" },
+  { pattern: /, so /, fix: "two sentences, no ', so' chain", publicPages: true },
   { pattern: /(?:^|\s)[Pp]lease\b/, fix: "drop 'please'" },
   { pattern: /\bin order to\b/i, fix: "'to'" },
   { pattern: /(?:^|[.?!]\s+)You can (?!restore\b)/, fix: "drop 'You can'" },
@@ -1606,7 +1659,7 @@ function copyPieces(node: Node | undefined): string[] {
  * sees are the product's (`Assistant`, `Search`, `Admin`), never the code's. `Service principal`
  * (Databricks) and `GitHub Copilot` are third-party product names and stay.
  */
-const INTERNAL_TERM_PATTERNS: Array<{ pattern: RegExp; fix: string }> = [
+const INTERNAL_TERM_PATTERNS: WordingPattern[] = [
   {
     pattern:
       /\b(?:mothership|(?<!GitHub )copilot|(?<!Service )principals?|use[- ]cases?|seat[- ]class(?:es)?|workspace[- ]keys?|orchestrat\w*|sub-?blocks?|hydrat\w*|payloads?|enums?|uuids?|tag slots?|partial results|loaded options)\b/i,
@@ -1617,14 +1670,18 @@ const INTERNAL_TERM_PATTERNS: Array<{ pattern: RegExp; fix: string }> = [
 /**
  * Product copy that matches a wording rule's patterns, in the sinks `copy-period` reads (copy
  * props and keys, copy-named locals, copy helpers and maps, error fallbacks and setters) plus JSX
- * text and a toast's title. A tooltip's `content` and an `aria-label` are not read.
+ * text and a toast's title. A tooltip's `content` and an `aria-label` are not read. With
+ * `errors`, the message of an error the code throws is read too: `getUserFacingErrorMessage`
+ * shows it as written. On a public page only the patterns marked `publicPages` are read.
  */
 function findCopyWording(
   file: string,
   program: Node,
   rule: 'copy-voice' | 'ui-internal-terms',
-  patterns: Array<{ pattern: RegExp; unless?: RegExp; fix: string }>
+  allPatterns: WordingPattern[],
+  { publicPage = false, errors = false } = {}
 ): Violation[] {
+  const patterns = publicPage ? allPatterns.filter((p) => p.publicPages) : allPatterns
   const violations: Violation[] = []
   // A plain `toast({ message })`'s title is its `message` key: read once, as the title.
   const toastTitles = new Set<Node>()
@@ -1651,7 +1708,10 @@ function findCopyWording(
       flag(node, `${toast.callee} title`, toast.title)
       return
     }
-    if (node.type === 'JSXText') {
+    const errorClass = errors ? errorClassName(node) : undefined
+    if (errorClass) {
+      flag(node, `new ${errorClass}`, (node.arguments as Node[])[0])
+    } else if (node.type === 'JSXText') {
       flag(node, 'JSX text', node)
     } else if (node.type === 'JSXAttribute') {
       const prop = jsxAttributeName(node)
@@ -1692,9 +1752,8 @@ const ERROR_CLASS = /^(?:[A-Z][A-Za-z0-9]*)?Error$/
 function findClientErrorCopy(file: string, program: Node, publicPage: boolean): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
-    if (node.type !== 'NewExpression') return
-    const callee = unwrap(node.callee as Node)
-    if (callee?.type !== 'Identifier' || !ERROR_CLASS.test(callee.name as string)) return
+    const errorClass = errorClassName(node)
+    if (!errorClass) return
     const message = (node.arguments as Node[])[0]
     const failure = copyStarts(message).filter((text) => FAILURE_WORDING.test(text))
     const periods = publicPage ? [] : copyEnds(message).filter(endsInPeriod)
@@ -1703,7 +1762,7 @@ function findClientErrorCopy(file: string, program: Node, publicPage: boolean): 
         rule: 'client-error-copy',
         file,
         line: lineOf(node),
-        detail: `new ${callee.name as string}('${text.trim()}')`,
+        detail: `new ${errorClass}('${text.trim()}')`,
       })
     }
   })
@@ -2143,11 +2202,14 @@ const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) =>
       isProductCopy(f) &&
-      !isPublicPage(f.path, f.source) &&
       !METADATA_MODULE.test(f.path) &&
       !f.path.startsWith(EMAIL_TEMPLATES) &&
       /; |, so |[Pp]lease\b|in order to|You can |lets you/i.test(f.source),
-    find: (f, program) => findCopyWording(f.path, program, 'copy-voice', VOICE_PATTERNS),
+    find: (f, program) =>
+      findCopyWording(f.path, program, 'copy-voice', VOICE_PATTERNS, {
+        publicPage: isPublicPage(f.path, f.source),
+        errors: true,
+      }),
   },
   {
     wants: (f) =>

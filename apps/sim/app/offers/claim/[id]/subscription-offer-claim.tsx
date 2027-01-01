@@ -38,7 +38,7 @@ interface SubscriptionOfferClaimProps {
 }
 
 const ACCEPT_ERROR_MESSAGES: Record<string, string> = {
-  'already-in-organization': "This account is already in an organization, so it can't own another.",
+  'already-in-organization': "This account is already in an organization. It can't own another.",
   'already-claimed': 'This offer has already been claimed.',
   'email-mismatch': 'This offer was sent to a different email address.',
   'insufficient-seats': "The plan doesn't have enough seats for the workspaces you chose.",

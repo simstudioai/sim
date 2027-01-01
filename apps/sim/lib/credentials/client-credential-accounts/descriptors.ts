@@ -1574,7 +1574,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         optional: true,
         requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
-        hint: 'In Developer Console, create a backend service that uses application permissions. Its service user starts with no access, so grant it what your workflows need',
+        hint: 'In Developer Console, create a backend service that uses application permissions. Its service user starts with no access. Grant it what your workflows need',
       },
       {
         id: 'clientSecret',
