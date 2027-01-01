@@ -578,11 +578,6 @@ export const MiroBlock: BlockConfig = {
       placeholder: 'alex@example.com, sam@example.com (up to 20)',
       condition: { field: 'operation', value: 'miro_share_board' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of up to 20 email addresses to invite to the Miro board, such as alex@example.com, sam@example.com. Return ONLY the comma-separated list.',
-      },
     },
     {
       id: 'role',
@@ -703,12 +698,6 @@ export const MiroBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '2026-03-30T12:00:00Z',
       condition: { field: 'operation', value: CARD_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a UTC ISO 8601 timestamp for the requested due date, such as 2026-03-30T12:00:00Z. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'assigneeId',
@@ -905,12 +894,6 @@ export const MiroBlock: BlockConfig = {
       placeholder: '[{"content": "Yes", "position": "50%"}]',
       condition: { field: 'operation', value: CONNECTOR_FIELD_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Miro connector captions. Each caption is an object with "content" (the text, required), and optionally "position" (a percentage along the line, such as "50%") and "textAlignVertical" ("top", "middle", or "bottom"). Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'textOrientation',

@@ -485,13 +485,6 @@ export const FigmaBlock: BlockConfig = {
         '[{"name": "Button.tsx", "url": "https://github.com/acme/app/blob/main/Button.tsx", "fileKey": "abc123", "nodeId": "1:2"}]',
       condition: { field: 'operation', value: DEV_RESOURCE_WRITE_OPERATIONS },
       required: { field: 'operation', value: DEV_RESOURCE_WRITE_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON array of Figma dev resources. To create, each item has name, url, fileKey and nodeId; to update, each item has id plus a new name and/or url. Return ONLY the JSON array.',
-        placeholder: 'Describe the links to add or change...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'devResourceId',
@@ -582,13 +575,6 @@ export const FigmaBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to a year ago)',
       condition: { field: 'operation', value: 'figma_get_library_actions' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date the user describes as YYYY-MM-DD. Return ONLY the date, such as 2026-01-31.',
-        placeholder: 'Describe the start date',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -597,13 +583,6 @@ export const FigmaBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to the latest week)',
       condition: { field: 'operation', value: 'figma_get_library_actions' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date the user describes as YYYY-MM-DD. Return ONLY the date, such as 2026-01-31.',
-        placeholder: 'Describe the end date',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'context',
