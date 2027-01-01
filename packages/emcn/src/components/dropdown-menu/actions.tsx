@@ -244,6 +244,8 @@ export function MenuActionItems({ actions }: { actions: MenuActions }) {
 interface RowActionsTriggerProps extends ComponentPropsWithoutRef<'button'> {
   /** Accessible label, e.g. `Actions for Deploy key`. */
   'aria-label': string
+  /** `end` when the `⋯` ends a row or header: its glyph sits on the content's end edge (see `Chip`). */
+  edge?: 'start' | 'end'
 }
 
 /**

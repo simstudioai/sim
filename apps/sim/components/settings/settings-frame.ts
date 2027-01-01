@@ -32,7 +32,7 @@ export const SETTINGS_SECTION_CLASS =
  * there the title is indented 21px instead.
  */
 export const SETTINGS_SECTION_HEADER_CLASS =
-  'flex h-5 items-center gap-0.5 pl-2 text-[var(--text-primary)] text-sm in-data-[settings-frame]:h-6 in-data-[settings-frame]:gap-2 max-md:in-data-[settings-frame]:pl-5.25'
+  'flex h-5 items-center gap-0.5 pl-2 text-[var(--text-primary)] text-sm in-data-[settings-frame]:h-6 in-data-[settings-frame]:gap-2 in-data-[settings-frame]:pl-0 max-md:in-data-[settings-frame]:pl-5.25'
 
 /** The header's action cluster. */
 export const SETTINGS_SECTION_ACTIONS_CLASS =
