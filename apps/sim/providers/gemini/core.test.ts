@@ -15,7 +15,7 @@ import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { isNonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import type { StreamingExecution } from '@/executor/types'
 import { executeGeminiRequest } from '@/providers/gemini/core'
-import type { ProviderRequest, ProviderResponse } from '@/providers/types'
+import type { ProviderRequest, ProviderResponse, ProviderToolConfig } from '@/providers/types'
 
 providersMock.MAX_TOOL_ITERATIONS = 5
 const mockCapture = providersConversationHistoryMockFns.mockCaptureProviderConversationStep
@@ -465,11 +465,11 @@ describe('Gemini request with no user content', () => {
 })
 
 describe('Gemini 4 cache writes', () => {
-  const lookup = {
+  const lookup: ProviderToolConfig = {
     id: 'lookup',
-    name: 'Lookup',
     description: 'Look up a record',
-    parameters: { type: 'object', properties: { key: { type: 'string' } } },
+    params: {},
+    parameters: { type: 'object', properties: { key: { type: 'string' } }, required: [] },
   }
 
   /** The JSON body the Google SDK puts on the wire, and the URL it goes to. */
