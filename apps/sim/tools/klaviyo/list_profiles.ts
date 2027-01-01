@@ -35,7 +35,7 @@ export const klaviyoListProfilesTool: ToolConfig<
     ...KLAVIYO_ACCESS_TOKEN_PARAM,
     ...klaviyoFilterParam(
       'id and email and phone_number and external_id (any, equals); _kx (equals); created and updated (greater-than, less-than); subscriptions.email.marketing.suppression.reason and .list_suppressions.reason and .list_suppressions.list_id (equals); subscriptions.email.marketing.suppression.timestamp and .list_suppressions.timestamp (greater-or-equal, greater-than, less-or-equal, less-than)',
-      'equals(email,"sarah.mason@klaviyo-demo.com")'
+      'equals(email,"person@example.com")'
     ),
     ...klaviyoSortParam(
       'created, email, id, updated, subscriptions.email.marketing.suppression.timestamp, subscriptions.email.marketing.list_suppressions.timestamp'
