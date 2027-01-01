@@ -47,7 +47,7 @@ interface SearchHistoryInput {
 }
 interface RecordSearchHistoryInput extends SearchHistoryInput {
   /** `query` comes only from tabs older than the current release and records nothing. */
-  event: Exclude<SearchHistoryEvent, { kind: 'remove-sources' }> | { kind: 'query' }
+  event: Extract<SearchHistoryEvent, { kind: 'source' }> | { kind: 'query' }
 }
 interface RemoveSearchHistorySourcesInput extends SearchHistoryInput {
   urls: readonly string[]
@@ -92,12 +92,7 @@ export const clearSearchHistory = defineAuthorizedOrganizationUseCase({
   operation: searchHistoryOperations.clear,
   authorizeResource: ({ context }) => requireOrganizationSearchAvailable(context.organizationId),
   async execute({ context }: OrganizationUseCaseContext<SearchHistoryInput>) {
-    const { sources } = await readSearchHistory(context)
-    if (sources.length > 0)
-      await updateSearchHistory(context, {
-        kind: 'remove-sources',
-        urls: sources.map((source) => source.url),
-      })
+    await updateSearchHistory(context, { kind: 'clear' })
     return { success: true as const }
   },
 })
