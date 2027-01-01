@@ -9158,6 +9158,8 @@ const toolIds: string[] = JSON.parse(
 ,\
 "pdl_person_search"\
 ,\
+"perplexity_agent"\
+,\
 "perplexity_chat"\
 ,\
 "perplexity_search"\

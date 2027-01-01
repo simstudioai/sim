@@ -4579,6 +4579,7 @@ export const TOOL_BLOCK_TYPES: Readonly<Record<string, string>> = {
   pdl_person_enrich: 'peopledatalabs',
   pdl_person_identify: 'peopledatalabs',
   pdl_person_search: 'peopledatalabs',
+  perplexity_agent: 'perplexity',
   perplexity_chat: 'perplexity',
   perplexity_search: 'perplexity',
   persona_approve_inquiry: 'persona',
