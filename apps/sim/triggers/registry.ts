@@ -237,6 +237,7 @@ import {
   emailBisonWarmupDisabledCausingBouncesTrigger,
   emailBisonWarmupDisabledReceivingBouncesTrigger,
 } from '@/triggers/emailbison'
+import { famulorCallCompletedTrigger } from '@/triggers/famulor'
 import { fathomNewMeetingTrigger, fathomWebhookTrigger } from '@/triggers/fathom'
 import { firefliesTranscriptionCompleteTrigger } from '@/triggers/fireflies'
 import {
@@ -961,6 +962,7 @@ export const TRIGGER_REGISTRY: TriggerRegistry = {
   fivetran_transformation_start: fivetranTransformationStartTrigger,
   fivetran_transformation_succeeded: fivetranTransformationSucceededTrigger,
   fivetran_webhook: fivetranWebhookTrigger,
+  famulor_call_completed: famulorCallCompletedTrigger,
   fathom_new_meeting: fathomNewMeetingTrigger,
   fathom_webhook: fathomWebhookTrigger,
   gmail_poller: gmailPollingTrigger,

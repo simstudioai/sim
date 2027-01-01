@@ -109,6 +109,7 @@ import { EnrowBlock, EnrowBlockMeta } from '@/blocks/blocks/enrow'
 import { EvaluatorBlock } from '@/blocks/blocks/evaluator'
 import { ExaBlock, ExaBlockMeta } from '@/blocks/blocks/exa'
 import { ExtendBlock, ExtendBlockMeta, ExtendV2Block, ExtendV3Block } from '@/blocks/blocks/extend'
+import { FamulorBlock, FamulorBlockMeta } from '@/blocks/blocks/famulor'
 import { FathomBlock, FathomBlockMeta, FathomV2Block } from '@/blocks/blocks/fathom'
 import { FileBlock, FileV2Block, FileV3Block, FileV4Block, FileV5Block } from '@/blocks/blocks/file'
 import { FindymailBlock, FindymailBlockMeta } from '@/blocks/blocks/findymail'
@@ -637,6 +638,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   extend: ExtendBlock,
   extend_v2: ExtendV2Block,
   extend_v3: ExtendV3Block,
+  famulor: FamulorBlock,
   fathom: FathomBlock,
   fathom_v2: FathomV2Block,
   file: FileBlock,
@@ -1115,6 +1117,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   enrow: EnrowBlockMeta,
   exa: ExaBlockMeta,
   extend: ExtendBlockMeta,
+  famulor: FamulorBlockMeta,
   fathom: FathomBlockMeta,
   findymail: FindymailBlockMeta,
   firecrawl: FirecrawlBlockMeta,

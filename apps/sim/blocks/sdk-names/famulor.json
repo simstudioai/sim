@@ -1,0 +1,29 @@
+{
+  "namespace": "famulor",
+  "methods": {
+    "famulor_add_campaign_leads": "addCampaignLeads",
+    "famulor_create_call": "startOutboundCall",
+    "famulor_create_lead": "createLead",
+    "famulor_delete_lead": "removeCampaignLead",
+    "famulor_get_assistant": "getAssistant",
+    "famulor_get_call": "getCall",
+    "famulor_get_campaign": "getCampaign",
+    "famulor_list_assistants": "listAssistants",
+    "famulor_list_calls": "listCalls",
+    "famulor_list_campaign_leads": "listCampaignLeads",
+    "famulor_list_campaigns": "listCampaigns",
+    "famulor_list_leads": "listLeads",
+    "famulor_list_phone_numbers": "listPhoneNumbers"
+  },
+  "triggers": {
+    "famulor_call_completed": "callCompleted"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    },
+    "trigger": {
+      "triggerCredentials": "credential"
+    }
+  }
+}

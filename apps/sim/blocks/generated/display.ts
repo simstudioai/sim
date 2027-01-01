@@ -103,6 +103,7 @@ import {
   ExaAIIcon,
   ExtendIcon,
   EyeIcon,
+  FamulorIcon,
   FathomIcon,
   FindymailIcon,
   FirecrawlIcon,
@@ -1377,6 +1378,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#000000',
     icon: ExtendIcon,
     hideFromToolbar: false,
+  },
+  famulor: {
+    type: 'famulor',
+    name: 'Famulor',
+    category: 'tools',
+    bgColor: '#1FD5FA',
+    icon: FamulorIcon,
   },
   fathom: {
     type: 'fathom',

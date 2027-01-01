@@ -51,6 +51,7 @@ import {
   EmailBisonIcon,
   EnrichSoIcon,
   ExtendIcon,
+  FamulorIcon,
   FathomIcon,
   FirefliesIcon,
   FivetranIcon,
@@ -3529,6 +3530,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'checkr',
+  },
+  famulor: {
+    name: 'Famulor',
+    icon: FamulorIcon,
+    services: {
+      famulor: {
+        name: 'Famulor',
+        description: 'Manage Famulor AI voice agents, calls, campaigns, and leads.',
+        providerId: 'famulor',
+        serviceAccountProviderId: 'famulor-service-account',
+        icon: FamulorIcon,
+        baseProviderIcon: FamulorIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'famulor',
   },
   fathom: {
     name: 'Fathom',

@@ -16,6 +16,7 @@ import { clickupHandler } from '@/lib/webhooks/providers/clickup'
 import { confluenceHandler } from '@/lib/webhooks/providers/confluence'
 import { credentialGroupProviderHandler } from '@/lib/webhooks/providers/credential-group'
 import { emailBisonHandler } from '@/lib/webhooks/providers/emailbison'
+import { famulorHandler } from '@/lib/webhooks/providers/famulor'
 import { fathomHandler } from '@/lib/webhooks/providers/fathom'
 import { firefliesHandler } from '@/lib/webhooks/providers/fireflies'
 import { fivetranHandler } from '@/lib/webhooks/providers/fivetran'
@@ -105,6 +106,7 @@ const PROVIDER_HANDLERS: Record<string, WebhookProviderHandler> = {
   gitlab: gitlabHandler,
   gong: gongHandler,
   google_forms: googleFormsHandler,
+  famulor: famulorHandler,
   fathom: fathomHandler,
   grain: grainHandler,
   granola: granolaHandler,

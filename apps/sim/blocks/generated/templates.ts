@@ -99,6 +99,7 @@ import {
   EnrichSoIcon,
   ExaAIIcon,
   ExtendIcon,
+  FamulorIcon,
   FathomIcon,
   FindymailIcon,
   FirecrawlIcon,
@@ -5562,6 +5563,76 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['files', 'tables', 'agent', 'workflows'],
       category: 'operations',
       tags: ['legal', 'document-processing', 'automation'],
+    },
+  ],
+  famulor: [
+    {
+      icon: FamulorIcon,
+      title: 'Famulor outbound follow-up call',
+      prompt:
+        'Build a workflow that starts a Famulor outbound call to a new lead with the Famulor assistant, then reads the call transcript and summary with Get Call and posts the summary to Slack.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['voice', 'sales'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FamulorIcon,
+      title: 'Famulor call summary to CRM',
+      prompt:
+        'Create a workflow triggered when a Famulor call completes that extracts the call summary and sentiment and updates the matching contact in HubSpot.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['voice', 'automation'],
+      alsoIntegrations: ['hubspot'],
+    },
+    {
+      icon: FamulorIcon,
+      title: 'Famulor campaign lead import',
+      prompt:
+        'Build a workflow that reads new contacts from a Google Sheet and adds them as leads to a Famulor campaign.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['sales', 'automation'],
+      alsoIntegrations: ['google_sheets'],
+    },
+    {
+      icon: FamulorIcon,
+      title: 'Famulor missed call report',
+      prompt:
+        'Create a scheduled workflow that lists Famulor calls with status no_answer or busy from the last day and emails a report.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['voice', 'reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FamulorIcon,
+      title: 'Famulor lead lookup agent',
+      prompt:
+        'Build an agent that searches Famulor leads by phone number or email and returns the contact details and campaign status.',
+      modules: ['agent'],
+      category: 'operations',
+      tags: ['voice', 'support'],
+    },
+    {
+      icon: FamulorIcon,
+      title: 'Famulor campaign progress digest',
+      prompt:
+        'Create a daily workflow that lists Famulor campaigns, reads each running campaign with its total leads, and posts a progress digest to Slack.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['reporting'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FamulorIcon,
+      title: 'Famulor assistant inventory',
+      prompt:
+        'Build a workflow that lists Famulor assistants and phone numbers and writes an inventory of assistants, their status, and assigned numbers to a table.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['operations'],
     },
   ],
   fathom: [

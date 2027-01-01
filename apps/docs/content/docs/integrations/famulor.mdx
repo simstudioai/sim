@@ -1,0 +1,620 @@
+---
+title: Famulor
+description: Manage Famulor AI voice agents, calls, campaigns, and leads
+integration:
+  type: "famulor"
+  color: "#1FD5FA"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Famulor](https://famulor.io/) is a platform for AI voice agents that answer and place phone calls, run outbound campaigns, and manage contacts. The integration uses the [Famulor Platform API v1](https://docs.famulor.io) (`https://app.famulor.io/api/v1`). See the [Famulor-SI GitHub organization](https://github.com/Famulor-SI) for SDKs and examples.
+
+With the Famulor block, you can:
+
+- **Manage assistants**: list the voice assistants in your workspace and read an assistant's configuration
+- **Place and review calls**: start an outbound call with an assistant, list calls with filters, and read a call's transcript, summary, and recording URL
+- **Track campaigns**: list campaigns and read a campaign with its total number of leads
+- **Manage leads**: list Audience contacts and campaign leads, create contacts, add leads to a campaign, and remove a lead from a campaign
+- **List phone numbers**: see the workspace's phone numbers and the assistants assigned to them
+- **React to completed calls**: start a workflow when a signed `call.completed` webhook arrives
+
+Create an API key in Famulor under **Settings > API Keys** (it starts with `fam_`), then add it as a Famulor credential from the block's **Famulor Account** field. Leave the credential's API base URL empty for the hosted platform, or enter your white-label domain. Starting an outbound call places a real phone call.
+
+In Sim, the Famulor block lets your agents follow up with leads by phone, summarize finished calls into your CRM, keep campaign lead lists up to date, and report on call outcomes.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Work with the Famulor Platform API: list and read voice assistants, start outbound calls, read call transcripts and summaries, list campaigns, manage Audience contacts and campaign leads, and list phone numbers. Start workflows when a call completes.
+
+## Actions
+
+### Famulor List Assistants
+
+List the voice assistants in the Famulor workspace, newest first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Results per page, from 1 to 200. Defaults to 50 |
+| `offset` | number | No | Number of results to skip. Defaults to 0 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `assistants` | array | Assistants on this page |
+|   ↳ `id` | string | Assistant ID |
+|   ↳ `name` | string | Assistant name |
+|   ↳ `tags` | array | Workspace tags |
+|   ↳ `isActive` | boolean | Whether the assistant can receive or place calls |
+|   ↳ `mode` | string | Assistant engine: pipeline, realtime, half_cascade, or translation |
+|   ↳ `systemPrompt` | string | System prompt |
+|   ↳ `firstMessage` | string | Greeting message |
+|   ↳ `primaryLanguage` | string | Primary language |
+|   ↳ `timezone` | string | Assistant time zone |
+|   ↳ `outboundPhoneNumberId` | string | Phone number assigned for outbound calls |
+|   ↳ `knowledgebaseId` | string | Attached knowledge base |
+|   ↳ `recordingEnabled` | boolean | Whether calls are recorded |
+|   ↳ `maxCallDurationSec` | number | Maximum call duration in seconds, null when unlimited |
+|   ↳ `complianceStatus` | string | Latest compliance status |
+|   ↳ `variables` | array | Assistant variables |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+| `pagination` | object | Page position |
+|   ↳ `limit` | number | Page size |
+|   ↳ `offset` | number | Number of items skipped |
+|   ↳ `total` | number | Total number of matching items |
+
+</ReferenceDetails>
+
+### Famulor Get Assistant
+
+Get the configuration of one Famulor voice assistant by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assistantId` | string | Yes | ID of the assistant |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `assistant` | object | The assistant |
+|   ↳ `id` | string | Assistant ID |
+|   ↳ `name` | string | Assistant name |
+|   ↳ `tags` | array | Workspace tags |
+|   ↳ `isActive` | boolean | Whether the assistant can receive or place calls |
+|   ↳ `mode` | string | Assistant engine: pipeline, realtime, half_cascade, or translation |
+|   ↳ `systemPrompt` | string | System prompt |
+|   ↳ `firstMessage` | string | Greeting message |
+|   ↳ `primaryLanguage` | string | Primary language |
+|   ↳ `timezone` | string | Assistant time zone |
+|   ↳ `outboundPhoneNumberId` | string | Phone number assigned for outbound calls |
+|   ↳ `knowledgebaseId` | string | Attached knowledge base |
+|   ↳ `recordingEnabled` | boolean | Whether calls are recorded |
+|   ↳ `maxCallDurationSec` | number | Maximum call duration in seconds, null when unlimited |
+|   ↳ `complianceStatus` | string | Latest compliance status |
+|   ↳ `variables` | array | Assistant variables |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+
+</ReferenceDetails>
+
+### Famulor List Calls
+
+List calls in the Famulor workspace with filters for assistant, campaign, status, direction, time range, sentiment, success, and transcript search.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assistantId` | string | No | Only calls of this assistant |
+| `campaignId` | string | No | Only calls of this campaign |
+| `status` | string | No | queued, ringing, in_progress, completed, failed, no_answer, or busy |
+| `direction` | string | No | inbound, outbound, or web |
+| `sort` | string | No | created_at \(default\) or updated_at, newest first. Use updated_at when polling completed calls |
+| `from` | string | No | Only calls created at or after this ISO 8601 date or datetime |
+| `to` | string | No | Only calls created at or before this ISO 8601 date or datetime |
+| `sentiment` | string | No | positive, neutral, or negative |
+| `success` | boolean | No | Filter by the post-call success verdict |
+| `q` | string | No | Case-insensitive search across the transcript and summary |
+| `limit` | number | No | Results per page, from 1 to 200. Defaults to 50 |
+| `offset` | number | No | Number of results to skip. Defaults to 0 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `calls` | array | Calls on this page |
+|   ↳ `id` | string | Call ID |
+|   ↳ `assistantId` | string | Assistant that handled the call |
+|   ↳ `phoneNumberId` | string | Phone number used |
+|   ↳ `direction` | string | inbound, outbound, or web |
+|   ↳ `fromNumber` | string | Caller number |
+|   ↳ `toNumber` | string | Called number |
+|   ↳ `status` | string | queued, ringing, in_progress, completed, failed, no_answer, or busy |
+|   ↳ `failure` | json | Provider-neutral failure guidance \{domain, code, message, retryable, action\} |
+|   ↳ `startedAt` | string | Start time |
+|   ↳ `answeredAt` | string | Answer time |
+|   ↳ `endedAt` | string | End time |
+|   ↳ `durationSec` | number | Call duration in seconds |
+|   ↳ `summary` | string | AI post-call summary |
+|   ↳ `sentiment` | string | positive, neutral, or negative |
+|   ↳ `success` | boolean | Post-call success verdict |
+|   ↳ `analysis` | json | Post-call analysis result |
+|   ↳ `amdResult` | string | Answering-machine detection result |
+|   ↳ `leadId` | string | Campaign lead of the call |
+|   ↳ `qaScore` | number | QA score 0-100 |
+|   ↳ `qaPassed` | boolean | Whether the call passed QA |
+|   ↳ `metadata` | json | Call metadata, such as campaign_id and lead_id |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+| `pagination` | object | Page position |
+|   ↳ `limit` | number | Page size |
+|   ↳ `offset` | number | Number of items skipped |
+|   ↳ `total` | number | Total number of matching items |
+
+</ReferenceDetails>
+
+### Famulor Get Call
+
+Get one Famulor call with its transcript, AI summary, recording URL, contact, and event log.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `callId` | string | Yes | ID of the call |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `call` | object | The call with its transcript and details |
+|   ↳ `id` | string | Call ID |
+|   ↳ `assistantId` | string | Assistant that handled the call |
+|   ↳ `phoneNumberId` | string | Phone number used |
+|   ↳ `direction` | string | inbound, outbound, or web |
+|   ↳ `fromNumber` | string | Caller number |
+|   ↳ `toNumber` | string | Called number |
+|   ↳ `status` | string | queued, ringing, in_progress, completed, failed, no_answer, or busy |
+|   ↳ `failure` | json | Provider-neutral failure guidance \{domain, code, message, retryable, action\} |
+|   ↳ `startedAt` | string | Start time |
+|   ↳ `answeredAt` | string | Answer time |
+|   ↳ `endedAt` | string | End time |
+|   ↳ `durationSec` | number | Call duration in seconds |
+|   ↳ `summary` | string | AI post-call summary |
+|   ↳ `sentiment` | string | positive, neutral, or negative |
+|   ↳ `success` | boolean | Post-call success verdict |
+|   ↳ `analysis` | json | Post-call analysis result |
+|   ↳ `amdResult` | string | Answering-machine detection result |
+|   ↳ `leadId` | string | Campaign lead of the call |
+|   ↳ `qaScore` | number | QA score 0-100 |
+|   ↳ `qaPassed` | boolean | Whether the call passed QA |
+|   ↳ `metadata` | json | Call metadata, such as campaign_id and lead_id |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+|   ↳ `structuredTranscript` | string | Transcript as one line per turn, formatted as "ai: …" / "human: …" |
+|   ↳ `transcript` | json | Transcript object \{items, order_version\} in conversation order |
+|   ↳ `recordingUrl` | string | Signed recording URL, valid for 1 hour |
+|   ↳ `events` | array | Call events in chronological order |
+|   ↳ `contact` | json | Linked contact \{id, name, email, phone, call_count, campaign_id\} |
+
+</ReferenceDetails>
+
+### Famulor Start Outbound Call
+
+Start an outbound phone call with a Famulor assistant to a phone number in E.164 format. Returns the queued call; use Get Call to read the result later.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assistantId` | string | Yes | Assistant that runs the call. Must be active |
+| `toNumber` | string | Yes | Destination phone number in E.164 format, e.g. +493012345678 |
+| `phoneNumberId` | string | No | Caller ID: one of your phone number IDs. Defaults to the number assigned to the assistant |
+| `lead` | json | No | Contact context as a JSON object, e.g. \{"name": "Max", "custom_fields": \{\}\} |
+| `variables` | json | No | Per-call variable values as a JSON object |
+| `waitForCapacity` | boolean | No | Wait up to 15 minutes if capacity prevents the call from starting. The response is then a scheduled callback instead of a call |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `call` | object | The created call \(status queued\), null when the request was queued for capacity |
+|   ↳ `id` | string | Call ID |
+|   ↳ `assistantId` | string | Assistant that handled the call |
+|   ↳ `phoneNumberId` | string | Phone number used |
+|   ↳ `direction` | string | inbound, outbound, or web |
+|   ↳ `fromNumber` | string | Caller number |
+|   ↳ `toNumber` | string | Called number |
+|   ↳ `status` | string | queued, ringing, in_progress, completed, failed, no_answer, or busy |
+|   ↳ `failure` | json | Provider-neutral failure guidance \{domain, code, message, retryable, action\} |
+|   ↳ `startedAt` | string | Start time |
+|   ↳ `answeredAt` | string | Answer time |
+|   ↳ `endedAt` | string | End time |
+|   ↳ `durationSec` | number | Call duration in seconds |
+|   ↳ `summary` | string | AI post-call summary |
+|   ↳ `sentiment` | string | positive, neutral, or negative |
+|   ↳ `success` | boolean | Post-call success verdict |
+|   ↳ `analysis` | json | Post-call analysis result |
+|   ↳ `amdResult` | string | Answering-machine detection result |
+|   ↳ `leadId` | string | Campaign lead of the call |
+|   ↳ `qaScore` | number | QA score 0-100 |
+|   ↳ `qaPassed` | boolean | Whether the call passed QA |
+|   ↳ `metadata` | json | Call metadata, such as campaign_id and lead_id |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+| `queued` | boolean | True when the call is waiting for capacity and no call ID exists yet |
+| `scheduledCallbackId` | string | Scheduled callback ID when the request is waiting for capacity |
+
+</ReferenceDetails>
+
+### Famulor List Campaigns
+
+List Famulor campaigns (call, WhatsApp, SMS), optionally filtered by status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `status` | string | No | draft, running, paused, completed, or archived |
+| `limit` | number | No | Results per page, from 1 to 200. Defaults to 50 |
+| `offset` | number | No | Number of results to skip. Defaults to 0 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaigns` | array | Campaigns on this page |
+|   ↳ `id` | string | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `status` | string | draft, scheduled, running, paused, completed, or archived |
+|   ↳ `channel` | string | phone_call, whatsapp_template, whatsapp_call, or sms |
+|   ↳ `assistantId` | string | Assistant that runs the calls |
+|   ↳ `scheduledStartAt` | string | Scheduled start |
+|   ↳ `concurrency` | number | Maximum parallel calls |
+|   ↳ `retryMax` | number | Max retry attempts per lead |
+|   ↳ `retryDelayMinutes` | number | Minutes between retries |
+|   ↳ `callingWindows` | json | Allowed calling windows per weekday |
+|   ↳ `timezone` | string | Campaign time zone |
+|   ↳ `startedAt` | string | Start time |
+|   ↳ `completedAt` | string | Completion time |
+|   ↳ `totalLeads` | number | Total leads in the campaign \(returned by Get Campaign\) |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+| `pagination` | object | Page position |
+|   ↳ `limit` | number | Page size |
+|   ↳ `offset` | number | Number of items skipped |
+|   ↳ `total` | number | Total number of matching items |
+
+</ReferenceDetails>
+
+### Famulor Get Campaign
+
+Get one Famulor campaign by ID, including its total number of leads.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | ID of the campaign |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `campaign` | object | The campaign |
+|   ↳ `id` | string | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `status` | string | draft, scheduled, running, paused, completed, or archived |
+|   ↳ `channel` | string | phone_call, whatsapp_template, whatsapp_call, or sms |
+|   ↳ `assistantId` | string | Assistant that runs the calls |
+|   ↳ `scheduledStartAt` | string | Scheduled start |
+|   ↳ `concurrency` | number | Maximum parallel calls |
+|   ↳ `retryMax` | number | Max retry attempts per lead |
+|   ↳ `retryDelayMinutes` | number | Minutes between retries |
+|   ↳ `callingWindows` | json | Allowed calling windows per weekday |
+|   ↳ `timezone` | string | Campaign time zone |
+|   ↳ `startedAt` | string | Start time |
+|   ↳ `completedAt` | string | Completion time |
+|   ↳ `totalLeads` | number | Total leads in the campaign \(returned by Get Campaign\) |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+
+</ReferenceDetails>
+
+### Famulor List Leads
+
+List Famulor Audience contacts across all campaigns, optionally filtered by search text, campaign, or Do-Not-Call status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `search` | string | No | Search contact name, phone, or email |
+| `campaignId` | string | No | Campaign ID, or "none" for contacts without a campaign |
+| `dnc` | boolean | No | True returns only Do-Not-Call contacts, false excludes them |
+| `limit` | number | No | Results per page, from 1 to 200. Defaults to 50 |
+| `offset` | number | No | Number of results to skip. Defaults to 0 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `leads` | array | Contacts on this page |
+|   ↳ `id` | string | Lead ID |
+|   ↳ `campaignId` | string | Campaign the lead belongs to |
+|   ↳ `phone` | string | Phone number in E.164 |
+|   ↳ `name` | string | Contact name |
+|   ↳ `email` | string | Contact email |
+|   ↳ `tags` | array | Contact tags |
+|   ↳ `customFields` | json | Custom contact fields |
+|   ↳ `status` | string | Lead status |
+|   ↳ `displayStatus` | string | Derived display status |
+|   ↳ `attempts` | number | Call attempts |
+|   ↳ `nextAttemptAt` | string | Next scheduled attempt |
+|   ↳ `lastCallId` | string | Last call ID |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+| `pagination` | object | Page position |
+|   ↳ `limit` | number | Page size |
+|   ↳ `offset` | number | Number of items skipped |
+|   ↳ `total` | number | Total number of matching items |
+
+</ReferenceDetails>
+
+### Famulor List Campaign Leads
+
+List the leads of one Famulor campaign, newest first, with their derived display status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | ID of the campaign |
+| `status` | string | No | pending, queued, calling, completed, failed, no_answer, busy, or do_not_call |
+| `displayStatus` | string | No | created, processing, rescheduled, max_retries, completed, or dnc. Wins over Status when both are set |
+| `limit` | number | No | Results per page, from 1 to 200. Defaults to 50 |
+| `offset` | number | No | Number of results to skip. Defaults to 0 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `leads` | array | Campaign leads on this page |
+|   ↳ `id` | string | Lead ID |
+|   ↳ `campaignId` | string | Campaign the lead belongs to |
+|   ↳ `phone` | string | Phone number in E.164 |
+|   ↳ `name` | string | Contact name |
+|   ↳ `email` | string | Contact email |
+|   ↳ `tags` | array | Contact tags |
+|   ↳ `customFields` | json | Custom contact fields |
+|   ↳ `status` | string | Lead status |
+|   ↳ `displayStatus` | string | Derived display status |
+|   ↳ `attempts` | number | Call attempts |
+|   ↳ `nextAttemptAt` | string | Next scheduled attempt |
+|   ↳ `lastCallId` | string | Last call ID |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+| `pagination` | object | Page position |
+|   ↳ `limit` | number | Page size |
+|   ↳ `offset` | number | Number of items skipped |
+|   ↳ `total` | number | Total number of matching items |
+
+</ReferenceDetails>
+
+### Famulor Create Lead
+
+Create an unassigned Famulor Audience contact, or enrich an existing contact with the same phone or email. Provide a phone number or an email.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `phone` | string | No | Phone number, normalized to E.164. Required unless an email is given |
+| `email` | string | No | Email address. Required unless a phone number is given |
+| `name` | string | No | Contact name |
+| `tags` | string | No | Tags, comma-separated or as a JSON array \(at most 32\) |
+| `customFields` | json | No | Custom contact fields as a JSON object |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the created or matched contact |
+| `created` | boolean | True when a new contact was created, false when an existing one was enriched |
+
+</ReferenceDetails>
+
+### Famulor Add Campaign Leads
+
+Add one lead, or up to 1000 leads, to a Famulor campaign. Numbers on the Do-Not-Call list are added with status do_not_call and are never called.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | ID of the campaign |
+| `phone` | string | No | Phone number of a single lead, normalized to E.164 |
+| `email` | string | No | Email of the single lead |
+| `name` | string | No | Name of the single lead |
+| `customFields` | json | No | Custom fields of the single lead, available to the assistant during the call |
+| `leads` | json | No | Several leads as a JSON array, e.g. \[\{"phone": "+4915123456789", "name": "Max"\}\]. Use instead of the single-lead fields |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `lead` | object | The created lead when one lead was added |
+|   ↳ `id` | string | Lead ID |
+|   ↳ `campaignId` | string | Campaign the lead belongs to |
+|   ↳ `phone` | string | Phone number in E.164 |
+|   ↳ `name` | string | Contact name |
+|   ↳ `email` | string | Contact email |
+|   ↳ `tags` | array | Contact tags |
+|   ↳ `customFields` | json | Custom contact fields |
+|   ↳ `status` | string | Lead status |
+|   ↳ `displayStatus` | string | Derived display status |
+|   ↳ `attempts` | number | Call attempts |
+|   ↳ `nextAttemptAt` | string | Next scheduled attempt |
+|   ↳ `lastCallId` | string | Last call ID |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+| `leads` | array | The created leads when a list of leads was added |
+|   ↳ `id` | string | Lead ID |
+|   ↳ `campaignId` | string | Campaign the lead belongs to |
+|   ↳ `phone` | string | Phone number in E.164 |
+|   ↳ `name` | string | Contact name |
+|   ↳ `email` | string | Contact email |
+|   ↳ `tags` | array | Contact tags |
+|   ↳ `customFields` | json | Custom contact fields |
+|   ↳ `status` | string | Lead status |
+|   ↳ `displayStatus` | string | Derived display status |
+|   ↳ `attempts` | number | Call attempts |
+|   ↳ `nextAttemptAt` | string | Next scheduled attempt |
+|   ↳ `lastCallId` | string | Last call ID |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+| `created` | number | Leads created from a list |
+| `dncFlagged` | number | Leads flagged as Do-Not-Call from a list |
+| `invalid` | number | Invalid rows in a list |
+
+</ReferenceDetails>
+
+### Famulor Remove Campaign Lead
+
+Remove a lead from a Famulor campaign so it is no longer called. The Audience contact, its calls, and campaign history are kept.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `campaignId` | string | Yes | ID of the campaign |
+| `leadId` | string | Yes | ID of the lead to remove from the campaign |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Lead ID |
+| `campaignId` | string | Campaign ID |
+| `removedFromCampaign` | boolean | Whether the lead was removed from the campaign |
+| `deleted` | boolean | Always false: the Audience contact is retained |
+
+</ReferenceDetails>
+
+### Famulor List Phone Numbers
+
+List the phone numbers of the Famulor workspace, newest first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assistantId` | string | No | Only numbers assigned to this assistant |
+| `status` | string | No | active, pending, released, or suspended |
+| `country` | string | No | ISO-2 country code, e.g. DE |
+| `limit` | number | No | Results per page, from 1 to 200. Defaults to 50 |
+| `offset` | number | No | Number of results to skip. Defaults to 0 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `phoneNumbers` | array | Phone numbers on this page |
+|   ↳ `id` | string | Phone number ID |
+|   ↳ `number` | string | Phone number in E.164 |
+|   ↳ `label` | string | Display label |
+|   ↳ `assistantId` | string | Assistant answering inbound calls |
+|   ↳ `status` | string | active, pending, released, or suspended |
+|   ↳ `source` | string | platform or byo |
+|   ↳ `countryIso` | string | ISO-2 country code |
+|   ↳ `numberType` | string | local, mobile, national, or toll_free |
+|   ↳ `directionInbound` | boolean | Inbound calls enabled |
+|   ↳ `directionOutbound` | boolean | Outbound calls enabled |
+|   ↳ `smsCapable` | boolean | Whether the number supports SMS |
+|   ↳ `createdAt` | string | Creation time |
+|   ↳ `updatedAt` | string | Last update time |
+| `pagination` | object | Page position |
+|   ↳ `limit` | number | Page size |
+|   ↳ `offset` | number | Number of items skipped |
+|   ↳ `total` | number | Total number of matching items |
+
+</ReferenceDetails>
+
+
+
+## Triggers
+
+A trigger starts a workflow when a supported event occurs in this service.
+
+### Famulor Call Completed
+
+Trigger workflow when a Famulor call completes (signed call.completed webhook)
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Famulor Account | Credential | No | Optional. With a saved Famulor API key of a workspace owner or admin, Sim registers and removes the signed webhook subscription automatically. |
+| Signing Secret | Text | Yes | Secret used to sign and verify deliveries. Required for automatic registration. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `event` | string | Event name, call.completed |
+| `timestamp` | string | Time the event was sent |
+| `callId` | string | ID of the completed call |
+| `assistantId` | string | Assistant that handled the call |
+| `tenantId` | string | Famulor workspace ID |
+| `direction` | string | inbound, outbound, or web |
+| `status` | string | Final call status |
+| `durationSec` | number | Call duration in seconds |
+| `transcript` | json | Transcript \{items, order_version\} |
+| `collected` | json | Data collected during the call |
+| `variables` | json | Post-call variables |
+| `inputVariables` | json | Variables passed before the call started |
+| `analysis` | json | Post-call analysis \{summary, sentiment, success, success_reason\} |
+| `qaScorecard` | json | AI QA scorecard result, or null |
+| `failure` | json | Failure guidance when an outbound call did not connect |
+| `data` | json | Full event data object |
+
+</ReferenceDetails>
+

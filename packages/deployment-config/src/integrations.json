@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-24",
   "integrations": [
     {
       "type": "onepassword",
@@ -10011,6 +10011,85 @@
       "integrationType": "ai",
       "tags": ["document-processing", "ocr"],
       "updatedAt": "2026-11-10"
+    },
+    {
+      "type": "famulor",
+      "slug": "famulor",
+      "name": "Famulor",
+      "description": "Manage Famulor AI voice agents, calls, campaigns, and leads",
+      "longDescription": "Work with the Famulor Platform API: list and read voice assistants, start outbound calls, read call transcripts and summaries, list campaigns, manage Audience contacts and campaign leads, and list phone numbers. Start workflows when a call completes.",
+      "bgColor": "#1FD5FA",
+      "iconName": "FamulorIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/famulor",
+      "operations": [
+        {
+          "name": "List Assistants",
+          "description": "List the voice assistants in the Famulor workspace, newest first."
+        },
+        {
+          "name": "Get Assistant",
+          "description": "Get the configuration of one Famulor voice assistant by ID."
+        },
+        {
+          "name": "List Calls",
+          "description": "List calls in the Famulor workspace with filters for assistant, campaign, status, direction, time range, sentiment, success, and transcript search."
+        },
+        {
+          "name": "Get Call",
+          "description": "Get one Famulor call with its transcript, AI summary, recording URL, contact, and event log."
+        },
+        {
+          "name": "Start Outbound Call",
+          "description": "Start an outbound phone call with a Famulor assistant to a phone number in E.164 format. Returns the queued call; use Get Call to read the result later."
+        },
+        {
+          "name": "List Campaigns",
+          "description": "List Famulor campaigns (call, WhatsApp, SMS), optionally filtered by status."
+        },
+        {
+          "name": "Get Campaign",
+          "description": "Get one Famulor campaign by ID, including its total number of leads."
+        },
+        {
+          "name": "List Leads",
+          "description": "List Famulor Audience contacts across all campaigns, optionally filtered by search text, campaign, or Do-Not-Call status."
+        },
+        {
+          "name": "List Campaign Leads",
+          "description": "List the leads of one Famulor campaign, newest first, with their derived display status."
+        },
+        {
+          "name": "Create Lead",
+          "description": "Create an unassigned Famulor Audience contact, or enrich an existing contact with the same phone or email. Provide a phone number or an email."
+        },
+        {
+          "name": "Add Campaign Leads",
+          "description": "Add one lead, or up to 1000 leads, to a Famulor campaign. Numbers on the Do-Not-Call list are added with status do_not_call and are never called."
+        },
+        {
+          "name": "Remove Campaign Lead",
+          "description": "Remove a lead from a Famulor campaign so it is no longer called. The Audience contact, its calls, and campaign history are kept."
+        },
+        {
+          "name": "List Phone Numbers",
+          "description": "List the phone numbers of the Famulor workspace, newest first."
+        }
+      ],
+      "operationCount": 13,
+      "triggers": [
+        {
+          "id": "famulor_call_completed",
+          "name": "Famulor Call Completed",
+          "description": "Trigger workflow when a Famulor call completes (signed call.completed webhook)"
+        }
+      ],
+      "triggerCount": 1,
+      "authType": "api-key",
+      "oauthServiceId": "famulor",
+      "category": "tools",
+      "integrationType": "communication",
+      "tags": ["messaging", "automation", "webhooks"],
+      "updatedAt": "2026-12-24"
     },
     {
       "type": "fathom_v2",

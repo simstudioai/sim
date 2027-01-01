@@ -88,6 +88,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   evaluator: 'Evaluator',
   exa: 'Exa',
   extend_v3: 'Extend',
+  famulor: 'Famulor',
   fathom_v2: 'Fathom',
   file_v5: 'File',
   findymail: 'Findymail',
