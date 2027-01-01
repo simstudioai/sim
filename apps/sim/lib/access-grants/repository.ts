@@ -808,8 +808,10 @@ export async function deleteAccessGrantMember(
 }
 
 /**
- * Takes a departing member off every grant of the organization they leave. Grants already apply
- * only to current members; this keeps a rejoining member from silently regaining them.
+ * Takes a departing member off every grant of the organization they leave, and deletes their
+ * personal grants, which name no one else. Grants already apply only to current members; this
+ * keeps a rejoining member from silently regaining them, and from finding their personal-grant
+ * allowance spent.
  */
 export async function removeOrganizationMemberFromAccessGrants(
   tx: DbOrTx,
@@ -817,6 +819,20 @@ export async function removeOrganizationMemberFromAccessGrants(
   userId: string,
   now: Date = new Date()
 ): Promise<void> {
+  const deleted = await tx
+    .delete(accessGrant)
+    .where(
+      and(eq(accessGrant.organizationId, organizationId), eq(accessGrant.personalUserId, userId))
+    )
+    .returning({ id: accessGrant.id })
+  await emitOrganizationWebhookEventsTx(
+    tx,
+    organizationId,
+    deleted.map(({ id }) => ({
+      type: 'access_grant.deleted' as const,
+      data: { accessGrantId: id, changedBy: null },
+    }))
+  )
   const removed = await tx
     .delete(accessGrantMember)
     .where(

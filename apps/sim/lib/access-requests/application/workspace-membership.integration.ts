@@ -2,6 +2,8 @@ import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
 import {
+  accessGrant,
+  accessGrantMember,
   accessGrantScope,
   apiKey,
   auditLog,
@@ -33,7 +35,7 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { insertAccessGrantRecord } from '@/lib/access-grants/repository'
+import { insertAccessGrantMembers, insertAccessGrantRecord } from '@/lib/access-grants/repository'
 import {
   cancelAccessRequest,
   createAccessRequest,
@@ -1391,6 +1393,48 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       { status: 'cancelled', decisionReason: 'They left the organization.' },
     ])
     expect(await decidedEvents(requestId)).toHaveLength(1)
+  })
+
+  it('deletes the personal grants of someone who leaves the organization, and takes them off shared ones', async () => {
+    const grantFor = (personalUserId?: string) =>
+      db.transaction(async (tx) => {
+        const id = await insertAccessGrantRecord(tx, f.orgId, null, {
+          audience: 'people',
+          ...(personalUserId ? { personalUserId } : {}),
+          name: personalUserId ? 'Personal' : 'Shared',
+          reason: 'Fixture',
+          endsAt: null,
+          items: [{ key: 'feature:hideTablesTab', includedForKey: null, parentKeys: [] }],
+          workspaceIds: [f.workspaceIds.main],
+          directoryGroupId: null,
+        })
+        await insertAccessGrantMembers(tx, f.orgId, id, null, [
+          { userId: f.users.target, endsAt: null },
+        ])
+        return id
+      })
+    const personalId = await grantFor(f.users.target)
+    const sharedId = await grantFor()
+    const [membership] = await db
+      .select({ id: member.id })
+      .from(member)
+      .where(and(eq(member.organizationId, f.orgId), eq(member.userId, f.users.target)))
+
+    await removeUserFromOrganization({
+      userId: f.users.target,
+      organizationId: f.orgId,
+      memberId: membership.id,
+      skipBillingLogic: true,
+    })
+
+    const remaining = await db
+      .select({ id: accessGrant.id })
+      .from(accessGrant)
+      .where(inArray(accessGrant.id, [personalId, sharedId]))
+    expect(remaining).toEqual([{ id: sharedId }])
+    expect(
+      await db.select().from(accessGrantMember).where(eq(accessGrantMember.grantId, sharedId))
+    ).toEqual([])
   })
 
   it('expires: preview says so, the sweep closes it, and inviting again files a new one', async () => {
