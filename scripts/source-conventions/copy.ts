@@ -207,7 +207,7 @@ const FIXES = {
   'hand-rolled-state':
     'Render an empty line with `EmptyLine` from `@sim/emcn` (`MENU_STYLES.empty` inside a menu), and a failed read with `<QueryLoadError query={query} fallback=…>` (.claude/rules/sim-ui-copy.md "Empty line" and "Inline error").',
   'empty-line-action':
-    'Take the action out of the `EmptyLine`: it is one muted line of text. An empty result with a way to fix it is a muted row holding the line and its chip (`<div className=\'flex flex-wrap items-center gap-2 py-2 text-sm text-[var(--text-muted)]\'>`, as `ResourceNoResults` draws `No matching …` with Clear), or an `EmptyState` with its `action` for a whole view (.claude/rules/sim-styling.md "Never").',
+    'Take the action out of the `EmptyLine`: it is one muted line of text. An empty result with a way to fix it is the muted line with one bare `Chip` or `ChipLink` beside it, the pattern `ResourceNoResults` draws (`No matching …` with its clear chip; use it for a search or filter that matched nothing), or an `EmptyState` with its `action` for a whole view (.claude/rules/sim-styling.md "Never").',
   'column-header':
     "Head the column as every other list does: `owner` is 'Owner', `updated` is 'Last updated', `name` is 'Name' (.claude/rules/sim-ui-copy.md \"Wording\").",
   'locale-format':

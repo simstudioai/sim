@@ -69,10 +69,10 @@ export async function prefetchSearchHistory(
     queryFn: async () => {
       // Loaded only here, where the caller has checked Search is on for this person.
       const { listSearchHistory } = await import('@/ee/sim-search/application/search-history')
-      return {
-        ...(await listSearchHistory.execute({ principal, input: { organizationId } })),
-        queries: [],
-      } satisfies ContractJsonResponse<typeof listSearchHistoryContract>
+      return (await listSearchHistory.execute({
+        principal,
+        input: { organizationId },
+      })) satisfies ContractJsonResponse<typeof listSearchHistoryContract>
     },
     staleTime: SEARCH_HISTORY_STALE_TIME,
   })

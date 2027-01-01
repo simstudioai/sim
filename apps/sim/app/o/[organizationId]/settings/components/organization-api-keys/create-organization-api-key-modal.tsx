@@ -6,6 +6,7 @@ import {
   type OrganizationApiKeyScope,
 } from '@sim/db/organization-api-key-scopes'
 import { ChipDropdown, ChipModalField } from '@sim/emcn'
+import { ORGANIZATION_API_KEY_NAME_MAX_LENGTH } from '@/lib/api/contracts/api-keys'
 import {
   CreateKeyModal,
   expiresAtFor,
@@ -59,6 +60,7 @@ export function CreateOrganizationApiKeyModal({
       open={open}
       onOpenChange={onOpenChange}
       noun='API key'
+      nameMaxLength={ORGANIZATION_API_KEY_NAME_MAX_LENGTH}
       canCreate={scopes.length > 0}
       onCreate={async ({ name, expiry }) => {
         const key = await createKey.mutateAsync({

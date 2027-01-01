@@ -122,51 +122,8 @@ function liveOrganizationWorkspace(organizationId: string) {
 /** A team workspace: neither a member's own nor retired when its member left. */
 const isTeamWorkspace = sql<boolean>`(${workspace.memberUserId} is null and ${workspace.retiredAt} is null)`
 
-async function readAfter(
-  organizationId: string,
-  cursorKeys: CursorKey[] | undefined,
-  listsOutsideCollaborators: boolean
-): Promise<RosterCursor | undefined> {
+function readAfter(cursorKeys: CursorKey[] | undefined): RosterCursor | undefined {
   if (!cursorKeys) return undefined
-  const [legacyEmail] = cursorKeys
-  /**
-   * A cursor from a tab opened when the roster was ordered by email alone: it resumes after that
-   * person's place in the name-then-email order instead of failing. The cursor is unsigned, so the
-   * name is read only for someone this caller's roster lists (a member, or for an admin also a
-   * holder of a grant on one of the organization's live workspaces); anyone else resumes at the
-   * email, so a cursor can't place a person the caller isn't shown. Remove after the next release.
-   */
-  if (cursorKeys.length === 1 && typeof legacyEmail === 'string') {
-    const [person] = await db
-      .select({ name: user.name })
-      .from(user)
-      .where(
-        and(
-          eq(user.email, legacyEmail),
-          or(
-            exists(
-              db
-                .select({ id: member.id })
-                .from(member)
-                .where(and(eq(member.userId, user.id), eq(member.organizationId, organizationId)))
-            ),
-            listsOutsideCollaborators
-              ? exists(
-                  db
-                    .select({ id: permissions.id })
-                    .from(permissions)
-                    .innerJoin(workspace, liveOrganizationWorkspace(organizationId))
-                    .where(
-                      and(eq(permissions.userId, user.id), eq(permissions.entityType, 'workspace'))
-                    )
-                )
-              : undefined
-          )
-        )
-      )
-      .limit(1)
-    return { name: person?.name || legacyEmail, email: legacyEmail }
-  }
   const [name, email] = cursorKeys
   if (cursorKeys.length !== 2 || typeof name !== 'string' || typeof email !== 'string')
     throw new OrchestrationError('validation', 'cursor does not match the roster order')
@@ -573,7 +530,7 @@ async function readRoster(
 
   const window: PageWindow = {
     limit: input.limit,
-    after: await readAfter(organizationId, input.cursorKeys, isAdmin),
+    after: readAfter(input.cursorKeys),
     search: input.search,
     userId: input.userId,
     workspace: scopedWorkspace,
