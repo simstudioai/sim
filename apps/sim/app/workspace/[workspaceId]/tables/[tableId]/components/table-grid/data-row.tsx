@@ -253,7 +253,7 @@ export const DataRow = React.memo(function DataRow({
             )}
           />
         )}
-        <div className={cn('flex items-center justify-start', showRunButton && 'gap-1.5')}>
+        <div className={cn('flex h-5 items-center justify-start', showRunButton && 'gap-1.5')}>
           <div
             role='checkbox'
             tabIndex={0}
@@ -291,7 +291,6 @@ export const DataRow = React.memo(function DataRow({
               type='button'
               variant='ghost'
               size='icon-sm'
-              className='size-5'
               aria-label={runningCount > 0 ? stopRunningLabel(runningCount) : 'Run row'}
               onClick={() => {
                 if (runningCount > 0) {

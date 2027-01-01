@@ -172,7 +172,7 @@ function LiveSearchResults({
         </div>
       )}
       {!isFetching && data?.live && accounts.length === 0 && (
-        <EmptyLine>
+        <div className='flex flex-wrap items-center gap-2 py-2 text-sm text-[var(--text-muted)]'>
           <span role='status'>No connected apps for this search</span>
           <ChipLink
             variant='border-shadow'
@@ -184,7 +184,7 @@ function LiveSearchResults({
           >
             Connect apps
           </ChipLink>
-        </EmptyLine>
+        </div>
       )}
       {someUnsearched && (documents.length > 0 || noneSearched) && (
         <p role='status' className='py-1 text-caption leading-4.5 text-[var(--text-muted)]'>

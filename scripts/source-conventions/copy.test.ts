@@ -1136,3 +1136,36 @@ describe('column-header', () => {
     expect(hits('apps/sim/lib/table/columns.ts', renamed, 'column-header')).toEqual([])
   })
 })
+
+describe('empty-line-action', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/home/components/results.tsx'
+
+  it('flags a control, link or handler inside an EmptyLine', () => {
+    const source = [
+      'const a = (',
+      '  <EmptyLine>',
+      "    <span role='status'>No connected apps for this search</span>",
+      "    <ChipLink variant='border-shadow' href='/integrations'>Connect apps</ChipLink>",
+      '  </EmptyLine>',
+      ')',
+      'const b = <EmptyLine>No files yet <Chip onClick={upload}>Upload</Chip></EmptyLine>',
+      "const c = <EmptyLine>No keys yet. <a href='/docs'>Read the docs</a></EmptyLine>",
+      'const d = <EmptyLine>No runs <span onClick={retry}>again</span></EmptyLine>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'empty-line-action')).toEqual([
+      '<EmptyLine> holds <ChipLink>',
+      '<EmptyLine> holds <Chip>',
+      '<EmptyLine> holds <a>',
+      '<EmptyLine> holds <span>',
+    ])
+  })
+
+  it('leaves an EmptyLine of text or a status span alone', () => {
+    const source = [
+      'const a = <EmptyLine>No files yet</EmptyLine>',
+      "const b = <EmptyLine><span role='status'>No matching tables</span></EmptyLine>",
+      "const c = <EmptyLine inset='page'>No {noun} yet <strong>{name}</strong></EmptyLine>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'empty-line-action')).toEqual([])
+  })
+})
