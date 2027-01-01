@@ -6,6 +6,7 @@ import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { readableData } from '@/lib/api/client/errors'
+import { COPILOT_API_KEY_NAME_MAX_LENGTH } from '@/lib/api/contracts/copilot'
 import { CreateKeyModal, KeysList } from '@/app/workspace/[workspaceId]/settings/components/keys'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
@@ -75,6 +76,7 @@ export function Copilot() {
         onOpenChange={setIsCreateDialogOpen}
         noun='Chat key'
         expiryOptions={null}
+        nameMaxLength={COPILOT_API_KEY_NAME_MAX_LENGTH}
         validate={(name) =>
           (data ?? []).some((key) => key.name?.toLowerCase() === name.toLowerCase())
             ? `A Chat key named "${name}" already exists`
