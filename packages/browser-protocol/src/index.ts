@@ -622,7 +622,7 @@ export interface BrowserKnownSessionsState {
 
 /**
  * Recently visited websites, newest first: hostname, visit time, and whether the last visit was
- * over plain HTTP (`insecure`, absent from older shells). Paths, titles, and session evidence
+ * over plain HTTP (`insecure`, set only when true). Paths, titles, and session evidence
  * never cross the desktop bridge.
  */
 export interface BrowserRecentSitesState {
