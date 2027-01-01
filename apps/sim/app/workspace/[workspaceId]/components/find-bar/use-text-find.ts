@@ -2,8 +2,10 @@
 
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import {
+  centerRectVertically,
   findTextRanges,
   type FindTextShape,
+  registerFindHighlights,
 } from '@/app/workspace/[workspaceId]/components/find-bar/text-ranges'
 import {
   focusFindInput,
@@ -52,7 +54,6 @@ const DOCUMENT_TEXT: FindTextShape & { root: string } = {
 
 /** The CSS highlight a document's matches paint under; the active one adds `-active`. */
 const DOCUMENT_HIGHLIGHT = 'document-find'
-const DOCUMENT_ACTIVE_HIGHLIGHT = `${DOCUMENT_HIGHLIGHT}-active`
 
 /**
  * Paints a document's matches. Background only: a PDF's text layer is transparent over its drawing,
@@ -215,13 +216,7 @@ export function useDocumentFind(
     let activeNode: Node | null = null
     let revealed = false
     let frame = 0
-    const supported = typeof Highlight !== 'undefined'
-    const all = supported ? new Highlight() : null
-    const current = supported ? new Highlight() : null
-    if (all && current) {
-      CSS.highlights.set(DOCUMENT_HIGHLIGHT, all)
-      CSS.highlights.set(DOCUMENT_ACTIVE_HIGHLIGHT, current)
-    }
+    const { all, current, dispose } = registerFindHighlights(DOCUMENT_HIGHLIGHT)
 
     const reveal = (target: TextMatch) => {
       const rect = screenRect(target.range)
@@ -229,8 +224,8 @@ export function useDocumentFind(
         target.root.scrollIntoView({ block: 'center' })
         return
       }
+      centerRectVertically(viewport, rect)
       const bounds = viewport.getBoundingClientRect()
-      viewport.scrollTop += rect.top - bounds.top - viewport.clientHeight / 2 + rect.height / 2
       if (rect.left < bounds.left || rect.right > bounds.right)
         viewport.scrollLeft += rect.left - bounds.left - viewport.clientWidth / 2 + rect.width / 2
     }
@@ -289,9 +284,7 @@ export function useDocumentFind(
       observer.disconnect()
       cancelAnimationFrame(frame)
       stepRef.current = null
-      if (CSS.highlights?.get(DOCUMENT_HIGHLIGHT) === all) CSS.highlights.delete(DOCUMENT_HIGHLIGHT)
-      if (CSS.highlights?.get(DOCUMENT_ACTIVE_HIGHLIGHT) === current)
-        CSS.highlights.delete(DOCUMENT_ACTIVE_HIGHLIGHT)
+      dispose()
     }
   }, [searched, contentRef, viewportRef])
 

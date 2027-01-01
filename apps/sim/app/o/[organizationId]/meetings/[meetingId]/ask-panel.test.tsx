@@ -16,7 +16,7 @@ vi.mock('@/app/workspace/[workspaceId]/home/hooks/use-chat', () => ({
   useChat,
   getMothershipUseChatOptions: () => ({}),
 }))
-vi.mock('@/app/workspace/[workspaceId]/home/components/mothership-chat', () => ({
+vi.mock('@/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat', () => ({
   MothershipChat: ({ composer }: { composer: ReactNode }) => composer,
 }))
 vi.mock(

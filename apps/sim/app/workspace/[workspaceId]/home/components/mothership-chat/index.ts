@@ -1,1 +1,1 @@
-export { MothershipChat } from './mothership-chat'
+export { MothershipChat, prefetchMothershipChat } from './lazy'

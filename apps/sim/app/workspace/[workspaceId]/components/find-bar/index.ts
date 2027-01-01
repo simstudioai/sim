@@ -3,9 +3,11 @@ export {
   type FindBarProps,
 } from '@/app/workspace/[workspaceId]/components/find-bar/find-bar'
 export {
+  centerRectVertically,
   FIND_TEXT_BOUNDARY,
   type FindTextShape,
   findTextRanges,
+  registerFindHighlights,
 } from '@/app/workspace/[workspaceId]/components/find-bar/text-ranges'
 export {
   focusFindInput,

@@ -9,7 +9,6 @@ import { useParams } from 'next/navigation'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { ChatFallback, HomeFallback, HomeFrame } from '@/components/home'
 import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
-import { LoadingStatus } from '@/components/ui'
 import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   addMothershipContexts,
@@ -21,6 +20,10 @@ import { captureEvent } from '@/lib/posthog/client'
 import { ChatHeader } from '@/app/workspace/[workspaceId]/home/components/chat-header'
 import { ChatPlanNotice } from '@/app/workspace/[workspaceId]/home/components/chat-plan-notice'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
+import {
+  MothershipChat,
+  prefetchMothershipChat,
+} from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { sendPayload } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
 import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import {
@@ -48,21 +51,6 @@ import type {
 
 const logger = createLogger('Home')
 
-/**
- * The conversation view renders every message's markdown, code and diagrams, none of which a
- * new chat's empty state shows, so it loads on demand. Focusing or hovering the composer starts
- * the download before the first message is sent; an existing chat shows the loading line until it
- * arrives.
- */
-const loadMothershipChat = () =>
-  import('@/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat')
-const MothershipChat = dynamic(() => loadMothershipChat().then((m) => m.MothershipChat), {
-  loading: () => (
-    <div className='mt-[var(--workspace-content-title-bar-inset)] flex min-h-0 flex-1'>
-      <LoadingStatus>Loading chat…</LoadingStatus>
-    </div>
-  ),
-})
 /**
  * Home's sections under the composer and Customize Home, loaded on demand so the composer paints
  * without them.
@@ -103,9 +91,6 @@ function OrganizationSections({
 function OrganizationCustomize({ context }: OrganizationPartProps) {
   const resolved = use(context)
   return resolved && <OrganizationHomeCustomize context={resolved} />
-}
-const prefetchMothershipChat = () => {
-  loadMothershipChat().catch(() => {})
 }
 
 interface HomeProps {

@@ -16,7 +16,7 @@ import { linkedLine } from '@/app/o/[organizationId]/meetings/[meetingId]/line-l
 import { serializeMeetingView } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
 import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
-import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
+import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat'
 import {
   getMothershipUseChatOptions,
   useChat,

@@ -1615,7 +1615,7 @@ try {
         await tab.reload()
         await expect(
           home.getByRole('link', { name: 'Extension QA alpha', exact: true })
-        ).toHaveAttribute('target', '_blank')
+        ).toHaveAttribute('target', '_top')
         await seedViewerOrganization()
         await tab.reload()
         const draft = home.getByRole('textbox', { name: 'Message', exact: true })
@@ -1649,6 +1649,16 @@ try {
         await expect(home.getByText('Not a site', { exact: true })).toHaveCount(0)
         await expect(showMostVisited).toBeHidden()
         await screenshot('new-tab-home', tab)
+        // A tile opens in place of the new tab, as Chrome's own do, leaving no blank Home behind.
+        await isolated.route('https://example.com/', (route) =>
+          route.fulfill({ contentType: 'text/html', body: '<title>Example Domain</title>' })
+        )
+        const tabCount = isolated.pages().length
+        await home.getByRole('link', { name: 'Example Domain', exact: true }).click()
+        await expect(tab).toHaveURL('https://example.com/')
+        assert.equal(isolated.pages().length, tabCount)
+        await tab.goBack()
+        await expect(draft).toBeVisible({ timeout: 120_000 })
         await draft.fill('Compare the launch notes')
         await expect(home.getByRole('button', { name: 'Send message', exact: true })).toBeEnabled()
         const another = await isolated.newPage()
@@ -1661,7 +1671,7 @@ try {
         await tab.bringToFront()
         await isolated.setOffline(true)
         await expect(tab.getByRole('status')).toContainText("You're offline")
-        await expect(tab.getByRole('button', { name: 'Restore previous new tab' })).toBeVisible()
+        await expect(tab.getByRole('button', { name: 'Remove Sim New Tab' })).toBeVisible()
         await isolated.setOffline(false)
         await expect(draft).toBeVisible()
         const endpoint = `${base.origin}/api/mothership/chat`

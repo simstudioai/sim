@@ -37,6 +37,8 @@ const MothershipView = lazy(() =>
 // (and remove `export { MothershipView } from './mothership-view'` from components/index.ts)
 ```
 
+The chat view is split once for every host: the `…/home/components/mothership-chat` barrel exports the lazy `MothershipChat` and `prefetchMothershipChat` (call it on composer focus and hover). Only a host whose first paint is the transcript imports `mothership-chat/mothership-chat` directly (`check:source-conventions` `eager-mothership-chat`).
+
 Wrap the lazy component in a **local `<Suspense>`** so its suspension does not flash the whole route. During the fallback window a forwarded `ref.current` is `null`, so every consumer guards it (`if (!el) return` / `el?.`).
 
 ## No Re-exports
