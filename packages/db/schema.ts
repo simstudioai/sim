@@ -7964,9 +7964,11 @@ export const usageLog = pgTable(
   'usage_log',
   {
     id: text('id').primaryKey(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+    /**
+     * The acting user. Null once that user is deleted: the row is billed usage the payer still
+     * owes and the history behind issued invoices, so it outlives its actor (SIM-2238).
+     */
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
 
     category: usageLogCategoryEnum('category').notNull(),
 
@@ -8345,6 +8347,8 @@ export const credential = pgTable(
       )
       .where(sql`${table.type} = 'personal_token'`),
     workspaceIdIdx: index('credential_workspace_id_idx').on(table.workspaceId),
+    /** A departing or deleted user's credentials, for the workspace handoff and the user cascade. */
+    createdByIdx: index('credential_created_by_idx').on(table.createdBy),
     typeIdx: index('credential_type_idx').on(table.type),
     providerIdIdx: index('credential_provider_id_idx').on(table.providerId),
     accountIdIdx: index('credential_account_id_idx').on(table.accountId),

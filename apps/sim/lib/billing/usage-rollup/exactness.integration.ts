@@ -21,6 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import {
   type BillingEntity,
   getBillingPeriodUsageCost,
+  getStampedPeriodRangeUsageCostByUser,
   recordCumulativeUsage,
   recordUsage,
   type UsageQueryPeriod,
@@ -86,9 +87,10 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  // Deleting the user unlinks its ledger rows rather than removing them, and the rollup tables
+  // have no user key, so the payers' rows, days and logged changes are cleared by payer.
+  await db.delete(usageLog).where(inArray(usageLog.billingEntityId, payerIds))
   await db.delete(user).where(eq(user.id, userId))
-  // The rollup tables have no user key, so the cascade leaves the payers' days and the changes
-  // its deletes logged.
   await db.delete(usageLogCostChanges).where(inArray(usageLogCostChanges.billingEntityId, payerIds))
   await db.delete(usageLogDailyCost).where(inArray(usageLogDailyCost.billingEntityId, payerIds))
   await setRollupState({ complete: true, readsEnabled: true })
@@ -426,7 +428,7 @@ describe('usage cost rollup', () => {
     expect(await expectExact(payer)).toBe(ALL_SERVED)
   })
 
-  it('logs the deletes cascaded from removing the user who wrote the rows', async () => {
+  it('keeps the rows, unlinked, and their cost when the user who wrote them is deleted', async () => {
     const otherUser = generateId()
     const now = new Date()
     await db.insert(user).values({
@@ -438,12 +440,13 @@ describe('usage cost rollup', () => {
       updatedAt: now,
     })
     await insertRows(payer, [{ cost: '3.00', createdAt: at(2, 4) }])
+    const otherRowId = generateId()
     await db.insert(usageLog).values({
-      id: generateId(),
+      id: otherRowId,
       userId: otherUser,
       category: 'model',
       source: 'workflow',
-      description: 'cascade',
+      description: 'deleted actor',
       cost: '7.00',
       billingEntityType: payer.type,
       billingEntityId: payer.id,
@@ -454,9 +457,23 @@ describe('usage cost rollup', () => {
     await foldAll()
     await db.delete(user).where(eq(user.id, otherUser))
 
+    expect(
+      await db
+        .select({ userId: usageLog.userId, cost: usageLog.cost })
+        .from(usageLog)
+        .where(eq(usageLog.id, otherRowId))
+    ).toEqual([{ userId: null, cost: '7.00' }])
     expect(await rollupRowsOf(payer)).toBeGreaterThan(0)
     expect(await expectExact(payer)).toBe(ALL_SERVED)
-    expect(await rolledUpSum(payer, WINDOWS[1])).toBe('3.00')
+    expect(await rolledUpSum(payer, WINDOWS[1])).toBe('10.00')
+    expect(
+      await getStampedPeriodRangeUsageCostByUser(payer, { from: PERIOD_A.start, to: PERIOD_A.end })
+    ).toEqual(
+      new Map([
+        [userId, 3],
+        [null, 7],
+      ])
+    )
   })
   it('counts only the rows a multi-row ON CONFLICT DO NOTHING insert keeps', async () => {
     const eventKey = (n: number) => `usage-rollup:${payer.id}:${n}`

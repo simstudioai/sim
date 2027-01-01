@@ -721,10 +721,11 @@ export function foldUsageBreakdown(
  * What a null grouping key means, per dimension.
  *
  * Workspace attribution is absent for organization-level usage and is cleared when
- * a workspace is permanently deleted. The null bucket cannot distinguish the two.
+ * a workspace is permanently deleted. The null bucket cannot distinguish the two. The
+ * acting member is cleared only when their account is deleted.
  */
 export const USAGE_NULL_KEY_LABELS: Record<UsageBreakdownDimension, string> = {
-  member: 'Unknown member',
+  member: 'Deleted member',
   workspace: 'Unassigned usage',
   // Unreachable: the workflow dimension filters null ids out entirely.
   workflow: 'Unknown workflow',

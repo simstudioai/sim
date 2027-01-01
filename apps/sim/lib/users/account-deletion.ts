@@ -710,8 +710,9 @@ interface DeleteUserAccountOptions {
  *    rather than treated as failures.
  * 3. **Purge storage last**, once that transaction has committed. Object
  *    deletion cannot be rolled back, so it must not precede the point of no
- *    return. Before it, the account's ledger rows having cascaded away, the
- *    shared reporting-usage prefixes that may still count them are discarded.
+ *    return. Before it, the account's ledger rows having been unlinked from it,
+ *    the shared reporting-usage prefixes that still count them under the account
+ *    are discarded.
  *
  * The ordering inside step 2 is load-bearing too: Postgres evaluates the
  * `NO ACTION` check on `workspace.billed_account_user_id` *before* the `owner_id`

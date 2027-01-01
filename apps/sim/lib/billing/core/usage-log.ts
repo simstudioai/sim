@@ -413,6 +413,7 @@ export async function getBillingPeriodUsageCostWithSourceSubset(
   }
 }
 
+/** Each user's cost in the period; a deleted user's unlinked rows are left out. */
 export async function getBillingPeriodUsageCostByUser(
   billingEntity: BillingEntity,
   billingPeriod: UsageQueryPeriod,
@@ -456,7 +457,11 @@ export async function getBillingPeriodUsageCostByUser(
     budgetMs
   )
 
-  return new Map(rows.map((row) => [row.userId, Number.parseFloat(row.cost ?? '0')]))
+  const usage = new Map<string, number>()
+  for (const row of rows) {
+    if (row.userId !== null) usage.set(row.userId, Number.parseFloat(row.cost ?? '0'))
+  }
+  return usage
 }
 
 /**
@@ -474,13 +479,16 @@ export async function getBillingPeriodUsageCostByUser(
  * whatever their stamped end: a period cut short (a sponsorship continuing on
  * paid at its end date) holds rows stamped with the longer period it was
  * expected to run, which end after `to`.
+ *
+ * The `null` key holds the usage of deleted users, whose rows outlive them unlinked: it counts
+ * toward the period's total like any member's.
  */
 export async function getStampedPeriodRangeUsageCostByUser(
   billingEntity: BillingEntity,
   range: { from: Date; to: Date; byStampedStart?: boolean },
   source?: UsageLogSource | UsageLogSource[],
   executor: DbClient = db
-): Promise<Map<string, number>> {
+): Promise<Map<string | null, number>> {
   const conditions = [
     eq(usageLog.billingEntityType, billingEntity.type),
     eq(usageLog.billingEntityId, billingEntity.id),
@@ -814,7 +822,7 @@ export class CumulativeUsageInFlightError extends Error {
 }
 
 interface CumulativeUsageLedgerBinding {
-  userId: string
+  userId: string | null
   workspaceId: string | null
   billingEntityType: BillingEntityType | null
   billingEntityId: string | null

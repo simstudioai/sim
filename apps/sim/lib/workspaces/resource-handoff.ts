@@ -1,5 +1,6 @@
 import {
   chat,
+  credential,
   folder,
   knowledgeBase,
   member,
@@ -28,6 +29,14 @@ import {
 } from '@/lib/workspaces/utils'
 
 /**
+ * Workspace credentials the workspace shares rather than a person holds: its secrets and its
+ * service accounts. A workspace OAuth credential is its account's tokens, which go with that
+ * account. `created_by` is these rows' author, never their access, so handing it to a successor
+ * keeps them from cascading with their creator.
+ */
+const SHARED_WORKSPACE_CREDENTIAL = inArray(credential.type, ['env_workspace', 'service_account'])
+
+/**
  * Finds surviving containers from ownership references, including departures predating handoff.
  * `workspaceIds` limits the scan to those workspaces. A departure passes the ones it leaves: an
  * unscoped scan reads every row the user ever created, under the departure's Project lock.
@@ -52,6 +61,8 @@ export async function listSharedResourceWorkspaceIdsForUser(
       UNION ALL SELECT ${workflowMcpServer.workspaceId} FROM ${workflowMcpServer}
         WHERE ${workflowMcpServer.createdBy} = ${userId} AND NOT ${workflowMcpServer.isPublic}${within(workflowMcpServer.workspaceId)}
       UNION ALL SELECT ${workflow.workspaceId} FROM ${chat} JOIN ${workflow} ON ${workflow.id} = ${chat.workflowId} WHERE ${chat.userId} = ${userId}${within(workflow.workspaceId)}
+      UNION ALL SELECT ${credential.workspaceId} FROM ${credential}
+        WHERE ${credential.createdBy} = ${userId} AND ${SHARED_WORKSPACE_CREDENTIAL}${within(credential.workspaceId)}
     ) owned WHERE "workspaceId" IS NOT NULL
     ORDER BY "workspaceId"
   `)
@@ -241,6 +252,16 @@ export async function reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx
           eq(workflowMcpServer.workspaceId, row.id),
           eq(workflowMcpServer.createdBy, departingUserId),
           eq(workflowMcpServer.isPublic, false)
+        )
+      )
+    await tx
+      .update(credential)
+      .set({ createdBy: userId, updatedAt })
+      .where(
+        and(
+          eq(credential.workspaceId, row.id),
+          eq(credential.createdBy, departingUserId),
+          SHARED_WORKSPACE_CREDENTIAL
         )
       )
   }
