@@ -1,3 +1,4 @@
+import { splitList } from '@/tools/shared/list'
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -100,7 +101,8 @@ export const vercelUpdateEnvVarTool: ToolConfig<
       const body: Record<string, unknown> = {}
       if (params.key) body.key = params.key
       if (params.value) body.value = params.value
-      if (params.target) body.target = params.target.split(',').map((t) => t.trim())
+      const target = splitList(params.target)
+      if (target.length > 0) body.target = target
       if (params.type) body.type = params.type
       if (params.gitBranch) body.gitBranch = params.gitBranch
       if (params.comment) body.comment = params.comment

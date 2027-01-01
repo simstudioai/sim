@@ -11,5 +11,7 @@ export const ACCESS_REQUEST_SUBMISSION_WINDOW_MS = 24 * 60 * 60 * 1000
 export const WORKSPACE_MEMBERSHIP_REQUEST_TTL_MS = 30 * 24 * 60 * 60 * 1000
 /** Why a pending request that reached its expiry was closed. */
 export const ACCESS_REQUEST_EXPIRED_REASON = 'Expired after 30 days'
+/** Why a pending request was closed when its requester asked for the same item again. */
+export const ACCESS_REQUEST_REPLACED_REASON = 'Replaced by a newer request for the same access.'
 /** Why a workspace's pending requests were cancelled when it left their organization. */
 export const WORKSPACE_LEFT_ORGANIZATION_REASON = 'The workspace left the organization.'

@@ -1,5 +1,7 @@
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
+import { persistAppliedSteer } from '@/lib/mothership/chat/steered-messages'
 import { reduceTaskState } from '@/lib/mothership/chat/task-state'
 import {
   MothershipStreamV1RunKind,
@@ -7,6 +9,7 @@ import {
 } from '@/lib/mothership/generated/mothership-stream-v1'
 import type { ContentBlock, StreamEvent, StreamingContext } from '@/lib/mothership/request/types'
 import { ContentBlockType } from '@/lib/mothership/request/types'
+import { StreamContinuityError } from '@/lib/mothership/request/worker/parser'
 import type { StreamHandler } from './types'
 import { addContentBlock, getScopedSpanIdentity } from './types'
 
@@ -67,7 +70,7 @@ function addCompactionBlock(
   })
 }
 
-export const handleRunEvent: StreamHandler = (event, context) => {
+export const handleRunEvent: StreamHandler = async (event, context) => {
   if (event.type !== 'run') {
     return
   }
@@ -97,6 +100,26 @@ export const handleRunEvent: StreamHandler = (event, context) => {
   }
 
   const payload = event.payload
+  if (payload.kind === MothershipStreamV1RunKind.steering_applied) {
+    if (!context.chatId) return
+    const steer = {
+      chatId: context.chatId,
+      streamId: context.messageId,
+      steeringId: payload.steeringId,
+    }
+    try {
+      await persistAppliedSteer(steer)
+    } catch (error) {
+      /* The model has it, so the transcript must too: reattach and replay this frame, as a
+         resource the stream could not record is, rather than finish the turn without it. */
+      logger.warn('Applied steer could not be saved to the transcript', {
+        ...steer,
+        error: getErrorMessage(error),
+      })
+      throw new StreamContinuityError('An applied steer could not be recorded.', { cause: error })
+    }
+    return
+  }
   if (payload.kind === 'task_armed' || payload.kind === 'task_delivered') {
     const block = context.contentBlocks.find(
       (entry) => entry.type === ContentBlockType.task && entry.task?.taskId === payload.taskId

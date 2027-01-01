@@ -21,7 +21,7 @@ import {
   createAnthropicUsageAccumulator,
   toAnthropicModelUsage,
 } from '@/providers/anthropic/usage'
-import { checkForForcedToolUsage } from '@/providers/anthropic/utils'
+import { assertAnthropicSchemaEnforced, checkForForcedToolUsage } from '@/providers/anthropic/utils'
 import { prepareConversationGeneration } from '@/providers/conversation-generation'
 import {
   captureProviderConversationStep,
@@ -257,6 +257,11 @@ export function createAnthropicStreamingToolLoopStream(
             })
 
             addAnthropicUsage(usage, finalMessage.usage)
+            await assertAnthropicSchemaEnforced(
+              request,
+              finalMessage.stop_reason,
+              toAnthropicModelUsage(finalMessage.usage)
+            )
 
             const textContent = finalMessage.content
               .filter((item): item is Anthropic.Messages.TextBlock => item.type === 'text')

@@ -221,7 +221,7 @@ Import contacts in bulk into lists from a JSON array, CSV text or a file URL. Br
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `jsonBody` | json | No | Contacts as a JSON array, such as \[\{"email": "ada@example.com", "attributes": \{"FIRSTNAME": "Ada"\}\}\]. Up to 10 MB. Give jsonBody, fileBody or fileUrl |
+| `jsonBody` | json | No | Contacts as a JSON array, such as \[\{"email": "ada@example.com", "attributes": \{"FIRSTNAME": "Ada"\}\}\]. Up to 10 MB. Give one of jsonBody, fileBody or fileUrl |
 | `fileBody` | string | No | CSV text with a header row of attribute names, such as EMAIL;FIRSTNAME, separated by semicolons. Up to 10 MB |
 | `fileUrl` | string | No | Public URL of a .txt, .csv or .json file to import |
 | `listIds` | string | No | IDs of the lists to import into, comma-separated. Required unless newListName is given |
@@ -230,7 +230,7 @@ Import contacts in bulk into lists from a JSON array, CSV text or a file URL. Br
 | `consentGroupIds` | string | No | IDs of consent groups to add every imported contact to, comma-separated |
 | `notifyUrl` | string | No | URL Brevo calls when the import finishes |
 | `updateExistingContacts` | boolean | No | Update contacts that already exist \(default true\) |
-| `emptyContactsAttributes` | boolean | No | Let empty values in the import erase existing attribute values \(default false\) |
+| `emptyContactsAttributes` | boolean | No | Let empty values in the import erase existing attribute values \(default false\); needs updateExistingContacts on |
 | `emailBlacklist` | boolean | No | Block email campaigns to every imported contact \(default false\) |
 | `smsBlacklist` | boolean | No | Block SMS campaigns to every imported contact \(default false\) |
 | `disableNotification` | boolean | No | Skip the email Brevo sends when the import finishes \(default false\) |
@@ -446,7 +446,7 @@ Remove up to 150 contacts from a list by email, contact ID or ext_id (one kind p
 | `emails` | string | No | Email addresses of the contacts, comma-separated \(up to 150\) |
 | `ids` | string | No | Contact IDs, comma-separated \(up to 150\) |
 | `extIds` | string | No | ext_id values of the contacts, comma-separated \(up to 150\) |
-| `all` | boolean | No | Remove every contact from the list instead of the ones given; runs as a background process |
+| `all` | boolean | No | Remove every contact from the list; runs as a background process. Not with emails, ids or extIds |
 
 #### Output
 

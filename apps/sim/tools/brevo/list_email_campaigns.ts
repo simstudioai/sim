@@ -6,6 +6,7 @@ import {
   BREVO_AUTH_PARAMS,
   BREVO_OAUTH,
   BREVO_READ,
+  brevoDateRange,
   brevoPageParams,
   brevoPageQuery,
   brevoUrl,
@@ -93,16 +94,21 @@ export const brevoListEmailCampaignsTool: ToolConfig<
   },
   request: {
     ...BREVO_READ,
-    url: (params) =>
-      brevoUrl('/emailCampaigns', {
+    url: (params) => {
+      const status = oneOf(params.status, STATUSES, 'status')
+      const dates = brevoDateRange(params)
+      if (dates.startDate && status && status !== 'sent') {
+        throw new Error('Dates filter sent campaigns only; leave status empty or sent')
+      }
+      return brevoUrl('/emailCampaigns', {
         type: oneOf(params.type, new Set(['classic', 'trigger']), 'type'),
-        status: oneOf(params.status, STATUSES, 'status'),
+        status,
         statistics: oneOf(params.statistics, LIST_STATISTICS, 'statistics'),
-        startDate: params.startDate?.trim(),
-        endDate: params.endDate?.trim(),
+        ...dates,
         excludeHtmlContent: toBooleanFromInput(params.excludeHtmlContent),
         ...brevoPageQuery(params, 100),
-      }),
+      })
+    },
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())

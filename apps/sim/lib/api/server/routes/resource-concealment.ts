@@ -50,7 +50,7 @@ export function createV2ResourceConcealmentPolicy(options: {
   return {
     render(error) {
       if (isCrossTenantAuthorizationError(error)) {
-        return v2Error('NOT_FOUND', options.notFoundMessage)
+        return v2Error('NOT_FOUND', options.notFoundMessage, { reason: 'NO_ACCESS' })
       }
       return render(error)
     },

@@ -14,6 +14,7 @@ import {
   WorkspaceApiKeyScopeAuthorizationError,
 } from '@/lib/core/application'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
+import { readResponseError } from '@/lib/core/utils/response-error'
 import {
   internalKnowledgeErrorPolicies,
   v2KnowledgeErrorPolicies,
@@ -99,6 +100,11 @@ describe.each(policies)('$domain resource concealment', ({ policy, notFoundMessa
       expect(response?.status).toBe(404)
       await expect(response?.json()).resolves.toEqual({
         error: { code: 'NOT_FOUND', message: notFoundMessage },
+      })
+      /** Logs alone tell a concealed refusal from a real miss; the body above stays identical. */
+      expect(response && readResponseError(response)).toEqual({
+        errorCode: 'NOT_FOUND',
+        errorReason: 'NO_ACCESS',
       })
     }
   )

@@ -12,7 +12,7 @@ const sttUserFileSchema = userFileSchema.extend({
 const sttUserFileInputSchema = z.union([sttUserFileSchema, z.array(sttUserFileSchema)])
 
 /** The model the Gemini transcription path runs when the call names none. */
-export const DEFAULT_GEMINI_STT_MODEL = 'gemini-2.5-flash'
+export const DEFAULT_GEMINI_STT_MODEL = 'gemini-3.5-flash-lite'
 
 export const sttOperationInputSchema = z
   .object({

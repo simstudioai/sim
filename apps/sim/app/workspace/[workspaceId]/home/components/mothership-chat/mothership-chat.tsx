@@ -66,6 +66,7 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/copyable-markdown'
 import { quoteSourceAttributes } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/quote-selection'
 import { nextSizerFloor } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/sizer-floor'
+import { turnRows } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/turn-rows'
 import { useChatFind } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/use-chat-find'
 import { useQuoteSelection } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/use-quote-selection'
 import { QueuedMessages } from '@/app/workspace/[workspaceId]/home/components/queued-messages'
@@ -692,38 +693,10 @@ export function MothershipChat({
     }
   }, [])
 
-  /**
-   * Stable per-row identity for virtualizer measurement caching and React
-   * reconciliation. User rows key on their message id; assistant rows key on
-   * their turn position (`assistant:<userId>:<ordinal>`) so a streaming
-   * placeholder keeps the same element — and its smooth-text state — when the
-   * persisted message arrives with a new id.
-   */
-  const rowKeyByIndex = useMemo(() => {
-    const out: string[] = []
-    let lastUserId: string | undefined
-    let ordinal = 0
-    for (const [index, message] of messages.entries()) {
-      if (message.role === 'user') {
-        lastUserId = message.id
-        ordinal = 0
-        out[index] = message.id
-      } else {
-        out[index] = lastUserId ? `assistant:${lastUserId}:${ordinal++}` : message.id
-      }
-    }
-    return out
-  }, [messages])
-
-  const precedingUserByIndex = useMemo(() => {
-    const out: Array<ChatMessage | undefined> = []
-    let lastUser: ChatMessage | undefined
-    for (const [index, message] of messages.entries()) {
-      out[index] = lastUser
-      if (message.role === 'user') lastUser = message
-    }
-    return out
-  }, [messages])
+  const { keys: rowKeyByIndex, questions: precedingUserByIndex } = useMemo(
+    () => turnRows(messages),
+    [messages]
+  )
 
   /**
    * Pairs each assistant question/credential card with the user message that

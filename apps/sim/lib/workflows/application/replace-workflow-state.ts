@@ -9,7 +9,7 @@ import { db } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
-import { principalAuditSource } from '@/lib/core/application'
+import { ForbiddenOperationError, principalAuditSource } from '@/lib/core/application'
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { getAllowedModelProvidersFromEnv } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -92,7 +92,10 @@ async function assertNoHiddenPlacement(
   const stored = previous ?? (await loadWorkflowFromNormalizedTables(context.workflowId))
   const placed = hidden.find((block) => stored?.blocks[block.id]?.type !== block.type)
   if (placed) {
-    throw new OrchestrationError('forbidden', `Block type "${placed.type}" is not available to you`)
+    throw new ForbiddenOperationError(
+      'BLOCK_TYPE_NOT_AVAILABLE',
+      `Block type "${placed.type}" is not available to you`
+    )
   }
 }
 

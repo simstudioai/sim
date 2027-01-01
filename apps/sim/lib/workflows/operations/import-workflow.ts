@@ -16,6 +16,7 @@ import {
 } from '@/lib/api/contracts/v1/workflows'
 import { workflowStateSchema } from '@/lib/api/contracts/workflows'
 import { serializeZodIssues } from '@/lib/api/server'
+import type { ForbiddenDetailCode } from '@/lib/core/application/forbidden'
 import { collectStrippedWorkspaceBindings } from '@/lib/workflows/credentials/extractor'
 import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
 import {
@@ -115,7 +116,14 @@ export type ImportWorkflowResult =
        */
       warnings: string[]
     }
-  | { success: false; status: number; error: string; details?: unknown }
+  | {
+      success: false
+      status: number
+      error: string
+      details?: unknown
+      /** The refusal's cause, for a 403 that surfaces as a coded refusal. */
+      detailCode?: ForbiddenDetailCode
+    }
 
 /**
  * The import-side half of the export contract: export clears every
@@ -325,6 +333,7 @@ async function executeImportWorkflowIntoWorkspace(
       success: false,
       status: 403,
       error: withheldBlockTypeMessage(withheldBlockType),
+      detailCode: 'INTEGRATION_NOT_ALLOWED',
     }
   }
 

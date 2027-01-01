@@ -32,7 +32,7 @@ export const LookerBlock: BlockConfig = {
   docsLink: 'https://docs.sim.ai/integrations/looker',
   category: 'tools',
   integrationType: IntegrationType.Analytics,
-  bgColor: '#4285F4',
+  bgColor: '#FFFFFF',
   icon: LookerIcon,
   authMode: AuthMode.OAuth,
   canvasPresentation: {

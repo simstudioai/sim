@@ -1,9 +1,14 @@
 import { createDeferred } from '@sim/testing/helpers/deferred'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { mcpServiceMock, mcpServiceMockFns } from '@sim/testing/mocks/mcp-service.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { createManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
+import {
+  withSearchDiagnostics,
+  withSearchProviderDiagnostics,
+} from '@/lib/knowledge/search/diagnostics'
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 
 vi.mock('@/lib/mcp/service', () => mcpServiceMock)
@@ -217,6 +222,36 @@ describe('managed search MCP tool list', () => {
       await vi.advanceTimersByTimeAsync(1)
       expect(started()).toBe(22)
       await calls
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('records how long each Lucid call waited for a slot in its request diagnostics', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] })
+    try {
+      const { listing, client } = open(false, { searches: 2 })
+      listing.resolve([searchTool('string')])
+      const opened = await client
+      const diagnostics = getMockLogger('KnowledgeSearchDiagnostics')
+      diagnostics.info.mockClear()
+      const searched = withSearchDiagnostics({ surface: 'copilot' }, () =>
+        withSearchProviderDiagnostics({ provider: 'lucid' }, () =>
+          Promise.all(
+            Array.from({ length: 13 }, () => opened.call('search', { query: 'topology' }))
+          )
+        )
+      )
+      await vi.advanceTimersByTimeAsync(1000)
+      await searched
+      const summary = diagnostics.info.mock.calls.find(
+        ([message]) => message === 'Live search provider completed'
+      )?.[1] as { requests?: Array<{ pacedMs?: number }> } | undefined
+      const paced = summary?.requests?.map((request) => request.pacedMs) ?? []
+      // The tool list took the first of the second's twelve slots.
+      expect(paced).toHaveLength(13)
+      expect(paced.slice(0, 11)).toEqual(Array(11).fill(0))
+      for (const wait of paced.slice(11)) expect(wait).toBeGreaterThanOrEqual(1000)
     } finally {
       vi.useRealTimers()
     }

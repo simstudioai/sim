@@ -4360,7 +4360,7 @@
       "name": "Brex",
       "description": "Manage expenses, cards, receipts, transactions, budgets, and team data in Brex",
       "longDescription": "List and update expenses, upload and match receipts, view card and cash transactions, accounts, and statements, issue, update, lock, and terminate cards, invite and update users, create and update budgets and spend limits, manage vendors and transfers, and look up team data and travel trips.",
-      "bgColor": "#171717",
+      "bgColor": "#15191E",
       "iconName": "BrexIcon",
       "docsUrl": "https://docs.sim.ai/integrations/brex",
       "operations": [
@@ -10286,7 +10286,7 @@
       "name": "Expensify",
       "description": "Create expenses and reports, manage policies and members, and export Expensify data",
       "longDescription": "Create expenses and expense reports in Expensify, mark approved reports as reimbursed, and export reports or company card reconciliations to CSV, Excel, JSON, text, or XML files you can download. Read and update policies: list them, read their categories, tags, report fields, tax rates, and members, create a policy, add or replace categories, tags, and report fields, and set tag approvers. Provision, update, and remove policy members from an employee list, with a dry run to preview the changes. Connects with an Expensify partner user ID and secret; some calls need admin rights or features Expensify must turn on for your account.",
-      "bgColor": "#0185FF",
+      "bgColor": "#03D47C",
       "iconName": "ExpensifyIcon",
       "docsUrl": "https://docs.sim.ai/integrations/expensify",
       "operations": [
@@ -10440,7 +10440,7 @@
       "name": "Figma",
       "description": "Read files, export images, and manage comments and webhooks in Figma",
       "longDescription": "Read Figma files and specific nodes, check file metadata and version history, export frames and layers as PNG, JPG, SVG or PDF, and get the images placed in a file. Read, post, delete and react to comments; browse team folders and files; read published components, component sets and styles; manage Dev Mode resources; read and change variables; read library analytics; and create and manage webhooks. Variables and library analytics need a Figma Enterprise plan.",
-      "bgColor": "#1E1E1E",
+      "bgColor": "#000000",
       "iconName": "FigmaIcon",
       "docsUrl": "https://docs.sim.ai/integrations/figma",
       "operations": [
@@ -11491,7 +11491,7 @@
       "operations": [
         {
           "name": "Create Contact",
-          "description": "Create a contact. Freshsales needs an email, an emails list, a mobile number or an external ID to identify them."
+          "description": "Create a contact. Freshsales needs an email, an emails list, a mobile number, a Twitter username or an external ID to identify them."
         },
         {
           "name": "Get Contact",
@@ -20508,7 +20508,7 @@
       "name": "Looker",
       "description": "Run Looker queries and Looks, and manage dashboards and schedules",
       "longDescription": "Run saved Looks and queries, query a model's Explores with your own fields and filters, and read results as JSON rows or CSV and other text. Find dashboards, Looks, and folders, read a dashboard's tiles, list LookML models and the fields each Explore offers, deliver scheduled plans on demand, look up users, and run SQL Runner queries. Connects with a Looker API key (client ID and secret) on your instance's API host; every call runs with the permissions of the user or service account that owns the key.",
-      "bgColor": "#4285F4",
+      "bgColor": "#FFFFFF",
       "iconName": "LookerIcon",
       "docsUrl": "https://docs.sim.ai/integrations/looker",
       "operations": [
@@ -24976,7 +24976,7 @@
       "slug": "paypal",
       "name": "PayPal",
       "description": "Take payments, refunds, invoices, payouts, subscriptions and disputes in PayPal",
-      "longDescription": "Create and capture PayPal Checkout orders, capture, void and refund payments, create, send and track invoices, send payouts, manage catalog products, billing plans and subscriptions, search transactions and balances, and review disputes. Select a saved PayPal credential created from a PayPal REST app client ID and secret, in the Live or Sandbox environment.",
+      "longDescription": "Create and capture PayPal Checkout orders, capture, void and refund payments, create, send and track invoices, send payouts, manage catalog products, billing plans and subscriptions, search transactions and balances, and review and respond to disputes. Select a saved PayPal credential created from a PayPal REST app client ID and secret, in the Live or Sandbox environment.",
       "bgColor": "#002991",
       "iconName": "PayPalIcon",
       "docsUrl": "https://docs.sim.ai/integrations/paypal",
@@ -25155,14 +25155,46 @@
         },
         {
           "name": "List Disputes",
-          "description": "List disputes from the last 180 days, one page at a time. Filter by creation time or a transaction, state and update time."
+          "description": "List disputes from the last 180 days, newest first, one page at a time. Filter by creation time or a transaction, state and update time."
         },
         {
           "name": "Get Dispute",
           "description": "Read a dispute by ID, with the disputed transactions, messages, evidence, offers, outcome and the responses open to you."
+        },
+        {
+          "name": "Accept Dispute Claim",
+          "description": "Accept liability for a dispute so it closes in the buyer's favor and PayPal refunds them from your balance. The accept types open to you are in the dispute's allowed_response_options."
+        },
+        {
+          "name": "Make Dispute Offer",
+          "description": "Offer the buyer a refund, return or replacement to resolve a dispute in the INQUIRY stage. A full REFUND offer closes the dispute at once; other offers wait for the buyer, and PayPal refunds automatically if they accept. The offer types open to you are in the dispute's allowed_response_options."
+        },
+        {
+          "name": "Send Dispute Message",
+          "description": "Send the buyer a message on a dispute in the INQUIRY stage. Only possible when the dispute's links include send-message."
+        },
+        {
+          "name": "Escalate Dispute",
+          "description": "Escalate a dispute in the INQUIRY stage to a PayPal claim, so PayPal reviews it and decides."
+        },
+        {
+          "name": "Acknowledge Returned Item",
+          "description": "Tell PayPal whether the buyer's returned item arrived, on a MERCHANDISE_OR_SERVICE_NOT_AS_DESCRIBED dispute. The acknowledgement types open to you are in the dispute's allowed_response_options."
+        },
+        {
+          "name": "Provide Dispute Evidence",
+          "description": "Send evidence on a dispute waiting for your response, such as proof of delivery with a tracking number or proof of refund with a refund ID. Only possible when the dispute's links include provide-evidence."
+        },
+        {
+          "name": "Appeal Dispute",
+          "description": "Appeal a dispute decided against you, with new evidence. Only possible when the dispute's links include appeal."
+        },
+        {
+          "name": "Provide Dispute Supporting Info",
+          "description": "Send PayPal notes in your defense on a dispute in the CHARGEBACK, PRE_ARBITRATION or ARBITRATION stage. Only possible when the dispute's links include provide-supporting-info."
         }
       ],
-      "operationCount": 45,
+      "operationCount": 53,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -36176,7 +36208,7 @@
       "name": "Vercel",
       "description": "Manage Vercel deployments, projects, and infrastructure",
       "longDescription": "Integrate with Vercel to manage deployments and instant rollbacks, projects, domains, DNS records, environment variables, aliases, Edge Configs, webhooks, deployment checks, team members, and the activity log.",
-      "bgColor": "#171717",
+      "bgColor": "#000000",
       "iconName": "VercelIcon",
       "docsUrl": "https://docs.sim.ai/integrations/vercel",
       "operations": [

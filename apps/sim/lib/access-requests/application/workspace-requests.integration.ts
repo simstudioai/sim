@@ -674,6 +674,23 @@ describe('requests for a workspace', () => {
       const again = await ask(memberId, SLACK, { ...forMe, in: otherWorkspaceId })
       expect(again.id).not.toBe(request.id)
       expect(await review(again.id, 'grant')).toMatchObject({ canApply: true })
+
+      /** Asking again replaced the old request, so its closing sends the member no email. */
+      emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
+      emailMailerMockFns.mockSendEmail.mockClear()
+      emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true, message: 'sent' })
+      await permissionAccessRequestOutboxHandlers[PERMISSION_ACCESS_REQUEST_DECIDED_EVENT](
+        { requestId: request.id },
+        {
+          eventId: generateId(),
+          eventType: PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
+          attempts: 0,
+          maxAttempts: 10,
+          signal: new AbortController().signal,
+          checkpointPayload: async () => {},
+        }
+      )
+      expect(emailMailerMockFns.mockSendEmail).not.toHaveBeenCalled()
     } finally {
       await db.delete(permissionGroup).where(eq(permissionGroup.id, newGroupId))
     }

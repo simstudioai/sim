@@ -434,6 +434,33 @@ describe('list_my_chat_history', () => {
     ])
   })
 
+  it("pairs a steered turn's reply with its question, and never lists the steer as one", async () => {
+    const id = await chat()
+    const turn = generateId()
+    await ask(id, 'build the report', '2026-11-02T10:00:00Z', { messageId: turn, streamId: turn })
+    // Stored as `storeAppliedSteer` stores it: at the reply's seq, just before it.
+    const replySeq = nextSeq(id)
+    await ask(id, 'use last quarter instead', '2026-11-02T10:00:10Z', {
+      streamId: turn,
+      seq: replySeq,
+    })
+    await db.insert(copilotMessages).values({
+      chatId: id,
+      messageId: generateId(),
+      role: 'assistant',
+      streamId: turn,
+      seq: replySeq,
+      content: { content: 'The report for last quarter' },
+      createdAt: new Date('2026-11-02T10:00:30Z'),
+    })
+
+    const { total, questions } = await list({ includeAnswers: true })
+    expect(total).toBe(1)
+    expect(questions.map((q) => [q.question, q.answerExcerpt])).toEqual([
+      ['build the report', 'The report for last quarter'],
+    ])
+  })
+
   it("finds a reply that shares its question's timestamp, in transcript order", async () => {
     const id = await chat()
     const at = new Date('2026-11-02T10:00:00Z')

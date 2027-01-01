@@ -8,13 +8,7 @@ import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 import { isAppRead, namedCaller } from '@/lib/core/application/audited-caller'
 import { type ForbiddenDetailCode, ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { ApplicationOperation } from '@/lib/core/application/operation'
-import { OrganizationApiKeyNotPermittedError } from '@/lib/core/application/organization-api-key-authorization'
-import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
-import {
-  DelegatedWorkspaceAuthorizationError,
-  NoWorkspaceAccessError,
-  WorkspaceApiKeyScopeAuthorizationError,
-} from '@/lib/core/application/workspace-authorization'
+import { hasNoReach, isRefusalError, refusalReason } from '@/lib/core/application/refusal-reason'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const logger = createLogger('RefusalAudit')
@@ -35,6 +29,7 @@ const NOT_ABOUT_THE_CALLER: ReadonlySet<ForbiddenDetailCode> = new Set<Forbidden
   'CONNECTOR_MANAGED_RESOURCE_READ_ONLY',
   'SCIM_MANAGED_MEMBERSHIP',
   'TRANSCRIPT_UNAVAILABLE',
+  'BLOCK_TYPE_NOT_AVAILABLE',
 ])
 
 /** The tenant a refused caller reached for; a null workspace means the organization itself. */
@@ -96,20 +91,9 @@ function isUnsupportedForRun({ error, principal }: OperationRefusal): boolean {
   )
 }
 
-/** Refused for having no reach into the target at all, which most surfaces answer as a 404. */
-function hasNoReach(error: OrchestrationError): boolean {
-  return (
-    error instanceof NoWorkspaceAccessError ||
-    error instanceof WorkspaceApiKeyScopeAuthorizationError ||
-    error instanceof DelegatedWorkspaceAuthorizationError ||
-    error instanceof OrganizationMembershipNotFoundError ||
-    error instanceof OrganizationApiKeyNotPermittedError
-  )
-}
-
 function isRefusal(error: unknown): error is OrchestrationError {
   if (error instanceof ForbiddenOperationError) return !NOT_ABOUT_THE_CALLER.has(error.detailCode)
-  return error instanceof OrchestrationError && (error.code === 'forbidden' || hasNoReach(error))
+  return error instanceof OrchestrationError && isRefusalError(error)
 }
 
 async function writeRefusal(
@@ -129,12 +113,7 @@ async function writeRefusal(
   /** An outsider's organization id is only what they typed, so it may name no organization. */
   if (isOutsider && target?.workspaceId === null && !(await organizationExists(target))) return
 
-  const reason =
-    error instanceof ForbiddenOperationError
-      ? error.detailCode
-      : hasNoReach(error)
-        ? 'NO_ACCESS'
-        : 'FORBIDDEN'
+  const reason = refusalReason(error)
   const caller = isOutsider
     ? { actorId: null, actor: { kind: principal.kind } }
     : namedCaller(principal)

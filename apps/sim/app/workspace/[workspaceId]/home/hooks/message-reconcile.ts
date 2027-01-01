@@ -242,13 +242,17 @@ function findStreamOwnerIndex(messages: PersistedMessage[], streamId: string): n
   return messages.findIndex((message) => message.role === 'user' && message.id === streamId)
 }
 
+/** Where the turn's reply goes: after its own message and any message steered into it. */
+function afterOwnerSteers(messages: PersistedMessage[], ownerIndex: number): number {
+  const ownerId = messages[ownerIndex].id
+  let index = ownerIndex + 1
+  while (messages[index]?.role === 'user' && messages[index].streamId === ownerId) index++
+  return index
+}
+
 function findAssistantAfterOwner(messages: PersistedMessage[], ownerIndex: number): number {
-  for (let index = ownerIndex + 1; index < messages.length; index++) {
-    const message = messages[index]
-    if (message.role === 'user') return -1
-    if (message.role === 'assistant') return index
-  }
-  return -1
+  const index = afterOwnerSteers(messages, ownerIndex)
+  return messages[index]?.role === 'assistant' ? index : -1
 }
 
 export function hasTerminalPersistedAssistantForStream(
@@ -308,10 +312,11 @@ export function reconcileLiveAssistantTurn(params: {
   }
 
   if (adjustedOwnerIndex >= 0) {
+    const replyIndex = afterOwnerSteers(withoutDuplicateLiveAssistant, adjustedOwnerIndex)
     return [
-      ...withoutDuplicateLiveAssistant.slice(0, adjustedOwnerIndex + 1),
+      ...withoutDuplicateLiveAssistant.slice(0, replyIndex),
       liveAssistant,
-      ...withoutDuplicateLiveAssistant.slice(adjustedOwnerIndex + 1),
+      ...withoutDuplicateLiveAssistant.slice(replyIndex),
     ]
   }
 

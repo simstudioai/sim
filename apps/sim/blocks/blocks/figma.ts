@@ -106,7 +106,7 @@ export const FigmaBlock: BlockConfig = {
   docsLink: 'https://docs.sim.ai/integrations/figma',
   category: 'tools',
   integrationType: IntegrationType.Productivity,
-  bgColor: '#1E1E1E',
+  bgColor: '#000000',
   icon: FigmaIcon,
   authMode: AuthMode.OAuth,
   canvasPresentation: {

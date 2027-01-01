@@ -298,7 +298,7 @@ describe('extractBlockParams', () => {
       name: 'current Google default without a retired duration',
       settings: { provider: 'veo' as const },
       payload: {
-        model: 'gemini-omni-1.1-flash',
+        model: 'gemini-omni-1.2-flash',
         response_format: { type: 'video', delivery: 'uri' },
       },
     },

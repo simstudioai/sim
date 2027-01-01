@@ -1,3 +1,4 @@
+import { cerebrasSdkMock } from '@sim/testing/mocks/chat-completions-sdks.mock'
 import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
 import { providersAttachmentsMock } from '@sim/testing/mocks/providers-attachments.mock'
 import { providersTraceEnrichmentMock } from '@sim/testing/mocks/providers-trace-enrichment.mock'
@@ -7,13 +8,7 @@ import type { ProviderRequest } from '@/providers/types'
 
 vi.mock('openai', () => openaiMock)
 
-vi.mock('@cerebras/cerebras_cloud_sdk', () => ({
-  Cerebras: vi.fn().mockImplementation(
-    class {
-      chat = { completions: { create: openaiMockFns.mockChatCompletionsCreate } }
-    }
-  ),
-}))
+vi.mock('@cerebras/cerebras_cloud_sdk', () => cerebrasSdkMock)
 
 vi.mock('@/providers', () => providersMock)
 vi.mock('@/providers/attachments', () => providersAttachmentsMock)

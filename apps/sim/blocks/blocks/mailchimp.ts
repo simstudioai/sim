@@ -56,6 +56,7 @@ const OPERATION_FIELDS: Record<string, Record<string, string>> = {
   create_landing_page: { listId: 'landingPageListId' },
   update_landing_page: { listId: 'landingPageListId' },
   update_interest_category: { interestCategoryType: 'updateInterestCategoryType' },
+  get_member_tags: { count: 'memberTagsCount', offset: 'memberTagsOffset' },
 }
 
 /** Every operation-specific field, cleared before the selected operation's are copied in. */
@@ -2479,6 +2480,23 @@ Return ONLY the JSON object - no explanations or markdown.`,
         ],
       },
     },
+    {
+      id: 'memberTagsCount',
+      title: 'Count',
+      canvasNoun: 'how many',
+      type: 'short-input',
+      placeholder: 'Number of results (default: 10, max: 1000)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['get_member_tags'] },
+    },
+    {
+      id: 'memberTagsOffset',
+      title: 'Offset',
+      type: 'short-input',
+      placeholder: 'Number of results to skip',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['get_member_tags'] },
+    },
   ],
   tools: {
     access: [
@@ -2949,6 +2967,11 @@ Return ONLY the JSON object - no explanations or markdown.`,
     sortDir: { type: 'string', description: 'Sort direction: "ASC" or "DESC"' },
     count: { type: 'string', description: 'Number of results to return (default: 10, max: 1000)' },
     offset: { type: 'string', description: 'Number of results to skip for pagination' },
+    memberTagsCount: {
+      type: 'string',
+      description: 'Number of member tags to return (default: 10, max: 1000)',
+    },
+    memberTagsOffset: { type: 'string', description: 'Number of member tags to skip' },
   },
   outputs: {
     success: { type: 'boolean', description: 'Operation success status' },

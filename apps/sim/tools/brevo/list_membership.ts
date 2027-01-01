@@ -29,18 +29,24 @@ export const LIST_MEMBERSHIP_PARAMS = {
   },
 } as const satisfies ToolConfig['params']
 
+/** The kinds of contact identifier given, each with its values. */
+export function givenContacts(params: BrevoListMembershipParams): [string, unknown[]][] {
+  const kinds: [string, unknown[] | undefined][] = [
+    ['emails', brevoList(params.emails, 'emails')],
+    ['ids', brevoIdList(params.ids, 'ids')],
+    ['extIds', brevoList(params.extIds, 'extIds')],
+  ]
+  return kinds.filter((entry): entry is [string, unknown[]] => entry[1] !== undefined)
+}
+
 /**
  * The one kind of contact identifier Brevo takes per call: emails, ids or extIds.
  * @throws when none or more than one kind is given, or more than 150 contacts
  */
 export function membershipBody(params: BrevoListMembershipParams): Record<string, unknown> {
-  const given = Object.entries({
-    emails: brevoList(params.emails, 'emails'),
-    ids: brevoIdList(params.ids, 'ids'),
-    extIds: brevoList(params.extIds, 'extIds'),
-  }).filter(([, value]) => value !== undefined)
+  const given = givenContacts(params)
   if (given.length !== 1) throw new Error('Give exactly one of emails, ids or extIds')
-  const [name, values] = given[0] as [string, unknown[]]
+  const [name, values] = given[0]
   if (values.length > MAX_CONTACTS) {
     throw new Error(`Brevo takes at most ${MAX_CONTACTS} contacts per call; use Import Contacts`)
   }

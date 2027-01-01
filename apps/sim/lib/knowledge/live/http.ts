@@ -102,8 +102,8 @@ export function googleDownloadRefusal(httpStatus?: number): NativeSearchError {
 export const NATIVE_SEARCH_REQUEST_BUDGET = 30
 /**
  * Response timeout for a request whose body the provider renders before it responds, such as a
- * Google Docs export or a Confluence page view: a large document can take longer than ten seconds
- * to start, and the read's own deadline already bounds the wait.
+ * Google Docs export: a large document can take longer than ten seconds to start, and the read's
+ * own deadline already bounds the wait.
  */
 export const NATIVE_DOCUMENT_BODY_TIMEOUT_MS = 15_000
 /** Decoded bytes allowed in any native provider response, including file downloads. */

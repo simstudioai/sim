@@ -78,7 +78,7 @@ function providerCall() {
 
 /**
  * A provider stream that answers `texts` as agent events, settling its token usage and the cost
- * the provider layer prices for gpt-4o when it finishes, as the shared provider layer does.
+ * the provider layer prices for gpt-6-luna when it finishes, as the shared provider layer does.
  */
 function streamingAnswer(texts: string[]): StreamingExecution {
   const execution: StreamingExecution['execution'] = {
@@ -90,7 +90,7 @@ function streamingAnswer(texts: string[]): StreamingExecution {
     start(controller) {
       for (const text of texts) controller.enqueue({ type: 'text_delta', text })
       execution.output.tokens = { input: 1_000, output: 2_000, total: 3_000 }
-      execution.output.cost = calculateBillableModelCost('gpt-4o', 1_000, 2_000)
+      execution.output.cost = calculateBillableModelCost('gpt-6-luna', 1_000, 2_000)
       controller.close()
     },
   })
@@ -125,7 +125,7 @@ beforeEach(async () => {
   billingAttributionMockFns.mockCheckAttributedUsageLimits.mockResolvedValue({ isExceeded: false })
   permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue(null)
   mockEnrichTableSchema.mockResolvedValue(TABLE_SCHEMA)
-  executeProvider.mockResolvedValue({ content: 'amount > 100', model: 'gpt-4o' })
+  executeProvider.mockResolvedValue({ content: 'amount > 100', model: 'gpt-6-luna' })
 })
 
 afterEach(() => {
@@ -157,7 +157,7 @@ describe('generateWandInWorkspace table-schema context', () => {
 })
 
 describe('generateWandInWorkspace model selection', () => {
-  it('streams from OpenAI gpt-4o on OPENAI_API_KEY by default, recording the cost the provider priced', async () => {
+  it('streams from OpenAI gpt-6-luna on OPENAI_API_KEY by default, recording the cost the provider priced', async () => {
     setEnv({ OPENAI_API_KEY: 'sk-platform' })
     setEnvFlags({ isBillingEnabled: true })
     executeProvider.mockResolvedValue(streamingAnswer(['0 9 ', '* * 1-5']))
@@ -166,7 +166,7 @@ describe('generateWandInWorkspace model selection', () => {
 
     expect(providerCall()).toEqual({
       providerId: 'openai',
-      model: 'gpt-4o',
+      model: 'gpt-6-luna',
       apiKey: 'sk-platform',
       stream: true,
     })
@@ -175,9 +175,9 @@ describe('generateWandInWorkspace model selection', () => {
     expect(usage.entries).toEqual([
       expect.objectContaining({
         source: 'wand',
-        description: 'gpt-4o',
-        // gpt-4o lists at $2.50 input and $10 output per million tokens.
-        cost: (1_000 / 1e6) * 2.5 + (2_000 / 1e6) * 10,
+        description: 'gpt-6-luna',
+        // gpt-6-luna lists at $0.10 input and $0.50 output per million tokens.
+        cost: (1_000 / 1e6) * 0.1 + (2_000 / 1e6) * 0.5,
         metadata: { inputTokens: 1_000, outputTokens: 2_000 },
       }),
     ])
@@ -189,9 +189,9 @@ describe('generateWandInWorkspace model selection', () => {
     apiKeyByokMockFns.mockGetBYOKKey.mockResolvedValue({ apiKey: 'sk-byok' })
     executeProvider.mockResolvedValue({
       content: 'amount > 100',
-      model: 'gpt-4o',
+      model: 'gpt-6-luna',
       tokens: { input: 10, output: 5, total: 15 },
-      cost: calculateBillableModelCost('gpt-4o', 10, 5),
+      cost: calculateBillableModelCost('gpt-6-luna', 10, 5),
     })
 
     const result = await generate()
@@ -295,13 +295,13 @@ describe('generateWandInWorkspace model selection', () => {
 
     await vi.waitFor(() => expect(billingUsageLogMockFns.mockRecordUsage).toHaveBeenCalledTimes(1))
     const [entry] = billingUsageLogMockFns.mockRecordUsage.mock.calls[0][0].entries
-    expect(entry.description).toBe('gpt-4o')
+    expect(entry.description).toBe('gpt-6-luna')
     expect(entry.metadata.inputTokens).toBeGreaterThan(0)
     expect(entry.metadata.outputTokens).toBeGreaterThan(0)
     expect(entry.cost).toBeGreaterThan(0)
   })
 
-  it("asks for no more output than the model allows, and gpt-4o's usual budget", async () => {
+  it("asks for no more output than the model allows, and gpt-6-luna's usual budget", async () => {
     setEnv({ DEFAULT_MODEL: 'bedrock/meta.llama3-3-70b-instruct-v1:0' })
     setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
 
@@ -311,7 +311,10 @@ describe('generateWandInWorkspace model selection', () => {
     executeProvider.mockClear()
     setEnv({ OPENAI_API_KEY: 'sk-platform' })
     await generate()
-    expect(executeProvider.mock.calls[0][1]).toMatchObject({ model: 'gpt-4o', maxTokens: 10_000 })
+    expect(executeProvider.mock.calls[0][1]).toMatchObject({
+      model: 'gpt-6-luna',
+      maxTokens: 10_000,
+    })
   })
 
   it("streams from the allowlisted provider's default on a Bedrock-only deployment", async () => {
@@ -354,7 +357,7 @@ describe('generateWandInWorkspace model selection', () => {
 
     const error = await generate().catch((e) => e)
 
-    expect(error).toMatchObject({ status: 429, providerId: 'openai', model: 'gpt-4o' })
+    expect(error).toMatchObject({ status: 429, providerId: 'openai', model: 'gpt-6-luna' })
   })
 
   it('runs DEFAULT_MODEL on its platform key when OpenAI has no key', async () => {

@@ -103,6 +103,16 @@ export function brevoPageQuery(
   }
 }
 
+/** The `startDate` and `endDate` of a read, trimmed; Brevo takes both or neither. */
+export function brevoDateRange(params: { startDate?: string; endDate?: string }) {
+  const startDate = params.startDate?.trim() || undefined
+  const endDate = params.endDate?.trim() || undefined
+  if (Boolean(startDate) !== Boolean(endDate)) {
+    throw new Error('Give startDate and endDate together')
+  }
+  return { startDate, endDate }
+}
+
 /** A numeric Brevo ID for a URL path; anything but digits is refused. */
 export function brevoId(value: unknown, name: string): string {
   const text = String(value ?? '').trim()

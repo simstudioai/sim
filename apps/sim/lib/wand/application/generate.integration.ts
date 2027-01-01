@@ -71,7 +71,7 @@ afterAll(async () => {
 it("keeps a call on the workspace's own key in the ledger, at no cost", async () => {
   executeProviderRequest.mockResolvedValue({
     content: 'amount > 100',
-    model: 'gpt-4o',
+    model: 'gpt-6-luna',
     tokens: { input: 10, output: 5, total: 15 },
   })
 
@@ -93,7 +93,7 @@ it("keeps a call on the workspace's own key in the ledger, at no cost", async ()
     expect.objectContaining({
       source: 'wand',
       category: 'model_unbilled',
-      description: 'gpt-4o',
+      description: 'gpt-6-luna',
       cost: '0',
       workspaceId,
       metadata: { inputTokens: 10, outputTokens: 5 },

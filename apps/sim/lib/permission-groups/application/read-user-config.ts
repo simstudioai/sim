@@ -35,13 +35,10 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
           isOrganizationPermissionRegimeActive(organizationId),
         ])
       : [false, false]
+    const holdsGrants = principalHoldsGrants(principal, userId)
     const { group: resolved, grantItems } =
       organizationId && entitled
-        ? await loadGroupAndGrants(
-            principalHoldsGrants(principal, userId) ? userId : null,
-            organizationId,
-            context.workspaceId
-          )
+        ? await loadGroupAndGrants(holdsGrants ? userId : null, organizationId, context.workspaceId)
         : { group: null, grantItems: [] }
     const config = applyAccessGrants(
       resolved?.config ?? null,
@@ -54,6 +51,7 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
         : true,
       readViewerInvitationApproval(
         userId,
+        holdsGrants,
         context.workspaceId,
         config?.invitationApproval === 'required'
       ),
@@ -90,11 +88,12 @@ function worksWhereOffered({ audience, targetKey }: ApplicableAccessGrantItem): 
  */
 async function readViewerInvitationApproval(
   userId: string,
+  holdsGrants: boolean,
   workspaceId: string,
   groupAsksForApproval: boolean
 ): Promise<'none' | 'required' | 'unavailable'> {
   if (!groupAsksForApproval) return 'none'
-  const approval = await readInvitationApproval(userId, workspaceId)
+  const approval = await readInvitationApproval(userId, workspaceId, { holdsGrants })
   if (!approval.organizationId || !approval.groupRequires) return 'none'
   if (!needsInvitationApproval(approval)) return 'required'
   return (await isAccessRequestEnabled(approval.organizationId)) ? 'required' : 'unavailable'

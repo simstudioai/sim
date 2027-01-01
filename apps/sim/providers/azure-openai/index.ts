@@ -260,7 +260,7 @@ async function executeChatCompletionsRequest(
     }
 
     const initialCallTime = Date.now()
-    const originalToolChoice = payload.tool_choice
+    let toolChoice = payload.tool_choice
     const forcedTools = preparedTools?.forcedTools || []
     let usedForcedTools: string[] = []
 
@@ -308,7 +308,7 @@ async function executeChatCompletionsRequest(
 
     const firstCheckResult = checkForForcedToolUsageOpenAI(
       currentResponse,
-      originalToolChoice ?? 'auto',
+      toolChoice ?? 'auto',
       'Azure OpenAI',
       forcedTools,
       usedForcedTools,
@@ -495,24 +495,25 @@ async function executeChatCompletionsRequest(
       const thisToolsTime = Date.now() - toolsStartTime
       toolsTime += thisToolsTime
 
-      const nextPayload = {
-        ...payload,
-        messages: currentMessages,
-      }
-
-      if (typeof originalToolChoice === 'object' && hasUsedForcedTool && forcedTools.length > 0) {
+      if (typeof toolChoice === 'object' && hasUsedForcedTool && forcedTools.length > 0) {
         const remainingTools = forcedTools.filter((tool) => !usedForcedTools.includes(tool))
 
         if (remainingTools.length > 0) {
-          nextPayload.tool_choice = {
+          toolChoice = {
             type: 'function',
             function: { name: remainingTools[0] },
           }
           logger.info(`Forcing next tool: ${remainingTools[0]}`)
         } else {
-          nextPayload.tool_choice = 'auto'
+          toolChoice = 'auto'
           logger.info('All forced tools have been used, switching to auto tool_choice')
         }
+      }
+
+      const nextPayload = {
+        ...payload,
+        messages: currentMessages,
+        tool_choice: toolChoice,
       }
 
       const nextModelStartTime = Date.now()
@@ -531,7 +532,7 @@ async function executeChatCompletionsRequest(
 
       const nextCheckResult = checkForForcedToolUsageOpenAI(
         currentResponse,
-        nextPayload.tool_choice ?? 'auto',
+        toolChoice ?? 'auto',
         'Azure OpenAI',
         forcedTools,
         usedForcedTools,
