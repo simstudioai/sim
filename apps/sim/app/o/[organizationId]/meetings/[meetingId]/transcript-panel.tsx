@@ -48,17 +48,24 @@ const UNAVAILABLE = {
 
 const TRACKS = ['me', 'others'] as const
 
+/**
+ * The transcript's inline gutter: in a side panel, the `DetailsPanelHeader` title's 12px line; as
+ * a page's own column (the meeting window), the page header's 16px.
+ */
+const GUTTER_CLASS = { panel: 'px-3', page: 'px-4' } as const
+
 interface BeingSaidProps {
   partials: LiveTranscript['partials']
   voices: Voices
+  gutterClass: string
 }
 
 /** The words of a line that isn't finished yet. */
-function BeingSaid({ partials, voices }: BeingSaidProps) {
+function BeingSaid({ partials, voices, gutterClass }: BeingSaidProps) {
   return TRACKS.map(
     (track) =>
       partials[track] && (
-        <div key={track} className='flex gap-3 px-4 pt-2 pb-1'>
+        <div key={track} className={cn('flex gap-3 pt-2 pb-1', gutterClass)}>
           <span aria-hidden className={TIMESTAMP_COLUMN} />
           <div className='min-w-0 flex-1'>
             <p className='text-caption leading-5 text-[var(--text-muted)]'>
@@ -103,6 +110,7 @@ export function TranscriptPanel({
 
   const query = search.trim()
   const voices = useMemo(() => meetingVoices(meeting), [meeting])
+  const gutterClass = GUTTER_CLASS[onClose ? 'panel' : 'page']
   const live = heard !== undefined
   const stored = useMemo(() => data?.pages.flatMap((page) => page.lines) ?? [], [data])
   const { lines: heardLines, speakers, partials } = heard ?? NOTHING_HEARD
@@ -223,7 +231,7 @@ export function TranscriptPanel({
         />
       )}
       {refetchError && (
-        <div className='px-4'>
+        <div className={gutterClass}>
           <QueryLoadError query={transcript} fallback="Couldn't load transcript" />
         </div>
       )}
@@ -233,7 +241,9 @@ export function TranscriptPanel({
         <LoadingStatus>Loading transcript…</LoadingStatus>
       ) : lines.length > 0 || saying ? (
         <>
-          <div className={cn('flex shrink-0 items-center gap-2 px-4 pb-2', !onClose && 'pt-2')}>
+          <div
+            className={cn('flex shrink-0 items-center gap-2 pb-2', gutterClass, !onClose && 'pt-2')}
+          >
             <SearchField
               value={search}
               className='min-w-0 flex-1'
@@ -253,14 +263,17 @@ export function TranscriptPanel({
               complete={!hasNextPage}
               follow={live && query === ''}
               renderSpeaker={renderSpeaker}
+              gutterClass={gutterClass}
             >
-              {query === '' && <BeingSaid partials={partials} voices={voices} />}
+              {query === '' && (
+                <BeingSaid partials={partials} voices={voices} gutterClass={gutterClass} />
+              )}
             </TranscriptList>
           ) : searching ? (
             <LoadingStatus>Searching…</LoadingStatus>
           ) : (
             !transcript.error && (
-              <EmptyLine className='px-4'>
+              <EmptyLine className={gutterClass}>
                 <ResourceNoResults
                   noun='lines'
                   search={query}
@@ -271,7 +284,7 @@ export function TranscriptPanel({
             )
           )}
           {missingError && (
-            <div className='px-4'>
+            <div className={gutterClass}>
               <ResourceLoadError
                 message={getUserFacingErrorMessage(missingError, "Couldn't load transcript")}
                 onRetry={() => void fetchNextPage()}
@@ -285,7 +298,7 @@ export function TranscriptPanel({
         <LoadingStatus>Loading transcript…</LoadingStatus>
       ) : (
         !transcript.error && (
-          <EmptyLine className='px-4'>
+          <EmptyLine className={gutterClass}>
             {isInProgress(meeting.status) ? 'Nothing transcribed yet' : 'Nothing was transcribed'}
           </EmptyLine>
         )

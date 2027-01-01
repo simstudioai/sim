@@ -47,6 +47,7 @@ interface TranscriptRowContentProps {
   selected: boolean
   onSelect: (seq: number) => void
   renderSpeaker?: RenderSpeaker
+  gutterClass: string
 }
 
 function TranscriptRowContent({
@@ -55,10 +56,16 @@ function TranscriptRowContent({
   selected,
   onSelect,
   renderSpeaker,
+  gutterClass,
 }: TranscriptRowContentProps) {
   if (row.kind !== 'speech')
     return (
-      <div className='flex items-center gap-3 px-4 py-3 text-caption text-[var(--text-muted)]'>
+      <div
+        className={cn(
+          'flex items-center gap-3 py-3 text-caption text-[var(--text-muted)]',
+          gutterClass
+        )}
+      >
         <span aria-hidden className='flex-1 border-t border-[var(--border)]' />
         {dividerText(row)}
         <span aria-hidden className='flex-1 border-t border-[var(--border)]' />
@@ -69,7 +76,8 @@ function TranscriptRowContent({
   return (
     <div
       className={cn(
-        'flex gap-3 px-4 pb-1',
+        'flex gap-3 pb-1',
+        gutterClass,
         speaker ? 'pt-2' : 'pt-0',
         selected && chipActiveSurfaceClass
       )}
@@ -113,6 +121,8 @@ interface TranscriptListProps {
   /** Keeps to the latest line, until the reader scrolls up to read another. */
   follow?: boolean
   renderSpeaker?: RenderSpeaker
+  /** The inline padding that puts each row's text on the surface's content line. */
+  gutterClass: string
   /** What is being said after the last line. */
   children?: ReactNode
 }
@@ -127,6 +137,7 @@ export function TranscriptList({
   complete,
   follow = false,
   renderSpeaker,
+  gutterClass,
   children,
 }: TranscriptListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -231,6 +242,7 @@ export function TranscriptList({
                   selected={item.index === selectedIndex}
                   onSelect={selectLine}
                   renderSpeaker={renderSpeaker}
+                  gutterClass={gutterClass}
                 />
               </div>
             ))}
