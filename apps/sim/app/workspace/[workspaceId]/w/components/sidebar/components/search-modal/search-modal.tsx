@@ -26,7 +26,6 @@ import {
   Duplicate,
   File,
   FolderPlus,
-  Hammer,
   HelpCircle,
   Key,
   Link,
@@ -51,6 +50,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
+import { AgentSkillsIcon } from '@/components/icons'
 import { supportsAtomicBrowserPanelOcclusion } from '@/lib/browser-agent/transport'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
@@ -273,7 +273,7 @@ function SearchModalContent({
         {
           id: 'skills',
           name: 'Skills',
-          icon: Hammer,
+          icon: AgentSkillsIcon,
           href: `/workspace/${workspaceId}/skills`,
           hidden: permissionConfig.hideIntegrationsTab,
         },
