@@ -235,11 +235,13 @@ export const previewWorkspaceSync = defineForkUseCase({
     context: ForkApplicationContext
     principal: Principal
   }) =>
-    previewForkSync(
-      { ...syncContext(input, context), ...syncChoices(input), userId: context.userId },
-      syncChoices(input),
-      principal,
-      context.workspacePrincipals
+    withoutExemptionListener(() =>
+      previewForkSync(
+        { ...syncContext(input, context), ...syncChoices(input), userId: context.userId },
+        syncChoices(input),
+        principal,
+        context.workspacePrincipals
+      )
     ),
 })
 

@@ -349,7 +349,7 @@ describe('Drive discussion reads', () => {
         }
       },
     }
-    await expect(readDrive(api, 'doc')).rejects.toThrow(/does not allow downloading/)
+    await expect(readDrive(api, 'doc')).rejects.toThrow(/disabled downloading/)
     expect(commentsSignal?.aborted).toBe(true)
   })
 

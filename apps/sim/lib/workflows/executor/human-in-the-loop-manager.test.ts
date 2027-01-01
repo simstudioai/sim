@@ -2293,6 +2293,7 @@ describe('repeated human review pauses', () => {
     mockPreprocessExecution.mockResolvedValueOnce({
       success: true,
       actorUserId: 'user-1',
+      workflowRecord: { userId: 'user-1', ownerIsStandIn: false },
       executionTimeout: { async: 60_000 },
     })
     mockResetExecutionStreamBuffer.mockResolvedValueOnce(true)

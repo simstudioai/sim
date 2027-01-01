@@ -559,6 +559,43 @@ describe('Atlassian site coverage', () => {
   })
 })
 
+describe('Jira date order', () => {
+  const OTHER = { id: 'other', url: 'https://beta.atlassian.net' }
+  /** A grant reaching `sites`, whose every Jira search returns issues updated at `updated`, in order. */
+  const sorted = (sites: unknown[], updated: string[]): NativeClient => ({
+    json: vi.fn(async (path: string) =>
+      path === '/oauth/token/accessible-resources'
+        ? sites
+        : {
+            issues: updated.map((date, index) => ({
+              key: `ENG-${index}`,
+              fields: { summary: 'Launch', updated: date },
+            })),
+            nextPageToken: 'next',
+          }
+    ),
+    text: vi.fn(),
+    bytes: vi.fn(),
+  })
+  const newest = { query: 'launch', limit: 10, scopes: [], filters: { sortBy: 'newest' as const } }
+  const inOrder = ['2026-09-03T00:00:00.000Z', '2026-09-02T00:00:00.000Z']
+
+  it('marks a lone site’s page that came back newest first as date-ordered', async () => {
+    const page = await searchAtlassian(sorted([SITE], inOrder), 'jira', newest)
+    expect(page.dateOrdered).toBe(true)
+  })
+
+  it('does not mark a page whose dates are out of the order asked for', async () => {
+    const page = await searchAtlassian(sorted([SITE], [...inOrder].reverse()), 'jira', newest)
+    expect(page.dateOrdered).toBeUndefined()
+  })
+
+  it('does not mark pages of several sites, which interleave by rank', async () => {
+    const page = await searchAtlassian(sorted([SITE, OTHER], inOrder), 'jira', newest)
+    expect(page.dateOrdered).toBeUndefined()
+  })
+})
+
 describe('Atlassian document reads', () => {
   const issuePath = '/ex/jira/cloud/rest/api/3/issue/ENG-1'
   /** Holds each request open until the test settles it, recording the signal it was sent with. */

@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { NextResponse } from 'next/server'
 import { validationErrorResponseFromError } from '@/lib/api/server'
 import { unavailableFailureResponse } from '@/lib/api/server/orchestration-response'
+import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import {
   createUserKnowledgeAccessProvider,
   WORKSPACE_ACCESS_SCOPE,
@@ -105,6 +106,11 @@ export function handleError(
 ): NextResponse {
   const validationResponse = validationErrorResponseFromError(error)
   if (validationResponse) return validationResponse
+
+  const classified = asOrchestrationError(error)
+  if (classified?.code === 'validation') {
+    return NextResponse.json({ error: classified.message }, { status: 400 })
+  }
 
   if (error instanceof Error) {
     if (error.message.includes('does not have permission')) {

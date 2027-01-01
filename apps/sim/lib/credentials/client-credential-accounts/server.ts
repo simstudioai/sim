@@ -13,6 +13,7 @@ import {
   isClientCredentialAccountProviderId,
   JAMA_SERVICE_ACCOUNT_PROVIDER_ID,
   JAMF_SERVICE_ACCOUNT_PROVIDER_ID,
+  LOOKER_SERVICE_ACCOUNT_PROVIDER_ID,
   NETSUITE_SERVICE_ACCOUNT_PROVIDER_ID,
   ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID,
   ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -23,6 +24,7 @@ import {
   RAMP_SERVICE_ACCOUNT_PROVIDER_ID,
   SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID,
   SALESFORCE_SERVICE_ACCOUNT_PROVIDER_ID,
+  TABLEAU_SERVICE_ACCOUNT_PROVIDER_ID,
   VANTA_SERVICE_ACCOUNT_PROVIDER_ID,
   ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID,
   ZOHO_DESK_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -39,6 +41,7 @@ import { mintGreenhouseServiceAccountToken } from '@/lib/credentials/client-cred
 import { mintHelpScoutServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/helpscout'
 import { mintJamaServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/jama'
 import { mintJamfServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/jamf'
+import { mintLookerServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/looker'
 import { mintNetSuiteServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/netsuite'
 import { mintOracleEpmServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-epm'
 import { mintOracleFusionServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-fusion'
@@ -48,6 +51,7 @@ import { mintQualysServiceAccountToken } from '@/lib/credentials/client-credenti
 import { mintRampServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/ramp'
 import { mintSailPointServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/sailpoint'
 import { mintSalesforceServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/salesforce'
+import { mintTableauServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/tableau'
 import { mintVantaServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/vanta'
 import { mintZendeskServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/zendesk'
 import { mintZohoDeskServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/zoho-desk'
@@ -197,6 +201,7 @@ const CLIENT_CREDENTIAL_ACCOUNT_MINTERS: Record<
 > = {
   [JAMA_SERVICE_ACCOUNT_PROVIDER_ID]: mintJamaServiceAccountToken,
   [JAMF_SERVICE_ACCOUNT_PROVIDER_ID]: mintJamfServiceAccountToken,
+  [LOOKER_SERVICE_ACCOUNT_PROVIDER_ID]: mintLookerServiceAccountToken,
   [ZOOM_SERVICE_ACCOUNT_PROVIDER_ID]: mintZoomServiceAccountToken,
   [BOX_SERVICE_ACCOUNT_PROVIDER_ID]: mintBoxServiceAccountToken,
   [SALESFORCE_SERVICE_ACCOUNT_PROVIDER_ID]: mintSalesforceServiceAccountToken,
@@ -219,6 +224,7 @@ const CLIENT_CREDENTIAL_ACCOUNT_MINTERS: Record<
   [ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID]: mintZendeskServiceAccountToken,
   [AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID]: mintAutodeskServiceAccountToken,
   [QUALYS_SERVICE_ACCOUNT_PROVIDER_ID]: mintQualysServiceAccountToken,
+  [TABLEAU_SERVICE_ACCOUNT_PROVIDER_ID]: mintTableauServiceAccountToken,
 }
 
 export function getClientCredentialAccountMinter(

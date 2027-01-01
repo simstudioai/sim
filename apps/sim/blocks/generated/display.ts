@@ -184,6 +184,7 @@ import {
   LinqIcon,
   LogfireIcon,
   LogRocketIcon,
+  LookerIcon,
   LoopsIcon,
   LumaIcon,
   MailchimpIcon,
@@ -300,6 +301,7 @@ import {
   STSIcon,
   STTIcon,
   SupabaseIcon,
+  TableauIcon,
   TailscaleIcon,
   TavilyIcon,
   TelegramIcon,
@@ -2377,6 +2379,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     hideFromToolbar: true,
   },
   logs_v2: { type: 'logs_v2', name: 'Logs', category: 'blocks', bgColor: '#EAB308', icon: Library },
+  looker: {
+    type: 'looker',
+    name: 'Looker',
+    category: 'tools',
+    bgColor: '#4285F4',
+    icon: LookerIcon,
+  },
   loops: {
     type: 'loops',
     name: 'Loops',
@@ -3779,6 +3788,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'blocks',
     bgColor: '#10B981',
     icon: Table,
+  },
+  tableau: {
+    type: 'tableau',
+    name: 'Tableau',
+    category: 'tools',
+    bgColor: '#E97627',
+    icon: TableauIcon,
   },
   tailscale: {
     type: 'tailscale',

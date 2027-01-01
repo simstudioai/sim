@@ -2,20 +2,7 @@ import { permissionAccessRequest, user } from '@sim/db/schema'
 import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import {
-  and,
-  count,
-  eq,
-  gt,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-  notInArray,
-  or,
-  type SQL,
-} from 'drizzle-orm'
+import { and, count, eq, gt, gte, inArray, isNotNull, isNull, lte, or, type SQL } from 'drizzle-orm'
 import { loadAccessRequestMembership } from '@/lib/access-requests/application/authorization'
 import type { AccessRequestActor } from '@/lib/access-requests/application/principal'
 import {
@@ -28,7 +15,6 @@ import {
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
 } from '@/lib/access-requests/notification-events'
 import type { StoredAccessRequest } from '@/lib/access-requests/repository'
-import { workspaceEntryScopeKey } from '@/lib/access-requests/requested-for'
 import {
   type AccessRequestDecision,
   storedAccessRequestTargetSchema,
@@ -99,41 +85,6 @@ export async function findPendingAccessRequest(
     .orderBy(permissionAccessRequest.createdAt)
     .limit(1)
   return pending
-}
-
-/**
- * Moves open requests for an item only a workspace can use into the workspace's entry, where they
- * belong: ones stored before requests could be for a workspace name only their requester. Runs
- * under the filing lock.
- */
-export async function adoptWorkspaceOnlyRequests(
-  executor: DbTransaction,
-  entry: { organizationId: string; workspaceId: string; targetKey: string }
-): Promise<void> {
-  const open = (scopeKey: string) =>
-    and(
-      eq(permissionAccessRequest.organizationId, entry.organizationId),
-      eq(permissionAccessRequest.scopeKey, scopeKey),
-      eq(permissionAccessRequest.targetKey, entry.targetKey),
-      eq(permissionAccessRequest.status, 'pending')
-    )
-  const scopeKey = workspaceEntryScopeKey(entry.workspaceId)
-  await executor
-    .update(permissionAccessRequest)
-    .set({ requestedFor: 'workspace', scopeKey })
-    .where(
-      and(
-        open(accessRequestScopeKey({ kind: 'workspace', workspaceId: entry.workspaceId })),
-        /** One already in the entry keeps that request; both are decided together. */
-        notInArray(
-          permissionAccessRequest.requesterId,
-          executor
-            .select({ id: permissionAccessRequest.requesterId })
-            .from(permissionAccessRequest)
-            .where(open(scopeKey))
-        )
-      )
-    )
 }
 
 /**

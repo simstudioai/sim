@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
+import { getExecutionKeyParts } from '@/lib/execution/payloads/access-keys'
 import { cacheLargeValue, materializeLargeValueRefSync } from '@/lib/execution/payloads/cache'
 import { collectLargeValueKeys } from '@/lib/execution/payloads/large-execution-value'
 import {
@@ -289,6 +290,8 @@ export async function materializeLargeValueRef(
       stored.bytes,
       {
         ...context,
+        // The workflow that stored the value, so reading it never widens the reader's workflow scope.
+        workflowId: getExecutionKeyParts(ref.key)?.workflowId,
         executionId: ref.executionId ?? context.executionId,
       },
       { recoverable: true }

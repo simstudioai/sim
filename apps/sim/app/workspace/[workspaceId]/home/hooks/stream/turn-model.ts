@@ -540,6 +540,8 @@ export function reduceEvent(model: TurnModel, envelope: PersistedStreamEventEnve
           // The user allowed it; Sim re-emits the call frame so the card turns
           // back into an ordinary running row without waiting for the result.
           node.status = 'running'
+          // It starts running now: the time spent waiting on the user is not its own.
+          if (tsMs !== undefined) node.startedAtMs = tsMs
         }
         // Only the snapshot-replay path (contentBlocksToModel) carries `activity`
         // and `integrationDescription` — the live wire never does; they restore

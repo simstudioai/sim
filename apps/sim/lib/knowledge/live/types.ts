@@ -148,6 +148,11 @@ export interface NativePage {
   hasMore?: boolean
   /** Coverage is degraded: a collection failed, a cap applied, or evidence was dropped. */
   partial?: boolean
+  /**
+   * The documents are one sequence the provider returned in the requested date order, on the date
+   * `sourceDate` reads, so later pages hold only matches past the last of them.
+   */
+  dateOrdered?: true
   message?: string
   /**
    * The account holds nothing the query names, such as its project or collection, so it searched

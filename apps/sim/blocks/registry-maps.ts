@@ -262,6 +262,7 @@ import { LinqBlock, LinqBlockMeta, LinqV2Block } from '@/blocks/blocks/linq'
 import { LogfireBlock, LogfireBlockMeta, LogfireV2Block } from '@/blocks/blocks/logfire'
 import { LogRocketBlock, LogRocketBlockMeta } from '@/blocks/blocks/logrocket'
 import { LogsBlock, LogsV2Block } from '@/blocks/blocks/logs'
+import { LookerBlock, LookerBlockMeta } from '@/blocks/blocks/looker'
 import { LoopsBlock, LoopsBlockMeta, LoopsV2Block } from '@/blocks/blocks/loops'
 import { LumaBlock, LumaBlockMeta, LumaV2Block } from '@/blocks/blocks/luma'
 import { MailchimpBlock, MailchimpBlockMeta, MailchimpV2Block } from '@/blocks/blocks/mailchimp'
@@ -431,6 +432,7 @@ import { SttBlock, SttV2Block } from '@/blocks/blocks/stt'
 import { SupabaseBlock, SupabaseBlockMeta, SupabaseV2Block } from '@/blocks/blocks/supabase'
 import { TableBlock } from '@/blocks/blocks/table'
 import { TableV2Block } from '@/blocks/blocks/table_v2'
+import { TableauBlock, TableauBlockMeta } from '@/blocks/blocks/tableau'
 import { TailscaleBlock, TailscaleBlockMeta, TailscaleV2Block } from '@/blocks/blocks/tailscale'
 import { TavilyBlock, TavilyBlockMeta, TavilyV2Block } from '@/blocks/blocks/tavily'
 import { TelegramBlock, TelegramBlockMeta, TelegramV2Block } from '@/blocks/blocks/telegram'
@@ -773,6 +775,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   logrocket: LogRocketBlock,
   logs: LogsBlock,
   logs_v2: LogsV2Block,
+  looker: LookerBlock,
   loops: LoopsBlock,
   loops_v2: LoopsV2Block,
   luma: LumaBlock,
@@ -960,6 +963,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   supabase_v2: SupabaseV2Block,
   table: TableBlock,
   table_v2: TableV2Block,
+  tableau: TableauBlock,
   tailscale: TailscaleBlock,
   tailscale_v2: TailscaleV2Block,
   tavily: TavilyBlock,
@@ -1208,6 +1212,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   linq: LinqBlockMeta,
   logfire: LogfireBlockMeta,
   logrocket: LogRocketBlockMeta,
+  looker: LookerBlockMeta,
   loops: LoopsBlockMeta,
   luma: LumaBlockMeta,
   mailchimp: MailchimpBlockMeta,
@@ -1322,6 +1327,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   stripe: StripeBlockMeta,
   sts: STSBlockMeta,
   supabase: SupabaseBlockMeta,
+  tableau: TableauBlockMeta,
   tailscale: TailscaleBlockMeta,
   tavily: TavilyBlockMeta,
   telegram: TelegramBlockMeta,

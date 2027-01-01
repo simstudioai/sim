@@ -160,7 +160,7 @@ export const POST = withRouteHandler(
   withMcpAuth<{ id: string }>(
     'write',
     'mcp_tools.use'
-  )(async (_request: NextRequest, { userId, workspaceId, requestId }, { params }) => {
+  )(async (_request: NextRequest, { userId, personUserId, workspaceId, requestId }, { params }) => {
     try {
       const paramsValidation = mcpServerIdParamsSchema.safeParse(await params)
       if (!paramsValidation.success) return validationErrorResponse(paramsValidation.error)
@@ -194,7 +194,7 @@ export const POST = withRouteHandler(
 
       try {
         discoveredTools = await mcpService.discoverServerTools(
-          { userId, workspaceSecretsOnly: false },
+          { userId, workspaceSecretsOnly: personUserId === null },
           serverId,
           workspaceId,
           'force'

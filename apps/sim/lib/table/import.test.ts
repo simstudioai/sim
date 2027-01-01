@@ -365,6 +365,23 @@ describe('import', () => {
       return Buffer.concat(chunks)
     }
 
+    it('refuses a file that is not CSV or TSV text before any row is read', async () => {
+      const pdf = Buffer.from('%PDF-1.7\n%\u00e2\u00e3\n1 0 obj\n', 'latin1')
+      const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 8, 0])
+      for (const bytes of [pdf, zip]) {
+        const source = Readable.from([bytes])
+        await expect(sniffCsvDelimiterFromStream(source)).rejects.toThrow('not CSV or TSV text')
+        expect(source.destroyed).toBe(true)
+      }
+    })
+
+    it('keeps importing CSV text in UTF-16 and in single-byte encodings', async () => {
+      const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('a,b\n1,2\n', 'utf16le')])
+      const latin1 = Buffer.from('name;city\nRen\u00e9e;Z\u00fcrich\n', 'latin1')
+      expect((await sniffCsvDelimiterFromStream(Readable.from([utf16]))).delimiter).toBe(',')
+      expect((await sniffCsvDelimiterFromStream(Readable.from([latin1]))).delimiter).toBe(';')
+    })
+
     it('detects the delimiter and replays the full file byte-for-byte', async () => {
       const rows = ['id;a;b;c']
       for (let i = 0; i < 5000; i++) rows.push(`${i};"val, with comma";x;y`)

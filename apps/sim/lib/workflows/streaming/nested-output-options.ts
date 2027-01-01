@@ -32,7 +32,7 @@ export interface WorkflowOutputMenuNode extends WorkflowOutputMenuSegment {
   children: WorkflowOutputMenuNode[]
 }
 
-type OutputWorkflowState = Pick<WorkflowState, 'blocks' | 'edges'>
+export type OutputWorkflowState = Pick<WorkflowState, 'blocks' | 'edges'>
 
 function unwrapSubBlockValue(value: unknown): unknown {
   return value && typeof value === 'object' && 'value' in value

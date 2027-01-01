@@ -522,11 +522,18 @@ export const workflow = pgTable(
      * have nobody to resolve personal variables as, and a deployed workflow is
      * routinely authored against its owner's personal keys, so dropping the
      * fallback would break them. Workspace variables never fall back here; they
-     * always authorize against the actor.
+     * always authorize against the actor. {@link workflow.ownerIsStandIn} turns the
+     * fallback off for an owner who authored nothing.
      */
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
+    /**
+     * True when Sim filled in `userId` itself: a workspace API key created the workflow, or its
+     * author lost access and it was handed to the billing account. A stand-in made none of it, so
+     * a run with no caller must not read their personal variables.
+     */
+    ownerIsStandIn: boolean('owner_is_stand_in').notNull().default(false),
     workspaceId: text('workspace_id').references(() => workspace.id, { onDelete: 'cascade' }),
     folderId: text('folder_id').references(() => folder.id, { onDelete: 'set null' }),
     sortOrder: integer('sort_order').notNull().default(0),
@@ -4597,10 +4604,20 @@ export const workspaceFiles = pgTable(
     folderIdIdx: index('workspace_files_folder_id_idx').on(table.folderId),
     contextIdx: index('workspace_files_context_idx').on(table.context),
     chatIdIdx: index('workspace_files_chat_id_idx').on(table.chatId),
-    deletedAtIdx: index('workspace_files_deleted_at_idx').on(table.deletedAt),
+    /**
+     * Retention looks up each owner's expired files. Do not index `deleted_at` alone: it matches these
+     * lookups too, and the planner picks it and reads every owner's deleted files. The organization
+     * index repeats its lookup's `workspace_id IS NULL`, or the planner reads the workspace index's
+     * null entries instead.
+     */
     workspaceDeletedAtPartialIdx: index('workspace_files_workspace_deleted_partial_idx')
       .on(table.workspaceId, table.deletedAt)
       .where(sql`${table.deletedAt} IS NOT NULL`),
+    organizationDeletedAtPartialIdx: index('workspace_files_organization_deleted_partial_idx')
+      .on(table.organizationId, table.deletedAt)
+      .where(
+        sql`${table.organizationId} IS NOT NULL AND ${table.workspaceId} IS NULL AND ${table.deletedAt} IS NOT NULL`
+      ),
   })
 )
 
@@ -6977,6 +6994,14 @@ export const mcpServers = pgTable(
 
     /** Track who created the server, but workspace owns it */
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * The person who last changed `url` or a header; null when a workspace API key did. A `{{VAR}}`
+     * there resolves only to a secret this person may use, because they chose where it is sent.
+     *
+     * Deliberately not a foreign key, and never handed to a successor when they leave: a cleared
+     * or reassigned author would vouch for secrets the real one could not use.
+     */
+    configuredBy: text('configured_by'),
 
     name: text('name').notNull(),
     description: text('description'),

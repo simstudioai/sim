@@ -189,6 +189,30 @@ export async function appendLargeArrayManifest(
   }
 }
 
+/**
+ * Stores a new array holding what `mapItems` returns for each stored chunk of `manifest`, which must
+ * keep the number of items. Holds one chunk at a time, whatever the array's size. The preview comes
+ * from the mapped items, never from the source.
+ */
+export async function mapLargeArrayManifest(
+  manifest: LargeArrayManifest,
+  mapItems: (items: unknown[]) => Promise<unknown[]>,
+  contexts: { read: LargeArrayManifestReadOptions; write: LargeArrayManifestWriteOptions }
+): Promise<LargeArrayManifest> {
+  let mapped = await createLargeArrayManifest([], contexts.write)
+  let start = 0
+  for (const { count } of manifest.chunks) {
+    const items = await readLargeArrayManifestSlice(manifest, start, count, contexts.read)
+    start += count
+    const mappedItems = await mapItems(items)
+    if (mappedItems.length !== count) {
+      throw new Error('Mapped large array item count does not match its source.')
+    }
+    mapped = await appendLargeArrayManifest(mapped, mappedItems, contexts.write)
+  }
+  return mapped
+}
+
 export async function readLargeArrayManifestSlice(
   manifest: LargeArrayManifest,
   start: number,

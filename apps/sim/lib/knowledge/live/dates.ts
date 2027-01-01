@@ -40,6 +40,23 @@ export function dateSortDirection(filters?: WorkspaceSearchFilters): 'asc' | 'de
   return filters.sortBy === 'oldest' ? 'asc' : 'desc'
 }
 
+/** Whether the documents' source dates run in `direction`, ties allowed and undated ones skipped. */
+export function inSourceDateOrder(
+  documents: readonly NativeDocument[],
+  provider: string,
+  direction: 'asc' | 'desc'
+): boolean {
+  let previous: number | undefined
+  for (const document of documents) {
+    const date = Date.parse(sourceDate(document, provider) ?? '')
+    if (!Number.isFinite(date)) continue
+    if (previous !== undefined && (direction === 'asc' ? date < previous : date > previous))
+      return false
+    previous = date
+  }
+  return true
+}
+
 /**
  * A newest- or oldest-first listing without terms or dates lists items up to now, the default
  * Slack's conversations.history applies to an omitted `latest`. Providers need a bound to list

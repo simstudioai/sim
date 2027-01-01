@@ -2656,6 +2656,8 @@ async function executeToolImplementation(
           piiBlockOutputRedaction: executionContext?.piiBlockOutputRedaction,
           // The child runs under this run's side-effect policy, so its own writes are decided.
           sideEffects: executionContext?.sideEffects,
+          largeValueExecutionIds: [...(executionContext?.largeValueExecutionIds ?? [])],
+          fileKeys: executionContext?.fileKeys,
         }
       )
       const endTime = new Date()

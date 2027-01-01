@@ -23,7 +23,6 @@ import {
 } from '@/lib/access-requests/application/kinds/shared'
 import type { AccessRequestKindResolver } from '@/lib/access-requests/application/kinds/types'
 import type { AccessRequestActor } from '@/lib/access-requests/application/principal'
-import { adoptWorkspaceOnlyRequests } from '@/lib/access-requests/filing'
 import type { StoredAccessRequest } from '@/lib/access-requests/repository'
 import type { AccessRequestDecision } from '@/lib/access-requests/schemas'
 import type { WorkspaceUseCaseAuditEntry } from '@/lib/core/application/authorized-workspace-use-case'
@@ -180,17 +179,6 @@ export const permissionKind: AccessRequestKindResolver = {
             'conflict',
             'The governing permission group is no longer available'
           )
-        /** Only an item no person can use has a request here that does not name the workspace. */
-        if (
-          row.workspaceId &&
-          [...requests, ...stale].some(({ requestedFor }) => requestedFor !== 'workspace') &&
-          preview.request.requestedFor === 'workspace'
-        )
-          await adoptWorkspaceOnlyRequests(executor, {
-            organizationId: row.organizationId,
-            workspaceId: row.workspaceId,
-            targetKey: row.targetKey,
-          })
         /** Every request of the entry: what `applied` says it got, and none for a stale one. */
         const entry = (applied: (request: StoredAccessRequest) => AccessRequestDecision) => [
           ...requests.map((request) => ({ requestId: request.id, decision: applied(request) })),

@@ -24,6 +24,9 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
 vi.mock('@/stores', () => ({ clearUserData: mockClearUserData }))
+vi.mock('@/stores/unsaved-work-registry', () => ({
+  saveUnsavedWork: async () => ({ editors: 0, otherTabs: 0 }),
+}))
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 

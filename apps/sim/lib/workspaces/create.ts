@@ -210,6 +210,8 @@ export async function createWorkspaceWithProjectInTransaction(
     await insertNewWorkflowRow(tx, {
       id: workflowId,
       userId,
+      /** An organization's API creates managed workspaces, not the member they are recorded under. */
+      ownerIsStandIn: managed !== null,
       workspaceId,
       folderId: null,
       name: 'default-agent',

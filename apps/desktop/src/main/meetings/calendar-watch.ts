@@ -30,6 +30,16 @@ interface Watched {
   offered: boolean
 }
 
+/** The recording there is now, and the meeting it is of. */
+interface Recorded {
+  /** When it began. */
+  from: number
+  /** The meeting it was asked for from its offer, if it was. */
+  askedFor: CalendarEventReference | null
+  /** The key of the meeting it is of, once found; null when none could be told apart. */
+  meetingKey?: string | null
+}
+
 /** Whether a recording that began then may be of this meeting: under way, or beginning soon. */
 const mayBeRecordedBy = ({ startsAt, endsAt }: UpcomingEvent, recordingFrom: number) =>
   recordingFrom < endsAt && startsAt - recordingFrom <= RECORDING_OF_MS
@@ -52,15 +62,8 @@ export class CalendarWatch {
   private running = false
   /** The meeting the person last asked to record from its offer; null when they asked otherwise. */
   private askedFor: CalendarEventReference | null = null
-  /**
-   * The recording there is now: when it began, the meeting it was asked for, and whether the meeting
-   * it is of was found; null while there is none.
-   */
-  private recorded: {
-    from: number
-    askedFor: CalendarEventReference | null
-    found: boolean
-  } | null = null
+  /** The recording there is now; null while there is none. */
+  private recorded: Recorded | null = null
 
   constructor(private readonly deps: CalendarWatchDeps) {}
 
@@ -93,8 +96,7 @@ export class CalendarWatch {
 
   /** The recording there is now began then, or there is none. */
   recording(startedAt: number | null): void {
-    this.recorded =
-      startedAt === null ? null : { from: startedAt, askedFor: this.askedFor, found: false }
+    this.recorded = startedAt === null ? null : { from: startedAt, askedFor: this.askedFor }
     this.findRecorded()
   }
 
@@ -149,49 +151,49 @@ export class CalendarWatch {
         // leaves out those of a calendar it cannot reach.
         clearTimeout(watched.timer)
         this.watched.delete(key)
-        continue
       }
-      // A timer may have slept through what was due.
-      this.arm(key, watched)
     }
     for (const [key, event] of found) {
-      if (this.watched.has(key)) continue
-      const watched: Watched = { event, due: false, offered: false }
-      this.watched.set(key, watched)
-      this.arm(key, watched)
+      if (!this.watched.has(key)) this.watched.set(key, { event, due: false, offered: false })
     }
+    // Before any offer comes due, so the meeting recorded is not offered.
     this.findRecorded()
+    // A timer may have slept through what was due.
+    for (const [key, watched] of this.watched) this.arm(key, watched)
   }
 
   /**
-   * Counts the meeting the recording is of as offered, so one stopped early is not offered again:
-   * as Sim links it, the one it was offered as, or else the one beginning nearest its start, and
-   * none of two as near. Any other meeting, as one right after, is still offered.
+   * Counts the meeting the recording is of as offered, so one stopped early is not offered again,
+   * even after the watch restarts.
    */
   private findRecorded(): void {
     const { recorded } = this
-    if (!recorded || recorded.found) return
-    const candidates = [...this.watched.values()].filter(({ event }) =>
-      mayBeRecordedBy(event, recorded.from)
-    )
-    if (candidates.length === 0) return
-    recorded.found = true
-    const { askedFor } = recorded
+    if (!recorded) return
+    if (recorded.meetingKey === undefined) recorded.meetingKey = this.meetingRecorded(recorded)
+    const watched = recorded.meetingKey && this.watched.get(recorded.meetingKey)
+    if (watched) watched.offered = true
+  }
+
+  /**
+   * The key of the meeting a recording is of, as Sim links it: the one it was offered as, or else
+   * the one beginning nearest its start; null for two as near, and undefined while none is listed.
+   * Any other meeting, as one right after, is still offered.
+   */
+  private meetingRecorded({ from, askedFor }: Recorded): string | null | undefined {
+    const candidates = [...this.watched].filter(([, { event }]) => mayBeRecordedBy(event, from))
+    if (candidates.length === 0) return undefined
     const asked =
       askedFor &&
       candidates.find(
-        ({ event }) =>
+        ([, { event }]) =>
           event.provider === askedFor.provider &&
           event.calendarId === askedFor.calendarId &&
           event.eventId === askedFor.eventId
       )
-    if (asked) {
-      asked.offered = true
-      return
-    }
-    const distance = ({ event }: Watched) => Math.abs(event.startsAt - recorded.from)
+    if (asked) return asked[0]
+    const distance = ([, { event }]: [string, Watched]) => Math.abs(event.startsAt - from)
     const [nearest, next] = candidates.sort((a, b) => distance(a) - distance(b))
-    if (!next || distance(next) !== distance(nearest)) nearest.offered = true
+    return next && distance(next) === distance(nearest) ? null : nearest[0]
   }
 
   /** Sets what comes next for a meeting to happen when it is due, or now if it already is. */

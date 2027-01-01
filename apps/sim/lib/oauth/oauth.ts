@@ -110,6 +110,7 @@ import {
   LinkedInIcon,
   LinqIcon,
   LogfireIcon,
+  LookerIcon,
   LoopsIcon,
   LumaIcon,
   MailchimpIcon,
@@ -177,6 +178,7 @@ import {
   SquareIcon,
   StripeIcon,
   SupabaseIcon,
+  TableauIcon,
   TailscaleIcon,
   TavilyIcon,
   TelegramIcon,
@@ -2105,6 +2107,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'qualys',
   },
+  tableau: {
+    name: 'Tableau',
+    icon: TableauIcon,
+    services: {
+      tableau: {
+        name: 'Tableau',
+        description:
+          'Read and refresh Tableau Cloud and Tableau Server workbooks, views, and data sources.',
+        providerId: 'tableau',
+        serviceAccountProviderId: 'tableau-service-account',
+        authType: 'service_account',
+        icon: TableauIcon,
+        baseProviderIcon: TableauIcon,
+        scopes: [],
+      },
+    },
+    defaultService: 'tableau',
+  },
   helpscout: {
     name: 'Help Scout',
     icon: HelpScoutIcon,
@@ -2213,6 +2233,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'jamf',
+  },
+  looker: {
+    name: 'Looker',
+    icon: LookerIcon,
+    services: {
+      looker: {
+        name: 'Looker',
+        description: 'Connect a Looker API key.',
+        providerId: 'looker',
+        serviceAccountProviderId: 'looker-service-account',
+        icon: LookerIcon,
+        baseProviderIcon: LookerIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'looker',
   },
   flow: {
     name: 'Flow Engineering',

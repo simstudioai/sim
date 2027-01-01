@@ -301,6 +301,7 @@ describe('copyWorkflowStateIntoTarget source tool identities', () => {
         async () => {
           mockSaveWorkflowToNormalizedTables.mockResolvedValue({ success: true })
           await copyWorkflowStateIntoTarget({
+            ownerIsStandIn: false,
             tx: dbChainMock.db as unknown as DbOrTx,
             targetWorkflowId: 'wf-child',
             targetWorkspaceId: 'ws-child',
@@ -365,6 +366,7 @@ describe('copied MCP configuration normalization', () => {
       },
     })
     await copyWorkflowStateIntoTarget({
+      ownerIsStandIn: false,
       tx: dbChainMock.db as unknown as DbOrTx,
       targetWorkflowId: 'wf-child',
       targetWorkspaceId: 'ws-target',
@@ -406,6 +408,7 @@ describe('copyWorkflowStateIntoTarget canonicalModes reindex propagation', () =>
       const tx = dbChainMock.db as unknown as DbOrTx
 
       await copyWorkflowStateIntoTarget({
+        ownerIsStandIn: false,
         tx,
         targetWorkflowId: 'wf-child',
         targetWorkspaceId: 'ws-target',
@@ -501,6 +504,7 @@ describe('copyWorkflowStateIntoTarget webhook path pinning', () => {
   it("pins the TARGET's live webhook path so a sync never moves a URL already in the wild", async () => {
     mockSaveWorkflowToNormalizedTables.mockResolvedValue({ success: true })
     await copyWorkflowStateIntoTarget({
+      ownerIsStandIn: false,
       ...baseParams,
       tx: stubTx(),
       triggerPathByBlockId: new Map([['tgt-blk-src', 'parent-live-path']]),
@@ -566,6 +570,7 @@ describe('copyWorkflowStateIntoTarget custom-block remap', () => {
     mockSaveWorkflowToNormalizedTables.mockResolvedValue({ success: true })
 
     await copyWorkflowStateIntoTarget({
+      ownerIsStandIn: false,
       ...baseParams,
       tx: stubTx(),
       transformBlockType: (type) => (type === UAT ? PROD : type),
@@ -582,6 +587,7 @@ describe('copyWorkflowStateIntoTarget custom-block remap', () => {
     mockSaveWorkflowToNormalizedTables.mockResolvedValue({ success: true })
 
     await copyWorkflowStateIntoTarget({
+      ownerIsStandIn: false,
       ...baseParams,
       tx: stubTx(),
       transformBlockType: (type) => (type === UAT ? PROD : type),
@@ -608,6 +614,7 @@ describe('copyWorkflowStateIntoTarget custom-block remap', () => {
     const OTHER = 'custom_block_other99'
 
     await copyWorkflowStateIntoTarget({
+      ownerIsStandIn: false,
       ...baseParams,
       tx: stubTx(),
       transformBlockType: (type) => (type === UAT ? PROD : type),
@@ -631,6 +638,7 @@ describe('copyWorkflowStateIntoTarget custom-block remap', () => {
     mockSaveWorkflowToNormalizedTables.mockResolvedValue({ success: true })
 
     await copyWorkflowStateIntoTarget({
+      ownerIsStandIn: false,
       ...baseParams,
       tx: stubTx(),
       transformBlockType: (type) => (type === UAT ? PROD : type),

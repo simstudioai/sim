@@ -45,6 +45,8 @@ const logger = createLogger('WorkflowDuplicateHelper')
 interface DuplicateWorkflowOptions {
   sourceWorkflowId: string
   userId: string
+  /** See `workflow.ownerIsStandIn`: true when `userId` is not the person duplicating. */
+  ownerIsStandIn: boolean
   name: string
   description?: string
   workspaceId?: string
@@ -120,6 +122,7 @@ export async function duplicateWorkflow(
   const {
     sourceWorkflowId,
     userId,
+    ownerIsStandIn,
     name,
     description,
     workspaceId,
@@ -221,6 +224,7 @@ export async function duplicateWorkflow(
     await insertNewWorkflowRow(tx, {
       id: newWorkflowId,
       userId,
+      ownerIsStandIn,
       workspaceId: targetWorkspaceId,
       folderId: targetFolderId,
       sortOrder,

@@ -857,8 +857,8 @@ describe('verifyProviderAuth env-referenced secrets', () => {
   })
 
   it('authenticates with the resolved secret, read through the background webhook env', async () => {
-    mockResolveBackgroundWebhookEnv.mockImplementation(async (userId, workspaceId) =>
-      userId === 'owner-1' && workspaceId === 'workspace-1'
+    mockResolveBackgroundWebhookEnv.mockImplementation(async (owner, workspaceId) =>
+      owner.userId === 'owner-1' && workspaceId === 'workspace-1'
         ? { WEBHOOK_SECRET: 'correct-horse' }
         : {}
     )

@@ -107,10 +107,13 @@ describe('Workspace delivery against current PostgreSQL authority and local stor
       `workspace inline delivery cancels its opened stream after ${mutation} changes`,
       async () => {
         const f = await fixture()
+        const image = Buffer.alloc(1024 * 1024, 42)
+        // A `.png` must start with the PNG signature to be stored.
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(image)
         const file = await uploadWorkspaceFile(
           f.workspaceId,
           f.editorId,
-          Buffer.alloc(1024 * 1024, 42),
+          image,
           'image.png',
           'image/png',
           { notifyWorkspaceChange: false }

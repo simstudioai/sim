@@ -39,6 +39,7 @@ import { mcpPubSub } from '@/lib/mcp/pubsub'
 import { findMissingMcpConfigEnvVars, resolveMcpConfigEnvVars } from '@/lib/mcp/resolve-config'
 import { createMcpCacheAdapter, type McpCacheStorageAdapter } from '@/lib/mcp/storage'
 import {
+  type AuthoredMcpServerConfig,
   type McpCredentialIdentity,
   McpMissingEnvVarsError,
   McpOauthAuthorizationRequiredError,
@@ -71,10 +72,17 @@ function failureCacheKey(workspaceId: string, serverId: string): string {
 
 /**
  * Identifies the stored settings a connection is opened with, so one that outlives an edit is
- * recognized. Taken before env references resolve: those differ by caller, not by edit.
+ * recognized. Taken before env references resolve: those differ by caller, not by edit. Includes
+ * the author, who decides which references resolve.
  */
-function connectionSettings({ url, authType, headers, timeout }: McpServerConfig): string {
-  return sha256Hex(JSON.stringify([url, authType, headers, timeout]))
+function connectionSettings({
+  url,
+  authType,
+  headers,
+  timeout,
+  configuredBy,
+}: AuthoredMcpServerConfig): string {
+  return sha256Hex(JSON.stringify([url, authType, headers, timeout, configuredBy]))
 }
 
 const FAILURE_CACHE_SENTINEL: McpTool[] = []
@@ -88,12 +96,9 @@ interface McpClientBuildOptions {
   preserveGrant?: boolean
 }
 
-/**
- * A server that needs a personal secret still works for people, so an unattended caller refused one
- * must not mark it failing for everyone.
- */
-function isUnattendedSecretRefusal(error: unknown, identity: McpCredentialIdentity): boolean {
-  return identity.workspaceSecretsOnly && error instanceof McpMissingEnvVarsError
+/** A server refused one caller's secrets still works for others, so it is not failing for everyone. */
+function isCallerSecretRefusal(error: unknown): boolean {
+  return error instanceof McpMissingEnvVarsError && error.callerSpecific
 }
 
 interface McpRequestOptions {
@@ -366,7 +371,7 @@ class McpService {
   }
 
   private async resolveConfigEnvVars(
-    config: McpServerConfig,
+    config: AuthoredMcpServerConfig,
     identity: McpCredentialIdentity,
     workspaceId?: string,
     onResolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceCallback
@@ -398,7 +403,7 @@ class McpService {
   private async getServerConfig(
     serverId: string,
     scopeInput: string | ResourceScope
-  ): Promise<McpServerConfig | null> {
+  ): Promise<AuthoredMcpServerConfig | null> {
     const scope: ResourceScope =
       typeof scopeInput === 'string' ? { kind: 'workspace', workspaceId: scopeInput } : scopeInput
     const [server] = await db
@@ -434,6 +439,7 @@ class McpService {
       authType: (server.authType as McpServerConfig['authType']) ?? 'headers',
       ...resourceScopeFields(scope),
       headers: storedHeaders(server),
+      configuredBy: server.configuredBy,
       timeout: server.timeout || 30000,
       retries: server.retries || 3,
       enabled: server.enabled,
@@ -442,7 +448,7 @@ class McpService {
     }
   }
 
-  private async getWorkspaceServers(workspaceId: string): Promise<McpServerConfig[]> {
+  private async getWorkspaceServers(workspaceId: string): Promise<AuthoredMcpServerConfig[]> {
     const whereConditions = [
       eq(mcpServers.workspaceId, workspaceId),
       eq(mcpServers.enabled, true),
@@ -464,6 +470,7 @@ class McpService {
         authType: (server.authType as McpServerConfig['authType']) ?? 'headers',
         workspaceId,
         headers: storedHeaders(server),
+        configuredBy: server.configuredBy,
         timeout: server.timeout || 30000,
         retries: server.retries || 3,
         enabled: server.enabled,
@@ -658,7 +665,7 @@ class McpService {
    * reuses a connection to a server's old address.
    */
   private poolKey(
-    config: McpServerConfig,
+    config: AuthoredMcpServerConfig,
     workspaceId: string | undefined,
     { userId, workspaceSecretsOnly }: McpCredentialIdentity
   ): string {
@@ -672,7 +679,7 @@ class McpService {
    * are merged in and force the caller to bypass the pool.
    */
   private buildClient(
-    config: McpServerConfig,
+    config: AuthoredMcpServerConfig,
     identity: McpCredentialIdentity,
     workspaceId: string,
     {
@@ -719,7 +726,7 @@ class McpService {
    * neither kind of caller borrows the other's provider.
    */
   private async fetchServerTools(
-    config: McpServerConfig,
+    config: AuthoredMcpServerConfig,
     identity: McpCredentialIdentity,
     workspaceId: string,
     {
@@ -1119,7 +1126,7 @@ class McpService {
             if (isOauthAuthorizationError(error, config.authType)) {
               return { kind: 'oauth-pending' }
             }
-            if (isUnattendedSecretRefusal(error, identity)) return { kind: 'refused' }
+            if (isCallerSecretRefusal(error)) return { kind: 'refused' }
             return {
               kind: 'error',
               message: getDiscoveryFailureMessage(error, config.authType, 'Unknown error'),
@@ -1132,7 +1139,7 @@ class McpService {
       const allTools: McpTool[] = []
       const cacheWrites: Promise<unknown>[] = []
       const deferredSideEffects: Promise<unknown>[] = []
-      const liveConnections: McpServerConfig[] = []
+      const liveConnections: AuthoredMcpServerConfig[] = []
       let cachedCount = 0
       let fetchedCount = 0
       let failedCount = 0
@@ -1425,7 +1432,7 @@ class McpService {
           signal?.throwIfAborted()
           continue
         }
-        if (preservesSharedState || isUnattendedSecretRefusal(error, identity)) throw error
+        if (preservesSharedState || isCallerSecretRefusal(error)) throw error
         // Drop positive cache so a follow-up doesn't return stale tools.
         const statusApplied = isOauthAuthorizationError(error, authType)
           ? await this.markServerOauthPending(serverId, workspaceId, discoveryStartedAt)
@@ -1459,11 +1466,13 @@ class McpService {
     serverId: string,
     identity: McpCredentialIdentity,
     workspaceId: string
-  ): Promise<McpServerConfig> {
+  ): Promise<AuthoredMcpServerConfig> {
     const config = await this.getServerConfig(serverId, workspaceId)
     if (!config) throw new Error(`Server ${serverId} not found or not accessible`)
     const missing = await findMissingMcpConfigEnvVars(config, identity, workspaceId)
-    if (missing.length) throw new McpMissingEnvVarsError(missing, identity)
+    if (missing.length) {
+      throw new McpMissingEnvVarsError(missing, config, identity)
+    }
     if (config.authType === 'oauth' && !(await hasDecryptableOauthTokens(config.id)))
       throw new McpOauthAuthorizationRequiredError(config.id, config.name)
     return config

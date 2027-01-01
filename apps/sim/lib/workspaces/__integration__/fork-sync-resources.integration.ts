@@ -399,6 +399,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
 
       const created = await performCreateWorkflowTransition({
         userId,
+        ownerIsStandIn: false,
         workspaceId: childId,
         name: `New ${generateId()}`,
       })
@@ -408,6 +409,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
       const duplicated = await duplicateWorkflow({
         sourceWorkflowId: copy.id,
         userId,
+        ownerIsStandIn: false,
         name: `Duplicate ${generateId()}`,
         workspaceId: childId,
       })

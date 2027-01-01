@@ -3234,7 +3234,11 @@ describe('credential protection', () => {
     await openPage()
     const completed = vi
       .spyOn(session, 'completedBrowserDownload')
-      .mockReturnValueOnce({ filename: 'report.csv', savePath: '/downloads/report.csv' })
+      .mockReturnValueOnce({
+        filename: 'report.csv',
+        savePath: '/downloads/report.csv',
+        accountData: false,
+      })
       .mockReturnValueOnce(null)
     saveDownloadToWorkspace.mockResolvedValue({
       path: 'files/report.csv',
@@ -3261,6 +3265,24 @@ describe('credential protection', () => {
     )
     expect(missing).toMatchObject({ ok: false, error: expect.stringContaining('not a completed') })
     completed.mockRestore()
+  })
+
+  it('refuses to save a download from before Sim recorded whether it holds account data', async () => {
+    await openPage()
+    vi.spyOn(session, 'completedBrowserDownload').mockReturnValueOnce({
+      filename: 'export.csv',
+      savePath: '/downloads/export.csv',
+    })
+
+    const result = await driver.executeTool(
+      'chat-test',
+      'browser_save_download',
+      { downloadId: 'd1' },
+      'call-save'
+    )
+
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining('older download') })
+    expect(saveDownloadToWorkspace).not.toHaveBeenCalled()
   })
 
   it('refuses a coordinate click on a file input', async () => {

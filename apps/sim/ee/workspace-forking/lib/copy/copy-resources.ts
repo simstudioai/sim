@@ -205,6 +205,8 @@ export interface CopyResourcesParams {
   tx: DbOrTx
   sourceWorkspaceId: string
   childWorkspaceId: string
+  /** The organization (null for none) of a child that `tx` is creating; omitted when it exists. */
+  newWorkspaceOrganizationId?: string | null
   userId: string
   /** Whether `userId` is the person acting, so their access grants count. */
   userHoldsGrants: boolean
@@ -397,7 +399,16 @@ type SkillSkeletonInsert = Omit<typeof skill.$inferInsert, 'content'> & { conten
 export async function copyForkResourceContainers(
   params: CopyResourcesParams
 ): Promise<CopyResourcesResult> {
-  const { tx, sourceWorkspaceId, childWorkspaceId, userId, now, selection, workflowIdMap } = params
+  const {
+    tx,
+    sourceWorkspaceId,
+    childWorkspaceId,
+    newWorkspaceOrganizationId,
+    userId,
+    now,
+    selection,
+    workflowIdMap,
+  } = params
   const referencedDocumentIds = params.referencedDocumentIds ?? []
   const resolveEnvName = params.resolveEnvName
   const idMap = new Map<ForkResourceType, Map<string, string>>()
@@ -442,7 +453,10 @@ export async function copyForkResourceContainers(
       executor: tx,
       toolIds: selection.customTools,
       sourceWorkspaceId,
-      target: { workspaceId: childWorkspaceId },
+      target:
+        newWorkspaceOrganizationId === undefined
+          ? { workspaceId: childWorkspaceId }
+          : { newWorkspaceOrganizationId },
       userId,
       userHoldsGrants: params.userHoldsGrants,
     })
@@ -597,6 +611,8 @@ export async function copyForkResourceContainers(
         id: childId,
         workspaceId: childWorkspaceId,
         createdBy: userId,
+        // Still the source's author, not whoever forks: copying headers is not choosing what they send.
+        configuredBy: row.configuredBy,
         url: typeof row.url === 'string' ? rewriteEnv(row.url) : row.url,
         headers,
         // Normalize legacy `http`/`sse` transports to the only supported value so a

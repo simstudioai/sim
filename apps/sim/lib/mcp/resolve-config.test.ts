@@ -1,5 +1,6 @@
 import { environmentUtilsMockFns } from '@sim/testing/mocks/environment-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EnvironmentResolutionSnapshot } from '@/lib/environment/utils'
 import { findMissingMcpConfigEnvVars, resolveMcpConfigEnvVars } from '@/lib/mcp/resolve-config'
 
 const mockGetEffectiveEnvironmentSnapshot =
@@ -8,6 +9,7 @@ const mockGetEffectiveEnvironmentSnapshot =
 const BASE_CONFIG = {
   id: 'server-1',
   name: 'Server',
+  configuredBy: 'user-1',
   transport: 'streamable-http' as const,
   url: 'https://{{MCP_HOST}}/mcp',
   headers: {
@@ -16,26 +18,41 @@ const BASE_CONFIG = {
   },
 }
 
+/** A stored snapshot whose personal secrets all belong to `userId`. */
+const ownedBy = (
+  userId: string,
+  snapshot: Pick<EnvironmentResolutionSnapshot, 'personalEncrypted' | 'personalDecrypted'> &
+    Partial<EnvironmentResolutionSnapshot>
+) => ({
+  workspaceUnredactedKeys: [],
+  personalOwners: Object.fromEntries(
+    Object.keys(snapshot.personalDecrypted).map((name) => [name, userId])
+  ),
+  ...snapshot,
+})
+
 const acting = (userId: string) => ({ userId, workspaceSecretsOnly: false })
 
 describe('resolveMcpConfigEnvVars secret provenance', () => {
   beforeEach(() => {
-    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue({
-      personalEncrypted: {
-        MCP_HOST: 'personal-host-encrypted',
-        MCP_TOKEN: 'personal-token-encrypted',
-        UNUSED: 'unused-encrypted',
-      },
-      workspaceEncrypted: { MCP_TOKEN: 'workspace-token-encrypted' },
-      personalDecrypted: {
-        MCP_HOST: 'api.example.com',
-        MCP_TOKEN: 'personal-token',
-        UNUSED: 'literal-secret',
-      },
-      workspaceDecrypted: { MCP_TOKEN: 'workspace-token' },
-      conflicts: ['MCP_TOKEN'],
-      decryptionFailures: [],
-    })
+    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue(
+      ownedBy('user-1', {
+        personalEncrypted: {
+          MCP_HOST: 'personal-host-encrypted',
+          MCP_TOKEN: 'personal-token-encrypted',
+          UNUSED: 'unused-encrypted',
+        },
+        workspaceEncrypted: { MCP_TOKEN: 'workspace-token-encrypted' },
+        personalDecrypted: {
+          MCP_HOST: 'api.example.com',
+          MCP_TOKEN: 'personal-token',
+          UNUSED: 'literal-secret',
+        },
+        workspaceDecrypted: { MCP_TOKEN: 'workspace-token' },
+        conflicts: ['MCP_TOKEN'],
+        decryptionFailures: [],
+      })
+    )
   })
 
   it('returns encrypted provenance only for successful {{NAME}} substitutions', async () => {
@@ -60,14 +77,16 @@ describe('resolveMcpConfigEnvVars secret provenance', () => {
   })
 
   it('marks provenance incomplete when a resolved value has no encrypted catalog entry', async () => {
-    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue({
-      personalEncrypted: {},
-      workspaceEncrypted: {},
-      personalDecrypted: { MCP_HOST: 'api.example.com', MCP_TOKEN: 'token' },
-      workspaceDecrypted: {},
-      conflicts: [],
-      decryptionFailures: [],
-    })
+    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue(
+      ownedBy('user-1', {
+        personalEncrypted: {},
+        workspaceEncrypted: {},
+        personalDecrypted: { MCP_HOST: 'api.example.com', MCP_TOKEN: 'token' },
+        workspaceDecrypted: {},
+        conflicts: [],
+        decryptionFailures: [],
+      })
+    )
 
     const result = await resolveMcpConfigEnvVars(BASE_CONFIG, acting('user-1'), 'workspace-1')
 
@@ -80,22 +99,24 @@ describe('resolveMcpConfigEnvVars secret provenance', () => {
   })
 
   it('does not let an unused configured-secret failure affect invocation provenance', async () => {
-    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue({
-      personalEncrypted: {
-        MCP_HOST: 'host-encrypted',
-        MCP_TOKEN: 'token-encrypted',
-        UNUSED: 'broken-encrypted',
-      },
-      workspaceEncrypted: {},
-      personalDecrypted: {
-        MCP_HOST: 'api.example.com',
-        MCP_TOKEN: 'token',
-        UNUSED: '',
-      },
-      workspaceDecrypted: {},
-      conflicts: [],
-      decryptionFailures: ['UNUSED'],
-    })
+    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue(
+      ownedBy('user-1', {
+        personalEncrypted: {
+          MCP_HOST: 'host-encrypted',
+          MCP_TOKEN: 'token-encrypted',
+          UNUSED: 'broken-encrypted',
+        },
+        workspaceEncrypted: {},
+        personalDecrypted: {
+          MCP_HOST: 'api.example.com',
+          MCP_TOKEN: 'token',
+          UNUSED: '',
+        },
+        workspaceDecrypted: {},
+        conflicts: [],
+        decryptionFailures: ['UNUSED'],
+      })
+    )
 
     const result = await resolveMcpConfigEnvVars(BASE_CONFIG, acting('user-1'), 'workspace-1')
 
@@ -150,14 +171,16 @@ describe('resolveMcpConfigEnvVars secret provenance', () => {
   })
 
   it('uses one atomic cached snapshot for runtime values and encrypted provenance', async () => {
-    mockGetEffectiveEnvironmentSnapshot.mockResolvedValueOnce({
-      personalEncrypted: { MCP_HOST: 'old-host-ciphertext', MCP_TOKEN: 'old-token-ciphertext' },
-      workspaceEncrypted: {},
-      personalDecrypted: { MCP_HOST: 'old.example.com', MCP_TOKEN: 'old-token' },
-      workspaceDecrypted: {},
-      conflicts: [],
-      decryptionFailures: [],
-    })
+    mockGetEffectiveEnvironmentSnapshot.mockResolvedValueOnce(
+      ownedBy('user-1', {
+        personalEncrypted: { MCP_HOST: 'old-host-ciphertext', MCP_TOKEN: 'old-token-ciphertext' },
+        workspaceEncrypted: {},
+        personalDecrypted: { MCP_HOST: 'old.example.com', MCP_TOKEN: 'old-token' },
+        workspaceDecrypted: {},
+        conflicts: [],
+        decryptionFailures: [],
+      })
+    )
 
     const result = await resolveMcpConfigEnvVars(BASE_CONFIG, acting('user-1'), 'workspace-1')
 
@@ -175,23 +198,27 @@ describe('resolveMcpConfigEnvVars secret provenance', () => {
 })
 
 describe('findMissingMcpConfigEnvVars', () => {
+  const OWN_CONFIG = { ...BASE_CONFIG, configuredBy: 'user-b' }
+
   it('names the variables this requester has no value for, without reading env for literal configs', async () => {
     mockGetEffectiveEnvironmentSnapshot.mockReset()
-    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue({
-      personalEncrypted: {},
-      workspaceEncrypted: {},
-      personalDecrypted: { MCP_HOST: 'api.example.com' },
-      workspaceDecrypted: {},
-      conflicts: [],
-      decryptionFailures: [],
-    })
-
-    expect(await findMissingMcpConfigEnvVars(BASE_CONFIG, acting('user-b'), 'workspace-1')).toEqual(
-      ['MCP_TOKEN']
+    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue(
+      ownedBy('user-b', {
+        personalEncrypted: {},
+        workspaceEncrypted: {},
+        personalDecrypted: { MCP_HOST: 'api.example.com' },
+        workspaceDecrypted: {},
+        conflicts: [],
+        decryptionFailures: [],
+      })
     )
+
+    expect(await findMissingMcpConfigEnvVars(OWN_CONFIG, acting('user-b'), 'workspace-1')).toEqual([
+      'MCP_TOKEN',
+    ])
     expect(
       await findMissingMcpConfigEnvVars(
-        { ...BASE_CONFIG, url: 'https://api.example.com/mcp', headers: {} },
+        { ...OWN_CONFIG, url: 'https://api.example.com/mcp', headers: {} },
         acting('user-b'),
         'workspace-1'
       )
@@ -200,33 +227,37 @@ describe('findMissingMcpConfigEnvVars', () => {
   })
 
   it('counts a variable that failed to decrypt as missing', async () => {
-    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue({
-      personalEncrypted: { MCP_HOST: 'host-encrypted', MCP_TOKEN: 'token-encrypted' },
-      workspaceEncrypted: {},
-      personalDecrypted: { MCP_HOST: 'api.example.com', MCP_TOKEN: '' },
-      workspaceDecrypted: {},
-      conflicts: [],
-      decryptionFailures: ['MCP_TOKEN'],
-    })
-
-    expect(await findMissingMcpConfigEnvVars(BASE_CONFIG, acting('user-b'), 'workspace-1')).toEqual(
-      ['MCP_TOKEN']
+    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue(
+      ownedBy('user-b', {
+        personalEncrypted: { MCP_HOST: 'host-encrypted', MCP_TOKEN: 'token-encrypted' },
+        workspaceEncrypted: {},
+        personalDecrypted: { MCP_HOST: 'api.example.com', MCP_TOKEN: '' },
+        workspaceDecrypted: {},
+        conflicts: [],
+        decryptionFailures: ['MCP_TOKEN'],
+      })
     )
+
+    expect(await findMissingMcpConfigEnvVars(OWN_CONFIG, acting('user-b'), 'workspace-1')).toEqual([
+      'MCP_TOKEN',
+    ])
   })
 
   it('counts an intentionally empty value as present', async () => {
-    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue({
-      personalEncrypted: { MCP_PATH_PREFIX: 'prefix-encrypted' },
-      workspaceEncrypted: {},
-      personalDecrypted: { MCP_PATH_PREFIX: '' },
-      workspaceDecrypted: {},
-      conflicts: [],
-      decryptionFailures: [],
-    })
+    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue(
+      ownedBy('user-b', {
+        personalEncrypted: { MCP_PATH_PREFIX: 'prefix-encrypted' },
+        workspaceEncrypted: {},
+        personalDecrypted: { MCP_PATH_PREFIX: '' },
+        workspaceDecrypted: {},
+        conflicts: [],
+        decryptionFailures: [],
+      })
+    )
 
     expect(
       await findMissingMcpConfigEnvVars(
-        { ...BASE_CONFIG, url: 'https://example.com{{MCP_PATH_PREFIX}}/mcp', headers: {} },
+        { ...OWN_CONFIG, url: 'https://example.com{{MCP_PATH_PREFIX}}/mcp', headers: {} },
         acting('user-b'),
         'workspace-1'
       )

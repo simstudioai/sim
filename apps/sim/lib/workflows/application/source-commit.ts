@@ -385,6 +385,7 @@ export async function commitSourceCreate(args: {
   const transition = await performCreateWorkflowTransition({
     id: scope.workflowId,
     userId: subjectUserId,
+    ownerIsStandIn: !subjectHoldsGrants,
     workspaceId,
     name: plan.meta.name,
     description: plan.meta.description,

@@ -16,7 +16,7 @@ export const s3ConnectorMeta: ConnectorMeta = {
     placeholder: 'Enter your AWS Secret Access Key',
     savedCredential: { provider: 'aws', label: 'Saved AWS credential' },
     /** Only a signature is sent, but a weak secret can be guessed from one. */
-    keyDestination: ({ endpoint }) => configuredOrigin(endpoint, 'amazonaws.com'),
+    keyDestination: ({ endpoint }) => configuredOrigin(endpoint),
   },
 
   configFields: [

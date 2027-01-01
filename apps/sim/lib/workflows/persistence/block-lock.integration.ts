@@ -98,6 +98,7 @@ describe('replaceWorkflowNormalizedState block locks against PostgreSQL', () => 
       const created = await createWorkflowWithState({
         id: workflowId,
         userId,
+        ownerIsStandIn: false,
         workspaceId,
         folderId: null,
         name: 'Locked blocks',

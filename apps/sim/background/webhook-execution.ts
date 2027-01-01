@@ -53,6 +53,7 @@ import {
   type EnvironmentResolutionSnapshot,
   getEffectiveEnvironmentSnapshot,
   getExecutionEnvironment,
+  personalEnvLender,
 } from '@/lib/environment/utils'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { slackAskClaim } from '@/lib/internal/principals/run-person-claim'
@@ -901,6 +902,7 @@ async function executeWebhookJobInternal(
    * double-run the workflow.
    */
   let workflowCoreStarted = false
+  const personalEnvUserId = personalEnvLender(workflowRecord)
 
   try {
     return await withResourceOutboundScope({ workspaceId }, async () => {
@@ -908,7 +910,7 @@ async function executeWebhookJobInternal(
        * The run's environment depends only on identities preprocessing already
        * settled, so it loads alongside the workflow state rather than after it.
        */
-      const environment = getExecutionEnvironment(workflowRecord.userId, actorUserId, workspaceId)
+      const environment = getExecutionEnvironment(personalEnvUserId, actorUserId, workspaceId)
       environment.catch(() => {})
       const workflowStatePromise = payload.deploymentVersionId
         ? loadWorkflowDeploymentVersionState(
@@ -974,7 +976,7 @@ async function executeWebhookJobInternal(
           environment,
           onEnvironmentSnapshot: async (secretEnvironment) => {
             preloadedEnvironment = {
-              personalUserId: workflowRecord.userId,
+              personalUserId: personalEnvUserId,
               workspaceUserId: actorUserId,
               workspaceId,
               snapshot: secretEnvironment,
@@ -1137,7 +1139,7 @@ async function executeWebhookJobInternal(
         principal,
         billingAttribution,
         sessionUserId: undefined,
-        workflowUserId: workflowRecord.userId,
+        workflowUserId: personalEnvUserId,
         triggerType: payload.provider || 'webhook',
         triggerBlockId: payload.blockId,
         useDraftState: false,

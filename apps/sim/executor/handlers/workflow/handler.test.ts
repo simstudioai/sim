@@ -617,6 +617,7 @@ describe('WorkflowBlockHandler', () => {
         workflowId: 'source-workflow-id',
         organizationId: 'org-1',
         ownerUserId: 'owner-9',
+        personalEnvUserId: 'owner-9',
         exposedOutputs: [{ blockId: 'b1', path: 'content', name: 'answer' }],
         requiredInputIds: [],
       })
@@ -721,6 +722,7 @@ describe('WorkflowBlockHandler', () => {
         workflowId: 'source-workflow-id',
         organizationId: 'org-1',
         ownerUserId: 'owner-9',
+        personalEnvUserId: 'owner-9',
         exposedOutputs: [{ blockId: 'b1', path: 'content', name: 'answer' }],
         requiredInputIds: [],
       })
@@ -788,6 +790,7 @@ describe('WorkflowBlockHandler', () => {
         workflowId: 'source-workflow-id',
         organizationId: 'org-1',
         ownerUserId: 'owner-9',
+        personalEnvUserId: 'owner-9',
         exposedOutputs: [{ blockId: 'b1', path: 'content', name: 'answer' }],
         requiredInputIds: [],
       })
@@ -986,6 +989,7 @@ describe('WorkflowBlockHandler', () => {
         workflowId: 'source-workflow-id',
         organizationId: 'org-1',
         ownerUserId: 'owner-9',
+        personalEnvUserId: 'owner-9',
         exposedOutputs: [{ blockId: 'b1', path: 'content', name: 'answer' }],
         requiredInputIds: [],
         // Publisher opted this block's runs into consumer traces; the tests that
@@ -1135,6 +1139,7 @@ describe('WorkflowBlockHandler', () => {
           workflowId: 'source-workflow-id',
           organizationId: 'org-1',
           ownerUserId: 'owner-9',
+          personalEnvUserId: 'owner-9',
           exposedOutputs: [{ blockId: 'b1', path: 'content', name: 'answer' }],
           requiredInputIds: [],
           traceChildRuns: false,
@@ -1163,6 +1168,7 @@ describe('WorkflowBlockHandler', () => {
           workflowId: 'source-workflow-id',
           organizationId: 'org-1',
           ownerUserId: 'owner-9',
+          personalEnvUserId: 'owner-9',
           exposedOutputs: [{ blockId: 'b1', path: 'content', name: 'answer' }],
           requiredInputIds: [],
           traceChildRuns: false,
@@ -1503,6 +1509,7 @@ describe('WorkflowBlockHandler', () => {
         workflowId: 'source-workflow-id',
         organizationId: 'org-1',
         ownerUserId: 'owner-9',
+        personalEnvUserId: 'owner-9',
         exposedOutputs: [],
         requiredInputIds: [],
       })

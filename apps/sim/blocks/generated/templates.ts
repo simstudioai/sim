@@ -174,6 +174,7 @@ import {
   LinqIcon,
   LogfireIcon,
   LogRocketIcon,
+  LookerIcon,
   LoopsIcon,
   LumaIcon,
   MailchimpIcon,
@@ -275,6 +276,7 @@ import {
   StripeIcon,
   STSIcon,
   SupabaseIcon,
+  TableauIcon,
   TailscaleIcon,
   TavilyIcon,
   TelegramIcon,
@@ -10981,6 +10983,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       alsoIntegrations: ['github', 'slack'],
     },
   ],
+  looker: [
+    {
+      icon: LookerIcon,
+      title: 'Looker KPI digest',
+      prompt:
+        'Build a scheduled weekday workflow that runs a Looker Look of yesterday’s key metrics, has an agent summarize what changed and why it matters, and posts the summary to a Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'analytics'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: LookerIcon,
+      title: 'Ask Looker a question',
+      prompt:
+        'Create an agent that answers data questions by reading a Looker Explore’s fields, running an inline query with the right fields, filters, and sorts, and explaining the results in plain words.',
+      modules: ['agent', 'workflows'],
+      category: 'popular',
+      tags: ['analytics', 'agentic'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker metric threshold alert',
+      prompt:
+        'Build a scheduled hourly workflow that runs a saved Looker query, checks whether a metric crossed a threshold, and opens a PagerDuty incident with the numbers when it did.',
+      modules: ['scheduled', 'workflows'],
+      category: 'engineering',
+      tags: ['monitoring', 'alerting'],
+      alsoIntegrations: ['pagerduty'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker results to a table',
+      prompt:
+        'Create a scheduled daily workflow that runs a Looker Look as JSON rows and writes them into a Sim table so other workflows and agents can use the data.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['sync', 'analytics'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker report on request',
+      prompt:
+        'Build a workflow that takes a Slack request for a report, finds the matching Looker scheduled plan, and delivers it now to the requester’s email with Run Scheduled Plan Once.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker content catalog',
+      prompt:
+        'Create a scheduled weekly workflow that searches Looker dashboards and Looks, records each title, folder, owner, view count, and last viewed date in a table, and flags content nobody has opened in 90 days.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['governance', 'reporting'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker dashboard explainer',
+      prompt:
+        'Build an agent that reads a Looker dashboard, runs the query behind each tile, and writes a short narrative of the dashboard’s numbers for an executive email.',
+      modules: ['agent', 'workflows'],
+      category: 'popular',
+      tags: ['reporting', 'analytics'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: LookerIcon,
+      title: 'Looker access review',
+      prompt:
+        'Create a scheduled monthly workflow that searches Looker users, lists disabled accounts and service accounts with their groups and roles, and sends the list to the security team for review.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['security', 'governance'],
+      alsoIntegrations: ['gmail'],
+    },
+  ],
   loops: [
     {
       icon: LoopsIcon,
@@ -14762,6 +14844,16 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'operations',
       tags: ['monitoring', 'data-quality'],
       alsoIntegrations: ['microsoft_teams'],
+    },
+    {
+      icon: PowerBIIcon,
+      title: 'Power BI workspace access review',
+      prompt:
+        'Build a scheduled workflow that lists the users, groups, and apps with access to selected Power BI workspaces, records each principal and role in a Sim table, and posts a monthly Slack summary of new Admin and Member assignments since the previous review.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['governance', 'security'],
+      alsoIntegrations: ['slack'],
     },
   ],
   profound: [
@@ -18798,6 +18890,96 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'engineering',
       tags: ['engineering', 'sync'],
       alsoIntegrations: ['algolia'],
+    },
+  ],
+  tableau: [
+    {
+      icon: TableauIcon,
+      title: 'Tableau dashboard digest',
+      prompt:
+        'Build a scheduled weekday workflow that exports a Tableau sales dashboard view as a PNG image and its data as CSV, has an agent summarize the changes since yesterday, and posts the summary with the image to a Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['analytics', 'reporting'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau refresh after load',
+      prompt:
+        'Create a workflow that starts a Tableau data source extract refresh when a nightly data load finishes, checks the refresh job until it completes, and posts to Slack whether it succeeded or failed.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['analytics', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau failed refresh monitor',
+      prompt:
+        'Build a scheduled hourly workflow that lists failed Tableau refresh jobs, reads the details of each one, and opens a Jira ticket for every data source whose refresh failed.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['monitoring', 'analytics'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau report by email',
+      prompt:
+        'Create a scheduled monthly workflow that exports a Tableau finance view as a landscape PDF filtered to each region and emails each regional PDF to that region’s manager with Gmail.',
+      modules: ['scheduled', 'files', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'analytics'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau content inventory',
+      prompt:
+        'Build a scheduled weekly workflow that lists every Tableau project, workbook, and published data source, and writes them with their owners and last-updated dates to a table for content governance.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'sync'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau stale content cleanup',
+      prompt:
+        'Create a scheduled monthly workflow that lists Tableau views with usage statistics, finds workbooks whose views were barely seen and have not been updated in six months, and sends the owners a Slack message asking whether to archive them.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['analytics', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau license review',
+      prompt:
+        'Build a scheduled monthly workflow that lists Tableau users with their site roles and last sign-in, flags licensed users who have not signed in for 90 days, and writes the list to a table for the admin team.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau data question answerer',
+      prompt:
+        'Create an agent that answers questions about business metrics by finding the right Tableau view, exporting its data as CSV with filters that match the question, and replying with the numbers and a link to the view.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['analytics', 'agent'],
+    },
+    {
+      icon: TableauIcon,
+      title: 'Tableau lineage impact check',
+      prompt:
+        'Build a workflow that, given a database table name, queries the Tableau Metadata API for the published data sources and workbooks built on it, and posts the affected dashboards and their owners to Slack before a schema change.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['analytics', 'governance'],
+      alsoIntegrations: ['slack'],
     },
   ],
   tailscale: [

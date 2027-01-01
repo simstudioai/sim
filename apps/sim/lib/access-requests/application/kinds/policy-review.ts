@@ -30,11 +30,7 @@ import {
   presentAccessRequest,
   type StoredAccessRequest,
 } from '@/lib/access-requests/repository'
-import {
-  type AccessRequestedFor,
-  effectiveRequestedFor,
-  isWorkspaceOnlyTarget,
-} from '@/lib/access-requests/requested-for'
+import { type AccessRequestedFor, isWorkspaceOnlyTarget } from '@/lib/access-requests/requested-for'
 import {
   type AccessRequestApplyOutcome,
   requestableAccessRequestTargetSchema,
@@ -305,7 +301,7 @@ export async function loadPolicyReview({
   }
   const { catalog, entitled } = prepared.policy
   const target = requestableAccessRequestTargetSchema.parse(row.target)
-  const requestedFor = effectiveRequestedFor(row.requestedFor, target, catalog)
+  const { requestedFor } = row
   const entry =
     requestedFor === 'workspace' && row.workspaceId && row.status === 'pending'
       ? await loadPendingEntry(
@@ -315,7 +311,6 @@ export async function loadPolicyReview({
             workspaceId: row.workspaceId,
             targetKey: row.targetKey,
           },
-          isWorkspaceOnlyTarget(target, catalog),
           forUpdate
         )
       : [row]

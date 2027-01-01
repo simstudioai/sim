@@ -92,6 +92,8 @@ vi.mock('@/lib/knowledge/live/accounts', () => ({
 vi.mock('@/lib/knowledge/live/providers', async (original) => ({
   hasModifiedDate: (await original<typeof import('@/lib/knowledge/live/providers')>())
     .hasModifiedDate,
+  searchesWithoutTerms: (await original<typeof import('@/lib/knowledge/live/providers')>())
+    .searchesWithoutTerms,
   filtersByPerson: (provider: string) => provider !== 'notion',
   liveSearchGuidance: (providers: string[]) => `Live coverage: ${[...new Set(providers)]}`,
   searchNativeProvider: mocks.search,
@@ -107,6 +109,7 @@ import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
 import {
   createLiveReadBatch,
+  LIVE_DATE_ORDER_MESSAGE,
   matchesLiveFilters,
   readLiveDocument,
   searchLiveKnowledge,
@@ -284,6 +287,33 @@ describe('authorized live retrieval', () => {
         }
       }
     )
+    it('names why it refuses a cursor it did not sign, or one issued for another search', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        vi.setSystemTime(new Date('2026-09-01T12:00:00Z'))
+        const first = await searchLiveKnowledge.execute({ principal, input: listing })
+        const cursor = first.live?.accounts[0]?.nextCursor
+        expect(cursor).toEqual(expect.any(String))
+        /** The diagnostics a continuation of `query` from `continued` logs. */
+        const loggedFor = async (query: string, continued: string) => {
+          diagnosticsLogger.info.mockClear()
+          await searchLiveKnowledge.execute({
+            principal,
+            input: {
+              ...listing,
+              nativeQueries: [
+                { provider: 'zoom' as const, accountId: connected.id, query, cursor: continued },
+              ],
+            },
+          })
+          return JSON.stringify(diagnosticsLogger.info.mock.calls)
+        }
+        expect(await loggedFor('', `${cursor}x`)).toContain('"refusal":"invalid_cursor"')
+        expect(await loggedFor('launch', String(cursor))).toContain('"refusal":"cursor_stale"')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
     it.each(['provider window', 'local date filtering'] as const)(
       'continues the original inferred cutoff after time advances: %s',
       async (stage) => {
@@ -309,6 +339,60 @@ describe('authorized live retrieval', () => {
         }
       }
     )
+  })
+  describe('a dated Zoom search whose first page holds no meeting inside the dates', () => {
+    const zoom = {
+      ...account,
+      id: 'zoom-account',
+      provider: 'zoom' as const,
+      providerId: 'mcp:zoom',
+      type: 'managed_mcp' as const,
+      displayName: 'Meetings',
+    }
+    const outside = '00000000-0000-4000-8000-000000000011'
+    const inside = '00000000-0000-4000-8000-000000000012'
+    const dated = {
+      ...input,
+      filters: { startDate: '2026-11-01T00:00:00Z', endDate: '2026-11-02T00:00:00Z' },
+    }
+    const pagesSearched = () =>
+      mocks.mcpCall.mock.calls.filter(([name]) => name === 'search_meetings').length
+    beforeEach(() => {
+      setEnv({ ZOOM_SEARCH: true })
+      dbChainMockFns.limit.mockResolvedValue([{ organizationId: 'org' }])
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
+        account: id === zoom.id ? zoom : account,
+        accessToken: 'token',
+      }))
+      mocks.mcpCall.mockReset().mockImplementation(async (name: string, args) => {
+        if (name === 'search_meetings')
+          return args.next_page_token
+            ? { meetings: [{ meeting_uuid: inside, meeting_category: 'history' }] }
+            : {
+                meetings: [{ meeting_uuid: outside, meeting_category: 'history' }],
+                next_page_token: 'fixture-second-page',
+              }
+        return {
+          meeting_uuid: args.meetingId,
+          meeting_category: 'history',
+          topic: 'Fixture meeting',
+          start_time: args.meetingId === inside ? '2026-11-01T12:00:00Z' : '2026-10-20T12:00:00Z',
+          deep_url: 'https://zoom.us/meeting/insights/fixture',
+        }
+      })
+    })
+    it('reads on to the meeting inside the dates when the search covers Zoom alone', async () => {
+      mocks.accounts.mockResolvedValue([zoom])
+      const result = await searchLiveKnowledge.execute({ principal, input: dated })
+      expect(result.results.map((row) => decodeLiveReference(row.documentId).id)).toEqual([inside])
+      expect(result.live?.accounts.find((row) => row.accountId === zoom.id)?.status).toBe('ok')
+      expect(pagesSearched()).toBe(2)
+    })
+    it('reads one page when the search covers another source too', async () => {
+      mocks.accounts.mockResolvedValue([account, zoom])
+      await searchLiveKnowledge.execute({ principal, input: dated })
+      expect(pagesSearched()).toBe(1)
+    })
   })
   describe('HubSpot continuation context', () => {
     const connected = {
@@ -779,6 +863,64 @@ describe('authorized live retrieval', () => {
       expect(status).toMatchObject({ status: 'ok', nextCursor: 'next' })
       expect(status.message).toBeUndefined()
     }
+  })
+  describe('a newest-first search', () => {
+    const newest = { ...input, filters: { sortBy: 'newest' as const } }
+    const dated = (id: string, modifiedAt: string) => ({
+      ...document,
+      id,
+      url: `https://docs.google.com/${id}`,
+      modifiedAt,
+    })
+    const ordered = {
+      documents: [dated('nov-3', '2026-11-03T00:00:00Z'), dated('nov-2', '2026-11-02T00:00:00Z')],
+      nextCursor: 'next',
+      dateOrdered: true as const,
+    }
+    const statusOf = (
+      result: Awaited<ReturnType<typeof searchLiveKnowledge.execute>>,
+      id = account.id
+    ) => result.live?.accounts.find((row) => row.accountId === id)
+    it('trusts a page the provider returned in date order, keeping its cursor', async () => {
+      mocks.search.mockResolvedValue(ordered)
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...newest, topK: ordered.documents.length },
+      })
+      expect(statusOf(result)).toMatchObject({ status: 'ok', nextCursor: 'next' })
+      expect(statusOf(result)?.message ?? '').not.toContain(LIVE_DATE_ORDER_MESSAGE)
+      expect(result.retrieval.status).toBe('complete')
+    })
+    it('marks a date-ordered account partial when its page leaves results short of topK', async () => {
+      mocks.search.mockResolvedValue(ordered)
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...newest, topK: ordered.documents.length + 3 },
+      })
+      expect(statusOf(result)).toMatchObject({
+        status: 'partial',
+        message: expect.stringContaining(LIVE_DATE_ORDER_MESSAGE),
+      })
+      expect(result.retrieval.status).toBe('partial')
+    })
+    it('marks a date-ordered account partial when a shown result is older than its page reaches', async () => {
+      const mail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+      mocks.accounts.mockResolvedValue([account, mail])
+      mocks.search.mockImplementation(async (provider: string) =>
+        provider === 'gmail' ? { documents: [dated('oct-1', '2026-10-01T00:00:00Z')] } : ordered
+      )
+      const result = await searchLiveKnowledge.execute({ principal, input: newest })
+      expect(statusOf(result)).toMatchObject({
+        status: 'partial',
+        message: expect.stringContaining(LIVE_DATE_ORDER_MESSAGE),
+      })
+      expect(result.retrieval.status).toBe('partial')
+    })
+    it('adds no date-order note to a page with nothing more to continue', async () => {
+      mocks.search.mockResolvedValue({ documents: ordered.documents })
+      const result = await searchLiveKnowledge.execute({ principal, input: newest })
+      expect(statusOf(result)?.message ?? '').not.toContain(LIVE_DATE_ORDER_MESSAGE)
+    })
   })
   it.each([
     ['the member’s own connection', 'oauth', [true, false]],
@@ -1651,6 +1793,37 @@ describe('authorized live retrieval', () => {
       expect(mocks.resolveAccount).not.toHaveBeenCalled()
     })
   })
+  describe('a search without terms reaching a source that needs them', () => {
+    const lucid = {
+      ...account,
+      id: 'lucid-account',
+      provider: 'lucid' as const,
+      providerId: 'mcp:lucid',
+      type: 'managed_mcp' as const,
+      displayName: 'Diagrams',
+    }
+    const dated = { startDate: '2026-09-01T00:00:00Z', endDate: '2026-10-01T00:00:00Z' }
+    beforeEach(() => {
+      mocks.accounts.mockResolvedValue([account, lucid])
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
+        account: id === lucid.id ? lucid : account,
+        accessToken: 'token',
+      }))
+      mocks.mcpCall.mockReset().mockResolvedValue({ results: [] })
+    })
+    it('skips it without a call, reports it not searched, and keeps the search partial', async () => {
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, query: '', filters: dated },
+      })
+      expect(mocks.resolveAccount.mock.calls.map((call) => call[2])).not.toContain(lucid.id)
+      expect(result.live?.accounts.find((row) => row.accountId === lucid.id)).toMatchObject({
+        status: 'unavailable',
+        message: expect.stringContaining('needs search terms'),
+      })
+      expect(result.retrieval.status).toBe('partial')
+    })
+  })
   describe('an updated-date filter reaching a source without updated dates', () => {
     const zoom = {
       ...account,
@@ -1693,6 +1866,21 @@ describe('authorized live retrieval', () => {
         expect(result.retrieval.status).toBe('complete')
       }
     )
+    it('lists a source it skips for two reasons once, under the reason that already matches nothing', async () => {
+      const airtable = { ...account, id: 'airtable-account', provider: 'airtable' as const }
+      mocks.accounts.mockResolvedValue([account, airtable])
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, query: '', filters: updatedSince },
+      })
+      const rows = result.live?.accounts.filter((row) => row.accountId === airtable.id) ?? []
+      expect(rows).toEqual([
+        expect.objectContaining({
+          status: 'ok',
+          message: expect.stringContaining('no updated date'),
+        }),
+      ])
+    })
     it.each([
       ['names it as the source', { filters: { ...updatedSince, source: 'zoom' } }],
       [

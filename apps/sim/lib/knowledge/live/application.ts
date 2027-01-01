@@ -77,7 +77,7 @@ import {
   searchFirstParty,
 } from '@/lib/knowledge/live/first-party'
 import { adminGitLabAccountsHolding } from '@/lib/knowledge/live/gitlab-admin'
-import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { NativeRefusal, NativeSearchError } from '@/lib/knowledge/live/http'
 import { integrationOutcomes } from '@/lib/knowledge/live/integration-outcomes'
 import { type DocumentLink, LINKABLE_SOURCES, parseDocumentLinks } from '@/lib/knowledge/live/links'
 import { isManagedSearchMcpProvider } from '@/lib/knowledge/live/managed-mcp-config'
@@ -88,6 +88,7 @@ import {
   filtersByPerson,
   hasModifiedDate,
   liveSearchGuidance,
+  searchesWithoutTerms,
 } from '@/lib/knowledge/live/providers'
 import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
@@ -176,8 +177,8 @@ function readBoundContinuation(provider: BoundProvider, value: string): BoundCon
       throw new Error('Invalid HubSpot continuation')
     return continuation
   } catch {
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'invalid_cursor',
       `Invalid ${provider} cursor. Restart this search without a cursor.`
     )
   }
@@ -328,7 +329,7 @@ const MAX_ACCOUNTS = 20
 /** Account status when a merge cut results that its cursor would skip. */
 export const LIVE_MORE_RANKED_BELOW_MESSAGE =
   'More matches ranked below the returned results. Search this account alone to see them.'
-/** Account status on every date-sorted search. */
+/** Account status on a date-sorted search whose order this account's later pages may change. */
 export const LIVE_DATE_ORDER_MESSAGE =
   'Date order covers retrieved results; follow continuation before claiming an overall earliest or latest match.'
 /** Account status when the search deadline arrives before the account gets its turn. */
@@ -342,6 +343,8 @@ export const LIVE_NO_PERSON_FILTER_MESSAGE =
 /** Account status when an updated-date filter reaches a source whose items carry no updated date. */
 const LIVE_NO_MODIFIED_DATE_MESSAGE =
   "No matches: this source's items have no updated date, so updated-date filters match none of them."
+/** Account status when a search without terms reaches a source that searches only by terms. */
+const LIVE_NO_TERMS_MESSAGE = 'Not searched: this source needs search terms.'
 /** Previews center on the query's longest matching term, like indexed passages. */
 const PREVIEW_CHARACTERS = 1800
 /**
@@ -734,9 +737,18 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       queries || filters?.source || !(filters?.modifiedAfter || filters?.modifiedBefore)
         ? []
         : reachable.filter((account) => !hasModifiedDate(account.provider))
-    const dated = reachable.filter((account) => !undated.includes(account))
+    /** A search without terms or a target skips sources that refuse one, unless already skipped. */
+    const termless =
+      queries || filters?.source || input.query.trim()
+        ? []
+        : reachable.filter(
+            (account) => !searchesWithoutTerms(account.provider) && !undated.includes(account)
+          )
+    const searchable = reachable.filter(
+      (account) => !undated.includes(account) && !termless.includes(account)
+    )
     /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
-    const eligible = dated.filter(
+    const eligible = searchable.filter(
       (account) =>
         !input.involving || filtersByPerson(account.provider, input.involving, account.scopes)
     )
@@ -760,6 +772,11 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       results: { key: string; result: WorkspaceKnowledgeSearchResult }[]
       /** Why the account searched nothing the query names, its page's out-of-scope message. */
       outOfScope?: string
+      /**
+       * The source date through which a date-ordered page that continues holds every match: a
+       * result shown past it may be outranked by one on a later page.
+       */
+      orderedThrough?: number
     }
     const searchQuery = async (
       account: LiveAccount,
@@ -803,8 +820,8 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             (continuation.listingEndDate && !allowsListingBound) ||
             (allowsListingBound && !native.query && !continuation.listingEndDate)
           )
-            throw new NativeSearchError(
-              'unavailable',
+            throw new NativeRefusal(
+              'cursor_stale',
               'The cursor does not match this account, query, kind, or filters. Restart without a cursor.'
             )
           listingEndDate = continuation.listingEndDate
@@ -878,7 +895,15 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       )
       const undatedUnsorted =
         dateSorted && matching.some(({ document }) => !sourceDate(document, account.provider))
-      const moreUnsorted = dateSorted && Boolean(page.nextCursor || page.hasMore)
+      const more = Boolean(page.nextCursor || page.hasMore)
+      const orderedThrough =
+        dateSorted && more && page.dateOrdered
+          ? page.documents
+              .map((document) => Date.parse(sourceDate(document, account.provider) ?? ''))
+              .filter(Number.isFinite)
+              .at(-1)
+          : undefined
+      const moreUnsorted = dateSorted && more && orderedThrough === undefined
       /**
        * More matches exist that no cursor reaches: a reason to narrow the search, not a gap in
        * coverage, which a provider reports as partial.
@@ -925,6 +950,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       )
       const searched: SearchedQuery = {
         ...(page.outOfScope && page.message ? { outOfScope: page.message } : {}),
+        ...(orderedThrough !== undefined && !undatedUnsorted ? { orderedThrough } : {}),
         status: {
           ...status,
           status: degraded ? 'partial' : 'ok',
@@ -941,7 +967,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             undatedExcluded
               ? 'Some results lacked date metadata and were excluded; date coverage is incomplete.'
               : undefined,
-            dateSorted ? LIVE_DATE_ORDER_MESSAGE : undefined,
+            moreUnsorted || undatedUnsorted ? LIVE_DATE_ORDER_MESSAGE : undefined,
             moreWithoutCursor
               ? 'More matches exist beyond these results. Narrow the query or search one source to see them.'
               : undefined,
@@ -1227,14 +1253,36 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     const truncated = new Set(
       input.rankedByAccount ? [] : ranked.slice(input.topK).flatMap(({ queries }) => queries)
     )
-    const accounts: LiveSearchAccountStatus[] = searched.map(({ status }, index) => {
-      if (!truncated.has(index)) return status
-      const { nextCursor: _, ...rest } = status
-      return {
-        ...rest,
-        message: joinMessages([status.message, LIVE_MORE_RANKED_BELOW_MESSAGE]),
+    const shown = ranked.slice(0, input.topK)
+    /**
+     * Whether an unread later page past `through` could change the results: one would fill any
+     * room left below `topK`, or outrank a shown result that sorts past it.
+     */
+    const overtakes = (through: number) =>
+      shown.length < input.topK ||
+      shown.some(({ result }) => {
+        const date = Date.parse(result.sourceDate ?? '')
+        return !Number.isFinite(date) || (direction === 'asc' ? date > through : date < through)
+      })
+    const accounts: LiveSearchAccountStatus[] = searched.map(
+      ({ status: searchedStatus, orderedThrough }, index) => {
+        const status =
+          orderedThrough !== undefined && overtakes(orderedThrough)
+            ? {
+                ...searchedStatus,
+                status:
+                  searchedStatus.status === 'ok' ? ('partial' as const) : searchedStatus.status,
+                message: joinMessages([searchedStatus.message, LIVE_DATE_ORDER_MESSAGE]),
+              }
+            : searchedStatus
+        if (!truncated.has(index)) return status
+        const { nextCursor: _, ...rest } = status
+        return {
+          ...rest,
+          message: joinMessages([status.message, LIVE_MORE_RANKED_BELOW_MESSAGE]),
+        }
       }
-    })
+    )
     /** Live coverage guides the providers this call searched or tried to search. */
     const guidance = [
       ...(nothingSearched
@@ -1261,11 +1309,12 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     const unsearched: [LiveAccount[], string, 'ok' | 'unavailable'][] = [
       [eligible.slice(MAX_ACCOUNTS), LIVE_OVER_ACCOUNT_LIMIT_MESSAGE, 'unavailable'],
       [
-        dated.filter((account) => !eligible.includes(account)),
+        searchable.filter((account) => !eligible.includes(account)),
         LIVE_NO_PERSON_FILTER_MESSAGE,
         'unavailable',
       ],
       [undated, LIVE_NO_MODIFIED_DATE_MESSAGE, 'ok'],
+      [termless, LIVE_NO_TERMS_MESSAGE, 'unavailable'],
     ]
     for (const [skipped, message, status] of unsearched)
       for (const account of skipped)
@@ -1304,7 +1353,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     })
     return {
       query: input.query,
-      results: ranked.slice(0, input.topK).map(({ result, queries: matched }) => {
+      results: shown.map(({ result, queries: matched }) => {
         const queryIndexes = [
           ...new Set(
             matched.flatMap((index) => {

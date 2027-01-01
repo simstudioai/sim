@@ -1,8 +1,9 @@
 /**
- * An image, or else an unclosed opener with the rest of its line, captured so it is kept. Taking the
- * whole line keeps a run of unclosed openers linear: each would otherwise scan it for a closer.
+ * An escaped character, an image, or an unclosed opener with the rest of its line. All but the image
+ * are captured so they are kept. Escapes come first so `\!` does not open an image. Taking the whole
+ * line keeps a run of unclosed openers linear: each would otherwise scan it for a closer.
  */
-const IMAGE = /!\[(?:(?!\]\().)*\]\(.*?\)|(!\[.*)/g
+const IMAGE = /(\\[\s\S])|!\[(?:(?!\]\().)*\]\(.*?\)|(!\[.*)/g
 
 /**
  * An escaped character, a link's text, or a link whose URL never closes, kept as {@link IMAGE} does.
@@ -15,7 +16,7 @@ const LINK = /(\\[\s\S])|\[((?:\\[\s\S]|[^[\]\\])*)\]\(.*?\)|(\[(?:\\[\s\S]|[^[\
  */
 export function markdownToPlainText(md: string): string {
   let text = md
-    .replace(IMAGE, '$1')
+    .replace(IMAGE, '$1$2')
     .replace(LINK, '$1$2$3')
     .replace(/#{1,6}\s+/g, '') // headings
     .replace(/(\*\*|__)(.*?)\1/g, '$2') // bold

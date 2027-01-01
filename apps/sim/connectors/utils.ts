@@ -363,14 +363,6 @@ export function looksLikeHtml(value: string): boolean {
 }
 
 /**
- * Reports whether a value holds a tag of any name. Looser than {@link looksLikeHtml}, so use it only
- * for a field that is either rich text or prose with no angle brackets of its own.
- */
-export function containsAnyTag(value: string): boolean {
-  return /<[a-z]/i.test(taggedPart(value))
-}
-
-/**
  * Strips HTML tags from content and decodes HTML entities, including numeric
  * character references in decimal (`&#8217;`) and hex (`&#x2019;`) form.
  *

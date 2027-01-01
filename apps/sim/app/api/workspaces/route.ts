@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import type { Principal } from '@sim/auth/principal'
+import type { Principal, SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { workflow, type WorkspaceMode } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -106,7 +106,7 @@ export const GET = withRouteHandler(async (request: Request) => {
     let defaultWorkspace: Awaited<ReturnType<typeof createDefaultWorkspace>>
     try {
       defaultWorkspace = await createDefaultWorkspace(
-        session.user.id,
+        { kind: 'session', userId: session.user.id, sessionId: session.session.id },
         session.user.name,
         creationPolicy
       )
@@ -285,7 +285,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
 })
 
 async function createDefaultWorkspace(
-  userId: string,
+  principal: SessionPrincipal,
   userName: string | null | undefined,
   creationPolicy: {
     organizationId: string | null
@@ -295,16 +295,18 @@ async function createDefaultWorkspace(
     governingPermissionGroupOrganizationId: string | null
   }
 ) {
-  return createWorkspace({
-    userId,
-    grants: true,
-    name: defaultWorkspaceName(userName),
-    organizationId: creationPolicy.organizationId,
-    workspaceMode: creationPolicy.workspaceMode,
-    billedAccountUserId: creationPolicy.billedAccountUserId,
-    observedOrganizationId: creationPolicy.observedOrganizationId,
-    governingPermissionGroupOrganizationId: creationPolicy.governingPermissionGroupOrganizationId,
-  })
+  return withExemptionAudit({ principal, operation: organizationWorkspaceOperations.create }, () =>
+    createWorkspace({
+      userId: principal.userId,
+      grants: true,
+      name: defaultWorkspaceName(userName),
+      organizationId: creationPolicy.organizationId,
+      workspaceMode: creationPolicy.workspaceMode,
+      billedAccountUserId: creationPolicy.billedAccountUserId,
+      observedOrganizationId: creationPolicy.observedOrganizationId,
+      governingPermissionGroupOrganizationId: creationPolicy.governingPermissionGroupOrganizationId,
+    })
+  )
 }
 
 /** A failed lookup leaves the viewer on the ordinary empty-list path. */

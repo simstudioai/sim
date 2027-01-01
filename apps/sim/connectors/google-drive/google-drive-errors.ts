@@ -8,6 +8,7 @@ import {
 } from '@/lib/knowledge/documents/utils'
 import {
   isGoogleDownloadPolicyReason,
+  isGoogleExportSizeReason,
   readGoogleErrorDetails,
   safeGoogleErrorReasons,
 } from '@/connectors/google-workspace/api-errors'
@@ -19,7 +20,6 @@ import {
 
 const GOOGLE_ERROR_REASON_MAX_COUNT = 16
 
-const EXPORT_TOO_LARGE_REASONS = new Set(['exportSizeLimitExceeded'])
 const PERMISSION_REASONS = new Set([
   'appNotAuthorizedToFile',
   'insufficientFilePermissions',
@@ -50,9 +50,7 @@ function classifyGoogleDriveError(
   reasons: readonly string[]
 ): GoogleDriveErrorKind {
   if (status === 429 || status >= 500) return 'transient'
-  if (reasons.some((reason) => EXPORT_TOO_LARGE_REASONS.has(reason))) {
-    return 'export_too_large'
-  }
+  if (reasons.some(isGoogleExportSizeReason)) return 'export_too_large'
   if (status === 404 || reasons.includes('notFound')) return 'not_found'
   if (status === 401 || reasons.includes('authError')) return 'authorization'
   if (reasons.some((reason) => PERMISSION_REASONS.has(reason))) return 'permission'

@@ -104,7 +104,8 @@ interface SlidesPresentation {
 
 /**
  * Flattens a Slides `TextContent` into plain text. Slides encodes a soft line
- * break as a vertical tab, which is normalized to a newline.
+ * break as a vertical tab, which is normalized to a newline. The lookbehind keeps trimming linear:
+ * a long run of newlines inside the text would otherwise be rescanned from each one.
  */
 function extractTextContent(text: SlidesTextContent | undefined): string {
   const elements = text?.textElements

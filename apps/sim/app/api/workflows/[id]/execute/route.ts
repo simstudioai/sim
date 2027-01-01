@@ -45,6 +45,7 @@ import {
 } from '@/lib/core/utils/stream-limits'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { personalEnvLender } from '@/lib/environment/utils'
 import {
   buildNextCallChain,
   parseCallChain,
@@ -1482,7 +1483,7 @@ async function handleExecutePost(
         principal: executionPrincipal,
         billingAttribution,
         sessionUserId: isClientSession ? userId : undefined,
-        workflowUserId: workflow.userId,
+        workflowUserId: personalEnvLender(workflow),
         triggerType,
         triggerBlockId,
         useDraftState: shouldUseDraftState,
@@ -1776,6 +1777,7 @@ async function handleExecutePost(
          * resolve the actor where the JSON path resolves the owner.
          */
         userId: workflow.userId,
+        ownerIsStandIn: workflow.ownerIsStandIn,
         workspaceId,
         isDeployed: workflow.isDeployed,
         variables: streamVariables,
@@ -2265,7 +2267,7 @@ async function handleExecutePost(
             principal: executionPrincipal,
             billingAttribution,
             sessionUserId: isClientSession ? userId : undefined,
-            workflowUserId: workflow.userId,
+            workflowUserId: personalEnvLender(workflow),
             triggerType,
             triggerBlockId,
             useDraftState: shouldUseDraftState,

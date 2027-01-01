@@ -313,6 +313,8 @@ type SearchProviderSignal =
   | 'zoom.would_skip_checked'
   /** Zoom search rows carrying a key that may mark a recurring meeting; the key's presence only. */
   | `zoom.row_has_${ZoomRecurrenceHintKey}`
+  /** A Zoom search aimed at Zoom alone followed the continuation: no meeting read was inside the dates. */
+  | 'zoom.page_followed'
 
 const FAILURE_REASONS = [
   'outbound_admission',

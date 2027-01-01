@@ -61,12 +61,12 @@ function toWorkspaceOnlySnapshot(snapshot: ReturnType<typeof emptyPersonalAndWor
  * to stub environment data.
  */
 async function delegateExecutionEnvironment(
-  personalUserId: string | undefined,
+  personalUserId: string | null | undefined,
   workspaceUserId: string,
   workspaceId?: string
 ) {
   const resolve = environmentUtilsMockFns.mockGetPersonalAndWorkspaceEnv
-  if (personalUserId === undefined) {
+  if (personalUserId == null) {
     return toWorkspaceOnlySnapshot(await resolve(workspaceUserId, workspaceId))
   }
 
@@ -109,6 +109,7 @@ export const environmentUtilsMockFns = {
     .fn()
     .mockImplementation(async () => emptyPersonalAndWorkspaceEnv()),
   mockGetWorkspaceEnvironmentVariableNames: vi.fn().mockResolvedValue([]),
+  mockLoadWorkspaceSecretGrant: vi.fn().mockResolvedValue(() => false),
   mockResolveEffectiveEnvironmentVariables: vi.fn().mockResolvedValue({}),
   mockUpsertPersonalEnvVars: vi.fn().mockResolvedValue({ added: [], updated: [] }),
   mockUpsertWorkspaceEnvVars: vi.fn().mockResolvedValue([]),
@@ -133,6 +134,7 @@ export function resetEnvironmentUtilsMock(): void {
     .mockReset()
     .mockImplementation(async () => emptyPersonalAndWorkspaceEnv())
   environmentUtilsMockFns.mockGetWorkspaceEnvironmentVariableNames.mockReset().mockResolvedValue([])
+  environmentUtilsMockFns.mockLoadWorkspaceSecretGrant.mockReset().mockResolvedValue(() => false)
   environmentUtilsMockFns.mockResolveEffectiveEnvironmentVariables.mockReset().mockResolvedValue({})
   environmentUtilsMockFns.mockUpsertPersonalEnvVars
     .mockReset()
@@ -158,8 +160,11 @@ export const environmentUtilsMock = {
   getExecutionEnvironment: environmentUtilsMockFns.mockGetExecutionEnvironment,
   getEffectiveEnvironmentSnapshot: environmentUtilsMockFns.mockGetEffectiveEnvironmentSnapshot,
   toWorkspaceOnlySnapshot,
+  personalEnvLender: (workflow: { userId: string; ownerIsStandIn: boolean }) =>
+    workflow.ownerIsStandIn ? null : workflow.userId,
   getWorkspaceEnvironmentVariableNames:
     environmentUtilsMockFns.mockGetWorkspaceEnvironmentVariableNames,
+  loadWorkspaceSecretGrant: environmentUtilsMockFns.mockLoadWorkspaceSecretGrant,
   resolveEffectiveEnvironmentVariables:
     environmentUtilsMockFns.mockResolveEffectiveEnvironmentVariables,
   upsertPersonalEnvVars: environmentUtilsMockFns.mockUpsertPersonalEnvVars,

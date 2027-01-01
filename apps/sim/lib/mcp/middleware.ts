@@ -85,6 +85,8 @@ interface McpAuthContext {
   userName?: string | null
   userEmail?: string | null
   authType?: AuthTypeValue
+  /** The person acting; null for an internal call, whose `userId` is only its run's subject. */
+  personUserId: string | null
   workspaceId: string
   requestId: string
   /**
@@ -277,6 +279,7 @@ async function validateMcpAuth(
         userName: auth.userName,
         userEmail: auth.userEmail,
         authType: auth.authType,
+        personUserId: capabilityGovernedAuthUserId(auth),
         workspaceId,
         requestId,
         permission: userPermissions,

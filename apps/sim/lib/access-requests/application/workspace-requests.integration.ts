@@ -3,6 +3,7 @@
  * one entry, and what each approval gives a scheduled run and the people who asked.
  */
 
+import { readFile } from 'node:fs/promises'
 import type { WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
@@ -59,6 +60,10 @@ import type {
 import { assertPermissionsAllowed } from '@/lib/permission-groups/permission-check'
 import type { ExecutionContext } from '@/executor/types'
 
+const WORKSPACE_ONLY_REQUESTS_MIGRATION = new URL(
+  '../../../../../packages/db/migrations/0553_workspace_only_requests.sql',
+  import.meta.url
+)
 const organizationId = generateId()
 const workspaceId = generateId()
 const otherWorkspaceId = generateId()
@@ -864,45 +869,39 @@ describe('requests for a workspace', () => {
     ])
   })
 
-  it('counts a request stored before requests could name a workspace as one for it', async () => {
+  it('moves requests stored before they could name a workspace into its entry', async () => {
     const old = await ask(memberId, SCHEDULE)
+    const peerOld = await ask(peerId, SCHEDULE)
     await db
       .update(permissionAccessRequest)
       .set({ requestedFor: 'requester', scopeKey: `workspace:${workspaceId}` })
-      .where(eq(permissionAccessRequest.id, old.id))
-    expect(await review(old.id, 'workspace_grant')).toMatchObject({
-      canApply: true,
-      request: { requestedFor: 'workspace' },
-    })
-    expect((await choicesFor(peerId, SCHEDULE)).choices[0].openEntry).toMatchObject({
-      requestedBy: 'Antti',
-    })
-    await ask(peerId, SCHEDULE)
+      .where(inArray(permissionAccessRequest.id, [old.id, peerOld.id]))
+    /** Until they move, the peer's next ask files a second request, in the shared entry. */
+    const peerShared = await ask(peerId, SCHEDULE)
+    expect(peerShared.id).not.toBe(peerOld.id)
+    const statements = (await readFile(WORKSPACE_ONLY_REQUESTS_MIGRATION, 'utf8')).split(
+      '--> statement-breakpoint'
+    )
+    for (let run = 0; run < 2; run++)
+      for (const statement of statements) await db.execute(sql.raw(statement))
+    const rows = await db
+      .select({
+        id: permissionAccessRequest.id,
+        status: permissionAccessRequest.status,
+        requestedFor: permissionAccessRequest.requestedFor,
+      })
+      .from(permissionAccessRequest)
+      .where(inArray(permissionAccessRequest.id, [old.id, peerOld.id, peerShared.id]))
+    expect(new Map(rows.map(({ id, ...row }) => [id, row]))).toEqual(
+      new Map([
+        [old.id, { status: 'pending', requestedFor: 'workspace' }],
+        [peerOld.id, { status: 'closed', requestedFor: 'requester' }],
+        [peerShared.id, { status: 'pending', requestedFor: 'workspace' }],
+      ])
+    )
     const list = await inbox()
     expect(list.total).toBe(1)
     expect(list.requests[0].requesters.map(({ id }) => id)).toEqual([memberId, peerId])
-    /** Asking again returns their own request instead of a second one. */
-    expect((await ask(memberId, SCHEDULE)).id).toBe(old.id)
-  })
-
-  it('shows and declines requests stored before they could name a workspace as one', async () => {
-    const first = await ask(memberId, SCHEDULE)
-    const second = await ask(peerId, SCHEDULE)
-    await db
-      .update(permissionAccessRequest)
-      .set({ requestedFor: 'requester', scopeKey: `workspace:${workspaceId}` })
-      .where(inArray(permissionAccessRequest.id, [first.id, second.id]))
-    const { request } = await review(first.id, 'workspace_grant')
-    expect(request.requesters.map(({ id }) => id)).toEqual([memberId, peerId])
-    await resolveAccessRequest.execute({
-      principal: admin,
-      input: {
-        organizationId,
-        requestId: first.id,
-        decision: { action: 'decline', reason: 'Not yet' },
-      },
-    })
-    expect((await inbox()).total).toBe(0)
   })
 
   it('closes a joined request whose person lost the workspace, and approves the rest', async () => {
