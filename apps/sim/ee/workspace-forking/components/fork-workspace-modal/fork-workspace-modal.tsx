@@ -43,7 +43,7 @@ const RESOURCE_KINDS: ReadonlyArray<{ key: ResourceKey; label: string }> = [
   { key: 'customTools', label: 'Custom tools' },
   { key: 'skills', label: 'Skills' },
   { key: 'mcpServers', label: 'MCP servers' },
-  { key: 'workflowMcpServers', label: 'Workflow MCP servers' },
+  { key: 'workflowMcpServers', label: 'Published MCP servers' },
 ]
 
 const emptySelection = (): ResourceSelection => ({
