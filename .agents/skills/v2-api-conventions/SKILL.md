@@ -102,7 +102,7 @@ Every paged list's binding is declared in `lib/api/contracts/v2/list-pagination.
 
 **A keyset's key list must end in a unique column (`id`).** A non-unique trailing key cannot separate tied rows, so the page boundary either repeats or drops them.
 
-**A timestamp key compares at the precision it orders by.** `timestamp` columns store microseconds and a JS `Date` keeps milliseconds, so a cursor position read back into a `Date` and compared against the raw column drops every row after it that shares its millisecond. Use a `list-query` key (`timestampKey` truncates both sides, `preciseTimestampKey` keeps both exact), or read the position in SQL with `preciseTimestampText`.
+**A timestamp key compares at the precision it orders by.** `timestamp` columns store microseconds and a JS `Date` keeps milliseconds, so comparing the raw column against a cursor read back into a `Date` uses a boundary the cursor cannot represent: a descending page drops the rows after the cursor that share its millisecond, and an ascending page repeats them. Use a `list-query` key (`timestampKey` truncates both sides, `preciseTimestampKey` keeps both exact), or read the position in SQL with `preciseTimestampText`.
 
 Return `nextCursor: null` on the last page and only then. Never construct a cursor client-side.
 
