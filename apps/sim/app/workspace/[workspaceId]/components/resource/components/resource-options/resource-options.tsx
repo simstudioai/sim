@@ -1,6 +1,16 @@
 'use client'
 
-import { memo, type ReactNode, useState } from 'react'
+import {
+  createContext,
+  memo,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -31,8 +41,9 @@ import {
   type SettingsAction,
   SettingsActionChip,
 } from '@/components/settings/settings-header'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
-import { SelectionStatusRegionContext } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
+import { SelectionHostContext } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 
 const SEARCH_ICON = (
   <Search className='pointer-events-none size-4 shrink-0 text-[var(--text-icon)]' />
@@ -46,6 +57,12 @@ const RESOURCE_MENU_EDGE_OFFSET = 6
  * the label role in `sim-styling.md`.
  */
 export const FILTER_SECTION_LABEL_CLASS = 'text-[var(--text-muted)] text-sm'
+
+/**
+ * How many rows the page's list shows, published by `Resource.Table` so the bar can announce what
+ * a search found. `null` while the count is unknown: loading, or more pages still to load.
+ */
+export const ResourceResultCountContext = createContext<number | null>(null)
 
 type SortDirection = 'asc' | 'desc'
 
@@ -155,6 +172,29 @@ export const ResourceOptions = memo(function ResourceOptions({
    */
   const [openMenu, setOpenMenu] = useState<'filter' | 'sort' | null>(null)
   const [selectionStatus, setSelectionStatus] = useState<HTMLSpanElement | null>(null)
+  const resultCount = useContext(ResourceResultCountContext)
+  const barRef = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
+  const [focusOrphaned, setFocusOrphaned] = useState(false)
+  const onFocusOrphaned = useCallback(() => setFocusOrphaned(true), [])
+  const selectionHost = useMemo(
+    () => ({ statusRegion: selectionStatus, onFocusOrphaned }),
+    [selectionStatus, onFocusOrphaned]
+  )
+  /**
+   * The selection left with focus inside it (Escape, a bulk delete): the list's select-all box
+   * takes it, or the page's first action where the selection stood.
+   */
+  useEffect(() => {
+    if (!focusOrphaned) return
+    setFocusOrphaned(false)
+    if (document.activeElement && document.activeElement !== document.body) return
+    const target =
+      barRef.current?.parentElement?.querySelector<HTMLElement>(
+        '[role="columnheader"] [aria-label="Select all"]:not(:disabled)'
+      ) ?? actionsRef.current?.querySelector<HTMLElement>('button:not(:disabled), a[href]')
+    target?.focus()
+  }, [focusOrphaned])
 
   const popoverFilter = filter && filter.mode !== 'toggle' ? filter : null
 
@@ -171,14 +211,29 @@ export const ResourceOptions = memo(function ResourceOptions({
   const hasMenus = Boolean(aside) || Boolean(filter) || Boolean(sort) || Boolean(asideEnd)
   /** With no search to push them over, Filter and Sort still sit on the right, the aside left. */
   const menusRight = !search && (Boolean(filter) || Boolean(sort))
+  const searchStatus =
+    search?.value.trim() && resultCount !== null
+      ? resultCount === 0
+        ? 'No results'
+        : countLabel(resultCount, 'result')
+      : ''
 
   return (
     <div
+      ref={barRef}
       inert={inert}
       className='@container/toolbar shrink-0 px-4 pb-4 first:pt-2.5 md:px-page-inline'
     >
+      {/* Mounted before anything is announced, as a region that mounts holding text often isn't
+        read. The selection's count and a search's result count each have their own, so a change
+        to one never repeats the other. */}
       {selection && <span ref={setSelectionStatus} role='status' className='sr-only' />}
-      <SelectionStatusRegionContext value={selectionStatus}>
+      {search && (
+        <span role='status' className='sr-only'>
+          {searchStatus}
+        </span>
+      )}
+      <SelectionHostContext value={selectionHost}>
         <div className='flex flex-wrap items-center gap-x-2 gap-y-2'>
           {/* One wrap rule on a narrow bar: the search keeps Filter and Sort on its row, and the
             page's actions and an aside wrap to the rows below, so the field keeps its
@@ -347,7 +402,10 @@ export const ResourceOptions = memo(function ResourceOptions({
                       {selection}
                     </div>
                   )}
-                  <div className='col-start-1 row-start-1 flex items-center gap-1 justify-self-end group-has-[[data-selection]>*]/actions:invisible'>
+                  <div
+                    ref={actionsRef}
+                    className='col-start-1 row-start-1 flex items-center gap-1 justify-self-end group-has-[[data-selection]>*]/actions:invisible'
+                  >
                     {orderHeaderActions(actions).map(({ action }) => (
                       <SettingsActionChip
                         key={action.id ?? action.label}
@@ -361,7 +419,7 @@ export const ResourceOptions = memo(function ResourceOptions({
             </div>
           )}
         </div>
-      </SelectionStatusRegionContext>
+      </SelectionHostContext>
     </div>
   )
 })

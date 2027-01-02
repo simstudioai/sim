@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, type ReactNode, useContext } from 'react'
+import { createContext, type ReactNode, useContext, useLayoutEffect, useRef } from 'react'
 import {
   BUSY_DISABLED_REASON,
   Chip,
@@ -22,11 +22,17 @@ import {
   moveToAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
 
-/**
- * The live region `Resource.Options` keeps mounted for as long as it has a selection, so the
- * first count is announced: a region that mounts already holding text is often not read.
- */
-export const SelectionStatusRegionContext = createContext<HTMLElement | null>(null)
+interface SelectionHost {
+  /**
+   * The live region `Resource.Options` keeps mounted for as long as it has a selection, so the
+   * first count is announced: a region that mounts already holding text is often not read.
+   */
+  statusRegion: HTMLElement | null
+  /** The group is leaving with focus inside it, so the bar moves focus somewhere that stays. */
+  onFocusOrphaned: () => void
+}
+
+export const SelectionHostContext = createContext<SelectionHost | null>(null)
 
 interface ResourceSelectionActionsProps {
   /** The group renders only while this is above zero. */
@@ -76,7 +82,7 @@ export function ResourceSelectionActions({
   isLoading = false,
   maxSelectable,
 }: ResourceSelectionActionsProps) {
-  const statusRegion = useContext(SelectionStatusRegionContext)
+  const host = useContext(SelectionHostContext)
   if (selectedCount === 0) return null
 
   const limit = maxSelectable !== undefined && selectedCount > maxSelectable ? maxSelectable : null
@@ -126,7 +132,7 @@ export function ResourceSelectionActions({
   }
 
   return (
-    <div role='group' aria-label='Selection actions' className='flex min-w-0 items-center gap-1'>
+    <SelectionGroup onFocusOrphaned={host?.onFocusOrphaned}>
       {/* Read from the status region, so a screen reader doesn't read the count twice. */}
       <span
         aria-hidden='true'
@@ -137,7 +143,7 @@ export function ResourceSelectionActions({
       >
         {status}
       </span>
-      {statusRegion && createPortal(status, statusRegion)}
+      {host?.statusRegion && createPortal(status, host.statusRegion)}
       {commands.map(commandChip)}
       {move?.children && (
         <DropdownMenu>
@@ -162,6 +168,40 @@ export function ResourceSelectionActions({
           shortcut: formatShortcut('Delete', { primary: false }),
         }
       )}
+    </SelectionGroup>
+  )
+}
+
+interface SelectionGroupProps {
+  onFocusOrphaned?: () => void
+  children: ReactNode
+}
+
+/**
+ * The selection's group. It unmounts when the selection clears (Escape, a bulk delete), and its
+ * layout cleanup runs while its box is still in the page, so it can tell the bar that focus was
+ * inside it.
+ */
+function SelectionGroup({ onFocusOrphaned, children }: SelectionGroupProps) {
+  const groupRef = useRef<HTMLDivElement>(null)
+  const onFocusOrphanedRef = useRef(onFocusOrphaned)
+  useLayoutEffect(() => {
+    onFocusOrphanedRef.current = onFocusOrphaned
+  })
+  useLayoutEffect(() => {
+    const group = groupRef.current
+    return () => {
+      if (group?.contains(document.activeElement)) onFocusOrphanedRef.current?.()
+    }
+  }, [])
+  return (
+    <div
+      ref={groupRef}
+      role='group'
+      aria-label='Selection actions'
+      className='flex min-w-0 items-center gap-1'
+    >
+      {children}
     </div>
   )
 }

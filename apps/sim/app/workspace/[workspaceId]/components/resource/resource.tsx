@@ -1,12 +1,14 @@
 'use client'
 import {
   type CSSProperties,
+  createContext,
   type DragEvent,
   memo,
   type ReactNode,
   type Ref,
   type RefObject,
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -38,7 +40,10 @@ import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inli
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
 import type { BreadcrumbDropConfig } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { ResourceHeader } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
-import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import {
+  ResourceOptions,
+  ResourceResultCountContext,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 
@@ -338,6 +343,9 @@ interface ResourceProps {
   onContextMenu?: (e: React.MouseEvent) => void
 }
 
+/** Lets `Resource.Table` publish its row count to `Resource.Options` through the page's root. */
+const SetResultCountContext = createContext<((count: number | null) => void) | null>(null)
+
 /**
  * Compound page shell for resource pages (tables, files, knowledge, schedules,
  * logs, and the detail editors). Consumers import only `Resource` and fill the
@@ -357,6 +365,7 @@ interface ResourceProps {
  * children own their own chrome.
  */
 function ResourceRoot({ children, onContextMenu }: ResourceProps) {
+  const [resultCount, setResultCount] = useState<number | null>(null)
   return (
     <div
       className={cn(
@@ -365,7 +374,9 @@ function ResourceRoot({ children, onContextMenu }: ResourceProps) {
       )}
       onContextMenu={onContextMenu}
     >
-      {children}
+      <SetResultCountContext value={setResultCount}>
+        <ResourceResultCountContext value={resultCount}>{children}</ResourceResultCountContext>
+      </SetResultCountContext>
     </div>
   )
 }
@@ -494,6 +505,14 @@ const ResourceTable = memo(function ResourceTable({
   })
 
   const showEmptyState = rows.length === 0 && Boolean(emptyState)
+
+  /** Known only once every page is in and an empty list shows its line rather than loading. */
+  const resultCount = hasMore || (rows.length === 0 && !emptyState) ? null : rows.length
+  const setResultCount = useContext(SetResultCountContext)
+  useEffect(() => {
+    setResultCount?.(resultCount)
+    return () => setResultCount?.(null)
+  }, [setResultCount, resultCount])
 
   const [contextMenuRowId, setContextMenuRowId] = useState<string | null>(null)
 
