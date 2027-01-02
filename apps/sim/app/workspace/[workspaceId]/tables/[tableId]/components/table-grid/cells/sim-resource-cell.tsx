@@ -90,6 +90,7 @@ export function SimResourceCell({
     <span className={cn('flex min-w-0 items-center gap-1.5', isEditing && 'invisible')}>
       <ContextMentionIcon context={context} className='size-3.5 shrink-0 text-[var(--text-icon)]' />
       <ResourceLink
+        prefetch={false}
         href={workspaceResourcePath({ workspaceId, type: resourceType, id: resourceId })}
         className={cn(
           'min-w-0 overflow-clip text-ellipsis',
