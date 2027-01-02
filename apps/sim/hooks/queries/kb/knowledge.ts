@@ -747,9 +747,9 @@ export function useUpdateKnowledgeBase() {
       }
       // A description edit reports inside its dialog; a move or inline rename has no other surface.
       if (updates.folderId !== undefined) {
-        toastError("Couldn't move knowledge base", error, { duration: 5000 })
+        toastError("Couldn't move knowledge base", error)
       } else if (updates.name !== undefined) {
-        toastError("Couldn't rename knowledge base", error, { duration: 5000 })
+        toastError("Couldn't rename knowledge base", error)
       }
     },
     onSettled: (_data, _error, { knowledgeBaseId }) => {
@@ -1141,7 +1141,7 @@ export function useBulkMoveKnowledgeBases(workspaceId: string) {
       return result.data
     },
     onError: (error) => {
-      toastError("Couldn't move items", error, { duration: 5000 })
+      toastError("Couldn't move items", error)
     },
     onSettled: (_data, _error, { knowledgeBaseIds = [] }) => {
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })

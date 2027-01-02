@@ -1758,7 +1758,7 @@ export function TableGrid({
     } catch (error) {
       isAppendingRowRef.current = false
       logger.error('Failed to load remaining rows before appending', { error })
-      toastError("Couldn't load all rows", error, { duration: 5000 })
+      toastError("Couldn't load all rows", error)
       return
     }
 

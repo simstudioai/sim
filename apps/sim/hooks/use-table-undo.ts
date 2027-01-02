@@ -566,7 +566,7 @@ export function useTableUndo({
     if (next) {
       const blocked = undoActionBlockedBy(next, 'undo', getLocksRef.current?.())
       if (blocked) {
-        toast.error("Couldn't undo", { description: BLOCKED_UNDO_MESSAGE[blocked], duration: 5000 })
+        toast.error("Couldn't undo", { description: BLOCKED_UNDO_MESSAGE[blocked] })
         return
       }
     }
@@ -580,7 +580,7 @@ export function useTableUndo({
     if (next) {
       const blocked = undoActionBlockedBy(next, 'redo', getLocksRef.current?.())
       if (blocked) {
-        toast.error("Couldn't redo", { description: BLOCKED_UNDO_MESSAGE[blocked], duration: 5000 })
+        toast.error("Couldn't redo", { description: BLOCKED_UNDO_MESSAGE[blocked] })
         return
       }
     }
