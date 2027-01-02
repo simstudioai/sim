@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityDisclosure } from '@/components/chat/activity-disclosure'
 import { ActivityStatus } from '@/components/ui/activity-status'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { getToolStatusDisplayTitle } from '@/lib/mothership/tools/display'
 import type { ChatToolCall } from '@/app/(interfaces)/chat/components/message/message'
-import { ActivityDisclosure } from '@/components/chat/activity-disclosure'
 
 function toolLabel(tool: ChatToolCall): string {
   return getToolStatusDisplayTitle(tool.displayName, tool.status, tool.name)

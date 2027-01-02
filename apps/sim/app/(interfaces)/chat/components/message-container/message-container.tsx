@@ -8,6 +8,7 @@ import {
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
+import { JumpToLatest } from '@/components/chat/jump-to-latest'
 import { TurnStatus } from '@/components/chat/turn-status'
 import { WorkingIndicator } from '@/components/chat/working-indicator'
 import {
@@ -15,7 +16,6 @@ import {
   ClientChatMessage,
   isMessageVisible,
 } from '@/app/(interfaces)/chat/components/message/message'
-import { JumpToLatest } from '@/components/chat/jump-to-latest'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 
 interface ChatMessageContainerProps {
