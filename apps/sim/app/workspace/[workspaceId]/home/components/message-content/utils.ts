@@ -134,7 +134,7 @@ const TOOL_ICONS: Readonly<Record<string, IconComponent>> = {
   prepare_file_edit: File,
   promote_to_live: Rocket,
   publish_custom_block: Wrench,
-  query_logs: TerminalWindow,
+  query_logs: Library,
   query_user_table: TableIcon,
   read: File,
   read_document: File,
