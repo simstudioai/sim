@@ -1331,9 +1331,14 @@ type ChipModalFooterProps = ChipModalFooterCommonProps &
       }
   )
 
-/** `Couldn't <action>` with the action lower-cased: the fallback for a failure with no detail. */
+/**
+ * `Couldn't <action>` with the action's first letter lower-cased, unless it starts an acronym
+ * (`SSO`): the fallback for a failure with no detail.
+ */
 function couldNot(action: string): string {
-  return `Couldn't ${action.charAt(0).toLowerCase()}${action.slice(1)}`
+  const second = action.charAt(1)
+  const startsAcronym = second !== second.toLowerCase()
+  return `Couldn't ${startsAcronym ? action : `${action.charAt(0).toLowerCase()}${action.slice(1)}`}`
 }
 
 /**
