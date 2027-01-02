@@ -378,7 +378,12 @@ export const CreateBaseModal = memo(function CreateBaseModal({
           </ChipModalField>
 
           <div className='flex gap-3'>
-            <ChipModalField type='custom' title='Max chunk size (tokens)' className='flex-1'>
+            <ChipModalField
+              type='custom'
+              title='Max chunk size (tokens)'
+              required
+              className='flex-1'
+            >
               {(aria) => (
                 <ChipInput
                   {...aria}
@@ -398,6 +403,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             <ChipModalField
               type='custom'
               title='Overlap (tokens)'
+              required
               hint='1 token ≈ 4 characters'
               className='flex-1'
             >

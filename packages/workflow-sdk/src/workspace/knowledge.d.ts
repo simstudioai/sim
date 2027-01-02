@@ -23,7 +23,7 @@
 export interface KnowledgeChunking {
   /** Largest chunk, in tokens (100–4000; 1024 when omitted). */
   maxSize?: number
-  /** @deprecated Has no effect. Accepted so existing declarations keep working. */
+  /** @deprecated Has no effect on chunking. Accepted so existing declarations keep working. */
   minSize?: number
   /** Tokens neighbouring chunks share (0–500; 200 when omitted). */
   overlap?: number

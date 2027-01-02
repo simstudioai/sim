@@ -65,7 +65,7 @@ export const RECURSIVE_RECIPES = ['plain', 'markdown', 'code'] as const
 export interface KnowledgeChunkingDecl {
   /** Largest chunk, in tokens. */
   maxSize?: number
-  /** @deprecated Has no effect. Accepted so existing declarations keep working. */
+  /** @deprecated Has no effect on chunking. Accepted so existing declarations keep working. */
   minSize?: number
   /** Tokens shared by neighbouring chunks. */
   overlap?: number
