@@ -147,12 +147,15 @@ export function SettingsSidebar<SectionKey extends string>({
           SIDEBAR_EDGE_PAD_ABOVE_CLASS,
           scrollFadeClass,
           // The fade starts below the top padding, so rows scrolled under Back never show a sliver.
-          'flex flex-1 scroll-py-4 flex-col overflow-x-hidden overflow-y-auto [--scroll-fade-inset:0.625rem]'
+          // Its 40px band is taller than a section label and its lead-in (30px), so a label whose
+          // rows are hidden below the edge is faded with them rather than left crisp on its own.
+          // The scroll padding keeps the open row clear of either band.
+          'flex flex-1 scroll-pt-12.5 scroll-pb-10 flex-col overflow-x-hidden overflow-y-auto [--overflow-fade-size:2.5rem] [--scroll-fade-inset:0.625rem]'
         )}
         {...scrollFadeAttributes(scrollEdges)}
       >
-        {/* The extra bottom padding outlasts the 16px edge fade, so the last item clears the footer. */}
-        <div ref={scrollContentRef} className='flex flex-col pb-2'>
+        {/* With the region's own padding, the bottom padding outlasts the 40px fade, so the last item clears it before the fade turns off. */}
+        <div ref={scrollContentRef} className='flex flex-col pb-8'>
           {groups
             .map((group) => ({
               ...group,
