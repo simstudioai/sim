@@ -154,9 +154,10 @@ interface MothershipChatProps {
   reserveResourceHeader?: boolean
   initialScrollBlocked?: boolean
   /**
-   * False while the chat is kept mounted but hidden (`display: none`), as Home keeps the other
-   * mode's conversation. Rows then keep their last measured heights instead of measuring 0, so
-   * showing the chat again does not jump.
+   * False while the chat is kept mounted but hidden (`display: none`): Home keeps the other mode's
+   * conversation, and the resource panel covers the chat where there is no room beside it. Rows
+   * then keep their last measured heights instead of measuring 0, so showing the chat again does
+   * not jump.
    */
   active?: boolean
   animateInput?: boolean
@@ -768,16 +769,29 @@ export function MothershipChat({
    * unpins the chat from the bottom — the last message slides behind the
    * input. Pinned-ness is sampled on every scroll (before the resize lands),
    * so a user who scrolled up is never yanked back down.
+   *
+   * Hiding the chat (`display: none`, while the resource panel covers it) drops
+   * the container's scroll position, so it would come back at the oldest
+   * message. Nothing is sampled while it is hidden, and showing it again puts
+   * it back where it was: at the bottom, or at the reader's own position.
    */
   useEffect(() => {
     const el = scrollElementRef.current
     if (!el) return
+    let hidden = el.clientHeight === 0
     let wasAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= PIN_THRESHOLD
+    let lastScrollTop = el.scrollTop
     const onScroll = () => {
+      if (hidden) return
       wasAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= PIN_THRESHOLD
+      lastScrollTop = el.scrollTop
     }
     const observer = new ResizeObserver(() => {
+      const revealed = hidden && el.clientHeight > 0
+      hidden = el.clientHeight === 0
+      if (hidden) return
       if (wasAtBottom) el.scrollTop = el.scrollHeight - el.clientHeight
+      else if (revealed) el.scrollTop = lastScrollTop
     })
     el.addEventListener('scroll', onScroll, { passive: true })
     observer.observe(el)

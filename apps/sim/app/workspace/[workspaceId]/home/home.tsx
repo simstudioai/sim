@@ -525,6 +525,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
             onInputAnimationEnd={isInputEntering ? () => setIsInputEntering(false) : undefined}
             initialScrollBlocked={panel.initialScrollBlocked}
             reserveResourceHeader={false}
+            active={!panel.isPanelFullscreen}
           />
         )}
       </div>
