@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PersistedStreamEventEnvelope } from '@/lib/mothership/request/session/contract'
+import { splitTrailingTurnError } from '@/app/workspace/[workspaceId]/home/components/message-content/turn-error'
 import {
   type AgentNode,
   applyTurnTerminal,
@@ -10,7 +11,6 @@ import {
   type TurnModel,
 } from '@/app/workspace/[workspaceId]/home/hooks/stream/turn-model'
 import { modelToContentBlocks } from '@/app/workspace/[workspaceId]/home/hooks/stream/turn-model-serialize'
-import { splitTrailingTurnError } from '@/app/workspace/[workspaceId]/home/components/message-content/turn-error'
 
 interface Scope {
   lane: 'subagent'
