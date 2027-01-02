@@ -2,14 +2,16 @@
 /**
  * Fails when code uses a class or CSS custom property that the platform styles do not define.
  *
- * The type scale has no `text-small` (13px) or `text-base` (15px), there is no card shadow, and
+ * The type scale has no `text-small` (13px) or `text-base` (15px) and stops at `text-2xl` (Tailwind's
+ * stock `text-xl` and `text-3xl` … `text-9xl` still emit CSS, off the scale), there is no card
+ * shadow, and
  * `globals.css` declares none of the shadcn-style colour tokens (`--background`,
  * `--muted-foreground`, …), the cyan/pink/teal badge families or the other names listed here.
  * None of them fails a build when it is used: a Tailwind class whose theme key does not exist
  * emits no CSS, and a `var(--undefined)` resolves to nothing, so the element silently loses its
  * size, colour or shadow. Code written against an older branch or copied from one ships that way.
  *
- * Four rules, over every `apps/*` and `packages/*` source and stylesheet, tracked or new, except
+ * Five rules, over every `apps/*` and `packages/*` source and stylesheet, tracked or new, except
  * the docs site (`apps/docs`, which keeps its own scale):
  * - `deleted-class`: a class from {@link DELETED_CLASSES}, with or without variants (`md:text-base`),
  *   comments included, or a colour utility built from a deleted `--color-*` theme token
@@ -28,6 +30,13 @@
  *   for nothing, and a token renamed in only one place leaves this half behind. `@theme` tokens
  *   generate Tailwind utilities and are not read by `var()`, so they are not counted. Delete the
  *   declaration in every theme (light and dark) it appears in.
+ * - `undeclared-token`: the reverse, a read (`var(--x)`, `bg-(--x)`) of a custom property that no
+ *   source or stylesheet declares: no `--x:` (a stylesheet, an `@theme` block, a Tailwind
+ *   `[--x:…]` class), no `'--x'` string (a style key, `setProperty('--x', …)`), and no template
+ *   that builds the name (`` `--lane-${i}` `` covers `--lane-…`). A deny-list only catches the
+ *   names it lists; this catches a typo (`var(--text-mutd)`) or half a rename. A read with a
+ *   fallback (`var(--x, 0px)`) is meant to work unset, and Radix's `--radix-*` and Tailwind's
+ *   internal `--tw-*` properties are set at runtime, so none of those is counted.
  *
  * A comment that names a deleted class or token points the next reader at it, so `deleted-class`
  * (its class list), `deleted-token` and `canvas-token` read comments; say what changed in the commit
@@ -54,6 +63,15 @@ const DELETED_CLASSES: Record<string, string> = {
   'text-base': '`text-sm` (14px), or `text-md` (16px) for the iOS input floor',
   'shadow-card': 'no shadow: a card is a `--border` edge',
   'text-quaternary': '`text-[var(--text-muted)]`',
+  // Tailwind's stock sizes off the five-size scale still generate CSS, so nothing fails without this.
+  'text-xl': '`text-lg` (18px) or `text-2xl` (24px)',
+  'text-3xl': '`text-2xl` (24px), the largest step on the scale',
+  'text-4xl': '`text-2xl` (24px), the largest step on the scale',
+  'text-5xl': '`text-2xl` (24px), the largest step on the scale',
+  'text-6xl': '`text-2xl` (24px), the largest step on the scale',
+  'text-7xl': '`text-2xl` (24px), the largest step on the scale',
+  'text-8xl': '`text-2xl` (24px), the largest step on the scale',
+  'text-9xl': '`text-2xl` (24px), the largest step on the scale',
 }
 
 /**
@@ -302,6 +320,45 @@ export function findUnreadTokens(
   return findings
 }
 
+/** A read with no fallback: `var(--x)` or `bg-(--x)`; `var(--x, 0px)` is meant to work unset. */
+const READ_WITHOUT_FALLBACK = /(?:\bvar\(\s*|-\()--([a-zA-Z][\w-]*)(?![\w-])(?!\s*,)/g
+
+/** Properties a library sets at runtime: Radix's measured sizes and Tailwind's internals. */
+const RUNTIME_TOKEN = /^(?:radix|tw)-/
+
+/**
+ * Reads, in any of the `sources`, of a custom property none of them declares: as `--x:`, as a
+ * `'--x'` string (a style key, `setProperty`), or through a template building the name
+ * (`` `--lane-${i}` `` declares every `--lane-…`).
+ */
+export function findUndeclaredTokens(
+  sources: ReadonlyArray<{ file: string; source: string }>
+): Finding[] {
+  const declared = new Set<string>()
+  const builtPrefixes: string[] = []
+  for (const { source } of sources) {
+    for (const match of source.matchAll(/(?<![\w-])--([a-zA-Z][\w-]*)\s*:/g)) declared.add(match[1])
+    for (const match of source.matchAll(/['"`]--([a-zA-Z][\w-]*)['"`]/g)) declared.add(match[1])
+    for (const match of source.matchAll(/--([a-zA-Z][\w-]*)\$\{/g)) builtPrefixes.push(match[1])
+  }
+  const findings: Finding[] = []
+  for (const { file, source } of sources) {
+    source.split('\n').forEach((text, index) => {
+      for (const match of text.matchAll(READ_WITHOUT_FALLBACK)) {
+        const name = match[1]
+        if (declared.has(name) || RUNTIME_TOKEN.test(name)) continue
+        if (builtPrefixes.some((prefix) => name.startsWith(prefix))) continue
+        findings.push({
+          file,
+          line: index + 1,
+          message: `undeclared-token \`--${name}\`: nothing declares it, so it resolves to nothing; use the token globals.css declares`,
+        })
+      }
+    })
+  }
+  return findings
+}
+
 /** Properties the file declares itself (`--name:`), which then scope its own copy. */
 function declaredTokens(source: string): Set<string> {
   return new Set(Array.from(source.matchAll(/(?<![\w-])--([\w-]+)\s*:/g), (match) => match[1]))
@@ -349,6 +406,7 @@ function main(): void {
       sources.filter(({ file }) => file.endsWith('.css')),
       sources
     ),
+    ...findUndeclaredTokens(sources),
   ]
   if (findings.length > 0) {
     console.error(
@@ -357,7 +415,9 @@ function main(): void {
     for (const { file, line, message } of findings) console.error(`  ${file}:${line} ${message}`)
     process.exit(1)
   }
-  console.log('✓ no deleted classes or tokens in use, and every declared token is read')
+  console.log(
+    '✓ no deleted classes or tokens in use, every declared token is read, and every read token is declared'
+  )
 }
 
 if (import.meta.main) main()
