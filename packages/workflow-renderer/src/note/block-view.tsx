@@ -18,7 +18,7 @@ import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 import { defaultRehypePlugins, Streamdown, type StreamdownProps } from 'streamdown'
 import 'streamdown/styles.css'
-import { Button, cn, handleKeyboardActivation, pressScaleClass, Tooltip } from '@sim/emcn'
+import { Button, cn, handleKeyboardActivation, Tooltip } from '@sim/emcn'
 import { getEmbedInfo } from '@sim/utils/media-embed'
 import { BLOCK_DIMENSIONS, clampNoteBlockHeight, estimateNoteBlockHeight } from '../dimensions'
 import { OverflowSpan } from '../lib/overflow-span'
@@ -1057,8 +1057,7 @@ export function NoteBlockView({
                       onExpandedChange(!isExpanded)
                     }}
                     className={cn(
-                      'nodrag nopan nowheel pointer-events-none ml-1 size-[24px] shrink-0 rounded-md border-none bg-transparent p-0 text-current opacity-0 transition-[background-color,color,opacity,scale] duration-150 ease-out group-hover:pointer-events-auto group-hover:opacity-70 group-data-[node-selected]:pointer-events-auto group-data-[node-selected]:opacity-70 hover-hover:bg-current/10 hover-hover:opacity-100',
-                      pressScaleClass
+                      'nodrag nopan nowheel pointer-events-none ml-1 size-[24px] shrink-0 rounded-md border-none bg-transparent p-0 text-current opacity-0 transition-[background-color,color,opacity] duration-150 ease-out group-hover:pointer-events-auto group-hover:opacity-70 group-data-[node-selected]:pointer-events-auto group-data-[node-selected]:opacity-70 hover-hover:bg-current/10 hover-hover:opacity-100'
                     )}
                   >
                     <span className='relative size-3.5'>
