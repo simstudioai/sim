@@ -47,6 +47,7 @@ export function SkillFields({
       <SettingsField
         label='Name'
         htmlFor='skill-name'
+        required
         error={errors.name}
         hint={readOnlyReason ?? (disabled ? undefined : 'Lowercase letters, numbers, and hyphens')}
       >
@@ -57,11 +58,17 @@ export function SkillFields({
           placeholder='my-skill-name'
           autoComplete='off'
           data-lpignore='true'
+          aria-required
           disabled={disabled}
           error={!!errors.name}
         />
       </SettingsField>
-      <SettingsField label='Description' htmlFor='skill-description' error={errors.description}>
+      <SettingsField
+        label='Description'
+        htmlFor='skill-description'
+        required
+        error={errors.description}
+      >
         <ChipTextarea
           id='skill-description'
           rows={3}
@@ -71,11 +78,12 @@ export function SkillFields({
           maxLength={SKILL_DESCRIPTION_MAX_LENGTH}
           autoComplete='off'
           data-lpignore='true'
+          aria-required
           disabled={disabled}
           error={!!errors.description}
         />
       </SettingsField>
-      <SettingsField label='Content' error={errors.content}>
+      <SettingsField label='Content' required error={errors.content}>
         <RichMarkdownField
           key={`${contentKeyPrefix}:${contentSeed}`}
           value={draft.content}
@@ -85,6 +93,7 @@ export function SkillFields({
           maxHeight={contentMaxHeight}
           disabled={disabled}
           error={!!errors.content}
+          required
           workspaceId={workspaceId}
           onPasteText={pasteContent}
         />
