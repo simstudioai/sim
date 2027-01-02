@@ -1,5 +1,6 @@
-import { db, user } from '@sim/db'
-import { inArray, sql } from 'drizzle-orm'
+import { db, foldedEmail, user } from '@sim/db'
+import { normalizeEmail } from '@sim/utils/string'
+import { eq, inArray } from 'drizzle-orm'
 import { getAccessControlConfig, isEmailBlockedByAccessControl } from '@/lib/auth/access-control'
 
 /**
@@ -42,7 +43,7 @@ export async function isEmailBlocked(email: string | null | undefined): Promise<
   const rows = await db
     .select({ banned: user.banned, banExpires: user.banExpires, suspendedAt: user.suspendedAt })
     .from(user)
-    .where(sql`lower(${user.email}) = ${email.toLowerCase()}`)
+    .where(eq(foldedEmail(user.email), normalizeEmail(email)))
   return rows.some(isAccountBlocked)
 }
 

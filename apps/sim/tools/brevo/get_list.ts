@@ -4,6 +4,7 @@ import {
   BREVO_AUTH_PARAMS,
   BREVO_OAUTH,
   BREVO_READ,
+  brevoDateRange,
   brevoId,
   brevoUrl,
   pickBrevo,
@@ -42,10 +43,7 @@ export const brevoGetListTool: ToolConfig<BrevoGetListParams, BrevoListResponse>
   request: {
     ...BREVO_READ,
     url: (params) =>
-      brevoUrl(`/contacts/lists/${brevoId(params.listId, 'listId')}`, {
-        startDate: params.startDate?.trim(),
-        endDate: params.endDate?.trim(),
-      }),
+      brevoUrl(`/contacts/lists/${brevoId(params.listId, 'listId')}`, brevoDateRange(params)),
   },
   transformResponse: async (response) => ({
     success: true,

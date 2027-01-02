@@ -134,7 +134,7 @@ export const BrexBlock: BlockConfig = {
   docsLink: 'https://docs.sim.ai/integrations/brex',
   category: 'tools',
   integrationType: IntegrationType.Commerce,
-  bgColor: '#171717',
+  bgColor: '#15191E',
   icon: BrexIcon,
   canvasPresentation: {
     defaultTitle: 'Brex',

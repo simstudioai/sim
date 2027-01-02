@@ -85,8 +85,9 @@ async function replaceEpoch(epochKey: string): Promise<void> {
 }
 
 /**
- * Discards every stored prefix, for a write that removes ledger rows — a user's deletion, whose
- * rows cascade away. Call it once that write has committed: a refresh that read the old epoch
+ * Discards every stored prefix, for a write that moves ledger rows off a user — a user's deletion,
+ * which unlinks their rows (`user_id` set null), so a per-member prefix still counts them under
+ * the user. Call it once that write has committed: a refresh that read the old epoch
  * stores its prefix under it, where nothing reads it, and one that reads the new epoch sums after
  * the deletion. Best effort: a bump that fails, times out, or finds Redis not ready leaves the
  * deleted usage counted until the stored prefixes are next refreshed or expire, and is logged.

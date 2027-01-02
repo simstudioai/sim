@@ -39,7 +39,10 @@ interface FreshworksWriteTarget {
   url: string
   /** Auth headers alone: a multipart body's boundary is set by the runtime, a JSON one here. */
   headers: Record<string, string>
-  /** The product's limit for all the files on one ticket. */
+  /**
+   * The product's limit for all the files on one ticket. Only this request's files are counted
+   * here; the product refuses a reply or note that would take the ticket past it.
+   */
   maxAttachmentBytes: number
   label: string
   logger: Logger

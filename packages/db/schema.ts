@@ -4618,6 +4618,19 @@ export const workspaceFiles = pgTable(
       .where(
         sql`${table.organizationId} IS NOT NULL AND ${table.workspaceId} IS NULL AND ${table.deletedAt} IS NOT NULL`
       ),
+    /**
+     * Serves the orphan knowledge-base binding sweep, which checks every live binding in a batch of
+     * workspaces against `document` each run. Without it the sweep reached those bindings through
+     * the workspace and context indexes and read every other file in the workspace from the heap.
+     * `key` makes the scan and the anti-join probe index-only. The predicate repeats the sweep's
+     * filter, `organization_id IS NULL` included, or the planner cannot prove the index covers it.
+     */
+    workspaceKnowledgeBindingIdx: index('workspace_files_workspace_kb_binding_idx')
+      .on(table.workspaceId, table.uploadedAt, table.key)
+      .concurrently()
+      .where(
+        sql`${table.context} = 'knowledge-base' AND ${table.deletedAt} IS NULL AND ${table.organizationId} IS NULL`
+      ),
   })
 )
 
@@ -5167,6 +5180,12 @@ export const invitationWorkspaceGrant = pgTable(
       .notNull()
       .references(() => workspace.id, { onDelete: 'cascade' }),
     permission: permissionTypeEnum('permission').notNull(),
+    /**
+     * Whoever added this grant acted as themselves (`principalHoldsGrants`). False for one a Chat
+     * turn standing in for them added, so later approval checks give it no organization admin's
+     * exemption.
+     */
+    senderHoldsGrants: boolean('sender_holds_grants').notNull().default(true),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -6796,6 +6815,19 @@ export const idempotencyKey = pgTable(
   })
 )
 
+/**
+ * One row per Stripe credit-purchase invoice whose credit has been added. It commits in the same
+ * transaction as the balance change, so a redelivered or retried `invoice.payment_succeeded` adds
+ * nothing once the first one has.
+ */
+export const creditPurchaseGrant = pgTable('credit_purchase_grant', {
+  stripeInvoiceId: text('stripe_invoice_id').primaryKey(),
+  entityType: text('entity_type').notNull(),
+  entityId: text('entity_id').notNull(),
+  amount: decimal('amount').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+})
+
 export const outboxEvent = pgTable(
   'outbox_event',
   {
@@ -7938,9 +7970,11 @@ export const usageLog = pgTable(
   'usage_log',
   {
     id: text('id').primaryKey(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+    /**
+     * The acting user. Null once that user is deleted: the row is billed usage the payer still
+     * owes and the history behind issued invoices, so it outlives its actor (SIM-2238).
+     */
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
 
     category: usageLogCategoryEnum('category').notNull(),
 
@@ -8021,6 +8055,24 @@ export const usageLog = pgTable(
         table.cost
       )
       .where(sql`${table.billingEntityType} IS NOT NULL`),
+    /**
+     * Serves the organization usage breakdown by workflow over a `created_at` window
+     * index-only. The index above lacks `workflow_id`, so on a large organization that
+     * read fetched every row in the window from the heap and ran long enough for the read
+     * replica to cancel it.
+     *
+     * Only rows with a workflow are kept, as that breakdown reads no others. `workflow_id`
+     * and `cost` are payload, as keys because the ORM cannot declare `INCLUDE` columns.
+     */
+    billingEntityWorkflowCreatedAtIdx: index('usage_log_billing_entity_workflow_created_at_idx')
+      .on(
+        table.billingEntityType,
+        table.billingEntityId,
+        table.createdAt,
+        table.workflowId,
+        table.cost
+      )
+      .where(sql`${table.billingEntityType} IS NOT NULL AND ${table.workflowId} IS NOT NULL`),
     billingScopeAllOrNone: check(
       'usage_log_billing_scope_all_or_none',
       sql`(
@@ -8301,6 +8353,8 @@ export const credential = pgTable(
       )
       .where(sql`${table.type} = 'personal_token'`),
     workspaceIdIdx: index('credential_workspace_id_idx').on(table.workspaceId),
+    /** A departing or deleted user's credentials, for the workspace handoff and the user cascade. */
+    createdByIdx: index('credential_created_by_idx').on(table.createdBy),
     typeIdx: index('credential_type_idx').on(table.type),
     providerIdIdx: index('credential_provider_id_idx').on(table.providerId),
     accountIdIdx: index('credential_account_id_idx').on(table.accountId),
@@ -10523,7 +10577,11 @@ export const mothershipInboxTask = pgTable(
     wsCreatedAtIdx: index('inbox_task_ws_created_at_idx').on(table.workspaceId, table.createdAt),
     wsStatusIdx: index('inbox_task_ws_status_idx').on(table.workspaceId, table.status),
     responseMsgIdIdx: index('inbox_task_response_msg_id_idx').on(table.responseMessageId),
-    emailMsgIdIdx: index('inbox_task_email_msg_id_idx').on(table.emailMessageId),
+    /** A redelivered email is dropped by this, not by the route's read before it inserts. */
+    wsEmailMsgIdUnique: uniqueIndex('inbox_task_ws_email_msg_id_unique').on(
+      table.workspaceId,
+      table.emailMessageId
+    ),
     chatIdIdx: index('inbox_task_chat_id_idx').on(table.chatId),
   })
 )

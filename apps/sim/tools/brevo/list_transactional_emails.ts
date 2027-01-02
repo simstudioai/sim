@@ -12,6 +12,7 @@ import {
   BREVO_AUTH_PARAMS,
   BREVO_OAUTH,
   BREVO_READ,
+  brevoDateRange,
   brevoPageParams,
   brevoPageQuery,
   brevoUrl,
@@ -81,8 +82,7 @@ export const brevoListTransactionalEmailsTool: ToolConfig<
         email,
         templateId,
         messageId,
-        startDate: params.startDate?.trim(),
-        endDate: params.endDate?.trim(),
+        ...brevoDateRange(params),
         ...brevoPageQuery(params, 1000),
       })
     },

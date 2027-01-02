@@ -1092,7 +1092,9 @@ export const KlaviyoBlock: BlockConfig = {
       params: (params, context) => {
         const operation = mapperOperation(params, context)
         return {
-          pageSize: parseOptionalNumberInput(params.pageSize, 'Page size'),
+          pageSize: PAGE_SIZE_OPERATIONS.includes(operation)
+            ? parseOptionalNumberInput(params.pageSize, 'Page size')
+            : undefined,
           value: parseOptionalNumberInput(params.value, 'Value'),
           price: parseOptionalNumberInput(params.price, 'Price'),
           published: toBooleanFromInput(params.published),

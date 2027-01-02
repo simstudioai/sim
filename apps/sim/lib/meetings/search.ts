@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import {
+  foldedEmail,
   type ImportSource,
   meeting,
   meetingAttendee,
@@ -89,12 +90,12 @@ function involves(reader: MeetingReader, person: string): SQL | undefined {
   const email =
     person === 'me'
       ? db
-          .select({ email: sql<string>`lower(${user.email})` })
+          .select({ email: foldedEmail(user.email) })
           .from(user)
           .where(eq(user.id, reader.userId))
       : sql`${person}`
   return or(
-    sql`${meeting.ownerUserId} IN (SELECT id FROM ${user} WHERE lower(email) = (${email}))`,
+    sql`${meeting.ownerUserId} IN (SELECT id FROM ${user} WHERE ${foldedEmail(user.email)} = (${email}))`,
     sql`EXISTS (SELECT 1 FROM ${meetingAttendee} a WHERE a.meeting_id = ${meeting.id} AND a.email = (${email}))`
   )
 }

@@ -204,6 +204,15 @@ describe('access request requester notifications', () => {
     })
   })
 
+  it('does not tell the requester about a request they ended themselves', async () => {
+    queueWorkspaceRequest({ status: 'cancelled', decidedBy: request.requesterId })
+    queueTableRows(user, [{ email: 'requester@example.com' }])
+
+    await decidedHandler({ requestId: request.id }, context())
+
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+
   it('skips delivery after the requester loses workspace access', async () => {
     queueWorkspaceRequest({ status: 'fulfilled' })
     mockMembership.mockResolvedValueOnce(null)

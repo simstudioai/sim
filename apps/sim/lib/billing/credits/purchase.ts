@@ -1,10 +1,15 @@
 import { db } from '@sim/db'
-import { organization, userStats } from '@sim/db/schema'
+import { creditPurchaseGrant, organization, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import { PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
-import { syncSponsoredTeamLimit } from '@/lib/billing/sponsorships/team-limit'
+import { addCredits } from '@/lib/billing/credits/balance'
+import {
+  addSponsoredTeamCreditTx,
+  syncSponsoredTeamLimit,
+  withSponsoredTeamMeasurement,
+} from '@/lib/billing/sponsorships/team-limit'
 import { billingPolicy, type BillingPolicySponsorship } from '@/lib/billing/subscriptions/policy'
 import {
   getOrgIncludedUsageDollars,
@@ -13,8 +18,64 @@ import {
   type OrgAllowanceInput,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
+import type { DbTransaction } from '@/lib/db/types'
 
 const logger = createLogger('CreditPurchase')
+
+/**
+ * What {@link addPrepaidCredit} did: added the credit to the balance, added it to a sponsored
+ * Team (which also settled its pending period and set its limit), or added nothing because the
+ * Stripe invoice's credit was already added.
+ */
+type PrepaidCreditOutcome = 'added' | 'added-sponsored' | 'already-added'
+
+/**
+ * Adds prepaid credit to a user or organization: the one entry for purchases and admin grants.
+ * An organization a sponsored Team governs takes it through {@link addSponsoredTeamCreditTx};
+ * any other entity's balance takes it directly, and a missing balance row throws.
+ *
+ * With `stripeInvoiceId`, the grant is recorded in `credit_purchase_grant` in the same
+ * transaction, so a replayed or concurrent delivery of the invoice adds nothing and reports
+ * `already-added`, whatever became of the webhook idempotency record.
+ */
+export async function addPrepaidCredit(
+  entityType: 'user' | 'organization',
+  entityId: string,
+  amount: number,
+  { stripeInvoiceId }: { stripeInvoiceId?: string } = {}
+): Promise<PrepaidCreditOutcome> {
+  const recordGrant = async (tx: DbTransaction): Promise<boolean> => {
+    if (!stripeInvoiceId) return true
+    const recorded = await tx
+      .insert(creditPurchaseGrant)
+      .values({ stripeInvoiceId, entityType, entityId, amount: amount.toString() })
+      .onConflictDoNothing({ target: creditPurchaseGrant.stripeInvoiceId })
+      .returning({ stripeInvoiceId: creditPurchaseGrant.stripeInvoiceId })
+    return recorded.length > 0
+  }
+
+  if (entityType === 'user') {
+    return db.transaction(async (tx): Promise<PrepaidCreditOutcome> => {
+      if (!(await recordGrant(tx))) return 'already-added'
+      await addCredits(entityType, entityId, amount, tx)
+      return 'added'
+    })
+  }
+
+  return withSponsoredTeamMeasurement<PrepaidCreditOutcome>(
+    entityId,
+    async (tx, measured, isLastAttempt) => {
+      if (!(await recordGrant(tx))) return 'already-added'
+      const sponsored = await addSponsoredTeamCreditTx(tx, entityId, amount, measured, {
+        holdIfUnmeasured: isLastAttempt,
+      })
+      if (sponsored === 'unmeasured') return 'unmeasured'
+      if (sponsored === 'applied') return 'added-sponsored'
+      await addCredits(entityType, entityId, amount, tx)
+      return 'added'
+    }
+  )
+}
 
 /**
  * Sets usage limit to planBase + creditBalance.

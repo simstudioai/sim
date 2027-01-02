@@ -132,8 +132,7 @@ const OFFSET_PAGED_OPERATIONS = [
 
 const CURSOR_PAGED_OPERATIONS = ['miro_list_items', 'miro_list_connectors']
 
-const ACCESS_OPTIONS = [
-  { label: 'Keep default', id: '' },
+const ACCESS_LEVELS = [
   { label: 'Private', id: 'private' },
   { label: 'Can view', id: 'view' },
   { label: 'Can comment', id: 'comment' },
@@ -1099,7 +1098,8 @@ export const MiroBlock: BlockConfig = {
       id: 'access',
       title: 'Link Access',
       type: 'dropdown',
-      options: ACCESS_OPTIONS,
+      dependsOn: ['operation'],
+      options: unsetOrNoChange('Keep default', ACCESS_LEVELS),
       value: () => '',
       condition: { field: 'operation', value: BOARD_FIELD_OPERATIONS },
       mode: 'advanced',
@@ -1108,7 +1108,8 @@ export const MiroBlock: BlockConfig = {
       id: 'teamAccess',
       title: 'Team Access',
       type: 'dropdown',
-      options: ACCESS_OPTIONS,
+      dependsOn: ['operation'],
+      options: unsetOrNoChange('Keep default', ACCESS_LEVELS),
       value: () => '',
       condition: { field: 'operation', value: BOARD_FIELD_OPERATIONS },
       mode: 'advanced',
@@ -1117,7 +1118,8 @@ export const MiroBlock: BlockConfig = {
       id: 'organizationAccess',
       title: 'Organization Access',
       type: 'dropdown',
-      options: ACCESS_OPTIONS,
+      dependsOn: ['operation'],
+      options: unsetOrNoChange('Keep default', ACCESS_LEVELS),
       value: () => '',
       condition: { field: 'operation', value: BOARD_FIELD_OPERATIONS },
       mode: 'advanced',
@@ -1126,13 +1128,13 @@ export const MiroBlock: BlockConfig = {
       id: 'copyAccess',
       title: 'Who Can Copy',
       type: 'dropdown',
-      options: [
-        { label: 'Keep default', id: '' },
+      dependsOn: ['operation'],
+      options: unsetOrNoChange('Keep default', [
         { label: 'Anyone', id: 'anyone' },
         { label: 'Team members', id: 'team_members' },
         { label: 'Team editors', id: 'team_editors' },
         { label: 'Board owner', id: 'board_owner' },
-      ],
+      ]),
       value: () => '',
       condition: { field: 'operation', value: BOARD_FIELD_OPERATIONS },
       mode: 'advanced',

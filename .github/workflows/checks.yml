@@ -913,7 +913,10 @@ jobs:
       # check` and exited 0, clearing the only guard on production DDL.
       #
       # Depth stays at 1 — without a merge-base the migration audit diffs the two
-      # tips, which under `--diff-filter=AM` is exactly the migrations new here.
+      # tips, which under `--diff-filter=AM` is exactly the migrations new here. A re-run
+      # after the base moved on has no merge-base either, so on pull requests the history
+      # audit leaves out the base's trailing migrations neither this commit nor its parent
+      # has. A push or queue base is behind the commit, so there every entry stays checked.
       #
       # On push the base is `github.event.before`, the tip the branch had before
       # this push — not `HEAD~1`, which names only the last commit and would let a
@@ -968,7 +971,7 @@ jobs:
         run: bun run check:audits --skip check:unused-exports
 
       - name: Migration safety (zero-downtime) audit
-        run: bun run check:migrations "${{ steps.audit_base.outputs.ref }}"
+        run: bun run check:migrations "${{ steps.audit_base.outputs.ref }}" ${{ github.event_name == 'pull_request' && '--base-may-have-moved' || '' }}
 
       # A release applies every migration staging has and main lacks in one run, so a COMMIT in an
       # earlier one makes each later one replay on failure. Only a diff against main sees them all.
@@ -978,7 +981,7 @@ jobs:
           github.event.merge_group.base_ref == 'refs/heads/staging'
         run: |
           .github/scripts/git-fetch.sh 30 --depth=1 origin main
-          bun run check:migrations origin/main
+          bun run check:migrations origin/main ${{ github.event_name == 'pull_request' && '--base-may-have-moved' || '' }}
 
       # A builder name is public API once a workflow file uses it, so blocks/sdk-names is add-only.
       - name: Frozen SDK names audit

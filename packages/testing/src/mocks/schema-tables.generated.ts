@@ -1212,6 +1212,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'invitationId',
     'workspaceId',
     'permission',
+    'senderHoldsGrants',
     'createdAt',
     'updatedAt',
   ],
@@ -1620,6 +1621,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'updatedAt',
   ],
   idempotencyKey: ['key', 'result', 'createdAt'],
+  creditPurchaseGrant: ['stripeInvoiceId', 'entityType', 'entityId', 'amount', 'createdAt'],
   outboxEvent: [
     'id',
     'eventType',

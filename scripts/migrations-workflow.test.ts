@@ -9,7 +9,7 @@ const step = workflow.match(
 if (!step) throw new Error('Migration workflow must contain its schema application shell step')
 const script = step.replace(/^ {10}/gm, '')
 
-/** Execute the checked-in shell with fake database commands. */
+/** Execute the checked-in shell with fake database commands; the host probe runs on the real Bun. */
 function runMigration(env: Record<string, string> = {}) {
   return spawnSync(
     'bash',
@@ -17,9 +17,10 @@ function runMigration(env: Record<string, string> = {}) {
       '-e',
       '-c',
       `bun() {
+          if [ "$2" = -e ]; then command bun "$@"; return; fi
           printf 'COMMAND: %s\n' "$*"
           case "$2" in
-            db:push) printf '%s\n' "$PUSH_OUTPUT"; return "$PUSH_EXIT" ;;
+            db:push) printf 'ALLOW: %s\n%s\n' "\${SIM_DB_PUSH_ALLOW_HOST-}" "$PUSH_OUTPUT"; return "$PUSH_EXIT" ;;
             ./scripts/migrate.ts) return "$MIGRATE_EXIT" ;;
             *) return 99 ;;
           esac
@@ -58,6 +59,22 @@ describe('migration workflow exit propagation', () => {
       PUSH_OUTPUT: 'Interactive prompts require a TTY terminal',
     })
     expect(result.status).toBe(1)
+  })
+
+  /** push.ts refuses any non-local host the override does not name, which would stop every dev deploy. */
+  it('names the dev database host so the push accepts it', () => {
+    const result = runMigration({
+      DATABASE_URL: 'postgresql://sim:p%40ss@dev-db.example.internal:5432/sim?sslmode=require',
+    })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('ALLOW: dev-db.example.internal\n')
+  })
+
+  /** push.ts strips the brackets; cutting the authority at its last colon broke a portless IPv6 host. */
+  it('names a dev database IPv6 host whole', () => {
+    const result = runMigration({ DATABASE_URL: 'postgresql://sim@[2001:db8::1]/sim' })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('ALLOW: [2001:db8::1]\n')
   })
 
   it.each(['staging', 'production'])(

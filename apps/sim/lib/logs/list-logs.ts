@@ -6,6 +6,7 @@ import {
   workflowDeploymentVersion,
   workflowExecutionLogs,
 } from '@sim/db/schema'
+import { escapeLikePattern } from '@sim/utils/string'
 import {
   and,
   asc,
@@ -292,7 +293,9 @@ async function readLogsWithDatabase(
     }
 
     if (p.search) {
-      jobConditions.push(sql`${jobExecutionLogs.executionId} ILIKE ${`%${p.search}%`}`)
+      jobConditions.push(
+        sql`${jobExecutionLogs.executionId} ILIKE ${`%${escapeLikePattern(p.search)}%`}`
+      )
     }
     if (p.executionId) {
       jobConditions.push(eq(jobExecutionLogs.executionId, p.executionId))

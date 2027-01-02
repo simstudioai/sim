@@ -37,6 +37,7 @@ import { upsertCredentialMemberUseCase } from '@/lib/credentials/application/mem
 import { lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
 import { createWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import { setSecretUseCase } from '@/lib/secrets/application/use-cases'
+import { revokeWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 import { GET, PUT } from '@/app/api/workspaces/[id]/environment/route'
 
 const RESERVED = 'RESERVED_KEY'
@@ -46,6 +47,8 @@ const adminId = generateId()
 const writerId = generateId()
 const teammateId = generateId()
 const workspaceId = generateId()
+const leaverId = generateId()
+const userIds = [adminId, writerId, teammateId, leaverId]
 const admin = createSessionPrincipal({ userId: adminId, sessionId: generateId() })
 const writer = createSessionPrincipal({ userId: writerId, sessionId: generateId() })
 
@@ -184,7 +187,7 @@ describe('workspace secret names reserved before they have a value', () => {
   beforeAll(async () => {
     const now = new Date()
     await db.insert(user).values(
-      [adminId, writerId, teammateId].map((id) => ({
+      userIds.map((id) => ({
         id,
         name: 'Reserved secret fixture',
         email: `${id}@reserved-secret.test`,
@@ -216,11 +219,14 @@ describe('workspace secret names reserved before they have a value', () => {
   beforeEach(async () => {
     await db.delete(credential).where(eq(credential.workspaceId, workspaceId))
     await db.delete(workspaceEnvironment).where(eq(workspaceEnvironment.workspaceId, workspaceId))
+    await db
+      .delete(permissions)
+      .where(and(eq(permissions.entityId, workspaceId), eq(permissions.userId, leaverId)))
   })
 
   afterAll(async () => {
     await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
-    await db.delete(user).where(inArray(user.id, [adminId, writerId, teammateId]))
+    await db.delete(user).where(inArray(user.id, userIds))
   })
 
   it('hides the value from everyone the reserver made admin when an admin sets it through the secrets API', async () => {
@@ -265,6 +271,36 @@ describe('workspace secret names reserved before they have a value', () => {
       [adminId]: 'member',
     })
     expect(await valueShownTo(teammateId, RESERVED)).toBe('writer-value')
+  })
+
+  it('hides the value from the admins a departed reserver chose when the workspace successor saves it', async () => {
+    await db.insert(permissions).values({
+      id: generateId(),
+      entityType: 'workspace',
+      entityId: workspaceId,
+      userId: leaverId,
+      permissionType: 'write',
+    })
+    await createWorkspaceCredential.execute({
+      principal: createSessionPrincipal({ userId: leaverId, sessionId: generateId() }),
+      input: { workspaceId, type: 'env_workspace', envKey: RESERVED },
+    })
+    await makeAdmin(RESERVED, teammateId)
+    await db
+      .update(credential)
+      .set({ unredacted: true })
+      .where(eq(credential.id, (await credentialRecord(RESERVED)).id))
+    await db.transaction((tx) => revokeWorkspaceAccessTx(tx, { workspaceId, userId: leaverId }))
+
+    await setSecret(admin, RESERVED, VALUE)
+
+    expect(await credentialRoles(RESERVED)).toMatchObject({
+      [adminId]: 'admin',
+      [teammateId]: 'member',
+    })
+    expect(await valueShownTo(teammateId, RESERVED)).toBe('')
+    expect(await valueShownTo(writerId, RESERVED)).toBe('')
+    expect(await valueShownTo(adminId, RESERVED)).toBe(VALUE)
   })
 
   it('hides the value from the reserver who marked the name visible before it had a value', async () => {

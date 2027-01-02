@@ -44,7 +44,7 @@ import {
   readMemberEffectiveAccess,
   updateAccessGrant,
 } from '@/lib/access-grants/application/use-cases'
-import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
+import { removeWorkspacesFromAccessGrants } from '@/lib/access-grants/repository'
 import { createAccessRequest } from '@/lib/access-requests/application/requests'
 import { previewAccessRequest } from '@/lib/access-requests/application/review'
 import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'
@@ -426,7 +426,9 @@ describe('workspace grants', () => {
 
   it('applies nowhere once its last workspace is gone', async () => {
     await workspaceGrant([SCHEDULE])
-    await db.transaction((tx) => removeWorkspaceFromAccessGrants(tx, organizationId, workspaceId))
+    await db.transaction((tx) =>
+      removeWorkspacesFromAccessGrants(tx, organizationId, [workspaceId])
+    )
     await expect(runBlock(scheduleRun(), 'schedule')).rejects.toThrow(SCHEDULE_REFUSAL)
     await expect(runBlock(scheduleRun(), 'schedule', otherWorkspaceId)).rejects.toThrow(
       SCHEDULE_REFUSAL

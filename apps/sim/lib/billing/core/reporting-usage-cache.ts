@@ -84,8 +84,10 @@ function sharedReportingUsageKey(key: string): string {
  * What a prefix still omits until it is summed again is a row whose transaction outlived
  * {@link PREFIX_CUTOFF_LAG_MS}. While a payer is being read that takes about this interval; after
  * an idle gap, or while refreshes fail, the stored prefix is older, up to its shape's `retainMs`.
- * Deleting a user is the one write that lowers the ledger; it discards every prefix through
- * `invalidateReportingUsagePrefixes`, and if that fails the deleted usage stays counted just as long.
+ * Deleting a user unlinks their rows rather than removing them, so no write lowers a payer's
+ * ledger; it still discards every prefix through `invalidateReportingUsagePrefixes`, since a
+ * per-member prefix counts those rows under the user, and if that fails they stay counted there
+ * just as long.
  */
 const PREFIX_REFRESH_AFTER_MS = 3 * 60_000
 

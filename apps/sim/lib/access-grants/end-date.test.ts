@@ -20,7 +20,7 @@ describe('end dates', () => {
 
   it('reads a stored end back as the same last day', () => {
     expect(lastDayFromEndsAt('2027-01-06T00:00:00.000Z')).toBe('2027-01-05')
-    expect(describeEnd('2027-01-06T00:00:00.000Z', '')).toBe('Until Jan 5, 2027')
+    expect(describeEnd('2099-01-06T00:00:00.000Z', '')).toBe('Until Jan 5, 2099')
   })
 
   it.each([

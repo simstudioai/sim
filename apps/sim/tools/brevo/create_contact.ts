@@ -45,13 +45,18 @@ export const brevoCreateContactTool: ToolConfig<
     url: () => brevoUrl('/contacts'),
     method: 'POST',
     headers: brevoJsonHeaders,
-    body: (params) =>
-      brevoBody({
+    body: (params) => {
+      const body = brevoBody({
         email: params.email?.trim(),
         ...contactFieldsBody(params),
         updateEnabled: toBooleanFromInput(params.updateEnabled),
         getId: toBooleanFromInput(params.forceMerge) || undefined,
-      }),
+      })
+      if (body.smtpBlacklistSender && body.updateEnabled !== true) {
+        throw new Error('smtpBlacklistSender needs updateEnabled on Create Contact')
+      }
+      return body
+    },
   },
   transformResponse: async (response, params) => {
     if (response.status === 204) {

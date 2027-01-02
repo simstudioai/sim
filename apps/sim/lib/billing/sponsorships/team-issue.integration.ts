@@ -41,6 +41,7 @@ import { db } from '@sim/db'
 import {
   adminServiceCredential,
   auditLog,
+  creditPurchaseGrant,
   invitation,
   invitationWorkspaceGrant,
   member,
@@ -448,6 +449,9 @@ afterAll(async () => {
     if (organizationIds.length > 0) {
       await db.delete(subscription).where(inArray(subscription.referenceId, organizationIds))
       await db.delete(usageLog).where(inArray(usageLog.billingEntityId, organizationIds))
+      await db
+        .delete(creditPurchaseGrant)
+        .where(inArray(creditPurchaseGrant.entityId, organizationIds))
       await db.delete(organization).where(inArray(organization.id, organizationIds))
     }
     // Activation and member billing enqueue their own follow-up events; only this suite's are

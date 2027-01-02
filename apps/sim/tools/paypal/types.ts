@@ -385,6 +385,9 @@ export interface PaypalListDisputesParams extends PaypalAuthParams {
   disputeState?: string
   updateTimeBefore?: string
   updateTimeAfter?: string
+  createTimeAfter?: string
+  createTimeBefore?: string
+  page?: number | string
   pageSize?: number | string
   nextPageToken?: string
 }
@@ -394,9 +397,54 @@ export interface PaypalDisputeIdParams extends PaypalAuthParams {
 }
 
 export interface PaypalDisputeListResponse extends ToolResponse {
-  output: { disputes: PaypalRecord[]; nextPageToken: string | null }
+  output: { disputes: PaypalRecord[]; nextPageToken: string | null; hasMore: boolean }
 }
 
 export interface PaypalDisputeResponse extends ToolResponse {
   output: { dispute: PaypalRecord }
+}
+
+export interface PaypalAcceptDisputeClaimParams extends PaypalDisputeIdParams {
+  note: string
+  acceptClaimType?: string
+  acceptClaimReason?: string
+  refundAmount?: string
+  currencyCode?: string
+  invoiceId?: string
+  returnShippingAddress?: unknown
+}
+
+export interface PaypalMakeDisputeOfferParams extends PaypalDisputeIdParams {
+  note: string
+  offerType: string
+  offerAmount?: string
+  currencyCode?: string
+  invoiceId?: string
+  returnShippingAddress?: unknown
+}
+
+export interface PaypalSendDisputeMessageParams extends PaypalDisputeIdParams {
+  message: string
+}
+
+export interface PaypalEscalateDisputeParams extends PaypalDisputeIdParams {
+  note?: string
+}
+
+export interface PaypalAcknowledgeDisputeReturnParams extends PaypalDisputeIdParams {
+  acknowledgementType?: string
+  note?: string
+}
+
+export interface PaypalDisputeEvidenceParams extends PaypalDisputeIdParams {
+  evidences: unknown
+  returnShippingAddress?: unknown
+}
+
+export interface PaypalProvideDisputeSupportingInfoParams extends PaypalDisputeIdParams {
+  notes: string
+}
+
+export interface PaypalDisputeActionResponse extends ToolResponse {
+  output: { disputeId: string; links: PaypalRecord[]; warnings?: PaypalRecord[] }
 }

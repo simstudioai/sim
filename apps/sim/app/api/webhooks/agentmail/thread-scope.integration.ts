@@ -4,7 +4,8 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
  * `In-Reply-To` header — a value every recipient of the agent's reply holds. Against
  * real PostgreSQL, a reply delivered to one workspace's inbox must never reach a chat,
  * task, or transcript owned by another workspace, while a reply inside the workspace
- * still continues its thread. The webhook is signed per the Standard Webhooks spec.
+ * still continues its thread. One email delivered to a workspace more than once, even at
+ * the same moment, becomes one task there. The webhook is signed per the Standard Webhooks spec.
  */
 import { authBanMock } from '@sim/testing/mocks/auth-ban.mock'
 import {
@@ -122,10 +123,13 @@ async function seedWorkspace(ws: InboxWorkspace): Promise<void> {
   })
 }
 
-/** Delivers an authenticated `message.received` webhook to `ws`'s inbox from its owner, signed with its secret. */
+/**
+ * Delivers an authenticated `message.received` webhook to `ws`'s inbox, signed with its secret,
+ * from its owner unless `from` names another sender.
+ */
 async function deliver(
   ws: InboxWorkspace,
-  message: { messageId: string; inReplyTo?: string }
+  message: { messageId: string; inReplyTo?: string; from?: string }
 ): Promise<Response> {
   const body = JSON.stringify({
     event_type: 'message.received',
@@ -133,7 +137,7 @@ async function deliver(
       message_id: message.messageId,
       thread_id: generateId(),
       inbox_id: ws.inboxId,
-      from: `Owner <${ws.ownerEmail}>`,
+      from: message.from ?? `Owner <${ws.ownerEmail}>`,
       to: [ws.inboxId],
       subject: 'Re: quarterly numbers',
       text: 'Please continue this thread.',
@@ -161,6 +165,18 @@ async function deliver(
     }),
     { params: Promise.resolve({}) }
   )
+}
+
+async function tasksFor(workspaceId: string, emailMessageId: string) {
+  return db
+    .select({ id: mothershipInboxTask.id, status: mothershipInboxTask.status })
+    .from(mothershipInboxTask)
+    .where(
+      and(
+        eq(mothershipInboxTask.workspaceId, workspaceId),
+        eq(mothershipInboxTask.emailMessageId, emailMessageId)
+      )
+    )
 }
 
 async function taskFor(workspaceId: string, emailMessageId: string) {
@@ -261,6 +277,33 @@ describe('inbox reply threading stays inside the receiving workspace', () => {
 
     expect(await taskFor(attacker.id, sharedMessageId)).toMatchObject({ status: 'received' })
     expect(await taskFor(victim.id, sharedMessageId)).toMatchObject({ status: 'received' })
+  })
+
+  it('creates and runs one task when the same email is delivered several times at once', async () => {
+    const messageId = `<${generateId()}@redelivered.test>`
+    mockExecuteInboxTask.mockClear()
+
+    const responses = await Promise.all(
+      Array.from({ length: 4 }, () => deliver(victim, { messageId }))
+    )
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200, 200, 200])
+    const tasks = await tasksFor(victim.id, messageId)
+    expect(tasks).toHaveLength(1)
+    expect(mockExecuteInboxTask.mock.calls).toEqual([[tasks[0].id]])
+  })
+
+  it('records one rejection, and answers 200, when a refused email is delivered twice', async () => {
+    const messageId = `<${generateId()}@bounce.test>`
+    const from = 'noreply@automated.test'
+
+    const first = await deliver(victim, { messageId, from })
+    const second = await deliver(victim, { messageId, from })
+
+    expect([first.status, second.status]).toEqual([200, 200])
+    expect(await tasksFor(victim.id, messageId)).toEqual([
+      expect.objectContaining({ status: 'rejected' }),
+    ])
   })
 
   it("runs a task carrying another workspace's chat in a fresh chat of its own workspace", async () => {

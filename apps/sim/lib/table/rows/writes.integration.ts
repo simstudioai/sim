@@ -25,6 +25,7 @@ vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { addTableColumn, deleteColumn, updateColumnConstraints } from '@/lib/table/columns/service'
 import { getMaxRowSizeBytes } from '@/lib/table/constants'
+import { TableQueryValidationError } from '@/lib/table/errors'
 import { bulkInsertImportBatch, importAppendRows, importReplaceRows } from '@/lib/table/import-data'
 import { selectExportRowPage } from '@/lib/table/jobs/service'
 import type { DbTransaction } from '@/lib/table/planner'
@@ -2789,6 +2790,76 @@ describe('table row writes against real PostgreSQL', () => {
         WHERE table_id = ${table.id} AND ${clause} ORDER BY order_key, id LIMIT 50`)
       const plan = row['QUERY PLAN'][0].Plan
       expect(plan['Shared Hit Blocks'] + plan['Shared Read Blocks']).toBeLessThan(50)
+    })
+  })
+
+  /**
+   * A filter term whose list arrived empty or wrong (an upstream block that resolved to `[]` or to
+   * a string) must narrow a bulk write to nothing or refuse it. Compiled as "no condition", the term
+   * dropped out of the AND and the write hit every row the rest of the filter matched.
+   */
+  describe('filter terms that resolve to no list', () => {
+    const seedStatusRows = async () => {
+      const table = await createTable(textColumns('status', 'email'))
+      await seedRows(table.id, [
+        { id: `${table.id}-done-1`, data: { status: 'done', email: 'a@x' }, orderKey: 'a1' },
+        { id: `${table.id}-done-2`, data: { status: 'done', email: 'b@x' }, orderKey: 'a2' },
+        { id: `${table.id}-open`, data: { status: 'open', email: 'c@x' }, orderKey: 'a3' },
+      ])
+      return table
+    }
+    const remainingIds = async (tableId: string) =>
+      (
+        await db
+          .select({ id: userTableRows.id })
+          .from(userTableRows)
+          .where(eq(userTableRows.tableId, tableId))
+      )
+        .map(({ id }) => id.slice(tableId.length + 1))
+        .sort()
+
+    it.each([
+      ['an empty $in', { status: 'done', email: { $in: [] } }],
+      ['an empty $or', { status: 'done', $or: [] }],
+    ])('deletes no row for %s', async (_, filter) => {
+      const table = await seedStatusRows()
+      const result = await deleteRowsByFilter(table, { filter: filter as never }, 'empty-in')
+      expect(result.affectedCount).toBe(0)
+      expect(await remainingIds(table.id)).toEqual(['done-1', 'done-2', 'open'])
+    })
+
+    it('updates no row for an empty $in', async () => {
+      const table = await seedStatusRows()
+      const result = await updateRowsByFilter(
+        table,
+        {
+          filter: { status: 'done', email: { $in: [] } },
+          data: { status: 'archived' },
+          secretProvenance: undefined,
+          capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
+        },
+        'empty-in-update'
+      )
+      expect(result.affectedCount).toBe(0)
+      const [{ archived }] = await control<{ archived: number }[]>`
+        SELECT count(*)::int AS archived FROM user_table_rows
+        WHERE table_id = ${table.id} AND data->>'status' = 'archived'`
+      expect(archived).toBe(0)
+    })
+
+    it.each([
+      ['a string $in', { status: 'done', email: { $in: 'a@x' } }],
+      ['a null $nin', { status: 'done', email: { $nin: null } }],
+      ['an array on a plain column', { status: 'done', email: ['a@x'] }],
+      ['an operator object with no operator', { status: 'done', email: {} }],
+      ['an $or alternative with no condition', { status: 'done', $or: [{}, { email: 'a@x' }] }],
+    ])('refuses a delete whose filter has %s', async (_, filter) => {
+      const table = await seedStatusRows()
+      await expect(
+        deleteRowsByFilter(table, { filter: filter as never }, 'malformed-in')
+      ).rejects.toThrow(TableQueryValidationError)
+      expect(await remainingIds(table.id)).toEqual(['done-1', 'done-2', 'open'])
     })
   })
 

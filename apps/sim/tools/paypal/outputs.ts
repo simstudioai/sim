@@ -29,18 +29,18 @@ function payoutMoney(description: string, optional = true): OutputProperty {
   }
 }
 
+/** One HATEOAS link (`link_description`). */
+export const PAYPAL_LINK_PROPERTIES = {
+  href: { type: 'string', description: 'Link URL' },
+  rel: { type: 'string', description: 'Link relation, such as self, approve or capture' },
+  method: { type: 'string', description: 'HTTP method of the linked call', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
 const LINKS: OutputProperty = {
   type: 'array',
   description: 'Related HATEOAS links',
   optional: true,
-  items: {
-    type: 'object',
-    properties: {
-      href: { type: 'string', description: 'Link URL' },
-      rel: { type: 'string', description: 'Link relation, such as self, approve or capture' },
-      method: { type: 'string', description: 'HTTP method of the linked call', optional: true },
-    },
-  },
+  items: { type: 'object', properties: PAYPAL_LINK_PROPERTIES },
 }
 
 const PARTY_PROPERTIES = {
@@ -848,7 +848,11 @@ export const PAYPAL_DISPUTE_PROPERTIES = {
     description: 'Offer: buyer_requested_amount, seller_offered_amount, offer_type, history',
     optional: true,
   },
-  refund_details: { type: 'json', description: 'allowed_refund_amount', optional: true },
+  refund_details: {
+    type: 'json',
+    description: 'allowed_refund_amount, and transactions for refunds already made',
+    optional: true,
+  },
   extensions: { type: 'json', description: 'Category-specific dispute details', optional: true },
   adjudications: {
     type: 'array',
@@ -873,6 +877,15 @@ export const PAYPAL_DISPUTE_PROPERTIES = {
     description: 'Response options open to you: accept_claim, make_offer, acknowledge_return_item',
     optional: true,
   },
+} as const satisfies Record<string, OutputProperty>
+
+/** A non-blocking warning on a dispute action (`error_details`), such as a document check. */
+export const PAYPAL_DISPUTE_WARNING_PROPERTIES = {
+  issue: { type: 'string', description: 'Warning code' },
+  description: { type: 'string', description: 'What the warning means', optional: true },
+  field: { type: 'string', description: 'Field the warning is about', optional: true },
+  value: { type: 'string', description: 'Value the warning is about', optional: true },
+  location: { type: 'string', description: 'body, path or query', optional: true },
 } as const satisfies Record<string, OutputProperty>
 
 /** The page totals a list returns when asked with `total_required`. */

@@ -282,9 +282,12 @@ async function raceRoleChange<T>(
   let roleChange: ReturnType<typeof updateWorkspacePermissionRecords> | undefined
   try {
     const writerPid = await waitForBlockedBy(gate.pid)
-    roleChange = updateWorkspacePermissionRecords(f.team, f.otherAdminId, [
-      { userId: change.target, permissions: change.role },
-    ])
+    roleChange = updateWorkspacePermissionRecords(
+      f.team,
+      f.otherAdminId,
+      [{ userId: change.target, permissions: change.role }],
+      { actorHoldsGrants: true }
+    )
     await waitForBlockedBy(writerPid)
   } finally {
     await gate.release()
@@ -484,9 +487,12 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     let roleChange: ReturnType<typeof updateWorkspacePermissionRecords> | undefined
     try {
       const removalPid = await waitForBlockedBy(gate.pid)
-      roleChange = updateWorkspacePermissionRecords(f.team, f.otherAdminId, [
-        { userId: f.writerId, permissions: 'read' },
-      ])
+      roleChange = updateWorkspacePermissionRecords(
+        f.team,
+        f.otherAdminId,
+        [{ userId: f.writerId, permissions: 'read' }],
+        { actorHoldsGrants: true }
+      )
       await waitForBlockedBy(removalPid)
     } finally {
       await gate.release()

@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: workflow-code-corpus-${{ github.ref }}
-  cancel-in-progress: true
+  group: workflow-code-corpus-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   corpus:

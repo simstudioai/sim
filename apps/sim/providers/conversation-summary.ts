@@ -284,6 +284,7 @@ export function createAgentConversationCompactor(
           reasoningEffort: undefined,
           verbosity: undefined,
           promptCaching: false,
+          reusesPrompt: false,
           agentEvents: undefined,
           resolveToolInvocationId: undefined,
         })

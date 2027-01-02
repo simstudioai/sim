@@ -3872,6 +3872,41 @@
       "when": 1798761559320,
       "tag": "0553_workspace_only_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 554,
+      "version": "7",
+      "when": 1798795419444,
+      "tag": "0554_usage_workflow_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 555,
+      "version": "7",
+      "when": 1798829538930,
+      "tag": "0555_credit_grant_inbox_dedupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 556,
+      "version": "7",
+      "when": 1798831333815,
+      "tag": "0556_kb_binding_sweep_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 557,
+      "version": "7",
+      "when": 1798833422251,
+      "tag": "0557_usage_log_keep_deleted_actor",
+      "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1798844722382,
+      "tag": "0558_invitation_grant_sender_holds_grants",
+      "breakpoints": true
     }
   ]
 }

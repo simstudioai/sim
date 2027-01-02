@@ -1,3 +1,4 @@
+import { parseJsonParam } from '@/tools/shared/json-param'
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -58,10 +59,9 @@ export const vercelUpdateEdgeConfigItemsTool: ToolConfig<
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
-    body: (params: VercelUpdateEdgeConfigItemsParams) => {
-      const parsedItems = typeof params.items === 'string' ? JSON.parse(params.items) : params.items
-      return { items: parsedItems }
-    },
+    body: (params: VercelUpdateEdgeConfigItemsParams) => ({
+      items: parseJsonParam(params.items, 'items'),
+    }),
   },
 
   transformResponse: async (response: Response) => {

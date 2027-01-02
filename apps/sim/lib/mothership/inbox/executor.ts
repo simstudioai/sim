@@ -1,7 +1,16 @@
-import { copilotChats, copilotRuns, db, mothershipInboxTask, user, workspace } from '@sim/db'
+import {
+  copilotChats,
+  copilotRuns,
+  db,
+  foldedEmail,
+  mothershipInboxTask,
+  user,
+  workspace,
+} from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm'
 import { getActivelyBannedUserIds, isEmailBlocked } from '@/lib/auth/ban'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
@@ -480,7 +489,7 @@ async function resolveInboxExecutionActor(
     ? await db
         .select({ id: user.id })
         .from(user)
-        .where(sql`lower(${user.email}) = ${sender.fromEmail.toLowerCase()}`)
+        .where(eq(foldedEmail(user.email), normalizeEmail(sender.fromEmail)))
         .orderBy(user.createdAt)
         .limit(1)
     : []

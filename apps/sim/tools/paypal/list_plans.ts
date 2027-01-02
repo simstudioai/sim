@@ -32,7 +32,7 @@ export const paypalListPlansTool: ToolConfig<PaypalListPlansParams, PaypalPlanLi
       visibility: 'user-or-llm',
       description: 'Only plans for this catalog product ID',
     },
-    ...paypalPageParams(20, 10, 100000),
+    ...paypalPageParams(20, 10, 10000000),
   },
   request: {
     ...PAYPAL_READ,
@@ -40,7 +40,7 @@ export const paypalListPlansTool: ToolConfig<PaypalListPlansParams, PaypalPlanLi
     url: (params) =>
       paypalUrl(params.domain, '/v1/billing/plans', {
         product_id: paypalText(params.productId),
-        ...paypalPageQuery(params, 20, 100000),
+        ...paypalPageQuery(params, 20, 10000000),
       }),
   },
   transformResponse: async (response) => {

@@ -67,7 +67,14 @@ const invitation: InvitationWithGrants = {
   inviterName: 'Admin',
   inviterEmail: 'admin@example.com',
   grants: [
-    { id: 'grant', workspaceId: 'workspace', permission: 'read', workspaceName: 'Workspace' },
+    {
+      id: 'grant',
+      workspaceId: 'workspace',
+      permission: 'read',
+      senderHoldsGrants: true,
+      workspaceName: 'Workspace',
+      workspaceLogoUrl: null,
+    },
   ],
 }
 

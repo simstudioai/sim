@@ -8,7 +8,10 @@ import type { PermissionAccessRequestEmailKind } from '@/components/emails/notif
 import { renderPermissionAccessRequestEmail } from '@/components/emails/render'
 import { getEmailSubject } from '@/components/emails/subjects'
 import { loadAccessRequestMembership } from '@/lib/access-requests/application/authorization'
-import { ACCESS_REQUEST_MAX_JOINED } from '@/lib/access-requests/constants'
+import {
+  ACCESS_REQUEST_MAX_JOINED,
+  ACCESS_REQUEST_REPLACED_REASON,
+} from '@/lib/access-requests/constants'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
@@ -48,6 +51,7 @@ async function loadRequest(requestId: string) {
       workspaceId: permissionAccessRequest.workspaceId,
       status: permissionAccessRequest.status,
       decidedAt: permissionAccessRequest.decidedAt,
+      decisionReason: permissionAccessRequest.decisionReason,
       membershipId: permissionAccessRequest.membershipId,
       targetKey: permissionAccessRequest.targetKey,
       filedByUserId: permissionAccessRequest.filedByUserId,
@@ -291,7 +295,14 @@ export const permissionAccessRequestOutboxHandlers = {
         })
         .onConflictDoNothing({ target: outboxEvent.id })
     }
-    if (isMembershipRequest(request) || !(await requesterHasCurrentAccess(request))) return
+    /** A requester who withdrew the request, or asked again and replaced it, needs no email. */
+    if (
+      isMembershipRequest(request) ||
+      request.decidedBy === request.requesterId ||
+      request.decisionReason === ACCESS_REQUEST_REPLACED_REASON ||
+      !(await requesterHasCurrentAccess(request))
+    )
+      return
     const changed = isApprovedWithChange({
       requestedFor: request.requestedFor,
       grantedFor: storedGrantedFor(request),

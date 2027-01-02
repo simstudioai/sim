@@ -50,7 +50,7 @@ import {
 import { MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER } from '@/lib/access-grants/constants'
 import {
   PERSONAL_ACCESS_GRANT_CAP_MESSAGE,
-  removeWorkspaceFromAccessGrants,
+  removeWorkspacesFromAccessGrants,
 } from '@/lib/access-grants/repository'
 import { createAccessRequest } from '@/lib/access-requests/application/requests'
 import {
@@ -340,7 +340,9 @@ describe('access grants', () => {
   it('applies nowhere, rather than everywhere, once its last workspace is gone', async () => {
     const created = await grant({ items: ['feature:hideTablesTab'], workspaceIds: [workspaceId] })
 
-    await db.transaction((tx) => removeWorkspaceFromAccessGrants(tx, organizationId, workspaceId))
+    await db.transaction((tx) =>
+      removeWorkspacesFromAccessGrants(tx, organizationId, [workspaceId])
+    )
 
     expect((await workspaceConfig(granteeId, otherWorkspaceId))?.hideTablesTab).toBe(true)
     expect((await accountConfig(granteeId))?.hideTablesTab).toBe(true)

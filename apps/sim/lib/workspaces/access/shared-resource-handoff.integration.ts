@@ -4,6 +4,7 @@ import {
   apiKey,
   chat,
   copilotChats,
+  credential,
   document,
   environment,
   folder,
@@ -22,6 +23,7 @@ import {
   workflow,
   workflowMcpServer,
   workspace,
+  workspaceEnvironment,
   workspaceFile,
   workspaceFiles,
   workspaceFileVersion,
@@ -1349,6 +1351,68 @@ describe('shared resource retention across workspace departure and account erasu
     ).toHaveLength(0)
     await assertRetained(fixture)
   })
+
+  /** A workspace's stored secret and service accounts, one of them a Coda account a connector may use. */
+  async function seedSharedCredentials(fixture: Awaited<ReturnType<typeof seedResources>>) {
+    const ids = [generateId(), generateId(), generateId()]
+    await db.insert(workspaceEnvironment).values({
+      id: generateId(),
+      workspaceId: fixture.workspaceId,
+      variables: { SHARED_KEY: 'synthetic-encrypted-value' },
+    })
+    await db.insert(credential).values([
+      {
+        id: ids[0],
+        workspaceId: fixture.workspaceId,
+        type: 'env_workspace',
+        displayName: 'SHARED_KEY',
+        envKey: 'SHARED_KEY',
+        createdBy: fixture.departingId,
+      },
+      ...['fixture-service-account', 'coda-service-account'].map((providerId, index) => ({
+        id: ids[index + 1],
+        workspaceId: fixture.workspaceId,
+        type: 'service_account' as const,
+        providerId,
+        displayName: 'Shared service account',
+        encryptedServiceAccountKey: 'synthetic-key',
+        createdBy: fixture.departingId,
+      })),
+    ])
+    return ids
+  }
+
+  async function creatorsOf(credentialIds: string[]) {
+    const rows = await db
+      .select({ createdBy: credential.createdBy })
+      .from(credential)
+      .where(inArray(credential.id, credentialIds))
+    return rows.map((row) => row.createdBy)
+  }
+
+  it.each([
+    ['after a departure', true],
+    ['left by a departure before the handoff covered them', false],
+  ])(
+    'keeps workspace secrets and service accounts, handed to the successor, when their creator is deleted %s',
+    async (_label, joined) => {
+      const fixture = await seedResources(false, joined)
+      const credentialIds = await seedSharedCredentials(fixture)
+      if (joined) {
+        await db.transaction((tx) =>
+          revokeWorkspaceAccessTx(tx, {
+            workspaceId: fixture.workspaceId,
+            userId: fixture.departingId,
+          })
+        )
+        expect(await creatorsOf(credentialIds)).toEqual(Array(3).fill(fixture.ownerId))
+      }
+      await deleteUserAccount(fixture.departingId, { recordIdentity: false })
+
+      expect(await creatorsOf(credentialIds)).toEqual(Array(3).fill(fixture.ownerId))
+      await assertRetained(fixture)
+    }
+  )
 
   it("hands a removed member's Sim links to the owner and leaves another organization's links", async () => {
     const fixture = await seedResources(false, false)

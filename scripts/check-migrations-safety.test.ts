@@ -472,6 +472,7 @@ describe('migration safety audit', () => {
       'DROP TRIGGER IF EXISTS "jobs_touch" ON "jobs"',
       'CREATE TRIGGER "jobs_touch" BEFORE UPDATE ON "jobs" FOR EACH ROW EXECUTE FUNCTION "noop"()',
       'ALTER TABLE "jobs" DROP CONSTRAINT IF EXISTS "jobs_kind_check", ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID',
+      'ALTER TABLE "jobs" VALIDATE CONSTRAINT "jobs_kind_check"',
       'DROP MATERIALIZED VIEW IF EXISTS "job_totals"',
       'CREATE MATERIALIZED VIEW "job_totals" AS SELECT count(*) FROM "jobs"',
       'DROP POLICY IF EXISTS "jobs_owner" ON "jobs"',
@@ -501,5 +502,489 @@ describe('migration safety audit', () => {
 
     expect(`${stdout}${stderr}`).not.toContain('not-replay-safe')
     expect(code).toBe(0)
+  }, 30_000)
+
+  /** Each builds or fills data for every existing row while holding an ACCESS EXCLUSIVE lock. */
+  it.each([
+    [
+      'constraint-builds-index',
+      'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_key_unique" UNIQUE("key");',
+    ],
+    ['constraint-builds-index', 'ALTER TABLE "jobs" ADD PRIMARY KEY ("id");'],
+    ['constraint-builds-index', 'ALTER TABLE "jobs" ADD COLUMN "token" text UNIQUE;'],
+    [
+      'constraint-builds-index',
+      'ALTER TABLE "jobs" ADD CONSTRAINT "a" UNIQUE USING INDEX "a_idx", ADD CONSTRAINT "b" UNIQUE("b");',
+    ],
+    [
+      'add-column-rewrites-table',
+      'ALTER TABLE "jobs" ADD COLUMN "ref" uuid DEFAULT gen_random_uuid() NOT NULL;',
+    ],
+    [
+      'constraint-builds-index',
+      'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_no_overlap" EXCLUDE USING gist ("span" WITH &&);',
+    ],
+    ['add-column-rewrites-table', 'ALTER TABLE "jobs" ADD COLUMN "seq" bigserial;'],
+    ['add-column-rewrites-table', 'ALTER TABLE "jobs" ADD "ref" uuid DEFAULT gen_random_uuid();'],
+    [
+      'add-column-rewrites-table',
+      'ALTER TABLE "jobs" ADD COLUMN "n" integer GENERATED ALWAYS AS IDENTITY;',
+    ],
+    [
+      'add-column-rewrites-table',
+      'ALTER TABLE "jobs" ADD COLUMN "total" integer GENERATED ALWAYS AS ("a" + "b") STORED;',
+    ],
+  ])(
+    'refuses %s: %s',
+    async (rule, sql) => {
+      const { code, stdout, stderr } = await runAudit('--dir', migrationsDir(sql))
+
+      expect(code).toBe(1)
+      expect(`${stdout}${stderr}`).toContain(`[${rule}]`)
+    },
+    30_000
+  )
+
+  /** A constant or stable default is stored once in the catalog, and USING INDEX reuses a built index. */
+  it('accepts column and constraint changes that leave existing rows alone', async () => {
+    const sql = [
+      'ALTER TABLE "jobs" ADD COLUMN "created_at" timestamp DEFAULT now() NOT NULL',
+      'ALTER TABLE "jobs" ADD COLUMN "state" text DEFAULT \'open\' NOT NULL',
+      'ALTER TABLE "jobs" ADD COLUMN "serial" text, ALTER COLUMN "ref" SET DEFAULT gen_random_uuid()',
+      'ALTER TABLE "jobs" ALTER COLUMN "n" ADD GENERATED ALWAYS AS IDENTITY',
+      'ALTER TABLE "jobs" ADD serial text',
+      'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS random text',
+      'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_key_unique" UNIQUE USING INDEX "jobs_key_idx"',
+      'CREATE TABLE "runs" ("id" text)',
+      'ALTER TABLE "runs" ADD CONSTRAINT "runs_pk" PRIMARY KEY ("id"), ADD COLUMN "ref" uuid DEFAULT gen_random_uuid()',
+    ].join(';--> statement-breakpoint\n')
+    const { code, stdout, stderr } = await runAudit('--dir', migrationsDir(sql))
+
+    expect(`${stdout}${stderr}`).not.toMatch(/constraint-builds-index|add-column-rewrites-table/)
+    expect(code).toBe(0)
+  }, 30_000)
+
+  /**
+   * PostgreSQL refuses a new enum label until the ADD VALUE commits, and drizzle runs a release's
+   * migrations in one transaction up to the first COMMIT, so a use in the same or a later migration
+   * fails the deploy even though a fresh CI database, past earlier COMMITs, runs it in autocommit.
+   */
+  it.each([
+    [
+      'the same migration',
+      {
+        '0001_state.sql': `ALTER TYPE "job_state" ADD VALUE IF NOT EXISTS 'paused';--> statement-breakpoint\nUPDATE "jobs" SET "state" = 'paused' WHERE "stalled";`,
+      },
+    ],
+    [
+      'a statement after a multi-line ADD VALUE',
+      {
+        '0001_state.sql': `ALTER TYPE "job_state"\n  ADD VALUE IF NOT EXISTS\n  'paused';--> statement-breakpoint\nUPDATE "jobs" SET "state" = 'paused' WHERE "stalled";`,
+      },
+    ],
+    [
+      'a text literal cast on to the enum',
+      {
+        '0001_state.sql': `ALTER TYPE "job_state" ADD VALUE IF NOT EXISTS 'paused';--> statement-breakpoint\nUPDATE "jobs" SET "state" = 'paused'::text::"job_state" WHERE "stalled";`,
+      },
+    ],
+    [
+      'a later migration of the same transaction',
+      {
+        '0001_state.sql': `ALTER TYPE "job_state" ADD VALUE IF NOT EXISTS 'paused';`,
+        '0002_default.sql': `ALTER TABLE "jobs" ALTER COLUMN "state" SET DEFAULT 'paused';`,
+      },
+    ],
+  ])(
+    'refuses an enum value used in %s before it commits',
+    async (_case, files) => {
+      const { code, stdout, stderr } = await runAudit('--dir', migrationFiles(files))
+
+      expect(code).toBe(1)
+      expect(`${stdout}${stderr}`).toContain('[enum-value-used-before-commit]')
+    },
+    30_000
+  )
+
+  it('accepts an enum value used after a COMMIT, compared as text, or in another type', async () => {
+    const dir = migrationFiles({
+      '0001_state.sql': [
+        `ALTER TYPE "job_state" ADD VALUE IF NOT EXISTS 'paused'`,
+        `SELECT count(*) FROM "jobs" WHERE "state"::text = 'paused'`,
+        `CREATE TYPE "run_state" AS ENUM ('paused', 'done')`,
+        `-- migration-safe: a text column, never the enum\nALTER TABLE "jobs" ADD COLUMN "note" text DEFAULT 'paused'`,
+      ].join(';--> statement-breakpoint\n'),
+      '0002_pause.sql': `${COMMIT}UPDATE "jobs" SET "state" = 'paused' WHERE "stalled";`,
+    })
+    const { code, stdout, stderr } = await runAudit('--dir', dir)
+
+    expect(`${stdout}${stderr}`).not.toContain('enum-value-used-before-commit')
+    expect(code).toBe(0)
+  }, 30_000)
+
+  /**
+   * NOT VALID skips the scan so the ADD is quick, but a constraint nothing validates never checks
+   * the rows that existed before it, and no tooling noticed. A VALIDATE in the adding transaction holds the
+   * ADD's lock for the whole scan, so it does not count.
+   */
+  it.each([
+    ['no VALIDATE', ''],
+    [
+      'a VALIDATE after a BEGIN in the adding transaction',
+      'BEGIN;--> statement-breakpoint\nALTER TABLE "jobs" VALIDATE CONSTRAINT "jobs_user_fk";',
+    ],
+    [
+      'a VALIDATE in the adding transaction',
+      'ALTER TABLE "jobs" VALIDATE CONSTRAINT "jobs_user_fk";',
+    ],
+    [
+      'a VALIDATE of another constraint',
+      `${COMMIT}ALTER TABLE "jobs" VALIDATE CONSTRAINT "jobs_owner_fk";`,
+    ],
+  ])(
+    'refuses a NOT VALID constraint with %s',
+    async (_case, validate) => {
+      const sql = `ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") NOT VALID;--> statement-breakpoint\n${validate}`
+      const { code, stdout, stderr } = await runAudit('--dir', migrationsDir(sql))
+
+      expect(code).toBe(1)
+      expect(`${stdout}${stderr}`).toContain('[constraint-never-validated]')
+    },
+    30_000
+  )
+
+  it.each([
+    [
+      'after a COMMIT in the same migration, as 0548 does',
+      {
+        '0001_fk.sql': `${COMMIT}DO $$ BEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'jobs_user_fk' AND conrelid = 'jobs'::regclass) THEN\n    ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") NOT VALID;\n  END IF;\nEND $$;--> statement-breakpoint\nALTER TABLE "jobs" VALIDATE CONSTRAINT "jobs_user_fk";`,
+      },
+    ],
+    [
+      'in a later migration after a COMMIT',
+      {
+        '0001_fk.sql': `ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") NOT VALID;`,
+        '0002_validate.sql': `${COMMIT}ALTER TABLE "public"."jobs" VALIDATE CONSTRAINT "jobs_user_fk";`,
+      },
+    ],
+    [
+      'never, on a table the migration creates',
+      {
+        '0001_fk.sql': `CREATE TABLE "runs" ("user_id" text);--> statement-breakpoint\nALTER TABLE "runs" ADD CONSTRAINT "runs_user_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") NOT VALID;`,
+      },
+    ],
+    [
+      'never, with a reason',
+      {
+        '0001_fk.sql': `-- migration-safe: rows from before the fix are repaired first; SIM-0000 validates it\nALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") NOT VALID;`,
+      },
+    ],
+  ])(
+    'accepts a NOT VALID constraint validated %s',
+    async (_case, files) => {
+      const { code, stdout, stderr } = await runAudit('--dir', migrationFiles(files))
+
+      expect(`${stdout}${stderr}`).not.toContain('constraint-never-validated')
+      expect(code).toBe(0)
+    },
+    30_000
+  )
+})
+
+const GIT_IDENTITY = [
+  '-c',
+  'user.name=Fixture',
+  '-c',
+  'user.email=fixture@example.test',
+  '-c',
+  'core.hooksPath=/dev/null',
+]
+
+interface FixtureEntry {
+  idx: number
+  when: number
+  tag: string
+}
+
+/** The journal drizzle-kit writes, for the given entries. */
+function journal(entries: FixtureEntry[]): string {
+  return JSON.stringify({
+    version: '7',
+    dialect: 'postgresql',
+    entries: entries.map((entry) => ({ ...entry, version: '7', breakpoints: true })),
+  })
+}
+
+const BASE_ENTRIES: FixtureEntry[] = [
+  { idx: 0, when: 1_000, tag: '0000_jobs' },
+  { idx: 1, when: 2_000, tag: '0001_runs' },
+]
+
+/**
+ * A repository whose `base` branch journals two applied migrations, with `changes` (path → content,
+ * or null to delete) committed on the checked-out branch.
+ */
+async function historyRepo(changes: Record<string, string | null>): Promise<string> {
+  const repo = mkdtempSync(path.join(tmpdir(), 'migration-history-'))
+  tempDirs.push(repo)
+  const script = path.join(repo, 'scripts', path.basename(SCRIPT))
+  const migrations = path.join(repo, 'packages/db/migrations')
+  mkdirSync(path.dirname(script))
+  mkdirSync(path.join(migrations, 'meta'), { recursive: true })
+  copyFileSync(SCRIPT, script)
+  writeFileSync(path.join(migrations, 'meta/_journal.json'), journal(BASE_ENTRIES))
+  writeFileSync(path.join(migrations, '0000_jobs.sql'), 'CREATE TABLE "jobs" ("id" text);')
+  writeFileSync(path.join(migrations, '0001_runs.sql'), 'CREATE TABLE "runs" ("id" text);')
+  const git = (...args: string[]) => execFileAsync('git', args, { cwd: repo })
+  await git('init', '--quiet')
+  await git('add', '.')
+  await git(...GIT_IDENTITY, 'commit', '--no-gpg-sign', '--quiet', '-m', 'Base')
+  await git('branch', 'base')
+  for (const [file, content] of Object.entries(changes)) {
+    if (content === null) rmSync(path.join(repo, file))
+    else writeFileSync(path.join(repo, file), content)
+  }
+  await git('add', '-A')
+  await git(...GIT_IDENTITY, 'commit', '--no-gpg-sign', '--quiet', '--allow-empty', '-m', 'Change')
+  return repo
+}
+
+/**
+ * Moves the `base` branch to a commit with no history in common with the checked-out branch, as a
+ * shallow CI clone sees a base that moved on: its tree is the original base's plus `changes`.
+ */
+async function moveBaseAhead(repo: string, changes: Record<string, string>): Promise<void> {
+  const git = (...args: string[]) => execFileAsync('git', args, { cwd: repo })
+  await git('read-tree', 'base')
+  for (const [file, content] of Object.entries(changes)) {
+    writeFileSync(path.join(repo, file), content)
+    await git('add', '--', file)
+  }
+  const { stdout: tree } = await git('write-tree')
+  const { stdout: commit } = await git(
+    ...GIT_IDENTITY,
+    'commit-tree',
+    '--no-gpg-sign',
+    '-m',
+    'Moved base',
+    tree.trim()
+  )
+  await git('branch', '--force', 'base', commit.trim())
+  await git('read-tree', 'HEAD')
+  await git('checkout-index', '--all', '--force')
+  await git('clean', '--force', '--quiet', '--', 'packages/db/migrations')
+}
+
+async function runHistoryAudit(
+  repo: string,
+  ...flags: string[]
+): Promise<{ code: number; output: string }> {
+  try {
+    const { stdout, stderr } = await execFileAsync(
+      'bun',
+      ['run', path.join(repo, 'scripts', path.basename(SCRIPT)), 'base', ...flags],
+      { cwd: repo }
+    )
+    return { code: 0, output: `${stdout}${stderr}` }
+  } catch (error) {
+    const failure = error as { code?: number; stdout?: string; stderr?: string }
+    return { code: failure.code ?? 1, output: `${failure.stdout ?? ''}${failure.stderr ?? ''}` }
+  }
+}
+
+const JOURNAL_PATH = 'packages/db/migrations/meta/_journal.json'
+const MOVED = '--base-may-have-moved'
+
+describe('migration history audit', () => {
+  it('accepts a new migration journaled after the last one', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 3_000, tag: '0002_steps' }]),
+      'packages/db/migrations/0002_steps.sql': 'CREATE TABLE "steps" ("id" text);',
+    })
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(output).not.toMatch(/journal-|applied-migration-edited/)
+    expect(code).toBe(0)
+  }, 30_000)
+
+  /**
+   * drizzle applies a migration only when its `when` is above the newest applied row, so a
+   * migration renumbered after another merged, keeping its older generation time, is skipped on
+   * every existing database while fresh ones run it.
+   */
+  it('refuses a new entry whose when is not above the one before it', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 1_500, tag: '0002_steps' }]),
+      'packages/db/migrations/0002_steps.sql': 'CREATE TABLE "steps" ("id" text);',
+    })
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(code).toBe(1)
+    expect(output).toContain('[journal-when-order]')
+  }, 30_000)
+
+  it.each([
+    [
+      'an entry whose tag does not start with its idx',
+      [{ idx: 2, when: 3_000, tag: '0003_steps' }],
+      '0003_steps.sql',
+      'journal-tag-mismatch',
+    ],
+    ['a migration file no entry names', [], '0002_steps.sql', 'journal-missing-entry'],
+    [
+      'an entry with no migration file',
+      [{ idx: 2, when: 3_000, tag: '0002_steps' }],
+      '0002_other.sql',
+      'journal-missing-file',
+    ],
+    [
+      'an applied migration journaled again',
+      [{ idx: 1, when: 3_000, tag: '0001_runs' }],
+      '0001_runs.sql',
+      'journal-duplicate-tag',
+    ],
+  ])(
+    'refuses %s',
+    async (_case, added, file, rule) => {
+      const repo = await historyRepo({
+        [JOURNAL_PATH]: journal([...BASE_ENTRIES, ...added]),
+        [`packages/db/migrations/${file}`]: 'CREATE TABLE "steps" ("id" text);',
+      })
+      const { code, output } = await runHistoryAudit(repo)
+
+      expect(code).toBe(1)
+      expect(output).toContain(`[${rule}]`)
+    },
+    30_000
+  )
+
+  /** drizzle never compares hashes, so the edit reaches fresh databases only (as 0219's did). */
+  it.each([
+    ['edited', 'CREATE TABLE IF NOT EXISTS "runs" ("id" text, "state" text);'],
+    ['deleted', null],
+  ])(
+    'refuses an applied migration %s in place',
+    async (_case, content) => {
+      const repo = await historyRepo({ 'packages/db/migrations/0001_runs.sql': content })
+      const { code, output } = await runHistoryAudit(repo)
+
+      expect(code).toBe(1)
+      expect(output).toContain('[applied-migration-edited]')
+    },
+    30_000
+  )
+
+  it('refuses deleting the journal', async () => {
+    const repo = await historyRepo({ [JOURNAL_PATH]: null })
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(code).toBe(1)
+    expect(output).toContain('[journal-history-changed]')
+  }, 30_000)
+
+  /**
+   * A CI job re-run after its base merged a migration has the old merge commit and the base's
+   * current tip, with no merge-base between them; the migration it lacks is not one it deleted.
+   */
+  it.each([
+    ['no migration of its own', {}],
+    [
+      'its own migration at the same idx',
+      {
+        [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 3_000, tag: '0002_steps' }]),
+        'packages/db/migrations/0002_steps.sql': 'CREATE TABLE "steps" ("id" text);',
+      },
+    ],
+  ])(
+    'accepts a branch with %s behind a base tip with no merge-base',
+    async (_case, changes) => {
+      const repo = await historyRepo(changes)
+      await moveBaseAhead(repo, {
+        [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 2_500, tag: '0002_other' }]),
+        'packages/db/migrations/0002_other.sql': 'CREATE TABLE "other" ("id" text);',
+      })
+      const { code, output } = await runHistoryAudit(repo, MOVED)
+
+      expect(output).not.toMatch(/journal-|applied-migration-edited/)
+      expect(code).toBe(0)
+    },
+    30_000
+  )
+
+  it('still refuses a changed applied entry when the base tip is ahead with no merge-base', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([BASE_ENTRIES[0], { ...BASE_ENTRIES[1], when: 2_500 }]),
+    })
+    await moveBaseAhead(repo, {
+      [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 3_000, tag: '0002_other' }]),
+      'packages/db/migrations/0002_other.sql': 'CREATE TABLE "other" ("id" text);',
+    })
+    const { code, output } = await runHistoryAudit(repo, MOVED)
+
+    expect(code).toBe(1)
+    expect(output).toContain('[journal-history-changed]')
+    expect(output).toContain("'0001_runs'")
+  }, 30_000)
+
+  /** The commit's parent still journals it, so the branch deleted it rather than fell behind. */
+  it('refuses removing the last applied migration when the base tip is ahead with no merge-base', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([BASE_ENTRIES[0]]),
+      'packages/db/migrations/0001_runs.sql': null,
+    })
+    await moveBaseAhead(repo, {
+      [JOURNAL_PATH]: journal([...BASE_ENTRIES, { idx: 2, when: 3_000, tag: '0002_other' }]),
+      'packages/db/migrations/0002_other.sql': 'CREATE TABLE "other" ("id" text);',
+    })
+    const { code, output } = await runHistoryAudit(repo, MOVED)
+
+    expect(code).toBe(1)
+    expect(output).toContain("'0001_runs'")
+    expect(output).toContain('[applied-migration-edited]')
+    expect(output).not.toContain("'0002_other'")
+  }, 30_000)
+
+  /**
+   * A multi-commit push whose earlier commit deleted the newest migration: the base is behind, not
+   * ahead, and neither HEAD nor its parent journals the migration, so only the caller can say so.
+   */
+  it('refuses removing the last applied migration with no merge-base unless the base may have moved', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([BASE_ENTRIES[0]]),
+      'packages/db/migrations/0001_runs.sql': null,
+    })
+    await execFileAsync(
+      'git',
+      [...GIT_IDENTITY, 'commit', '--no-gpg-sign', '--quiet', '--allow-empty', '-m', 'Later'],
+      { cwd: repo }
+    )
+    await moveBaseAhead(repo, {})
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(code).toBe(1)
+    expect(output).toContain('[journal-history-changed]')
+    expect(output).toContain('[applied-migration-edited]')
+  }, 30_000)
+
+  it('refuses removing the last applied migration when there is a merge-base', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([BASE_ENTRIES[0]]),
+      'packages/db/migrations/0001_runs.sql': null,
+    })
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(code).toBe(1)
+    expect(output).toContain('[journal-history-changed]')
+    expect(output).toContain('[applied-migration-edited]')
+  }, 30_000)
+
+  it('refuses a changed journal entry of an applied migration', async () => {
+    const repo = await historyRepo({
+      [JOURNAL_PATH]: journal([BASE_ENTRIES[0], { ...BASE_ENTRIES[1], when: 2_500 }]),
+    })
+    const { code, output } = await runHistoryAudit(repo)
+
+    expect(code).toBe(1)
+    expect(output).toContain('[journal-history-changed]')
   }, 30_000)
 })

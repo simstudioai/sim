@@ -9,6 +9,7 @@ import {
   BREVO_AUTH_PARAMS,
   BREVO_OAUTH,
   BREVO_READ,
+  brevoDateRange,
   brevoSegment,
   brevoUrl,
   pickBrevo,
@@ -50,18 +51,11 @@ export const brevoGetContactTool: ToolConfig<BrevoGetContactParams, BrevoContact
   },
   request: {
     ...BREVO_READ,
-    url: (params) => {
-      const startDate = params.startDate?.trim() || undefined
-      const endDate = params.endDate?.trim() || undefined
-      if (Boolean(startDate) !== Boolean(endDate)) {
-        throw new Error('Give startDate and endDate together')
-      }
-      return brevoUrl(`/contacts/${brevoSegment(params.identifier, 'identifier')}`, {
+    url: (params) =>
+      brevoUrl(`/contacts/${brevoSegment(params.identifier, 'identifier')}`, {
         identifierType: identifierTypeQuery(params.identifierType),
-        startDate,
-        endDate,
-      })
-    },
+        ...brevoDateRange(params),
+      }),
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())

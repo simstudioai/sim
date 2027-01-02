@@ -429,6 +429,7 @@ export const BrevoBlock: BlockConfig = {
       condition: { field: 'operation', value: CONTACT_WRITE_OPERATIONS },
       placeholder: 'Comma-separated sender email addresses',
       mode: 'advanced',
+      dependsOn: ['operation'],
     },
     {
       id: 'updateEnabled',

@@ -38,7 +38,7 @@ export const VercelBlock: BlockConfig = {
   docsLink: 'https://docs.sim.ai/integrations/vercel',
   category: 'tools',
   integrationType: IntegrationType.DevOps,
-  bgColor: '#171717',
+  bgColor: '#000000',
   icon: VercelIcon,
   canvasPresentation: {
     defaultTitle: 'Vercel',

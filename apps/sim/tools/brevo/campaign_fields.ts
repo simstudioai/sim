@@ -215,6 +215,9 @@ export function campaignFieldsBody(params: BrevoCampaignFieldParams): Record<str
   if (winnerCriteria && winnerCriteria !== 'open' && winnerCriteria !== 'click') {
     throw new Error('winnerCriteria must be open or click')
   }
+  if (params.htmlContent?.trim() && params.htmlUrl?.trim()) {
+    throw new Error('Give htmlContent or htmlUrl, not both')
+  }
   return brevoBody({
     sender: sender(params),
     subject: params.subject?.trim(),

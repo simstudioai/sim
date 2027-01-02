@@ -308,6 +308,25 @@ describe('chat transcript pages in PostgreSQL', () => {
     expect(ids(pages.flat())).toEqual(ids(await loadCopilotChatMessages(chatId)))
   })
 
+  it('never starts a page at a steer, which belongs to the turn before it', async () => {
+    const chatId = await createChat()
+    // 450 rows: the newest window opens on a steer.
+    const messages: PersistedMessage[] = []
+    for (let turn = 0; turn < 150; turn++) {
+      const asked = userTurn(`question ${turn}`)
+      messages.push(
+        asked,
+        { ...userTurn(`steer ${turn}`), streamId: asked.id },
+        assistantTurn(`answer ${turn}`)
+      )
+    }
+    await appendCopilotChatMessages(chatId, messages)
+
+    const pages = await readTranscriptPages(chatId)
+    for (const page of pages) expect(page[0].content).toMatch(/^question /)
+    expect(ids(pages.flat())).toEqual(ids(await loadCopilotChatMessages(chatId)))
+  })
+
   it('returns the whole chat in the latest window when it exactly fits, with no older cursor', async () => {
     const chatId = await createChat()
     await appendTurns(chatId, TRANSCRIPT_PAGE_SIZE / 2)

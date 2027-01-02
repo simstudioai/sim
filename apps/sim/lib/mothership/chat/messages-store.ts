@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { copilotChats, copilotMessages } from '@sim/db/schema'
-import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, not, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   displayContentOf,
@@ -41,7 +41,7 @@ function toRow(
     displayContent: displayContentOf(content),
     seq,
     model: options?.chatModel ?? null,
-    streamId: options?.streamId ?? null,
+    streamId: options?.streamId ?? streamId ?? null,
     createdAt: ts,
     updatedAt: ts,
   }
@@ -86,6 +86,11 @@ export async function appendCopilotChatMessages(
     })
 }
 
+/** `startsTurn` (turn-start.ts) for the `copilot_messages` row a query names `row`. */
+export function startsTurnSql(row: SQL): SQL {
+  return sql`(${row}.role = 'user' AND coalesce(${row}.stream_id, ${row}.message_id) = ${row}.message_id)`
+}
+
 /**
  * Whether `messageId` is a steer a run of the chat applied: only an applied steer is stored as a
  * user row under another run's stream (`storeAppliedSteer`). A turn sent under that id must be
@@ -104,7 +109,7 @@ export async function isAppliedSteer(
         eq(copilotMessages.chatId, chatId),
         eq(copilotMessages.messageId, messageId),
         eq(copilotMessages.role, 'user'),
-        ne(copilotMessages.streamId, messageId)
+        not(startsTurnSql(sql`copilot_messages`))
       )
     )
     .limit(1)

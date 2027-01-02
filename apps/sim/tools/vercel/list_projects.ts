@@ -80,7 +80,7 @@ export const vercelListProjectsTool: ToolConfig<
 
   transformResponse: async (response: Response) => {
     const data = await response.json()
-    const projects = (data.projects ?? []).map((p: any) => ({
+    const projects = (Array.isArray(data) ? data : (data.projects ?? [])).map((p: any) => ({
       id: p.id,
       name: p.name,
       framework: p.framework ?? null,

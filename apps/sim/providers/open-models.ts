@@ -13,8 +13,8 @@ interface OpenModelDefinition {
   /** The lab that publishes the weights. */
   lab: string
   /**
-   * The lab's own provider. Its member is tagged with the lab name; every other
-   * member is tagged `via <host>`.
+   * The lab's own provider, set only when it serves this model. Its member is tagged
+   * with the lab name; every other member is tagged `via <host>`.
    */
   labProviderId?: ProviderId
 }
@@ -26,11 +26,7 @@ interface OpenModelDefinition {
  */
 export const OPEN_MODELS = {
   'kimi-k3.2-flash': { name: 'Kimi K3.2 Flash', lab: 'Moonshot', labProviderId: 'kimi' },
-  'nemotron-3.5-super-vl': {
-    name: 'Nemotron 3.5 Super VL',
-    lab: 'NVIDIA',
-    labProviderId: 'nvidia',
-  },
+  'nemotron-3.5-super-vl': { name: 'Nemotron 3.5 Super VL', lab: 'NVIDIA' },
   'inkling-2-small': {
     name: 'Inkling 2 Small',
     lab: 'Thinking Machines',

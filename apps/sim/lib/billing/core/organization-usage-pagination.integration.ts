@@ -70,6 +70,23 @@ describe('organization usage pagination SQL', () => {
     }
   )
 
+  it('pages rows inside the cursor row millisecond exactly once with the log-id cursor', async () => {
+    await connection`INSERT INTO usage_log (id, user_id, category, source, description, cost,
+        billing_entity_type, billing_entity_id, created_at)
+      VALUES ('a0', 'a', 'model', 'copilot', 'Model', 0.1, 'organization', 'org', '2026-06-01 00:00:00.123999')`
+    const seen: string[] = []
+    let cursor: string | undefined
+    do {
+      const page = await getBillingEntityUsageLogs(
+        { type: 'organization', id: 'org' },
+        { limit: 1, includeSummary: false, ...(cursor ? { cursor } : {}) }
+      )
+      seen.push(...page.logs.map((row) => row.id))
+      cursor = page.pagination.nextCursor
+    } while (cursor && seen.length < 10)
+    expect(seen).toEqual(['c', 'a0', 'a', 'b'])
+  })
+
   it('rejects malformed keysets before executing SQL', async () => {
     select.mockClear()
     await expect(
