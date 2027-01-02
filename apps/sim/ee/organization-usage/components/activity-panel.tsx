@@ -119,7 +119,7 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
       back={{ onSelect: () => workspaceView.close() }}
       title={(missing ? undefined : summary.data?.workspace?.name) ?? 'Workspace activity'}
     >
-      {missing ? <EmptyLine>Workspace unavailable</EmptyLine> : body}
+      {missing ? <EmptyLine>Workspace not found</EmptyLine> : body}
     </SettingsPanel>
   )
 }
