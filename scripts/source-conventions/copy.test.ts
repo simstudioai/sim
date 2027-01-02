@@ -1701,6 +1701,9 @@ describe('selection-summary', () => {
       'const chip = <Chip label={`${countLabel(cells, "cell")} selected`} />',
       'const picker = <ChipCombobox overlayContent={selectedNames} overlayLabel="All selected" />',
       'const warning = `${running.length} selected terminals have a running process`',
+      'const status = `${name} is selected`',
+      'const past = `${name} was selected`',
+      'const d = <ChipDropdown displayLabel={`${name} has selected`} />',
     ].join('\n')
     expect(hits(COMPONENT, bar, 'selection-summary')).toEqual([])
     const trigger = 'const d = <ChipDropdown displayLabel={`${value.length} selected`} />'

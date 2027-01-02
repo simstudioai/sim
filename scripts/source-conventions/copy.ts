@@ -2429,10 +2429,13 @@ function findOptionalMarkers(file: string, program: Node): Violation[] {
   return violations
 }
 
-/** The text after a count in a hand-written picker summary: ` selected` or ` servers selected`. */
-const COUNT_SELECTED = /^\s+(?:[a-z]+s\s+)?selected\s*$/
+/**
+ * The text after a count in a hand-written picker summary: ` selected` or ` servers selected`. A
+ * verb ending in `s` is no plural noun: `${name} is selected` is a sentence about one item.
+ */
+const COUNT_SELECTED = /^\s+(?:(?!(?:is|was|has)\s)[a-z]+s\s+)?selected\s*$/
 /** The same tail with a plural noun, which no selection bar writes: ` servers selected`. */
-const COUNT_NOUN_SELECTED = /^\s+[a-z]+s\s+selected\s*$/
+const COUNT_NOUN_SELECTED = /^\s+(?!(?:is|was|has)\s)[a-z]+s\s+selected\s*$/
 /** Props and keys that replace a picker's trigger text. */
 const TRIGGER_TEXT_PROPS = new Set(['overlayContent', 'overlayLabel', 'displayLabel'])
 
