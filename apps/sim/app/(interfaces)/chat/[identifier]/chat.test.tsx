@@ -48,8 +48,14 @@ beforeEach(() => {
     addEventListener: () => {},
     removeEventListener: () => {},
   }))
-  Element.prototype.scrollTo = vi.fn()
-  Element.prototype.scrollIntoView = vi.fn()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)

@@ -160,10 +160,8 @@ export function useChatStreaming() {
     response: Response,
     setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>,
     setIsLoading: React.Dispatch<React.SetStateAction<boolean>>,
-    scrollToBottom: () => void,
     streamingOptions?: StreamingOptions
   ) => {
-    logger.info('[useChatStreaming] handleStreamedResponse called')
     setIsStreamingResponse(true)
     accumulatedTextRef.current = ''
     accumulatedThinkingRef.current = ''
@@ -245,10 +243,6 @@ export function useChatStreaming() {
           }
         })
       )
-      // Caller supplies a stick-to-bottom-aware scroller (no-ops if user scrolled away).
-      requestAnimationFrame(() => {
-        scrollToBottom()
-      })
     }
 
     const scheduleUIFlush = () => {
@@ -347,7 +341,7 @@ export function useChatStreaming() {
             // Non-terminal mid-block read issue: keep streaming. The legacy
             // client ignored these frames; log only — never repurpose the
             // thinking lane for error text.
-            logger.warn('[useChatStreaming] Non-terminal stream_error', {
+            logger.warn('Non-terminal stream error', {
               blockId: json.blockId,
               error: json.error || 'A streaming error occurred',
             })
@@ -547,17 +541,9 @@ export function useChatStreaming() {
 
             if (!blockTextSegments.has(blockId)) {
               blockTextOrder.push(blockId)
-              blockTextSegments.set(blockId, '')
             }
-            blockTextSegments.set(blockId, blockTextSegments.get(blockId)! + contentChunk)
+            blockTextSegments.set(blockId, (blockTextSegments.get(blockId) ?? '') + contentChunk)
             recomputeAccumulatedText()
-            logger.debug('[useChatStreaming] Received chunk', {
-              blockId,
-              chunkLength: contentChunk.length,
-              totalLength: accumulatedText.length,
-              messageId,
-              chunk: contentChunk.substring(0, 20),
-            })
             uiDirty = true
             scheduleUIFlush()
           }
@@ -626,11 +612,6 @@ export function useChatStreaming() {
       if (uiTimer !== null) clearTimeout(uiTimer)
       setIsStreamingResponse(false)
       abortControllerRef.current = null
-
-      // Stick-to-bottom-aware; no-ops if the user scrolled away mid-stream.
-      setTimeout(() => {
-        scrollToBottom()
-      }, 300)
     }
   }
 
