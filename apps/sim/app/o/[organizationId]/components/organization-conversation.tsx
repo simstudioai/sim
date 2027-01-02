@@ -472,7 +472,7 @@ function OrganizationConversationContent({
         organizationId={organization.id}
         requestMode={requestMode}
         draftScopeKey={draftKey}
-        fileDropTarget={embedded ? fileDropTarget : undefined}
+        fileDropTarget={fileDropTarget}
         attachments={panelOptions?.attachments}
         resourceActions={panelOptions?.resourceActions}
         toolbarActions={panelOptions?.toolbarActions}
