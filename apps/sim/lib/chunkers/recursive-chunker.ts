@@ -56,10 +56,45 @@ const RECIPES = {
   ],
 } as const
 
+type SeparatorKeep = 'none' | 'prefix' | 'suffix'
+
+interface SeparatorSpec {
+  value: string
+  keep: SeparatorKeep
+}
+
+const SUFFIX_RECIPE_SEPARATORS = new Set(['. ', '; '])
+const PREFIX_RECIPE_SEPARATORS = new Set([
+  '\n# ',
+  '\n## ',
+  '\n### ',
+  '\n#### ',
+  '\n##### ',
+  '\n###### ',
+  '\n> ',
+  '\nfunction ',
+  '\nclass ',
+  '\nexport ',
+  '\nconst ',
+  '\nlet ',
+  '\nvar ',
+  '\nif ',
+  '\nfor ',
+  '\nwhile ',
+  '\nswitch ',
+  '\nreturn ',
+])
+
+function toRecipeSeparatorSpec(value: string): SeparatorSpec {
+  if (SUFFIX_RECIPE_SEPARATORS.has(value)) return { value, keep: 'suffix' }
+  if (PREFIX_RECIPE_SEPARATORS.has(value)) return { value, keep: 'prefix' }
+  return { value, keep: 'none' }
+}
+
 export class RecursiveChunker {
   private readonly chunkSize: number
   private readonly chunkOverlap: number
-  private readonly separators: string[]
+  private readonly separators: SeparatorSpec[]
   private readonly maxChunks?: number
 
   constructor(options: RecursiveChunkerOptions = {}) {
@@ -90,10 +125,10 @@ export class RecursiveChunker {
     }
 
     if (usable.length > 0) {
-      this.separators = usable
+      this.separators = usable.map((value) => ({ value, keep: 'none' as const }))
     } else {
       const recipe = options.recipe ?? 'plain'
-      this.separators = [...RECIPES[recipe]]
+      this.separators = RECIPES[recipe].map(toRecipeSeparatorSpec)
     }
   }
 
@@ -115,17 +150,17 @@ export class RecursiveChunker {
      * than recursing keeps stack depth independent of the separator count.
      */
     let index = separatorIndex
-    let separator = ''
+    let separatorSpec: SeparatorSpec = { value: '', keep: 'none' }
 
     while (index < this.separators.length) {
-      separator = this.separators[index]
+      separatorSpec = this.separators[index]
 
-      if (separator === '') {
+      if (separatorSpec.value === '') {
         index = this.separators.length
         break
       }
 
-      if (hasMultipleNonEmptyLiteralParts(text, separator)) {
+      if (hasMultipleNonEmptyLiteralParts(text, separatorSpec.value)) {
         break
       }
 
@@ -140,11 +175,25 @@ export class RecursiveChunker {
       return
     }
 
+    const { value: separator, keep } = separatorSpec
+    const joiner = keep === 'prefix' ? '\n' : keep === 'suffix' ? ' ' : separator
+    const prefixToken = keep === 'prefix' ? separator.slice(1) : ''
+    const suffixToken = keep === 'suffix' ? separator.trimEnd() : ''
+
+    const rawParts = Array.from(iterateLiteralParts(text, separator))
     let currentChunk = ''
 
-    for (const part of iterateLiteralParts(text, separator)) {
+    for (let i = 0; i < rawParts.length; i++) {
+      let part = rawParts[i]
       if (!part.trim()) continue
-      const testChunk = currentChunk + (currentChunk ? separator : '') + part
+
+      if (keep === 'prefix' && i > 0) {
+        part = prefixToken + part
+      } else if (keep === 'suffix' && i < rawParts.length - 1) {
+        part = part + suffixToken
+      }
+
+      const testChunk = currentChunk + (currentChunk ? joiner : '') + part
 
       if (estimateTokens(testChunk) <= this.chunkSize) {
         currentChunk = testChunk
