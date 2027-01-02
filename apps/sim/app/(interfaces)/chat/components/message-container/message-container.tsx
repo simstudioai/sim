@@ -15,7 +15,7 @@ import {
   ClientChatMessage,
   isMessageVisible,
 } from '@/app/(interfaces)/chat/components/message/message'
-import { JumpToLatest } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
+import { JumpToLatest } from '@/components/chat/jump-to-latest'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 
 interface ChatMessageContainerProps {

@@ -8,7 +8,7 @@ import {
   ExpandableContent,
   focusRingOutsetClass,
 } from '@sim/emcn'
-import { ActivityViewport } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/activity-viewport'
+import { ActivityViewport } from '@/components/chat/activity-viewport'
 
 export interface ActivityDisclosureProps {
   header: ReactNode
