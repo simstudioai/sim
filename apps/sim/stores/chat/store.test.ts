@@ -16,6 +16,24 @@ vi.hoisted(() => {
     state: {
       messages: [
         {
+          id: 'msg-4',
+          content: 'Uploaded 2 files',
+          workflowId: 'wf-1',
+          type: 'user',
+          timestamp: '2026-07-13T00:00:00.000Z',
+          attachments: [
+            { id: 'a', filename: 'a.txt', media_type: 'text/plain', size: 1 },
+            { id: 'b', filename: 'b.txt', media_type: 'text/plain', size: 1 },
+          ],
+        },
+        {
+          id: 'msg-3',
+          content: 'Uploaded 3 files',
+          workflowId: 'wf-1',
+          type: 'user',
+          timestamp: '2026-07-13T00:00:00.000Z',
+        },
+        {
           id: 'msg-2',
           content: 'response',
           workflowId: 'wf-1',
@@ -38,7 +56,9 @@ vi.hoisted(() => {
 
 import { useChatStore } from '@/stores/chat/store'
 
-const migratedMessageIds = useChatStore.getState().messages.map((message) => message.id)
+const migratedMessages = useChatStore
+  .getState()
+  .messages.map(({ id, content }) => ({ id, content }))
 
 function readBlob(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -51,7 +71,19 @@ function readBlob(blob: Blob): Promise<string> {
 
 describe('chat store message ordering', () => {
   it('migrates v0 persisted messages from newest-first to insertion order', () => {
-    expect(migratedMessageIds).toEqual(['msg-1', 'msg-2'])
+    expect(migratedMessages.map((message) => message.id)).toEqual([
+      'msg-1',
+      'msg-2',
+      'msg-3',
+      'msg-4',
+    ])
+  })
+
+  it('clears the stand-in text of a stored file-only send but keeps the same words typed', () => {
+    expect(migratedMessages.slice(2)).toEqual([
+      { id: 'msg-3', content: 'Uploaded 3 files' },
+      { id: 'msg-4', content: '' },
+    ])
   })
 
   describe('addMessage', () => {
