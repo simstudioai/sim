@@ -15,6 +15,7 @@ import {
 import { cva, type VariantProps } from 'class-variance-authority'
 import Link, { type LinkProps } from 'next/link'
 import { cn } from '../../lib/cn'
+import { assignRef } from '../../lib/ref'
 import { blockDisabledControl } from '../button/button'
 import {
   MobileTouchTarget,
@@ -212,8 +213,7 @@ function useCollapsedLabel<E extends HTMLElement>(enabled: boolean, forwardedRef
   const observer = useRef<ResizeObserver | null>(null)
   const ref = useCallback(
     (node: E | null) => {
-      if (typeof forwardedRef === 'function') forwardedRef(node)
-      else if (forwardedRef) forwardedRef.current = node
+      assignRef(forwardedRef, node)
       observer.current?.disconnect()
       observer.current = null
       if (!node) return

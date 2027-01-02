@@ -54,6 +54,7 @@ import { MENU_STYLES } from '#menu-styles'
 import { OverlayPresence } from '../../hooks/use-overlay-presence'
 import { ChevronRight } from '../../icons'
 import { cn } from '../../lib/cn'
+import { assignRef } from '../../lib/ref'
 import { chipHoverSurfaceClass, forcedColorsCursorClass } from '../chip/chrome'
 import { InsideModalContext } from '../modal/modal'
 import { isClearingSearchField } from '../search-field/search-field'
@@ -344,11 +345,7 @@ const PopoverContent = React.forwardRef<
     const mergedRef = React.useCallback(
       (node: HTMLDivElement | null) => {
         contentRef.current = node
-        if (typeof ref === 'function') {
-          ref(node)
-        } else if (ref) {
-          ref.current = node
-        }
+        assignRef(ref, node)
       },
       [ref]
     )
@@ -635,11 +632,7 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
     const mergedRef = React.useCallback(
       (node: HTMLDivElement | null) => {
         itemRef.current = node
-        if (typeof ref === 'function') {
-          ref(node)
-        } else if (ref) {
-          ref.current = node
-        }
+        assignRef(ref, node)
       },
       [ref]
     )
@@ -776,11 +769,7 @@ const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
     const mergedRef = React.useCallback(
       (node: HTMLDivElement | null) => {
         triggerRef.current = node
-        if (typeof ref === 'function') {
-          ref(node)
-        } else if (ref) {
-          ref.current = node
-        }
+        assignRef(ref, node)
       },
       [ref]
     )
