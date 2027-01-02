@@ -1,6 +1,6 @@
 'use client'
 
-import { chipFilledFillTokens, cn, OverflowText } from '@sim/emcn'
+import { chipFilledFillTokens, cn, focusRingClass, OverflowText } from '@sim/emcn'
 import { linkSiteName } from '@/components/chat/source-link'
 import { SourceIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip/source-icon'
 import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
@@ -45,6 +45,7 @@ export function SourceChip({ source }: SourceChipProps) {
         className={cn(
           'inline-flex h-5 max-w-60 shrink-0 items-center gap-1 rounded-md px-1.5 align-middle text-caption font-normal text-[var(--text-primary)] no-underline transition-colors',
           chipFilledFillTokens,
+          focusRingClass,
           'hover-hover:tint-hover'
         )}
       >

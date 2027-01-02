@@ -507,7 +507,7 @@ function ChatContentInner({
         <WorkspaceRefsContext.Provider
           value={{ resources: workspaceRefs, onSelect: onWorkspaceResourceSelect }}
         >
-          <div className='space-y-2'>
+          <div className='space-y-3'>
             {groups.map((group, i) => {
               if (group.kind === 'inline') {
                 return (

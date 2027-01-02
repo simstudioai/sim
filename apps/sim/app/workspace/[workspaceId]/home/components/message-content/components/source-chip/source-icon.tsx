@@ -40,10 +40,15 @@ const BRAND_TYPE_BY_HOSTNAME: ReadonlyMap<string, string> = new Map([
 interface SourceIconProps {
   source: SourceTagData
   size?: 'default' | 'inline'
+  /**
+   * Draws the generic document mark when the source has no brand mark or favicon. A plain link in
+   * running text leaves it out: the glyph would only say "document" for any address.
+   */
+  withFallback?: boolean
 }
 
 /** Shared document mark, connector mark, favicon and fallback across all source presentations. */
-export function SourceIcon({ source, size = 'default' }: SourceIconProps) {
+export function SourceIcon({ source, size = 'default', withFallback = true }: SourceIconProps) {
   const hostname = externalLinkHostname(source.url)
   const ConnectorIcon = source.connectorType
     ? BRAND_ICON_BY_BASE_TYPE.get(stripVersionSuffix(source.connectorType))
@@ -64,7 +69,11 @@ export function SourceIcon({ source, size = 'default' }: SourceIconProps) {
     <Favicon
       host={hostname}
       className={className}
-      fallback={<FileText aria-hidden className={cn(className, 'text-[var(--text-icon)]')} />}
+      fallback={
+        withFallback ? (
+          <FileText aria-hidden className={cn(className, 'text-[var(--text-icon)]')} />
+        ) : null
+      }
     />
   )
 }

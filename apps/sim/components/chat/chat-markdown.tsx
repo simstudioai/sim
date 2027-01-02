@@ -35,13 +35,23 @@ const HighlightedCode = lazy(() =>
   }))
 )
 
+/** The Files viewer's Mermaid renderer, loaded with the first finished ```mermaid block. */
+const MermaidDiagram = lazy(() =>
+  import('@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram').then(
+    ({ MermaidDiagram }) => ({ default: MermaidDiagram })
+  )
+)
+
 export const MARKDOWN_REMARK_PLUGINS = [
   ...Object.values(defaultRemarkPlugins),
   remarkPlainText,
 ] as const satisfies NonNullable<ComponentPropsWithoutRef<typeof Streamdown>['remarkPlugins']>
 
-/** The chat density of the shared prose stylesheet, on Streamdown's own root so the block rhythm reaches each block. */
-export const CHAT_PROSE_CLASS = 'sim-prose'
+/**
+ * The chat density of the shared prose stylesheet, on Streamdown's own root so the block rhythm
+ * reaches each block. `sim-prose-chat` caps running text at a readable measure.
+ */
+export const CHAT_PROSE_CLASS = 'sim-prose sim-prose-chat'
 
 /** Raw HTML is parsed and then sanitized in every chat: `raw`, `sanitize`, `harden`. */
 export const CHAT_REHYPE_PLUGINS = Object.values(defaultRehypePlugins)
@@ -94,16 +104,35 @@ interface MarkdownCodeBlockProps {
   language: string
 }
 
-/** A fenced code block: its language and a copy button over the lazily highlighted code. */
+/**
+ * A fenced code block: its language and a copy button over the lazily highlighted code. A finished
+ * ```mermaid block draws as its diagram, keeping the code block while it loads.
+ */
 function MarkdownCodeBlock({ code, language }: MarkdownCodeBlockProps) {
-  const fade = useOverflowFade<HTMLPreElement>('Scrollable code')
   const streaming = useIsCodeFenceIncomplete()
   const source = code.trimEnd()
+  const codeBlock = <FencedCode source={source} language={language} streaming={streaming} />
+  if (language !== 'mermaid' || streaming) return codeBlock
+  return (
+    <Suspense fallback={codeBlock}>
+      <MermaidDiagram definition={source} className='mermaid-diagram-frame' />
+    </Suspense>
+  )
+}
+
+interface FencedCodeProps {
+  source: string
+  language: string
+  streaming: boolean
+}
+
+function FencedCode({ source, language, streaming }: FencedCodeProps) {
+  const fade = useOverflowFade<HTMLPreElement>('Scrollable code')
   return (
     <div className='sim-prose-code-block'>
       <div data-chat-find-ignore className='flex items-center justify-between py-2 pr-3 pl-4'>
         <span className='text-caption text-[var(--text-muted)]'>{language || 'code'}</span>
-        <CopyButton value={code} label='Copy code' />
+        <CopyButton value={source} label='Copy code' />
       </div>
       <div className='code-editor-theme'>
         <pre {...fade}>
@@ -123,11 +152,16 @@ function MarkdownCodeBlock({ code, language }: MarkdownCodeBlockProps) {
  * none of its own utilities reach the reply.
  */
 export const CHAT_MARKDOWN_COMPONENTS = {
-  h1: ({ children }: MarkdownChildrenProps) => <h1>{children}</h1>,
-  h2: ({ children }: MarkdownChildrenProps) => <h2>{children}</h2>,
-  h3: ({ children }: MarkdownChildrenProps) => <h3>{children}</h3>,
-  h4: ({ children }: MarkdownChildrenProps) => <h4>{children}</h4>,
-  h5: ({ children }: MarkdownChildrenProps) => <h5>{children}</h5>,
+  /**
+   * A reply's headings sit two levels under the page's `h1` (the chat's name) and the row's sr-only
+   * `h2`, so a `#` in a reply never adds a second top-level heading. The prose classes keep each
+   * heading typed by its markdown level.
+   */
+  h1: ({ children }: MarkdownChildrenProps) => <h3 className='sim-prose-h1'>{children}</h3>,
+  h2: ({ children }: MarkdownChildrenProps) => <h4 className='sim-prose-h2'>{children}</h4>,
+  h3: ({ children }: MarkdownChildrenProps) => <h5>{children}</h5>,
+  h4: ({ children }: MarkdownChildrenProps) => <h6>{children}</h6>,
+  h5: ({ children }: MarkdownChildrenProps) => <h6>{children}</h6>,
   h6: ({ children }: MarkdownChildrenProps) => <h6>{children}</h6>,
   strong: ({ children }: MarkdownChildrenProps) => <strong>{children}</strong>,
   hr: () => <hr />,
@@ -145,14 +179,10 @@ export const CHAT_MARKDOWN_COMPONENTS = {
     )
   },
   td({ children, style }: TdProps) {
-    return (
-      <td style={{ textAlign: style?.textAlign }} className='whitespace-nowrap'>
-        {children}
-      </td>
-    )
+    return <td style={{ textAlign: style?.textAlign }}>{children}</td>
   },
   code({ children, className }: MarkdownChildrenProps) {
-    const language = className?.match(/language-(\w+)/)?.[1] ?? ''
+    const language = className?.match(/language-(\S+)/)?.[1] ?? ''
     const code = extractTextContent(children)
     if (!code) {
       return (
