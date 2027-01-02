@@ -235,10 +235,11 @@ export const ResourceOptions = memo(function ResourceOptions({
       )}
       <SelectionHostContext value={selectionHost}>
         <div className='flex flex-wrap items-center gap-x-2 gap-y-2'>
-          {/* One wrap rule on a narrow bar: the search keeps Filter and Sort on its row, and the
-            page's actions and an aside wrap to the rows below, so the field keeps its
-            placeholder and the filters sit in one place on every page. A wide bar stays one row
-            while its groups fit beside the search's floor, then the trailing groups wrap. */}
+          {/* One wrap rule on a narrow bar: the search keeps Filter, Sort and the page's actions
+            (icon faces there) on its row; a trailing status, a selection and an aside wrap to the
+            rows below, so the field keeps its placeholder and the filters sit in one place on
+            every page. A wide bar stays one row while its groups fit beside the search's floor,
+            then the trailing groups wrap. */}
           {search && <SearchSection search={search} />}
           {/* What is applied leads the bar, after the search. A rule chip removes its rule; the
             compound chip opens the filter panel. */}
@@ -320,7 +321,9 @@ export const ResourceOptions = memo(function ResourceOptions({
                   'flex min-w-0 flex-wrap items-center gap-1 empty:hidden @4xl/toolbar:flex-nowrap',
                   search &&
                     !asideEnd &&
-                    (hasEnd ? 'md:@max-lg/toolbar:-mr-2' : 'md:@max-4xl/toolbar:-mr-2'),
+                    (trailing
+                      ? 'md:@max-lg/toolbar:-mr-2'
+                      : !hasEnd && 'md:@max-4xl/toolbar:-mr-2'),
                   menusRight && 'ml-auto'
                 )}
               >
@@ -385,7 +388,9 @@ export const ResourceOptions = memo(function ResourceOptions({
                 'flex shrink-0 items-center gap-1 md:-mr-2',
                 !menusRight && 'ml-auto',
                 search &&
-                  '@max-lg/toolbar:order-2 @max-lg/toolbar:basis-full @max-lg/toolbar:justify-end'
+                  (trailing
+                    ? '@max-lg/toolbar:order-2 @max-lg/toolbar:basis-full @max-lg/toolbar:justify-end'
+                    : '@max-lg/toolbar:has-[[data-selection]>*]:order-2 @max-lg/toolbar:has-[[data-selection]>*]:basis-full @max-lg/toolbar:has-[[data-selection]>*]:justify-end')
               )}
             >
               {trailing}
