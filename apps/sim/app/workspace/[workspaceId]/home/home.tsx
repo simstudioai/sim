@@ -164,6 +164,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
     messages,
     isChatHistoryPending,
     retryChatHistory,
+    isChatUnavailable,
     isRetryingChatHistory,
     isSending,
     sendMessage,
@@ -202,7 +203,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
       view: 'mothership',
       request_id: getCurrentRequestId(),
     })
-    void stopGeneration().catch(() => {})
+    void stopGeneration()
   }, [workspaceId, getCurrentRequestId, stopGeneration])
 
   const handleSubmit = useCallback(
@@ -344,7 +345,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
   // used to return early, which meant the resource panel and its toggle did
   // not exist until the first message — so there was no way to open a resource
   // while composing the very prompt that needed one.
-  const showEmptyState = !hasMessages && !isChatLoading && !retryChatHistory
+  const showEmptyState = !hasMessages && !isChatLoading && !retryChatHistory && !isChatUnavailable
 
   return (
     <ChatResourcePanel
@@ -419,6 +420,9 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
             isLoading={isChatLoading}
             onRetryLoad={retryChatHistory}
             isRetryingLoad={isRetryingChatHistory}
+            chatUnavailable={
+              isChatUnavailable ? { newChatHref: `/workspace/${workspaceId}/home` } : undefined
+            }
             onSubmit={handleSubmit}
             onStopGeneration={handleStopGeneration}
             messageQueue={messageQueue}
