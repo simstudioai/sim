@@ -79,7 +79,7 @@ const FIXES = {
   'smooth-scroll':
     'A scroll that follows a keypress (arrowing through a list) passes no `behavior`, so it lands at once; any other smooth scroll takes `behavior: smoothScrollBehavior()` from `@sim/emcn`, which is instant under reduced motion (.claude/rules/sim-styling.md "Tailwind" 5).',
   'viewport-motion':
-    "Drop the camera tween under reduced motion: `duration: prefersReducedMotion() ? 0 : ms` (`prefersReducedMotion` from `@sim/emcn`). React Flow animates the viewport in JavaScript, which the global reduced-motion CSS cannot stop (.claude/rules/sim-styling.md \"Tailwind\" 5).",
+    'Drop the camera tween under reduced motion: `duration: prefersReducedMotion() ? 0 : ms` (`prefersReducedMotion` from `@sim/emcn`). React Flow animates the viewport in JavaScript, which the global reduced-motion CSS cannot stop (.claude/rules/sim-styling.md "Tailwind" 5).',
   'render-browser-global':
     'For a browser value that never changes after load, read it as `useHydrated() && read()` (`@/hooks/use-hydrated`): false on the server and during hydration, the browser value after. For one that changes, subscribe with `useSyncExternalStore(subscribe, read, () => serverValue)`, whose server snapshot keeps the server render and hydration in step. A hook initializer runs during the server render, where `window` and `document` do not exist, so the page throws.',
 }

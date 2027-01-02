@@ -195,7 +195,7 @@ const FIXES = {
   'button-edge':
     "Drop the negative margin and pass `edge='start'` (a control leading its row) or `edge='end'` (one ending it): the control moves by its own inset, so its glyph or label sits on the content edge and its hover fill reaches past it (.claude/rules/sim-styling.md \"Optical alignment\").",
   'main-landmark':
-    "Render this as a `div`: `WorkspaceChrome`'s content pane is the page's one `main` landmark, and the access-denied shells that replace the chrome own theirs (.claude/rules/sim-components.md \"Landmarks\").",
+    'Render this as a `div`: `WorkspaceChrome`\'s content pane is the page\'s one `main` landmark, and the access-denied shells that replace the chrome own theirs (.claude/rules/sim-components.md "Landmarks").',
   'destructive-item':
     'Mark the Delete/Remove row destructive: `variant=\'destructive\'` on a `DropdownMenuItem`, `destructive: true` on a menu action (or build it with `deleteAction(fn, { label })` from `…/components/row-actions`), never a hand-coloured className (.claude/rules/emcn-components.md "DropdownMenu").',
 }

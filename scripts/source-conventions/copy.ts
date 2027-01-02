@@ -241,7 +241,7 @@ const FIXES = {
   'locale-format':
     'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat`/`NumberFormat`/`RelativeTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
   'busy-reason-literal':
-    "Import the busy reason from its one definition, the exported `const` that holds `'Wait for the current change to finish'`, instead of retyping it (.claude/rules/sim-ui-copy.md \"Tooltip\").",
+    'Import the busy reason from its one definition, the exported `const` that holds `\'Wait for the current change to finish\'`, instead of retyping it (.claude/rules/sim-ui-copy.md "Tooltip").',
 }
 
 type CopyRule = keyof typeof FIXES
@@ -2509,7 +2509,9 @@ const CHECKS: Array<Check<CopyRule>> = [
   },
   {
     wants: (f) =>
-      (f.inSim || f.path.startsWith('packages/emcn/src/')) && !f.test && f.source.includes(BUSY_REASON),
+      (f.inSim || f.path.startsWith('packages/emcn/src/')) &&
+      !f.test &&
+      f.source.includes(BUSY_REASON),
     find: (f, program) => findBusyReasonLiterals(f.path, program),
   },
 ]

@@ -132,7 +132,7 @@ const FIXES = {
   'disabled-reason':
     "Say why the control is disabled: `disabledReason` on the `Chip`/`ChipLink`/`Button`, or the `disabledReason` key (or `...disabledBy(reason)`) on the menu action. A pending label on the same condition (`saving ? 'Saving…' : 'Save'`) already says why (.claude/rules/sim-styling.md \"Read-only\").",
   'active-aria-current':
-    "Pair `active` with `aria-current={active ? 'page' : undefined}` on the link, so assistive tech hears which page is current, not only sees it (.claude/rules/emcn-components.md \"Component catalogue\").",
+    'Pair `active` with `aria-current={active ? \'page\' : undefined}` on the link, so assistive tech hears which page is current, not only sees it (.claude/rules/emcn-components.md "Component catalogue").',
 }
 
 type ControlsRule = keyof typeof FIXES
@@ -906,7 +906,8 @@ const CHECKS: Array<Check<ControlsRule>> = [
     find: (f, program) => findImeGuards(f.path, program),
   },
   {
-    wants: (f) => f.chrome && f.tsx && /\bactive\b/.test(f.source) && /<(?:Chip)?Link\b/.test(f.source),
+    wants: (f) =>
+      f.chrome && f.tsx && /\bactive\b/.test(f.source) && /<(?:Chip)?Link\b/.test(f.source),
     find: (f, program) => findActiveWithoutAriaCurrent(f.path, program),
   },
 ]

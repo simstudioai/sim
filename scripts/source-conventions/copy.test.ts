@@ -1530,7 +1530,11 @@ describe('busy-reason-literal', () => {
     expect(hits(COMPONENT, source, 'busy-reason-literal')).toEqual([])
     const retyped = "const a = 'Wait for the current change to finish'"
     expect(
-      hits('apps/sim/app/workspace/[workspaceId]/settings/keys.test.tsx', retyped, 'busy-reason-literal')
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/settings/keys.test.tsx',
+        retyped,
+        'busy-reason-literal'
+      )
     ).toEqual([])
   })
 })

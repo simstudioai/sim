@@ -454,7 +454,7 @@ describe('active-aria-current', () => {
     ).toHaveLength(2)
   })
 
-  it("leaves a link with aria-current, active={false}, other elements and tests alone", () => {
+  it('leaves a link with aria-current, active={false}, other elements and tests alone', () => {
     const source = [
       "const a = <ChipLink href={href} active={active} aria-current={active ? 'page' : undefined} />",
       'const b = <ChipLink href={href} active={false} />',

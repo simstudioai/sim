@@ -970,7 +970,11 @@ describe('main-landmark', () => {
       "const b = <div role='main'>{children}</div>",
     ].join('\n')
     expect(
-      lines('apps/sim/app/workspace/[workspaceId]/w/[workflowId]/layout.tsx', source, 'main-landmark')
+      lines(
+        'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/layout.tsx',
+        source,
+        'main-landmark'
+      )
     ).toEqual([1, 2])
     expect(
       lines('apps/sim/app/o/[organizationId]/components/conversation.tsx', source, 'main-landmark')
@@ -990,8 +994,8 @@ describe('main-landmark', () => {
       expect(hits(file, main, 'main-landmark')).toEqual([])
     }
     const other = "const b = <MainPanel role='region'>{main}</MainPanel>"
-    expect(hits('apps/sim/app/workspace/[workspaceId]/home/home.tsx', other, 'main-landmark')).toEqual(
-      []
-    )
+    expect(
+      hits('apps/sim/app/workspace/[workspaceId]/home/home.tsx', other, 'main-landmark')
+    ).toEqual([])
   })
 })
