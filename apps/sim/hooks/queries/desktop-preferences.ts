@@ -3,7 +3,6 @@
 import { useCallback, useEffect } from 'react'
 import type { DesktopPreferences } from '@sim/desktop-bridge'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { usePathname, useRouter } from 'next/navigation'
 import { getDesktopBridge } from '@/lib/desktop'
 
 const desktopPreferenceKeys = {
@@ -25,24 +24,19 @@ async function fetchDesktopPreferences(): Promise<DesktopPreferences> {
 }
 
 /**
- * The desktop app's preferences for a desktop-only settings page. Outside the desktop app it
- * sends the page to General, which sits beside every desktop section.
+ * The desktop app's preferences, kept current when the shell changes full file access. Outside
+ * the desktop app it stays idle.
  */
 export function useDesktopPreferences() {
-  const pathname = usePathname()
-  const router = useRouter()
   const queryClient = useQueryClient()
 
-  useEffect(() => {
-    const bridge = getDesktopBridge()
-    if (!bridge) {
-      router.replace(pathname.replace(/\/[^/]+$/, '/general'))
-      return
-    }
-    return bridge.settings.onFullFileAccessChanged?.((next) =>
-      queryClient.setQueryData(desktopPreferenceKeys.all, next)
-    )
-  }, [router, pathname, queryClient])
+  useEffect(
+    () =>
+      getDesktopBridge()?.settings.onFullFileAccessChanged?.((next) =>
+        queryClient.setQueryData(desktopPreferenceKeys.all, next)
+      ),
+    [queryClient]
+  )
 
   return useQuery({
     queryKey: desktopPreferenceKeys.all,
