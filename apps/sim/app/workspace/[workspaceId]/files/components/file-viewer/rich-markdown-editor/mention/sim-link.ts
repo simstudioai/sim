@@ -1,4 +1,5 @@
-import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
+import { workspaceResourcePath, type WorkspaceResourceType } from '@/lib/resources'
+import type { MentionKind } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/mention/types'
 
 /**
  * The link scheme for `@`-mention links — `[label](sim:<kind>/<id>)`. Matches the chat composer's
@@ -12,13 +13,24 @@ export function toSimHref(kind: string, id: string): string {
 }
 
 /**
- * Resolves the in-app route for a clicked `sim:` mention, or `null` when the kind has no navigable
- * destination. Each path matches the entity's real route: files open the file detail view,
- * folders/skills deep-link the file browser / skills modal via their query params, the rest hit their
- * `[id]` route. Integrations are intentionally non-navigable — a mention's id is a block *type*
- * (`gmail_v2`), which isn't a routable resource (no per-type page; it maps to zero-or-many
- * credentials), so the chip stays display-only.
+ * The resource page each mention kind opens. Integrations are intentionally non-navigable — a
+ * mention's id is a block *type* (`gmail_v2`), which maps to zero-or-many credentials, so the chip
+ * stays display-only.
  */
+const MENTION_RESOURCE_TYPES: Record<MentionKind, WorkspaceResourceType | null> = {
+  file: 'file',
+  folder: 'filefolder',
+  table: 'table',
+  knowledge: 'knowledgebase',
+  workflow: 'workflow',
+  skill: 'skill',
+  integration: null,
+}
+
+/** Resolves the in-app route for a clicked `sim:` mention, or `null` when its kind has none. */
 export function simLinkPath(workspaceId: string, kind: string, id: string): string | null {
-  return isWorkspaceResourceKind(kind) ? workspaceResourcePath(workspaceId, kind, id) : null
+  const type = Object.hasOwn(MENTION_RESOURCE_TYPES, kind)
+    ? MENTION_RESOURCE_TYPES[kind as MentionKind]
+    : null
+  return type ? workspaceResourcePath({ workspaceId, type, id }) : null
 }

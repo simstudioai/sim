@@ -24,6 +24,7 @@ import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { hasActiveFilters } from '@/lib/logs/filters'
 import { getTriggerOptions } from '@/lib/logs/get-trigger-options'
+import { workspaceResourcePath } from '@/lib/resources'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
@@ -92,7 +93,6 @@ import {
   RunStatusText,
   STATUS_CONFIG,
   TriggerLabel,
-  workflowEditorPath,
 } from './utils'
 
 const LOGS_PER_PAGE = 50 as const
@@ -467,7 +467,8 @@ export default function Logs() {
 
   const handleOpenWorkflow = useCallback(() => {
     const wfId = contextMenuLog ? resolveLogWorkflowId(contextMenuLog) : null
-    if (wfId) window.open(workflowEditorPath(workspaceId, wfId), '_blank')
+    if (wfId)
+      window.open(workspaceResourcePath({ workspaceId, type: 'workflow', id: wfId }), '_blank')
   }, [contextMenuLog, workspaceId])
 
   const cancelExecution = useCancelExecution(workspaceId)

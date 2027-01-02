@@ -37,7 +37,11 @@ export const GET = defineV2JsonRoute({
   present: ({ workflow, workspaceId, folderPath, inputs, inputSchema }) => ({
     data: {
       id: workflow.id,
-      webUrl: workspaceResourceWebUrl(getBaseUrl(), workspaceId, 'workflow', workflow.id),
+      webUrl: workspaceResourceWebUrl(getBaseUrl(), {
+        workspaceId,
+        type: 'workflow',
+        id: workflow.id,
+      }),
       name: workflow.name,
       description: workflow.description,
       folderPath,
@@ -66,7 +70,11 @@ export const PATCH = defineV2JsonRoute({
   present: ({ workflow, workspaceId, folderPath, deployment }) => ({
     data: {
       id: workflow.id,
-      webUrl: workspaceResourceWebUrl(getBaseUrl(), workspaceId, 'workflow', workflow.id),
+      webUrl: workspaceResourceWebUrl(getBaseUrl(), {
+        workspaceId,
+        type: 'workflow',
+        id: workflow.id,
+      }),
       name: workflow.name,
       description: workflow.description,
       folderPath,

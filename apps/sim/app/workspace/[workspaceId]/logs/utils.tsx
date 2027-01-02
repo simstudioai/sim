@@ -74,11 +74,6 @@ export function isRetryableLog(log: {
   )
 }
 
-/** Path to a workflow in the editor. */
-export function workflowEditorPath(workspaceId: string, workflowId: string): string {
-  return `/workspace/${workspaceId}/w/${workflowId}`
-}
-
 /** Focus inside these keeps Arrow keys and Enter from moving the selected log or span. */
 export const LIST_KEYS_OWNER_SELECTOR =
   '[role="menu"],[role="listbox"],[role="dialog"],[role="alertdialog"]'
