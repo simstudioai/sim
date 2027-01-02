@@ -216,6 +216,15 @@ interface TabStripBaseProps {
   ) => void
   /** In-flow controls pinned to the far end; use `TabStripAction` for icon actions. */
   endActions?: ReactNode
+  /** What the tabs switch between, for assistive tech ("Resources", "Browser tabs"). */
+  label?: string
+  /**
+   * Prefix of every tab's element id, so the content the tabs control can name the active tab
+   * with {@link tabStripTabId}. Defaults to a generated one.
+   */
+  idPrefix?: string
+  /** Id of the `tabpanel` the tabs control; each tab points at it with `aria-controls`. */
+  panelId?: string
   /** Defaults to `floating`. See {@link TabStripVariant}. */
   variant?: TabStripVariant
   /** Larger labels and targets for content navigation, such as dashboard sections. */
@@ -235,6 +244,11 @@ interface TabStripBaseProps {
    *   ellipsizes at.
    */
   className?: string
+}
+
+/** Element id of a tab in a strip given `idPrefix`, for the controlled panel's `aria-labelledby`. */
+export function tabStripTabId(idPrefix: string, tabId: string): string {
+  return `${idPrefix}-${encodeURIComponent(tabId)}`
 }
 
 /**
@@ -272,6 +286,7 @@ export function tabDropIndex(
 
 interface TabProps {
   buttonId: string
+  panelId?: string
   tab: TabStripItem
   variant: TabStripVariant
   /**
@@ -307,6 +322,7 @@ interface TabProps {
 const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
   {
     buttonId,
+    panelId,
     tab,
     variant,
     showDivider,
@@ -336,10 +352,11 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       size='sm'
       role='tab'
       aria-selected={Boolean(tab.active)}
+      aria-controls={panelId}
       aria-keyshortcuts={closeable ? 'Delete' : undefined}
       aria-label={
         tab.attention && !tab.active
-          ? `${tab.title}, Background activity`
+          ? `${tab.title}, background activity`
           : tab.pinned
             ? tab.title
             : undefined
@@ -514,11 +531,15 @@ export function TabStrip({
   onTabDragStart,
   newTabControl,
   endActions,
+  label = 'Tabs',
+  idPrefix,
+  panelId,
   variant = 'floating',
   dividers = true,
   className,
 }: TabStripProps) {
-  const stripId = useId()
+  const generatedId = useId()
+  const stripId = idPrefix ?? generatedId
   const stripRef = useRef<HTMLDivElement>(null)
   const scrollNodeRef = useRef<HTMLDivElement>(null)
   const draggedIdRef = useRef<string | null>(null)
@@ -871,7 +892,8 @@ export function TabStrip({
     return (
       <Tab
         key={tab.id}
-        buttonId={`${stripId}-${encodeURIComponent(tab.id)}`}
+        buttonId={tabStripTabId(stripId, tab.id)}
+        panelId={panelId}
         tab={tab}
         variant={variant}
         showDivider={dividers && variant === 'floating' && isBareTab(tab) && isBareTab(previous)}
@@ -944,9 +966,9 @@ export function TabStrip({
       {tabs.length > 0 && (
         <div
           role='tablist'
-          aria-label='Tabs'
+          aria-label={label}
           aria-owns={[...pinnedTabs, ...regularTabs]
-            .map((tab) => `${stripId}-${encodeURIComponent(tab.id)}`)
+            .map((tab) => tabStripTabId(stripId, tab.id))
             .join(' ')}
           className='sr-only'
         />
