@@ -11,11 +11,13 @@ import {
   subscribeWaitForUserAnswers,
 } from '@/lib/mothership/tools/wait-for-user'
 import { requestTerminalFocus } from '@/lib/terminal/focus'
+import { terminalResourceId } from '@/lib/terminal/resource-id'
 import {
   finishTerminalHandoff,
   isTerminalAvailable,
   switchTerminal,
 } from '@/lib/terminal/transport'
+import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 
 const logger = createLogger('WaitForUserCard')
@@ -123,11 +125,13 @@ interface TerminalHandoffCardProps {
 
 /**
  * A terminal handoff: a command waits on a prompt only the user can answer (a password, a
- * confirmation). Open terminal shows that shell and gives it the keyboard; Done hands control
- * back. Both act on the chat the user is looking at, which is the one whose shell is waiting.
+ * confirmation). Open terminal opens the panel on that shell's tab and gives it the keyboard; Done
+ * hands control back. Both act on the chat the user is looking at, which is the one whose shell is
+ * waiting.
  */
 export function TerminalHandoffCard({ terminalId, reason, waiting }: TerminalHandoffCardProps) {
   const [handedBack, setHandedBack] = useState(false)
+  const { onWorkspaceResourceSelect } = useChatSurface()
   // Outside the desktop app there is no shell to hand back; history still recaps.
   if (waiting && !isTerminalAvailable()) return null
 
@@ -145,6 +149,11 @@ export function TerminalHandoffCard({ terminalId, reason, waiting }: TerminalHan
         label: 'Open terminal',
         onClick: () => {
           void switchTerminal(terminalId).catch(() => toast.error("Couldn't open terminal"))
+          onWorkspaceResourceSelect({
+            type: 'terminal',
+            id: terminalResourceId(terminalId),
+            title: 'Terminal',
+          })
           requestTerminalFocus(terminalId)
         },
       }}
