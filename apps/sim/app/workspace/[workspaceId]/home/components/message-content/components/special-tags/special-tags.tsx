@@ -571,14 +571,23 @@ function isCredentialItemData(value: unknown): value is CredentialItemData {
   return typeof value.value === 'string'
 }
 
+/** Controls older turns stored that no longer exist: skipped, so the rest of their card shows. */
+const RETIRED_CREDENTIAL_TAG_TYPES: ReadonlySet<unknown> = new Set([
+  'browser_takeover',
+  'terminal_handoff',
+])
+
 /**
  * Parses a `<credential>` body and normalizes a singleton object to one row.
- * Empty arrays and arrays containing one invalid control reject the whole card.
+ * Empty arrays and arrays containing one invalid control reject the whole card; a retired control
+ * is skipped.
  */
 export function parseCredentialTagBody(body: string): CredentialTagData | null {
   try {
     const parsed = JSON.parse(body) as unknown
-    const items = Array.isArray(parsed) ? parsed : [parsed]
+    const items = (Array.isArray(parsed) ? parsed : [parsed]).filter(
+      (item) => !(isRecordLike(item) && RETIRED_CREDENTIAL_TAG_TYPES.has(item.type))
+    )
     if (items.some((item) => isRecordLike(item) && item.connectorType !== undefined))
       return parseSearchConnectionBody(body)
     return items.length > 0 && items.every(isCredentialItemData) ? items : null

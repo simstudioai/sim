@@ -196,6 +196,7 @@ export function Browser() {
                 id='browser-search-suggestions'
                 checked={preferences.browserSearchSuggestionsEnabled ?? true}
                 disabled={searchSuggestionsPending || !enabled}
+                disabledReason={offReason}
                 onCheckedChange={(checked) => void setSearchSuggestionsEnabled(checked)}
               />
             </SettingsRow>

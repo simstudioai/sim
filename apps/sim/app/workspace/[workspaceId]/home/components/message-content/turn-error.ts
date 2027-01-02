@@ -1,10 +1,8 @@
 import { isRecordLike } from '@sim/utils/object'
+import { MOTHERSHIP_ERROR_FALLBACK } from '@/lib/mothership/chat/error-tag'
 
 const OPEN_TAG = '<mothership-error>'
 const CLOSE_TAG = '</mothership-error>'
-
-/** What a failed turn says when its error tag carries no readable message. */
-export const TURN_ERROR_FALLBACK = "Couldn't get response"
 
 interface TrailingTurnError {
   /** The text before the error tag. */
@@ -29,5 +27,5 @@ export function splitTrailingTurnError(text: string | undefined): TrailingTurnEr
     const data: unknown = JSON.parse(body)
     if (isRecordLike(data) && typeof data.message === 'string') message = data.message.trim()
   } catch {}
-  return { content: trimmed.slice(0, start), message: message || TURN_ERROR_FALLBACK }
+  return { content: trimmed.slice(0, start), message: message || MOTHERSHIP_ERROR_FALLBACK }
 }
