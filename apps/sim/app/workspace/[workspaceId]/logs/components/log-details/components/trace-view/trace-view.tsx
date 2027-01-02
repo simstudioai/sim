@@ -490,8 +490,7 @@ const TraceDetailPane = memo(function TraceDetailPane({
     span.provider
   )
   const bgColor = adjustBgForContrast(rawBgColor)
-  const isRootWorkflow = span.type?.toLowerCase() === 'workflow'
-  const hasError = isRootWorkflow ? hasUnhandledErrorInTree(span) : hasErrorInTree(span)
+  const hasError = isRoot ? hasUnhandledErrorInTree(span) : hasErrorInTree(span)
   const isDirectError = span.status === 'error'
   const isModelSpan = span.type?.toLowerCase() === 'model'
 
