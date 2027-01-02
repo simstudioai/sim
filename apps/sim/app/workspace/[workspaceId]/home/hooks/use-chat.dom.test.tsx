@@ -2622,10 +2622,10 @@ describe('useChat remount send recovery', () => {
     queryClient.setQueryData(mothershipChatKeys.detail(otherChat.id), otherChat)
     const root = createRoot(document.createElement('div'))
     mountedRoots.push(root)
-    let shownChatId: string | undefined
+    const shown: { chatId?: string } = {}
     let result: ReturnType<typeof useChat> | undefined
     function Probe() {
-      result = useChat('ws-1', shownChatId)
+      result = useChat('ws-1', shown.chatId)
       return null
     }
     const render = () =>
@@ -2656,7 +2656,7 @@ describe('useChat remount send recovery', () => {
       sendingNow = getResult().sendNow(followUp.id)
     })
     await waitFor(() => getResult().dispatchingHeadId === followUp.id)
-    shownChatId = otherChat.id
+    shown.chatId = otherChat.id
     mockUsePathname.mockReturnValue(`/workspace/ws-1/chat/${otherChat.id}`)
     render()
     await act(async () => {
