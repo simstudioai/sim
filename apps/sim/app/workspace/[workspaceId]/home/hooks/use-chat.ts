@@ -2580,7 +2580,6 @@ export function useChat(
         assistantId,
         expectedGen,
         options: options ?? {},
-        setError,
         setPendingMessages,
         setResolvedChatId,
         adoptResolvedChatId,
@@ -4485,6 +4484,8 @@ export function useChat(
           }
         }
 
+        /* The message was sent and its reply broke off. A reconnect that fails says why
+           itself, so this only speaks for a turn it had no stream to reconnect to. */
         const activeStreamId = streamIdRef.current
         if (activeStreamId && gen !== undefined && streamGenRef.current === gen) {
           const succeeded = await retryReconnect({
@@ -4494,9 +4495,10 @@ export function useChat(
             ...(streamTargetChatId ? { targetChatId: streamTargetChatId } : {}),
           })
           if (succeeded) return consumedByTranscript
+        } else if (gen !== undefined && streamGenRef.current === gen) {
+          setError(RECONNECT_TAIL_ERROR)
         }
 
-        setError(chatErrorFrom("Couldn't send message", err))
         if (gen !== undefined && streamGenRef.current === gen) {
           finalize({
             error: true,

@@ -20,7 +20,6 @@ import {
 } from '@/app/workspace/[workspaceId]/home/hooks/stream/turn-model-serialize'
 import type { ResourceEventHandler } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
 import type {
-  ChatError,
   ChatMessage,
   ChatRequestMode,
   ContentBlock,
@@ -117,7 +116,6 @@ export interface StreamLoopDeps {
   expectedGen: number | undefined
   options: StreamLoopOptions
 
-  setError: Dispatch<SetStateAction<ChatError | null>>
   setPendingMessages: Dispatch<SetStateAction<ChatMessage[]>>
   setResolvedChatId: Dispatch<SetStateAction<string | undefined>>
   /** Adopts a server-created chat before any event handler mutates chatIdRef. */
