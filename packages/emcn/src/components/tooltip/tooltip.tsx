@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { createPortal } from 'react-dom'
 import { cn } from '../../lib/cn'
+import { matchesFocusVisible } from '../../lib/keyboard'
 import { prefersReducedMotion } from '../../lib/motion'
 import { TOOLTIP_SURFACE_CLASS } from './styles'
 
@@ -530,12 +531,7 @@ installPressTracker()
  * so a closed menu never leaves a bubble over its trigger (or over a native page beside it).
  */
 function isFocusVisible(element: Element): boolean {
-  if (!lastPressNavigates) return false
-  try {
-    return element.matches(':focus-visible')
-  } catch {
-    return true
-  }
+  return lastPressNavigates && matchesFocusVisible(element)
 }
 
 /**

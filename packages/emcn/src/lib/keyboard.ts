@@ -34,3 +34,15 @@ export function handleKeyboardActivation(
 
   action()
 }
+
+/**
+ * Whether the element matches `:focus-visible`. A browser without the selector throws on it;
+ * there any focus counts as visible, so a reveal meant for keyboard focus still shows.
+ */
+export function matchesFocusVisible(element: Element): boolean {
+  try {
+    return element.matches(':focus-visible')
+  } catch {
+    return true
+  }
+}

@@ -26,6 +26,7 @@ import { CircleInfo } from '../../icons/circle-info'
 import { TriangleAlert } from '../../icons/triangle-alert'
 import { X } from '../../icons/x'
 import { cn } from '../../lib/cn'
+import { matchesFocusVisible } from '../../lib/keyboard'
 import { EASE_IN_OUT, EASE_OUT } from '../../lib/motion'
 import { Button } from '../button/button'
 import { Chip } from '../chip/chip'
@@ -543,7 +544,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={(event) => {
-        if (event.target.matches(':focus-visible')) setFocused(true)
+        if (matchesFocusVisible(event.target)) setFocused(true)
       }}
       onBlur={(event) => {
         const next = event.relatedTarget
