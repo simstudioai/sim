@@ -344,7 +344,13 @@ export function CustomToolModal({
                 : { label: 'Back', onClick: () => setActiveSection('schema'), disabled: isSaving },
             ]}
             primaryAction={{
-              label: isEditing ? (isSaving ? 'Saving…' : 'Save') : isSaving ? 'Creating…' : 'Create',
+              label: isEditing
+                ? isSaving
+                  ? 'Saving…'
+                  : 'Save'
+                : isSaving
+                  ? 'Creating…'
+                  : 'Create',
               onClick: () => void handleSave(),
               disabled: !isSchemaValid || !!schemaError || !canSave || isSaving,
             }}

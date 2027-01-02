@@ -141,8 +141,7 @@ function DefaultMemberLimitForm({
       { orgId: organizationId, creditLimit: parsedLimit },
       {
         onSuccess: onClose,
-        onError: (err) =>
-          setError(getUserFacingErrorMessage(err, "Couldn't update default limit")),
+        onError: (err) => setError(getUserFacingErrorMessage(err, "Couldn't update default limit")),
       }
     )
   }

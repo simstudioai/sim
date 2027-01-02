@@ -192,9 +192,7 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
           required
         />
         <ChipModalError>
-          {addUser.error
-            ? getUserFacingErrorMessage(addUser.error, "Couldn't add user")
-            : null}
+          {addUser.error ? getUserFacingErrorMessage(addUser.error, "Couldn't add user") : null}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

@@ -217,8 +217,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
             ? 'The links changed since your search. Nothing was added. Look again to refresh'
             : isTooMany
               ? `Max ${formatCount(GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS)} changed selections at once. Select fewer, add them, then look again for the rest`
-              : start.error &&
-                getUserFacingErrorMessage(start.error, "Couldn't add links")}
+              : start.error && getUserFacingErrorMessage(start.error, "Couldn't add links")}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
