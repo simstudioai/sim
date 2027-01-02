@@ -116,6 +116,7 @@ function ClientSecretField({
     <div className='flex items-center gap-2'>
       <ChipInput
         id={CLIENT_SECRET_FIELD_ID}
+        aria-required
         type='text'
         className='min-w-0 flex-1'
         value={value}
@@ -682,6 +683,7 @@ export function SsoProviderSettings({
           <SettingsField
             label='Provider ID'
             htmlFor='sso-provider-id'
+            required={!isEditing}
             hint={isEditing ? undefined : "Unique across Sim and can't be changed later"}
             error={
               showErrors && errors.providerId.length > 0 ? errors.providerId.join(' ') : undefined
@@ -695,7 +697,11 @@ export function SsoProviderSettings({
               />
             ) : (
               <ChipCombobox
-                inputProps={{ id: 'sso-provider-id', 'aria-label': 'Provider ID' }}
+                inputProps={{
+                  id: 'sso-provider-id',
+                  'aria-label': 'Provider ID',
+                  'aria-required': true,
+                }}
                 value={formData.providerId}
                 onChange={(value: string) => handleInputChange('providerId', value)}
                 options={PROVIDER_ID_SUGGESTIONS}
@@ -708,12 +714,14 @@ export function SsoProviderSettings({
           <SettingsField
             label='Issuer URL'
             htmlFor='sso-issuer'
+            required
             error={
               showErrors && errors.issuerUrl.length > 0 ? errors.issuerUrl.join(' ') : undefined
             }
           >
             <ChipInput
               id='sso-issuer'
+              aria-required
               type='url'
               placeholder='https://your-identity-provider.com'
               value={formData.issuerUrl}
@@ -732,10 +740,12 @@ export function SsoProviderSettings({
             label='Domain'
             hint='The verified email domain your members use to sign in'
             htmlFor='sso-domain'
+            required
             error={showErrors && errors.domain.length > 0 ? errors.domain.join(' ') : undefined}
           >
             <ChipInput
               id='sso-domain'
+              aria-required
               type='text'
               placeholder='company.com'
               value={formData.domain}
@@ -755,12 +765,14 @@ export function SsoProviderSettings({
               <SettingsField
                 label='Client ID'
                 htmlFor='sso-client-id'
+                required
                 error={
                   showErrors && errors.clientId.length > 0 ? errors.clientId.join(' ') : undefined
                 }
               >
                 <ChipInput
                   id='sso-client-id'
+                  aria-required
                   type='text'
                   value={formData.clientId}
                   name='sso_client_identifier'
@@ -777,6 +789,7 @@ export function SsoProviderSettings({
               <SettingsField
                 label='Client secret'
                 htmlFor={CLIENT_SECRET_FIELD_ID}
+                required={!hasStoredClientSecret || isReplacingClientSecret}
                 hint={
                   isReplacingClientSecret ? 'Replaces the saved secret when you save' : undefined
                 }
@@ -801,11 +814,13 @@ export function SsoProviderSettings({
               <SettingsField
                 label='Scopes'
                 htmlFor='sso-scopes'
+                required
                 hint='Comma-separated'
                 error={showErrors && errors.scopes.length > 0 ? errors.scopes.join(' ') : undefined}
               >
                 <ChipInput
                   id='sso-scopes'
+                  aria-required
                   type='text'
                   placeholder='openid,profile,email'
                   value={formData.scopes}
@@ -875,6 +890,7 @@ export function SsoProviderSettings({
               <SettingsField
                 label='Entry point URL'
                 htmlFor='sso-entry-point'
+                required
                 error={
                   showErrors && errors.entryPoint.length > 0
                     ? errors.entryPoint.join(' ')
@@ -883,6 +899,7 @@ export function SsoProviderSettings({
               >
                 <ChipInput
                   id='sso-entry-point'
+                  aria-required
                   type='url'
                   placeholder='https://idp.example.com/sso/saml'
                   value={formData.entryPoint}
@@ -897,10 +914,12 @@ export function SsoProviderSettings({
               <SettingsField
                 label='Identity provider certificate'
                 htmlFor='sso-cert'
+                required
                 error={showErrors && errors.cert.length > 0 ? errors.cert.join(' ') : undefined}
               >
                 <ChipTextarea
                   id='sso-cert'
+                  aria-required
                   placeholder={'-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----'}
                   value={formData.cert}
                   autoComplete='off'
