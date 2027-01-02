@@ -2,13 +2,15 @@
 
 import {
   Chip,
+  chipContentIconClass,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
+import { Brain, ChevronDown } from '@sim/emcn/icons'
 import {
   MOTHERSHIP_EFFORT_OPTIONS,
   MOTHERSHIP_SIMPLE_EFFORT_OPTIONS,
@@ -26,7 +28,17 @@ interface EffortSelectorProps {
   plan?: boolean
 }
 
-/** Reasoning effort for Build and Plan chat composers: a picker trigger showing the current level. */
+/**
+ * A composer toolbar under 320px shows the trigger as a square brain glyph: its label and chevron
+ * (every child after the glyph) drop out, and the `aria-label` still names the level.
+ */
+const NARROW_TOOLBAR_GLYPH_FACE =
+  '@max-[320px]/input-toolbar:w-[var(--chip-height,30px)] @max-[320px]/input-toolbar:justify-center @max-[320px]/input-toolbar:gap-0 @max-[320px]/input-toolbar:px-0 @max-[320px]/input-toolbar:*:not-first:hidden'
+
+/**
+ * Reasoning effort for Build and Plan chat composers: a picker trigger showing the current level,
+ * or only a glyph in a narrow composer.
+ */
 export function EffortSelector({ plan = false }: EffortSelectorProps) {
   const { chatId } = useChatSurface()
   const { data: chatHistory } = useMothershipChatHistory(chatId)
@@ -49,7 +61,17 @@ export function EffortSelector({ plan = false }: EffortSelectorProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Chip shape='round' rightIcon={ChevronDown} aria-label={`${effortLabel} reasoning effort`}>
+        <Chip
+          shape='round'
+          leftAdornment={
+            <Brain
+              className={cn(chipContentIconClass, 'hidden @max-[320px]/input-toolbar:block')}
+            />
+          }
+          rightIcon={ChevronDown}
+          aria-label={`${effortLabel} reasoning effort`}
+          className={NARROW_TOOLBAR_GLYPH_FACE}
+        >
           {effortLabel}
         </Chip>
       </DropdownMenuTrigger>

@@ -36,6 +36,8 @@ interface AskComposerProps {
   onStop: () => void
   /** Whether there is a meeting going on to catch up with. */
   live: boolean
+  /** Whether the chat already holds a question, so the next one follows up on it. */
+  followUp: boolean
 }
 
 function AskComposer({
@@ -46,6 +48,7 @@ function AskComposer({
   answering,
   onStop,
   live,
+  followUp,
 }: AskComposerProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const canAsk = question.trim() !== '' && !asking
@@ -67,7 +70,7 @@ function AskComposer({
         value={question}
         onChange={onQuestionChange}
         onSubmit={() => onAsk(question)}
-        placeholder='Ask anything…'
+        placeholder={followUp ? 'Ask a follow-up…' : 'Ask about this meeting…'}
         aria-label='Ask about this meeting'
         leadingControls={null}
         submitControl={
@@ -176,7 +179,7 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
         isRetryingLoad={chat.isRetryingChatHistory}
         chatUnavailable={
           chat.isChatUnavailable
-            ? { newChatHref: organizationRoutes(organizationId).home }
+            ? { newChatHref: organizationRoutes(organizationId).search }
             : undefined
         }
         onSubmit={(text) => void ask(text)}
@@ -206,6 +209,7 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
             answering={answering}
             onStop={() => void chat.stopGeneration()}
             live={live}
+            followUp={messages.length > 0}
           />
         }
       />

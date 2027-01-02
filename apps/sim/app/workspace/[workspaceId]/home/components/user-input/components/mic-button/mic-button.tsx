@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useEffect, useRef } from 'react'
-import { Chip, cn, usePrefersReducedMotion } from '@sim/emcn'
+import { Chip, cn, Tooltip, usePrefersReducedMotion } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 
 const WAVEFORM_BAR_COUNT = 5
@@ -79,7 +79,8 @@ function VoiceWaveform({ audioLevels, isListening }: VoiceWaveformProps) {
 
 /**
  * The composer's voice toggle: a round icon chip like its `+` and `/` siblings, selected while
- * listening, when the mic glyph gives way to the live waveform.
+ * listening, when the mic glyph gives way to the live waveform. Its name stays `Voice input` with
+ * `aria-pressed` carrying the state; the tooltip names the action a press takes.
  */
 export const MicButton = memo(function MicButton({
   isListening,
@@ -87,31 +88,40 @@ export const MicButton = memo(function MicButton({
   onToggle,
 }: MicButtonProps) {
   return (
-    <Chip
-      shape='round'
-      iconOnly
-      active={isListening}
-      aria-pressed={isListening}
-      aria-label='Voice input'
-      onClick={onToggle}
-      leftAdornment={
-        <span className='relative flex size-4 items-center justify-center text-[var(--text-icon)]'>
-          <span
-            className={cn(
-              'absolute inset-0 flex items-center justify-center transition-[opacity,filter,scale] duration-300 ease-in-out motion-reduce:transition-none',
-              isListening ? 'scale-100 opacity-100 blur-none' : 'scale-[0.25] opacity-0 blur-[4px]'
-            )}
-          >
-            <VoiceWaveform audioLevels={audioLevels} isListening={isListening} />
-          </span>
-          <Mic
-            className={cn(
-              'size-4 transition-[opacity,filter,scale] duration-300 ease-in-out motion-reduce:transition-none',
-              isListening ? 'scale-[0.25] opacity-0 blur-[4px]' : 'scale-100 opacity-100 blur-none'
-            )}
-          />
-        </span>
-      }
-    />
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <Chip
+          shape='round'
+          iconOnly
+          active={isListening}
+          aria-pressed={isListening}
+          aria-label='Voice input'
+          onClick={onToggle}
+          leftAdornment={
+            <span className='relative flex size-4 items-center justify-center text-[var(--text-icon)]'>
+              <span
+                className={cn(
+                  'absolute inset-0 flex items-center justify-center transition-[opacity,filter,scale] duration-300 ease-in-out motion-reduce:transition-none',
+                  isListening
+                    ? 'scale-100 opacity-100 blur-none'
+                    : 'scale-[0.25] opacity-0 blur-[4px]'
+                )}
+              >
+                <VoiceWaveform audioLevels={audioLevels} isListening={isListening} />
+              </span>
+              <Mic
+                className={cn(
+                  'size-4 transition-[opacity,filter,scale] duration-300 ease-in-out motion-reduce:transition-none',
+                  isListening
+                    ? 'scale-[0.25] opacity-0 blur-[4px]'
+                    : 'scale-100 opacity-100 blur-none'
+                )}
+              />
+            </span>
+          }
+        />
+      </Tooltip.Trigger>
+      <Tooltip.Content>{isListening ? 'Stop listening' : 'Voice input'}</Tooltip.Content>
+    </Tooltip.Root>
   )
 })
