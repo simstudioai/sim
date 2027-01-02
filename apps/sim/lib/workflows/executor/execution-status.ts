@@ -125,7 +125,7 @@ function projectQueueJob(
     deploymentVersion,
     paused: null,
     cost: null,
-    error: status === 'failed' ? (readableJobError(job) ?? 'Execution failed') : null,
+    error: status === 'failed' ? (readableJobError(job) ?? 'Run failed') : null,
     finalOutput:
       input.includeOutput && status === 'completed' ? extractJobFinalOutput(job.output) : null,
     blockOutputs: null,

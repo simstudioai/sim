@@ -40,6 +40,6 @@ export function classifyWorkflowCellTerminalResult(
 
   return {
     status: 'error',
-    error: result.error ?? 'Workflow execution failed',
+    error: result.error ?? 'Workflow run failed',
   }
 }
