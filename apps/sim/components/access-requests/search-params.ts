@@ -3,9 +3,11 @@ import {
   ACCESS_REQUEST_MAX_ID_LENGTH,
   ACCESS_REQUEST_MAX_SEARCH_LENGTH,
 } from '@/lib/access-requests/constants'
-import { parseAsBoundedSearch } from '@/lib/url-state'
 
-const accessRequestSearchParser = parseAsBoundedSearch(ACCESS_REQUEST_MAX_SEARCH_LENGTH)
+const accessRequestSearchParser = createParser({
+  parse: (value) => (value.length <= ACCESS_REQUEST_MAX_SEARCH_LENGTH ? value : null),
+  serialize: String,
+}).withDefault('')
 
 /** Missing IDs mean no request selection or organization context, so there is no default. */
 const accessRequestIdParser = createParser({
