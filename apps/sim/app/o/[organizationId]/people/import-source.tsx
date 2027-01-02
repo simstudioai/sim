@@ -42,6 +42,7 @@ export function ImportSourcePicker({ canProvision, onChoose }: ImportSourcePicke
               return (
                 <ActivityRow
                   key={source}
+                  density='compact'
                   leading={<Icon aria-hidden />}
                   title={name}
                   onOpen={() => onChoose(source)}
