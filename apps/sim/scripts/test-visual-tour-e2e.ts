@@ -4084,21 +4084,17 @@ function buildSteps(editorWorkflowId: string | undefined) {
         path: `${org}/chat/${organizationAgentChatId}`,
         ready: chatReady,
         act: async (page) => {
-          const outsideSidebar = page.locator(`:not(:is(${SIDEBAR}) *)`)
-          const disclosure = page
-            .locator('button[aria-expanded="false"][aria-controls]')
-            .and(outsideSidebar)
+          await page
+            .getByText('Where does the launch stand', { exact: false })
+            .first()
+            .scrollIntoViewIfNeeded()
+          const activity = page
+            .locator('button[aria-expanded][aria-controls][aria-labelledby]')
             .filter({ visible: true })
             .first()
-          await disclosure.scrollIntoViewIfNeeded()
-          await disclosure.click()
-          await expect(
-            page
-              .locator('button[aria-expanded="true"][aria-controls]')
-              .and(outsideSidebar)
-              .filter({ visible: true })
-              .first()
-          ).toBeVisible()
+          await expect(activity).toBeVisible()
+          if ((await activity.getAttribute('aria-expanded')) === 'false') await activity.click()
+          await expect(activity).toHaveAttribute('aria-expanded', 'true')
         },
       },
       {
