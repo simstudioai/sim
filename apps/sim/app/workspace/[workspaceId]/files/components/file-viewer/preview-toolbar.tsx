@@ -11,6 +11,7 @@ import {
 import { ChevronDown, ChevronLeft, ChevronRight, SelectAll, ZoomIn, ZoomOut } from '@sim/emcn/icons'
 import {
   FileControls,
+  useFileControlsEdge,
   useFileControlsHosted,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
 import { FindChip } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
@@ -43,6 +44,7 @@ interface PreviewToolbarProps {
 /** The file's find, page and zoom controls: in the host's bar when it has one, else a line of their own. */
 export function PreviewToolbar({ onFind, navigation, zoom }: PreviewToolbarProps) {
   const hosted = useFileControlsHosted()
+  const hostEdge = useFileControlsEdge()
   /** A single page or slide has nowhere to go, so it draws no page controls. */
   const pageNavigation = (edge?: 'start') =>
     navigation && navigation.total > 1 && <PreviewNavigationControls {...navigation} edge={edge} />
@@ -50,7 +52,7 @@ export function PreviewToolbar({ onFind, navigation, zoom }: PreviewToolbarProps
     return (
       <FileControls>
         {onFind && <FindChip onOpen={onFind} />}
-        {pageNavigation()}
+        {pageNavigation(onFind ? undefined : hostEdge)}
         {zoom && <PreviewZoomMenu {...zoom} />}
       </FileControls>
     )

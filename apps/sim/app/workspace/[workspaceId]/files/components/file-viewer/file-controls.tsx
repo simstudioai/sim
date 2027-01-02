@@ -15,6 +15,8 @@ interface FileControlsHost {
   slot: HTMLElement | null
   setSlot: (slot: HTMLElement | null) => void
   hasControls: boolean
+  /** The slot starts the host's bar, so the first control's glyph sits on the content edge. */
+  leadsBar: boolean
   /** Counts a set of controls in; what it returns counts them out. */
   claim: () => () => void
 }
@@ -22,6 +24,8 @@ interface FileControlsHost {
 const FileControlsContext = createContext<FileControlsHost | null>(null)
 
 interface FileControlsProviderProps {
+  /** Whether the {@link FileControlsSlot} is the first thing in the host's bar. */
+  leadsBar?: boolean
   children: ReactNode
 }
 
@@ -30,7 +34,7 @@ interface FileControlsProviderProps {
  * its own. A host wraps the viewer and its bar in this and places a {@link FileControlsSlot}; with
  * no host, a viewer keeps its own toolbar.
  */
-export function FileControlsProvider({ children }: FileControlsProviderProps) {
+export function FileControlsProvider({ leadsBar = false, children }: FileControlsProviderProps) {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [count, setCount] = useState(0)
   const claim = useCallback(() => {
@@ -38,8 +42,8 @@ export function FileControlsProvider({ children }: FileControlsProviderProps) {
     return () => setCount((current) => current - 1)
   }, [])
   const host = useMemo<FileControlsHost>(
-    () => ({ slot, setSlot, hasControls: count > 0, claim }),
-    [slot, count, claim]
+    () => ({ slot, setSlot, hasControls: count > 0, leadsBar, claim }),
+    [slot, count, leadsBar, claim]
   )
   return <FileControlsContext.Provider value={host}>{children}</FileControlsContext.Provider>
 }
@@ -47,6 +51,11 @@ export function FileControlsProvider({ children }: FileControlsProviderProps) {
 /** Whether the open file has controls for the host's bar, so the bar keeps no empty room. */
 export function useHasFileControls(): boolean {
   return useContext(FileControlsContext)?.hasControls ?? false
+}
+
+/** The first control's `edge`: `'start'` when the slot starts its host's bar. */
+export function useFileControlsEdge(): 'start' | undefined {
+  return useContext(FileControlsContext)?.leadsBar ? 'start' : undefined
 }
 
 /** Whether a host bar takes the open file's controls. */

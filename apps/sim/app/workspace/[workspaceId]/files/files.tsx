@@ -2048,7 +2048,7 @@ function FilesContent() {
             editor (inside FileViewer) publishes the server-authenticated roster and the
             control bar's FileDocAvatars reads it — both must be descendants. */}
         <FileDocRoomProvider>
-          <FileControlsProvider>
+          <FileControlsProvider leadsBar={!viewModeOptions}>
             <Resource>
               <Resource.Header
                 breadcrumbs={fileDetailBreadcrumbs}

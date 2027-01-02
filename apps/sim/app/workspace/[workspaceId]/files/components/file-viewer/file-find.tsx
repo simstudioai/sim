@@ -11,7 +11,10 @@ import {
   type FindController,
   useFindShortcut,
 } from '@/app/workspace/[workspaceId]/components/find-bar'
-import { FileControls } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
+import {
+  FileControls,
+  useFileControlsEdge,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
 
 /**
  * A code or text file's find: its editor's own search, which reaches every line of a virtualized
@@ -36,12 +39,13 @@ interface FindButtonProps {
   onOpen: () => void
 }
 
-/** Opens the open file's find, as Cmd/Ctrl+F does. */
+/** Opens the open file's find, as Cmd/Ctrl+F does. It leads the host's bar when the slot does. */
 export function FindChip({ onOpen }: FindButtonProps) {
+  const edge = useFileControlsEdge()
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <Chip leftIcon={Search} mobileIconOnly onClick={onOpen}>
+        <Chip leftIcon={Search} mobileIconOnly edge={edge} onClick={onOpen}>
           Find
         </Chip>
       </Tooltip.Trigger>
