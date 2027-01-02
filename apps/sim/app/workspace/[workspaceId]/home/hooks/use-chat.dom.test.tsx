@@ -2441,6 +2441,65 @@ describe('useChat remount send recovery', () => {
     expect(getResult().error).toBeNull()
   })
 
+  /**
+   * A message queued behind a running turn goes out when that turn ends. If the chat still holds
+   * that turn for a moment, the refusal is an ordinary busy chat: nothing was stopped, so it is
+   * retried on its own rather than reported as a Stop that failed and held for the user.
+   */
+  it('retries a queued follow-up refused by the turn it queued behind, with no Stop error', async () => {
+    const history: MothershipChatHistory = {
+      id: 'chat-queued-behind-turn',
+      mode: 'agent',
+      title: 'Queued',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
+    state.postBehavior = 'task'
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/mothership/chat' || init?.method !== 'POST') {
+        return fetchStub(input, init)
+      }
+      if (state.postBodies.length === 0) return fetchStub(input, init)
+      state.postBodies.push(JSON.parse(String(init.body)))
+      return Response.json(
+        { error: 'A response is already in progress', activeStreamId: state.liveStream?.streamId },
+        { status: 409 }
+      )
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      void getResult().sendMessage('First')
+    })
+    await waitFor(() => state.liveStream !== undefined)
+    await act(async () => {
+      await getResult().sendMessage('Follow-up')
+    })
+    const streamId = state.liveStream?.streamId as string
+    const complete: MothershipStreamV1EventEnvelope = {
+      v: 1,
+      seq: 2,
+      ts: new Date().toISOString(),
+      type: 'complete',
+      stream: { streamId },
+      payload: { status: MothershipStreamV1CompletionStatus.complete },
+    }
+    await act(async () => {
+      state.liveStream?.controller.enqueue(
+        new TextEncoder().encode(`data: ${JSON.stringify(complete)}\n\n`)
+      )
+      state.liveStream?.controller.close()
+    })
+    await waitFor(() => state.postBodies.length === 2)
+    await waitFor(() => (useMothershipQueueStore.getState().queues[history.id]?.length ?? 0) === 1)
+
+    const [requeued] = useMothershipQueueStore.getState().queues[history.id] ?? []
+    expect(requeued.hold).toBeUndefined()
+    expect(requeued.retry).toBeDefined()
+    expect(getResult().error).toBeNull()
+  })
+
   /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
   it('stops reconnecting once the stream refuses the viewer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
