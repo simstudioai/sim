@@ -107,12 +107,21 @@ export function ChatResourcePanel({
         ?.focus()
     })
   }
-  /** Runs before the browser moves focus out of the now inert panel to the page itself. */
+  const wasCollapsedRef = useRef(isResourceCollapsed)
+  /**
+   * Runs as the panel closes, before the browser moves focus out of the now inert panel to the
+   * page itself. Focus already on the page counts as the panel's: closing the last tab removes the
+   * focused control before this runs.
+   */
   useLayoutEffect(() => {
-    if (!isResourceCollapsed) return
+    const wasCollapsed = wasCollapsedRef.current
+    wasCollapsedRef.current = isResourceCollapsed
+    if (!isResourceCollapsed || wasCollapsed) return
     const chatAreaElement = chatAreaElementRef.current
     const panelElement = chatAreaElement?.querySelector('[data-mothership-panel]')
-    if (!panelElement?.contains(document.activeElement)) return
+    const focused = document.activeElement
+    const focusWasLost = !focused || focused === document.body
+    if (!focusWasLost && !panelElement?.contains(focused)) return
     const opener = openerRef.current
     const target =
       opener && opener.getClientRects().length > 0
