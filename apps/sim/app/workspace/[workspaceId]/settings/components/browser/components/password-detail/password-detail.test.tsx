@@ -15,6 +15,7 @@ const { mockBridge, mockToast } = vi.hoisted(() => ({
 }))
 
 vi.mock('@sim/emcn', () => ({
+  BUSY_DISABLED_REASON: 'Wait for the current change to finish',
   Button: ({
     children,
     disabled,

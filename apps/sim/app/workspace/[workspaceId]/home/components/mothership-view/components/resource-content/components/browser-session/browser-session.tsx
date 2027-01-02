@@ -190,14 +190,6 @@ export function browserSelectionContext({
   }
 }
 
-/**
- * The browser panel. The real agent-browser page is a native view the
- * desktop app overlays EXACTLY on this component's body area — so the page
- * here is fully interactive (real clicks, typing, scrolling), not a video
- * stream. This component's jobs are geometry (continuously reporting the
- * body rect for the overlay to track) and browser chrome (URL bar,
- * back/forward, reload) driven by page-state pushes.
- */
 /** Selects after keyboard or programmatic focus has settled. */
 function selectFocusedOmniboxOnNextFrame(input: HTMLInputElement): number {
   return requestAnimationFrame(() => {
@@ -263,15 +255,15 @@ function browserPermissionPrompt(request: BrowserPermissionRequest): {
 } {
   if ('tabId' in request) {
     return {
-      title: 'Open another website',
-      text: `This page wants to open ${request.origin}. If allowed, it stays allowed for this browser task. Only allow sites you trust`,
+      title: `Allow this page to open ${request.origin}`,
+      text: 'If allowed, it stays allowed for this browser task',
     }
   }
 
   const devices = request.devices.join(' and ')
   return {
     title: `Allow ${request.origin} to use your ${devices}`,
-    text: `If allowed, this page can use your ${devices} until it navigates away. Block if you didn't expect this`,
+    text: `If allowed, this page can use your ${devices} until it navigates away`,
   }
 }
 
@@ -434,6 +426,14 @@ interface OmniboxPointerSelection {
   originY: number
 }
 
+/**
+ * The browser panel. The real agent-browser page is a native view the
+ * desktop app overlays EXACTLY on this component's body area — so the page
+ * here is fully interactive (real clicks, typing, scrolling), not a video
+ * stream. This component's jobs are geometry (continuously reporting the
+ * body rect for the overlay to track) and browser chrome (URL bar,
+ * back/forward, reload) driven by page-state pushes.
+ */
 export function BrowserSession({
   visible,
   scopeId,
@@ -443,6 +443,8 @@ export function BrowserSession({
 }: BrowserSessionProps) {
   const { theme } = useTheme()
   const [themeNoticeVersion, setThemeNoticeVersion] = useState(0)
+  /** A dismissed theme notice stays away for the rest of this panel's life. */
+  const [themeNoticeDismissed, setThemeNoticeDismissed] = useState(false)
   const reportedBrowserThemeRef = useRef<BrowserTheme | null>(null)
   // Read the panel's own bucket instead of the store's active projection.
   // Chat navigation activates the desktop scope in an effect, so the projection
@@ -1492,7 +1494,6 @@ export function BrowserSession({
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align='end'
-              sideOffset={5}
               width='menu'
               // The menu's deferred focus restoration otherwise races the
               // find input opened by its own action and returns focus here.
@@ -1580,8 +1581,12 @@ export function BrowserSession({
             />
           </div>
         )}
-        {themeNoticeVersion > 0 && (
-          <BrowserThemeNotice key={themeNoticeVersion} scopeId={scopeId} />
+        {themeNoticeVersion > 0 && !themeNoticeDismissed && hasPage && !pageState?.issue && (
+          <BrowserThemeNotice
+            key={themeNoticeVersion}
+            scopeId={scopeId}
+            onDismiss={() => setThemeNoticeDismissed(true)}
+          />
         )}
         <BrowserContinueSignInNotice controller={continueSignIn} />
         {pageState?.appLaunchNotice && (
@@ -1616,6 +1621,10 @@ export function BrowserSession({
             issue={pageState.issue}
             focusRecovery={visible}
             onReload={() => sendBrowserPanelAction('reload', {}, scopeId)}
+            onBack={
+              pageState.canGoBack ? () => sendBrowserPanelAction('back', {}, scopeId) : undefined
+            }
+            onOpenSettings={() => navigateToSettings({ section: 'browser' })}
           />
         )}
         {panelVisible && displacedScopeId === scopeId && (
@@ -1626,7 +1635,7 @@ export function BrowserSession({
             <EmptyState
               title='In use by another window'
               inset='page'
-              description='Click to use it in this window'
+              description='Use it in this window'
             />
           </section>
         )}

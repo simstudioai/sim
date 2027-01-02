@@ -51,9 +51,21 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
   return (
     <span className={cn('relative flex items-center justify-center', className)}>
       {agentWorking ? (
-        <Spinner className='text-[var(--brand-blue)]' />
+        <span
+          role='img'
+          aria-label='Sim is using this tab'
+          className='flex size-full items-center justify-center'
+        >
+          <Spinner className='text-[var(--brand-blue)]' />
+        </span>
       ) : tab?.issue ? (
-        <CircleAlert className='size-4 text-[var(--text-icon)]' />
+        <span
+          role='img'
+          aria-label='Page problem'
+          className='flex size-full items-center justify-center'
+        >
+          <CircleAlert className='size-4 text-[var(--text-icon)]' />
+        </span>
       ) : tab?.audible || tab?.muted ? (
         <span
           role='img'
@@ -75,7 +87,13 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
             />
           )}
           {showSpinner ? (
-            <Spinner />
+            <span
+              role='img'
+              aria-label='Loading'
+              className='flex size-full items-center justify-center'
+            >
+              <Spinner />
+            </span>
           ) : !faviconLoaded || faviconFailed ? (
             <Globe className='size-4 text-[var(--text-icon)]' />
           ) : null}

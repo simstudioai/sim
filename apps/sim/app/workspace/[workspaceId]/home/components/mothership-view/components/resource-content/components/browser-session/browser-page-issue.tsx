@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react'
 import type { BrowserPageIssue } from '@sim/browser-protocol'
 import { Chip, cn, focusRingClass } from '@sim/emcn'
-import { RefreshCw } from '@sim/emcn/icons'
+import { ArrowLeft, RefreshCw, Settings } from '@sim/emcn/icons'
 
 interface BrowserPageIssueProps {
   issue: BrowserPageIssue
   onReload: () => void
+  /** Goes back a page; absent when there is no page to go back to. */
+  onBack?: () => void
+  onOpenSettings: () => void
   focusRecovery: boolean
 }
 
@@ -14,6 +17,11 @@ interface BrowserPageIssueCopy {
   detail: string
   suggestions: string[]
   code: string
+  /**
+   * The step the advice leads with, offered before Try again: `back` where reloading only hits
+   * the same block, `settings` where the fix is in Browser settings.
+   */
+  lead?: 'back' | 'settings'
 }
 
 function hostnameFromUrl(url: string): string {
@@ -34,7 +42,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   if (issue.kind === 'crashed') {
     return {
       headline: 'This page crashed',
-      detail: `${hostname} ran into a problem and closed unexpectedly.`,
+      detail: `${hostname} ran into a problem and closed unexpectedly`,
       suggestions: ['Reloading the page', 'Closing other tabs if this keeps happening'],
       code: issue.reason === 'oom' ? 'RENDERER_OUT_OF_MEMORY' : 'RENDERER_CRASHED',
     }
@@ -42,7 +50,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   if (issue.kind === 'unresponsive') {
     return {
       headline: "This page isn't responding",
-      detail: `${hostname} stopped responding.`,
+      detail: `${hostname} stopped responding`,
       suggestions: ['Waiting a moment', 'Reloading the page'],
       code: 'RENDERER_UNRESPONSIVE',
     }
@@ -51,7 +59,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   if (issue.refusal === 'private-network') {
     return {
       headline: 'Sim blocked this page',
-      detail: `${hostname} is on a private network, which Sim's browser can't open.`,
+      detail: `${hostname} is on a private network, which Sim's browser can't open`,
       suggestions: ['Checking the address'],
       code: 'PRIVATE_NETWORK_BLOCKED',
     }
@@ -59,17 +67,19 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   if (issue.refusal === 'password-in-address') {
     return {
       headline: 'Sim blocked this page',
-      detail: `A page tried to send a filled-in password to ${hostname} in a web address.`,
+      detail: `A page tried to send a filled-in password to ${hostname} in a web address`,
       suggestions: ['Going back to the sign-in page'],
       code: 'PASSWORD_IN_ADDRESS_BLOCKED',
+      lead: 'back',
     }
   }
   if (issue.refusal === 'cross-session-form') {
     return {
       headline: 'Sim blocked this page',
-      detail: `A form can't be sent between Sim and another site. It didn't reach ${hostname}.`,
+      detail: `A form can't be sent between Sim and another site. It didn't reach ${hostname}`,
       suggestions: ['Going back to the previous page'],
       code: 'CROSS_SESSION_FORM_BLOCKED',
+      lead: 'back',
     }
   }
 
@@ -77,7 +87,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   if (code.startsWith('ERR_CERT_') || code === 'ERR_SSL_PINNED_KEY_NOT_IN_CERT_CHAIN') {
     return {
       headline: "Your connection isn't private",
-      detail: `The security certificate for ${hostname} couldn't be verified.`,
+      detail: `The security certificate for ${hostname} couldn't be verified`,
       suggestions: ['Checking your device clock', 'Contacting the site administrator'],
       code,
     }
@@ -85,7 +95,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   if (code === 'ERR_BAD_SSL_CLIENT_AUTH_CERT' || code.startsWith('ERR_SSL_CLIENT_AUTH_')) {
     return {
       headline: "This site can't provide a secure connection",
-      detail: `${hostname} didn't accept your login certificate, or none was provided.`,
+      detail: `${hostname} didn't accept your login certificate, or none was provided`,
       suggestions: ['Contacting the site administrator'],
       code,
     }
@@ -95,8 +105,8 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
       headline: "This site can't provide a secure connection",
       detail:
         code === 'ERR_SSL_VERSION_OR_CIPHER_MISMATCH' || code === 'ERR_SSL_OBSOLETE_CIPHER'
-          ? `${hostname} uses an unsupported security protocol.`
-          : `${hostname} sent an invalid response.`,
+          ? `${hostname} uses an unsupported security protocol`
+          : `${hostname} sent an invalid response`,
       suggestions: ['Checking the address', 'Contacting the site administrator'],
       code,
     }
@@ -108,7 +118,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   ) {
     return {
       headline: "This site can't be reached",
-      detail: "The configured proxy server couldn't be reached.",
+      detail: "The configured proxy server couldn't be reached",
       suggestions: ['Checking the proxy settings', 'Checking the network connection'],
       code,
     }
@@ -122,7 +132,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   ) {
     return {
       headline: "This site can't be reached",
-      detail: `${hostname} is unavailable from this network.`,
+      detail: `${hostname} is unavailable from this network`,
       suggestions: ['Checking the address', 'Checking firewall and network settings'],
       code,
     }
@@ -132,24 +142,26 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
     case 'ERR_TOO_MANY_REDIRECTS':
       return {
         headline: "This page isn't working",
-        detail: `${hostname} redirected you too many times.`,
+        detail: `${hostname} redirected you too many times`,
         suggestions: ['Deleting cookies in Browser settings', 'Reloading the page'],
         code,
+        lead: 'settings',
       }
     case 'ERR_CACHE_MISS':
       return {
         headline: 'Confirm form resubmission',
-        detail: `${hostname} shows the result of a form, and Sim doesn't resend forms automatically.`,
+        detail: `${hostname} shows the result of a form, and Sim doesn't resend forms automatically`,
         suggestions: [
           'Going back and sending the form again',
           'Reloading to open it without the form',
         ],
         code,
+        lead: 'back',
       }
     case 'ERR_CONNECTION_REFUSED':
       return {
         headline: "This site can't be reached",
-        detail: `${hostname} refused to connect.`,
+        detail: `${hostname} refused to connect`,
         suggestions: ['Checking the connection', 'Checking the address'],
         code,
       }
@@ -157,14 +169,14 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
     case 'ERR_NAME_RESOLUTION_FAILED':
       return {
         headline: "This site can't be reached",
-        detail: `${hostname} couldn't be found.`,
+        detail: `${hostname} couldn't be found`,
         suggestions: ['Checking the address', 'Checking the DNS and network connection'],
         code,
       }
     case 'ERR_INTERNET_DISCONNECTED':
       return {
         headline: "You're offline",
-        detail: 'Check your internet connection and try again.',
+        detail: "Sim's browser can't reach the internet",
         suggestions: ['Checking network cables and Wi-Fi', 'Reconnecting to the internet'],
         code,
       }
@@ -172,14 +184,14 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
     case 'ERR_CONNECTION_TIMED_OUT':
       return {
         headline: "This site can't be reached",
-        detail: `${hostname} took too long to respond.`,
+        detail: `${hostname} took too long to respond`,
         suggestions: ['Checking the connection', 'Trying again in a moment'],
         code,
       }
     default:
       return {
         headline: "This site can't be reached",
-        detail: `${hostname} couldn't be reached.`,
+        detail: `${hostname} couldn't be reached`,
         suggestions: ['Checking the address', 'Checking the connection'],
         code,
       }
@@ -198,7 +210,13 @@ function isFocusFree(): boolean {
 }
 
 /** Replaces a hidden native page and optionally claims renderer focus for keyboard recovery. */
-export function BrowserPageIssueView({ issue, onReload, focusRecovery }: BrowserPageIssueProps) {
+export function BrowserPageIssueView({
+  issue,
+  onReload,
+  onBack,
+  onOpenSettings,
+  focusRecovery,
+}: BrowserPageIssueProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const copy = browserPageIssueCopy(issue)
 
@@ -234,6 +252,16 @@ export function BrowserPageIssueView({ issue, onReload, focusRecovery }: Browser
           Error code: <span className='font-mono'>{copy.code}</span>
         </p>
         <div className='mt-3 flex items-center gap-2'>
+          {copy.lead === 'back' && onBack && (
+            <Chip leftIcon={ArrowLeft} onClick={onBack}>
+              Back
+            </Chip>
+          )}
+          {copy.lead === 'settings' && (
+            <Chip leftIcon={Settings} onClick={onOpenSettings}>
+              Browser settings
+            </Chip>
+          )}
           <Chip leftIcon={RefreshCw} onClick={onReload}>
             Try again
           </Chip>

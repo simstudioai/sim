@@ -16,6 +16,7 @@ const { mockBridge, mockSearch } = vi.hoisted(() => ({
 }))
 
 vi.mock('@sim/emcn', () => ({
+  BUSY_DISABLED_REASON: 'Wait for the current change to finish',
   EmptyLine: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   sectionItemsClass: () => '',
   ActivityRow: ({
