@@ -30,7 +30,7 @@
  *   `getUserFacingErrorMessage`, `getErrorMessage` or a `describe…Error` helper, or an
  *   `errorFallback` prop or key) that ends `. Try again` or `. Try again.` (the fallback stands
  *   alone; the retry is the control's); and `Re-run`/`Rerun` in any sink `copy-period` reads,
- *   JSX text or a toast title (a domain re-run is `Run again`). A `Plus`-led control (`leftIcon={Plus}`, `icon={Plus}`,
+ *   JSX text, a toast title or an `aria-label` (a domain re-run is `Run again`). A `Plus`-led control (`leftIcon={Plus}`, `icon={Plus}`,
  *   a menu item's `icon: Plus`) whose literal label opens `Create ` reads `New …`. Product copy
  *   (UI modules outside the email templates) also never ends in `!`, says `successfully`, opens
  *   `Are you sure`, reads `Go back` or `Create new …`/`Add new …` (a create command is `New …`),
@@ -131,8 +131,9 @@
  *   (not the email templates), that names an implementation term: `Mothership`, `Copilot` (not
  *   `GitHub Copilot`), `principal` (not `Service principal`), `use case`, `seat class`,
  *   `workspace key`, `orchestrat…`, `subblock`, `hydrat…`, `payload`, `enum`, `UUID`, `tag slot`,
- *   `partial results`, `loaded options` or `execution(s)` (a run; the deploy API tab's
- *   `Start execution` names the API call and stays).
+ *   `partial results`, `loaded options` or `execution(s)`/`execute(d|s)`/`executing` (a run; the
+ *   deploy API tab's `Start execution` names the API call and stays). An `aria-label` is read
+ *   too: a screen reader speaks it.
  * - `page-description-period` (`sim-ui-copy.md` "Auth subtitle", "Error or public page"): the
  *   `description` (or `subtitle`) of an `AuthHeader`, `AuthStatusContent`, `DesktopHandoffShell`,
  *   `PublicFileAuthShell`, `ErrorShell` or `WorkspaceStatusCard` that does not end in `.` or `…`.
@@ -1736,10 +1737,10 @@ const INTERNAL_TERM_PATTERNS: WordingPattern[] = [
     fix: 'name what the person sees, not how the code works',
   },
   {
-    pattern: /\bexecutions?\b/i,
+    pattern: /\bexecut(?:e[sd]?|ing|ions?)\b/i,
     // The deploy modal's API tab names the `POST …/execute` call its example runs.
     unless: /^Start execution$/,
-    fix: "'run' / 'runs'",
+    fix: "'run' / 'runs' / 'ran' / 'running'",
   },
 ]
 
@@ -1754,16 +1755,17 @@ const UI_WORDING_PATTERNS: WordingPattern[] = [
 /**
  * Product copy that matches a wording rule's patterns, in the sinks `copy-period` reads (copy
  * props and keys, copy-named locals, copy helpers and maps, error fallbacks and setters) plus JSX
- * text and a toast's title. A tooltip's `content` and an `aria-label` are not read. With
- * `errors`, the message of an error the code throws is read too: `getUserFacingErrorMessage`
- * shows it as written. On a public page only the patterns marked `publicPages` are read.
+ * text and a toast's title. A tooltip's `content` is not read, nor an `aria-label` unless
+ * `ariaLabels`. With `errors`, the message of an error the code throws is read too:
+ * `getUserFacingErrorMessage` shows it as written. On a public page only the patterns marked
+ * `publicPages` are read.
  */
 function findCopyWording(
   file: string,
   program: Node,
   rule: 'copy-voice' | 'ui-internal-terms' | 'ui-copy',
   allPatterns: WordingPattern[],
-  { publicPage = false, errors = false } = {}
+  { publicPage = false, errors = false, ariaLabels = false } = {}
 ): Violation[] {
   const patterns = publicPage ? allPatterns.filter((p) => p.publicPages) : allPatterns
   const violations: Violation[] = []
@@ -1799,7 +1801,9 @@ function findCopyWording(
       flag(node, 'JSX text', node)
     } else if (node.type === 'JSXAttribute') {
       const prop = jsxAttributeName(node)
-      if (prop && isOneLineProp(prop)) flag(node, prop, node.value as Node)
+      if (prop && (isOneLineProp(prop) || (ariaLabels && prop === 'aria-label'))) {
+        flag(node, prop, node.value as Node)
+      }
     } else if (node.type === 'VariableDeclarator') {
       const id = node.id as Node
       if (id.type === 'Identifier' && namedOneLine(id.name as string, true, node.init as Node)) {
@@ -2386,7 +2390,9 @@ const CHECKS: Array<Check<CopyRule>> = [
       !f.path.startsWith(EMAIL_TEMPLATES) &&
       INTERNAL_TERM_PATTERNS.some(({ pattern }) => pattern.test(f.source)),
     find: (f, program) =>
-      findCopyWording(f.path, program, 'ui-internal-terms', INTERNAL_TERM_PATTERNS),
+      findCopyWording(f.path, program, 'ui-internal-terms', INTERNAL_TERM_PATTERNS, {
+        ariaLabels: true,
+      }),
   },
   {
     wants: (f) => isClientCode(f) && /Error\(/.test(f.source),
@@ -2443,7 +2449,8 @@ const CHECKS: Array<Check<CopyRule>> = [
       isProductCopy(f) &&
       !f.path.startsWith(EMAIL_TEMPLATES) &&
       UI_WORDING_PATTERNS.some(({ pattern }) => pattern.test(f.source)),
-    find: (f, program) => findCopyWording(f.path, program, 'ui-copy', UI_WORDING_PATTERNS),
+    find: (f, program) =>
+      findCopyWording(f.path, program, 'ui-copy', UI_WORDING_PATTERNS, { ariaLabels: true }),
   },
   {
     wants: (f) =>

@@ -871,8 +871,9 @@ describe('ui-copy: fallbacks, re-runs, create starters and search placeholders',
       "const refreshLabel = single ? 'Re-run cell' : `Re-run ${count} cells`",
       "const a = { label: 'Rerun workflow' }",
       'const b = <Chip>Re-run all</Chip>',
+      "const c = <Button aria-label='Rerun cell' />",
     ].join('\n')
-    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 1, 2, 3])
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 1, 2, 3, 4])
   })
 
   it('leaves Run again and identifiers alone', () => {
@@ -936,8 +937,9 @@ describe('ui-internal-terms', () => {
       "const ROLE_LABELS = { search: 'Seat class: search' }",
       "const d = <Banner text='Send the payload again' />",
       "const e = { revokeConsequence: 'Its workspace key stops working' }",
+      "const f = <Chip aria-label='Open Copilot' />",
     ].join('\n')
-    expect(lines(COMPONENT, source, 'ui-internal-terms')).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(lines(COMPONENT, source, 'ui-internal-terms')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
   })
 
   it("reads an object segment's text in a segmented body once", () => {
@@ -952,7 +954,7 @@ describe('ui-internal-terms', () => {
       "const b = { description: 'Sign in to GitHub Copilot' }",
       "const c = { description: 'Principles for review' }",
       "logger.info('Mothership payload hydrated')",
-      "const d = <Chip aria-label='Copilot' />",
+      "const d = <Chip aria-label='GitHub Copilot' />",
       "const url = '/api/copilot/chat'",
     ].join('\n')
     expect(hits(COMPONENT, allowed, 'ui-internal-terms')).toEqual([])
@@ -967,6 +969,18 @@ describe('ui-internal-terms', () => {
       "const e = { value: 'execution' }",
     ].join('\n')
     expect(lines(COMPONENT, source, 'ui-internal-terms')).toEqual([1, 2, 3])
+  })
+
+  it('flags execute, executed, executes and executing in copy, identifiers and keys left alone', () => {
+    const source = [
+      "const a = { label: 'Execute workflow' }",
+      "const b = <Field hint='Runs it executes in the background' />",
+      'const c = <p>Executed 3 minutes ago</p>',
+      "const d = <Button aria-label='Executing' />",
+      "const e = { status: 'executing', value: 'execute' }",
+      'const f = isExecuting ? <p>Run</p> : null',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-internal-terms')).toEqual([1, 2, 3, 4])
   })
 
   it('reads product copy and emcn: not lib, API routes or tests', () => {
