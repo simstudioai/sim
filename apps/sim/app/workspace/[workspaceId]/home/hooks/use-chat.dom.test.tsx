@@ -2078,16 +2078,11 @@ describe('useChat remount send recovery', () => {
       description: 'Fast Search is unavailable for this request',
     })
     expect(getResult().isSending).toBe(false)
-    expect(
-      getResult()
-        .messages.filter((message) => message.role === 'user')
-        .map((message) => message.content)
-    ).toEqual(['Find Orion'])
-    expect(
-      getResult()
-        .messages.flatMap((message) => message.contentBlocks ?? [])
-        .some((block) => block.type === 'stopped')
-    ).toBe(false)
+    /** The refused message waits in the queue for the user, never as a stopped turn. */
+    expect(getResult().messages).toEqual([])
+    expect(allQueuedMessages()).toEqual([
+      expect.objectContaining({ content: 'Find Orion', hold: 'refused' }),
+    ])
     expect(fetch.mock.calls.some(([input]) => String(input).includes('/stream'))).toBe(false)
   })
 
@@ -2714,6 +2709,35 @@ describe('useChat remount send recovery', () => {
     })
     expect(allQueuedMessages()).toEqual([])
     expect(state.postBodies).toHaveLength(1)
+  })
+
+  /**
+   * The first message of a new chat is refused. It goes back to the queue marked as not delivered,
+   * as a refused message in an existing chat does, instead of lingering only on screen until the
+   * next send replaces it.
+   */
+  it('returns a refused first message of a new chat to its queue', async () => {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/mothership/chat' || init?.method !== 'POST') {
+        return fetchStub(input, init)
+      }
+      state.postBodies.push(JSON.parse(String(init.body)))
+      return Response.json({ error: 'That file type is not supported' }, { status: 400 })
+    })
+    const { getResult } = renderUseChat()
+    await act(async () => {
+      await getResult().sendMessage('Summarize this')
+    })
+    await waitFor(() => !getResult().isSending)
+
+    expect(allQueuedMessages()).toEqual([
+      expect.objectContaining({ content: 'Summarize this', hold: 'refused' }),
+    ])
+    expect(getResult().messages).toEqual([])
+    expect(getResult().error).toEqual({
+      title: "Couldn't send message",
+      description: 'That file type is not supported',
+    })
   })
 
   /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
