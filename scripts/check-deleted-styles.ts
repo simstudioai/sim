@@ -35,8 +35,11 @@
  *   `[--x:…]` class), no `'--x'` string (a style key, `setProperty('--x', …)`), and no template
  *   that builds the name (`` `--lane-${i}` `` covers `--lane-…`). A deny-list only catches the
  *   names it lists; this catches a typo (`var(--text-mutd)`) or half a rename. A read with a
- *   fallback (`var(--x, 0px)`) is meant to work unset, and Radix's `--radix-*` and Tailwind's
- *   internal `--tw-*` properties are set at runtime, so none of those is counted.
+ *   fallback (`var(--x, 0px)`) is meant to work unset, and none of these is counted either:
+ *   Radix's `--radix-*` and Tailwind's internal `--tw-*` properties (set at runtime), React Flow's
+ *   `--xy-*` properties (its stylesheet declares them), and the exact names the installed
+ *   Tailwind's default theme declares (`--spacing`, `--color-red-500`, `--font-mono`; read from
+ *   `tailwindcss/theme.css`, so `--text-mutd` is still caught).
  *
  * A comment that names a deleted class or token points the next reader at it, so `deleted-class`
  * (its class list), `deleted-token` and `canvas-token` read comments; say what changed in the commit
@@ -50,6 +53,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -323,16 +327,38 @@ export function findUnreadTokens(
 /** A read with no fallback: `var(--x)` or `bg-(--x)`; `var(--x, 0px)` is meant to work unset. */
 const READ_WITHOUT_FALLBACK = /(?:\bvar\(\s*|-\()--([a-zA-Z][\w-]*)(?![\w-])(?!\s*,)/g
 
-/** Properties a library sets at runtime: Radix's measured sizes and Tailwind's internals. */
-const RUNTIME_TOKEN = /^(?:radix|tw)-/
+/**
+ * Properties a library declares: Radix's measured sizes and Tailwind's internals (set at runtime),
+ * and React Flow's `--xy-*` (declared in its stylesheet).
+ */
+const LIBRARY_TOKEN = /^(?:radix|tw|xy)-/
+
+/**
+ * The names Tailwind's default theme declares (`spacing`, `color-red-500`, `font-mono`, …), read
+ * from the `tailwindcss` that `apps/sim` resolves, so the list follows the installed version.
+ */
+function tailwindThemeTokens(): Set<string> {
+  const resolve = createRequire(path.join(ROOT, 'apps/sim/package.json')).resolve
+  let themePath: string
+  try {
+    themePath = resolve('tailwindcss/theme.css')
+  } catch {
+    throw new Error(
+      'check-deleted-styles reads tailwindcss/theme.css to exempt its theme variables; run `bun install` first'
+    )
+  }
+  return declaredTokens(readFileSync(themePath, 'utf8'))
+}
 
 /**
  * Reads, in any of the `sources`, of a custom property none of them declares: as `--x:`, as a
  * `'--x'` string (a style key, `setProperty`), or through a template building the name
- * (`` `--lane-${i}` `` declares every `--lane-…`).
+ * (`` `--lane-${i}` `` declares every `--lane-…`). `libraryTokens` are exact names a dependency's
+ * stylesheet declares (Tailwind's default theme).
  */
 export function findUndeclaredTokens(
-  sources: ReadonlyArray<{ file: string; source: string }>
+  sources: ReadonlyArray<{ file: string; source: string }>,
+  libraryTokens: ReadonlySet<string> = new Set()
 ): Finding[] {
   const declared = new Set<string>()
   const builtPrefixes: string[] = []
@@ -346,7 +372,7 @@ export function findUndeclaredTokens(
     source.split('\n').forEach((text, index) => {
       for (const match of text.matchAll(READ_WITHOUT_FALLBACK)) {
         const name = match[1]
-        if (declared.has(name) || RUNTIME_TOKEN.test(name)) continue
+        if (declared.has(name) || libraryTokens.has(name) || LIBRARY_TOKEN.test(name)) continue
         if (builtPrefixes.some((prefix) => name.startsWith(prefix))) continue
         findings.push({
           file,
@@ -406,7 +432,7 @@ function main(): void {
       sources.filter(({ file }) => file.endsWith('.css')),
       sources
     ),
-    ...findUndeclaredTokens(sources),
+    ...findUndeclaredTokens(sources, tailwindThemeTokens()),
   ]
   if (findings.length > 0) {
     console.error(

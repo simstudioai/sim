@@ -199,7 +199,7 @@ Surfaces: page `--bg`; a field or secondary button `--surface-2` (white light, `
 
 One token per role: a fill whose surface step differs by theme is a role alias in `globals.css` (`--surface-tint`, `--surface-field-tag`, `--surface-tile`, `--surface-code`, `--surface-raised` for a selected segment, `--surface-detail-card` for a bordered card on a details panel), never a `dark:bg-[var(--surface-N)]` swap at the call site. A new role adds its alias to every palette block, and a role that goes away leaves every block: `check:deleted-styles` (`unread-token`) fails a declared custom property nothing reads.
 
-A `var(--x)` resolves to nothing when no stylesheet declares `--x`, so the element silently loses its colour or size: `check:deleted-styles` fails a read of a deleted token, a declared token nothing reads (`unread-token`), and a read of one nothing declares (`undeclared-token`; a `var(--x, fallback)` and Radix's `--radix-*` are fine).
+A `var(--x)` resolves to nothing when no stylesheet declares `--x`, so the element silently loses its colour or size: `check:deleted-styles` fails a read of a deleted token, a declared token nothing reads (`unread-token`), and a read of one nothing declares (`undeclared-token`). Not counted: a `var(--x, fallback)`, Radix's `--radix-*`, Tailwind's internal `--tw-*`, React Flow's `--xy-*`, and the exact names the installed Tailwind's default theme declares (`--spacing`, `--color-red-500`, `--font-mono`; read from `tailwindcss/theme.css`).
 
 ## Exemptions
 

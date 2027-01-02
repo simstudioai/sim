@@ -134,4 +134,18 @@ describe('check-deleted-styles', () => {
     ]
     expect(findUndeclaredTokens(sources)).toEqual([])
   })
+
+  it("leaves React Flow's --xy-* and the exact names of Tailwind's default theme alone, not their lookalikes", () => {
+    const theme = new Set(['spacing', 'color-red-500', 'font-mono'])
+    const app = [
+      "const a = 'stroke-(--xy-edge-stroke) h-[calc(var(--spacing)*4)]'",
+      "const b = { color: 'var(--color-red-500)', fontFamily: 'var(--font-mono)' }",
+      "const c = 'text-[var(--color-red-550)] p-(--spacings)'",
+    ].join('\n')
+    expect(
+      findUndeclaredTokens([{ file: APP, source: app }], theme).map(
+        ({ line, message }) => `${line} ${message.split(':')[0]}`
+      )
+    ).toEqual(['3 undeclared-token `--color-red-550`', '3 undeclared-token `--spacings`'])
+  })
 })
