@@ -189,6 +189,9 @@
  *   reads the picked option's label for one and `N selected` for more, which `selectionSummary`
  *   from `@sim/emcn` writes and Combobox and ChipDropdown already show. A selection bar's
  *   `N selected` is not a picker's and is not read.
+ * - `required-mark` (`sim-styling.md` "Chip Components (consumer usage)"): in a UI or emcn module
+ *   other than emcn's `Label`, a JSX element whose only content is `*` (text or a string child): a
+ *   hand-rolled required marker. `Label`'s `required` renders the one muted, `aria-hidden` marker.
  * - `busy-reason-literal` (`sim-ui-copy.md` "Tooltip"): the string `'Wait for the current change to
  *   finish'` in an `apps/sim` or emcn module anywhere but its one definition, emcn's
  *   `export const BUSY_DISABLED_REASON` in `chip-modal.tsx`. Every control paused by a change in flight gives the same reason, so the copies
@@ -263,6 +266,8 @@ const FIXES = {
     "Drop `(optional)` from the field's title or label: an optional field carries no marker, and a field the form can't submit without passes `required` (the title's `*` and `aria-required`) (.claude/rules/sim-styling.md \"Chip Components (consumer usage)\").",
   'selection-summary':
     'Drop the hand-written trigger text: Combobox and ChipDropdown already show the picked label for one and `N selected` for more. Where a picker must name its picks itself, write `selectionSummary(count, firstLabel)` from `@sim/emcn` (.claude/rules/emcn-components.md "Multi-select trigger text").',
+  'required-mark':
+    'Pass `required` to the field\'s label instead of writing its `*`: emcn `Label` (through `SettingsField`, `ChipModalField` or a bare `Label`) renders the one muted marker, and the caller sets `aria-required` on the control (.claude/rules/sim-styling.md "Chip Components (consumer usage)").',
   'busy-reason-literal':
     'Import `BUSY_DISABLED_REASON` from `@sim/emcn` instead of retyping `\'Wait for the current change to finish\'` (.claude/rules/sim-ui-copy.md "Tooltip").',
 }
@@ -2400,8 +2405,8 @@ function isProductCopy(f: { path: string; test: boolean; ui: boolean; shell: boo
   return f.ui || isClientState(f.path, f.test) || (f.shell && !f.test)
 }
 
-/** A field title or label that marks the field optional in its own text. */
-const OPTIONAL_MARKER = /\(optional\)\s*$/i
+/** A field title or label that marks the field optional in its own text, with or without a hint inside. */
+const OPTIONAL_MARKER = /\(optional\b[^)]*\)/i
 
 /** Props and keys that title a field. */
 const FIELD_TITLE_PROPS = new Set(['title', 'label'])
@@ -2490,6 +2495,31 @@ function findSelectionSummaries(file: string, program: Node): Violation[] {
     if (COUNT_NOUN_SELECTED.test(tail.text)) flag(tail)
   }
   return violations.sort((a, b) => a.line - b.line)
+}
+
+/** The module that holds the required-field marker's one rendering. */
+const REQUIRED_MARK_MODULE = 'packages/emcn/src/components/label/label.tsx'
+
+/** An element whose only content is a `*`, written as JSX text or a string child. */
+function isAsteriskElement(node: Node): boolean {
+  const children = (node.children as Node[]).filter(
+    (child) => child.type !== 'JSXText' || (child.value as string).trim() !== ''
+  )
+  if (children.length !== 1) return false
+  const [child] = children
+  if (child.type === 'JSXText') return (child.value as string).trim() === '*'
+  if (child.type !== 'JSXExpressionContainer') return false
+  return stringValue(unwrap(child.expression as Node))?.trim() === '*'
+}
+
+/** A hand-rolled required-field `*`: every one renders through emcn `Label`'s `required`. */
+function findRequiredMarks(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement' || !isAsteriskElement(node)) return
+    violations.push({ rule: 'required-mark', file, line: lineOf(node), detail: '*' })
+  })
+  return violations
 }
 
 /** The reason every control paused by a change in flight gives. */
@@ -2689,12 +2719,17 @@ const CHECKS: Array<Check<CopyRule>> = [
     find: (f, program) => findLocaleFormatting(f.path, program, { hostLocaleOnly: true }),
   },
   {
-    wants: (f) => f.ui && !isPublicPage(f.path, f.source) && /\(optional\)/i.test(f.source),
+    wants: (f) => f.ui && !isPublicPage(f.path, f.source) && /\(optional\b/i.test(f.source),
     find: (f, program) => findOptionalMarkers(f.path, program),
   },
   {
     wants: (f) => f.ui && /\bselected\b/.test(f.source),
     find: (f, program) => findSelectionSummaries(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.chrome && f.path !== REQUIRED_MARK_MODULE && /\*\s*(?:['"`]\s*\})?\s*<\//.test(f.source),
+    find: (f, program) => findRequiredMarks(f.path, program),
   },
   {
     wants: (f) =>

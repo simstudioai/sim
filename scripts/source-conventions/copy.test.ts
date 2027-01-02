@@ -635,6 +635,19 @@ describe('optional-marker', () => {
     ])
   })
 
+  it('flags an (optional, …) marker that carries a hint inside it', () => {
+    const source = [
+      "const a = <SettingsField label='Endpoint (optional, S3-compatible stores)' />",
+      `const b = <SettingsField label='Column (optional, defaults to "DATA")' />`,
+      "const c = { label: 'Tags (Optional, comma-separated)' }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'optional-marker')).toEqual([
+      'Endpoint (optional, S3-compatible stores)',
+      'Column (optional, defaults to "DATA")',
+      'Tags (Optional, comma-separated)',
+    ])
+  })
+
   it('leaves placeholders, ids, mid-title mentions and computed titles alone', () => {
     const source = [
       "const a = <ChipInput placeholder='Select one or more folders (optional)' />",
@@ -653,6 +666,38 @@ describe('optional-marker', () => {
     )
     const block = "const b = { title: 'Monitor ID (optional)' }"
     expect(hits('apps/sim/blocks/blocks/datadog.ts', block, 'optional-marker')).toEqual([])
+  })
+})
+
+describe('required-mark', () => {
+  const COMPONENT = 'apps/sim/ee/workspace-forking/components/fork-sync/fork-sync-view.tsx'
+
+  it('flags a hand-rolled required asterisk, as JSX text or a string child', () => {
+    const source = [
+      "const a = <Label>Name<span className='ml-0.5'>*</span></Label>",
+      "const b = <Label>{title}{required && <span aria-hidden className='ml-0.5'> * </span>}</Label>",
+      "const c = <span className='ml-1 text-[var(--text-error)]'>{'*'}</span>",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'required-mark')).toEqual([1, 2, 3])
+  })
+
+  it('leaves Label required, other glyphs and asterisks inside longer text alone', () => {
+    const source = [
+      'const a = <Label required>{title}</Label>',
+      'const b = <span>Use * as a wildcard</span>',
+      'const c = <code>**</code>',
+      "const d = <FileUpload acceptedTypes='*' />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'required-mark')).toEqual([])
+  })
+
+  it('covers UI modules and emcn, except the one marker in emcn Label', () => {
+    const mark = "const a = <Label>Name<span className='ml-0.5'>*</span></Label>"
+    expect(
+      hits('packages/emcn/src/components/chip-modal/chip-modal.tsx', mark, 'required-mark')
+    ).toHaveLength(1)
+    expect(hits('packages/emcn/src/components/label/label.tsx', mark, 'required-mark')).toEqual([])
+    expect(hits('apps/sim/app/workspace/form.test.tsx', mark, 'required-mark')).toEqual([])
   })
 })
 
