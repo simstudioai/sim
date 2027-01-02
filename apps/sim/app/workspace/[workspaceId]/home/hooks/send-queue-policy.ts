@@ -93,6 +93,11 @@ export function holdsPlace(message: QueuedMothershipMessage): boolean {
   return message.hold !== 'refused' && !message.steeredInto
 }
 
+/** Whether a message is a steer waiting on its run whose run has not confirmed applying it. */
+export function steerUndecided(message: QueuedMothershipMessage): boolean {
+  return Boolean(message.steeredInto) && !message.steerApplied
+}
+
 /** The payload of a send, without fields it does not set. */
 export function sendPayload(source: SendPayload): SendPayload {
   return {

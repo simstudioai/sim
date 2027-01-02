@@ -379,6 +379,13 @@ export const copilotChatSteerContract = defineRouteContract({
   response: { mode: 'json', schema: SteerV2Response },
 })
 
+/**
+ * The error code a chat send's turn admission answers (409) when the turn's id names an input a run
+ * of the chat already applied as a steer: the message is in that run, so the refused turn is no
+ * failure. The worker's stream answers the same code as an error event.
+ */
+export const INPUT_APPLIED_CODE = 'input_applied'
+
 /** What became of a steer, read without sending it; refusals answer as the steer route's do. */
 export const copilotChatSteerDispositionContract = defineRouteContract({
   method: 'POST',
