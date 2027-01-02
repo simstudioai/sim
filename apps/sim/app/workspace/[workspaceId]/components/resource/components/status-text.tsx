@@ -20,8 +20,13 @@ const TONE_BACKGROUND_CLASS: Record<StatusTone, string> = {
   failed: 'bg-[var(--text-error)]',
 }
 
+interface StatusDotProps {
+  tone: StatusTone
+  className?: string
+}
+
 /** The one status dot, in a {@link StatusTone}'s ink: a filter option's or a row's mark. */
-export function StatusDot({ tone, className }: { tone: StatusTone; className?: string }) {
+export function StatusDot({ tone, className }: StatusDotProps) {
   return (
     <span
       aria-hidden
