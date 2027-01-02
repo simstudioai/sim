@@ -28,7 +28,7 @@ const Switch = React.memo(
           notifyModalEdit()
         }}
         className={cn(
-          'peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-[var(--switch-unchecked)] transition-colors before:absolute before:inset-[-12px] before:content-[""] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[state=checked]:bg-[var(--switch-checked)]',
+          'peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-[var(--switch-unchecked)] transition-colors before:absolute before:-inset-3 before:content-[""] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[state=checked]:bg-[var(--switch-checked)]',
           focusRingOutsetClass,
           'forced-colors:border forced-colors:border-[ButtonText] forced-colors:bg-[Canvas] forced-colors:data-[disabled]:border-[GrayText] forced-colors:data-[state=checked]:border-[Highlight] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:data-[disabled]:data-[state=checked]:border-[GrayText] forced-colors:data-[disabled]:data-[state=checked]:bg-[GrayText]',
           className

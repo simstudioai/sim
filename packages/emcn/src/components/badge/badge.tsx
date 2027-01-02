@@ -184,7 +184,7 @@ function Badge({
             onClick={onRightIconClick}
             aria-label={rightIconLabel ?? 'Remove'}
             className={cn(
-              'relative flex shrink-0 items-center rounded-xs opacity-80 transition-opacity before:absolute before:inset-[-8px] before:content-[""] hover-hover:opacity-100',
+              'relative flex shrink-0 items-center rounded-xs opacity-80 transition-opacity before:absolute before:-inset-2 before:content-[""] hover-hover:opacity-100',
               focusRingOutsetClass
             )}
           >

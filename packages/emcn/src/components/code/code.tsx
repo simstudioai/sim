@@ -475,7 +475,7 @@ const CollapseButton = memo(function CollapseButton({ isCollapsed, onClick }: Co
       type='button'
       onClick={onClick}
       className={cn(
-        'relative flex h-5.25 w-3 cursor-pointer items-center justify-center border-none bg-transparent p-0 text-[var(--text-muted)] before:absolute before:inset-[-10px] before:content-[""] hover-hover:text-[var(--text-secondary)]',
+        'relative flex h-5.25 w-3 cursor-pointer items-center justify-center border-none bg-transparent p-0 text-[var(--text-muted)] before:absolute before:-inset-2.5 before:content-[""] hover-hover:text-[var(--text-secondary)]',
         focusRingOutsetClass
       )}
       aria-label={isCollapsed ? 'Expand' : 'Collapse'}

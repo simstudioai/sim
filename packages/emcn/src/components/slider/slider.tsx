@@ -46,7 +46,7 @@ const Slider = React.forwardRef<React.ElementRef<typeof SliderPrimitive.Root>, S
         aria-labelledby={labelledBy}
         aria-valuetext={valueText}
         className={cn(
-          'relative block size-3.5 cursor-pointer rounded-full bg-[var(--text-primary)] shadow-subtle transition-colors before:absolute before:inset-[-15px] before:content-[""] forced-colors:bg-[ButtonText]',
+          'relative block size-3.5 cursor-pointer rounded-full bg-[var(--text-primary)] shadow-subtle transition-colors before:absolute before:-inset-3.75 before:content-[""] forced-colors:bg-[ButtonText]',
           focusRingOutsetClass
         )}
       />

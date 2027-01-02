@@ -472,7 +472,7 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
           type='target'
           position={Position.Left}
           id={WORKFLOW_TARGET_HANDLE_ID}
-          className={cn(HANDLE_STYLES.horizontal, 'left-[-7px]!', HANDLE_CENTER_Y_CLASS)}
+          className={cn(HANDLE_STYLES.horizontal, '-left-1.75!', HANDLE_CENTER_Y_CLASS)}
         />
       )}
 
@@ -574,7 +574,7 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
           type='source'
           position={Position.Right}
           id={WORKFLOW_SOURCE_HANDLE_ID}
-          className={cn(HANDLE_STYLES.right, 'right-[-7px]!', HANDLE_CENTER_Y_CLASS)}
+          className={cn(HANDLE_STYLES.right, '-right-1.75!', HANDLE_CENTER_Y_CLASS)}
         />
       )}
 

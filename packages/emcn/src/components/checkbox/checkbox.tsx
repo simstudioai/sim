@@ -25,7 +25,7 @@ const checkboxVariants = cva(
   [
     'relative peer flex shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors',
     'border-[var(--switch-unchecked)] bg-transparent',
-    'before:absolute before:inset-[-12px] before:content-[""]',
+    'before:absolute before:-inset-3 before:content-[""]',
     focusRingOutsetClass,
     'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40',
     'data-[state=checked]:border-[var(--surface-primary)] data-[state=checked]:bg-[var(--surface-primary)]',

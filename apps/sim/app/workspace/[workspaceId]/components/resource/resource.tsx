@@ -689,7 +689,7 @@ const ResourceTable = memo(function ResourceTable({
                       onCheckedChange={handleSelectAll}
                       disabled={selectable.disabled}
                       aria-label='Select all'
-                      className='max-md:before:inset-[-15px]'
+                      className='max-md:before:-inset-3.75'
                     />
                   )}
                 </div>
@@ -1108,7 +1108,7 @@ const DataRow = memo(function DataRow({
             onCheckedChange={handleSelectRow}
             disabled={selectable.disabled}
             aria-label={`Select ${rowName || 'row'}`}
-            className='max-md:before:inset-[-15px]'
+            className='max-md:before:-inset-3.75'
             onClick={handleSelectRowClick}
           />
         </div>

@@ -192,10 +192,18 @@ describe('stock-leading', () => {
     ])
   })
 
-  it('leaves a pixel line height off the scale alone', () => {
-    expect(hits(COMPONENT, "const a = 'leading-[26px] leading-[15px]'", 'stock-leading')).toEqual(
-      []
-    )
+  it('flags a rem line height that is a pixel value the scale names', () => {
+    const source = "const a = '[&_p]:leading-[1.25rem] leading-[1.5rem] leading-[1.75rem]!'"
+    expect(hits(COMPONENT, source, 'stock-leading')).toEqual([
+      '[&_p]:leading-[1.25rem]',
+      'leading-[1.5rem]',
+      'leading-[1.75rem]!',
+    ])
+  })
+
+  it('leaves a pixel or rem line height off the scale alone', () => {
+    const source = "const a = 'leading-[26px] leading-[15px] leading-[1.625rem] leading-[1.3rem]'"
+    expect(hits(COMPONENT, source, 'stock-leading')).toEqual([])
   })
 
   it('leaves the scale, a glyph box, a token and the mention chip alone', () => {

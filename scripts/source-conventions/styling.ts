@@ -81,7 +81,8 @@
  *   a `focus-visible:underline` focus mark are not counted. UI modules and the shells only.
  * - `stock-leading` (`sim-styling.md` "Type, spacing, radii, shadows"): Tailwind's stock
  *   `leading-tight|snug|normal|relaxed|loose`, a unitless `leading-[1.5]`, or a pixel value the
- *   scale names (`leading-[20px]`: 20, 21, 22, 24 and 28px; `check:source-text` owns 18px). Line height is on the
+ *   scale names, in px or rem (`leading-[20px]`, `leading-[1.25rem]`: 20, 21, 22, 24 and 28px;
+ *   `check:source-text` owns 18px). Line height is on the
  *   scale (`leading-4.5`, `leading-5`, `leading-5.25`, `leading-6`, `leading-7`, `leading-body`);
  *   `leading-none` (a glyph's box) is allowed. A mention chip that must scale with the heading it
  *   sits in keeps its unitless leading (`STOCK_LEADING_EXEMPT`). Read in UI modules, the shells
@@ -430,14 +431,15 @@ const AT_REST_OR_HOVER = /^(?:(?:hover|hover-hover|group-hover(?:\/[\w-]+)?):)*$
 const STOCK_LEADING = /^leading-(?:tight|snug|normal|relaxed|loose|\[\d*\.?\d+\])$/
 
 /**
- * Pixel line heights the scale names: `leading-[20px]` is `leading-5`. `leading-[18px]` is
+ * Pixel line heights the scale names: `leading-[20px]` and `leading-[1.25rem]` are `leading-5`. `leading-[18px]` is
  * `check:source-text`'s, everywhere, so a line fails one audit, not two.
  */
 const SCALE_LEADING_PIXELS = new Set(['20', '21', '22', '24', '28'])
 
 const isOffScaleLeading = (token: string) => {
   const utility = utilityOf(token)
-  const pixels = /^leading-\[(\d+)px\]$/.exec(utility)?.[1]
+  const [, value, unit] = /^leading-\[(\d*\.?\d+)(px|rem)\]$/.exec(utility) ?? []
+  const pixels = value === undefined ? undefined : String(Number(value) * (unit === 'rem' ? 16 : 1))
   return STOCK_LEADING.test(utility) || (pixels !== undefined && SCALE_LEADING_PIXELS.has(pixels))
 }
 

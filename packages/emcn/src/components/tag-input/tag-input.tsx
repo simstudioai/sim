@@ -315,7 +315,7 @@ function TagInput({
               }
             }}
             className={cn(
-              'relative flex shrink-0 items-center rounded-sm opacity-80 transition-opacity before:absolute before:inset-[-10px] before:content-[""] hover-hover:opacity-100',
+              'relative flex shrink-0 items-center rounded-sm opacity-80 transition-opacity before:absolute before:-inset-2.5 before:content-[""] hover-hover:opacity-100',
               focusRingOutsetClass
             )}
             disabled={disabled}

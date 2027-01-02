@@ -178,7 +178,7 @@ export function GeneralDeploy({
                 ? formatVersionLabel(selectedVersionInfo.version, selectedVersionInfo.name)
                 : 'Live workflow'}
             </Label>
-            <div className={cn('absolute top-[-5px] right-0', !showToggle && 'invisible')}>
+            <div className={cn('absolute -top-1.25 right-0', !showToggle && 'invisible')}>
               <ChipSwitch
                 aria-label='Workflow version'
                 value={previewMode}
