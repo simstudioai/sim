@@ -41,7 +41,7 @@ function allowsTextSelection(event: FileDragEvent, data: DataTransfer) {
   )
 }
 
-function guardLinkDrop(event: FileDragEvent, showHelp: boolean) {
+function guardLinkDrop(event: FileDragEvent, showHelp: boolean, imagesOnly: boolean) {
   const data = event.dataTransfer
   if (!data || data.types.includes('Files') || resourceDrag(data)) return
   if (
@@ -52,17 +52,37 @@ function guardLinkDrop(event: FileDragEvent, showHelp: boolean) {
   event.preventDefault()
   event.stopPropagation()
   if (showHelp && event.type === 'drop')
-    toast.info('Drop an image file or paste the content into chat')
+    toast.info(`Drop ${imagesOnly ? 'an image' : 'a file'} or paste the content into chat`)
+}
+
+/**
+ * A file dropped outside every drop target opens in the tab in place of the app. While a composer
+ * is mounted, a file drag nothing else claimed is refused (`dropEffect` none) instead.
+ */
+function refuseStrayFileDrag(event: DragEvent) {
+  if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'none'
 }
 
 interface UseFileDropProps {
   processFiles: (files: FileList) => Promise<void>
   target?: RefObject<HTMLElement | null>
   disabled?: boolean
+  /** The composer takes images only, which its link-drop help says. */
+  imagesOnly?: boolean
 }
 
-/** Handles file drags on the composer or an explicitly expanded chat surface. */
-export function useFileDrop({ processFiles, target, disabled }: UseFileDropProps) {
+/**
+ * Handles file drags on the composer or an explicitly expanded chat surface (the chat column), and
+ * keeps a file dropped anywhere else on the page from replacing the app.
+ */
+export function useFileDrop({
+  processFiles,
+  target,
+  disabled,
+  imagesOnly = false,
+}: UseFileDropProps) {
   const [dragDepth, setDragDepth] = useState(0)
   const handleDragEnter = useCallback((event: FileDragEvent) => {
     if (acceptFileDrag(event)) setDragDepth((depth) => depth + 1)
@@ -74,14 +94,14 @@ export function useFileDrop({ processFiles, target, disabled }: UseFileDropProps
     (event: FileDragEvent) => {
       const data = acceptFileDrag(event)
       if (data) data.dropEffect = disabled ? 'none' : 'copy'
-      else guardLinkDrop(event, Boolean(target))
+      else guardLinkDrop(event, Boolean(target), imagesOnly)
     },
-    [disabled, target]
+    [disabled, target, imagesOnly]
   )
   const handleDrop = useCallback(
     (event: FileDragEvent) => {
       const data = acceptFileDrag(event)
-      if (!data) return guardLinkDrop(event, Boolean(target))
+      if (!data) return guardLinkDrop(event, Boolean(target), imagesOnly)
       setDragDepth(0)
       if (disabled) return
       if (Array.from(data.items).some((item) => item.webkitGetAsEntry?.()?.isDirectory)) {
@@ -90,7 +110,7 @@ export function useFileDrop({ processFiles, target, disabled }: UseFileDropProps
       }
       void processFiles(data.files)
     },
-    [disabled, processFiles, target]
+    [disabled, processFiles, target, imagesOnly]
   )
 
   useEffect(() => {
@@ -104,6 +124,13 @@ export function useFileDrop({ processFiles, target, disabled }: UseFileDropProps
     element.addEventListener('drop', handleDrop, options)
     return () => controller.abort()
   }, [target, handleDragEnter, handleDragLeave, handleDragOver, handleDrop])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    window.addEventListener('dragover', refuseStrayFileDrag, { signal: controller.signal })
+    window.addEventListener('drop', refuseStrayFileDrag, { signal: controller.signal })
+    return () => controller.abort()
+  }, [])
 
   return {
     isDragging: !disabled && dragDepth > 0,

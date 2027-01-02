@@ -125,21 +125,6 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
   }, [])
 
   /**
-   * Determines file icon type based on media type
-   * Returns a string identifier for icon type
-   * @param mediaType - MIME type of the file
-   * @returns Icon type identifier
-   */
-  const getFileIconType = useCallback((mediaType: string): 'image' | 'pdf' | 'text' | 'default' => {
-    if (mediaType.startsWith('image/')) return 'image'
-    if (mediaType.includes('pdf')) return 'pdf'
-    if (mediaType.includes('text') || mediaType.includes('json') || mediaType.includes('xml')) {
-      return 'text'
-    }
-    return 'default'
-  }, [])
-
-  /**
    * Uploads files in parallel so a slow file does not block faster ones queued
    * behind it. All placeholders insert in a single state update for a stable row.
    */
@@ -155,17 +140,22 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
       }
 
       if (fileList.length === 0) return
-      try {
-        if (
-          imagesOnly &&
-          Array.from(fileList).some((file) => !isAssistantImageType(resolveFileType(file)))
-        ) {
-          toast.error("Couldn't attach files", {
-            description: 'Attach PNG, JPEG, GIF, or WebP images',
-          })
+      const offered = Array.from(fileList)
+      /** Images-only mode attaches the images in a mixed batch and names the files it left out. */
+      const files = imagesOnly
+        ? offered.filter((file) => isAssistantImageType(resolveFileType(file)))
+        : offered
+      if (files.length < offered.length) {
+        const skipped = offered.filter((file) => !files.includes(file)).map((file) => file.name)
+        const description = `Attach PNG, JPEG, GIF, or WebP images. Left out: ${skipped.join(', ')}`
+        if (files.length === 0) {
+          toast.error("Couldn't add files", { description })
           return
         }
-        assertMultiFileUploadAdmission(fileList, {
+        toast.warning(`Added ${files.length} of ${offered.length} files`, { description })
+      }
+      try {
+        assertMultiFileUploadAdmission(files, {
           existingFiles: attachedFilesRef.current,
           maxFileBytes: imagesOnly ? ASSISTANT_IMAGE_MAX_BYTES : MAX_WORKSPACE_FILE_SIZE,
           ...(imagesOnly
@@ -179,8 +169,6 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
         toastError("Couldn't add files", error)
         return
       }
-
-      const files = Array.from(fileList)
 
       const placeholders: AttachedFile[] = files.map((file) => {
         /** Resolved once: browsers report `application/octet-stream` (or nothing) for
@@ -303,7 +291,12 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
     }
   }, [])
 
-  const fileDrop = useFileDrop({ processFiles, target: props.fileDropTarget, disabled })
+  const fileDrop = useFileDrop({
+    processFiles,
+    target: props.fileDropTarget,
+    disabled,
+    imagesOnly,
+  })
 
   /**
    * Clears all attached files and cleanup preview URLs
@@ -339,7 +332,6 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
     fileInputRef,
 
     // Operations
-    getFileIconType,
     handleFileSelect,
     handleFileChange,
     removeFile,
