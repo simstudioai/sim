@@ -338,6 +338,7 @@ export interface UseChatReturn {
     contexts?: ChatContext[],
     options?: SendMessageOptions
   ) => Promise<void>
+  /** Stops the running turn. A failed Stop shows as `error`, so this never rejects. */
   stopGeneration: () => Promise<void>
   resources: MothershipResource[]
   activeResourceId: string | null
@@ -5212,6 +5213,11 @@ export function useChat(
     ]
   )
 
+  const stopGenerationForUser = useCallback(
+    () => stopGeneration().catch(() => {}),
+    [stopGeneration]
+  )
+
   const dispatchQueuedMessage = useCallback(
     async (
       msg: QueuedMothershipMessage,
@@ -6052,7 +6058,7 @@ export function useChat(
     resolvedChatId,
     desktopScopeId,
     sendMessage,
-    stopGeneration,
+    stopGeneration: stopGenerationForUser,
     resources,
     activeResourceId: effectiveActiveResourceId,
     setActiveResourceId,
