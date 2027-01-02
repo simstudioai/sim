@@ -543,9 +543,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
     <motion.li
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onFocus={(event) => {
-        if (matchesFocusVisible(event.target)) setFocused(true)
-      }}
+      onFocus={(event) => setFocused(matchesFocusVisible(event.target))}
       onBlur={(event) => {
         const next = event.relatedTarget
         if (!(next instanceof Node && event.currentTarget.contains(next))) setFocused(false)
