@@ -66,7 +66,7 @@ test('the resource panel opens at half, expands to the whole chat area, and the 
     await test.step('the panel opens beside the chat at half the chat area', async () => {
       await expect.poll(width).toBeCloseTo(500, 0)
       await expect(chat).toBeVisible()
-      await expect(page.getByRole('separator')).toHaveCount(0)
+      await expect(page.getByRole('separator', { name: 'Resize panel' })).toBeVisible()
     })
 
     await test.step('the native page sits on the panel body', async () => {
@@ -79,6 +79,7 @@ test('the resource panel opens at half, expands to the whole chat area, and the 
       await page.getByRole('button', { name: 'Expand panel', exact: true }).click()
       await expect.poll(width).toBeCloseTo(1000, 0)
       await expect(chat).toBeHidden()
+      await expect(page.getByRole('separator', { name: 'Resize panel' })).toHaveCount(0)
       await expect.poll(async () => (await nativeBounds())?.width ?? 0).toBeGreaterThan(900)
       await page.getByRole('button', { name: 'Restore split panel', exact: true }).click()
       await expect.poll(width).toBeCloseTo(500, 0)

@@ -283,7 +283,7 @@ test('sign-in challenges and passkeys wait for the user on the page that asked',
       insecure: true,
       retry: false,
     })
-    await expect(shell.getByText('Your connection to this site is not private.')).toBeVisible()
+    await expect(shell.getByText('Your connection to this site is not private')).toBeVisible()
     await signIn.signInAs('alice', 'wrong')
     await signInButton.click()
     await expect.poll(signIn.pagePrompt).toMatchObject({ kind: 'http-auth', retry: true })
