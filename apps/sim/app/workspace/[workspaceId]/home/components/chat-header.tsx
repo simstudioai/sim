@@ -45,7 +45,7 @@ export function ChatHeader({ owner, chatId }: ChatHeaderProps) {
     chats,
     getDeleteRedirect: (deletedChat) =>
       organizationId
-        ? organizationChatDeleteRedirect(organizationId, deletedChat.href)
+        ? organizationChatDeleteRedirect(organizationId, deletedChat)
         : `/workspace/${workspaceId}/home`,
   })
   const { rename } = actions

@@ -130,18 +130,21 @@ export function ChatsSection({
     owner: { organizationId },
     chats,
     getDeleteRedirect: (deletedChat) =>
-      organizationChatDeleteRedirect(organizationId, deletedChat.href),
+      organizationChatDeleteRedirect(organizationId, deletedChat),
   })
   const { hover, rename, selectedChats, menuOpenChatId } = actions
   const collapse = useSidebarSectionCollapse(isCollapsed)('Chats')
   const router = useRouter()
-  const { mothershipAvailable, canBuild } = useOrganizationContext()
-  /** An open Home starts over in its own mode; anywhere else opens Home's default chat mode. */
+  const { canBuild } = useOrganizationContext()
+  /**
+   * An open Home starts over in its own mode; anywhere else opens Home's default chat mode. The
+   * section mounts only where the Agent is available, so building decides Agent or Assistant.
+   */
   const startNewChat = () => {
     if (requestNewMothershipChat()) return
     router.push(
       serializeOrganizationHome(organizationRoutes(organizationId).home, {
-        mode: mothershipAvailable && canBuild ? 'agent' : 'assistant',
+        mode: canBuild ? 'agent' : 'assistant',
       })
     )
   }

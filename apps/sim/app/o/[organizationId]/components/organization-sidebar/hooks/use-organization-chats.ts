@@ -7,6 +7,8 @@ export interface OrganizationChat {
   id: string
   name: string
   href: string
+  /** `assistant` for a chat that opens in Search. */
+  mode?: string
   /** A run is in progress. */
   isActive?: boolean
   /** Has a reply the viewer has not opened. */
@@ -21,13 +23,10 @@ export function organizationChatHref(organizationId: string, chat: { id: string;
     : organizationRoutes(organizationId).chat(chat.id)
 }
 
-/**
- * Where the page goes when the chat open at `href` is deleted: Home, in Assistant mode for an
- * Assistant chat.
- */
-export function organizationChatDeleteRedirect(organizationId: string, href: string) {
+/** Where the page goes when an open chat is deleted: Home, in Assistant mode for an Assistant chat. */
+export function organizationChatDeleteRedirect(organizationId: string, chat: { mode?: string }) {
   const routes = organizationRoutes(organizationId)
-  return href.startsWith(`${routes.searchChats}/`)
+  return chat.mode === 'assistant'
     ? serializeOrganizationHome(routes.home, { mode: 'assistant' })
     : routes.home
 }
@@ -39,6 +38,7 @@ export function useOrganizationChats(organizationId: string, enabled = true) {
     id: chat.id,
     name: chat.name,
     href: organizationChatHref(organizationId, chat),
+    mode: chat.mode,
     isActive: chat.isActive,
     isUnread: chat.isUnread,
     isPinned: chat.isPinned,
