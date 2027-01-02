@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Chip, cn, useNativeSurfaceOcclusionReady } from '@sim/emcn'
 import { RefreshCw } from '@sim/emcn/icons'
 import { useSession } from '@/lib/auth/client'
@@ -31,6 +31,7 @@ export function SessionExpired() {
   const { data: session, isPending, error } = useSession()
   const startedRef = useRef(false)
   const dialogRef = useRef<HTMLDivElement>(null)
+  const tryAgainRef = useRef<HTMLButtonElement>(null)
   const messageId = useId()
   const [sawSession, setSawSession] = useState(false)
   const [wasImpersonation, setWasImpersonation] = useState(false)
@@ -68,6 +69,14 @@ export function SessionExpired() {
     return null
   }
 
+  /** The takeover is modal: Tab stays on it rather than moving into the app it covers. */
+  const keepTabInside = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') return
+    event.preventDefault()
+    const target = tryAgainRef.current ?? dialogRef.current
+    target?.focus()
+  }
+
   const subject = wasImpersonation ? 'The impersonation session expired' : 'Your session expired'
 
   return (
@@ -80,6 +89,7 @@ export function SessionExpired() {
       className='fixed inset-0 z-[var(--z-takeover)] flex flex-col items-center justify-center gap-3 bg-[var(--bg)] p-6 text-center outline-none'
       style={{ visibility: nativeSurfaceReady ? undefined : 'hidden' }}
       data-native-surface-occlusion='takeover'
+      onKeyDown={keepTabInside}
     >
       <p
         id={messageId}
@@ -89,7 +99,7 @@ export function SessionExpired() {
         {failed ? `${subject}, but signing out failed` : `${subject}. Signing you out…`}
       </p>
       {failed && (
-        <Chip leftIcon={RefreshCw} variant='primary' onClick={attemptRecovery}>
+        <Chip ref={tryAgainRef} leftIcon={RefreshCw} variant='primary' onClick={attemptRecovery}>
           Try again
         </Chip>
       )}
