@@ -2095,7 +2095,13 @@ export function useChat(
         terminalStatus === 'complete' || state.model.inputApplied
           ? false
           : state.sawStreamError || terminalStatus === 'error'
-      return { sawStreamError: settledError, sawComplete: state.sawCompleteEvent }
+      // A refused turn is over at its refusal, with only its error terminal after it. Ending
+      // here keeps a dropped connection from resuming it into a rebuilt model that lost the
+      // refusal and would read that terminal as a failure.
+      return {
+        sawStreamError: settledError,
+        sawComplete: state.sawCompleteEvent || state.model.inputApplied,
+      }
     },
     [
       router,

@@ -2817,6 +2817,66 @@ describe('useChat remount send recovery', () => {
     expect(tailReads).toBe(0)
   })
 
+  /**
+   * A turn refused under a steer a run already applied is over once refused. Resuming it from a
+   * later connection must not read its error terminal as a failure.
+   */
+  it('ends a refused turn at its refusal instead of resuming it into a failure', async () => {
+    const streamId = 'stream-refused-steer'
+    const history: MothershipChatHistory = {
+      id: 'chat-refused-steer',
+      mode: 'agent',
+      title: 'Refused',
+      messages: [
+        { id: streamId, role: 'user', content: 'Go', timestamp: new Date().toISOString() },
+      ],
+      activeStreamId: streamId,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() =>
+      Promise.resolve({ chat: { ...history, activeStreamId: null } })
+    )
+    const envelope = { v: 1 as const, ts: '', stream: { streamId } }
+    let tailReads = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+      if (!url.includes('batch=true')) {
+        tailReads++
+        const complete: PersistedStreamEventEnvelope = {
+          ...envelope,
+          seq: 2,
+          type: 'complete',
+          payload: { status: MothershipStreamV1CompletionStatus.error },
+        }
+        return new Response(`data: ${JSON.stringify(complete)}\n\n`, {
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      }
+      const refusal: PersistedStreamEventEnvelope = {
+        ...envelope,
+        seq: 1,
+        type: 'error',
+        payload: {
+          message: 'This message was already included in the response it steered.',
+          code: 'input_applied',
+        },
+      }
+      return Response.json({
+        success: true,
+        events: [{ eventId: 1, streamId, event: refusal }],
+        status: 'active',
+      })
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await waitFor(() => !getResult().isSending)
+    expect(tailReads).toBe(0)
+    expect(getResult().error).toBeNull()
+    expect(
+      getResult().messages.some((message) => message.content.includes('mothership-error'))
+    ).toBe(false)
+  })
+
   /** Leaving a chat mid-turn closes its live connection instead of leaving it open, unread. */
   it('closes the live tail of a chat the user leaves mid-turn', async () => {
     const streamId = 'stream-left-mid-turn'
