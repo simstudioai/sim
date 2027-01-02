@@ -272,7 +272,10 @@ export async function runStreamLoop(
   }
 
   if (!response.body) {
-    throw new CopilotBackendError(BACKEND_UNAVAILABLE_MESSAGE, { status: response.status })
+    throw new CopilotBackendError(BACKEND_UNAVAILABLE_MESSAGE, {
+      status: response.status,
+      body: 'The response had no body',
+    })
   }
 
   // Aggregate counters populated inline by the reader wrapper + onEvent

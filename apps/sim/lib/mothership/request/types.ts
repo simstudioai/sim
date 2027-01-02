@@ -209,7 +209,7 @@ export interface StreamingContext {
   pendingContent: string
   streamComplete: boolean
   wasAborted: boolean
-  /** Diagnostics for logs and support: the most specific text of each failure. Never shown. */
+  /** Diagnostics for logs and support: the most specific text of each failure. */
   errors: string[]
   /** The worker's copy for people about the turn's failure (its `displayMessage`), if it wrote any. */
   displayError?: string
@@ -300,7 +300,10 @@ export interface OrchestratorResult {
   toolCalls: ToolCallSummary[]
   chatId?: string
   requestId?: string
-  /** The failure's most specific text, for logs and callers that report it. Not copy for people. */
+  /**
+   * The failure's most specific text, for logs and callers that report it. It may be a raw
+   * diagnostic, so the chat shows `displayError` instead.
+   */
   error?: string
   /**
    * The failure's copy for people, when one was written: the chat shows it, or a fixed fallback
