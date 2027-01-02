@@ -61,6 +61,7 @@ import { Resource } from '@/app/workspace/[workspaceId]/components/resource/reso
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import {
   openInNewTab,
+  useResourceLeaveGuard,
   useResourceLocationLabel,
   useResourceRouter,
 } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
@@ -586,6 +587,7 @@ export function Document({
     },
     [isCreatingNewChunk, selectedChunkId, guardDirtyAction]
   )
+  useResourceLeaveGuard(guardRouteChange)
 
   const handleNavToFolder = useCallback(
     (folderId: string | null) => {

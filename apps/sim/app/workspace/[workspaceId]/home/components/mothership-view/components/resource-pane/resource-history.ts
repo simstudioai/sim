@@ -41,10 +41,20 @@ export interface ResourceHistory {
   ) => void
   /** Truncates a tab's stack to the entry at `index` (Back is `length - 2`). */
   goTo: (tab: string, index: number) => void
+  /**
+   * Lets the location a tab is showing hold a departure until it confirms (unsaved edits); returns
+   * the unregister.
+   */
+  setLeaveGuard: (tab: string, guard: LeaveGuard) => () => void
+  /** Runs `leave` once the tab's current location allows it: at once, or after it confirms. */
+  guardLeave: (tab: string, leave: () => void) => void
   setLabel: (tab: string, entryKey: string, label: string) => void
   /** Drops the stacks of tabs that are no longer open, so reopening one starts at its resource. */
   retain: (tabs: ReadonlySet<string>) => void
 }
+
+/** Runs `leave` now, or later once the location confirms, or never if it is cancelled. */
+export type LeaveGuard = (leave: () => void) => void
 
 function entry(subpath: readonly string[] = [], query = ''): ResourceHistoryEntry {
   return { key: generateShortId(), subpath, urlStore: createPanelUrlStore(query) }
@@ -57,6 +67,7 @@ function sameSubpath(a: readonly string[], b: readonly string[]): boolean {
 export function createResourceHistory(): ResourceHistory {
   const stacks = new Map<string, readonly ResourceHistoryEntry[]>()
   const listeners = new Set<() => void>()
+  const leaveGuards = new Map<string, LeaveGuard>()
 
   const set = (tab: string, stack: readonly ResourceHistoryEntry[]) => {
     stacks.set(tab, stack)
@@ -93,6 +104,17 @@ export function createResourceHistory(): ResourceHistory {
       if (index < 0 || index >= stack.length - 1) return
       set(tab, stack.slice(0, index + 1))
     },
+    setLeaveGuard: (tab, guard) => {
+      leaveGuards.set(tab, guard)
+      return () => {
+        if (leaveGuards.get(tab) === guard) leaveGuards.delete(tab)
+      }
+    },
+    guardLeave: (tab, leave) => {
+      const guard = leaveGuards.get(tab)
+      if (guard) guard(leave)
+      else leave()
+    },
     setLabel: (tab, entryKey, label) => {
       const stack = stacks.get(tab)
       const index = stack?.findIndex((visited) => visited.key === entryKey) ?? -1
@@ -104,6 +126,7 @@ export function createResourceHistory(): ResourceHistory {
     },
     retain: (tabs) => {
       for (const tab of stacks.keys()) if (!tabs.has(tab)) stacks.delete(tab)
+      for (const tab of leaveGuards.keys()) if (!tabs.has(tab)) leaveGuards.delete(tab)
     },
   }
 }

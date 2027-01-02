@@ -107,6 +107,7 @@ export function ResourcePaneScope({
         addResource(opened)
       },
       setLocationLabel: (label) => history.setLabel(tab, entry.key, label),
+      setLeaveGuard: (guard) => history.setLeaveGuard(tab, guard),
     }),
     [workspaceId, type, id, executionId, history, tab, entry.key, addResource, openInternalLink]
   )
@@ -137,6 +138,7 @@ export function ResourceLocationBar({
 }: ResourceLocationBarProps) {
   if (entries.length < 2) return null
   const labelOf = (index: number) => entries[index].label ?? resourceTitle
+  const goTo = (index: number) => history.guardLeave(tab, () => history.goTo(tab, index))
   return (
     <div
       className={cn(
@@ -148,15 +150,15 @@ export function ResourceLocationBar({
         variant='quiet'
         size='icon-sm'
         edge='start'
-        aria-label={`Back to ${labelOf(entries.length - 2)}`}
-        onClick={() => history.goTo(tab, entries.length - 2)}
+        aria-label='Back'
+        onClick={() => goTo(entries.length - 2)}
       >
         <ArrowLeft className='size-3.5' />
       </Button>
       <BreadcrumbTrail
         breadcrumbs={entries.map((_, index) => ({
           label: labelOf(index),
-          onClick: () => history.goTo(tab, index),
+          onClick: () => goTo(index),
         }))}
         leafHidden={false}
         keepLast={1}

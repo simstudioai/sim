@@ -9,6 +9,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
 } from 'react'
 import Link, { type LinkProps } from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -29,6 +30,11 @@ export interface ResourcePane {
   navigate: (href: string, options?: { replace?: boolean }) => void
   /** Names the pane's current location for its breadcrumb. */
   setLocationLabel: (label: string) => void
+  /**
+   * Holds the pane's own Back and trail while the location has unsaved work: `guard` runs the
+   * departure now or once the person confirms. Returns the unregister.
+   */
+  setLeaveGuard: (guard: (leave: () => void) => void) => () => void
 }
 
 const ResourcePaneContext = createContext<ResourcePane | null>(null)
@@ -162,6 +168,22 @@ export function useResourceLocationLabel(label: string | undefined) {
   useEffect(() => {
     if (pane && label) pane.setLocationLabel(label)
   }, [pane, label])
+}
+
+/**
+ * Routes the containing pane's Back and trail through `guard`, the same check the page's own
+ * crumbs use, so leaving a location with unsaved edits asks first; does nothing on a full page.
+ */
+export function useResourceLeaveGuard(guard: (leave: () => void) => void) {
+  const pane = useContext(ResourcePaneContext)
+  const guardRef = useRef(guard)
+  useEffect(() => {
+    guardRef.current = guard
+  }, [guard])
+  useEffect(() => {
+    if (!pane) return
+    return pane.setLeaveGuard((leave) => guardRef.current(leave))
+  }, [pane])
 }
 
 type ResourceLinkBehavior = Pick<
