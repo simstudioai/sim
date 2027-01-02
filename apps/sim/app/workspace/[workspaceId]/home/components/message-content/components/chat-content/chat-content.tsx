@@ -17,6 +17,7 @@ import {
   CHAT_MARKDOWN_COMPONENTS,
   CHAT_PROSE_CLASS,
   CHAT_REHYPE_PLUGINS,
+  chatMarkdownHeadings,
   INCOMPLETE_LINK_HREF,
   MARKDOWN_REMARK_PLUGINS,
 } from '@/components/chat/chat-markdown'
@@ -188,8 +189,10 @@ function appendInlineReferenceMarkdown(
   return nextMarkdown
 }
 
+/** Each in-app row is titled by an sr-only `h2`, so a reply's `#` is an `h3`. */
 const MARKDOWN_COMPONENTS = {
   ...CHAT_MARKDOWN_COMPONENTS,
+  ...chatMarkdownHeadings(3),
   a({
     children,
     href,

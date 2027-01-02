@@ -145,24 +145,38 @@ function FencedCode({ source, language, streaming }: FencedCodeProps) {
   )
 }
 
+/** The level a reply's `#` renders at: one under the nearest heading its surface renders. */
+type ChatHeadingLevel = 2 | 3
+
 /**
- * The chat's markdown elements, every one but links: in-app replies resolve links to sources and
- * workspace resources, while {@link ChatMarkdown} draws them as plain prose links. The shared prose
+ * A reply's headings, shifted so a `#` renders at `topLevel` and never adds a second top-level
+ * heading to the page, with deeper levels following it down to `h6`. Each carries its markdown level
+ * as `sim-prose-h<n>` for the first two, so it keeps the type it was written at.
+ */
+export function chatMarkdownHeadings(topLevel: ChatHeadingLevel) {
+  const heading = (markdownLevel: number) => {
+    const Tag = `h${Math.min(6, topLevel + markdownLevel - 1)}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+    const className = markdownLevel <= 2 ? `sim-prose-h${markdownLevel}` : undefined
+    return ({ children }: MarkdownChildrenProps) => <Tag className={className}>{children}</Tag>
+  }
+  return {
+    h1: heading(1),
+    h2: heading(2),
+    h3: heading(3),
+    h4: heading(4),
+    h5: heading(5),
+    h6: heading(6),
+  }
+}
+
+/**
+ * The chat's markdown elements, every one but headings ({@link chatMarkdownHeadings}, placed by the
+ * surface) and links: in-app replies resolve links to sources and workspace resources, while
+ * {@link ChatMarkdown} draws them as plain prose links. The shared prose
  * stylesheet types them; each element Streamdown would class itself is replaced by a bare one so
  * none of its own utilities reach the reply.
  */
 export const CHAT_MARKDOWN_COMPONENTS = {
-  /**
-   * A reply's headings sit two levels under the page's `h1` (the chat's name) and the row's sr-only
-   * `h2`, so a `#` in a reply never adds a second top-level heading. The prose classes keep each
-   * heading typed by its markdown level.
-   */
-  h1: ({ children }: MarkdownChildrenProps) => <h3 className='sim-prose-h1'>{children}</h3>,
-  h2: ({ children }: MarkdownChildrenProps) => <h4 className='sim-prose-h2'>{children}</h4>,
-  h3: ({ children }: MarkdownChildrenProps) => <h5>{children}</h5>,
-  h4: ({ children }: MarkdownChildrenProps) => <h6>{children}</h6>,
-  h5: ({ children }: MarkdownChildrenProps) => <h6>{children}</h6>,
-  h6: ({ children }: MarkdownChildrenProps) => <h6>{children}</h6>,
   strong: ({ children }: MarkdownChildrenProps) => <strong>{children}</strong>,
   hr: () => <hr />,
   sup: ({ children }: MarkdownChildrenProps) => <sup>{children}</sup>,
@@ -254,7 +268,12 @@ function PlainLink({ children, href }: PlainLinkProps) {
   )
 }
 
-const PLAIN_MARKDOWN_COMPONENTS = { ...CHAT_MARKDOWN_COMPONENTS, a: PlainLink }
+/** No row heading sits between a plain chat's reply and its surface, so a `#` is an `h2`. */
+const PLAIN_MARKDOWN_COMPONENTS = {
+  ...CHAT_MARKDOWN_COMPONENTS,
+  ...chatMarkdownHeadings(2),
+  a: PlainLink,
+}
 
 interface ChatMarkdownProps {
   content: string

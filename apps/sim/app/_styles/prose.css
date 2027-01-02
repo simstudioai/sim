@@ -41,9 +41,9 @@
   }
 
   /*
-   * A chat reply's headings render two levels down (a `#` is an `h3`) and carry their markdown
-   * level as `sim-prose-h1` / `sim-prose-h2`, so they keep the type of the level they were written
-   * at. A third-level heading or lower is body size, so it steps up to semibold to read as a
+   * A chat reply's headings render under the surface's own (a `#` is an `h2` or `h3`) and carry
+   * their markdown level as `sim-prose-h1` / `sim-prose-h2`, so they keep the type of the level they
+   * were written at. A third-level heading or lower is body size, so it steps up to semibold to read as a
    * heading rather than a bold lead-in (`strong` is medium).
    */
   .sim-prose :is(h1, h2, h3, h4, h5, h6) {
@@ -57,7 +57,7 @@
     letter-spacing: -0.01em;
   }
 
-  .sim-prose :is(h2, .sim-prose-h2) {
+  .sim-prose :is(h2, .sim-prose-h2):not(.sim-prose-h1) {
     font-size: 16px;
     line-height: 24px;
   }
