@@ -47,15 +47,36 @@ function normalizePublicHostname(value: unknown): string | null {
   }
 }
 
-function siteFromUrl(rawUrl: string): { hostname: string; insecure: boolean } | null {
+/** A stored port, or null when it's missing (the scheme's default) or not a valid port. */
+function normalizePort(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 65_535
+    ? value
+    : null
+}
+
+interface VisitedSite {
+  hostname: string
+  insecure: boolean
+  /** Null on the scheme's default port, which `URL` reports as an empty string. */
+  port: number | null
+}
+
+function siteFromUrl(rawUrl: string): VisitedSite | null {
   try {
     const url = new URL(rawUrl)
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
     const hostname = normalizePublicHostname(url.hostname)
-    return hostname ? { hostname, insecure: url.protocol === 'http:' } : null
+    return hostname
+      ? { hostname, insecure: url.protocol === 'http:', port: normalizePort(Number(url.port)) }
+      : null
   } catch {
     return null
   }
+}
+
+/** The optional fields a record keeps about how the site was last reached. */
+function siteAddress({ insecure, port }: Pick<VisitedSite, 'insecure' | 'port'>) {
+  return { ...(insecure ? { insecure: true as const } : {}), ...(port !== null ? { port } : {}) }
 }
 
 function sanitizeRecords(
@@ -86,7 +107,10 @@ function sanitizeRecords(
       signInCompletedAtMs <= now
         ? { signInCompletedAt: new Date(signInCompletedAtMs).toISOString() }
         : {}),
-      ...(candidate.insecure === true ? { insecure: true } : {}),
+      ...siteAddress({
+        insecure: candidate.insecure === true,
+        port: normalizePort(candidate.port),
+      }),
     }
     const existing = byHostname.get(hostname)
     if (!existing || Date.parse(existing.lastVisitedAt) < lastVisitedAtMs) {
@@ -128,14 +152,15 @@ export class BrowserKnownSessionRegistry {
   noteTopLevelNavigation(rawUrl: string): void {
     const site = siteFromUrl(rawUrl)
     if (!site) return
-    const { hostname, insecure } = site
+    const { hostname } = site
     const now = this.now()
     const records = sanitizeRecords(this.config.get('browserKnownSites'), now)
     const existing = records.find((record) => record.hostname === hostname)
     if (
       existing &&
       records[0]?.hostname === hostname &&
-      Boolean(existing.insecure) === insecure &&
+      Boolean(existing.insecure) === site.insecure &&
+      (existing.port ?? null) === site.port &&
       now - Date.parse(existing.lastVisitedAt) < VISIT_WRITE_INTERVAL_MS
     ) {
       return
@@ -144,7 +169,7 @@ export class BrowserKnownSessionRegistry {
       hostname,
       lastVisitedAt: new Date(now).toISOString(),
       ...(existing?.signInCompletedAt ? { signInCompletedAt: existing.signInCompletedAt } : {}),
-      ...(insecure ? { insecure: true } : {}),
+      ...siteAddress(site),
     }
     this.config.set(
       'browserKnownSites',
@@ -158,7 +183,7 @@ export class BrowserKnownSessionRegistry {
   noteSignInCompleted(rawUrl: string): void {
     const site = siteFromUrl(rawUrl)
     if (!site) return
-    const { hostname, insecure } = site
+    const { hostname } = site
     const now = this.now()
     const observedAt = new Date(now).toISOString()
     const records = sanitizeRecords(this.config.get('browserKnownSites'), now)
@@ -166,7 +191,7 @@ export class BrowserKnownSessionRegistry {
       hostname,
       lastVisitedAt: observedAt,
       signInCompletedAt: observedAt,
-      ...(insecure ? { insecure: true } : {}),
+      ...siteAddress(site),
     }
     this.config.set(
       'browserKnownSites',
@@ -207,10 +232,11 @@ export class BrowserKnownSessionRegistry {
     return {
       sites: this.readRecords()
         .slice(0, MAX_RECENT_SITES)
-        .map(({ hostname, lastVisitedAt, insecure }) => ({
+        .map(({ hostname, lastVisitedAt, insecure, port }) => ({
           hostname,
           lastVisitedAt,
           ...(insecure ? { insecure } : {}),
+          ...(port ? { port } : {}),
         })),
     }
   }

@@ -107,8 +107,8 @@ export function DesktopRecentlyVisited({ onOpenSite }: DesktopRecentlyVisitedPro
         }
         handleExternalLinkClick(event, url)
       }}
-      sites={(data ?? []).map(({ hostname, insecure }) => {
-        const url = `${insecure ? 'http' : 'https'}://${hostname}/`
+      sites={(data ?? []).map(({ hostname, insecure, port }) => {
+        const url = `${insecure ? 'http' : 'https'}://${hostname}${port ? `:${port}` : ''}/`
         return { url, name: linkSiteName(url) }
       })}
     />

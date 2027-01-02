@@ -70,6 +70,8 @@ export interface BrowserKnownSiteSetting {
   signInCompletedAt?: string
   /** The last visit was over plain HTTP, so Home reopens the site on `http:`. */
   insecure?: true
+  /** The last visit's port, when it wasn't the scheme's default. */
+  port?: number
 }
 
 export interface DesktopSettings {
