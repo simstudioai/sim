@@ -2340,6 +2340,107 @@ describe('useChat remount send recovery', () => {
     }
   })
 
+  /**
+   * The reply broke off after the message was sent, and reconnecting to it ran out. The chat says
+   * the reply could not be resumed, not that the message could not be sent, and shows no transport
+   * internals.
+   */
+  it('reports a reply that could not be resumed, not a failed send, when its reconnect runs out', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let failedReconnects = 0
+      const history: MothershipChatHistory = {
+        id: 'chat-reply-broke-off',
+        mode: 'agent',
+        title: 'Broke off',
+        messages: [],
+        activeStreamId: null,
+        resources: [],
+      }
+      mockRequestJson.mockImplementation(() =>
+        Promise.resolve({
+          chat: { ...history, activeStreamId: state.postBodies[0]?.userMessageId ?? null },
+        })
+      )
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url === '/api/mothership/chat' && init?.method === 'POST') {
+          state.postBodies.push(JSON.parse(String(init.body)))
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start: (controller) => controller.error(new TypeError('network error')),
+            }),
+            { headers: { 'Content-Type': 'text/event-stream' } }
+          )
+        }
+        if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+        failedReconnects++
+        return Response.json({ error: 'Unavailable' }, { status: 503 })
+      })
+      const { getResult } = renderUseChatInChat(history.id, history)
+      await act(async () => {
+        void getResult().sendMessage('Write the report')
+      })
+      for (let second = 0; second < 240 && failedReconnects < 11; second++) {
+        await act(async () => vi.advanceTimersByTimeAsync(1_000))
+      }
+      await act(async () => vi.advanceTimersByTimeAsync(0))
+      expect(failedReconnects).toBeGreaterThanOrEqual(11)
+      expect(getResult().error).toEqual({
+        title: "Couldn't resume response",
+        description: 'The latest response may be incomplete',
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  /** An error in a lane the orchestrator recovered from is part of the reply, not the turn's outcome. */
+  it('raises no error for a recovered error frame in a turn that completes', async () => {
+    const history: MothershipChatHistory = {
+      id: 'chat-recovered-lane-error',
+      mode: 'agent',
+      title: 'Recovered',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/mothership/chat' || init?.method !== 'POST') {
+        return fetchStub(input, init)
+      }
+      const { userMessageId: streamId } = JSON.parse(String(init.body))
+      const frames: MothershipStreamV1EventEnvelope[] = [
+        {
+          v: 1,
+          seq: 1,
+          ts: new Date().toISOString(),
+          type: 'error',
+          stream: { streamId },
+          payload: { message: 'A search lane timed out', code: 'lane_failed' },
+        },
+        {
+          v: 1,
+          seq: 2,
+          ts: new Date().toISOString(),
+          type: 'complete',
+          stream: { streamId },
+          payload: { status: MothershipStreamV1CompletionStatus.complete },
+        },
+      ]
+      return new Response(frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      await getResult().sendMessage('Search everything')
+    })
+    await waitFor(() => !getResult().isSending)
+    expect(getResult().error).toBeNull()
+  })
+
   /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
   it('stops reconnecting once the stream refuses the viewer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
