@@ -67,7 +67,7 @@ function AskComposer({
         value={question}
         onChange={onQuestionChange}
         onSubmit={() => onAsk(question)}
-        placeholder='Ask anything'
+        placeholder='Ask anything…'
         aria-label='Ask about this meeting'
         leadingControls={null}
         submitControl={
