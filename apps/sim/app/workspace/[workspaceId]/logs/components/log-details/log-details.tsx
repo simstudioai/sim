@@ -33,7 +33,7 @@ import { formatDayTime } from '@/lib/core/utils/date-display'
 import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { isTerminalWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
 import { workspaceResourcePath } from '@/lib/resources'
-import { useScopedQueryState } from '@/lib/url-state'
+import { useScopedQueryState } from '@/lib/url-state/panel-url-state'
 import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
 import {
   ResourceLink,

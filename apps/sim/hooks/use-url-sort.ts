@@ -6,8 +6,8 @@ import {
   type DefaultedSortParams,
   type NullableSortParams,
   type SortDirection,
-  useScopedQueryStates,
 } from '@/lib/url-state'
+import { useScopedQueryStates } from '@/lib/url-state/panel-url-state'
 
 /** The nullable active-sort shape the shared sort menu (`SortConfig`) consumes. */
 interface ActiveSort {

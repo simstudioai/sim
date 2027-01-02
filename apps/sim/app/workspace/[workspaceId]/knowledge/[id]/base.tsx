@@ -50,7 +50,8 @@ import { type FilterFieldType, getOperatorsForFieldType } from '@/lib/knowledge/
 import type { DocumentData } from '@/lib/knowledge/types'
 import { workspaceResourcePath } from '@/lib/resources'
 import { formatFileSize } from '@/lib/uploads/utils/file'
-import { SEARCH_DEBOUNCE_MS, useScopedQueryState, useScopedQueryStates } from '@/lib/url-state'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { useScopedQueryState, useScopedQueryStates } from '@/lib/url-state/panel-url-state'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import {
   folderBreadcrumbItems,

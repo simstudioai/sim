@@ -4,7 +4,7 @@ import { type ReactNode, useMemo, useSyncExternalStore } from 'react'
 import { Button, cn } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { getChatResourceSelectionId } from '@/lib/mothership/resources/types'
-import { PanelUrlStateProvider } from '@/lib/url-state'
+import { PanelUrlStateProvider } from '@/lib/url-state/panel-url-state'
 import { BreadcrumbTrail } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { RESOURCE_MAX_CONTENT_GUTTER_CLASS } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
@@ -80,8 +80,7 @@ export function ResourcePaneScope({
           workspaceId: destination.location.workspaceId,
           ...(type === 'log' ? { executionId: id } : {}),
         }
-        if (subpath || query)
-          history.navigate(resourceHistoryKey(chatId, opened), { subpath, query })
+        history.navigate(resourceHistoryKey(chatId, opened), { subpath, query })
         addResource(opened)
       },
       setLocationLabel: (label) => history.setLabel(tab, entry.key, label),

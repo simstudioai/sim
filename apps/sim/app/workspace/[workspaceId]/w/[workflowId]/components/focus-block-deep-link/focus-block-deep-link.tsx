@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { useScopedQueryState } from '@/lib/url-state'
+import { useScopedQueryState } from '@/lib/url-state/panel-url-state'
 import { focusBlockParam } from '@/app/workspace/[workspaceId]/w/[workflowId]/search-params'
 
 interface FocusBlockDeepLinkProps {

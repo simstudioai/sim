@@ -6,7 +6,7 @@ import { dashboardTabParser, dashboardUrlOptions } from '@/components/dashboards
 import type { ChartHighlight } from '@/lib/charts/annotations'
 import type { DashboardBlock, DashboardSource, DashboardTabs } from '@/lib/dashboards/spec'
 import type { DashboardTimeRange } from '@/lib/dashboards/time'
-import { useScopedQueryState } from '@/lib/url-state'
+import { useScopedQueryState } from '@/lib/url-state/panel-url-state'
 
 interface DashboardLayoutProps {
   blocks: DashboardBlock[]

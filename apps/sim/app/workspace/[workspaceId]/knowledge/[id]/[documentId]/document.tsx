@@ -31,7 +31,7 @@ import { formatShortcut } from '@/lib/core/utils/platform'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
 import { workspaceResourcePath } from '@/lib/resources'
-import { useScopedQueryStates } from '@/lib/url-state'
+import { useScopedQueryStates } from '@/lib/url-state/panel-url-state'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import {
   folderBreadcrumbItems,
