@@ -1170,6 +1170,9 @@ export function useChat(
   const logResyncedStreamIdRef = useRef<string | null>(null)
   const activeStreamReturnRecoveryRef = useRef<ActiveStreamRecovery | null>(null)
   const sendingRef = useRef(false)
+  /** Sends between their start and their end, so one that fails early leaves another's turn alone. */
+  const inFlightSendsRef = useRef<Set<symbol> | null>(null)
+  const inFlightSends = (inFlightSendsRef.current ??= new Set())
   const streamGenRef = useRef(0)
   const resourceActivityTrackerRef = useRef<ResourceActivityTracker | null>(null)
   const streamingContentRef = useRef('')
@@ -4044,6 +4047,8 @@ export function useChat(
       onOptimisticSendApplied?.()
       consumedByTranscript = true
 
+      const sendToken = Symbol('send')
+      inFlightSends.add(sendToken)
       try {
         if (pendingStop || queuedSendHandoff?.stopRequired) {
           try {
@@ -4110,7 +4115,9 @@ export function useChat(
               clearQueuedSendHandoffClaim(queuedSendHandoff.id)
             }
             rollbackOptimisticSend()
-            if (!streamReaderRef.current && !abortControllerRef.current) {
+            /* Another send waiting on the same Stop owns the turn that follows it. */
+            const ownsTurn = inFlightSends.size === 1
+            if (ownsTurn && !streamReaderRef.current && !abortControllerRef.current) {
               clearActiveTurn()
               setTransportIdle()
             }
@@ -4527,6 +4534,7 @@ export function useChat(
         }
         return consumedByTranscript
       } finally {
+        inFlightSends.delete(sendToken)
         resolveAdmission?.(undefined)
         if (pendingChatAdmissionRef.current === admission) pendingChatAdmissionRef.current = null
       }
