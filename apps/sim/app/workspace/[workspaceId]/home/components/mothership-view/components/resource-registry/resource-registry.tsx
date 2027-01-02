@@ -121,7 +121,13 @@ function LogDropdownItem({ item }: DropdownItemRenderProps) {
     <>
       <Library className='size-4 shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={workflowName} />
-      {status !== 'info' && <StatusDot tone={STATUS_CONFIG[status].tone} className='ml-auto' />}
+      {status !== 'info' && (
+        <StatusDot
+          tone={STATUS_CONFIG[status].tone}
+          label={STATUS_CONFIG[status].label}
+          className='ml-auto'
+        />
+      )}
       {time && (
         <span
           className={cn(

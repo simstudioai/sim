@@ -14,23 +14,25 @@ const TONE_CLASS: Record<StatusTone, string> = {
   failed: 'text-[var(--text-error)]',
 }
 
-const TONE_BACKGROUND_CLASS: Record<StatusTone, string> = {
-  settled: 'bg-[var(--text-muted)]',
-  active: 'bg-[var(--brand-blue)]',
-  failed: 'bg-[var(--text-error)]',
-}
-
 interface StatusDotProps {
   tone: StatusTone
+  /** The status the dot stands for, for a dot with no status text beside it. */
+  label?: string
   className?: string
 }
 
 /** The one status dot, in a {@link StatusTone}'s ink: a filter option's or a row's mark. */
-export function StatusDot({ tone, className }: StatusDotProps) {
+export function StatusDot({ tone, label, className }: StatusDotProps) {
   return (
     <span
-      aria-hidden
-      className={cn('size-2 shrink-0 rounded-full', TONE_BACKGROUND_CLASS[tone], className)}
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      className={cn(
+        'size-2 shrink-0 rounded-full bg-current forced-colors:bg-[CanvasText]',
+        TONE_CLASS[tone],
+        className
+      )}
     />
   )
 }
