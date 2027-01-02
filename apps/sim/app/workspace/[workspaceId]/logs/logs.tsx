@@ -24,7 +24,7 @@ import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { hasActiveFilters } from '@/lib/logs/filters'
 import { getTriggerOptions } from '@/lib/logs/get-trigger-options'
-import { workspaceResourcePath } from '@/lib/resources'
+import { workspaceResourceWebUrl } from '@/lib/resources'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
@@ -44,6 +44,7 @@ import {
   type ResourceTableHandle,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
+import { useOpenResource } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
 import { useFixRunInChat } from '@/app/workspace/[workspaceId]/logs/hooks/use-fix-run-in-chat'
@@ -461,15 +462,19 @@ export default function Logs() {
 
   const handleCopyLink = useCallback(() => {
     if (!contextMenuLog?.executionId) return
-    const url = `${window.location.origin}/workspace/${workspaceId}/logs?executionId=${contextMenuLog.executionId}`
+    const url = workspaceResourceWebUrl(window.location.origin, {
+      workspaceId,
+      type: 'log',
+      id: contextMenuLog.executionId,
+    })
     void copyWithToast(url, 'link')
   }, [contextMenuLog, workspaceId])
 
+  const openResource = useOpenResource()
   const handleOpenWorkflow = useCallback(() => {
     const wfId = contextMenuLog ? resolveLogWorkflowId(contextMenuLog) : null
-    if (wfId)
-      window.open(workspaceResourcePath({ workspaceId, type: 'workflow', id: wfId }), '_blank')
-  }, [contextMenuLog, workspaceId])
+    if (wfId) openResource({ workspaceId, type: 'workflow', id: wfId })
+  }, [contextMenuLog, workspaceId, openResource])
 
   const cancelExecution = useCancelExecution(workspaceId)
   const retryExecution = useRetryExecution()

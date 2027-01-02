@@ -14,6 +14,7 @@ import Link, { type LinkProps } from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { prefersInPlaceNavigation } from '@/lib/desktop'
 import { type WorkspaceResourceLocation, workspaceResourcePath } from '@/lib/resources'
+import { useHydrated } from '@/hooks/use-hydrated'
 
 /**
  * A resource shown inside a containing pane (the chat's resource panel) rather than on its own
@@ -69,10 +70,11 @@ export function useOpenInternalLink() {
 
 /**
  * The `target` of a link that leaves the chat for a page: a new browser tab on the web, and in
- * place in the desktop app, matching {@link useOpenInternalLink}.
+ * place in the desktop app, matching {@link useOpenInternalLink}. Server HTML and hydration render
+ * the web target, so the desktop bridge is read only once hydrated, without a mismatch.
  */
-export function internalLinkTarget(): '_blank' | undefined {
-  return prefersInPlaceNavigation() ? undefined : '_blank'
+export function useInternalLinkTarget(): '_blank' | undefined {
+  return useHydrated() && prefersInPlaceNavigation() ? undefined : '_blank'
 }
 
 /**
@@ -152,17 +154,18 @@ export function useResourceLocationLabel(label: string | undefined) {
   }, [pane, label])
 }
 
-interface ResourceLinkProps
-  extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>, Pick<LinkProps, 'prefetch'> {
-  href: string
-}
+type ResourceLinkBehavior = Pick<
+  AnchorHTMLAttributes<HTMLAnchorElement>,
+  'onClick' | 'target' | 'rel'
+> & { href: string }
 
 /**
- * A link to a workspace path that stays a real link (Cmd/middle-click, copy, the status-bar
- * preview) on a page and in a pane alike. Inside a pane a plain click goes through the pane, so
- * it opens the resource's tab instead of replacing the chat.
+ * The props that keep any link to a workspace path (a `ResourceLink`, an emcn `ChipLink`) a real
+ * link on a page and in a pane alike. Inside a pane a plain click goes through the pane, so it
+ * opens the resource's tab, or leaves the chat for a page with no pane view, instead of replacing
+ * the chat; modified clicks stay native.
  */
-export function ResourceLink({ href, onClick, target, rel, ...props }: ResourceLinkProps) {
+export function useResourceLinkProps({ href, onClick, target, rel }: ResourceLinkBehavior) {
   const pane = useContext(ResourcePaneContext)
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event)
@@ -171,13 +174,21 @@ export function ResourceLink({ href, onClick, target, rel, ...props }: ResourceL
     event.preventDefault()
     pane.navigate(href)
   }
-  return (
-    <Link
-      {...props}
-      href={href}
-      target={pane ? undefined : target}
-      rel={pane ? undefined : rel}
-      onClick={handleClick}
-    />
-  )
+  return {
+    href,
+    target: pane ? undefined : target,
+    rel: pane ? undefined : rel,
+    onClick: handleClick,
+  }
+}
+
+interface ResourceLinkProps
+  extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>, Pick<LinkProps, 'prefetch'> {
+  href: string
+}
+
+/** A next/link to a workspace path that follows {@link useResourceLinkProps}. */
+export function ResourceLink({ href, onClick, target, rel, ...props }: ResourceLinkProps) {
+  const linkProps = useResourceLinkProps({ href, onClick, target, rel })
+  return <Link {...props} {...linkProps} />
 }

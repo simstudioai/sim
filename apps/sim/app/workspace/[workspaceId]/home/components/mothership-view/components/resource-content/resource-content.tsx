@@ -35,7 +35,7 @@ import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/
 import type { PanelUrlStore } from '@/lib/url-state/panel-url-state'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
-  internalLinkTarget,
+  useInternalLinkTarget,
   useOpenResource,
 } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import {
@@ -75,6 +75,7 @@ import {
   createProjectFileContentSource,
   createWorkspaceFileContentSource,
 } from '@/hooks/use-file-content-source'
+import { useIntegrationAccess } from '@/hooks/use-integration-access'
 import { useTableViewPinStore } from '@/stores/table/view-pin/store'
 
 /**
@@ -306,19 +307,7 @@ const RESOURCE_RENDERERS: Record<MothershipResourceType, ResourceRenderer> = {
   },
   task: {
     render: ({ workspaceId, resource }) => (
-      <EmptyState
-        title={resource.title || 'Chat'}
-        inset='page'
-        action={
-          <ChipLink
-            variant='primary'
-            href={workspaceResourcePath({ workspaceId, type: 'task', id: resource.id })}
-            target={internalLinkTarget()}
-          >
-            Open chat
-          </ChipLink>
-        }
-      />
+      <TaskCard workspaceId={workspaceId} chatId={resource.id} title={resource.title} />
     ),
   },
 }
@@ -621,6 +610,7 @@ export function ResourceOpenAction({
     workspaceId
   )
   const notHere = useResourceNotHere(workspaceId, resource)
+  const target = useInternalLinkTarget()
   const fileId = file && file.vfsNamespace !== 'uploads' ? file.id : undefined
   const location = chatResourceLocation(
     {
@@ -637,7 +627,6 @@ export function ResourceOpenAction({
     !hasOwnPage(resource, { fileId, dashboardsEnabled, testsEnabled })
   )
     return null
-  const target = internalLinkTarget()
   return (
     <TabStripAction
       href={workspaceResourcePath({ ...location, subpath, query })}
@@ -669,6 +658,7 @@ function EmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowProps) {
 function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowProps) {
   const canonicalQuery = useWorkflowDetailIntoList(workspaceId, workflowId)
   const canonical = readableData(canonicalQuery)
+  const linkTarget = useInternalLinkTarget()
 
   if (canonicalQuery.isPending) return WORKFLOW_LOADING
 
@@ -698,7 +688,7 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
                 type: 'workflow',
                 id: workflowId,
               })}
-              target={internalLinkTarget()}
+              target={linkTarget}
             >
               Open in its workspace
             </ChipLink>
@@ -950,10 +940,32 @@ interface IntegrationCardProps {
   blockType: string
 }
 
-/** An integration's page is a settings surface, so the panel names it and links to it. */
+/**
+ * An integration's page is a settings surface, so the panel names it and links to it. Only an
+ * integration the viewer may use is named; the page itself shows how to request the rest.
+ */
 function IntegrationCard({ workspaceId, blockType }: IntegrationCardProps) {
+  const { getAccess, availabilityError, isAvailabilityFetching, refetchAvailability } =
+    useIntegrationAccess(workspaceId)
+  const linkTarget = useInternalLinkTarget()
+  if (availabilityError) {
+    return (
+      <QueryLoadError
+        query={{
+          error: availabilityError,
+          isFetching: isAvailabilityFetching,
+          refetch: refetchAvailability,
+        }}
+        fallback="Couldn't check access"
+      />
+    )
+  }
+  const access = getAccess(blockType)
+  if (access === undefined) return <ResourceLoading label='Loading integration…' />
   const integration = INTEGRATION_METADATA.find((candidate) => candidate.type === blockType)
-  if (!integration) return <EmptyState title='Integration not found' inset='page' />
+  if (!integration || access === 'denied') {
+    return <EmptyState title='Integration not found' inset='page' />
+  }
   return (
     <EmptyState
       title={integration.name}
@@ -962,9 +974,35 @@ function IntegrationCard({ workspaceId, blockType }: IntegrationCardProps) {
         <ChipLink
           variant='primary'
           href={workspaceResourcePath({ workspaceId, type: 'integration', id: integration.slug })}
-          target={internalLinkTarget()}
+          target={linkTarget}
         >
           Open integration
+        </ChipLink>
+      }
+    />
+  )
+}
+
+interface TaskCardProps {
+  workspaceId: string
+  chatId: string
+  title: string
+}
+
+/** Another chat cannot run inside this one's panel, so the panel names it and links to it. */
+function TaskCard({ workspaceId, chatId, title }: TaskCardProps) {
+  const linkTarget = useInternalLinkTarget()
+  return (
+    <EmptyState
+      title={title || 'Chat'}
+      inset='page'
+      action={
+        <ChipLink
+          variant='primary'
+          href={workspaceResourcePath({ workspaceId, type: 'task', id: chatId })}
+          target={linkTarget}
+        >
+          Open chat
         </ChipLink>
       }
     />

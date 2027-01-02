@@ -375,6 +375,34 @@ describe('panel-navigation', () => {
     ])
   })
 
+  it('flags the indirect forms: a namespace import, a path in a variable or after the origin, a chip link', () => {
+    const source = [
+      "import * as navigation from 'next/navigation'",
+      'const href = `/workspace/w/tables`',
+      "window.open(href, '_blank')",
+      "window.open(`${window.location.origin}/workspace/w/logs`, '_blank')",
+      'const c = <ChipLink href={`/workspace/w/settings`}>Settings</ChipLink>',
+      "const d = <ActivityRow href='/workspace/w/tables' title='Tables' />",
+    ].join('\n')
+    expect(hits(PANEL, source, 'panel-navigation')).toEqual([
+      'next/navigation namespace',
+      'window.open',
+      'window.open',
+      '<ChipLink href>',
+      '<ActivityRow href>',
+    ])
+  })
+
+  it('allows a chip link that leaves on purpose or spreads the seam, and a variable that is no workspace path', () => {
+    const source = [
+      'const a = <ChipLink href={`/workspace/w/tables`} target={linkTarget}>Tables</ChipLink>',
+      'const b = <ChipLink {...linkProps}>Set up</ChipLink>',
+      "const docs = 'https://docs.sim.ai'",
+      "window.open(docs, '_blank')",
+    ].join('\n')
+    expect(hits(PANEL, source, 'panel-navigation')).toEqual([])
+  })
+
   it('allows the seam, external links, other next/navigation hooks and route files', () => {
     const source = [
       "import { notFound, usePathname } from 'next/navigation'",

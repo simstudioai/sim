@@ -44,19 +44,22 @@
  *   first paint is the transcript, and type-only and dynamic imports.
  * - `panel-navigation` (`.claude/rules/sim-url-state.md` "Embedded/panel navigation"): a module in
  *   a directory the chat's resource panel renders ({@link PANEL_DIRS}) navigates around the pane:
- *   imports `useRouter` or `useParams` from `next/navigation` or anything from `next/link`, writes
- *   `<a href>` to a `/workspace` path, or calls `window.open` on one (a `/workspace` string or
- *   template, or `workspaceResourcePath(…)`). Inside the panel each of those replaces the chat or
- *   reads the chat's route instead of the resource's, so a click deeper into a knowledge base
- *   leaves the chat. Route through `resource-navigation.tsx`: `useResourceRouter`,
- *   `useOpenResource`, `ResourceLink`, `useResourceWorkspaceId` / `useResourceOwner`, and the one
- *   exemption, `openInNewTab`, for an explicit "Open in new tab" command. Route files (`page.tsx`,
- *   `layout.tsx`, `error.tsx`, …) only ever render on their own route and are exempt.
+ *   imports `useRouter` or `useParams` (or the whole module) from `next/navigation` or anything
+ *   from `next/link`, writes `<a href>` or a target-less emcn `ChipLink`/`ActivityRow` `href` to a
+ *   `/workspace` path, or calls `window.open` on one (a `/workspace` string or template, also after
+ *   the origin, `workspaceResourcePath(…)`, or a variable bound to one). Inside the panel each of
+ *   those replaces the chat or reads the chat's route instead of the resource's, so a click deeper
+ *   into a knowledge base leaves the chat. Route through `resource-navigation.tsx`:
+ *   `useResourceRouter`, `useOpenResource`, `ResourceLink` / `useResourceLinkProps`,
+ *   `useResourceWorkspaceId` / `useResourceOwner`, and the one exemption, `openInNewTab`, for an
+ *   explicit "Open in new tab" command. Route files (`page.tsx`, `layout.tsx`, `error.tsx`, …) only
+ *   ever render on their own route and are exempt.
  * - `panel-url-state` (same section): a module in {@link PANEL_DIRS} imports `useQueryState` or
  *   `useQueryStates` from `nuqs`. nuqs keeps one module-global queue keyed by URL key, so inside the
  *   panel the resource's search, page and tab would land on Home's URL and on every other tab with
- *   the same key. Import `useScopedQueryState` / `useScopedQueryStates` from `@/lib/url-state`,
- *   which read the pane location's own query in the panel and are nuqs's hooks everywhere else.
+ *   the same key. Import `useScopedQueryState` / `useScopedQueryStates` from
+ *   `@/lib/url-state/panel-url-state`, which read the pane location's own query in the panel and
+ *   are nuqs's hooks everywhere else.
  */
 import path from 'node:path'
 import {
@@ -91,9 +94,9 @@ const FIXES = {
   'eager-mothership-chat':
     'Import `MothershipChat` from the `…/home/components/mothership-chat` barrel, which loads the chat view on demand, and call `prefetchMothershipChat` on composer focus and hover; only a host whose first paint is the transcript imports `mothership-chat/mothership-chat` directly.',
   'panel-navigation':
-    'Navigate through `@/app/workspace/[workspaceId]/components/resource/resource-navigation`: `useResourceRouter` for a push, `useOpenResource` for another resource, `ResourceLink` for a link, `useResourceWorkspaceId`/`useResourceOwner` for the scope, or `openInNewTab` for an explicit "Open in new tab"; page ids come in as props (.claude/rules/sim-url-state.md "Embedded/panel navigation").',
+    'Navigate through `@/app/workspace/[workspaceId]/components/resource/resource-navigation`: `useResourceRouter` for a push, `useOpenResource` for another resource, `ResourceLink` (or `useResourceLinkProps` spread onto an emcn link) for a link, `useResourceWorkspaceId`/`useResourceOwner` for the scope, or `openInNewTab` for an explicit "Open in new tab"; page ids come in as props (.claude/rules/sim-url-state.md "Embedded/panel navigation").',
   'panel-url-state':
-    'Import `useScopedQueryState`/`useScopedQueryStates` from `@/lib/url-state` instead of the nuqs hook, so a resource in the chat panel keeps its query to its own tab (.claude/rules/sim-url-state.md "Embedded/panel navigation").',
+    'Import `useScopedQueryState`/`useScopedQueryStates` from `@/lib/url-state/panel-url-state` instead of the nuqs hook, so a resource in the chat panel keeps its query to its own tab (.claude/rules/sim-url-state.md "Embedded/panel navigation").',
   'v2-raw-response':
     'Return a helper from `@/app/api/v2/lib/response` (`v2Data`, `v2Error`, `v2NoContent`, …), or let the v2 route builder render the body; add a helper there if none fits (.agents/skills/v2-api-conventions).',
 }
@@ -516,16 +519,37 @@ function isPanelModule(file: string): boolean {
 const ROUTER_HOOKS = new Set(['useRouter', 'useParams'])
 const NUQS_HOOKS = new Set(['useQueryState', 'useQueryStates'])
 
-/** A `/workspace` path written as a string, a template, or built by the route table. */
+/** Emcn links that render a next/link: a workspace `href` on one without a `target` stays in place. */
+const PANEL_LINK_ELEMENTS = new Set(['ChipLink', 'ActivityRow'])
+
+/**
+ * A `/workspace` path written as a string, a template (also one after the origin,
+ * `${origin}/workspace/…`), or built by the route table.
+ */
 function isWorkspacePath(node: Node | undefined): boolean {
   const current = unwrap(node)
   if (!current) return false
   if (current.type === 'StringLiteral') return (current.value as string).startsWith('/workspace')
   if (current.type === 'TemplateLiteral') {
-    const head = ((current.quasis as Node[])[0].value as { cooked: string }).cooked
-    return head.startsWith('/workspace')
+    const [head, afterFirst] = (current.quasis as Node[]).map(
+      (quasi) => (quasi.value as { cooked: string }).cooked
+    )
+    return head.startsWith('/workspace') || (head === '' && !!afterFirst?.startsWith('/workspace'))
   }
   return isCallExpression(current) && boundName(current.callee as Node) === 'workspaceResourcePath'
+}
+
+/** The names the module binds to a workspace path (`const href = `/workspace/…``). */
+function workspacePathBindings(program: Node): Set<string> {
+  const names = new Set<string>()
+  walk(program, (node) => {
+    if (node.type !== 'VariableDeclarator') return
+    const id = node.id as Node
+    if (id.type === 'Identifier' && isWorkspacePath(node.init as Node | undefined)) {
+      names.add(id.name as string)
+    }
+  })
+  return names
 }
 
 function findPanelNavigation(file: string, program: Node): Violation[] {
@@ -538,15 +562,35 @@ function findPanelNavigation(file: string, program: Node): Violation[] {
     if (source === 'next/link') flag(statement, 'next/link')
     if (source !== 'next/navigation') continue
     for (const specifier of statement.specifiers as Node[]) {
+      if (specifier.type === 'ImportNamespaceSpecifier') {
+        flag(statement, 'next/navigation namespace')
+        continue
+      }
       const imported = (specifier.imported as Node | undefined)?.name as string | undefined
       if (imported && ROUTER_HOOKS.has(imported) && specifier.importKind !== 'type') {
         flag(statement, imported)
       }
     }
   }
+  const pathBindings = workspacePathBindings(program)
+  const namesWorkspacePath = (node: Node | undefined) => {
+    const current = unwrap(node)
+    if (current?.type === 'Identifier') return pathBindings.has(current.name as string)
+    return isWorkspacePath(current)
+  }
   walk(program, (node) => {
-    if (node.type === 'JSXElement' && jsxElementName(node) === 'a') {
-      if (isWorkspacePath(attributeExpression(attributeNamed(node, 'href')))) flag(node, '<a href>')
+    if (node.type === 'JSXElement') {
+      const name = jsxElementName(node)
+      const href = attributeExpression(attributeNamed(node, 'href'))
+      if (name === 'a' && namesWorkspacePath(href)) flag(node, '<a href>')
+      if (
+        name &&
+        PANEL_LINK_ELEMENTS.has(name) &&
+        !attributeNamed(node, 'target') &&
+        namesWorkspacePath(href)
+      ) {
+        flag(node, `<${name} href>`)
+      }
       return
     }
     if (!isCallExpression(node)) return
@@ -555,7 +599,9 @@ function findPanelNavigation(file: string, program: Node): Violation[] {
       isMemberExpression(callee) &&
       boundName(callee) === 'open' &&
       boundName(unwrap(callee.object as Node) as Node) === 'window'
-    if (isWindowOpen && isWorkspacePath((node.arguments as Node[])[0])) flag(node, 'window.open')
+    if (isWindowOpen && namesWorkspacePath((node.arguments as Node[])[0])) {
+      flag(node, 'window.open')
+    }
   })
   return violations
 }
