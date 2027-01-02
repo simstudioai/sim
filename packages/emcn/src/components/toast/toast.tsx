@@ -33,6 +33,8 @@ import { chipContentIconClass } from '../chip/chrome'
 import { mobileTouchTargetClass } from '../mobile-touch-target/mobile-touch-target'
 
 const AUTO_DISMISS_MS = 5000
+/** Errors and warnings stay longer: the reader may need to act on them. */
+const ATTENTION_DISMISS_MS = 10_000
 
 function subscribeDocumentVisibility(onChange: () => void) {
   document.addEventListener('visibilitychange', onChange)
@@ -363,7 +365,8 @@ function createToastFn(add: (input: ToastInput) => string): ToastFn {
 
 /**
  * Imperative toast. Requires a mounted `<ToastProvider>`. A toast carrying an
- * `action` persists until dismissed unless an explicit `duration` is passed.
+ * `action` persists until dismissed; an error or warning dismisses after 10s and
+ * any other after 5s, unless an explicit `duration` is passed.
  *
  * @example
  * ```tsx
@@ -406,7 +409,7 @@ interface ToastItemProps {
 
 interface RevealTextProps {
   text: string
-  /** Whether the parent card is hovered — the trigger for revealing hidden lines. */
+  /** Whether the parent card is hovered or holds focus — the trigger for revealing hidden lines. */
   expanded: boolean
   /** Lines kept visible before truncation. */
   clampLines: number
@@ -419,8 +422,8 @@ interface RevealTextProps {
 }
 
 /**
- * Truncated text that reveals its hidden lines on hover: the head shows the
- * first `clampLines` lines, and when hovered (and actually overflowing) the
+ * Truncated text that reveals its hidden lines on hover or focus: the head shows the
+ * first `clampLines` lines, and when expanded (and actually overflowing) the
  * remaining lines mount below and blur in as one continuous block. Text that
  * fits within the clamp is never truncated and the card never grows for it.
  */
@@ -499,6 +502,8 @@ function RevealText({
 function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: ToastItemProps) {
   const contentRef = useRef<HTMLDivElement>(null)
   const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const revealed = hovered || focused
   const Icon = VARIANT_ICON[t.variant]
 
   /**
@@ -537,6 +542,11 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
     <motion.li
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        const next = event.relatedTarget
+        if (!(next instanceof Node && event.currentTarget.contains(next))) setFocused(false)
+      }}
       initial={reduceMotion ? false : { opacity: 0, y: height }}
       animate={{ opacity: 1, y, scale, height }}
       exit={{
@@ -558,7 +568,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
           <div className='min-w-0 flex-1'>
             <RevealText
               text={t.message}
-              expanded={hovered}
+              expanded={revealed}
               clampLines={2}
               lineHeightPx={20}
               leadingIcon={
@@ -587,7 +597,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
         {t.description ? (
           <RevealText
             text={t.description}
-            expanded={hovered}
+            expanded={revealed}
             clampLines={3}
             lineHeightPx={18}
             className='text-control text-[var(--text-muted)]'
@@ -818,8 +828,9 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   if (toasts.length === 0 && expanded) setExpanded(false)
 
   /**
-   * Adds a toast. Actionable toasts persist (`duration: 0`) unless an explicit
-   * `duration` is given. When the stack exceeds `STACK_LIMIT` the oldest
+   * Adds a toast. Actionable toasts persist (`duration: 0`), errors and warnings
+   * dismiss after `ATTENTION_DISMISS_MS` and the rest after `AUTO_DISMISS_MS`,
+   * unless an explicit `duration` is given. When the stack exceeds `STACK_LIMIT` the oldest
    * auto-dismissable toast is evicted first, so a persistent (actionable) toast
    * isn't silently dropped; an all-persistent overflow evicts the oldest one that
    * can be closed, and a toast that cannot be closed is never evicted.
@@ -827,7 +838,13 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   const addToast = (input: ToastInput): string => {
     const id = input.id ?? generateId()
     const variant = input.variant ?? 'default'
-    const duration = input.duration ?? (input.action ? 0 : AUTO_DISMISS_MS)
+    const duration =
+      input.duration ??
+      (input.action
+        ? 0
+        : variant === 'error' || variant === 'warning'
+          ? ATTENTION_DISMISS_MS
+          : AUTO_DISMISS_MS)
     const data: ToastData = {
       id,
       /**
