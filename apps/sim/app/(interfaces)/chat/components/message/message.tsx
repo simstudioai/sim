@@ -134,7 +134,6 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                 value={message.content}
                 label='Copy message'
                 size='md'
-                className='pointer-coarse:size-11'
               />
             </div>
           </>

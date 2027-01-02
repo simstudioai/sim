@@ -49,7 +49,6 @@ function ToolbarButton({
           aria-label={label}
           variant='quiet'
           size='icon'
-          className='pointer-coarse:size-11'
           disabled={Boolean(disabledReason)}
           disabledReason={disabledReason}
           onClick={onClick}

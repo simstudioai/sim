@@ -249,7 +249,6 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
         onClick={handleDownloadAll}
         size='icon'
         disabled={isDownloading}
-        className='pointer-coarse:size-11'
       >
         {isDownloading ? <Spinner /> : <Download className='size-4' />}
       </Button>
