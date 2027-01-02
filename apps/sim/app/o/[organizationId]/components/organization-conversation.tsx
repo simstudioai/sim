@@ -570,7 +570,7 @@ function OrganizationConversationContent({
             composer={composer}
             onWorkspaceResourceSelect={requestMode !== 'assistant' ? selectResource : undefined}
             initialScrollBlocked={!panelOptions && panel.initialScrollBlocked}
-            active={active}
+            active={active && (embedded || !panel.isPanelFullscreen)}
           />
         </AssistantActionReviewProvider>
       ) : compact ? (
