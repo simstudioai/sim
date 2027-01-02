@@ -481,11 +481,6 @@ export function buildPersistedAssistantMessage(
 
   if (!result.success && !result.cancelled) {
     const normalized = normalizeMessage({ ...message })
-    const error = redactSensitiveContent(
-      result.error ||
-        result.errors?.[0] ||
-        'An unexpected error occurred while processing the response.'
-    )
     normalized.contentBlocks = [
       ...(normalized.contentBlocks
         ? settleUnfinishedToolCalls(normalized.contentBlocks, 'error')
@@ -500,7 +495,12 @@ export function buildPersistedAssistantMessage(
           : []),
       {
         type: MothershipStreamV1EventType.error,
-        content: buildMothershipErrorTag({ message: error }),
+        content: buildMothershipErrorTag({
+          ...(result.displayError
+            ? { displayMessage: redactSensitiveContent(result.displayError) }
+            : {}),
+          ...(result.errorCode ? { code: result.errorCode } : {}),
+        }),
       },
     ]
     return normalized

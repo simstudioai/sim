@@ -3,14 +3,6 @@ import type { MothershipStreamV1ErrorPayload } from '@/lib/mothership/generated/
 /** What the chat shows when a worker error carries no copy written for people. */
 const MOTHERSHIP_ERROR_FALLBACK = "Couldn't get response"
 
-/**
- * The text a user reads for a worker error: `displayMessage`, the worker's copy for people, or
- * nothing. Its `message` and `error` are diagnostics for logs and support, never shown.
- */
-function mothershipErrorText(payload: MothershipStreamV1ErrorPayload): string | undefined {
-  return payload.displayMessage || undefined
-}
-
 /** A worker error's most specific text, for the run's own record and logs: never for display. */
 export function mothershipErrorDiagnostic(
   payload: MothershipStreamV1ErrorPayload
@@ -18,9 +10,15 @@ export function mothershipErrorDiagnostic(
   return payload.displayMessage || payload.message || payload.error || undefined
 }
 
-/** One display encoding for live, replayed and persisted assistant failures. */
-export function buildMothershipErrorTag(payload: MothershipStreamV1ErrorPayload): string {
-  const message = mothershipErrorText(payload) ?? MOTHERSHIP_ERROR_FALLBACK
+/**
+ * One display encoding for live, replayed and persisted assistant failures. It shows only
+ * `displayMessage`, the copy written for people, or a fixed fallback: `message` and `error` are
+ * diagnostics for logs and support.
+ */
+export function buildMothershipErrorTag(
+  payload: Pick<MothershipStreamV1ErrorPayload, 'displayMessage' | 'code' | 'provider'>
+): string {
+  const message = payload.displayMessage || MOTHERSHIP_ERROR_FALLBACK
   return `<mothership-error>${JSON.stringify({
     message,
     ...(payload.code ? { code: payload.code } : {}),

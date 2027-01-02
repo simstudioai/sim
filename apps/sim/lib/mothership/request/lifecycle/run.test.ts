@@ -142,6 +142,12 @@ vi.mock('@/lib/mothership/request/worker/stream', () => {
     STREAM_ENDED_WITHOUT_TERMINAL_MESSAGE,
     StreamEndedWithoutTerminalError,
     runStreamLoop: mockRunStreamLoop,
+    workerFailureCopy: (error: unknown) =>
+      error instanceof CopilotBackendError ||
+      error instanceof WorkerUnreachableError ||
+      error instanceof WorkerStreamInterruptedError
+        ? error.message
+        : undefined,
   }
 })
 
