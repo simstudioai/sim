@@ -536,7 +536,12 @@ function OrganizationConversationContent({
             isRetryingLoad={chat.isRetryingChatHistory}
             chatUnavailable={
               chat.isChatUnavailable
-                ? { newChatHref: organizationRoutes(organization.id).home }
+                ? {
+                    newChatHref:
+                      requestMode === 'assistant'
+                        ? organizationRoutes(organization.id).search
+                        : organizationRoutes(organization.id).home,
+                  }
                 : undefined
             }
             onSubmit={send}

@@ -392,6 +392,7 @@ export const Panel = memo(function Panel() {
     messages: copilotMessages,
     retryChatHistory: retryCopilotChatHistory,
     isRetryingChatHistory: isRetryingCopilotChatHistory,
+    isChatUnavailable: isCopilotChatUnavailable,
     error: copilotError,
     isSending: copilotIsSending,
     sendMessage: copilotSendMessage,
@@ -992,6 +993,9 @@ export const Panel = memo(function Panel() {
                   isSending={copilotIsSending}
                   onRetryLoad={retryCopilotChatHistory}
                   isRetryingLoad={isRetryingCopilotChatHistory}
+                  chatUnavailable={
+                    isCopilotChatUnavailable ? { onNewChat: handleCopilotNewChat } : undefined
+                  }
                   onSubmit={handleCopilotSubmit}
                   onStopGeneration={handleCopilotStopGeneration}
                   messageQueue={copilotMessageQueue}

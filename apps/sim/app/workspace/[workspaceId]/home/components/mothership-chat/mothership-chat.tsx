@@ -122,8 +122,11 @@ interface MothershipChatProps {
   /** Set when the transcript failed to load, which shows a retry in place of messages and composer. */
   onRetryLoad?: () => void
   isRetryingLoad?: boolean
-  /** Set when the chat was deleted or the viewer lost access, which shows that in place of messages and composer. */
-  chatUnavailable?: { newChatHref: string }
+  /**
+   * Set when the chat was deleted or the viewer lost access, which shows that in place of messages
+   * and composer, with a New chat action: a link, or `onNewChat` on a surface without routes.
+   */
+  chatUnavailable?: { newChatHref: string } | { onNewChat: () => void }
   isLoading?: boolean
   /** Returning false synchronously preserves the composer draft. */
   onComposerSubmit?: MothershipChatProps['onSubmit']
@@ -1242,9 +1245,15 @@ export function MothershipChat({
               title='This chat is unavailable'
               inset='page'
               action={
-                <ChipLink href={chatUnavailable.newChatHref} leftIcon={Plus}>
-                  New chat
-                </ChipLink>
+                'onNewChat' in chatUnavailable ? (
+                  <Chip leftIcon={Plus} onClick={chatUnavailable.onNewChat}>
+                    New chat
+                  </Chip>
+                ) : (
+                  <ChipLink href={chatUnavailable.newChatHref} leftIcon={Plus}>
+                    New chat
+                  </ChipLink>
+                )
               }
             />
           ) : onRetryLoad && showsLoadError ? (
