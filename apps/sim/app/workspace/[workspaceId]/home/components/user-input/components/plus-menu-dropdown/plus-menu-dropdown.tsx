@@ -339,7 +339,7 @@ export const PlusMenuDropdown = React.memo(
     )
 
     useCursorRowInView(contentRef, activeIndex, filteredItems ?? undefined)
-    const { listboxId, optionId } = useCaretListbox(
+    const { listboxId, optionId, activeId } = useCaretListbox(
       textareaRef,
       open && isMention,
       activeIndex,
@@ -350,7 +350,7 @@ export const PlusMenuDropdown = React.memo(
       filteredItems !== null
         ? {
             'aria-controls': listboxId,
-            'aria-activedescendant': filteredItems.length > 0 ? optionId(activeIndex) : undefined,
+            'aria-activedescendant': activeId ?? undefined,
           }
         : {}
 

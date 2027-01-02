@@ -55,14 +55,16 @@ interface CaretListbox {
   listboxId: string
   /** The id of the option at `index`, for its `CursorRow`. */
   optionId: (index: number) => string
+  /** The cursor row's id, held within the options, or `null` while there are none. */
+  activeId: string | null
 }
 
 /**
- * The ARIA 1.2 combobox-on-textbox pattern for a caret menu: while it is open, the composer's
- * textarea (which keeps focus) points `aria-controls` at the option list and
- * `aria-activedescendant` at the cursor row, so a screen reader follows the arrow keys. Written
- * on the DOM node because the textarea belongs to `PromptEditor`; both caret menus share it, so
- * only the menu that set them clears them.
+ * Links a caret menu to the field that keeps focus while it is open: the composer's textarea points
+ * `aria-controls` at the option list and `aria-activedescendant` at the cursor row, so a screen
+ * reader follows the arrow keys. The textarea stays a multi-line textbox, so it takes no combobox
+ * role, `aria-haspopup` or `aria-expanded`. Written on the DOM node because the textarea belongs to
+ * `PromptEditor`; both caret menus share it, so only the menu that set them clears them.
  */
 export function useCaretListbox(
   fieldRef: React.RefObject<HTMLElement | null>,
@@ -85,7 +87,7 @@ export function useCaretListbox(
       field.removeAttribute('aria-activedescendant')
     }
   }, [fieldRef, open, listboxId, activeId])
-  return { listboxId, optionId }
+  return { listboxId, optionId, activeId }
 }
 
 interface CursorRowProps {

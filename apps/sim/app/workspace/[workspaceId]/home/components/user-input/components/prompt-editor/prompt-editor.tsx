@@ -213,7 +213,6 @@ export function PromptEditor({
           placeholder={placeholder}
           aria-label={ariaLabel}
           aria-autocomplete={autocompletes ? 'list' : undefined}
-          aria-haspopup={autocompletes ? 'listbox' : undefined}
           className={cn(
             !usePlainTextMode && 'text-transparent',
             readOnly && 'cursor-default caret-transparent'
