@@ -56,7 +56,8 @@ function guardLinkDrop(event: FileDragEvent, showHelp: boolean, imagesOnly: bool
 }
 
 /** Native drop targets that take a file themselves: a file input and editable content. */
-const NATIVE_FILE_DROP_TARGET = 'input[type="file"], [contenteditable]:not([contenteditable="false"])'
+const NATIVE_FILE_DROP_TARGET =
+  'input[type="file"], [contenteditable]:not([contenteditable="false"])'
 
 /**
  * A file dropped outside every drop target opens in the tab in place of the app. While a composer
