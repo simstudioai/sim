@@ -222,9 +222,8 @@ export const ResourceOptions = memo(function ResourceOptions({
         )}
         {/* `ml-auto` moves to the end group when present, so with a search only the trailing
             controls and actions are pushed to the far edge; without one Filter and Sort take it
-            and the end group follows them. The last chip
-            outsets its padding so its label ends on the table's edge; on a phone or a narrow bar the
-            chips are icons, so they stay in, centred over the rows' ⋯ column. */}
+            and the end group follows them. The last chip outsets its padding so its label, or its
+            icon on a narrow bar, ends on the table's edge with the rows' ⋯. */}
         {hasMenus && (
           <div
             className={cn(
@@ -232,7 +231,7 @@ export const ResourceOptions = memo(function ResourceOptions({
               search && '@max-4xl/toolbar:contents',
               search && !hasEnd && 'ml-auto',
               menusRight && 'grow',
-              !hasEnd && 'md:-mr-2 @max-lg/toolbar:mr-0'
+              !hasEnd && 'md:-mr-2'
             )}
           >
             {aside && (
@@ -251,11 +250,15 @@ export const ResourceOptions = memo(function ResourceOptions({
               </div>
             )}
             {/* `empty:hidden`: with no Filter or Sort, a host's own controls (a file's Find) start
-                the bar on its edge rather than one gap in. */}
+                the bar on its edge rather than one gap in. Below @4xl a search makes the group
+                around this `contents`, so its outset is lost; this box then ends the search row
+                and outsets itself (a narrow bar moves the end group to its own row). */}
             <div
               className={cn(
                 'flex min-w-0 flex-wrap items-center gap-1 empty:hidden @4xl/toolbar:flex-nowrap',
-                search && '@max-4xl/toolbar:contents',
+                search &&
+                  !asideEnd &&
+                  (hasEnd ? 'md:@max-lg/toolbar:-mr-2' : 'md:@max-4xl/toolbar:-mr-2'),
                 menusRight && 'ml-auto'
               )}
             >
@@ -317,7 +320,7 @@ export const ResourceOptions = memo(function ResourceOptions({
         {hasEnd && (
           <div
             className={cn(
-              'flex shrink-0 items-center gap-1 md:-mr-2 @max-lg/toolbar:mr-0',
+              'flex shrink-0 items-center gap-1 md:-mr-2',
               !menusRight && 'ml-auto',
               search &&
                 '@max-lg/toolbar:order-2 @max-lg/toolbar:basis-full @max-lg/toolbar:justify-end'
