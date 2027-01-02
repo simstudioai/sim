@@ -181,7 +181,7 @@
  *   `??`/`||`, a template's static tail) that ends in `(optional)`. A required field passes
  *   `required` (the title's `*` and `aria-required`); an optional one carries no marker. The
  *   public pages are `@sim/auth-ui`, whose `AuthField` has no `required` mark to set against.
- * - `selection-summary` (`emcn-components.md` "Combobox" and "ChipDropdown"): in a UI module, a
+ * - `selection-summary` (`emcn-components.md` "Multi-select trigger text"): in a UI module, a
  *   picker's trigger text written by hand: a count followed by ` selected` (a template's tail or
  *   JSX text after an interpolation) in an `overlayContent`, `overlayLabel` or `displayLabel`
  *   (a JSX attribute or object key, following a local it names), and anywhere a count followed by
@@ -262,7 +262,7 @@ const FIXES = {
   'optional-marker':
     "Drop `(optional)` from the field's title or label: an optional field carries no marker, and a field the form can't submit without passes `required` (the title's `*` and `aria-required`) (.claude/rules/sim-styling.md \"Chip Components (consumer usage)\").",
   'selection-summary':
-    'Drop the hand-written trigger text: Combobox and ChipDropdown already show the picked label for one and `N selected` for more. Where a picker must name its picks itself, write `selectionSummary(count, firstLabel)` from `@sim/emcn` (.claude/rules/emcn-components.md "Combobox").',
+    'Drop the hand-written trigger text: Combobox and ChipDropdown already show the picked label for one and `N selected` for more. Where a picker must name its picks itself, write `selectionSummary(count, firstLabel)` from `@sim/emcn` (.claude/rules/emcn-components.md "Multi-select trigger text").',
   'busy-reason-literal':
     'Import `BUSY_DISABLED_REASON` from `@sim/emcn` instead of retyping `\'Wait for the current change to finish\'` (.claude/rules/sim-ui-copy.md "Tooltip").',
 }
