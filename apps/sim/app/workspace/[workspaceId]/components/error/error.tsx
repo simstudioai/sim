@@ -80,7 +80,7 @@ export function NotFoundState({ homeHref }: NotFoundStateProps) {
       description="This page doesn't exist or has been moved."
     >
       {canGoBack && (
-        <Chip leftIcon={ArrowLeft} size='md' onClick={() => window.history.back()}>
+        <Chip leftIcon={ArrowLeft} size='md' edge='start' onClick={() => window.history.back()}>
           Back
         </Chip>
       )}
@@ -107,7 +107,7 @@ export function ErrorState({ error, reset, title, loggerName, backHref }: ErrorS
   return (
     <ErrorShell title={title}>
       {backHref && (
-        <ChipLink href={backHref} leftIcon={ArrowLeft} size='md'>
+        <ChipLink href={backHref} leftIcon={ArrowLeft} size='md' edge='start'>
           Back
         </ChipLink>
       )}
