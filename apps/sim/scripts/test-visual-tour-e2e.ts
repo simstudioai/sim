@@ -4088,11 +4088,16 @@ function buildSteps(editorWorkflowId: string | undefined) {
           const disclosure = page
             .locator('button[aria-expanded="false"][aria-controls]')
             .and(outsideSidebar)
+            .filter({ visible: true })
             .first()
           await disclosure.scrollIntoViewIfNeeded()
           await disclosure.click()
           await expect(
-            page.locator('button[aria-expanded="true"][aria-controls]').and(outsideSidebar).first()
+            page
+              .locator('button[aria-expanded="true"][aria-controls]')
+              .and(outsideSidebar)
+              .filter({ visible: true })
+              .first()
           ).toBeVisible()
         },
       },
