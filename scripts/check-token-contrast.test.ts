@@ -31,6 +31,14 @@ describe('check-token-contrast', () => {
     ).toEqual(['canvas light: --text-muted on --surface-2', 'canvas light: --text-subtle on --bg'])
   })
 
+  it('resolves an alias the formatter split across lines', () => {
+    const source = css({
+      'app light': '  --bg: #ffffff;\n  --surface-5: #ededed;\n  --surface-tint: var(\n    --surface-5\n  );\n  --text-muted: #6b6b6b;',
+    })
+    const [onTint] = measurePairs(source, [pair(['app light'], 'text-muted', ['surface-tint'])])
+    expect(onTint.ratio).toBeCloseTo(4.55)
+  })
+
   it('composites a translucent surface over the page before measuring', () => {
     const source = css({
       'app light': '  --bg: #ffffff;\n  --surface-hover: #0000000f;\n  --text-muted: #767676;',

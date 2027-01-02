@@ -68,8 +68,18 @@ const APP = ['app light', 'app dark']
 const CANVAS = ['canvas light', 'canvas dark']
 const ALL = [...APP, ...CANVAS]
 
-/** The page, its cards and rows, and the row states drawn over them. */
-const APP_SURFACES = ['bg', 'surface-2', 'surface-3', 'surface-hover', 'surface-active']
+/**
+ * The page, its cards and rows, the row states drawn over them, and the resting tint of a
+ * segmented track, a source chip or a notice.
+ */
+const APP_SURFACES = [
+  'bg',
+  'surface-2',
+  'surface-3',
+  'surface-hover',
+  'surface-active',
+  'surface-tint',
+]
 
 /** Where canvas text sits: the canvas, blocks, the editor panel, its fields and rows. */
 const CANVAS_SURFACES = [
@@ -88,7 +98,9 @@ const BADGES = ['success', 'error', 'gray', 'blue', 'purple', 'orange', 'amber']
 export const PAIRS: Pair[] = [
   { blocks: APP, text: 'text-primary', on: [...APP_SURFACES, 'surface-popup'], min: TEXT },
   { blocks: APP, text: 'text-muted', on: [...APP_SURFACES, 'surface-popup'], min: TEXT },
+  { blocks: APP, text: 'text-icon', on: [...APP_SURFACES, 'surface-popup'], min: MARK },
   { blocks: APP, text: 'text-error', on: ['bg', 'surface-2', 'surface-popup'], min: TEXT },
+  { blocks: APP, text: 'warning', on: ['bg', 'surface-2', 'surface-popup'], min: TEXT },
   { blocks: APP, text: 'brand-blue', on: ['bg', 'surface-2', 'surface-popup'], min: TEXT },
   {
     blocks: APP,
@@ -96,7 +108,9 @@ export const PAIRS: Pair[] = [
     on: ['surface-primary', 'surface-primary-hover', 'destructive-fill'],
     min: TEXT,
   },
+  { blocks: APP, text: 'text-muted-inverse', on: ['surface-inverted'], min: TEXT },
   { blocks: APP, text: 'tooltip-text', on: ['tooltip-bg'], min: TEXT },
+  { blocks: APP, text: 'tooltip-kbd', on: ['tooltip-bg'], min: TEXT },
   { blocks: APP, text: 'switch-unchecked', on: ['bg', 'surface-2'], min: MARK },
   { blocks: APP, text: 'focus-ring', on: ['bg', 'surface-2'], min: MARK },
   ...BADGES.map((tone) => ({
@@ -210,7 +224,7 @@ export function measurePairs(css: string, pairs: Pair[] = PAIRS): Measurement[] 
       if (block?.inherits) return resolve(block.inherits, token, seen)
       throw new Error(`${GLOBALS} ${blockName}: --${token} is not declared`)
     }
-    const alias = /^var\(--([\w-]+)\)$/.exec(own)
+    const alias = /^var\(\s*--([\w-]+)\s*\)$/.exec(own)
     if (!alias) return own
     if (seen.has(alias[1])) throw new Error(`${GLOBALS} ${blockName}: --${token} is circular`)
     seen.add(alias[1])
