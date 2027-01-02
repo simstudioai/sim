@@ -1,11 +1,11 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Banner, ChipTabs, EmptyLine } from '@sim/emcn'
+import { Banner, ChipTabs, EmptyLine, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
-import { BUSY_DISABLED_REASON, type SettingsAction } from '@/components/settings/settings-header'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'

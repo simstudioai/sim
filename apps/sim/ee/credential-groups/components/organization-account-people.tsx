@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Badge, ChipConfirmModal, toast } from '@sim/emcn'
+import { Badge, ChipConfirmModal, toast, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { Mail, Plus, Send } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
@@ -28,7 +28,6 @@ import {
 } from '@/hooks/queries/organization-accounts'
 import { useOrganizationAccountPeopleSearch } from '@/hooks/use-organization-account-people-search'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 interface OrganizationAccountPeopleProps {
   organizationId: string

@@ -7,8 +7,7 @@ import {
   ChipModalBody,
   ChipModalError,
   ChipModalHeader,
-  SearchField,
-} from '@sim/emcn'
+  SearchField, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
@@ -25,7 +24,6 @@ import {
   type CredentialGroupProvider,
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 export type OrganizationAccountProviderChoice =
   | { kind: 'oauth'; provider: CredentialGroupProvider }

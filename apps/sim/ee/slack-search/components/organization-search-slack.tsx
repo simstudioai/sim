@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ActivityRow, Badge, ChipConfirmModal, useToast } from '@sim/emcn'
+import { ActivityRow, Badge, ChipConfirmModal, useToast, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { Plus, RefreshCw, Unlink } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { SlackIcon } from '@/components/icons'
@@ -23,7 +23,6 @@ import {
   useRemoveSlackSearch,
   useSlackSearchInstallations,
 } from '@/ee/slack-search/hooks/slack-search'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 
 /** Organization-owned Search bots are installed through the dedicated OAuth wizard. */

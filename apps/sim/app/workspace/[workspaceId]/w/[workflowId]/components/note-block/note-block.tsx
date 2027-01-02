@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { prefersReducedMotion } from '@sim/emcn'
 import {
   BLOCK_DIMENSIONS,
   countNoteSearchOccurrencesBefore,
@@ -353,7 +354,7 @@ export const NoteBlock = memo(function NoteBlock({ id, data, selected }: NodePro
             position.y + blockHeight / 2,
             {
               zoom: getViewport().zoom,
-              duration: NOTE_EXPAND_FOCUS_DURATION_MS,
+              duration: prefersReducedMotion() ? 0 : NOTE_EXPAND_FOCUS_DURATION_MS,
             }
           )
         })

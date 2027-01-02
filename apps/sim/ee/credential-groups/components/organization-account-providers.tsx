@@ -1,10 +1,10 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { ActivityRow, Badge, ChipConfirmModal, toast } from '@sim/emcn'
+import { ActivityRow, Badge, ChipConfirmModal, toast, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { Plus, RefreshCw } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
-import { BUSY_DISABLED_REASON, type SettingsAction } from '@/components/settings/settings-header'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { type RowAction, SettingsRowActions } from '@/components/settings/settings-row-actions'

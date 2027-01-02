@@ -39,6 +39,7 @@ export { ChipDropdown, type ChipDropdownOption } from './chip-dropdown/chip-drop
 export { ChipEmailsInput } from './chip-emails-input/chip-emails-input'
 export { ChipInput } from './chip-input/chip-input'
 export {
+  BUSY_DISABLED_REASON,
   ChipConfirmModal,
   ChipModal,
   ChipModalBody,

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { cn, Combobox, type ComboboxOption, OptionDetail } from '@sim/emcn'
+import { cn, Combobox, type ComboboxOption, OptionDetail, prefersReducedMotion } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useReactFlow } from '@xyflow/react'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -466,7 +466,7 @@ export const ComboBox = memo(function ComboBox({
 
         reactFlowInstance.setViewport(
           { x: newViewportX, y: newViewportY, zoom: newZoom },
-          { duration: ZOOM_DURATION }
+          { duration: prefersReducedMotion() ? 0 : ZOOM_DURATION }
         )
 
         return false

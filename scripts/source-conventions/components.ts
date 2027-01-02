@@ -1289,11 +1289,15 @@ function findModalOpenProps(file: string, program: Node): Violation[] {
 /** The routes `WorkspaceChrome` frames: its content pane is each page's `main` landmark. */
 const CHROME_ROUTES = /^apps\/sim\/app\/(?:workspace\/\[workspaceId\]|o\/\[organizationId\])\//
 
-/** The modules under {@link CHROME_ROUTES} that own a `main`: the chrome and the shells replacing it. */
+/**
+ * The modules under {@link CHROME_ROUTES} that own a `main`: the chrome, the shells replacing it,
+ * and the conversation, whose standalone quick-chat surface (`panelOptions`) renders outside the chrome.
+ */
 const MAIN_OWNERS = new Set([
   'apps/sim/app/workspace/[workspaceId]/components/workspace-chrome/workspace-chrome.tsx',
   'apps/sim/app/workspace/[workspaceId]/components/workspace-access-denied.tsx',
   'apps/sim/app/o/[organizationId]/components/organization-access-denied.tsx',
+  'apps/sim/app/o/[organizationId]/components/organization-conversation.tsx',
 ])
 
 /** A `<main>`, or any element with `role='main'`, inside the chrome's routes. */

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
+import { ActivityRow, ChipConfirmModal, toast, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { Plus, Settings, ShieldCheck, Users } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
@@ -46,7 +46,6 @@ import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 export function LiveSearchSettings() {
   const { organization, viewer, searchAccess } = useOrganizationContext()

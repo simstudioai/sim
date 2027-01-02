@@ -7,8 +7,7 @@ import {
   ChipModalField,
   ChipTextarea,
   Info,
-  Tooltip,
-} from '@sim/emcn'
+  Tooltip, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { ArrowLeftRight } from '@sim/emcn/icons'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
@@ -25,7 +24,6 @@ import type {
   ConfigFieldValue,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 
 export interface ConnectorConfigFieldsProps {

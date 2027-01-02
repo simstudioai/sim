@@ -10,8 +10,7 @@ import {
   DropdownMenuTrigger,
   MenuActionItems,
   type MenuCommand,
-  Tooltip,
-} from '@sim/emcn'
+  Tooltip, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
@@ -83,7 +82,7 @@ export function ResourceSelectionActions({
     limit !== null
       ? `Select ${formatCount(limit)} or fewer`
       : isLoading
-        ? 'Wait for the current change to finish'
+        ? BUSY_DISABLED_REASON
         : undefined
   const status =
     limit !== null

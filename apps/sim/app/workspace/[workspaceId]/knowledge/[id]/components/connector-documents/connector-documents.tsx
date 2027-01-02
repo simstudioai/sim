@@ -1,6 +1,6 @@
 'use client'
 
-import { ActivityRow, EmptyLine } from '@sim/emcn'
+import { ActivityRow, EmptyLine, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { Ban, RefreshCw, Undo } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
@@ -16,7 +16,6 @@ import {
   useRestoreConnectorDocument,
 } from '@/hooks/queries/kb/connectors'
 import { useUpdateDocument } from '@/hooks/queries/kb/knowledge'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 
 interface ConnectorDocumentsProps {

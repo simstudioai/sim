@@ -71,7 +71,8 @@ export function ChipModalSeparator({ className }: { className?: string }) {
 const MODAL_PRIMARY_CLASS = 'min-w-24 justify-center'
 
 /** Why the modal's exits are paused: an action is in flight. */
-const IN_FLIGHT_REASON = 'Wait for the current change to finish'
+/** Why a control is disabled while a change is still in flight. */
+export const BUSY_DISABLED_REASON = 'Wait for the current change to finish'
 
 const CHIP_MODAL_DEFAULT_ACTION_SELECTOR =
   '[data-chip-modal-default-action]:not([disabled]):not([aria-disabled="true"])'
@@ -407,7 +408,7 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
       icon: Icon = null,
       onClose,
       closeDisabled,
-      closeDisabledReason = IN_FLIGHT_REASON,
+      closeDisabledReason = BUSY_DISABLED_REASON,
       description,
       wrapTitle = false,
       ...props
@@ -450,7 +451,7 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
             size='icon'
             onClick={onClose}
             disabled={closeDisabled || dismissDisabled}
-            disabledReason={closeDisabled ? closeDisabledReason : IN_FLIGHT_REASON}
+            disabledReason={closeDisabled ? closeDisabledReason : BUSY_DISABLED_REASON}
             edge='end'
             className='-my-1'
           >
@@ -1541,7 +1542,7 @@ function ChipModalFooter({
           size='md'
           onClick={onCancel}
           disabled={cancelDisabled || dismissDisabled}
-          disabledReason={IN_FLIGHT_REASON}
+          disabledReason={BUSY_DISABLED_REASON}
           data-chip-modal-dismiss-action=''
           data-chip-modal-default-action={defaultAction === 'dismiss' ? '' : undefined}
         >
@@ -1767,7 +1768,7 @@ function ChipConfirmModalFooter({
         size='md'
         onClick={dismiss}
         disabled={pending}
-        disabledReason={IN_FLIGHT_REASON}
+        disabledReason={BUSY_DISABLED_REASON}
         data-chip-modal-dismiss-action=''
         data-chip-modal-default-action={defaultAction === 'dismiss' ? '' : undefined}
       >

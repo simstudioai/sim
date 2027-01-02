@@ -1,4 +1,5 @@
-import { BUSY_DISABLED_REASON, type SettingsAction } from '@/components/settings/settings-header'
+import { BUSY_DISABLED_REASON } from '@sim/emcn'
+import type { SettingsAction } from '@/components/settings/settings-header'
 
 export interface SaveDiscardActionsConfig {
   dirty: boolean

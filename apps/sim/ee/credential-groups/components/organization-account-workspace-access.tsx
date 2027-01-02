@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { ActivityRow, toast } from '@sim/emcn'
+import { ActivityRow, toast, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import { useQueryState } from 'nuqs'
@@ -20,7 +20,6 @@ import {
   useUpdateOrganizationAccountWorkspaceAccess,
 } from '@/hooks/queries/organization-accounts'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 type Grant = WorkspaceAccess['grants'][number]
 type GrantEditor =

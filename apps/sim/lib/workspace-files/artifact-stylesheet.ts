@@ -131,7 +131,7 @@ const DARK_TOKEN_DECLARATIONS = `
   --text-primary: #e6e6e6;
   --text-secondary: #cccccc;
   --text-body: #c1c1c1;
-  --text-muted: #6e6e6e;
+  --text-muted: #949494;
   --text-icon: #969696;
   --text-error: #ef4444;
   --brand-accent: #33c482;
@@ -168,7 +168,7 @@ export const SIM_ARTIFACT_STYLESHEET = `
   --text-primary: #1a1a1a;
   --text-secondary: #525252;
   --text-body: #434343;
-  --text-muted: #7a7a7a;
+  --text-muted: #6b6b6b;
   --text-icon: #5a5a5a;
   --text-error: #ef4444;
   --brand-accent: #33c482;

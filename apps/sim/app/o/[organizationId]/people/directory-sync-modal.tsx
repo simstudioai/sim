@@ -11,8 +11,7 @@ import {
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
-  ChipModalHeader,
-} from '@sim/emcn'
+  ChipModalHeader, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { formatCount, formatDateTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
@@ -25,7 +24,6 @@ import { DirectorySyncWarnings } from '@/app/o/[organizationId]/people/directory
 import { IMPORT_SOURCES } from '@/app/o/[organizationId]/people/import-source'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { usePeopleSyncActions, usePeopleSyncStatus } from '@/hooks/queries/people-sync'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 const SOURCES = {
   okta: IMPORT_SOURCES.okta,

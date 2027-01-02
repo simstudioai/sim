@@ -9,8 +9,7 @@ import {
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
-  ChipModalHeader,
-} from '@sim/emcn'
+  ChipModalHeader, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { CircleCheck, Database, Plus } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
@@ -23,7 +22,6 @@ import {
   useMemorySpaces,
   useSelectMemorySpace,
 } from '@/hooks/queries/memory-spaces'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 interface KnowledgeGraphsProps {
   organizationId: string

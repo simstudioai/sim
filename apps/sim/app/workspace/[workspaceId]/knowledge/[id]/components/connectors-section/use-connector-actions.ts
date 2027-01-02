@@ -1,9 +1,11 @@
 'use client'
 
+import { BUSY_DISABLED_REASON } from '@sim/emcn'
+
 import { useState } from 'react'
 import type { MenuIcon } from '@sim/emcn'
 import { CirclePause, PlayOutline, RefreshCw, Settings } from '@sim/emcn/icons'
-import { BUSY_DISABLED_REASON, type SettingsAction } from '@/components/settings/settings-header'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'

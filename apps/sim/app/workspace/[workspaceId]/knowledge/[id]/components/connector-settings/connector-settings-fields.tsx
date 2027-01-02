@@ -7,8 +7,7 @@ import {
   ChipDropdown,
   ChipModalError,
   ChipModalField,
-  type ComboboxOption,
-} from '@sim/emcn'
+  type ComboboxOption, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
@@ -56,7 +55,6 @@ import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
 import { useGitHubInstallationSetup } from '@/hooks/use-github-installation-setup'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 const SWITCH_NOTICE: Record<ConnectorAccessMode, string> = {
   workspace: 'All workspace members can read every synced document after the next sync',

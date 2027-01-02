@@ -12,8 +12,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   Switch,
-  toast,
-} from '@sim/emcn'
+  toast, BUSY_DISABLED_REASON } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -33,7 +32,6 @@ import {
   useOrganizationConnectionRequestPolicy,
   useUpdateOrganizationConnectionRequestPolicy,
 } from '@/hooks/queries/organization-accounts'
-import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 type Policy = NonNullable<OrganizationConnectionRequestPolicyState['policy']>
 const ALL_WORKSPACES = 'all'
