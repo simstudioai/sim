@@ -1380,8 +1380,8 @@ function couldNot(action: string): string {
  * person changes a value in the modal or submits again: typing in one of its own fields (a native
  * `input` event whose target is inside the modal's surface, so not in a nested dialog or a
  * portalled menu's search box), or picking a value in an emcn `Checkbox`, `Switch`,
- * `ChipDropdown` or `Combobox` that renders inside it. Work that settles after the modal closed or reopened is
- * ignored. A sync handler leaves all of that to the caller. Outside a {@link ChipModal} a promise
+ * `ChipDropdown` or `Combobox` that renders inside it. Work that settles after the modal closed or
+ * reopened is ignored. A sync handler leaves all of that to the caller. Outside a {@link ChipModal} a promise
  * drives only pending and the error.
  */
 function useModalOwnedAction() {
