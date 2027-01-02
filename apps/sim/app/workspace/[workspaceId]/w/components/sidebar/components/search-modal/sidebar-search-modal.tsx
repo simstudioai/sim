@@ -159,6 +159,8 @@ export function SidebarSearchModal({
     enabled: pageContext === 'logs',
   })
   const logs = useMemo((): LogItem[] => {
+    // A disabled query still returns the pages cached on an earlier visit.
+    if (pageContext !== 'logs') return []
     const rows = logsPages.data?.pages[0]?.logs ?? []
     return rows.map((log) => ({
       id: log.id,
@@ -168,7 +170,7 @@ export function SidebarSearchModal({
         : `/workspace/${workspaceId}/logs`,
       date: formatDayTime(log.createdAt),
     }))
-  }, [logsPages.data, workspaceId])
+  }, [logsPages.data, workspaceId, pageContext])
 
   const integrations = useMemo(
     () =>
