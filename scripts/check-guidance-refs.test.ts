@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { citationResolves, findCitations } from './check-guidance-refs'
+import { citationResolves, findCitations, moduleMentions } from './check-guidance-refs'
 
 const DOC = [
   '# Styling Rules',
@@ -55,5 +58,22 @@ describe('section citations', () => {
     expect(citationResolves(DOC, 'Tailwind', 3)).toBe(false)
     // An item under the next section does not count for this one.
     expect(citationResolves(`${DOC}\n## Later\n3. x`, 'Tailwind', 3)).toBe(false)
+  })
+})
+
+describe('names placed in a module', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'guidance-refs-'))
+  mkdirSync(path.join(dir, 'components'))
+  writeFileSync(path.join(dir, 'index.ts'), "export * from './components'\nexport * from './index'\n")
+  writeFileSync(path.join(dir, 'components/index.ts'), "export * from './chip'\n")
+  writeFileSync(path.join(dir, 'components/chip.tsx'), 'export const CHIP_CLASSES = {}\n')
+
+  it('finds a name through a chain of export * barrels, and stops at a cycle', () => {
+    expect(moduleMentions(path.join(dir, 'index.ts'), 'CHIP_CLASSES')).toBe(true)
+  })
+
+  it('refuses a name the module and its barrels never mention, or only as part of a word', () => {
+    expect(moduleMentions(path.join(dir, 'index.ts'), 'RESOURCE_HEADER_CLASSES')).toBe(false)
+    expect(moduleMentions(path.join(dir, 'index.ts'), 'CHIP')).toBe(false)
   })
 })

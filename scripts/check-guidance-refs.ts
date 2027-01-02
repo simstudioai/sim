@@ -12,6 +12,9 @@
  *   workspace `package.json` declares; `bun run --cwd <dir> <name>` must be in `<dir>`.
  * - `skill`: `/name` on a line about skills, or `` `name` skill ``, with no `SKILL.md`.
  * - `import`: an `@/…` or `@sim/…` specifier that resolves to no file or package export.
+ * - `name`: a backticked identifier placed in a module, `` `X` (`path`) `` or `` `X` from `path` ``,
+ *   that the module never mentions, directly or through an `export * from` barrel. A path that
+ *   resolves to no module is the `path` or `import` check's finding; a non-code file is skipped.
  * - a rule's frontmatter `paths:` glob that matches no file, so the rule never loads.
  * - `section`: a citation of a section, `<doc>.md "Heading"` or `<doc>.md → "Heading"`, optionally
  *   with an item number (`sim-styling.md "Tailwind" 3`). The heading must be a `#` heading, a
@@ -42,7 +45,7 @@ const SOURCE_EXTENSIONS = ['', '.ts', '.tsx', '.js', '.mjs', '.json', '.md', '.c
 interface Finding {
   file: string
   line: number
-  kind: 'path' | 'script' | 'skill' | 'import' | 'section'
+  kind: 'path' | 'script' | 'skill' | 'import' | 'section' | 'name'
   ref: string
 }
 
@@ -282,6 +285,78 @@ function exportTarget(value: unknown): string | null {
   return null
 }
 
+/**
+ * The module files an import specifier or repo path names: none when it names no module, and
+ * every repo file ending in the rest of an elided path (`…/resource/resource`).
+ */
+function moduleFiles(
+  ref: string,
+  docDir: string,
+  packages: Map<string, WorkspacePackage>,
+  files: string[]
+): string[] {
+  const found = moduleFile(ref.replace(/\/$/, ''), docDir, packages)
+  if (found) return [found]
+  const elided = /^…\/(.+)$/.exec(ref)?.[1].replace(/\/$/, '')
+  if (!elided || isPlaceholder(elided)) return []
+  return files
+    .filter((rel) =>
+      MODULE_CANDIDATES.some((suffix) => rel.endsWith(`/${elided}${suffix}`))
+    )
+    .map((rel) => path.join(ROOT, rel))
+}
+
+function moduleFile(
+  clean: string,
+  docDir: string,
+  packages: Map<string, WorkspacePackage>
+): string | undefined {
+  const firstFile = (base: string, rel: string) =>
+    MODULE_CANDIDATES.map((suffix) => path.join(base, `${rel}${suffix}`)).find(
+      (candidate) => existsSync(candidate) && statSync(candidate).isFile()
+    )
+  if (clean.startsWith('@/')) return firstFile(APP_ROOT, clean.slice(2))
+  if (clean.startsWith('@sim/')) {
+    const [scope, name, ...rest] = clean.split('/')
+    const pkg = packages.get(`${scope}/${name}`)
+    if (!pkg) return undefined
+    const subpath = rest.length === 0 ? '.' : `./${rest.join('/')}`
+    const target = pkg.exports ? exportTarget(pkg.exports[subpath]) : rest.join('/') || 'index'
+    return target === null ? undefined : firstFile(pkg.dir, target)
+  }
+  const bases = PATH_PREFIXES.some((prefix) => clean.startsWith(prefix))
+    ? [ROOT]
+    : [docDir, ROOT, APP_ROOT]
+  for (const base of bases) {
+    const found = firstFile(base, clean)
+    if (found) return found
+  }
+  return undefined
+}
+
+const STAR_EXPORT = /export\s+\*\s+from\s+['"](\.{1,2}\/[^'"]+)['"]/g
+
+/** Whether `name` is a word of `file`, or of a module it re-exports with `export * from`. */
+export function moduleMentions(file: string, name: string, seen = new Set<string>()): boolean {
+  if (seen.has(file)) return false
+  seen.add(file)
+  const source = readFileSync(file, 'utf8')
+  if (new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(source)) return true
+  for (const match of source.matchAll(STAR_EXPORT)) {
+    const target = MODULE_CANDIDATES.map((suffix) =>
+      path.resolve(path.dirname(file), `${match[1]}${suffix}`)
+    ).find((candidate) => existsSync(candidate) && statSync(candidate).isFile())
+    if (target && moduleMentions(target, name, seen)) return true
+  }
+  return false
+}
+
+/** `` `X` (`path`) `` or `` `X` from `path` ``: an identifier, then the module it lives in. */
+const NAME_IN_MODULE =
+  /`([A-Za-z_$][\w$]*)`\s*(?:\(\s*`([^`\n]+)`\s*[),]|from\s+`([^`\n]+)`)/g
+
+const CODE_MODULE = /\.(?:ts|tsx|js|mjs)$/
+
 function skillExists(name: string): boolean {
   return existsSync(path.join(SKILLS_DIR, name, 'SKILL.md'))
 }
@@ -431,6 +506,17 @@ function auditDocument(relFile: string, workspaces: Workspaces, files: string[])
         if (!bases.some((base) => existsSync(path.join(base, token)))) report(line, 'path', token)
       }
     }
+    for (const match of text.matchAll(NAME_IN_MODULE)) {
+      const [, name, parenthesized, imported] = match
+      const ref = parenthesized ?? imported
+      if (/\s/.test(ref) || (isPlaceholder(ref) && !ref.startsWith('…/'))) continue
+      const modules = moduleFiles(ref, docDir, workspaces.packages, files).filter((file) =>
+        CODE_MODULE.test(file)
+      )
+      if (modules.length > 0 && !modules.some((module) => moduleMentions(module, name))) {
+        report(line, 'name', `${name} in ${ref}`)
+      }
+    }
     for (const match of text.matchAll(MD_LINK)) {
       const target = match[1]
       if (/^(mailto:|#)/.test(target)) continue
@@ -483,6 +569,7 @@ if (import.meta.main) {
       skill: 'no .agents/skills/<name>/SKILL.md',
       import: 'specifier does not resolve to a file or package export',
       section: 'the document has no such heading, lead-in, table row or numbered item',
+      name: 'the module (and the barrels it re-exports) never mentions this name',
     }
     console.error(`Guidance references that do not exist (${findings.length}):\n`)
     for (const finding of findings) {
