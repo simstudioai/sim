@@ -231,6 +231,7 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
               disabled={isStartingNew}
               disabledReason='Starting a new search'
               mobileCompact
+              edge='end'
             >
               <span className='hidden md:inline'>New search</span>
               <span className='md:hidden'>New</span>
