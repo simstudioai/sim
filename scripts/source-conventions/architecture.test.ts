@@ -329,6 +329,9 @@ describe('eager-mothership-chat', () => {
     ].join('\n')
     expect(lines(LANDING, source, 'eager-mothership-chat')).toEqual([1, 2])
     expect(
+      lines(LANDING, `import { MothershipChat } from '${VIEW}.tsx'`, 'eager-mothership-chat')
+    ).toEqual([1])
+    expect(
       lines(
         `${FOLDER}/index.ts`,
         "export { MothershipChat } from './mothership-chat'",
@@ -349,5 +352,52 @@ describe('eager-mothership-chat', () => {
       hits('apps/sim/app/extension/[workspaceId]/chat.tsx', eager, 'eager-mothership-chat')
     ).toEqual([])
     expect(hits(`${FOLDER}/mothership-chat.test.tsx`, eager, 'eager-mothership-chat')).toEqual([])
+  })
+})
+
+describe('eager-search-palette', () => {
+  const FOLDER = 'apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal'
+  const PALETTE = `@/${FOLDER.slice('apps/sim/'.length)}/search-modal`
+  const ITEMS = `@/${FOLDER.slice('apps/sim/'.length)}/integration-search-items`
+  const SIDEBAR = 'apps/sim/app/workspace/[workspaceId]/w/components/sidebar/sidebar.tsx'
+
+  it('flags a static value import or re-export of the palette or the integration rows', () => {
+    const source = [
+      `import { SearchModal } from '${PALETTE}'`,
+      `import { buildIntegrationSearchItems } from '${ITEMS}'`,
+      `export { SearchDialog } from '${PALETTE}'`,
+    ].join('\n')
+    expect(lines(SIDEBAR, source, 'eager-search-palette')).toEqual([1, 2, 3])
+    const explicit = [
+      `import { SearchModal } from '${PALETTE}.tsx'`,
+      `import { buildIntegrationSearchItems } from '${ITEMS}.ts'`,
+    ].join('\n')
+    expect(lines(SIDEBAR, explicit, 'eager-search-palette')).toEqual([1, 2])
+    expect(
+      lines(
+        `${FOLDER}/index.ts`,
+        "export { SearchModal } from './search-modal'",
+        'eager-search-palette'
+      )
+    ).toEqual([1])
+  })
+
+  it('allows the lazy barrel, dynamic and type imports, lazily loaded hosts and tests', () => {
+    const source = [
+      `import { SearchModal } from '@/${FOLDER.slice('apps/sim/'.length)}'`,
+      `const load = () => import('@/${FOLDER.slice('apps/sim/'.length)}/sidebar-search-modal')`,
+      `import type { IntegrationSearchItem } from '${ITEMS}'`,
+    ].join('\n')
+    expect(hits(SIDEBAR, source, 'eager-search-palette')).toEqual([])
+    const eager = `import { SearchModal } from '${PALETTE}'`
+    expect(hits(`${FOLDER}/sidebar-search-modal.tsx`, eager, 'eager-search-palette')).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/o/[organizationId]/components/organization-sidebar/organization-search-results.tsx',
+        eager,
+        'eager-search-palette'
+      )
+    ).toEqual([])
+    expect(hits(`${FOLDER}/search-modal.test.tsx`, eager, 'eager-search-palette')).toEqual([])
   })
 })

@@ -98,113 +98,109 @@ export function ConnectorConfigFields({
           <ChipModalField
             key={field.id}
             type='custom'
-            title={
-              /**
-               * Buttons inside the field's `Label` would become its labeled
-               * control, so a click on the title text would forward to them.
-               * Cancelling the click's default action keeps label clicks
-               * inert without affecting the buttons' own handlers.
-               */
-              <span
-                role='presentation'
-                className='flex w-full items-center justify-between'
-                onClick={(event) => event.preventDefault()}
-              >
+            title={title}
+            required={isConnectorFieldRequired(field, connectorConfig, accessMode)}
+            titleActions={
+              description || (hasCanonicalPair && canonicalId) ? (
                 <span className='flex items-center gap-1'>
-                  <span>
-                    {title}
-                    {isConnectorFieldRequired(field, connectorConfig, accessMode) && (
-                      <span className='ml-0.5'>*</span>
-                    )}
-                  </span>
                   {description && <Info label={`About ${title}`}>{description}</Info>}
+                  {hasCanonicalPair && canonicalId && (
+                    <Tooltip.Root>
+                      <Tooltip.Trigger asChild>
+                        <Button
+                          type='button'
+                          variant='quiet'
+                          size='icon-sm'
+                          disabled={disabled}
+                          disabledReason={BUSY_DISABLED_REASON}
+                          aria-label={`Switch ${title} to ${field.mode === 'basic' ? 'manual input' : 'selector'}`}
+                          onClick={() => onToggleCanonicalMode(canonicalId)}
+                        >
+                          <ArrowLeftRight className='size-3.5' />
+                        </Button>
+                      </Tooltip.Trigger>
+                      <Tooltip.Content>
+                        {disabled
+                          ? BUSY_DISABLED_REASON
+                          : field.mode === 'basic'
+                            ? 'Switch to manual input'
+                            : 'Switch to selector'}
+                      </Tooltip.Content>
+                    </Tooltip.Root>
+                  )}
                 </span>
-                {hasCanonicalPair && canonicalId && (
-                  <Tooltip.Root>
-                    <Tooltip.Trigger asChild>
-                      <Button
-                        type='button'
-                        variant='quiet'
-                        size='icon-sm'
-                        disabled={disabled}
-                        disabledReason={BUSY_DISABLED_REASON}
-                        aria-label={`Switch ${title} to ${field.mode === 'basic' ? 'manual input' : 'selector'}`}
-                        onClick={() => onToggleCanonicalMode(canonicalId)}
-                      >
-                        <ArrowLeftRight className='size-3.5' />
-                      </Button>
-                    </Tooltip.Trigger>
-                    <Tooltip.Content>
-                      {disabled
-                        ? BUSY_DISABLED_REASON
-                        : field.mode === 'basic'
-                          ? 'Switch to manual input'
-                          : 'Switch to selector'}
-                    </Tooltip.Content>
-                  </Tooltip.Root>
-                )}
-              </span>
+              ) : undefined
             }
           >
-            {field.type === 'selector' && field.selectorKey ? (
-              <ConnectorSelectorField
-                scope={scope}
-                field={field as ConnectorConfigField & { selectorKey: SelectorKey }}
-                value={sourceConfig[field.id] ?? (field.multi ? [] : '')}
-                onChange={(value, selectedOptions) =>
-                  onFieldChange(field.id, value, selectedOptions)
-                }
-                selectedLabels={selectionLabels?.[field.canonicalParamId ?? field.id]}
-                credentialId={credentialId}
-                serviceAccountSubjectFieldId={
-                  credentialType === 'service_account' && connectorConfig.auth.mode === 'oauth'
-                    ? connectorConfig.auth.serviceAccountSubjectFieldId
-                    : undefined
-                }
-                sourceConfig={sourceConfig}
-                configFields={connectorConfig.configFields}
-                canonicalModes={canonicalModes}
-                disabled={disabled}
-              />
-            ) : field.type === 'dropdown' && field.options ? (
-              <ChipDropdown
-                disabled={disabled}
-                options={field.options.map((opt) => ({
-                  label: opt.label,
-                  value: opt.id,
-                }))}
-                value={
-                  typeof sourceConfig[field.id] === 'string'
-                    ? (sourceConfig[field.id] as string) || undefined
-                    : undefined
-                }
-                onChange={(value) => onFieldChange(field.id, value)}
-                placeholder={field.placeholder || `Select ${title.toLowerCase()}`}
-                align='start'
-                fullWidth
-              />
-            ) : field.id === multiLineFieldId ? (
-              <ChipTextarea
-                disabled={disabled}
-                rows={4}
-                value={sourceConfig[field.id]?.toString() ?? ''}
-                onChange={(e) => onFieldChange(field.id, e.target.value)}
-                placeholder={
-                  field.placeholder ? `${field.placeholder}, one per line` : 'One per line'
-                }
-              />
-            ) : (
-              <ChipInput
-                disabled={disabled}
-                value={
-                  Array.isArray(sourceConfig[field.id])
-                    ? (sourceConfig[field.id] as string[]).join(', ')
-                    : (sourceConfig[field.id] as string) || ''
-                }
-                onChange={(e) => onFieldChange(field.id, e.target.value)}
-                placeholder={field.placeholder}
-              />
-            )}
+            {({ 'aria-labelledby': labelledBy, ...fieldAria }) =>
+              field.type === 'selector' && field.selectorKey ? (
+                <ConnectorSelectorField
+                  controlAria={fieldAria}
+                  scope={scope}
+                  field={field as ConnectorConfigField & { selectorKey: SelectorKey }}
+                  value={sourceConfig[field.id] ?? (field.multi ? [] : '')}
+                  onChange={(value, selectedOptions) =>
+                    onFieldChange(field.id, value, selectedOptions)
+                  }
+                  selectedLabels={selectionLabels?.[field.canonicalParamId ?? field.id]}
+                  credentialId={credentialId}
+                  serviceAccountSubjectFieldId={
+                    credentialType === 'service_account' && connectorConfig.auth.mode === 'oauth'
+                      ? connectorConfig.auth.serviceAccountSubjectFieldId
+                      : undefined
+                  }
+                  sourceConfig={sourceConfig}
+                  configFields={connectorConfig.configFields}
+                  canonicalModes={canonicalModes}
+                  disabled={disabled}
+                />
+              ) : field.type === 'dropdown' && field.options ? (
+                <ChipDropdown
+                  {...fieldAria}
+                  id={`${labelledBy}-trigger`}
+                  aria-labelledby={`${labelledBy} ${labelledBy}-trigger`}
+                  disabled={disabled}
+                  options={field.options.map((opt) => ({
+                    label: opt.label,
+                    value: opt.id,
+                  }))}
+                  value={
+                    typeof sourceConfig[field.id] === 'string'
+                      ? (sourceConfig[field.id] as string) || undefined
+                      : undefined
+                  }
+                  onChange={(value) => onFieldChange(field.id, value)}
+                  placeholder={field.placeholder || `Select ${title.toLowerCase()}`}
+                  align='start'
+                  fullWidth
+                />
+              ) : field.id === multiLineFieldId ? (
+                <ChipTextarea
+                  {...fieldAria}
+                  aria-labelledby={labelledBy}
+                  disabled={disabled}
+                  rows={4}
+                  value={sourceConfig[field.id]?.toString() ?? ''}
+                  onChange={(e) => onFieldChange(field.id, e.target.value)}
+                  placeholder={
+                    field.placeholder ? `${field.placeholder}, one per line` : 'One per line'
+                  }
+                />
+              ) : (
+                <ChipInput
+                  {...fieldAria}
+                  aria-labelledby={labelledBy}
+                  disabled={disabled}
+                  value={
+                    Array.isArray(sourceConfig[field.id])
+                      ? (sourceConfig[field.id] as string[]).join(', ')
+                      : (sourceConfig[field.id] as string) || ''
+                  }
+                  onChange={(e) => onFieldChange(field.id, e.target.value)}
+                  placeholder={field.placeholder}
+                />
+              )
+            }
           </ChipModalField>
         )
       })}

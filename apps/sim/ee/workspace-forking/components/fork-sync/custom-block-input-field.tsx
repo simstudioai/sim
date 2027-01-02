@@ -63,6 +63,7 @@ export function CustomBlockInputField({
         workspaceId={targetWorkspaceId}
         blockId={field.targetBlockId}
         aria-label={field.title}
+        aria-required={field.required || undefined}
       />
     </WorkflowReferenceScopeProvider>
   )

@@ -40,7 +40,6 @@ export function reportBulkOutcome(outcome: BulkOutcome, verb: string): void {
         : `Couldn't ${verb} ${countLabel(failed.length, 'item')}`,
       {
         description: failed.length === 1 ? first.reason : `${first.name}: ${first.reason}`,
-        duration: 5000,
       }
     )
     return
@@ -49,7 +48,6 @@ export function reportBulkOutcome(outcome: BulkOutcome, verb: string): void {
   if (notFound.length > 0) {
     toast.error(`Couldn't ${verb} ${countLabel(notFound.length, 'item')}`, {
       description: notFound.length === 1 ? 'It was not found' : 'They were not found',
-      duration: 5000,
     })
   }
 }

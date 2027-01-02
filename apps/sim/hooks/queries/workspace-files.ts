@@ -1301,7 +1301,7 @@ export function useUploadWorkspaceFile() {
       if (variables.signal?.aborted) return
       logger.error('Failed to upload file:', error)
       if (!variables.skipToast) {
-        toastError(`Couldn't upload "${variables.file.name}"`, error, { duration: 5000 })
+        toastError(`Couldn't upload "${variables.file.name}"`, error)
       }
     },
   })
@@ -1532,7 +1532,7 @@ export function useRenameWorkspaceFile() {
     onError: (error, variables, context) => {
       if (context) restoreWorkspaceFileReads(queryClient, context.previous)
       if (!variables.quiet) {
-        toastError("Couldn't rename file", error, { duration: 5000 })
+        toastError("Couldn't rename file", error)
       }
     },
     onSettled: (_data, error, { workspaceId }) =>

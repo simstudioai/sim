@@ -20,6 +20,7 @@ import { MENU_STYLES } from '#menu-styles'
 import { Check, ChevronDown, Search } from '../../icons'
 import { cn } from '../../lib/cn'
 import { isImeKeyEvent } from '../../lib/keyboard'
+import { selectionSummary } from '../../lib/selection-summary'
 import { Button } from '../button/button'
 import {
   chipActiveSurfaceClass,
@@ -131,7 +132,7 @@ export interface ComboboxProps
   options: ComboboxOption[]
   /** Current selected value */
   value?: string
-  /** Current selected values for multi-select mode */
+  /** Current selected values for multi-select mode, summarized in the trigger by `selectionSummary` */
   multiSelectValues?: string[]
   /** Callback when value changes */
   onChange?: (value: string) => void
@@ -407,20 +408,11 @@ const Combobox = memo(
         [allOptions, effectiveSelectedValue]
       )
 
-      /**
-       * Label rendered in the collapsed trigger for multi-select mode.
-       * Shows the single label when one value is picked, comma-joined labels
-       * for two, or "first, second +N" when more are selected. Falls back to
-       * the raw value if an option for it hasn't loaded yet.
-       */
+      /** The collapsed trigger's text in multi-select mode, the shape {@link selectionSummary} gives. */
       const multiSelectLabel = useMemo(() => {
         if (!multiSelect || !multiSelectValues || multiSelectValues.length === 0) return null
-        const labelFor = (v: string) => allOptions.find((opt) => opt.value === v)?.label ?? v
-        if (multiSelectValues.length === 1) return labelFor(multiSelectValues[0])
-        if (multiSelectValues.length === 2) {
-          return `${labelFor(multiSelectValues[0])}, ${labelFor(multiSelectValues[1])}`
-        }
-        return `${labelFor(multiSelectValues[0])}, ${labelFor(multiSelectValues[1])} +${multiSelectValues.length - 2}`
+        const first = allOptions.find((opt) => opt.value === multiSelectValues[0])
+        return selectionSummary(multiSelectValues.length, first?.label)
       }, [multiSelect, multiSelectValues, allOptions])
 
       /**

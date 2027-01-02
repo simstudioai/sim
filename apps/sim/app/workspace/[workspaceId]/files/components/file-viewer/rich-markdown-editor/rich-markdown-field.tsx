@@ -81,6 +81,8 @@ interface RichMarkdownFieldProps {
   maxHeight?: number
   /** Swaps the border to the error token (the message itself is rendered by the surrounding field). */
   error?: boolean
+  /** Sets `aria-required` on the editable element, for a field the form can't submit without. */
+  required?: boolean
   /** Enables the `@` mention menu scoped to this workspace. Omit to disable mentions. */
   workspaceId?: string
   /** Force the `@` tag-insertion menu off even with a workspace set (existing tags still render). */
@@ -141,6 +143,7 @@ function LoadedRichMarkdownField({
   minHeight,
   maxHeight,
   error = false,
+  required = false,
   workspaceId,
   disableTagging,
   onPasteText,
@@ -252,6 +255,7 @@ function LoadedRichMarkdownField({
          * and shift its metrics the moment editing opens.
          */
         class: cn('rich-markdown-nodes', isBare ? editorClassName : 'sim-prose'),
+        ...(required ? { 'aria-required': 'true' } : {}),
         // Claim ⌘K so the bubble-menu link editor wins over the global search palette.
         'data-owned-shortcuts': 'Mod+K',
         'data-paste-max-bytes': String(PASTE_LIMITS.RICH_MARKDOWN_BYTES),
@@ -424,6 +428,7 @@ function RawMarkdownField({
   minHeight,
   maxHeight,
   error = false,
+  required = false,
   onPasteText,
   surface = 'field',
   proseClassName,
@@ -492,6 +497,7 @@ function RawMarkdownField({
         onPaste={handlePaste}
         data-paste-max-bytes={PASTE_LIMITS.RICH_MARKDOWN_BYTES}
         placeholder={placeholder}
+        aria-required={required || undefined}
         readOnly={disabled}
         tabIndex={disabled ? -1 : undefined}
         className={cn(
@@ -514,6 +520,7 @@ function RawMarkdownField({
       onPaste={handlePaste}
       data-paste-max-bytes={PASTE_LIMITS.RICH_MARKDOWN_BYTES}
       placeholder={placeholder}
+      aria-required={required || undefined}
       error={error}
       viewOnly={disabled}
       tabIndex={disabled ? -1 : undefined}

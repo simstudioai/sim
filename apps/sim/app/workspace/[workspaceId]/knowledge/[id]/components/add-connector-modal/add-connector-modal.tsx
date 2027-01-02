@@ -897,13 +897,20 @@ export function AddConnectorModal({
                       </ChipModalField>
                     )}
                   {isApiKeyMode ? (
-                    <ChipModalField type='custom' title={apiKeyConfig?.label || 'API key'}>
-                      <ConnectorApiKeyInput
-                        value={apiKeyValue}
-                        onChange={setApiKeyValue}
-                        workspaceId={owner.workspaceId}
-                        placeholder={apiKeyConfig?.placeholder}
-                      />
+                    <ChipModalField
+                      type='custom'
+                      title={apiKeyConfig?.label || 'API key'}
+                      required={!isApiKeyOptional}
+                    >
+                      {(aria) => (
+                        <ConnectorApiKeyInput
+                          {...aria}
+                          value={apiKeyValue}
+                          onChange={setApiKeyValue}
+                          workspaceId={owner.workspaceId}
+                          placeholder={apiKeyConfig?.placeholder}
+                        />
+                      )}
                     </ChipModalField>
                   ) : showCredentialPicker ? (
                     <ChipModalField
@@ -915,60 +922,66 @@ export function AddConnectorModal({
                             ? 'Account'
                             : (savedCredentialConfig?.label ?? 'Service account')
                       }
+                      required={!isMembersMode}
                     >
-                      {credentialsError && (
-                        <QueryLoadError
-                          query={credentialsQuery}
-                          fallback="Couldn't load accounts"
-                        />
-                      )}
-                      {!credentialsBlocked && (
-                        <ChipCombobox
-                          options={[
-                            ...credentials.map((cred): ComboboxOption => ({
-                              label: cred.name || cred.provider,
-                              value: cred.id,
-                              icon: withBrandIcon(connectorConfig.icon),
-                            })),
-                            ...(canAddOAuthAccount
-                              ? [
-                                  {
-                                    label:
-                                      credentials.length > 0
-                                        ? `Connect another ${connectorConfig.name} account`
-                                        : `Connect ${connectorConfig.name} account`,
-                                    value: '__connect_new__',
-                                    icon: Plus,
-                                    onSelect: connectOAuth,
-                                  },
-                                ]
-                              : []),
-                            ...(canConnectServiceAccount
-                              ? [
-                                  {
-                                    label: serviceAccountTarget.label,
-                                    value: '__service_account__',
-                                    icon: Plus,
-                                    onSelect: () => setServiceAccountField('browsing'),
-                                  },
-                                ]
-                              : []),
-                          ]}
-                          value={effectiveCredentialId ?? undefined}
-                          onChange={(value) => setSelectedCredentialId(value)}
-                          onOpenChange={(isOpen) => {
-                            if (isOpen) void refetchCredentials()
-                          }}
-                          placeholder={
-                            canConnectOAuth
-                              ? `Select ${connectorConfig.name} account`
-                              : savedCredentialConfig
-                                ? 'Select credential'
-                                : 'Select service account'
-                          }
-                          isLoading={credentialsLoading || isIntegrationAvailabilityLoading}
-                          disabled={isCreating || !isIntegrationAvailabilityReady}
-                        />
+                      {(aria) => (
+                        <>
+                          {credentialsError && (
+                            <QueryLoadError
+                              query={credentialsQuery}
+                              fallback="Couldn't load accounts"
+                            />
+                          )}
+                          {!credentialsBlocked && (
+                            <ChipCombobox
+                              {...aria}
+                              options={[
+                                ...credentials.map((cred): ComboboxOption => ({
+                                  label: cred.name || cred.provider,
+                                  value: cred.id,
+                                  icon: withBrandIcon(connectorConfig.icon),
+                                })),
+                                ...(canAddOAuthAccount
+                                  ? [
+                                      {
+                                        label:
+                                          credentials.length > 0
+                                            ? `Connect another ${connectorConfig.name} account`
+                                            : `Connect ${connectorConfig.name} account`,
+                                        value: '__connect_new__',
+                                        icon: Plus,
+                                        onSelect: connectOAuth,
+                                      },
+                                    ]
+                                  : []),
+                                ...(canConnectServiceAccount
+                                  ? [
+                                      {
+                                        label: serviceAccountTarget.label,
+                                        value: '__service_account__',
+                                        icon: Plus,
+                                        onSelect: () => setServiceAccountField('browsing'),
+                                      },
+                                    ]
+                                  : []),
+                              ]}
+                              value={effectiveCredentialId ?? undefined}
+                              onChange={(value) => setSelectedCredentialId(value)}
+                              onOpenChange={(isOpen) => {
+                                if (isOpen) void refetchCredentials()
+                              }}
+                              placeholder={
+                                canConnectOAuth
+                                  ? `Select ${connectorConfig.name} account`
+                                  : savedCredentialConfig
+                                    ? 'Select credential'
+                                    : 'Select service account'
+                              }
+                              isLoading={credentialsLoading || isIntegrationAvailabilityLoading}
+                              disabled={isCreating || !isIntegrationAvailabilityReady}
+                            />
+                          )}
+                        </>
                       )}
                     </ChipModalField>
                   ) : null}

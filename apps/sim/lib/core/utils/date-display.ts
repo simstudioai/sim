@@ -39,6 +39,7 @@ export function formatDateShort(dateStr: string): string {
 const ZONED_PATTERNS = {
   time: { hour: 'numeric', minute: '2-digit' },
   hour: { hour: 'numeric' },
+  hour24: { hour: 'numeric', hourCycle: 'h23' },
   day: { month: 'short', day: 'numeric' },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>
 
@@ -82,6 +83,23 @@ const hourFormat = new Intl.DateTimeFormat('en-US', ZONED_PATTERNS.hour)
 export function formatHour(value: Date | string | number, timeZone?: string): string {
   const format = timeZone ? zonedFormat('hour', timeZone) : hourFormat
   return format.format(new Date(value))
+}
+
+/** An IANA zone name's shape: `UTC`, `America/Los_Angeles`, `Etc/GMT+5`, with a length cap. */
+const IANA_TIME_ZONE_PATTERN = /^[A-Za-z][\w+-]{0,31}(?:\/[\w+-]{1,32}){0,2}$/
+
+/**
+ * The current 0–23 hour in the IANA `timeZone`, or null for a zone `Intl` does not know. The name
+ * may come from a cookie, so anything not shaped like one is refused before it reaches `Intl` and
+ * the format cache.
+ */
+export function hourInTimeZone(timeZone: string): number | null {
+  if (!IANA_TIME_ZONE_PATTERN.test(timeZone)) return null
+  try {
+    return Number(zonedFormat('hour24', timeZone).format(new Date()))
+  } catch {
+    return null
+  }
 }
 
 /** `10:00 AM – 10:30 AM`: a span within one day, in the viewer's zone or the given `timeZone`. */

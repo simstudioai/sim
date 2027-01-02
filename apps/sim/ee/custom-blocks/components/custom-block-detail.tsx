@@ -443,12 +443,13 @@ export function CustomBlockDetail({
         <SettingsSection label='Source'>
           {isCreate && (
             <>
-              <SettingsField label='Workspace'>
+              <SettingsField label='Workspace' required>
                 <ChipCombobox
                   className='w-full'
                   dropdownWidth='trigger'
                   searchable
                   placeholder='Select workspace'
+                  aria-required
                   options={orgWorkspaces.map((w) => ({ value: w.id, label: w.name }))}
                   value={selectedWorkspaceId}
                   onChange={(v: string) => {
@@ -459,6 +460,7 @@ export function CustomBlockDetail({
               </SettingsField>
               <SettingsField
                 label='Workflow'
+                required
                 error={
                   notDeployed &&
                   "This workflow isn't deployed. Deploy it first, then publish it as a block"
@@ -469,6 +471,7 @@ export function CustomBlockDetail({
                   dropdownWidth='trigger'
                   searchable
                   placeholder='Select workflow'
+                  aria-required
                   emptyMessage='No workflows in this workspace'
                   options={workflows.map((w) => ({ value: w.id, label: w.name }))}
                   value={selectedWorkflowId}
@@ -551,9 +554,10 @@ export function CustomBlockDetail({
 
           {canManageBlock ? (
             <>
-              <SettingsField label='Name' htmlFor='custom-block-name'>
+              <SettingsField label='Name' htmlFor='custom-block-name' required>
                 <ChipInput
                   id='custom-block-name'
+                  aria-required
                   value={name}
                   onChange={(e) => updateForm((current) => ({ ...current, name: e.target.value }))}
                   maxLength={60}
@@ -622,9 +626,10 @@ export function CustomBlockDetail({
             )}
           </SettingsField>
 
-          <SettingsField label='Outputs' hint='Pick at least one'>
+          <SettingsField label='Outputs' hint='Pick at least one' required={canManageBlock}>
             <ChipCombobox
               multiSelect
+              aria-required={canManageBlock}
               searchable
               searchPlaceholder='Search outputs…'
               className='w-full'
@@ -636,15 +641,9 @@ export function CustomBlockDetail({
               emptyMessage='No outputs'
               options={[]}
               groups={outputGroups}
+              placeholder='Select outputs'
               multiSelectValues={selectedOutputKeys}
               onMultiSelectChange={handleOutputsChange}
-              overlayContent={
-                <span className='truncate text-[var(--text-primary)]'>
-                  {visibleOutputs.length === 0
-                    ? 'Select outputs'
-                    : `${visibleOutputs.length} selected`}
-                </span>
-              }
             />
             {visibleOutputs.length > 0 && (
               <div className='flex flex-col gap-2'>

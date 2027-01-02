@@ -37,6 +37,8 @@ interface ShortInputProps {
   previewValue?: string | null
   /** Whether the input is disabled */
   disabled?: boolean
+  /** Sets `aria-required` on the control, for a field the block can't run without. */
+  required?: boolean
   /** Whether the input is read-only */
   readOnly?: boolean
   /** Whether to use webhook URL as value */
@@ -74,6 +76,7 @@ export const ShortInput = memo(function ShortInput({
   workflowSearchValuePath = [],
   allowReferences = true,
   onBlur,
+  required = false,
 }: ShortInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const [isFocused, setIsFocused] = useState(false)
@@ -287,6 +290,7 @@ export const ShortInput = memo(function ShortInput({
                 readOnly={readOnly}
                 placeholder={placeholder ?? ''}
                 aria-label={config.title || undefined}
+                aria-required={required || undefined}
                 type='text'
                 value={displayValue}
                 onChange={handleChange as (e: React.ChangeEvent<HTMLInputElement>) => void}

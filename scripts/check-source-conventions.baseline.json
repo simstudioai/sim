@@ -492,7 +492,6 @@
     "apps/sim/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/types.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tool-input/types.ts": 1,
-    "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/search-modal.tsx": 1,
     "apps/sim/blocks/types.ts": 1,
     "apps/sim/executor/utils/resolved-secret-content-projection.ts": 1,
     "apps/sim/hooks/queries/workflows.ts": 1,
@@ -1201,5 +1200,7 @@
   "active-aria-current": {},
   "busy-reason-literal": {},
   "negative-spacing": {},
-  "optional-marker": {}
+  "optional-marker": {},
+  "toast-duration": {},
+  "eager-search-palette": {}
 }

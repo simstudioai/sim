@@ -20,7 +20,6 @@
   "local-factory\tapps/sim/app/workspace/[workspaceId]/home/hooks/use-chat.dom.test.tsx\t@/lib/api/client/request",
   "local-factory\tapps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connector-selector-field/connector-selector-field.test.tsx\t@sim/emcn",
   "local-factory\tapps/sim/app/workspace/[workspaceId]/prefetch-access.test.tsx\t@sim/emcn",
-  "local-factory\tapps/sim/app/workspace/[workspaceId]/settings/components/browser/components/password-detail/password-detail.test.tsx\t@sim/emcn",
   "local-factory\tapps/sim/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view.test.tsx\t@sim/emcn",
   "local-factory\tapps/sim/app/workspace/[workspaceId]/settings/components/byok/byok.test.tsx\t@sim/emcn",
   "local-factory\tapps/sim/app/workspace/[workspaceId]/settings/components/general/components/privacy-settings.test.tsx\t@sim/emcn",

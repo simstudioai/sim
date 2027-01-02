@@ -51,9 +51,10 @@ export const reactFlowStyles = [
 /** The editor opens framed as its Fit to view control frames it: a 10% margin on each side. */
 export const reactFlowFitViewOptions = { padding: '10%', maxZoom: 1.0 } as const
 /**
- * The chat panel's canvas opens at one readable zoom centred on the flow, whatever its size: a
- * long flow pans (or pinch-zooms) rather than shrinking to fit.
+ * The chat panel's canvas fits the whole flow with the editor's margin, and refits as the panel
+ * resizes. A small flow stops at 0.8 rather than filling the panel; a long one shrinks as far as
+ * the canvas's own minimum zoom.
  */
-export const embeddedFitViewOptions = { minZoom: 0.8, maxZoom: 0.8 } as const
+export const embeddedFitViewOptions = { ...reactFlowFitViewOptions, maxZoom: 0.8 } as const
 export const embeddedResizeFitViewOptions = { ...embeddedFitViewOptions, duration: 0 } as const
 export const reactFlowProOptions = { hideAttribution: true } as const

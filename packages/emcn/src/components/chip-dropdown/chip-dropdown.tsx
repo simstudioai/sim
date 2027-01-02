@@ -15,6 +15,7 @@ import type { VariantProps } from 'class-variance-authority'
 import { MENU_STYLES } from '#menu-styles'
 import { Check } from '../../icons'
 import { cn } from '../../lib/cn'
+import { selectionSummary } from '../../lib/selection-summary'
 import { ChipChevronDown } from '../chip/chevron'
 import { chipVariants, TRIGGER_BORDER_CLASS } from '../chip/chip'
 import {
@@ -336,9 +337,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
     displayLabel =
       selectedValues.length === 0
         ? allLabel
-        : selectedValues.length === 1
-          ? (selectedOption?.label ?? '1 selected')
-          : `${selectedValues.length} selected`
+        : selectionSummary(selectedValues.length, selectedOption?.label)
   } else {
     displayLabel = selectedOption?.label ?? placeholder ?? 'Select…'
   }

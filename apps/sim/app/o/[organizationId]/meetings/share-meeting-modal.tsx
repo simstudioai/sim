@@ -128,7 +128,6 @@ export function ShareMeetingModal({
         ({ userId, suspendedAt }) => !suspendedAt && !hasAccess.has(userId)
       )
   const selected = selectedPeople.map(({ userId }) => userId)
-  const selectedNames = selectedPeople.map(({ name }) => name).join(', ')
   const toOption = ({ userId, name, email, image }: RosterMember): ComboboxOption => ({
     value: userId,
     label: `${name} · ${email}`,
@@ -223,8 +222,6 @@ export function ShareMeetingModal({
               )
               if (share.isError) share.reset()
             }}
-            overlayContent={selectedNames || undefined}
-            overlayLabel={selectedNames || undefined}
             searchPlaceholder='Search people…'
             searchMode='server'
             searchMaxLength={200}

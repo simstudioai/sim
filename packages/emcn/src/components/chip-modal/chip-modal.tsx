@@ -550,8 +550,9 @@ interface ChipModalFieldBaseProps {
   /** Optional field actions beside the title, outside its label. */
   titleActions?: React.ReactNode
   /**
-   * Renders a `*` marker after the title, in the label's ink as every required label in the app
-   * does, and sets `aria-required` on the underlying control.
+   * Renders the {@link Label} `required` marker after the title and sets `aria-required` on the
+   * underlying control. Pass it on every field the form can't submit without, even when every
+   * field is required; never on an optional one.
    * @default false
    */
   required?: boolean
@@ -812,13 +813,9 @@ function ChipModalField<T extends string = string>(props: ChipModalFieldProps<T>
       id={labelId}
       htmlFor={associatesLabel ? id : undefined}
       className='text-control font-medium'
+      required={required}
     >
       {title}
-      {required && (
-        <span aria-hidden className='ml-0.5'>
-          *
-        </span>
-      )}
     </Label>
   )
 
@@ -954,7 +951,7 @@ function renderChipModalControl<T extends string>(
     case 'file':
       return <ChipModalFileControl {...props} id={id} {...aria} />
     case 'emails':
-      return <ChipModalEmailsControl {...props} id={id} errorId={errorId} />
+      return <ChipModalEmailsControl {...props} id={id} errorId={errorId} aria={aria} />
     case 'custom':
       return typeof props.children === 'function'
         ? props.children({ ...aria, 'aria-labelledby': labelId })
@@ -1096,7 +1093,8 @@ function ChipModalEmailsControl({
   error,
   errorId,
   id,
-}: ChipModalEmailsFieldProps & { id: string; errorId: string }) {
+  aria,
+}: ChipModalEmailsFieldProps & { id: string; errorId: string; aria: ChipModalFieldAria }) {
   return (
     <>
       <ChipEmailsInput
@@ -1110,6 +1108,7 @@ function ChipModalEmailsControl({
         autoFocus={autoFocus}
         disabled={disabled}
         onDraftChange={onDraftChange}
+        {...aria}
       />
       {error && <FieldError id={errorId}>{error}</FieldError>}
     </>

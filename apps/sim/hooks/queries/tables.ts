@@ -628,7 +628,7 @@ export function useAddTableColumn({ workspaceId, tableId }: RowMutationContext) 
     onError: (error) => {
       if (handleTableLockRejection(error, queryClient, tableId)) return
       if (isValidationError(error)) return
-      toastError("Couldn't add column", error, { duration: 5000 })
+      toastError("Couldn't add column", error)
     },
     onSettled: () => {
       invalidateTableSchemaOnly(queryClient, tableId)
@@ -696,7 +696,7 @@ export function useUpdateTableLocks(workspaceId: string) {
       if (context?.previousDetail) {
         queryClient.setQueryData(tableKeys.detail(tableId), context.previousDetail)
       }
-      toastError("Couldn't update table locks", error, { duration: 5000 })
+      toastError("Couldn't update table locks", error)
     },
     onSettled: (_data, _error, { tableId }) => {
       queryClient.invalidateQueries({ queryKey: tableKeys.detail(tableId), exact: true })
@@ -736,7 +736,7 @@ export function useMoveTable(workspaceId: string) {
         queryClient.setQueryData(tableKeys.list(workspaceId, 'active'), context.snapshot)
       }
       if (isValidationError(error)) return
-      toastError("Couldn't move table", error, { duration: 5000 })
+      toastError("Couldn't move table", error)
     },
     onSettled: (_data, _error, { tableId }) => {
       queryClient.invalidateQueries({ queryKey: tableKeys.lists() })
@@ -778,7 +778,6 @@ export function useDeleteTable(workspaceId: string) {
 function toastWithValidationIssue(title: string, error: unknown): void {
   toastError(title, error, {
     description: extractValidationIssues(error)[0]?.message,
-    duration: 5000,
   })
 }
 
@@ -794,7 +793,7 @@ function notifyRowWriteError(error: Error, title: string, onUpgrade: () => void)
   toastError(
     title,
     error,
-    rowLimit ? { action: { label: 'Upgrade', onClick: onUpgrade } } : { duration: 5000 }
+    rowLimit ? { action: { label: 'Upgrade', onClick: onUpgrade } } : undefined
   )
 }
 
@@ -817,7 +816,7 @@ function handleTableLockRejection(
   void queryClient.invalidateQueries({ queryKey: tableKeys.lists() })
   // `silent` only drops the toast; the refetches above are what un-stale the grid.
   if (!options?.silent) {
-    toastError("Couldn't save changes", error, { duration: 5000 })
+    toastError("Couldn't save changes", error)
   }
   return true
 }
@@ -1177,7 +1176,7 @@ export function useUpdateTableRow({
         return
       if (isValidationError(error)) return
       if (suppressErrorToast) return
-      toastError("Couldn't update row", error, { duration: 5000 })
+      toastError("Couldn't update row", error)
     },
   })
 }
@@ -1251,7 +1250,7 @@ export function useBatchUpdateTableRows({ workspaceId, tableId }: RowMutationCon
       }
       if (handleTableLockRejection(error, queryClient, tableId)) return
       if (isValidationError(error)) return
-      toastError("Couldn't update rows", error, { duration: 5000 })
+      toastError("Couldn't update rows", error)
     },
   })
 }
@@ -1278,7 +1277,7 @@ export function useDeleteTableRow({
         return
       if (isValidationError(error)) return
       if (suppressErrorToast) return
-      toastError("Couldn't delete row", error, { duration: 5000 })
+      toastError("Couldn't delete row", error)
     },
     onSettled: () => {
       invalidateRowCount(queryClient, tableId)
@@ -1322,8 +1321,7 @@ export function useDeleteTableRows({
       if (!missingRowIds?.length) return
       const requested = new Set(rowIds).size
       toast.warning(
-        `Couldn't delete ${formatCount(missingRowIds.length)} of ${countLabel(requested, 'row')}`,
-        { duration: 5000 }
+        `Couldn't delete ${formatCount(missingRowIds.length)} of ${countLabel(requested, 'row')}`
       )
     },
     onError: (error) => {
@@ -1331,7 +1329,7 @@ export function useDeleteTableRows({
         return
       if (isValidationError(error)) return
       if (suppressErrorToast) return
-      toastError("Couldn't delete rows", error, { duration: 5000 })
+      toastError("Couldn't delete rows", error)
     },
     onSettled: () => {
       invalidateRowCount(queryClient, tableId)
@@ -1446,7 +1444,7 @@ export function useDeleteTableRowsAsync({
       if (handleTableLockRejection(error, queryClient, tableId, { silent: suppressErrorToast }))
         return
       if (suppressErrorToast || isValidationError(error)) return
-      toastError("Couldn't delete rows", error, { duration: 5000 })
+      toastError("Couldn't delete rows", error)
     },
   })
 }
@@ -1515,7 +1513,7 @@ export function useUpdateColumn({ workspaceId, tableId }: RowMutationContext) {
       }
       if (handleTableLockRejection(error, queryClient, tableId)) return
       if (isValidationError(error)) return
-      toastError("Couldn't update column", error, { duration: 5000 })
+      toastError("Couldn't update column", error)
     },
     onSettled: (_data, _error, variables, context) => {
       // A type change, a select single↔multi toggle, or removing an option
@@ -1830,7 +1828,7 @@ export function useCancelTableRuns({ workspaceId, tableId }: RowMutationContext)
       queryClient.setQueryData(tableKeys.activeDispatches(tableId), context?.runStateSnapshot)
       // A failed Stop must be loud — the optimistic clear above made the run
       // look stopped, and silently reverting reads as "the cancel didn't work".
-      toastError("Couldn't stop runs", error, { duration: 5000 })
+      toastError("Couldn't stop runs", error)
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: tableKeys.rowsRoot(tableId) })
@@ -1857,7 +1855,7 @@ export function useRestoreTable() {
     onError: (error, tableId) => {
       if (handleTableLockRejection(error, queryClient, tableId)) return
       if (isValidationError(error)) return
-      toastError("Couldn't restore table", error, { duration: 5000 })
+      toastError("Couldn't restore table", error)
     },
     onSuccess: (response, tableId) => {
       queryClient.setQueryData(tableKeys.detail(tableId), response.data.table)
@@ -2157,7 +2155,7 @@ export function useExportTable({ workspaceId, tableId }: RowMutationContext) {
     onError: (error) => {
       if (handleTableLockRejection(error, queryClient, tableId)) return
       if (isValidationError(error)) return
-      toastError("Couldn't export table", error, { duration: 5000 })
+      toastError("Couldn't export table", error)
     },
   })
 }
@@ -2258,7 +2256,7 @@ export function useDeleteColumn({ workspaceId, tableId }: RowMutationContext) {
       }
       if (handleTableLockRejection(error, queryClient, tableId)) return
       if (isValidationError(error)) return
-      toastError("Couldn't delete column", error, { duration: 5000 })
+      toastError("Couldn't delete column", error)
     },
     onSettled: () => {
       invalidateTableSchema(queryClient, tableId)
@@ -2496,7 +2494,7 @@ export function useRunColumn({ workspaceId, tableId }: RowMutationContext) {
       }
       if (handleTableLockRejection(error, queryClient, tableId)) return
       if (isValidationError(error)) return
-      toastError("Couldn't run column", error, { duration: 5000 })
+      toastError("Couldn't run column", error)
     },
     onSuccess: (data, { groupIds, runMode = 'all', rowIds, limit }, context) => {
       // Seed the dispatch into the overlay (drives resolveCellExec for
@@ -2559,7 +2557,7 @@ export function useAddWorkflowGroup({ workspaceId, tableId }: RowMutationContext
     onError: (error) => {
       if (handleTableLockRejection(error, queryClient, tableId)) return
       if (isValidationError(error)) return
-      toastError("Couldn't add workflow column", error, { duration: 5000 })
+      toastError("Couldn't add workflow column", error)
     },
     onSettled: () => {
       invalidateTableSchema(queryClient, tableId)
@@ -2593,7 +2591,7 @@ export function useUpdateWorkflowGroup({ workspaceId, tableId }: RowMutationCont
     onError: (error) => {
       if (handleTableLockRejection(error, queryClient, tableId)) return
       if (isValidationError(error)) return
-      toastError("Couldn't update workflow column", error, { duration: 5000 })
+      toastError("Couldn't update workflow column", error)
     },
     onSettled: () => {
       invalidateTableSchema(queryClient, tableId)
@@ -2618,7 +2616,7 @@ export function useDeleteWorkflowGroup({ workspaceId, tableId }: RowMutationCont
     onError: (error) => {
       if (handleTableLockRejection(error, queryClient, tableId)) return
       if (isValidationError(error)) return
-      toastError("Couldn't remove workflow column", error, { duration: 5000 })
+      toastError("Couldn't remove workflow column", error)
     },
     onSettled: () => {
       invalidateTableSchema(queryClient, tableId)
@@ -2656,7 +2654,7 @@ export function useBulkMoveTables(workspaceId: string) {
     },
     onError: (error) => {
       if (isValidationError(error)) return
-      toastError("Couldn't move items", error, { duration: 5000 })
+      toastError("Couldn't move items", error)
     },
     onSettled: (_data, _error, { tableIds = [] }) => {
       queryClient.invalidateQueries({ queryKey: tableKeys.lists() })

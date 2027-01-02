@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import {
   Avatar,
   CheckboxRow,
@@ -65,6 +65,7 @@ export function AddMembersModal({
   errorMessage,
   children,
 }: AddMembersModalProps) {
+  const requiredHintId = useId()
   const [searchTerm, setSearchTerm] = useState('')
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
   const scrollEdges = useScrollEdges(scrollElement)
@@ -138,72 +139,83 @@ export function AddMembersModal({
         {everyoneAdded ? (
           <EmptyLine inset='row'>{everyoneAddedLabel}</EmptyLine>
         ) : (
-          <ChipModalField type='custom' title='Members' submitOnEnter={false}>
-            <div className='flex flex-col gap-3'>
-              <div className='flex flex-wrap items-center gap-2'>
-                <SearchField
-                  placeholder='Search members…'
-                  value={searchTerm}
-                  onChange={setSearchTerm}
-                  className='min-w-0 flex-1'
-                />
-                <Chip edge='end' onClick={handleToggleAll}>
-                  {/* With more pages unloaded, the toggle can only cover the rows on screen. */}
-                  {`${allFilteredSelected ? 'Deselect' : 'Select'} ${roster.hasNextPage ? 'shown' : 'all'}`}
-                </Chip>
-              </div>
+          <ChipModalField type='custom' title='Members' required submitOnEnter={false}>
+            {({ 'aria-labelledby': labelledBy }) => (
+              <div className='flex flex-col gap-3'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <SearchField
+                    placeholder='Search members…'
+                    value={searchTerm}
+                    onChange={setSearchTerm}
+                    className='min-w-0 flex-1'
+                  />
+                  <Chip edge='end' onClick={handleToggleAll}>
+                    {/* With more pages unloaded, the toggle can only cover the rows on screen. */}
+                    {`${allFilteredSelected ? 'Deselect' : 'Select'} ${roster.hasNextPage ? 'shown' : 'all'}`}
+                  </Chip>
+                </div>
 
-              <div
-                ref={setScrollElement}
-                role='region'
-                aria-label='Members'
-                className={cn(
-                  '-mx-2 max-h-70 scrollbar-none overflow-y-auto px-2',
-                  scrollFadeClass
-                )}
-                {...scrollFadeAttributes(scrollEdges)}
-              >
-                {roster.isError && (rosterFailed || !roster.isFetchNextPageError) && (
-                  <QueryLoadError query={roster} fallback="Couldn't load members" />
-                )}
-                {rosterFailed || roster.isPending || waiting ? null : filteredMembers.length ===
-                    0 && !roster.hasNextPage ? (
-                  <EmptyLine>No matching members</EmptyLine>
-                ) : (
-                  <div className='flex flex-col'>
-                    {filteredMembers.map((member) => {
-                      const name = member.user.name || 'Unknown'
-                      return (
-                        <CheckboxRow
-                          key={member.userId}
-                          id={`add-member-${member.userId}`}
-                          checked={selected.has(member.userId)}
-                          onCheckedChange={() => handleToggleMember(member)}
-                          bleed
-                        >
-                          <span className='flex h-5 shrink-0 items-center self-start'>
-                            <Avatar size='xs' name={name} src={member.user.image} aria-hidden />
-                          </span>
-                          <div className='min-w-0 flex-1'>
-                            <OverflowText
-                              label={name}
-                              className='block text-sm text-[var(--text-primary)]'
-                            />
-                            <OverflowText
-                              label={member.user.email}
-                              className='block text-caption text-[var(--text-muted)]'
-                            />
-                          </div>
-                        </CheckboxRow>
-                      )
-                    })}
-                  </div>
-                )}
-                {!waiting && !rosterFailed && (
-                  <SettingsListPagination {...roster} fallback="Couldn't load more members" />
-                )}
+                <div
+                  ref={setScrollElement}
+                  role='region'
+                  aria-label='Members'
+                  className={cn(
+                    '-mx-2 max-h-70 scrollbar-none overflow-y-auto px-2',
+                    scrollFadeClass
+                  )}
+                  {...scrollFadeAttributes(scrollEdges)}
+                >
+                  {roster.isError && (rosterFailed || !roster.isFetchNextPageError) && (
+                    <QueryLoadError query={roster} fallback="Couldn't load members" />
+                  )}
+                  {rosterFailed || roster.isPending || waiting ? null : filteredMembers.length ===
+                      0 && !roster.hasNextPage ? (
+                    <EmptyLine>No matching members</EmptyLine>
+                  ) : (
+                    // A checkbox group takes no `aria-required`, so a hidden hint describes it instead.
+                    <div
+                      role='group'
+                      aria-labelledby={labelledBy}
+                      aria-describedby={requiredHintId}
+                      className='flex flex-col'
+                    >
+                      {filteredMembers.map((member) => {
+                        const name = member.user.name || 'Unknown'
+                        return (
+                          <CheckboxRow
+                            key={member.userId}
+                            id={`add-member-${member.userId}`}
+                            checked={selected.has(member.userId)}
+                            onCheckedChange={() => handleToggleMember(member)}
+                            bleed
+                          >
+                            <span className='flex h-5 shrink-0 items-center self-start'>
+                              <Avatar size='xs' name={name} src={member.user.image} aria-hidden />
+                            </span>
+                            <div className='min-w-0 flex-1'>
+                              <OverflowText
+                                label={name}
+                                className='block text-sm text-[var(--text-primary)]'
+                              />
+                              <OverflowText
+                                label={member.user.email}
+                                className='block text-caption text-[var(--text-muted)]'
+                              />
+                            </div>
+                          </CheckboxRow>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {!waiting && !rosterFailed && (
+                    <SettingsListPagination {...roster} fallback="Couldn't load more members" />
+                  )}
+                </div>
+                <span id={requiredHintId} className='sr-only'>
+                  Select at least one member
+                </span>
               </div>
-            </div>
+            )}
           </ChipModalField>
         )}
         {!everyoneAdded && children}

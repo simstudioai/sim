@@ -14,6 +14,7 @@ import { applyDesktopTitleBarMode, type DesktopTitleBarMode } from '@sim/desktop
 import { Chip, cn, focusRingClass } from '@sim/emcn'
 import { ArrowLeft, ArrowRight, PanelLeft, X } from '@sim/emcn/icons'
 import { usePathname } from 'next/navigation'
+import { rememberTimeZone } from '@/components/home/greeting'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import { getDesktopBridge } from '@/lib/desktop'
 import { SidebarChromeProvider } from '@/app/workspace/[workspaceId]/components/workspace-chrome/sidebar-chrome-context'
@@ -323,6 +324,9 @@ export function WorkspaceChrome({
 
   useSidebarWidth()
   useIncidentNotice()
+
+  // Home's server render greets in the time zone this leaves in a cookie.
+  useEffect(rememberTimeZone, [])
 
   // Remember the last non-fullscreen page so a fullscreen route's Back control
   // can return there, deterministically and for any trigger.

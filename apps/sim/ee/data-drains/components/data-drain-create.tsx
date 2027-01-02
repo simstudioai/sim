@@ -109,9 +109,10 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
     >
       <fieldset disabled={createDrain.isPending} className='contents'>
         <SettingsSection label='Drain'>
-          <SettingsField label='Name' htmlFor='data-drain-name'>
+          <SettingsField label='Name' htmlFor='data-drain-name' required>
             <ChipInput
               id='data-drain-name'
+              aria-required
               value={name}
               onChange={(e) => setName(e.target.value)}
             />

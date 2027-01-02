@@ -10,12 +10,19 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/workspace/workspace-1/home',
 }))
 
+const { focusVisible } = vi.hoisted(() => ({ focusVisible: { current: true } }))
+vi.mock('../../lib/keyboard', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/keyboard')>()),
+  matchesFocusVisible: () => focusVisible.current,
+}))
+
 let root: Root
 let container: HTMLDivElement
 beforeEach(() => {
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
+  focusVisible.current = true
   act(() => root.render(<ToastProvider />))
 })
 afterEach(() => {
@@ -138,5 +145,33 @@ describe('toast stack', () => {
     expect(stack()?.getAttribute('style')).toContain(`bottom: max(${innerHeight - 700 + 12}px`)
     release?.()
     scroller.remove()
+  })
+
+  it('collapses its text again when focus moves inside the card by pointer', () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(80)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+    act(() => {
+      toast.error("Couldn't save the workflow", {
+        duration: 0,
+        action: { label: 'Try again', onClick: () => {} },
+      })
+    })
+    const card = document.body.querySelector('li')
+    const dismiss = card?.querySelector<HTMLButtonElement>('[aria-label="Dismiss notification"]')
+    const retry = [...(card?.querySelectorAll('button') ?? [])].find(
+      (button) => button.textContent === 'Try again'
+    )
+    const head = () =>
+      [...(card?.querySelectorAll<HTMLElement>('div') ?? [])].find(
+        (div) => div.style.maxHeight === '40px'
+      )
+
+    focusVisible.current = true
+    act(() => dismiss?.focus())
+    expect(head()?.style.maskImage).toBe('')
+
+    focusVisible.current = false
+    act(() => retry?.focus())
+    expect(head()?.style.maskImage).not.toBe('')
   })
 })

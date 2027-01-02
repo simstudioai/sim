@@ -6,6 +6,9 @@ const { mockGetHostContext, mockGetSurfaceContext } = vi.hoisted(() => ({
   mockGetSurfaceContext: vi.fn(),
 }))
 
+vi.mock('next/headers', () => ({
+  cookies: vi.fn(async () => ({ get: vi.fn(() => undefined) })),
+}))
 vi.mock('@/lib/workspaces/host-context', () => ({
   getWorkspaceHostContextForViewer: mockGetHostContext,
 }))

@@ -7,6 +7,8 @@ interface HomeFrameProps {
   /** A fixed heading; without one the page greets the viewer as Home does. */
   heading?: string
   firstName?: string
+  /** The viewer's hour as the server read it, so the server HTML carries the greeting. */
+  initialHour?: number | null
   /** One control on the heading's right, such as Customize Home. */
   action?: ReactNode
   /** Home's top bar: the mode tabs and New search. */
@@ -44,7 +46,14 @@ export function HomeHeaderRow({ children }: HomeHeaderRowProps) {
  * (the 48px bar plus 20px), where workspace Home's does. The greeting, the composer and the
  * sections' labels share one content edge; rows below overhang it by their own inset.
  */
-export function HomeFrame({ heading, firstName, action, header, children }: HomeFrameProps) {
+export function HomeFrame({
+  heading,
+  firstName,
+  initialHour,
+  action,
+  header,
+  children,
+}: HomeFrameProps) {
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col', RESOURCE_HEADER_CLASSES.layout)}>
       {header && <HomeHeaderRow>{header}</HomeHeaderRow>}
@@ -55,7 +64,12 @@ export function HomeFrame({ heading, firstName, action, header, children }: Home
         )}
       >
         <div className='mx-auto flex w-full max-w-home flex-col'>
-          <HomeHeader heading={heading} firstName={firstName} action={action} />
+          <HomeHeader
+            heading={heading}
+            firstName={firstName}
+            initialHour={initialHour}
+            action={action}
+          />
           <div className='relative w-full *:max-w-none'>{children}</div>
         </div>
       </div>

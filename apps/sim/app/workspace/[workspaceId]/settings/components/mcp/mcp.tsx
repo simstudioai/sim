@@ -547,9 +547,10 @@ export function MCP() {
         <SettingsSection label='Server'>
           {currentDraft ? (
             <>
-              <SettingsField label='Name' htmlFor='mcp-server-name'>
+              <SettingsField label='Name' htmlFor='mcp-server-name' required>
                 <ChipInput
                   id='mcp-server-name'
+                  aria-required
                   value={currentDraft.name}
                   onChange={(e) => setDraft({ ...currentDraft, name: e.target.value })}
                   disabled={saving}
@@ -560,6 +561,7 @@ export function MCP() {
               <SettingsField
                 label='URL'
                 htmlFor='mcp-server-url'
+                required
                 error={isUrlBlocked ? 'Domain not permitted by server policy' : undefined}
                 hint={
                   workspacePermissions.hasAdminRole
@@ -569,6 +571,7 @@ export function MCP() {
               >
                 <McpEnvVarInput
                   id='mcp-server-url'
+                  aria-required
                   placeholder='https://mcp.server.dev/{{YOUR_API_KEY}}/sse'
                   value={currentDraft.url}
                   onChange={(url) => setDraft({ ...currentDraft, url })}

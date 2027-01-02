@@ -75,12 +75,14 @@ const badgeVariants = cva(
  * The `workflow` variant's fills: the workflow renderer's type cues, one value in both themes.
  * They are literal colours, not tokens, because the renderer also draws in the docs site, which
  * loads none of the app's tokens, so like a `brand` fill they are data applied through `style`.
- * `neutral` is the only outlined tone: an inset ring, not a border, keeps it the size of every
- * filled sibling.
+ * `inverse` is the one exception: its near-black fill vanishes on the dark canvas, so it reads
+ * `--workflow-tone-inverse` (lifted in the dark canvas palette) and falls back to the literal
+ * where no token is loaded. `neutral` is the only outlined tone: an inset ring, not a border,
+ * keeps it the size of every filled sibling.
  */
 const WORKFLOW_TONE_STYLES = {
   neutral: { background: '#FFFFFF', color: '#1A1A1A', boxShadow: 'inset 0 0 0 1px #C3C3C3' },
-  inverse: { background: '#3B3B3B', color: '#F8F8F8' },
+  inverse: { background: 'var(--workflow-tone-inverse, #3B3B3B)', color: '#F8F8F8' },
   ash: { background: '#E6E6E6', color: '#1A1A1A' },
   orange: { background: '#FF4C00', color: '#F8F8F8' },
   blue: { background: '#0062FF', color: '#F8F8F8' },

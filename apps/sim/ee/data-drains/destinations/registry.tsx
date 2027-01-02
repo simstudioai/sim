@@ -46,36 +46,35 @@ const s3FormSpec: DestinationFormSpec<S3State> = {
   },
   FormFields: ({ state, setState }) => (
     <>
-      <SettingsField label='Bucket' htmlFor='drain-s3-bucket'>
+      <SettingsField label='Bucket' htmlFor='drain-s3-bucket' required>
         <ChipInput
           id='drain-s3-bucket'
+          aria-required
           value={state.bucket}
           onChange={(e) => setState({ ...state, bucket: e.target.value })}
           placeholder='my-logs-bucket'
         />
       </SettingsField>
-      <SettingsField label='Region' htmlFor='drain-s3-region'>
+      <SettingsField label='Region' htmlFor='drain-s3-region' required>
         <ChipInput
           id='drain-s3-region'
+          aria-required
           value={state.region}
           onChange={(e) => setState({ ...state, region: e.target.value })}
           placeholder='us-east-1'
         />
       </SettingsField>
-      <SettingsField label='Prefix' htmlFor='drain-s3-prefix-optional'>
+      <SettingsField label='Prefix' htmlFor='drain-s3-prefix'>
         <ChipInput
-          id='drain-s3-prefix-optional'
+          id='drain-s3-prefix'
           value={state.prefix}
           onChange={(e) => setState({ ...state, prefix: e.target.value })}
           placeholder='exports/sim'
         />
       </SettingsField>
-      <SettingsField
-        label='Endpoint (optional, S3-compatible stores)'
-        htmlFor='drain-s3-endpoint-optional-s3-compatible-stores'
-      >
+      <SettingsField label='Endpoint' htmlFor='drain-s3-endpoint' hint='For S3-compatible stores'>
         <ChipInput
-          id='drain-s3-endpoint-optional-s3-compatible-stores'
+          id='drain-s3-endpoint'
           value={state.endpoint}
           onChange={(e) => setState({ ...state, endpoint: e.target.value })}
           placeholder='https://s3.example.com'
@@ -92,17 +91,19 @@ const s3FormSpec: DestinationFormSpec<S3State> = {
           onCheckedChange={(v) => setState({ ...state, forcePathStyle: v })}
         />
       </SettingsRow>
-      <SettingsField label='Access key ID' htmlFor='drain-s3-access-key-id'>
+      <SettingsField label='Access key ID' htmlFor='drain-s3-access-key-id' required>
         <SecretInput
           id='drain-s3-access-key-id'
+          aria-required
           value={state.accessKeyId}
           onChange={(v) => setState({ ...state, accessKeyId: v })}
           placeholder='AKIA…'
         />
       </SettingsField>
-      <SettingsField label='Secret access key' htmlFor='drain-s3-secret-access-key'>
+      <SettingsField label='Secret access key' htmlFor='drain-s3-secret-access-key' required>
         <SecretInput
           id='drain-s3-secret-access-key'
+          aria-required
           value={state.secretAccessKey}
           onChange={(v) => setState({ ...state, secretAccessKey: v })}
         />
@@ -141,25 +142,31 @@ const gcsFormSpec: DestinationFormSpec<GCSState> = {
   initialState: { bucket: '', prefix: '', serviceAccountJson: '' },
   FormFields: ({ state, setState }) => (
     <>
-      <SettingsField label='Bucket' htmlFor='drain-gcs-bucket'>
+      <SettingsField label='Bucket' htmlFor='drain-gcs-bucket' required>
         <ChipInput
           id='drain-gcs-bucket'
+          aria-required
           value={state.bucket}
           onChange={(e) => setState({ ...state, bucket: e.target.value })}
           placeholder='my-logs-bucket'
         />
       </SettingsField>
-      <SettingsField label='Prefix' htmlFor='drain-gcs-prefix-optional'>
+      <SettingsField label='Prefix' htmlFor='drain-gcs-prefix'>
         <ChipInput
-          id='drain-gcs-prefix-optional'
+          id='drain-gcs-prefix'
           value={state.prefix}
           onChange={(e) => setState({ ...state, prefix: e.target.value })}
           placeholder='exports/sim'
         />
       </SettingsField>
-      <SettingsField label='Service account JSON key' htmlFor='drain-gcs-service-account-json-key'>
+      <SettingsField
+        label='Service account JSON key'
+        htmlFor='drain-gcs-service-account-json-key'
+        required
+      >
         <ChipTextarea
           id='drain-gcs-service-account-json-key'
+          aria-required
           value={state.serviceAccountJson}
           onChange={(e) => setState({ ...state, serviceAccountJson: e.target.value })}
           placeholder='{ "type": "service_account", … }'
@@ -195,41 +202,44 @@ const azureBlobFormSpec: DestinationFormSpec<AzureBlobState> = {
   },
   FormFields: ({ state, setState }) => (
     <>
-      <SettingsField label='Account name' htmlFor='drain-azure-blob-account-name'>
+      <SettingsField label='Account name' htmlFor='drain-azure-blob-account-name' required>
         <ChipInput
           id='drain-azure-blob-account-name'
+          aria-required
           value={state.accountName}
           onChange={(e) => setState({ ...state, accountName: e.target.value })}
           placeholder='mystorageaccount'
         />
       </SettingsField>
-      <SettingsField label='Container' htmlFor='drain-azure-blob-container'>
+      <SettingsField label='Container' htmlFor='drain-azure-blob-container' required>
         <ChipInput
           id='drain-azure-blob-container'
+          aria-required
           value={state.containerName}
           onChange={(e) => setState({ ...state, containerName: e.target.value })}
           placeholder='sim-exports'
         />
       </SettingsField>
-      <SettingsField label='Prefix' htmlFor='drain-azure-blob-prefix-optional'>
+      <SettingsField label='Prefix' htmlFor='drain-azure-blob-prefix'>
         <ChipInput
-          id='drain-azure-blob-prefix-optional'
+          id='drain-azure-blob-prefix'
           value={state.prefix}
           onChange={(e) => setState({ ...state, prefix: e.target.value })}
           placeholder='exports/sim'
         />
       </SettingsField>
-      <SettingsField label='Endpoint suffix' htmlFor='drain-azure-blob-endpoint-suffix-optional'>
+      <SettingsField label='Endpoint suffix' htmlFor='drain-azure-blob-endpoint-suffix'>
         <ChipInput
-          id='drain-azure-blob-endpoint-suffix-optional'
+          id='drain-azure-blob-endpoint-suffix'
           value={state.endpointSuffix}
           onChange={(e) => setState({ ...state, endpointSuffix: e.target.value })}
           placeholder='blob.core.windows.net'
         />
       </SettingsField>
-      <SettingsField label='Account key' htmlFor='drain-azure-blob-account-key'>
+      <SettingsField label='Account key' htmlFor='drain-azure-blob-account-key' required>
         <SecretInput
           id='drain-azure-blob-account-key'
+          aria-required
           value={state.accountKey}
           onChange={(v) => setState({ ...state, accountKey: v })}
         />
@@ -301,18 +311,20 @@ const sentinelFormSpec: DestinationFormSpec<SentinelState> = {
   FormFields: ({ state, setState }) => (
     <>
       {SENTINEL_FIELDS.map(({ key, label, placeholder }) => (
-        <SettingsField key={key} label={label} htmlFor={`drain-sentinel-${key}`}>
+        <SettingsField key={key} label={label} htmlFor={`drain-sentinel-${key}`} required>
           <ChipInput
             id={`drain-sentinel-${key}`}
+            aria-required
             value={state[key]}
             onChange={(e) => setState({ ...state, [key]: e.target.value })}
             placeholder={placeholder}
           />
         </SettingsField>
       ))}
-      <SettingsField label='Client secret' htmlFor='drain-sentinel-client-secret'>
+      <SettingsField label='Client secret' htmlFor='drain-sentinel-client-secret' required>
         <SecretInput
           id='drain-sentinel-client-secret'
+          aria-required
           value={state.clientSecret}
           onChange={(clientSecret) => setState({ ...state, clientSecret })}
         />
@@ -355,28 +367,26 @@ const datadogFormSpec: DestinationFormSpec<DatadogState> = {
           />
         </div>
       </SettingsRow>
-      <SettingsField label='Service' htmlFor='drain-datadog-service-optional'>
+      <SettingsField label='Service' htmlFor='drain-datadog-service'>
         <ChipInput
-          id='drain-datadog-service-optional'
+          id='drain-datadog-service'
           value={state.service}
           onChange={(e) => setState({ ...state, service: e.target.value })}
           placeholder='sim'
         />
       </SettingsField>
-      <SettingsField
-        label='Tags (optional, comma-separated)'
-        htmlFor='drain-datadog-tags-optional-comma-separated'
-      >
+      <SettingsField label='Tags' htmlFor='drain-datadog-tags' hint='Comma-separated'>
         <ChipInput
-          id='drain-datadog-tags-optional-comma-separated'
+          id='drain-datadog-tags'
           value={state.tags}
           onChange={(e) => setState({ ...state, tags: e.target.value })}
           placeholder='env:prod,team:platform'
         />
       </SettingsField>
-      <SettingsField label='API key' htmlFor='drain-datadog-api-key'>
+      <SettingsField label='API key' htmlFor='drain-datadog-api-key' required>
         <SecretInput
           id='drain-datadog-api-key'
+          aria-required
           value={state.apiKey}
           onChange={(v) => setState({ ...state, apiKey: v })}
         />
@@ -407,33 +417,35 @@ const splunkFormSpec: DestinationFormSpec<SplunkState> = {
   initialState: { url: '', index: '', sourcetype: '', token: '' },
   FormFields: ({ state, setState }) => (
     <>
-      <SettingsField label='HEC URL' htmlFor='drain-splunk-url'>
+      <SettingsField label='HEC URL' htmlFor='drain-splunk-url' required>
         <ChipInput
           id='drain-splunk-url'
+          aria-required
           value={state.url}
           onChange={(e) => setState({ ...state, url: e.target.value })}
           placeholder='https://http-inputs-acme.splunkcloud.com'
         />
       </SettingsField>
-      <SettingsField label='Index' htmlFor='drain-splunk-index-optional'>
+      <SettingsField label='Index' htmlFor='drain-splunk-index'>
         <ChipInput
-          id='drain-splunk-index-optional'
+          id='drain-splunk-index'
           value={state.index}
           onChange={(e) => setState({ ...state, index: e.target.value })}
           placeholder="Token's default index"
         />
       </SettingsField>
-      <SettingsField label='Source type' htmlFor='drain-splunk-sourcetype-optional'>
+      <SettingsField label='Source type' htmlFor='drain-splunk-sourcetype'>
         <ChipInput
-          id='drain-splunk-sourcetype-optional'
+          id='drain-splunk-sourcetype'
           value={state.sourcetype}
           onChange={(e) => setState({ ...state, sourcetype: e.target.value })}
           placeholder='sim:<source>'
         />
       </SettingsField>
-      <SettingsField label='HEC token' htmlFor='drain-splunk-token'>
+      <SettingsField label='HEC token' htmlFor='drain-splunk-token' required>
         <SecretInput
           id='drain-splunk-token'
+          aria-required
           value={state.token}
           onChange={(token) => setState({ ...state, token })}
         />
@@ -464,25 +476,28 @@ const bigqueryFormSpec: DestinationFormSpec<BigQueryState> = {
   initialState: { projectId: '', datasetId: '', tableId: '', serviceAccountJson: '' },
   FormFields: ({ state, setState }) => (
     <>
-      <SettingsField label='Project ID' htmlFor='drain-bigquery-project-id'>
+      <SettingsField label='Project ID' htmlFor='drain-bigquery-project-id' required>
         <ChipInput
           id='drain-bigquery-project-id'
+          aria-required
           value={state.projectId}
           onChange={(e) => setState({ ...state, projectId: e.target.value })}
           placeholder='my-gcp-project'
         />
       </SettingsField>
-      <SettingsField label='Dataset' htmlFor='drain-bigquery-dataset'>
+      <SettingsField label='Dataset' htmlFor='drain-bigquery-dataset' required>
         <ChipInput
           id='drain-bigquery-dataset'
+          aria-required
           value={state.datasetId}
           onChange={(e) => setState({ ...state, datasetId: e.target.value })}
           placeholder='sim_drains'
         />
       </SettingsField>
-      <SettingsField label='Table' htmlFor='drain-bigquery-table'>
+      <SettingsField label='Table' htmlFor='drain-bigquery-table' required>
         <ChipInput
           id='drain-bigquery-table'
+          aria-required
           value={state.tableId}
           onChange={(e) => setState({ ...state, tableId: e.target.value })}
           placeholder='workflow_logs'
@@ -491,9 +506,11 @@ const bigqueryFormSpec: DestinationFormSpec<BigQueryState> = {
       <SettingsField
         label='Service account JSON key'
         htmlFor='drain-bigquery-service-account-json-key'
+        required
       >
         <ChipTextarea
           id='drain-bigquery-service-account-json-key'
+          aria-required
           value={state.serviceAccountJson}
           onChange={(e) => setState({ ...state, serviceAccountJson: e.target.value })}
           placeholder='{ "type": "service_account", … }'
@@ -541,68 +558,75 @@ const snowflakeFormSpec: DestinationFormSpec<SnowflakeState> = {
   },
   FormFields: ({ state, setState }) => (
     <>
-      <SettingsField label='Account identifier' htmlFor='drain-snowflake-account-identifier'>
+      <SettingsField
+        label='Account identifier'
+        htmlFor='drain-snowflake-account-identifier'
+        required
+      >
         <ChipInput
           id='drain-snowflake-account-identifier'
+          aria-required
           value={state.account}
           onChange={(e) => setState({ ...state, account: e.target.value })}
           placeholder='orgname-accountname'
         />
       </SettingsField>
-      <SettingsField label='User' htmlFor='drain-snowflake-user'>
+      <SettingsField label='User' htmlFor='drain-snowflake-user' required>
         <ChipInput
           id='drain-snowflake-user'
+          aria-required
           value={state.user}
           onChange={(e) => setState({ ...state, user: e.target.value })}
           placeholder='SIM_DRAIN_USER'
         />
       </SettingsField>
-      <SettingsField label='Warehouse' htmlFor='drain-snowflake-warehouse'>
+      <SettingsField label='Warehouse' htmlFor='drain-snowflake-warehouse' required>
         <ChipInput
           id='drain-snowflake-warehouse'
+          aria-required
           value={state.warehouse}
           onChange={(e) => setState({ ...state, warehouse: e.target.value })}
           placeholder='COMPUTE_WH'
         />
       </SettingsField>
-      <SettingsField label='Database' htmlFor='drain-snowflake-database'>
+      <SettingsField label='Database' htmlFor='drain-snowflake-database' required>
         <ChipInput
           id='drain-snowflake-database'
+          aria-required
           value={state.database}
           onChange={(e) => setState({ ...state, database: e.target.value })}
           placeholder='SIM'
         />
       </SettingsField>
-      <SettingsField label='Schema' htmlFor='drain-snowflake-schema'>
+      <SettingsField label='Schema' htmlFor='drain-snowflake-schema' required>
         <ChipInput
           id='drain-snowflake-schema'
+          aria-required
           value={state.schema}
           onChange={(e) => setState({ ...state, schema: e.target.value })}
           placeholder='PUBLIC'
         />
       </SettingsField>
-      <SettingsField label='Table' htmlFor='drain-snowflake-table'>
+      <SettingsField label='Table' htmlFor='drain-snowflake-table' required>
         <ChipInput
           id='drain-snowflake-table'
+          aria-required
           value={state.table}
           onChange={(e) => setState({ ...state, table: e.target.value })}
           placeholder='WORKFLOW_LOGS'
         />
       </SettingsField>
-      <SettingsField
-        label='Column (optional, defaults to "DATA")'
-        htmlFor='drain-snowflake-column-optional-defaults-to-data'
-      >
+      <SettingsField label='Column' htmlFor='drain-snowflake-column' hint='Defaults to DATA'>
         <ChipInput
-          id='drain-snowflake-column-optional-defaults-to-data'
+          id='drain-snowflake-column'
           value={state.column}
           onChange={(e) => setState({ ...state, column: e.target.value })}
           placeholder='DATA'
         />
       </SettingsField>
-      <SettingsField label='Role' htmlFor='drain-snowflake-role-optional'>
+      <SettingsField label='Role' htmlFor='drain-snowflake-role'>
         <ChipInput
-          id='drain-snowflake-role-optional'
+          id='drain-snowflake-role'
           value={state.role}
           onChange={(e) => setState({ ...state, role: e.target.value })}
           placeholder='SIM_DRAIN_ROLE'
@@ -611,9 +635,11 @@ const snowflakeFormSpec: DestinationFormSpec<SnowflakeState> = {
       <SettingsField
         label='Private key (PEM, PKCS8)'
         htmlFor='drain-snowflake-private-key-pem-pkcs8'
+        required
       >
         <ChipTextarea
           id='drain-snowflake-private-key-pem-pkcs8'
+          aria-required
           value={state.privateKey}
           onChange={(e) => setState({ ...state, privateKey: e.target.value })}
           placeholder='-----BEGIN PRIVATE KEY-----'
@@ -658,33 +684,35 @@ const webhookFormSpec: DestinationFormSpec<WebhookState> = {
   initialState: { url: '', signatureHeader: '', signingSecret: '', bearerToken: '' },
   FormFields: ({ state, setState }) => (
     <>
-      <SettingsField label='URL' htmlFor='drain-webhook-url'>
+      <SettingsField label='URL' htmlFor='drain-webhook-url' required>
         <ChipInput
           id='drain-webhook-url'
+          aria-required
           value={state.url}
           onChange={(e) => setState({ ...state, url: e.target.value })}
           placeholder='https://example.com/sim-drain'
         />
       </SettingsField>
-      <SettingsField label='Signature header' htmlFor='drain-webhook-signature-header-optional'>
+      <SettingsField label='Signature header' htmlFor='drain-webhook-signature-header'>
         <ChipInput
-          id='drain-webhook-signature-header-optional'
+          id='drain-webhook-signature-header'
           value={state.signatureHeader}
           onChange={(e) => setState({ ...state, signatureHeader: e.target.value })}
           placeholder='X-Sim-Signature'
         />
       </SettingsField>
-      <SettingsField label='Signing secret' htmlFor='drain-webhook-signing-secret'>
+      <SettingsField label='Signing secret' htmlFor='drain-webhook-signing-secret' required>
         <SecretInput
           id='drain-webhook-signing-secret'
+          aria-required
           value={state.signingSecret}
           onChange={(v) => setState({ ...state, signingSecret: v })}
           placeholder='At least 32 characters'
         />
       </SettingsField>
-      <SettingsField label='Bearer token' htmlFor='drain-webhook-bearer-token-optional'>
+      <SettingsField label='Bearer token' htmlFor='drain-webhook-bearer-token'>
         <SecretInput
-          id='drain-webhook-bearer-token-optional'
+          id='drain-webhook-bearer-token'
           value={state.bearerToken}
           onChange={(v) => setState({ ...state, bearerToken: v })}
         />

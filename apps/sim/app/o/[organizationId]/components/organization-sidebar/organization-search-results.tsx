@@ -29,15 +29,13 @@ import {
 import { SourceIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip'
 import { useRecordSourceOpen } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
-import {
-  SearchDialog,
-  type SidebarNavItemData,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
+import type { SidebarNavItemData } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import {
   MemoizedActionItem,
   MemoizedTaskItem,
   MemoizedWorkspaceItem,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
+import { SearchDialog } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/search-modal'
 import {
   COMMAND_ITEM_CLASSNAME,
   GROUP_HEADING_CLASSNAME,

@@ -241,6 +241,7 @@ export function McpDynamicArgs({
     const current = currentArgs()
     const value = current[paramName]
     const inputType = getInputType(paramSchema)
+    const required = toolSchema?.required?.includes(paramName) ?? false
 
     switch (inputType) {
       case 'switch':
@@ -283,6 +284,7 @@ export function McpDynamicArgs({
         return (
           <div key={`${paramName}-dropdown`}>
             <Combobox
+              aria-required={required || undefined}
               options={dropdownOptions}
               value={dropdownValue}
               selectedValue={dropdownValue}
@@ -407,6 +409,7 @@ export function McpDynamicArgs({
             }}
             isPreview={isPreview}
             disabled={disabled}
+            required={required}
             workflowSearchValuePath={[paramName]}
           />
         )
@@ -448,6 +451,7 @@ export function McpDynamicArgs({
             }}
             isPreview={isPreview}
             disabled={disabled}
+            required={required}
             workflowSearchValuePath={[paramName]}
           />
         )
@@ -511,11 +515,11 @@ export function McpDynamicArgs({
                 <div className='subblock-content flex flex-col gap-2'>
                   {showLabel && (
                     <div className='flex items-center justify-between gap-1.5'>
-                      <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>
+                      <Label
+                        required={toolSchema.required?.includes(paramName)}
+                        className='whitespace-nowrap'
+                      >
                         {formatParameterLabel(paramName)}
-                        {toolSchema.required?.includes(paramName) && (
-                          <span className='ml-0.5'>*</span>
-                        )}
                       </Label>
                     </div>
                   )}

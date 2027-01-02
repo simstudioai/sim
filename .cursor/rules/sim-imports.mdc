@@ -39,6 +39,8 @@ const MothershipView = lazy(() =>
 
 The chat view is split once for every host: the `…/home/components/mothership-chat` barrel exports the lazy `MothershipChat` and `prefetchMothershipChat` (call it on composer focus and hover). Only a host whose first paint is the transcript imports `mothership-chat/mothership-chat` directly (`check:source-conventions` `eager-mothership-chat`).
 
+The workspace command palette is split the same way: the `…/sidebar/components/search-modal` barrel exports the lazy `SearchModal` (the sidebar's palette host) and `prefetchSearchModal`, and the sidebar renders it only while the palette is open. Only a host that is itself loaded on demand imports `search-modal/search-modal` or `integration-search-items` (the whole integration catalog and its icons) directly (`check:source-conventions` `eager-search-palette`).
+
 Wrap the lazy component in a **local `<Suspense>`** so its suspension does not flash the whole route. During the fallback window a forwarded `ref.current` is `null`, so every consumer guards it (`if (!el) return` / `el?.`).
 
 ## No Re-exports

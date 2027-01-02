@@ -11,6 +11,12 @@ interface SettingsFieldProps {
   error?: ReactNode
   /** Wraps long unbroken values (a URL, a key) instead of overflowing. */
   breakAll?: boolean
+  /**
+   * Marks a field the form can't save without with the label's muted `*`, even when every field is
+   * required; never an optional one. The caller sets `aria-required` on its control (not native
+   * `required`, which would raise the browser's own validation bubble).
+   */
+  required?: boolean
   children: ReactNode
 }
 
@@ -26,12 +32,13 @@ export function SettingsField({
   hint,
   error,
   breakAll = false,
+  required = false,
   children,
 }: SettingsFieldProps) {
   return (
     <div className='flex flex-col gap-2'>
-      {htmlFor ? (
-        <Label htmlFor={htmlFor} className='leading-5'>
+      {htmlFor || required ? (
+        <Label htmlFor={htmlFor} className='leading-5' required={required}>
           {label}
         </Label>
       ) : (

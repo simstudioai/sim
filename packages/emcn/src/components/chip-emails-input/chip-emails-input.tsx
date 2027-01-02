@@ -4,7 +4,10 @@ import * as React from 'react'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { TagInput, type TagItem } from '../tag-input/tag-input'
 
-export interface ChipEmailsInputProps {
+export interface ChipEmailsInputProps extends Pick<
+  React.AriaAttributes,
+  'aria-required' | 'aria-invalid' | 'aria-describedby'
+> {
   /** Current list of accepted entries. */
   value: string[]
   /** Called with the next list when valid items are added or removed. */
@@ -59,6 +62,7 @@ export function ChipEmailsInput({
   autoFocus,
   id,
   onDraftChange,
+  ...aria
 }: ChipEmailsInputProps) {
   const [items, setItems] = React.useState<TagItem[]>(() =>
     value.map((v) => ({ value: v, isValid: true }))
@@ -173,6 +177,7 @@ export function ChipEmailsInput({
       disabled={disabled}
       autoFocus={autoFocus}
       id={id}
+      {...aria}
     />
   )
 }

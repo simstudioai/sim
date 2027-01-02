@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, useContext, useState } from 'react'
+import { type AriaAttributes, forwardRef, useContext, useId, useState } from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { MENU_STYLES } from '#menu-styles'
 import { OverlayPresence } from '../../hooks/use-overlay-presence'
@@ -48,6 +48,21 @@ interface ChipDatePickerBaseProps {
    * defaults to the runtime's local day (mirrors `Calendar`'s `today`).
    */
   today?: string
+  /** Id for the trigger button. Needed to reference it from `aria-labelledby`. */
+  id?: string
+  /**
+   * Ids of the elements naming the trigger. Because `aria-labelledby` REPLACES
+   * the name derived from the trigger's contents, include the trigger's own id
+   * alongside the external label's — `\`${labelId} ${triggerId}\`` — or the
+   * picked date is dropped from the accessible name.
+   */
+  'aria-labelledby'?: string
+  /** Required state announced through the trigger's accessible description. */
+  'aria-required'?: AriaAttributes['aria-required']
+  /** Validation state announced through the trigger's accessible description. */
+  'aria-invalid'?: AriaAttributes['aria-invalid']
+  /** Hint and error descriptions supplied by the enclosing field. */
+  'aria-describedby'?: AriaAttributes['aria-describedby']
 }
 
 interface ChipDatePickerSingleProps extends ChipDatePickerBaseProps {
@@ -106,7 +121,25 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
       fullWidth,
       edge,
       className,
+      id,
+      'aria-labelledby': ariaLabelledBy,
+      'aria-required': ariaRequired,
+      'aria-invalid': ariaInvalid,
+      'aria-describedby': ariaDescribedBy,
     } = props
+
+    /**
+     * A button takes no `aria-required`/`aria-invalid`, so the field's state is
+     * announced through a visually hidden description instead, as `ChipDropdown` does.
+     */
+    const fieldStateId = useId()
+    const fieldState = [
+      (ariaRequired === true || ariaRequired === 'true') && 'Required.',
+      ariaInvalid && ariaInvalid !== 'false' && 'Invalid date.',
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const describedBy = [ariaDescribedBy, fieldState && fieldStateId].filter(Boolean).join(' ')
 
     /**
      * Inside a modal dialog the calendar must be modal too: a non-modal popover
@@ -140,8 +173,11 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
         <PopoverPrimitive.Trigger asChild disabled={disabled}>
           <button
             ref={ref}
+            id={id}
             type='button'
             disabled={disabled}
+            aria-labelledby={ariaLabelledBy}
+            aria-describedby={describedBy || undefined}
             className={cn(
               variant === 'ghost'
                 ? chipVariants({ fullWidth, edge })
@@ -161,6 +197,11 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
             {variant === 'filled' && <ChipChevronDown />}
           </button>
         </PopoverPrimitive.Trigger>
+        {fieldState && (
+          <span id={fieldStateId} className='sr-only'>
+            {fieldState}
+          </span>
+        )}
         <PopoverPrimitive.Portal>
           <PopoverPrimitive.Content
             align={align}

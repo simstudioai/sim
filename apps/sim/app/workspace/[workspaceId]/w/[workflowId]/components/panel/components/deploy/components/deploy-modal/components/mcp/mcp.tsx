@@ -455,17 +455,6 @@ export function McpDeploy({
     setDraftSelectedServerIds(newSelectedIds)
   }
 
-  const selectedServersLabel = useMemo(() => {
-    const count = selectedServerIdsForForm.length
-    if (count === 0)
-      return toolName.trim() ? 'Select servers' : 'Enter a tool name to select servers'
-    if (count === 1) {
-      const server = servers.find((s) => s.id === selectedServerIdsForForm[0])
-      return server?.name || '1 server'
-    }
-    return `${count} servers selected`
-  }, [selectedServerIdsForForm, servers, toolName])
-
   const isPending = pendingServerChanges.size > 0
 
   if (!isDeployed) {
@@ -579,7 +568,13 @@ export function McpDeploy({
         type='custom'
         flush
         title='Servers'
-        hint={toolNameError ? 'Fix the tool name to select servers' : undefined}
+        hint={
+          toolNameError
+            ? 'Fix the tool name to select servers'
+            : toolName.trim()
+              ? undefined
+              : 'Enter a tool name to select servers'
+        }
       >
         <ChipCombobox
           options={serverOptions}
@@ -590,9 +585,6 @@ export function McpDeploy({
           searchable
           searchPlaceholder='Search servers…'
           disabled={!toolName.trim() || !!toolNameError || isPending}
-          overlayContent={
-            <span className='truncate text-[var(--text-primary)]'>{selectedServersLabel}</span>
-          }
         />
       </ChipModalField>
 

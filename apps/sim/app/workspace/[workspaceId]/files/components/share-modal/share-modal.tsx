@@ -238,6 +238,7 @@ export function ShareModal({
           <ChipModalField
             type='custom'
             title='Password'
+            required={!saved?.hasPassword}
             hint={saved?.hasPassword ? 'Leave blank to keep the current password' : undefined}
           >
             {(aria) => (
@@ -255,6 +256,7 @@ export function ShareModal({
           <ChipModalField
             type='emails'
             title='Allowed emails'
+            required
             value={effectiveEmails}
             onChange={setDraftEmails}
             validate={validateAllowlistEntry}

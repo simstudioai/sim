@@ -162,15 +162,25 @@ const isFieldRequired = (config: SubBlockConfig, values?: Record<string, any>): 
   return evalCond(condition, values || {})
 }
 
-/** The flat sibling values a field's `required` and `missingWhen` are evaluated against. */
-const getRequiredValues = ({
-  isPreview,
-  subBlockValues,
-  dependencyContext,
-}: Pick<SubBlockProps, 'isPreview' | 'subBlockValues' | 'dependencyContext'>):
-  Record<string, unknown> | undefined => {
-  if (!isPreview && dependencyContext) return dependencyContext
-  return subBlockValues ? buildSubBlockValues(subBlockValues) : undefined
+/**
+ * Whether the label marks the field required: its `required` rule, or `missingWhen`, holds for
+ * the flat sibling values the props carry.
+ */
+const isMarkedRequired = (
+  config: SubBlockConfig,
+  {
+    isPreview,
+    subBlockValues,
+    dependencyContext,
+  }: Pick<SubBlockProps, 'isPreview' | 'subBlockValues' | 'dependencyContext'>
+): boolean => {
+  const values =
+    !isPreview && dependencyContext
+      ? dependencyContext
+      : subBlockValues
+        ? buildSubBlockValues(subBlockValues)
+        : undefined
+  return isFieldRequired(config, values) || config.missingWhen?.(values ?? {}) === true
 }
 
 /**
@@ -208,7 +218,7 @@ const textDefault = (
  *
  * @param config - The sub-block configuration defining the label content
  * @param isValidJson - Whether the JSON content is valid (for code blocks)
- * @param requiredValues - Flat sibling values for evaluating conditional requirements
+ * @param required - Whether the block can't run without this field, marked after the title
  * @param isPreview - Whether the sub-block renders a read-only preview
  * @param canonicalToggle - Metadata and handlers for the basic/advanced mode toggle
  * @param canonicalToggleIsDisabled - Whether the canonical toggle is disabled (includes dependsOn gating)
@@ -220,7 +230,7 @@ const textDefault = (
 const renderLabel = (
   config: SubBlockConfig,
   isValidJson: boolean,
-  requiredValues?: Record<string, any>,
+  required: boolean,
   isPreview?: boolean,
   canonicalToggle?: {
     mode: 'basic' | 'advanced'
@@ -240,8 +250,6 @@ const renderLabel = (
   if (config.type === 'switch') return null
   if (!config.title) return null
 
-  const required =
-    isFieldRequired(config, requiredValues) || config.missingWhen?.(requiredValues ?? {}) === true
   const showCanonicalToggle = !!canonicalToggle && !isPreview
   const showCopy = copyValue !== undefined && !isPreview
   const showExternalLink = externalLink?.show && !isPreview
@@ -249,9 +257,8 @@ const renderLabel = (
 
   return (
     <div className='flex items-center justify-between gap-1.5'>
-      <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>
-        {config.title}
-        {required && <span className='ml-0.5'>*</span>}
+      <div className='flex items-baseline gap-1.5 whitespace-nowrap'>
+        <Label required={required}>{config.title}</Label>
         {labelSuffix}
         {config.type === 'code' && config.language === 'json' && !isValidJson && (
           <Tooltip.Root>
@@ -265,7 +272,7 @@ const renderLabel = (
             </Tooltip.Content>
           </Tooltip.Root>
         )}
-      </Label>
+      </div>
       <div className='flex min-w-0 flex-1 items-center justify-end gap-1'>
         {showCopy && (
           <CopyButton
@@ -324,17 +331,16 @@ const arePropsEqual = (prevProps: SubBlockProps, nextProps: SubBlockProps): bool
     prevProps.canonicalToggle?.mode === nextProps.canonicalToggle?.mode &&
     prevProps.canonicalToggle?.disabled === nextProps.canonicalToggle?.disabled
 
-  /** A sibling's value can change whether the label marks this field as missing. */
-  const { missingWhen } = nextProps.config
-  const missingEqual =
-    !missingWhen ||
-    missingWhen(getRequiredValues(prevProps) ?? {}) ===
-      missingWhen(getRequiredValues(nextProps) ?? {})
+  /** A sibling's value can change whether a conditionally required field is required. */
+  const { required, missingWhen } = nextProps.config
+  const requiredEqual =
+    (!missingWhen && typeof required !== 'object' && typeof required !== 'function') ||
+    isMarkedRequired(nextProps.config, prevProps) === isMarkedRequired(nextProps.config, nextProps)
 
   return (
     prevProps.blockId === nextProps.blockId &&
     configEqual &&
-    missingEqual &&
+    requiredEqual &&
     prevProps.isPreview === nextProps.isPreview &&
     valueEqual &&
     prevProps.disabled === nextProps.disabled &&
@@ -440,7 +446,7 @@ function SubBlockComponent({
   const previewValue = getPreviewValue(config, isPreview, subBlockValues) as
     string | string[] | null | undefined
 
-  const requiredValues = getRequiredValues({ isPreview, subBlockValues, dependencyContext })
+  const required = isMarkedRequired(config, { isPreview, subBlockValues, dependencyContext })
   const contextValues = dependencyContext ?? (isPreview ? subBlockValues : undefined)
 
   const enclosingReadOnlyReason = useContext(ReadOnlyReasonContext)
@@ -477,6 +483,7 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue as string | null | undefined}
             disabled={isDisabled}
+            required={required}
           />
         )
 
@@ -492,6 +499,7 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue as any}
             disabled={isDisabled}
+            required={required}
           />
         )
 
@@ -512,6 +520,7 @@ function SubBlockComponent({
               selectorExcludeSelf={config.selectorExcludeSelf}
               dependsOn={config.dependsOn}
               searchable={config.searchable}
+              required={required}
             />
           </div>
         )
@@ -545,6 +554,7 @@ function SubBlockComponent({
               selectorKey={config.selectorKey}
               selectorExcludeSelf={config.selectorExcludeSelf}
               dependsOn={config.dependsOn}
+              required={required}
             />
           </div>
         )
@@ -767,7 +777,7 @@ function SubBlockComponent({
               blockId={blockId}
               subBlock={config}
               disabled={isDisabled}
-              required={isFieldRequired(config, requiredValues)}
+              required={required}
               isPreview={isPreview}
               previewValue={previewValue}
             />
@@ -1059,7 +1069,7 @@ function SubBlockComponent({
       {renderLabel(
         config,
         isValidJson,
-        requiredValues,
+        required,
         isPreview,
         canonicalToggle,
         Boolean(canonicalToggle?.disabled || disabled || isPreview),

@@ -263,6 +263,7 @@ function DependentSelector({
             value={value}
             onChange={setValue}
             aria-label={field.title}
+            aria-required={field.required || undefined}
           />
         )
       case 'textarea':
@@ -329,6 +330,7 @@ function DependentSelector({
         )
       }
       title={field.title}
+      required={field.required}
     />
   )
 }
@@ -395,9 +397,11 @@ function DependentWorkflowCard({
               <Label className='text-sm'>{block.blockName}</Label>
               {topLevel.map((field) => (
                 <div key={dependentKey(field)} className='flex flex-col gap-1'>
-                  <Label className='text-caption text-[var(--text-muted)]'>
+                  <Label
+                    required={field.required}
+                    className='text-caption text-[var(--text-muted)]'
+                  >
                     {field.title}
-                    {field.required ? <span className='ml-0.5'>*</span> : null}
                   </Label>
                   <DependentSelector
                     field={field}
@@ -417,9 +421,11 @@ function DependentWorkflowCard({
                   <span className='text-caption text-[var(--text-muted)]'>{tool.name}</span>
                   {tool.fields.map((field) => (
                     <div key={dependentKey(field)} className='flex flex-col gap-1'>
-                      <Label className='text-caption text-[var(--text-muted)]'>
+                      <Label
+                        required={field.required}
+                        className='text-caption text-[var(--text-muted)]'
+                      >
                         {field.title}
-                        {field.required ? <span className='ml-0.5'>*</span> : null}
                       </Label>
                       <DependentSelector
                         field={field}

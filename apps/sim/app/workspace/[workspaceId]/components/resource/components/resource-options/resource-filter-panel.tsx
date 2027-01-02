@@ -1,8 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Chip, cn, Tooltip } from '@sim/emcn'
-import { formatCount } from '@sim/utils/formatting'
+import { Chip, cn, selectionSummary, Tooltip } from '@sim/emcn'
 import { FILTER_SECTION_LABEL_CLASS } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options/resource-options'
 
 interface ResourceFilterPanelProps {
@@ -43,20 +42,19 @@ interface FilterTagOption<T extends string> {
 
 /**
  * An applied multi-value filter's chip text, named by its {@link ResourceFilterSection}'s label:
- * `Section: label` for one value, `Section: N selected` for several.
+ * `Section: ` and the picker's own summary (`selectionSummary`), so the tag reads as its trigger.
  */
 export function filterTagLabel<T extends string>(
   section: string,
   values: readonly T[],
   options: readonly FilterTagOption<T>[] | ((value: T) => string | undefined)
 ): string {
-  if (values.length !== 1) return `${section}: ${formatCount(values.length)} selected`
-  const [value] = values
-  const label =
+  const [first] = values
+  const firstLabel =
     typeof options === 'function'
-      ? options(value)
-      : options.find((option) => option.value === value)?.label
-  return `${section}: ${label ?? '1 selected'}`
+      ? options(first)
+      : options.find((option) => option.value === first)?.label
+  return `${section}: ${selectionSummary(values.length, firstLabel)}`
 }
 
 interface ResourceFilterSectionProps {

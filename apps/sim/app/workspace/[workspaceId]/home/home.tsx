@@ -97,6 +97,8 @@ interface HomeProps {
   chatId?: string
   userName?: string
   userId?: string
+  /** The viewer's hour as the server read it, for the greeting in the server HTML. */
+  initialHour?: number | null
   /**
    * The workspace's organization, or null when the viewer is not its member: Home then shows its
    * Recents and widgets. A promise, so Home renders without waiting for it.
@@ -114,7 +116,7 @@ export function Home(props: HomeProps) {
   )
 }
 
-function HomeContent({ chatId, userName, userId, organizationContext }: HomeProps) {
+function HomeContent({ chatId, userName, userId, initialHour, organizationContext }: HomeProps) {
   useOAuthReturnRouter()
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const queryClient = useQueryClient()
@@ -448,6 +450,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
         {showEmptyState ? (
           <HomeFrame
             firstName={firstName || undefined}
+            initialHour={initialHour}
             action={
               organizationContext && (
                 <Suspense fallback={null}>

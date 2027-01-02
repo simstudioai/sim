@@ -241,6 +241,48 @@ describe('toast-title-only', () => {
   })
 })
 
+describe('toast-duration', () => {
+  const HOOK = 'apps/sim/hooks/queries/tables.ts'
+
+  it('flags a literal duration on any toast form, in either branch of conditional options', () => {
+    const source = [
+      'toastError("Couldn\'t add column", error, { duration: 5000 })',
+      'toast.error("Couldn\'t undo", { description: reason, duration: 10_000 })',
+      "toast.success('Link copied', { duration: 2000 })",
+      "toast({ message: 'Saved', duration: 3000 })",
+      'toastError(title, error, limited ? { action: upgrade } : { duration: 5000 })',
+    ].join('\n')
+    expect(lines(HOOK, source, 'toast-duration')).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('reads options bound to a local first, including the third argument of toastError', () => {
+    const source = [
+      'const held = { duration: 5000 }',
+      'toastError("Couldn\'t add column", error, held)',
+      "const opts = { message: 'Saved', duration: 3000 }",
+      'toast(opts)',
+      'const copied = limited ? { action: upgrade } : { duration: 2000 }',
+      "toast.success('Link copied', copied)",
+    ].join('\n')
+    expect(lines(HOOK, source, 'toast-duration')).toEqual([2, 4, 6])
+  })
+
+  it('leaves a persistent toast, a named duration, the defaults and non-toast durations alone', () => {
+    const source = [
+      'toastError("Couldn\'t save test", failure, { id, duration: 0 })',
+      'toast.warning(title, { description, action, duration: BLOCKED_TOAST_MS })',
+      "toast.info('Uploading…', { duration: 0 })",
+      'toast.error("Couldn\'t move table", { description })',
+      'fitViewToBounds({ padding: 0.15, duration: 600 })',
+      'const persistent = { id, duration: 0 }',
+      'toastError("Couldn\'t save test", failure, persistent)',
+      'const fit = { duration: 600 }',
+      'fitViewToBounds(fit)',
+    ].join('\n')
+    expect(hits(HOOK, source, 'toast-duration')).toEqual([])
+  })
+})
+
 describe('ui-copy', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 
@@ -609,6 +651,19 @@ describe('optional-marker', () => {
     ])
   })
 
+  it('flags an (optional, …) marker that carries a hint inside it', () => {
+    const source = [
+      "const a = <SettingsField label='Endpoint (optional, S3-compatible stores)' />",
+      `const b = <SettingsField label='Column (optional, defaults to "DATA")' />`,
+      "const c = { label: 'Tags (Optional, comma-separated)' }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'optional-marker')).toEqual([
+      'Endpoint (optional, S3-compatible stores)',
+      'Column (optional, defaults to "DATA")',
+      'Tags (Optional, comma-separated)',
+    ])
+  })
+
   it('leaves placeholders, ids, mid-title mentions and computed titles alone', () => {
     const source = [
       "const a = <ChipInput placeholder='Select one or more folders (optional)' />",
@@ -627,6 +682,38 @@ describe('optional-marker', () => {
     )
     const block = "const b = { title: 'Monitor ID (optional)' }"
     expect(hits('apps/sim/blocks/blocks/datadog.ts', block, 'optional-marker')).toEqual([])
+  })
+})
+
+describe('required-mark', () => {
+  const COMPONENT = 'apps/sim/ee/workspace-forking/components/fork-sync/fork-sync-view.tsx'
+
+  it('flags a hand-rolled required asterisk, as JSX text or a string child', () => {
+    const source = [
+      "const a = <Label>Name<span className='ml-0.5'>*</span></Label>",
+      "const b = <Label>{title}{required && <span aria-hidden className='ml-0.5'> * </span>}</Label>",
+      "const c = <span className='ml-1 text-[var(--text-error)]'>{'*'}</span>",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'required-mark')).toEqual([1, 2, 3])
+  })
+
+  it('leaves Label required, other glyphs and asterisks inside longer text alone', () => {
+    const source = [
+      'const a = <Label required>{title}</Label>',
+      'const b = <span>Use * as a wildcard</span>',
+      'const c = <code>**</code>',
+      "const d = <FileUpload acceptedTypes='*' />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'required-mark')).toEqual([])
+  })
+
+  it('covers UI modules and emcn, except the one marker in emcn Label', () => {
+    const mark = "const a = <Label>Name<span className='ml-0.5'>*</span></Label>"
+    expect(
+      hits('packages/emcn/src/components/chip-modal/chip-modal.tsx', mark, 'required-mark')
+    ).toHaveLength(1)
+    expect(hits('packages/emcn/src/components/label/label.tsx', mark, 'required-mark')).toEqual([])
+    expect(hits('apps/sim/app/workspace/form.test.tsx', mark, 'required-mark')).toEqual([])
   })
 })
 
@@ -1601,5 +1688,74 @@ describe('busy-reason-literal', () => {
         'busy-reason-literal'
       )
     ).toEqual([])
+  })
+})
+
+describe('selection-summary', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/run.tsx'
+
+  it('flags a count summary handed to a picker trigger, through a local too', () => {
+    const source = [
+      'const a = <ChipCombobox overlayContent={<span>{deps.length === 0 ? "Pick" : `${deps.length} selected`}</span>} />',
+      'const b = <ChipDropdown displayLabel={`${value.length} selected`} />',
+      'const label = useMemo(() => (ids.length > 1 ? `${ids.length} selected` : ids[0]), [ids])',
+      'const c = <Combobox overlayLabel={label} />',
+      'const props = { overlayContent: <span>{count} selected</span> }',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'selection-summary')).toEqual([1, 2, 3, 5])
+  })
+
+  it('reads the trigger text a name holds where it is used, not a same-named local elsewhere', () => {
+    const source = [
+      'function Picker() {',
+      '  const label = ids.length > 1 ? `${ids.length} selected` : ids[0]',
+      '  return <Combobox overlayLabel={label} />',
+      '}',
+      'function Bar() {',
+      '  const label = `${count} selected`',
+      '  return <span>{label}</span>',
+      '}',
+      'function Named({ label }: { label: string }) {',
+      '  return <ChipDropdown displayLabel={label} />',
+      '}',
+      'function Nested() {',
+      '  const label = names[0]',
+      '  if (open) {',
+      '    const label = `${rows.length} selected`',
+      '    return <span>{label}</span>',
+      '  }',
+      '  return <Combobox overlayLabel={label} />',
+      '}',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'selection-summary')).toEqual([2])
+  })
+
+  it('flags a count with a plural noun and selected anywhere in a UI module', () => {
+    const source = 'function serversLabel(n: number) { return `${n} servers selected` }'
+    expect(hits(COMPONENT, source, 'selection-summary')).toEqual(['<n> servers selected'])
+  })
+
+  it('leaves selection bars, other trigger text, emcn and non-UI modules alone', () => {
+    const bar = [
+      'const label = `${formatCount(selectedCount)} selected`',
+      'const el = <span>{formatCount(count)} selected</span>',
+      'const chip = <Chip label={`${countLabel(cells, "cell")} selected`} />',
+      'const picker = <ChipCombobox overlayContent={selectedNames} overlayLabel="All selected" />',
+      'const warning = `${running.length} selected terminals have a running process`',
+      'const status = `${name} is selected`',
+      'const past = `${name} was selected`',
+      'const d = <ChipDropdown displayLabel={`${name} has selected`} />',
+    ].join('\n')
+    expect(hits(COMPONENT, bar, 'selection-summary')).toEqual([])
+    const trigger = 'const d = <ChipDropdown displayLabel={`${value.length} selected`} />'
+    expect(
+      hits(
+        'packages/emcn/src/components/chip-dropdown/chip-dropdown.tsx',
+        trigger,
+        'selection-summary'
+      )
+    ).toEqual([])
+    const noun = 'const a = `${n} servers selected`'
+    expect(hits('apps/sim/lib/mcp/servers.ts', noun, 'selection-summary')).toEqual([])
   })
 })

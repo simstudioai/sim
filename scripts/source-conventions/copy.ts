@@ -156,8 +156,12 @@
  *   `countLabel` writes counted nouns.
  * - `toast-shape` (`sim-ui-copy.md` "Toast"), anywhere in `apps/sim`: a toast other than a
  *   warning whose title reports `${a} of ${b}` (a partial result), and a `toast.success`
- *   title that reads as a sentence (`is now`, `has been`, `was`, `is off`). A toast's `duration` is
- *   not read.
+ *   title that reads as a sentence (`is now`, `has been`, `was`, `is off`).
+ * - `toast-duration` (`sim-ui-copy.md` "Toast"), every non-test file: a toast (any form, either
+ *   branch of conditional options, options a local `const` holds) whose `duration` is a number
+ *   literal other than `0`. The
+ *   provider already times each kind (10s for an error or warning, 5s for the rest), so a literal
+ *   either repeats that default or is a deliberate hold that needs a named constant saying why.
  * - `column-header` (`sim-ui-copy.md` "Wording"): in a `…columns.ts` file under `apps/sim/app`, a
  *   column whose literal `id` is `owner`, `updated` or `name` and whose literal `header` is not
  *   `Owner`, `Last updated` or `Name`, so every list heads the same column the same way.
@@ -178,6 +182,17 @@
  *   `??`/`||`, a template's static tail) that ends in `(optional)`. A required field passes
  *   `required` (the title's `*` and `aria-required`); an optional one carries no marker. The
  *   public pages are `@sim/auth-ui`, whose `AuthField` has no `required` mark to set against.
+ * - `selection-summary` (`emcn-components.md` "Multi-select trigger text"): in a UI module, a
+ *   picker's trigger text written by hand: a count followed by ` selected` (a template's tail or
+ *   JSX text after an interpolation) in an `overlayContent`, `overlayLabel` or `displayLabel`
+ *   (a JSX attribute or object key, following a local it names), and anywhere a count followed by
+ *   a plural noun and ` selected` (`${n} servers selected`). Every multi-select picker's trigger
+ *   reads the picked option's label for one and `N selected` for more, which `selectionSummary`
+ *   from `@sim/emcn` writes and Combobox and ChipDropdown already show. A selection bar's
+ *   `N selected` is not a picker's and is not read.
+ * - `required-mark` (`sim-styling.md` "Chip Components (consumer usage)"): in a UI or emcn module
+ *   other than emcn's `Label`, a JSX element whose only content is `*` (text or a string child): a
+ *   hand-rolled required marker. `Label`'s `required` renders the one muted, `aria-hidden` marker.
  * - `busy-reason-literal` (`sim-ui-copy.md` "Tooltip"): the string `'Wait for the current change to
  *   finish'` in an `apps/sim` or emcn module anywhere but its one definition, emcn's
  *   `export const BUSY_DISABLED_REASON` in `chip-modal.tsx`. Every control paused by a change in flight gives the same reason, so the copies
@@ -236,6 +251,8 @@ const FIXES = {
     'Word a client error\'s message as copy (`Couldn\'t <verb> <noun>`, no trailing period), since `getUserFacingErrorMessage` shows it as written; or drop the message from the UI (.claude/rules/sim-ui-copy.md "Inline error").',
   'count-label':
     'Write a counted noun with `countLabel(count, one, many?)` from `@/lib/core/utils/count-label`, never a hand-rolled plural, `(s)` or a local `plural` helper (.claude/rules/sim-ui-copy.md "Wording").',
+  'toast-duration':
+    'Drop the `duration`: the provider dismisses an error or warning after 10s and any other toast after 5s. Keep `0` for a toast that must stay, and name any other hold as a constant that says why (`BLOCKED_TOAST_MS`) (.claude/rules/sim-ui-copy.md "Toast").',
   'toast-shape':
     'Raise a partial result (`N of M …`) as `toast.warning`, and word a success toast `<Noun> <past participle>` (.claude/rules/sim-ui-copy.md "Toast").',
   'hand-rolled-state':
@@ -248,6 +265,10 @@ const FIXES = {
     'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat`/`NumberFormat`/`RelativeTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
   'optional-marker':
     "Drop `(optional)` from the field's title or label: an optional field carries no marker, and a field the form can't submit without passes `required` (the title's `*` and `aria-required`) (.claude/rules/sim-styling.md \"Chip Components (consumer usage)\").",
+  'selection-summary':
+    'Drop the hand-written trigger text: Combobox and ChipDropdown already show the picked label for one and `N selected` for more. Where a picker must name its picks itself, write `selectionSummary(count, firstLabel)` from `@sim/emcn` (.claude/rules/emcn-components.md "Multi-select trigger text").',
+  'required-mark':
+    'Pass `required` to the field\'s label instead of writing its `*`: emcn `Label` (through `SettingsField`, `ChipModalField` or a bare `Label`) renders the one muted marker, and the caller sets `aria-required` on the control (.claude/rules/sim-styling.md "Chip Components (consumer usage)").',
   'busy-reason-literal':
     'Import `BUSY_DISABLED_REASON` from `@sim/emcn` instead of retyping `\'Wait for the current change to finish\'` (.claude/rules/sim-ui-copy.md "Tooltip").',
 }
@@ -364,6 +385,8 @@ interface ToastCall {
   title: Node | undefined
   /** The options object, when written in place (a plain `toast({…})`'s only argument). */
   options: Node | undefined
+  /** The options argument as written, object or not (`cond ? { action } : undefined`). */
+  optionsArg: Node | undefined
 }
 
 function hasProperty(options: Node, name: string): Node | undefined {
@@ -381,12 +404,24 @@ function toastCall(node: Node): ToastCall | undefined {
   const callee = node.callee as Node
   const args = node.arguments as Node[]
   if (callee.type === 'Identifier' && callee.name === 'toastError') {
-    return { callee: 'toastError', variant: 'error', title: args[0], options: undefined }
+    return {
+      callee: 'toastError',
+      variant: 'error',
+      title: args[0],
+      options: undefined,
+      optionsArg: args[2],
+    }
   }
   if (callee.type === 'Identifier' && callee.name === 'toast') {
     const options = unwrap(args[0])
     if (options?.type !== 'ObjectExpression') {
-      return { callee: 'toast', variant: undefined, title: undefined, options: undefined }
+      return {
+        callee: 'toast',
+        variant: undefined,
+        title: undefined,
+        options: undefined,
+        optionsArg: args[0],
+      }
     }
     const variant = hasProperty(options, 'variant')
     return {
@@ -394,6 +429,7 @@ function toastCall(node: Node): ToastCall | undefined {
       variant: variant ? stringValue(unwrap(variant.value as Node)) : 'default',
       title: hasProperty(options, 'message')?.value as Node | undefined,
       options,
+      optionsArg: options,
     }
   }
   if (
@@ -412,6 +448,7 @@ function toastCall(node: Node): ToastCall | undefined {
     variant: method,
     title: args[0],
     options: options?.type === 'ObjectExpression' ? options : undefined,
+    optionsArg: args[1],
   }
 }
 
@@ -2088,6 +2125,68 @@ function findToastShapes(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** Each `const` initializer in the file by its local name (a name bound in several scopes keeps them all). */
+function constInitializers(program: Node): Map<string, Node[]> {
+  const bindings = new Map<string, Node[]>()
+  walk(program, (node) => {
+    if (node.type !== 'VariableDeclaration' || node.kind !== 'const') return
+    for (const declarator of node.declarations as Node[]) {
+      const id = declarator.id as Node
+      if (id.type !== 'Identifier' || !declarator.init) continue
+      const name = id.name as string
+      bindings.set(name, [...(bindings.get(name) ?? []), declarator.init as Node])
+    }
+  })
+  return bindings
+}
+
+/**
+ * The option objects a toast may receive: the argument itself, each branch of a conditional, or
+ * what a local `const` it names holds.
+ */
+function optionObjects(
+  node: Node | undefined,
+  bindings: Map<string, Node[]>,
+  seen: ReadonlySet<string> = new Set()
+): Node[] {
+  const current = unwrap(node)
+  if (current?.type === 'ObjectExpression') return [current]
+  if (current?.type === 'ConditionalExpression') {
+    return [
+      ...optionObjects(current.consequent as Node, bindings, seen),
+      ...optionObjects(current.alternate as Node, bindings, seen),
+    ]
+  }
+  if (current?.type === 'Identifier') {
+    const name = current.name as string
+    if (seen.has(name)) return []
+    const next = new Set(seen).add(name)
+    return (bindings.get(name) ?? []).flatMap((init) => optionObjects(init, bindings, next))
+  }
+  return []
+}
+
+/** A toast whose `duration` is a number literal other than `0` (a default retyped, or an unnamed hold). */
+function findToastDurations(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  const bindings = constInitializers(program)
+  walk(program, (node) => {
+    const call = toastCall(node)
+    if (!call) return
+    for (const options of optionObjects(call.optionsArg, bindings)) {
+      const duration = unwrap(hasProperty(options, 'duration')?.value as Node | undefined)
+      if (duration?.type !== 'NumericLiteral' || duration.value === 0) continue
+      violations.push({
+        rule: 'toast-duration',
+        file,
+        line: lineOf(node),
+        detail: `${call.callee} duration ${duration.value}`,
+      })
+    }
+  })
+  return violations
+}
+
 /**
  * A query hook's destructured fields by local name, from the hook call (`const { refetch, isFetching }
  * = useThing()`) or from a variable bound to one (`const q = useThing(); const { refetch } = q`).
@@ -2336,8 +2435,8 @@ function isProductCopy(f: { path: string; test: boolean; ui: boolean; shell: boo
   return f.ui || isClientState(f.path, f.test) || (f.shell && !f.test)
 }
 
-/** A field title or label that marks the field optional in its own text. */
-const OPTIONAL_MARKER = /\(optional\)\s*$/i
+/** A field title or label that marks the field optional in its own text, with or without a hint inside. */
+const OPTIONAL_MARKER = /\(optional\b[^)]*\)/i
 
 /** Props and keys that title a field. */
 const FIELD_TITLE_PROPS = new Set(['title', 'label'])
@@ -2356,6 +2455,203 @@ function findOptionalMarkers(file: string, program: Node): Violation[] {
         violations.push({ rule: 'optional-marker', file, line: lineOf(node), detail: text })
       }
     }
+  })
+  return violations
+}
+
+/**
+ * The text after a count in a hand-written picker summary: ` selected` or ` servers selected`. A
+ * verb ending in `s` is no plural noun: `${name} is selected` is a sentence about one item.
+ */
+const COUNT_SELECTED = /^\s+(?:(?!(?:is|was|has)\s)[a-z]+s\s+)?selected\s*$/
+/** The same tail with a plural noun, which no selection bar writes: ` servers selected`. */
+const COUNT_NOUN_SELECTED = /^\s+(?!(?:is|was|has)\s)[a-z]+s\s+selected\s*$/
+/** Props and keys that replace a picker's trigger text. */
+const TRIGGER_TEXT_PROPS = new Set(['overlayContent', 'overlayLabel', 'displayLabel'])
+
+/** Each `${count} selected` tail (template or JSX) under `node`, as the text that follows the count. */
+function countSelectedTails(node: Node | undefined): Array<{ node: Node; text: string }> {
+  const tails: Array<{ node: Node; text: string }> = []
+  walk(node, (inner) => {
+    if (inner.type === 'TemplateLiteral') {
+      const quasis = inner.quasis as Node[]
+      for (const quasi of quasis.slice(1)) {
+        const text = (quasi.value as { cooked: string }).cooked
+        if (COUNT_SELECTED.test(text)) tails.push({ node: inner, text })
+      }
+    } else if (inner.type === 'JSXElement' || inner.type === 'JSXFragment') {
+      const children = inner.children as Node[]
+      children.forEach((child, index) => {
+        if (index === 0 || children[index - 1].type !== 'JSXExpressionContainer') return
+        if (child.type === 'JSXText' && COUNT_SELECTED.test(child.value as string)) {
+          tails.push({ node: inner, text: (child.value as string).trim() })
+        }
+      })
+    }
+  })
+  return tails
+}
+
+/** Nodes other than functions that scope the `let`/`const` declared in them. */
+const BLOCK_SCOPES = new Set([
+  'Program',
+  'BlockStatement',
+  'StaticBlock',
+  'SwitchStatement',
+  'CatchClause',
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+])
+
+/** Every name a binding pattern (`x`, `{ a, b: [c] }`, `...rest`, `x = 1`) declares. */
+function patternNames(pattern: Node | null | undefined, names: string[] = []): string[] {
+  if (!pattern) return names
+  if (pattern.type === 'Identifier') names.push(pattern.name as string)
+  else if (pattern.type === 'ObjectPattern') {
+    for (const property of pattern.properties as Node[]) {
+      patternNames(property.type === 'RestElement' ? property : (property.value as Node), names)
+    }
+  } else if (pattern.type === 'ArrayPattern') {
+    for (const element of pattern.elements as Array<Node | null>) patternNames(element, names)
+  } else if (pattern.type === 'AssignmentPattern') patternNames(pattern.left as Node, names)
+  else if (pattern.type === 'RestElement') patternNames(pattern.argument as Node, names)
+  else if (pattern.type === 'TSParameterProperty') patternNames(pattern.parameter as Node, names)
+  return names
+}
+
+/**
+ * The names `scope` declares itself, each mapped to its initializer when it is a plain
+ * `const x = …` and to `undefined` when the value is unknown (a parameter, a destructured name).
+ */
+function scopeBindings(scope: Node): Map<string, Node | undefined> {
+  const bindings = new Map<string, Node | undefined>()
+  const declare = (statement: Node | null | undefined) => {
+    const declaration =
+      statement?.type === 'ExportNamedDeclaration' || statement?.type === 'ExportDefaultDeclaration'
+        ? (statement.declaration as Node | null)
+        : statement
+    if (declaration?.type === 'VariableDeclaration') {
+      for (const declarator of declaration.declarations as Node[]) {
+        const id = declarator.id as Node
+        if (id.type === 'Identifier') {
+          bindings.set(id.name as string, (declarator.init as Node | null) ?? undefined)
+        } else {
+          for (const name of patternNames(id)) bindings.set(name, undefined)
+        }
+      }
+    } else if (
+      (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration') &&
+      declaration.id
+    ) {
+      bindings.set((declaration.id as Node).name as string, undefined)
+    }
+  }
+  if (FUNCTION_NODES.has(scope.type)) {
+    for (const param of scope.params as Node[]) {
+      for (const name of patternNames(param)) bindings.set(name, undefined)
+    }
+  } else if (scope.type === 'CatchClause') {
+    for (const name of patternNames(scope.param as Node | null)) bindings.set(name, undefined)
+  } else if (scope.type === 'ForStatement') declare(scope.init as Node | null)
+  else if (scope.type === 'ForInStatement' || scope.type === 'ForOfStatement') {
+    declare(scope.left as Node)
+  } else if (scope.type === 'SwitchStatement') {
+    for (const branch of scope.cases as Node[])
+      for (const statement of branch.consequent as Node[]) declare(statement)
+  } else {
+    for (const statement of scope.body as Node[]) declare(statement)
+  }
+  return bindings
+}
+
+/**
+ * {@link walk} that also hands `visit` a lookup resolving a name to the initializer of its
+ * nearest enclosing declaration, so a local shadowed in an inner scope resolves to the inner one.
+ */
+function walkWithScopes(
+  root: Node,
+  visit: (node: Node, resolve: (name: string) => Node | undefined) => void
+): void {
+  const chain: Array<Map<string, Node | undefined>> = []
+  const resolve = (name: string) => {
+    for (let depth = chain.length - 1; depth >= 0; depth--) {
+      if (chain[depth].has(name)) return chain[depth].get(name)
+    }
+    return undefined
+  }
+  const step = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const child of node) step(child)
+      return
+    }
+    const current = node as Node
+    const typed = typeof current.type === 'string'
+    const opens = typed && (BLOCK_SCOPES.has(current.type) || FUNCTION_NODES.has(current.type))
+    if (opens) chain.push(scopeBindings(current))
+    if (typed) visit(current, resolve)
+    for (const [key, value] of Object.entries(current)) {
+      if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
+      step(value)
+    }
+    if (opens) chain.pop()
+  }
+  step(root)
+}
+
+/** Hand-written picker trigger summaries; see `selection-summary` above. */
+function findSelectionSummaries(file: string, program: Node): Violation[] {
+  const flagged = new Set<Node>()
+  const violations: Violation[] = []
+  const flag = ({ node, text }: { node: Node; text: string }) => {
+    if (flagged.has(node)) return
+    flagged.add(node)
+    violations.push({
+      rule: 'selection-summary',
+      file,
+      line: lineOf(node),
+      detail: `<n> ${text.trim()}`,
+    })
+  }
+  walkWithScopes(program, (node, resolve) => {
+    const value =
+      node.type === 'JSXAttribute' && TRIGGER_TEXT_PROPS.has(jsxAttributeName(node) ?? '')
+        ? attributeExpression(node)
+        : node.type === 'ObjectProperty' && TRIGGER_TEXT_PROPS.has(propertyKeyName(node) ?? '')
+          ? (node.value as Node)
+          : undefined
+    if (!value) return
+    const named = value.type === 'Identifier' ? resolve(value.name as string) : undefined
+    for (const tail of countSelectedTails(named ?? value)) flag(tail)
+  })
+  for (const tail of countSelectedTails(program)) {
+    if (COUNT_NOUN_SELECTED.test(tail.text)) flag(tail)
+  }
+  return violations.sort((a, b) => a.line - b.line)
+}
+
+/** The module that holds the required-field marker's one rendering. */
+const REQUIRED_MARK_MODULE = 'packages/emcn/src/components/label/label.tsx'
+
+/** An element whose only content is a `*`, written as JSX text or a string child. */
+function isAsteriskElement(node: Node): boolean {
+  const children = (node.children as Node[]).filter(
+    (child) => child.type !== 'JSXText' || (child.value as string).trim() !== ''
+  )
+  if (children.length !== 1) return false
+  const [child] = children
+  if (child.type === 'JSXText') return (child.value as string).trim() === '*'
+  if (child.type !== 'JSXExpressionContainer') return false
+  return stringValue(unwrap(child.expression as Node))?.trim() === '*'
+}
+
+/** A hand-rolled required-field `*`: every one renders through emcn `Label`'s `required`. */
+function findRequiredMarks(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement' || !isAsteriskElement(node)) return
+    violations.push({ rule: 'required-mark', file, line: lineOf(node), detail: '*' })
   })
   return violations
 }
@@ -2443,6 +2739,10 @@ const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) => f.inSim && !f.test && /\btoast(?:Error)?\b/.test(f.source),
     find: (f, program) => findToastShapes(f.path, program),
+  },
+  {
+    wants: (f) => !f.test && /\btoast(?:Error)?\b/.test(f.source) && f.source.includes('duration'),
+    find: (f, program) => findToastDurations(f.path, program),
   },
   {
     wants: (f) => f.chrome && f.tsx && f.source.includes('<EmptyLine'),
@@ -2553,8 +2853,17 @@ const CHECKS: Array<Check<CopyRule>> = [
     find: (f, program) => findLocaleFormatting(f.path, program, { hostLocaleOnly: true }),
   },
   {
-    wants: (f) => f.ui && !isPublicPage(f.path, f.source) && /\(optional\)/i.test(f.source),
+    wants: (f) => f.ui && !isPublicPage(f.path, f.source) && /\(optional\b/i.test(f.source),
     find: (f, program) => findOptionalMarkers(f.path, program),
+  },
+  {
+    wants: (f) => f.ui && /\bselected\b/.test(f.source),
+    find: (f, program) => findSelectionSummaries(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.chrome && f.path !== REQUIRED_MARK_MODULE && /\*\s*(?:['"`]\s*\})?\s*<\//.test(f.source),
+    find: (f, program) => findRequiredMarks(f.path, program),
   },
   {
     wants: (f) =>

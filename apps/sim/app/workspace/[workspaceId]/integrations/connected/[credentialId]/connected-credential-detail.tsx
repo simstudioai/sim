@@ -357,9 +357,10 @@ export function ConnectedCredentialDetail({
           <SettingsField label='Account ID' htmlFor='credential-id'>
             <ChipCopyInput id='credential-id' value={credential.id} copyLabel='Copy account ID' />
           </SettingsField>
-          <SettingsField label='Display name' htmlFor='credential-display-name'>
+          <SettingsField label='Display name' htmlFor='credential-display-name' required={isAdmin}>
             <ChipInput
               id='credential-display-name'
+              aria-required={isAdmin}
               value={form.displayNameDraft}
               onChange={(event) => form.setDisplayNameDraft(event.target.value)}
               autoComplete='off'

@@ -42,6 +42,13 @@
  *   empty composer (Home, the Chrome new tab) imports the lazy `MothershipChat` from the
  *   `mothership-chat` barrel instead. Exempt: the hosts in {@link TRANSCRIPT_FIRST_HOSTS}, whose
  *   first paint is the transcript, and type-only and dynamic imports.
+ * - `eager-search-palette`: a module statically imports or re-exports the workspace command
+ *   palette (`sidebar/components/search-modal/search-modal.tsx`) or its integration rows
+ *   (`search-modal/integration-search-items.ts`, which read the whole integration catalog and its
+ *   icons) by value. The sidebar renders on every workspace page, so it imports the lazy
+ *   `SearchModal` from the `search-modal` barrel instead. Exempt: the hosts in
+ *   {@link LAZY_PALETTE_HOSTS}, which are themselves loaded on demand, and type-only and dynamic
+ *   imports.
  */
 import path from 'node:path'
 import {
@@ -72,6 +79,8 @@ const FIXES = {
     'Record the audit from the application use case the route calls: its `projectAudit` returns the entries from the committed result (`migrate-application-operation` skill). Surface adapters never record semantic audit (CLAUDE.md "Application Operation Boundary").',
   'eager-mothership-chat':
     'Import `MothershipChat` from the `…/home/components/mothership-chat` barrel, which loads the chat view on demand, and call `prefetchMothershipChat` on composer focus and hover; only a host whose first paint is the transcript imports `mothership-chat/mothership-chat` directly.',
+  'eager-search-palette':
+    'Import `SearchModal` from the `…/sidebar/components/search-modal` barrel, which loads the palette on demand, and render it only while the palette is open; only a host that is itself loaded on demand imports `search-modal/search-modal` or `integration-search-items` directly.',
   'v2-raw-response':
     'Return a helper from `@/app/api/v2/lib/response` (`v2Data`, `v2Error`, `v2NoContent`, …), or let the v2 route builder render the body; add a helper there if none fits (.agents/skills/v2-api-conventions).',
 }
@@ -439,8 +448,9 @@ function findRouteAudits(file: string, program: Node): Violation[] {
 }
 
 /** The chat view's module, which only transcript-first hosts import statically. */
-const CHAT_VIEW =
-  'apps/sim/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat'
+const CHAT_VIEW = new Set([
+  'apps/sim/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat',
+])
 
 /** Surfaces whose first paint is the transcript, where loading the chat view lazily only adds a hop. */
 const TRANSCRIPT_FIRST_HOSTS = new Set([
@@ -456,18 +466,33 @@ function resolveSpecifier(file: string, specifier: string): string {
   return specifier
 }
 
-function findEagerChatViewImports(file: string, program: Node): Violation[] {
+/** The workspace command palette's modules, which only {@link LAZY_PALETTE_HOSTS} import statically. */
+const SEARCH_PALETTE_FOLDER =
+  'apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal'
+const SEARCH_PALETTE_MODULES = new Set([
+  `${SEARCH_PALETTE_FOLDER}/search-modal`,
+  `${SEARCH_PALETTE_FOLDER}/integration-search-items`,
+])
+
+/** Palette hosts that are themselves loaded on demand, so their static imports stay lazy. */
+const LAZY_PALETTE_HOSTS = new Set([
+  `${SEARCH_PALETTE_FOLDER}/sidebar-search-modal.tsx`,
+  'apps/sim/app/o/[organizationId]/components/organization-sidebar/organization-search-results.tsx',
+])
+
+/** Every static value import or re-export in `file` of a module in `targets`. */
+function findEagerImports(
+  rule: 'eager-mothership-chat' | 'eager-search-palette',
+  targets: ReadonlySet<string>,
+  file: string,
+  program: Node
+): Violation[] {
   const violations: Violation[] = []
   for (const statement of program.body as Node[]) {
     const specifier = declarationSpecifier(statement)
     if (!specifier || isTypeOnlyDeclaration(statement)) continue
-    if (resolveSpecifier(file, specifier).replace(/\.tsx?$/, '') !== CHAT_VIEW) continue
-    violations.push({
-      rule: 'eager-mothership-chat',
-      file,
-      line: lineOf(statement),
-      detail: specifier,
-    })
+    if (!targets.has(resolveSpecifier(file, specifier).replace(/\.tsx?$/, ''))) continue
+    violations.push({ rule, file, line: lineOf(statement), detail: specifier })
   }
   return violations
 }
@@ -499,8 +524,17 @@ const CHECKS: Array<Check<ArchitectureRule>> = [
       f.inSim &&
       !f.test &&
       !TRANSCRIPT_FIRST_HOSTS.has(f.path) &&
-      /mothership-chat['"]/.test(f.source),
-    find: (f, program) => findEagerChatViewImports(f.path, program),
+      /mothership-chat(?:\.tsx?)?['"]/.test(f.source),
+    find: (f, program) => findEagerImports('eager-mothership-chat', CHAT_VIEW, f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.inSim &&
+      !f.test &&
+      !LAZY_PALETTE_HOSTS.has(f.path) &&
+      /(?:search-modal|integration-search-items)(?:\.tsx?)?['"]/.test(f.source),
+    find: (f, program) =>
+      findEagerImports('eager-search-palette', SEARCH_PALETTE_MODULES, f.path, program),
   },
   {
     wants: (f) =>

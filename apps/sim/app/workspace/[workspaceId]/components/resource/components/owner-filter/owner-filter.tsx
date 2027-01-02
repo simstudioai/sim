@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react'
 import { Avatar, ChipDropdown, type ChipDropdownOption } from '@sim/emcn'
-import { countLabel } from '@/lib/core/utils/count-label'
 import { ResourceFilterSection } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { useWorkspaceMembersQuery, type WorkspaceMember } from '@/hooks/queries/workspace'
 
@@ -35,12 +34,6 @@ export function useWorkspaceOwners(workspaceId: string): WorkspaceOwners {
   return useMemo(() => ({ membersById, options, failed: isError }), [membersById, options, isError])
 }
 
-/** One picked owner reads as their name, several as a count of members. */
-function ownerFilterLabel(selected: string[], membersById: Map<string, WorkspaceMember>): string {
-  if (selected.length === 1) return membersById.get(selected[0])?.name ?? '1 member'
-  return countLabel(selected.length, 'member')
-}
-
 interface OwnerFilterSectionProps {
   owners: WorkspaceOwners
   value: string[]
@@ -62,7 +55,6 @@ export function OwnerFilterSection({ owners, value, onChange }: OwnerFilterSecti
         multiple
         value={value}
         onChange={onChange}
-        displayLabel={value.length > 0 ? ownerFilterLabel(value, owners.membersById) : undefined}
         searchable
         searchPlaceholder='Search members…'
         align='start'

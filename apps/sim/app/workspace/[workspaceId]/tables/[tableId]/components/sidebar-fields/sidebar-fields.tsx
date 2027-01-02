@@ -5,7 +5,8 @@ import { Chip, FieldError, Label } from '@sim/emcn'
 
 /**
  * Field label with a trailing required marker, matching the sidebar field
- * rhythm shared by the column-config and workflow sidebars.
+ * rhythm shared by the column-config and workflow sidebars. The caller sets
+ * `aria-required` on the paired control.
  */
 export function RequiredLabel({
   htmlFor,
@@ -15,9 +16,8 @@ export function RequiredLabel({
   children: React.ReactNode
 }) {
   return (
-    <Label htmlFor={htmlFor} className='flex items-baseline gap-1.5 whitespace-nowrap'>
+    <Label htmlFor={htmlFor} required className='flex whitespace-nowrap'>
       {children}
-      <span className='ml-0.5'>*</span>
     </Label>
   )
 }

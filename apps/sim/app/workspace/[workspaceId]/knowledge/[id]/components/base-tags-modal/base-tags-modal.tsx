@@ -304,6 +304,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                   <ChipModalField
                     type='custom'
                     title='Tag name'
+                    required
                     flush
                     error={tagNameConflict ? 'A tag with this name already exists' : undefined}
                   >

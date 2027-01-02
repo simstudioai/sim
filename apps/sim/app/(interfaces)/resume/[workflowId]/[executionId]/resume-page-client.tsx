@@ -371,6 +371,7 @@ export default function ResumeExecutionPage({
           return (
             <ChipDropdown
               value={selectValue}
+              aria-required={field.required || undefined}
               onChange={(val) => handleFormFieldChange(field.name, val)}
               placeholder={field.required ? 'Select yes or no' : 'Select…'}
               options={[
@@ -387,6 +388,7 @@ export default function ResumeExecutionPage({
             <ChipInput
               type='number'
               value={value}
+              aria-required={field.required || undefined}
               onChange={(e) => handleFormFieldChange(field.name, e.target.value)}
               placeholder={field.placeholder}
               error={Boolean(formErrors[field.name])}
@@ -398,6 +400,7 @@ export default function ResumeExecutionPage({
           return (
             <ChipTextarea
               value={value}
+              aria-required={field.required || undefined}
               onChange={(e) => handleFormFieldChange(field.name, e.target.value)}
               placeholder={field.placeholder ?? (field.type === 'array' ? '[...]' : '{...}')}
               rows={5}
@@ -409,6 +412,7 @@ export default function ResumeExecutionPage({
             return (
               <ChipTextarea
                 value={value}
+                aria-required={field.required || undefined}
                 onChange={(e) => handleFormFieldChange(field.name, e.target.value)}
                 placeholder={field.placeholder}
                 rows={5}
@@ -419,6 +423,7 @@ export default function ResumeExecutionPage({
           return (
             <ChipInput
               value={value}
+              aria-required={field.required || undefined}
               onChange={(e) => handleFormFieldChange(field.name, e.target.value)}
               placeholder={field.placeholder}
               error={Boolean(formErrors[field.name])}
@@ -894,12 +899,7 @@ export default function ResumeExecutionPage({
                       <SettingsSection label='Response'>
                         {inputFormatFields.map((field) => (
                           <div key={field.id} className='flex flex-col gap-2'>
-                            <Label>
-                              {field.label}
-                              {field.required && (
-                                <span className='ml-1 text-[var(--text-error)]'>*</span>
-                              )}
-                            </Label>
+                            <Label required={field.required}>{field.label}</Label>
                             {field.description && (
                               <p className='text-caption text-[var(--text-muted)]'>
                                 {field.description}
