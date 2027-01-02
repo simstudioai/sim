@@ -42,7 +42,7 @@ function renderToken(part: string, key: number): ReactNode {
     return (
       <code
         key={key}
-        className='box-decoration-clone rounded-sm bg-[var(--code-bg)] px-1 py-px font-mono text-control'
+        className='rounded-sm bg-[var(--code-bg)] box-decoration-clone px-1 py-px font-mono text-control'
       >
         {part.slice(1, -1)}
       </code>

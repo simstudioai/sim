@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 
-type TurnAnnouncement = { phase: 'quiet' } | { phase: 'responding' } | { phase: 'ended'; turnId?: string }
+type TurnAnnouncement =
+  { phase: 'quiet' } | { phase: 'responding' } | { phase: 'ended'; turnId?: string }
 
 interface TurnStatusProps {
   /** True from a send until the reply stops streaming. */

@@ -208,11 +208,7 @@ export const MessageActions = memo(function MessageActions({
         )}
       </div>
 
-      <ChipModal
-        open={feedbackOpen}
-        onOpenChange={setFeedbackOpen}
-        srTitle={pendingLabel}
-      >
+      <ChipModal open={feedbackOpen} onOpenChange={setFeedbackOpen} srTitle={pendingLabel}>
         <ChipModalHeader onClose={closeFeedback}>{pendingLabel}</ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
