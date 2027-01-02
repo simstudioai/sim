@@ -24,6 +24,7 @@ import {
   refineStreamingCliToolName,
 } from '@/lib/mothership/tools/display'
 import { extractStreamingStringArgument } from '@/lib/mothership/tools/streaming-args'
+import { INPUT_APPLIED_CODE } from '@/app/workspace/[workspaceId]/home/hooks/steer'
 
 /**
  * The single deterministic model of one assistant turn, derived purely from the
@@ -152,6 +153,11 @@ export interface TurnModel {
   toolAlias: Map<string, string>
   /** Highest applied wire seq; events at or below are no-ops (cursor-idempotent replay). */
   lastSeq: number
+  /**
+   * Turn admission refused this turn because its id names a steer a run already applied: the
+   * message is in that run's turn, so the refusal is no failure and shows none.
+   */
+  inputApplied: boolean
 }
 
 export function createTurnModel(): TurnModel {
@@ -164,6 +170,7 @@ export function createTurnModel(): TurnModel {
     bufferedResults: new Map(),
     toolAlias: new Map(),
     lastSeq: 0,
+    inputApplied: false,
   }
 }
 
@@ -734,6 +741,10 @@ export function reduceEvent(model: TurnModel, envelope: PersistedStreamEventEnve
       // The error tag is content (rendered inline by the error special-tag); turn
       // termination on error is applied by the stream loop's terminal handling,
       // not here, so a non-fatal mid-stream error event never settles the turn.
+      if (envelope.payload.code === INPUT_APPLIED_CODE) {
+        model.inputApplied = true
+        break
+      }
       const tag = buildMothershipErrorTag(envelope.payload)
       const key = `${spanId}::assistant`
       const openId = model.openTextByKey.get(key)
@@ -797,4 +808,71 @@ export function applyTurnTerminal(model: TurnModel, turn: Exclude<TurnStatus, 's
       }
     }
   }
+  if (turn === 'error') endMainLaneOnError(model)
+}
+
+const ERROR_TAG_OPEN = '<mothership-error>'
+const ERROR_TAG_CLOSE = '</mothership-error>'
+
+/**
+ * The node the serialized turn ends on: the entry with the highest seq, later entries winning ties
+ * as the serializer's stable sort does (an agent's close marker sits at its `endSeq`).
+ */
+function lastSerializedNode(model: TurnModel): LifecycleNode | undefined {
+  let last: LifecycleNode | undefined
+  let lastSeq = Number.NEGATIVE_INFINITY
+  for (const id of model.order) {
+    const node = model.nodes.get(id)
+    if (!node || (node.kind === 'text' && !node.text) || (node.kind === 'tool' && node.hidden)) {
+      continue
+    }
+    const seq = node.kind === 'agent' ? Math.max(node.seq, node.endSeq ?? node.seq) : node.seq
+    if (seq >= lastSeq) {
+      last = node
+      lastSeq = seq
+    }
+  }
+  return last
+}
+
+/** The latest error tag the turn carried, in any lane. */
+function latestErrorTag(model: TurnModel): string | undefined {
+  for (let i = model.order.length - 1; i >= 0; i--) {
+    const node = model.nodes.get(model.order[i])
+    if (node?.kind !== 'text') continue
+    const end = node.text.lastIndexOf(ERROR_TAG_CLOSE)
+    const start = end < 0 ? -1 : node.text.lastIndexOf(ERROR_TAG_OPEN, end)
+    if (start >= 0) return node.text.slice(start, end + ERROR_TAG_CLOSE.length)
+  }
+  return undefined
+}
+
+/**
+ * A failed turn always ends on an error tag in the main lane, which the transcript shows as the
+ * turn's failure notice with `Try again`. Without this, an error raised inside a subagent lane, or a
+ * failure reported only by `complete{status: error}`, left the turn ending on no notice at all.
+ * Reuses the latest error the turn carried, else the generic fallback.
+ */
+function endMainLaneOnError(model: TurnModel): void {
+  if (model.inputApplied) return
+  const last = lastSerializedNode(model)
+  const endsOnMainText =
+    last?.kind === 'text' && last.spanId === MAIN_SPAN && last.channel === 'assistant'
+  if (endsOnMainText && last.text.trimEnd().endsWith(ERROR_TAG_CLOSE)) return
+  const tag = latestErrorTag(model) ?? buildMothershipErrorTag({ message: '' })
+  if (endsOnMainText) {
+    last.text += (last.text.endsWith('\n') ? '' : '\n') + tag
+    return
+  }
+  breakLane(model, MAIN_SPAN)
+  const node: TextNode = {
+    kind: 'text',
+    id: `turn-error:${model.lastSeq}`,
+    spanId: MAIN_SPAN,
+    channel: 'assistant',
+    text: tag,
+    seq: model.lastSeq,
+  }
+  model.nodes.set(node.id, node)
+  model.order.push(node.id)
 }

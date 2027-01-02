@@ -2092,7 +2092,7 @@ export function useChat(
       // reconnect replay, live tail) inherits the same rule.
       const terminalStatus = state.completionStatus
       const settledError =
-        terminalStatus === 'complete' || state.inputApplied
+        terminalStatus === 'complete' || state.model.inputApplied
           ? false
           : state.sawStreamError || terminalStatus === 'error'
       return { sawStreamError: settledError, sawComplete: state.sawCompleteEvent }
