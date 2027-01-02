@@ -1,5 +1,7 @@
 'use client'
 
+import { useState } from 'react'
+import { ChipConfirmModal } from '@sim/emcn'
 import { skillEditorLockReason } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
@@ -20,12 +22,17 @@ interface SkillEditorsCardProps {
  * Adding people happens through the header Share action.
  *
  * Rows are the shared {@link MemberRow}. Skill membership is binary, so rows carry no role; a
- * derived (workspace-admin) row's Remove is disabled with the reason.
+ * derived (workspace-admin) row's Remove is disabled with the reason. Remove asks first, as every
+ * other member removal does.
  */
 export function SkillEditorsCard({ editors, canEdit }: SkillEditorsCardProps) {
+  const [pendingRemoval, setPendingRemoval] = useState<{ userId: string; name: string } | null>(
+    null
+  )
   const { editorsQuery } = editors
   if (editors.editorsLoading && !editorsQuery.error) return null
   return (
+    <>
     <SettingsList
       title='Skill editors'
       status={
@@ -43,16 +50,37 @@ export function SkillEditorsCard({ editors, canEdit }: SkillEditorsCardProps) {
           actions={
             canEdit
               ? [
-                  deleteAction(() => editors.removeEditor(editor.userId), {
+                  deleteAction(
+                    () =>
+                      setPendingRemoval({
+                        userId: editor.userId,
+                        name: editor.userName ?? editor.userEmail ?? 'editor',
+                      }),
+                    {
                     label: 'Remove',
                     disabled: editor.isWorkspaceAdmin,
                     disabledReason: skillEditorLockReason(editor.isWorkspaceAdmin) ?? undefined,
-                  }),
+                    }
+                  ),
                 ]
               : undefined
           }
         />
       ))}
     </SettingsList>
+    <ChipConfirmModal
+      open={pendingRemoval !== null}
+      onOpenChange={(open) => {
+        if (!open) setPendingRemoval(null)
+      }}
+      title={pendingRemoval ? `Remove ${pendingRemoval.name}` : 'Remove editor'}
+      text='They can no longer edit this skill'
+      confirm={{
+        label: 'Remove',
+        onClick: () => pendingRemoval && editors.removeEditor(pendingRemoval.userId),
+        pendingLabel: 'Removing…',
+      }}
+    />
+    </>
   )
 }

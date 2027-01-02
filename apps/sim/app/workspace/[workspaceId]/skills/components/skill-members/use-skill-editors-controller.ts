@@ -1,15 +1,11 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { createLogger } from '@sim/logger'
 import type { AddPeopleTarget } from '@/components/permissions'
 import type { LoadErrorQuery } from '@/components/resource-states'
-import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type { SkillEditor } from '@/lib/api/contracts'
 import { useRemoveSkillMember, useSkillMembers, useUpsertSkillMember } from '@/hooks/queries/skills'
-
-const logger = createLogger('SkillEditorsController')
 
 const NO_EDITORS: SkillEditor[] = []
 
@@ -21,7 +17,8 @@ export interface SkillEditorsController {
   /** Lowercased emails already on the roster (incl. workspace admins) — feeds the Add People modal. */
   existingEditorEmails: Set<string>
   addEditor: (target: AddPeopleTarget) => Promise<unknown>
-  removeEditor: (userId: string) => Promise<void>
+  /** Rejects on failure, so the confirm that asked shows why. */
+  removeEditor: (userId: string) => Promise<unknown>
 }
 
 interface UseSkillEditorsControllerParams {
@@ -59,14 +56,7 @@ export function useSkillEditorsController({
   )
 
   const removeEditor = useCallback(
-    async (userId: string) => {
-      try {
-        await removeEditorAsync({ skillId, workspaceId, userId })
-      } catch (error) {
-        logger.error('Failed to remove skill editor', error)
-        toastError("Couldn't remove editor", error)
-      }
-    },
+    (userId: string) => removeEditorAsync({ skillId, workspaceId, userId }),
     [removeEditorAsync, skillId, workspaceId]
   )
 
