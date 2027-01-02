@@ -130,8 +130,8 @@ import { generateColumnName, tableFilterChips } from './utils'
 
 const logger = createLogger('Table')
 
-/** Blocked-action toasts carry a button, so they linger past the 5s default. */
-const BLOCKED_TOAST_MS = 8000
+/** Blocked-action toasts carry a button, so they hold as long as a warning: 10s, not until dismissed. */
+const BLOCKED_TOAST_MS = 10_000
 
 interface TableProps {
   /** When set, the table renders without its page header / breadcrumbs / page-level
