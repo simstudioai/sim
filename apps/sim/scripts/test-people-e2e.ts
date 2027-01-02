@@ -692,7 +692,7 @@ async function run() {
           // The card's manager link moves the card; its Open goes to the profile, whose Back returns.
           await cardOf(page).getByRole('link', { name: 'Felix Ward', exact: true }).click()
           await cardShows(page, 'Felix Ward')
-          // The pick's URL write is throttled, and one landing mid-navigation undoes the navigation.
+          // The pick names Felix in the URL in place.
           await page.waitForURL((url) => url.searchParams.get('focus') === felix.memberId)
           await cardOf(page).getByRole('link', { name: 'Open profile' }).click()
           await page.waitForURL((url) => url.pathname === `${path}/${felix.memberId}`)

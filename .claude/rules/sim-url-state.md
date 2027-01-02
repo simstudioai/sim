@@ -16,6 +16,15 @@ paths:
 
 URL query state uses [`nuqs`](https://nuqs.dev) (parsers: https://nuqs.dev/docs/parsers, options: https://nuqs.dev/docs/options). The `NuqsAdapter` is wired once in `apps/sim/app/layout.tsx`; do not add another.
 
+## Pending writes and navigations
+
+nuqs holds each URL write for its throttle (50 ms on Chrome, longer on Safari, times 3 on the Next app router) or debounce window, and no option shortens that below the browser default. A write that lands after a Next navigation has started is an outside `history.replaceState`/`pushState` to Next, which restores the old route over the one being opened. `onRouterTransitionStart` in `apps/sim/instrumentation-client.ts` calls `dropPendingUrlStateWrites` (`@/lib/url-state`) to drop them as every navigation starts, so:
+
+- Keep URL writes throttled or debounced for typing and sliders; never lower the rate limit to work around a lost navigation.
+- Never add a wait between a URL write and a navigation to dodge it; writes pending when the navigation starts are dropped. A write made after it starts (typing during a slow navigation) is not covered.
+- `shallow: false` writes call `router.replace`, which also starts a navigation and drops other keys' pending writes. None use it today; check this before adding one.
+- `dropPendingUrlStateWrites` reaches nuqs's own global queues, which nuqs does not export. After a nuqs upgrade, the People browser check (`apps/sim/scripts/test-people-e2e.ts`, "A link followed while a pick's URL write is still pending") must still pass.
+
 ## Decision framework — where does this state live?
 
 Each piece of state has exactly one home. State goes in the URL **only** when it is shareable, deep-linkable, survives reload and back/forward, **and** is discrete, low-frequency and small.
