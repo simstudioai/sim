@@ -91,7 +91,7 @@ export const CLI_TOOL_TITLES: Record<string, string> = {
   cli_knowledge_tags_create: 'Creating knowledge tag',
   cli_knowledge_tags_delete: 'Deleting knowledge tag',
   cli_knowledge_tags_list: 'Listing knowledge tags',
-  cli_knowledge_tags_next_slot: 'Checking available knowledge tags',
+  cli_knowledge_tags_next_slot: 'Checking knowledge tag capacity',
   cli_knowledge_tags_save: 'Saving knowledge tags',
   cli_knowledge_tags_update: 'Updating knowledge tag',
   cli_knowledge_tags_usage: 'Summarizing knowledge tag usage',

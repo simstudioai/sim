@@ -79,7 +79,7 @@ function HttpAuthPromptModal({ prompt, open, onRespond }: PromptModalProps<Brows
       <ChipModalBody>
         <ChipModalDescription>
           {prompt.proxy ? `The proxy ${prompt.origin}` : prompt.origin} requires a username and
-          password
+          password{prompt.insecure ? '. Your connection to this site is not private' : ''}
         </ChipModalDescription>
         <ChipModalField
           type='input'
@@ -97,7 +97,6 @@ function HttpAuthPromptModal({ prompt, open, onRespond }: PromptModalProps<Brows
           onChange={setPassword}
           autoComplete='current-password'
           maxLength={1024}
-          hint={prompt.insecure ? 'Your connection to this site is not private' : undefined}
           error={prompt.retry ? 'Incorrect username or password' : undefined}
         />
       </ChipModalBody>

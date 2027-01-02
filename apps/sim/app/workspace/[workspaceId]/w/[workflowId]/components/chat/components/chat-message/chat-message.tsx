@@ -10,11 +10,19 @@ import { useThrottledValue } from '@/hooks/use-throttled-value'
 
 interface ChatMessageProps {
   message: {
-    content: string
+    /** A string, except in older saved chats whose replies kept a block's structured output. */
+    content: unknown
     type: 'user' | 'workflow'
     isStreaming?: boolean
     attachments?: ChatMessageAttachment[]
   }
+}
+
+/** The message as text: structured content is shown as formatted JSON. */
+function messageText(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (content === null || content === undefined) return ''
+  return typeof content === 'object' ? JSON.stringify(content, null, 2) : String(content)
 }
 
 /**
@@ -22,7 +30,8 @@ interface ChatMessageProps {
  * reply as markdown, as the deployed chat shows it.
  */
 export function ChatMessage({ message }: ChatMessageProps) {
-  const reply = useThrottledValue(message.content)
+  const text = messageText(message.content)
+  const reply = useThrottledValue(text)
 
   if (message.type === 'user') {
     return (
@@ -34,9 +43,9 @@ export function ChatMessage({ message }: ChatMessageProps) {
             className='max-w-[80%]'
           />
         )}
-        {message.content && (
+        {text && (
           <div className={cn(THREAD_USER_BUBBLE_CLASS, 'max-w-[80%]')}>
-            <div className={USER_MESSAGE_TEXT_CLASS}>{message.content}</div>
+            <div className={USER_MESSAGE_TEXT_CLASS}>{text}</div>
           </div>
         )}
       </div>
