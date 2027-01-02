@@ -155,6 +155,7 @@ function computeSignature(config: SettingsHeaderConfig | null): string {
       action.icon ? 1 : 0,
       action.disabledReason ?? '',
       action.onPrefetch ? 1 : 0,
+      action.shortcut ?? '',
     ]),
     search: config.search
       ? [
