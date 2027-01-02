@@ -168,17 +168,17 @@ function ChoicePromptModal({
           submitOnEnter={false}
         >
           {(aria) => (
-          <ChipDropdown
-            {...aria}
-            id={CHOICE_TRIGGER_ID}
-            aria-labelledby={`${aria['aria-labelledby']} ${CHOICE_TRIGGER_ID}`}
-            options={options}
-            value={choiceId || undefined}
-            onChange={setChoiceId}
-            placeholder={placeholder}
-            fullWidth
-            align='start'
-          />
+            <ChipDropdown
+              {...aria}
+              id={CHOICE_TRIGGER_ID}
+              aria-labelledby={`${aria['aria-labelledby']} ${CHOICE_TRIGGER_ID}`}
+              options={options}
+              value={choiceId || undefined}
+              onChange={setChoiceId}
+              placeholder={placeholder}
+              fullWidth
+              align='start'
+            />
           )}
         </ChipModalField>
       </ChipModalBody>

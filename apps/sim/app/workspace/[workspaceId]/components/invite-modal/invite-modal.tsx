@@ -310,21 +310,21 @@ export function InviteModal({
         <>
           <ChipModalField type='custom' title='Workspaces' required>
             {(aria) => (
-            <ChipDropdown
-              {...aria}
-              id={WORKSPACES_TRIGGER_ID}
-              aria-labelledby={`${aria['aria-labelledby']} ${WORKSPACES_TRIGGER_ID}`}
-              multiple
-              value={selectedWorkspaceIds}
-              onChange={setSelectedWorkspaceIds}
-              options={workspaceOptions}
-              allLabel='Select workspaces'
-              showAllOption={false}
-              searchable={isOrganizationInvite}
-              searchPlaceholder='Search workspaces…'
-              fullWidth
-              disabled={isSubmitting || !canInvite || workspaceOptions.length <= 1}
-            />
+              <ChipDropdown
+                {...aria}
+                id={WORKSPACES_TRIGGER_ID}
+                aria-labelledby={`${aria['aria-labelledby']} ${WORKSPACES_TRIGGER_ID}`}
+                multiple
+                value={selectedWorkspaceIds}
+                onChange={setSelectedWorkspaceIds}
+                options={workspaceOptions}
+                allLabel='Select workspaces'
+                showAllOption={false}
+                searchable={isOrganizationInvite}
+                searchPlaceholder='Search workspaces…'
+                fullWidth
+                disabled={isSubmitting || !canInvite || workspaceOptions.length <= 1}
+              />
             )}
           </ChipModalField>
           <ChipModalField

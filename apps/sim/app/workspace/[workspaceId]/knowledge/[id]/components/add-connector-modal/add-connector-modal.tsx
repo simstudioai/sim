@@ -925,63 +925,63 @@ export function AddConnectorModal({
                       required={!isMembersMode}
                     >
                       {(aria) => (
-                      <>
-                      {credentialsError && (
-                        <QueryLoadError
-                          query={credentialsQuery}
-                          fallback="Couldn't load accounts"
-                        />
-                      )}
-                      {!credentialsBlocked && (
-                        <ChipCombobox
-                          {...aria}
-                          options={[
-                            ...credentials.map((cred): ComboboxOption => ({
-                              label: cred.name || cred.provider,
-                              value: cred.id,
-                              icon: withBrandIcon(connectorConfig.icon),
-                            })),
-                            ...(canAddOAuthAccount
-                              ? [
-                                  {
-                                    label:
-                                      credentials.length > 0
-                                        ? `Connect another ${connectorConfig.name} account`
-                                        : `Connect ${connectorConfig.name} account`,
-                                    value: '__connect_new__',
-                                    icon: Plus,
-                                    onSelect: connectOAuth,
-                                  },
-                                ]
-                              : []),
-                            ...(canConnectServiceAccount
-                              ? [
-                                  {
-                                    label: serviceAccountTarget.label,
-                                    value: '__service_account__',
-                                    icon: Plus,
-                                    onSelect: () => setServiceAccountField('browsing'),
-                                  },
-                                ]
-                              : []),
-                          ]}
-                          value={effectiveCredentialId ?? undefined}
-                          onChange={(value) => setSelectedCredentialId(value)}
-                          onOpenChange={(isOpen) => {
-                            if (isOpen) void refetchCredentials()
-                          }}
-                          placeholder={
-                            canConnectOAuth
-                              ? `Select ${connectorConfig.name} account`
-                              : savedCredentialConfig
-                                ? 'Select credential'
-                                : 'Select service account'
-                          }
-                          isLoading={credentialsLoading || isIntegrationAvailabilityLoading}
-                          disabled={isCreating || !isIntegrationAvailabilityReady}
-                        />
-                      )}
-                      </>
+                        <>
+                          {credentialsError && (
+                            <QueryLoadError
+                              query={credentialsQuery}
+                              fallback="Couldn't load accounts"
+                            />
+                          )}
+                          {!credentialsBlocked && (
+                            <ChipCombobox
+                              {...aria}
+                              options={[
+                                ...credentials.map((cred): ComboboxOption => ({
+                                  label: cred.name || cred.provider,
+                                  value: cred.id,
+                                  icon: withBrandIcon(connectorConfig.icon),
+                                })),
+                                ...(canAddOAuthAccount
+                                  ? [
+                                      {
+                                        label:
+                                          credentials.length > 0
+                                            ? `Connect another ${connectorConfig.name} account`
+                                            : `Connect ${connectorConfig.name} account`,
+                                        value: '__connect_new__',
+                                        icon: Plus,
+                                        onSelect: connectOAuth,
+                                      },
+                                    ]
+                                  : []),
+                                ...(canConnectServiceAccount
+                                  ? [
+                                      {
+                                        label: serviceAccountTarget.label,
+                                        value: '__service_account__',
+                                        icon: Plus,
+                                        onSelect: () => setServiceAccountField('browsing'),
+                                      },
+                                    ]
+                                  : []),
+                              ]}
+                              value={effectiveCredentialId ?? undefined}
+                              onChange={(value) => setSelectedCredentialId(value)}
+                              onOpenChange={(isOpen) => {
+                                if (isOpen) void refetchCredentials()
+                              }}
+                              placeholder={
+                                canConnectOAuth
+                                  ? `Select ${connectorConfig.name} account`
+                                  : savedCredentialConfig
+                                    ? 'Select credential'
+                                    : 'Select service account'
+                              }
+                              isLoading={credentialsLoading || isIntegrationAvailabilityLoading}
+                              disabled={isCreating || !isIntegrationAvailabilityReady}
+                            />
+                          )}
+                        </>
                       )}
                     </ChipModalField>
                   ) : null}
