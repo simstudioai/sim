@@ -19,12 +19,19 @@
  *   `placeholder`, `aria-label`, as a JSX attribute or object key) or JSX text that opens
  *   `Failed to` / `Could not` / `Unable to`, a placeholder that opens `Enter `, `Select a `,
  *   `Select an `, `Select the ` or `Choose ` (a picker reads `Select {noun}`), or opens `Search` without being
- *   `Search {noun}…`, a `title` that ends in `?`, and `Copied!`. A toast title that ends in `.`,
+ *   `Search {noun}…` (and a `searchPlaceholder` that is just `Search…`, but in the generic
+ *   Dropdown sub-block, whose options share no noun), a `title` that ends in `?`, and `Copied!`. A toast title that ends in `.`,
  *   in any module the error-toast rule reads. Also in UI modules: JSX text that opens `Select a/an/the ` (a
  *   nothing-picked line reads `No {noun} selected`) or reads `No … found` (`No matching {noun}`),
  *   which is read too in what a copy helper returns or a copy map holds (see `copy-period`), in UI
  *   modules, hooks and stores;
- *   and `will be` in a `ChipConfirmModal`'s `text` (a confirm body is present tense). Product copy
+ *   and `will be` in a `ChipConfirmModal`'s `text` (a confirm body is present tense); in UI modules,
+ *   hooks and stores outside public pages, an error fallback (the second argument of
+ *   `getUserFacingErrorMessage`, `getErrorMessage` or a `describe…Error` helper, or an
+ *   `errorFallback` prop or key) that ends `. Try again` (the fallback stands alone; the retry is
+ *   the control's); and `Re-run`/`Rerun` in any sink `copy-period` reads, JSX text or a toast
+ *   title (a domain re-run is `Run again`). A `Plus`-led control (`leftIcon={Plus}`, `icon={Plus}`,
+ *   a menu item's `icon: Plus`) whose literal label opens `Create ` reads `New …`. Product copy
  *   (UI modules outside the email templates) also never ends in `!`, says `successfully`, opens
  *   `Are you sure`, reads `Go back` or `Create new …`/`Add new …` (a create command is `New …`),
  *   opens `Back to ` outside a public page (a way back reads `Back`; `Back to Sim`, `Back to chat`
@@ -78,7 +85,9 @@
  *   attribute or object key) whose literal text, or a conditional's literal outcome, is not one
  *   `-ing` verb with at most one lowercase word after it and `…` (`Deleting…`, `Signing out…`).
  * - `locale-format` (`sim-ui-copy.md` "Wording"): `.toLocaleString(`, `.toLocaleDateString(`,
- *   `.toLocaleTimeString(`, `new Intl.DateTimeFormat(` or a `date-fns` import in a UI module. Dates,
+ *   `.toLocaleTimeString(`, `new Intl.DateTimeFormat(`, `new Intl.NumberFormat(` (but a
+ *   `style: 'currency'` one, for an amount in an invoice's own currency), `new
+ *   Intl.RelativeTimeFormat(` or a `date-fns` import in a UI module. Dates,
  *   times and counts go through the shared formatters (`formatDate`, `formatDay`,
  *   `formatRelativeTime`, `formatCount` in `@sim/utils/formatting`; `lib/core/utils/date-display`)
  *   so every surface reads the same.
@@ -122,7 +131,8 @@
  *   (not the email templates), that names an implementation term: `Mothership`, `Copilot` (not
  *   `GitHub Copilot`), `principal` (not `Service principal`), `use case`, `seat class`,
  *   `workspace key`, `orchestrat…`, `subblock`, `hydrat…`, `payload`, `enum`, `UUID`, `tag slot`,
- *   `partial results` or `loaded options`.
+ *   `partial results`, `loaded options` or `execution(s)` (a run; the deploy API tab's
+ *   `Start execution` names the API call and stays).
  * - `page-description-period` (`sim-ui-copy.md` "Auth subtitle", "Error or public page"): the
  *   `description` (or `subtitle`) of an `AuthHeader`, `AuthStatusContent`, `DesktopHandoffShell`,
  *   `PublicFileAuthShell`, `ErrorShell` or `WorkspaceStatusCard` that does not end in `.` or `…`.
@@ -137,9 +147,11 @@
  *   `getUserFacingErrorMessage` shows a plain error's message as written, so it is copy.
  * - `count-label` (`sim-ui-copy.md` "Wording"): a function named `plural`/`pluralize` anywhere in
  *   `apps/sim` outside tests and the email templates; and in a UI module, hook or store, a `n === 1 ? '' : 's'` suffix (either order,
- *   `es` too), a `noun(s)` in a string outside a log line, or a count followed by one space and
- *   a one-word noun chosen on that same count (`${n} ${n === 1 ? 'file' : 'files'}` in a template,
- *   `{n} {n === 1 ? 'file' : 'files'}` in JSX), which is `countLabel(n, 'file')` written by hand.
+ *   `es` too), a `noun(s)` in a string or JSX text outside a log line, or a count followed by up to
+ *   two words and a one-word noun chosen on that same count (`=== 1`, or `!== 1` / `> 1` with the
+ *   branches swapped: `${n} ${n === 1 ? 'file' : 'files'}` in a template,
+ *   `{n} unchanged {n !== 1 ? 'lines' : 'line'}` in JSX), which is `countLabel(n, 'file')` written
+ *   by hand. Any other `=== 1 ? 'x' : 'xs'` (a figure and its unit in separate spans) is left alone.
  *   `countLabel` writes counted nouns.
  * - `toast-shape` (`sim-ui-copy.md` "Toast"), anywhere in `apps/sim`: a toast other than a
  *   warning whose title reports `${a} of ${b}` (a partial result), and a `toast.success`
@@ -223,7 +235,7 @@ const FIXES = {
   'column-header':
     "Head the column as every other list does: `owner` is 'Owner', `updated` is 'Last updated', `name` is 'Name' (.claude/rules/sim-ui-copy.md \"Wording\").",
   'locale-format':
-    'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
+    'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat`/`NumberFormat`/`RelativeTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
 }
 
 type CopyRule = keyof typeof FIXES
@@ -824,6 +836,10 @@ function findRawErrorText(file: string, program: Node): Violation[] {
 
 const OMNIBOX_PLACEHOLDER = 'Search or enter a URL'
 
+/** The generic Dropdown sub-block: its options have no one noun to search, so it keeps `Search…`. */
+const GENERIC_DROPDOWN =
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/dropdown/dropdown.tsx'
+
 /** Elements whose own text is a command's label, where `See …` reads `View …`. */
 const COMMAND_ELEMENTS = new Set([
   'Chip',
@@ -869,6 +885,32 @@ const MISSING_ITEM_WORDING = /\bno longer (?:available|exists)\b/i
 
 /** A way back that leaves the app, the panel covering the chat, or the workspace names where it goes. */
 const DESTINATION_BACK_LABELS = new Set(['Back to Sim', 'Back to chat', 'Back to organization'])
+
+/** `Plus`, as a control's leading icon: `leftIcon={Plus}`, `icon={Plus}`, `icon: Plus`. */
+function isPlusIcon(node: Node | undefined): boolean {
+  const current = unwrap(node)
+  return current?.type === 'Identifier' && current.name === 'Plus'
+}
+
+/**
+ * The literal label of a control led by a `Plus` icon when it opens `Create ` (a JSX element's own
+ * text or `label`, or a menu item object's `label`). A `+` starts making something, which reads
+ * `New {noun}`; `Create {noun}` titles the dialog and its submit, which carry no `Plus`.
+ */
+function plusLedCreateLabel(node: Node): string | undefined {
+  let label: string | undefined
+  if (node.type === 'JSXElement') {
+    const icon = attributeNamed(node, 'leftIcon') ?? attributeNamed(node, 'icon')
+    if (!isPlusIcon(attributeExpression(icon))) return undefined
+    const labelAttribute = attributeNamed(node, 'label')
+    label = labelAttribute ? jsxAttributeText(labelAttribute) : ownText(node)
+  } else if (node.type === 'ObjectExpression') {
+    if (!isPlusIcon(hasProperty(node, 'icon')?.value as Node | undefined)) return undefined
+    label = stringValue(unwrap(hasProperty(node, 'label')?.value as Node | undefined))
+  }
+  // `Create new …` is already flagged as a create command by the wording check.
+  return label?.startsWith('Create ') && !label.startsWith('Create new') ? label : undefined
+}
 
 function findUiCopy(
   file: string,
@@ -961,14 +1003,19 @@ function findUiCopy(
     ) {
       flag(node, `'${ownText(node)}' → View …`)
     }
-    if (node.type === 'JSXAttribute') {
-      const prop = jsxAttributeName(node)
-      const text = jsxAttributeText(node)
+    if (productCopy) {
+      const label = plusLedCreateLabel(node)
+      if (label) flag(node, `'${label}' → New ${label.slice('Create '.length)}`)
+    }
+    if (node.type === 'JSXAttribute' || node.type === 'ObjectProperty') {
+      const attribute = node.type === 'JSXAttribute'
+      const prop = attribute ? jsxAttributeName(node) : propertyKeyName(node)
+      const text = attribute ? jsxAttributeText(node) : stringValue(node.value)
       if (prop && text !== undefined && COPY_PROPS.has(prop)) checkCopy(node, prop, text)
-    } else if (node.type === 'ObjectProperty') {
-      const prop = propertyKeyName(node)
-      const text = stringValue(node.value)
-      if (prop && text !== undefined && COPY_PROPS.has(prop)) checkCopy(node, prop, text)
+      // A picker's search field names what it searches, as a placeholder does.
+      if (prop === 'searchPlaceholder' && text === 'Search…' && file !== GENERIC_DROPDOWN) {
+        flag(node, "searchPlaceholder 'Search…' → Search {noun}…")
+      }
     } else if (node.type === 'JSXText') {
       const text = (node.value as string).trim()
       if (FAILURE_WORDING.test(text)) flag(node, `'${text}' → Couldn't …`)
@@ -1101,6 +1148,21 @@ function findColumnHeaders(file: string, program: Node): Violation[] {
  * `hostLocaleOnly` (emcn and the shells), only a `toLocale*String()` with no arguments, which
  * formats in whatever locale the host runs, so the server and the browser can disagree.
  */
+/** `Intl` formatters the shared helpers stand in for (`Intl.ListFormat` has no helper and is fine). */
+const INTL_FORMATTERS = new Set(['DateTimeFormat', 'NumberFormat', 'RelativeTimeFormat'])
+
+/**
+ * `new Intl.NumberFormat(locale, { style: 'currency', … })`: an amount in the currency an invoice
+ * names, which `formatDollars` (US dollars only) cannot write.
+ */
+function isCurrencyFormatter(node: Node): boolean {
+  const options = unwrap((node.arguments as Node[])[1])
+  if (options?.type !== 'ObjectExpression') return false
+  return (
+    stringValue(unwrap(hasProperty(options, 'style')?.value as Node | undefined)) === 'currency'
+  )
+}
+
 function findLocaleFormatting(
   file: string,
   program: Node,
@@ -1125,19 +1187,21 @@ function findLocaleFormatting(
     } else if (node.type === 'NewExpression') {
       const callee = unwrap(node.callee as Node)
       if (
-        callee?.type === 'MemberExpression' &&
-        !callee.computed &&
-        (callee.object as Node).type === 'Identifier' &&
-        (callee.object as Node).name === 'Intl' &&
-        (callee.property as Node).name === 'DateTimeFormat'
+        callee?.type !== 'MemberExpression' ||
+        callee.computed ||
+        (callee.object as Node).type !== 'Identifier' ||
+        (callee.object as Node).name !== 'Intl'
       ) {
-        violations.push({
-          rule: 'locale-format',
-          file,
-          line: lineOf(node),
-          detail: 'Intl.DateTimeFormat',
-        })
+        return
       }
+      const formatter = (callee.property as Node).name as string
+      if (!INTL_FORMATTERS.has(formatter) || isCurrencyFormatter(node)) return
+      violations.push({
+        rule: 'locale-format',
+        file,
+        line: lineOf(node),
+        detail: `Intl.${formatter}`,
+      })
     }
   })
   return violations
@@ -1616,8 +1680,9 @@ const VOICE_PATTERNS: WordingPattern[] = [
 
 /**
  * Every literal piece of a copy value, per outcome: a literal, each chunk of a template, either
- * side of `??`/`||`/`+`, a conditional's branches, each segment of a segmented body (an
- * object segment's `text`), and a destructured prop's default (`{ text = '…' }`).
+ * side of `??`/`||`/`+`, a conditional's branches, each string segment of a segmented body (an
+ * object segment's `text` is read as its own `text` key), and a destructured prop's default
+ * (`{ text = '…' }`).
  */
 function copyPieces(node: Node | undefined): string[] {
   const current = unwrap(node)
@@ -1643,11 +1708,10 @@ function copyPieces(node: Node | undefined): string[] {
         ? [...copyPieces(current.left as Node), ...copyPieces(current.right as Node)]
         : []
     case 'ArrayExpression':
+      // An object segment's `text` is a copy key of its own, read where the walk reaches it.
       return (current.elements as Node[]).flatMap((element) => {
         const segment = unwrap(element)
-        return segment?.type === 'ObjectExpression'
-          ? copyPieces(hasProperty(segment, 'text'))
-          : copyPieces(segment)
+        return segment?.type === 'ObjectExpression' ? [] : copyPieces(segment)
       })
     default:
       return []
@@ -1665,6 +1729,20 @@ const INTERNAL_TERM_PATTERNS: WordingPattern[] = [
       /\b(?:mothership|(?<!GitHub )copilot|(?<!Service )principals?|use[- ]cases?|seat[- ]class(?:es)?|workspace[- ]keys?|orchestrat\w*|sub-?blocks?|hydrat\w*|payloads?|enums?|uuids?|tag slots?|partial results|loaded options)\b/i,
     fix: 'name what the person sees, not how the code works',
   },
+  {
+    pattern: /\bexecutions?\b/i,
+    // The deploy modal's API tab names the `POST …/execute` call its example runs.
+    unless: /^Start execution$/,
+    fix: "'run' / 'runs'",
+  },
+]
+
+/**
+ * `ui-copy` wording read in every copy sink, copy-named locals included: a domain re-run is
+ * `Run again` (`sim-ui-copy.md` "Wording", Retry), never `Re-run` or `Rerun`.
+ */
+const UI_WORDING_PATTERNS: WordingPattern[] = [
+  { pattern: /\bRe-?run\b/i, fix: "'Run again' / 'Run … again'" },
 ]
 
 /**
@@ -1677,7 +1755,7 @@ const INTERNAL_TERM_PATTERNS: WordingPattern[] = [
 function findCopyWording(
   file: string,
   program: Node,
-  rule: 'copy-voice' | 'ui-internal-terms',
+  rule: 'copy-voice' | 'ui-internal-terms' | 'ui-copy',
   allPatterns: WordingPattern[],
   { publicPage = false, errors = false } = {}
 ): Violation[] {
@@ -1741,6 +1819,40 @@ function findCopyWording(
   return violations.sort((a, b) => a.line - b.line)
 }
 
+/** A helper that shows a 4xx body's message or, failing that, the caller's fallback (its second argument). */
+const FALLBACK_HELPER = /^(?:getUserFacingErrorMessage|getErrorMessage|describe[A-Z]\w*Error)$/
+
+/**
+ * An error fallback that ends `. Try again`: the second argument of `getUserFacingErrorMessage`,
+ * `getErrorMessage` or a `describe…Error` helper, or an `errorFallback` prop or key. The fallback
+ * is `Couldn't <verb> <noun>` on its own, the same as `ChipConfirmModal`'s default.
+ */
+function findFallbackRetries(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  const flag = (node: Node, where: string, value: Node | undefined) => {
+    for (const end of copyEnds(value)) {
+      if (/\. Try again$/.test(end.trimEnd())) {
+        violations.push({
+          rule: 'ui-copy',
+          file,
+          line: lineOf(node),
+          detail: `${where} '${end.trim()}' → Couldn't <verb> <noun>, no '. Try again'`,
+        })
+      }
+    }
+  }
+  walk(program, (node) => {
+    if (node.type === 'CallExpression' && FALLBACK_HELPER.test(calleeName(node) ?? '')) {
+      flag(node, `${calleeName(node)} fallback`, (node.arguments as Node[])[1])
+    } else if (node.type === 'JSXAttribute' && jsxAttributeName(node) === 'errorFallback') {
+      flag(node, 'errorFallback', attributeExpression(node))
+    } else if (node.type === 'ObjectProperty' && propertyKeyName(node) === 'errorFallback') {
+      flag(node, 'errorFallback', node.value as Node)
+    }
+  })
+  return violations
+}
+
 /** An `Error` class a client module throws: `Error`, `TypeError`, `ApiClientError`, ours. */
 const ERROR_CLASS = /^(?:[A-Z][A-Za-z0-9]*)?Error$/
 
@@ -1786,39 +1898,50 @@ function isHandRolledPlural(node: Node): boolean {
 }
 
 /**
- * `n === 1 ? 'file' : 'files'` on the count `counted` (by source text): both branches one word and
- * the plural built on the singular (`entry`/`entries` too). A verb (`needs`/`need`) or a phrase is
- * left alone: `countLabel` writes a noun.
+ * `n === 1 ? 'file' : 'files'` on the count `counted` (by source text), or `n !== 1` / `n > 1` with
+ * the branches the other way round: both branches one word and the plural built on the singular
+ * (`entry`/`entries` too). A verb (`needs`/`need`) or a phrase is left alone: `countLabel` writes a
+ * noun. `words` is the text between the count and the choice (`unchanged ` in
+ * `{n} unchanged {n === 1 ? 'line' : 'lines'}`), kept in the detail.
  */
-function choosesNounOn(node: Node, counted: Node, source: string): string | undefined {
+function choosesNounOn(node: Node, counted: Node, source: string, words = ''): string | undefined {
   const choice = unwrap(node)
   if (choice?.type !== 'ConditionalExpression') return undefined
   const test = unwrap(choice.test as Node)
-  if (test?.type !== 'BinaryExpression' || test.operator !== '===') return undefined
+  if (test?.type !== 'BinaryExpression' || !['===', '!==', '>'].includes(test.operator as string)) {
+    return undefined
+  }
   const one = unwrap(test.right as Node)
   if (one?.type !== 'NumericLiteral' || one.value !== 1) return undefined
   if (textOf(test.left as Node, source) !== textOf(counted, source)) return undefined
-  const singular = stringValue(unwrap(choice.consequent as Node))
-  const plural = stringValue(unwrap(choice.alternate as Node))
+  const [singular, plural] = (
+    test.operator === '==='
+      ? [choice.consequent, choice.alternate]
+      : [choice.alternate, choice.consequent]
+  ).map((branch) => stringValue(unwrap(branch as Node)))
   if (!singular || !plural || /\s/.test(singular) || /\s/.test(plural)) return undefined
   if (singular === plural || !plural.startsWith(singular.replace(/y$/, ''))) return undefined
-  return `{${textOf(counted, source)}} {… ? '${singular}' : '${plural}'}`
+  return `{${textOf(counted, source)}} ${words}{… ? '${singular}' : '${plural}'}`
 }
+
+/** The text between a count and the noun chosen on it: a space, or up to two words between spaces. */
+const COUNT_GAP = /^ (?:[A-Za-z]+ ){0,2}$/
 
 function textOf(node: Node, source: string): string {
   const inner = unwrap(node) ?? node
   return source.slice(inner.start as number, inner.end as number)
 }
 
-/** A count, one space, then a noun chosen on that count: in a template or in JSX children. */
+/** A count, up to two words, then a noun chosen on that count: in a template or in JSX children. */
 function handCountedNouns(node: Node, source: string): string[] {
   const found: string[] = []
   if (node.type === 'TemplateLiteral') {
     const expressions = node.expressions as Node[]
     const quasis = node.quasis as Node[]
     for (let index = 0; index + 1 < expressions.length; index++) {
-      if ((quasis[index + 1].value as { cooked: string }).cooked !== ' ') continue
-      const detail = choosesNounOn(expressions[index + 1], expressions[index], source)
+      const gap = (quasis[index + 1].value as { cooked: string }).cooked
+      if (!COUNT_GAP.test(gap)) continue
+      const detail = choosesNounOn(expressions[index + 1], expressions[index], source, gap.slice(1))
       if (detail) found.push(detail)
     }
   } else if (node.type === 'JSXElement' || node.type === 'JSXFragment') {
@@ -1833,8 +1956,13 @@ function handCountedNouns(node: Node, source: string): string[] {
           : gap.type === 'JSXExpressionContainer'
             ? stringValue(gap.expression)
             : undefined
-      if (space !== ' ') continue
-      const detail = choosesNounOn(noun.expression as Node, count.expression as Node, source)
+      if (space === undefined || !COUNT_GAP.test(space)) continue
+      const detail = choosesNounOn(
+        noun.expression as Node,
+        count.expression as Node,
+        source,
+        space.slice(1)
+      )
       if (detail) found.push(detail)
     }
   }
@@ -1882,11 +2010,15 @@ function findHandRolledCounts(
     for (const detail of handCountedNouns(node, source)) flag(node, detail)
     if (node.type === 'ConditionalExpression' && isHandRolledPlural(node)) {
       flag(node, "=== 1 ? '' : 's'")
-    } else if (node.type === 'StringLiteral' || node.type === 'TemplateElement') {
+    } else if (
+      node.type === 'StringLiteral' ||
+      node.type === 'TemplateElement' ||
+      node.type === 'JSXText'
+    ) {
       const text =
-        node.type === 'StringLiteral'
-          ? (node.value as string)
-          : (node.value as { cooked: string }).cooked
+        node.type === 'TemplateElement'
+          ? (node.value as { cooked: string }).cooked
+          : (node.value as string)
       for (const match of text.matchAll(/\b([A-Za-z]+)\(s\)/g)) {
         if (match[1].toLowerCase() !== 'http') flag(node, `'${match[0]}'`)
       }
@@ -2252,7 +2384,7 @@ const CHECKS: Array<Check<CopyRule>> = [
     wants: (f) =>
       (f.inSim && !f.test && !f.api && /\btoast(?:Error)?\b/.test(f.source)) ||
       (f.ui &&
-        (/Failed to |Could not |Unable to |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|Are you sure|\bSee [a-z]|Go back|Back to |(?:Create|Add) new/.test(
+        (/Failed to |Could not |Unable to |[Pp]laceholder|Copied!|Create |title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|Are you sure|\bSee [a-z]|Go back|Back to |(?:Create|Add) new/.test(
           f.source
         ) ||
           /successfully|no longer (?:available|exists)/i.test(f.source))),
@@ -2261,6 +2393,20 @@ const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) => (f.ui || isClientState(f.path, f.test)) && /No .+ found/.test(f.source),
     find: (f, program) => findNamedNotFound(f.path, program),
+  },
+  {
+    wants: (f) =>
+      (f.ui || isClientState(f.path, f.test)) &&
+      !isPublicPage(f.path, f.source) &&
+      f.source.includes('. Try again'),
+    find: (f, program) => findFallbackRetries(f.path, program),
+  },
+  {
+    wants: (f) =>
+      isProductCopy(f) &&
+      !f.path.startsWith(EMAIL_TEMPLATES) &&
+      UI_WORDING_PATTERNS.some(({ pattern }) => pattern.test(f.source)),
+    find: (f, program) => findCopyWording(f.path, program, 'ui-copy', UI_WORDING_PATTERNS),
   },
   {
     wants: (f) =>
@@ -2318,7 +2464,10 @@ const CHECKS: Array<Check<CopyRule>> = [
   },
   {
     wants: (f) =>
-      f.ui && /toLocale(?:Date|Time)?String|Intl\.DateTimeFormat|['"]date-fns/.test(f.source),
+      f.ui &&
+      /toLocale(?:Date|Time)?String|Intl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat)|['"]date-fns/.test(
+        f.source
+      ),
     find: (f, program) => findLocaleFormatting(f.path, program),
   },
   {

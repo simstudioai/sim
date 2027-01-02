@@ -393,7 +393,22 @@ describe('locale-format', () => {
     ])
   })
 
-  it('leaves the shared formatters, number formats and non-UI modules alone', () => {
+  it('flags a number or relative-time formatter, but one for a currency amount', () => {
+    const source = [
+      "const a = new Intl.NumberFormat(undefined, { style: 'percent' })",
+      "const b = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })",
+      'const c = new Intl.NumberFormat()',
+      "const d = new Intl.NumberFormat(undefined, { style: 'currency', currency: code })",
+      "const e = new Intl.ListFormat('en', { type: 'conjunction' })",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'locale-format')).toEqual([
+      'Intl.NumberFormat',
+      'Intl.RelativeTimeFormat',
+      'Intl.NumberFormat',
+    ])
+  })
+
+  it('leaves the shared formatters, a currency format and non-UI modules alone', () => {
     const source = [
       "import { formatCount, formatDate } from '@sim/utils/formatting'",
       'const a = formatCount(count)',
@@ -822,6 +837,92 @@ describe('copy-voice', () => {
   })
 })
 
+describe('ui-copy: fallbacks, re-runs, create starters and search placeholders', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/settings/keys.tsx'
+
+  it("flags an error fallback that ends '. Try again', in each fallback sink", () => {
+    const source = [
+      'const a = getUserFacingErrorMessage(error, "Couldn\'t save workflow. Try again")',
+      'const b = describeTwoFactorError(error, done ? "Couldn\'t verify code. Try again" : "Couldn\'t start setup")',
+      'const c = { errorFallback: "Couldn\'t create server. Try again" }',
+      'const d = <Panel errorFallback="Couldn\'t load runs. Try again" />',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4])
+    expect(
+      hits('apps/sim/hooks/use-github-installation-setup.ts', source.split('\n')[0], 'ui-copy')
+    ).toHaveLength(1)
+  })
+
+  it('leaves a bare fallback, other strings, public pages and server code alone', () => {
+    const source = [
+      'const a = getUserFacingErrorMessage(error, "Couldn\'t save workflow")',
+      "const b = <span>{failed ? \"Couldn't load chats. Try again\" : 'More chats'}</span>",
+      "const c = { reason: 'Try again' }",
+      'const d = getUserFacingErrorMessage(error, "Couldn\'t verify code. Try again.")',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'ui-copy')).toEqual([])
+    const retry = 'const a = getUserFacingErrorMessage(error, "Couldn\'t save. Try again")'
+    expect(hits('apps/sim/app/invite/[id]/invite.tsx', retry, 'ui-copy')).toEqual([])
+    expect(hits('apps/sim/lib/invitations/error-messages.ts', retry, 'ui-copy')).toEqual([])
+  })
+
+  it('flags Re-run and Rerun in copy, copy-named locals included', () => {
+    const source = [
+      "const refreshLabel = single ? 'Re-run cell' : `Re-run ${count} cells`",
+      "const a = { label: 'Rerun workflow' }",
+      'const b = <Chip>Re-run all</Chip>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 1, 2, 3])
+  })
+
+  it('leaves Run again and identifiers alone', () => {
+    const source = [
+      "const a = { label: 'Run again' }",
+      "const rerunId = 'rerun-cell'",
+      "logger.info('Rerun requested')",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'ui-copy')).toEqual([])
+  })
+
+  it('flags a Plus-led control whose label opens Create', () => {
+    const source = [
+      'const a = <Chip leftIcon={Plus} onClick={open}>Create sim link</Chip>',
+      "const b = { id: 'sim-link', label: 'Create sim link', icon: Plus, onSelect }",
+      "const c = <DropdownMenuItem icon={Plus} label='Create folder' />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'ui-copy')).toEqual([
+      "'Create sim link' → New sim link",
+      "'Create sim link' → New sim link",
+      "'Create folder' → New folder",
+    ])
+  })
+
+  it('leaves New with a Plus, and Create without one, alone', () => {
+    const source = [
+      'const a = <Chip leftIcon={Plus}>New link</Chip>',
+      "const b = <Button variant='default' onClick={submit}>Create link</Button>",
+      "const c = { label: 'Create link', icon: Link }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'ui-copy')).toEqual([])
+  })
+
+  it("flags a searchPlaceholder that is just 'Search…', but in the generic Dropdown sub-block", () => {
+    const source = [
+      "const a = <Combobox searchPlaceholder='Search…' />",
+      "const b = { searchPlaceholder: 'Search…' }",
+      "const c = <Combobox searchPlaceholder='Search tables…' />",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2])
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/dropdown/dropdown.tsx',
+        source,
+        'ui-copy'
+      )
+    ).toEqual([])
+  })
+})
+
 describe('ui-internal-terms', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 
@@ -839,6 +940,12 @@ describe('ui-internal-terms', () => {
     expect(lines(COMPONENT, source, 'ui-internal-terms')).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
   })
 
+  it("reads an object segment's text in a segmented body once", () => {
+    const source =
+      "const a = <ChipConfirmModal text={[{ text: 'The payload', bold: true }, ' is sent']} />"
+    expect(lines(COMPONENT, source, 'ui-internal-terms')).toEqual([1])
+  })
+
   it('allows the product names that contain a term, and strings that are not copy', () => {
     const allowed = [
       "const a = { label: 'Service principal' }",
@@ -849,6 +956,17 @@ describe('ui-internal-terms', () => {
       "const url = '/api/copilot/chat'",
     ].join('\n')
     expect(hits(COMPONENT, allowed, 'ui-internal-terms')).toEqual([])
+  })
+
+  it("flags an execution in copy, but the deploy API tab's Start execution call", () => {
+    const source = [
+      "const a = { label: 'View execution' }",
+      "const b = <Field hint='Delete execution and job logs after this period' />",
+      'const c = <p>Retained executions</p>',
+      "const d = { label: 'Start execution', value: 'execute' }",
+      "const e = { value: 'execution' }",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-internal-terms')).toEqual([1, 2, 3])
   })
 
   it('reads product copy and emcn: not lib, API routes or tests', () => {
@@ -1042,14 +1160,33 @@ describe('count-label', () => {
     ])
   })
 
-  it('leaves a verb, a phrase, an irregular noun, another count or no space between alone', () => {
+  it('flags up to two words between the count and the noun, and a !== 1 or > 1 test', () => {
+    const source = [
+      "const a = `${tools.length} tool ${tools.length === 1 ? 'call' : 'calls'}`",
+      "const b = <Chip>Show {count} unchanged {count === 1 ? 'line' : 'lines'}</Chip>",
+      "const c = `${n} more open ${n !== 1 ? 'tabs' : 'tab'}`",
+      "const d = <p>{n} {n > 1 ? 'rows' : 'row'}</p>",
+      'const e = <span>{n} file(s)</span>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'count-label')).toEqual([
+      "{tools.length} tool {… ? 'call' : 'calls'}",
+      "{count} unchanged {… ? 'line' : 'lines'}",
+      "{n} more open {… ? 'tab' : 'tabs'}",
+      "{n} {… ? 'row' : 'rows'}",
+      "'file(s)'",
+    ])
+  })
+
+  it('leaves a verb, a phrase, an irregular noun, another count, no space or three words alone', () => {
     const source = [
       "const a = <p>{n} {n === 1 ? 'needs' : 'need'} reconnect</p>",
       "const b = <p>{n} {n === 1 ? 'workflow still uses' : 'workflows still use'} it</p>",
       "const c = `${n} ${n === 1 ? 'person' : 'people'}`",
       "const d = `${a} ${b === 1 ? 'file' : 'files'}`",
       "const e = `${n}${n === 1 ? 'file' : 'files'}`",
-      "const f = `${n} inline ${n === 1 ? 'file' : 'files'}`",
+      "const f = `${n} of the open ${n === 1 ? 'file' : 'files'}`",
+      "const g = <p>{n} selected {n === 2 ? 'file' : 'files'}</p>",
+      "const h = <><span>{formatCount(n)}</span> <span>{n === 1 ? 'credit' : 'credits'}</span></>",
     ].join('\n')
     expect(hits(COMPONENT, source, 'count-label')).toEqual([])
   })
