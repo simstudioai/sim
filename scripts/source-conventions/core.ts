@@ -119,9 +119,20 @@ export function walk(node: unknown, visit: (node: Node) => void): void {
   }
 }
 
+/**
+ * Errors Babel records without losing any of the tree: a name declared twice and a `return`
+ * outside a function. TypeScript reports both, and a rule's snippet may hold either.
+ */
+const WHOLE_TREE_ERRORS = new Set(['VarRedeclaration', 'IllegalReturn'])
+
+/**
+ * The file's AST. A syntax error Babel recovered from leaves a partial tree whose hits would be
+ * silently under-counted, so any recorded error but {@link WHOLE_TREE_ERRORS} fails the file.
+ */
 export function parseSource(file: string, source: string): Node {
+  let result: ReturnType<typeof parse>
   try {
-    return parse(source, {
+    result = parse(source, {
       sourceType: 'module',
       plugins: [
         'typescript',
@@ -130,10 +141,15 @@ export function parseSource(file: string, source: string): Node {
         'decorators',
       ],
       errorRecovery: true,
-    }).program as unknown as Node
+    })
   } catch (error) {
     throw new Error(`${file}: cannot parse, so its conventions cannot be counted: ${error}`)
   }
+  const recovered = (result.errors ?? []).find((error) => !WHOLE_TREE_ERRORS.has(error.reasonCode))
+  if (recovered) {
+    throw new Error(`${file}: cannot parse, so its conventions cannot be counted: ${recovered}`)
+  }
+  return result.program as unknown as Node
 }
 
 export function lineOf(node: Node): number {
