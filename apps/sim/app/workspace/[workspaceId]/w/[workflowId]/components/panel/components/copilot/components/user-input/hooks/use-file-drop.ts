@@ -55,12 +55,17 @@ function guardLinkDrop(event: FileDragEvent, showHelp: boolean, imagesOnly: bool
     toast.info(`Drop ${imagesOnly ? 'an image' : 'a file'} or paste the content into chat`)
 }
 
+/** Native drop targets that take a file themselves: a file input and editable content. */
+const NATIVE_FILE_DROP_TARGET = 'input[type="file"], [contenteditable]:not([contenteditable="false"])'
+
 /**
  * A file dropped outside every drop target opens in the tab in place of the app. While a composer
- * is mounted, a file drag nothing else claimed is refused (`dropEffect` none) instead.
+ * is mounted, a file drag nothing else claimed is refused (`dropEffect` none) instead, except over
+ * a native target that takes the file itself.
  */
 function refuseStrayFileDrag(event: DragEvent) {
   if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return
+  if (event.target instanceof Element && event.target.closest(NATIVE_FILE_DROP_TARGET)) return
   event.preventDefault()
   event.dataTransfer.dropEffect = 'none'
 }
