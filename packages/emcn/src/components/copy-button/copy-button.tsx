@@ -21,15 +21,11 @@ interface CopyButtonProps {
    * @default 'sm'
    */
   size?: 'sm' | 'md'
-  /** Which side sits on the content edge, so the glyph lines up with the text it copies. */
-  edge?: 'start' | 'end'
   disabled?: boolean
   /** Why it is disabled, shown as its tooltip. @default 'Nothing to copy' */
   disabledReason?: string
   /** Puts the glyph on the content edge of the row it leads or ends; see `Button`. */
   edge?: ButtonProps['edge']
-  /** Reserves a 44px touch target on a phone without enlarging the button; see `Button`. */
-  mobileCompact?: boolean
   /** Layout only. */
   className?: string
 }
@@ -53,11 +49,9 @@ export function CopyButton({
   label = 'Copy',
   variant = 'quiet',
   size = 'sm',
-  edge,
   disabled,
   disabledReason = 'Nothing to copy',
   edge,
-  mobileCompact,
   className,
 }: CopyButtonProps) {
   const { copied, copy } = useCopyToClipboard()
@@ -69,12 +63,10 @@ export function CopyButton({
       type='button'
       variant={variant}
       size={size === 'md' ? 'icon' : 'icon-sm'}
-      edge={edge}
       aria-label={text}
       disabled={disabled}
       disabledReason={disabledReason}
       edge={edge}
-      mobileCompact={mobileCompact}
       className={className}
       onClick={(event: MouseEvent) => {
         event.stopPropagation()
