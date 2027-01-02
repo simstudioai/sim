@@ -2976,6 +2976,10 @@ export function useChat(
             if (replayResult.sawStreamError) {
               return { error: true, aborted: false }
             }
+            /** The batch already holds the turn's end, though its status was read before it. */
+            if (replayResult.sawComplete) {
+              return { error: false, aborted: false }
+            }
           }
 
           if (isTerminalStreamStatus(streamStatus)) {
