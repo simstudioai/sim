@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, type Ref, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   Button,
   Chip,
@@ -443,6 +443,8 @@ interface LogDetailsProps {
   log: WorkflowLogRow | null
   isOpen: boolean
   onClose: () => void
+  /** Where focus goes when the panel closes with focus inside it; see `DetailsPanel`. */
+  returnFocus?: () => void
   onNavigateNext?: () => void
   onNavigatePrev?: () => void
   hasNext?: boolean
@@ -451,13 +453,13 @@ interface LogDetailsProps {
   onRetryExecution?: () => void
   isRetryPending?: boolean
   onActiveTabChange?: (tab: LogDetailsTab) => void
-  ref?: Ref<HTMLDivElement>
 }
 
 export const LogDetails = memo(function LogDetails({
   log,
   isOpen,
   onClose,
+  returnFocus,
   onNavigateNext,
   onNavigatePrev,
   hasNext = false,
@@ -465,7 +467,6 @@ export const LogDetails = memo(function LogDetails({
   onRetryExecution,
   isRetryPending = false,
   onActiveTabChange,
-  ref,
 }: LogDetailsProps) {
   const { width, resize } = useDetailsPanelResize()
 
@@ -485,8 +486,8 @@ export const LogDetails = memo(function LogDetails({
 
   return (
     <DetailsPanel
-      ref={ref}
       open={isOpen}
+      returnFocus={returnFocus}
       width={width}
       resize={{ ...resize, label: 'Resize log details panel' }}
       aria-label='Log details sidebar'

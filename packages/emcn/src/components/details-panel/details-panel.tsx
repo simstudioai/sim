@@ -1,8 +1,17 @@
 'use client'
 
-import { type CSSProperties, forwardRef, type HTMLAttributes, type ReactNode } from 'react'
+import {
+  type CSSProperties,
+  forwardRef,
+  type HTMLAttributes,
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { ArrowLeft, X } from '../../icons'
 import { cn } from '../../lib/cn'
+import { assignRef } from '../../lib/ref'
 import { Button } from '../button/button'
 import { OverflowText } from '../overflow-text/overflow-text'
 import { PanelResizer, type PanelResizerProps } from '../panel-resizer/panel-resizer'
@@ -30,12 +39,18 @@ interface DetailsPanelProps extends HTMLAttributes<HTMLDivElement> {
   width: NonNullable<CSSProperties['width']>
   /** The left-edge {@link PanelResizer}; width state stays with the caller. */
   resize: DetailsPanelResize
+  /**
+   * Where focus goes when the panel closes with focus inside it, such as the row it showed.
+   * Without it, focus goes back to what had it when the panel opened.
+   */
+  returnFocus?: () => void
 }
 
 /**
  * Non-modal details sidebar with a right-edge slide and a {@link PanelResizer} on its left edge.
  * Its parent supplies the positioned containing block. Content, keyboard commands,
- * and persisted width remain owned by the caller.
+ * and persisted width remain owned by the caller. A closed panel goes inert, so when it closes
+ * with focus inside, focus moves out to `returnFocus` or back to what had it before it opened.
  *
  * @example
  * <DetailsPanel open={open} width={width} resize={{ ...resize, label: 'Resize log details panel' }}
@@ -52,12 +67,46 @@ export const DetailsPanel = forwardRef<HTMLDivElement, DetailsPanelProps>(
       className,
       style,
       children,
+      returnFocus,
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledBy,
       ...props
     },
     ref
   ) => {
+    const panelRef = useRef<HTMLDivElement | null>(null)
+    const setPanelRef = useCallback(
+      (node: HTMLDivElement | null) => {
+        panelRef.current = node
+        assignRef(ref, node)
+      },
+      [ref]
+    )
+    const openerRef = useRef<HTMLElement | null>(null)
+    const returnFocusRef = useRef(returnFocus)
+    useLayoutEffect(() => {
+      returnFocusRef.current = returnFocus
+    })
+    const wasOpenRef = useRef(open)
+    useLayoutEffect(() => {
+      const wasOpen = wasOpenRef.current
+      wasOpenRef.current = open
+      const active = document.activeElement
+      if (open) {
+        if (active instanceof HTMLElement && !panelRef.current?.contains(active))
+          openerRef.current = active
+        return
+      }
+      if (!wasOpen) return
+      const opener = openerRef.current
+      openerRef.current = null
+      const focusInPanel =
+        !active || active === document.body || panelRef.current?.contains(active)
+      if (!focusInPanel) return
+      if (returnFocusRef.current) returnFocusRef.current()
+      else if (opener?.isConnected) opener.focus()
+    }, [open])
+
     const cssWidth = typeof width === 'number' ? `${width}px` : width
     const widthStyle = { '--details-panel-width': cssWidth } as CSSProperties
     const { width: _styleWidth, ...panelStyle } = style ?? {}
@@ -78,7 +127,7 @@ export const DetailsPanel = forwardRef<HTMLDivElement, DetailsPanelProps>(
         )}
         <div
           {...props}
-          ref={ref}
+          ref={setPanelRef}
           aria-label={open ? ariaLabel : undefined}
           aria-labelledby={open ? ariaLabelledBy : undefined}
           inert={!open || props.inert}

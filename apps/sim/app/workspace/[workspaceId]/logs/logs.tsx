@@ -218,11 +218,11 @@ export default function Logs() {
   const logsRef = useRef<WorkflowLogSummary[]>([])
   const selectedLogIndexRef = useRef(-1)
   const selectedLogIdRef = useRef<string | null>(null)
+  const shownLogIdRef = useRef<string | null>(null)
   const isSidebarOpenRef = useRef(false)
   const shouldScrollIntoViewRef = useRef(false)
   const shouldFocusRowRef = useRef(false)
   const resourceTableRef = useRef<ResourceTableHandle>(null)
-  const logDetailsRef = useRef<HTMLDivElement>(null)
   const logsRefetchRef = useRef<() => Promise<unknown>>(async () => {})
   const activeLogRefetchRef = useRef<() => void>(() => {})
   const activeLogTabRef = useRef<string>('overview')
@@ -336,6 +336,7 @@ export default function Logs() {
   logsRef.current = logs
   selectedLogIndexRef.current = selectedLogIndex
   selectedLogIdRef.current = selectedLogId
+  if (selectedLogId) shownLogIdRef.current = selectedLogId
   isSidebarOpenRef.current = isSidebarOpen
   logsRefetchRef.current = () => logsQuery.refetch({ throwOnError: true })
   activeLogRefetchRef.current = selectedDetailQuery.refetch
@@ -429,15 +430,12 @@ export default function Logs() {
     dispatch({ type: 'CLOSE_SIDEBAR' })
     writeExecutionId(null)
     activeLogTabRef.current = 'overview'
-    // The closing panel goes inert and drops focus; the run it showed takes it back. Focus
-    // elsewhere (the search field, the sidebar) stays put.
-    const active = document.activeElement
-    const focusInPanel =
-      !active || active === document.body || logDetailsRef.current?.contains(active)
-    if (focusInPanel && selectedLogIdRef.current) {
-      resourceTableRef.current?.focusRow(selectedLogIdRef.current)
-    }
   }, [writeExecutionId])
+
+  /** A closing panel that had focus hands it to the run it showed last. */
+  const focusShownLogRow = useCallback(() => {
+    if (shownLogIdRef.current) resourceTableRef.current?.focusRow(shownLogIdRef.current)
+  }, [])
 
   /**
    * Strip the `tab` param whenever the detail panel transitions from open to closed — by the X button, toggling the same row, or the keyboard — so
@@ -669,10 +667,10 @@ export default function Logs() {
         <QueryLoadError query={selectedDetailQuery} fallback="Couldn't load log" />
       )}
       <LogDetails
-        ref={logDetailsRef}
         log={selectedLog}
         isOpen={effectiveSidebarOpen}
         onClose={handleCloseSidebar}
+        returnFocus={focusShownLogRow}
         onNavigateNext={handleNavigateNext}
         onNavigatePrev={handleNavigatePrev}
         hasNext={selectedLogIndex >= 0 && selectedLogIndex < logs.length - 1}
