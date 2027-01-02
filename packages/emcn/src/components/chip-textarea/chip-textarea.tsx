@@ -27,7 +27,7 @@ interface ChipTextareaProps extends Omit<
   React.TextareaHTMLAttributes<HTMLTextAreaElement>,
   'size'
 > {
-  /** Marks the field invalid; swaps the border to the error token. */
+  /** Marks the field invalid (`aria-invalid`); swaps the border to the error token. */
   error?: boolean
   /** Allows vertical user resizing. Off by default. */
   resizable?: boolean
@@ -47,6 +47,7 @@ export const ChipTextarea = React.forwardRef<HTMLTextAreaElement, ChipTextareaPr
     <textarea
       ref={ref}
       readOnly={viewOnly || readOnly}
+      aria-invalid={error || undefined}
       className={cn(
         'w-full px-2 py-1.5 disabled:cursor-not-allowed disabled:opacity-40',
         chipFieldSurfaceClass,

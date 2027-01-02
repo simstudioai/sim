@@ -49,7 +49,7 @@ export interface ChipInputProps extends Omit<React.InputHTMLAttributes<HTMLInput
    * and a value would remount the input and drop its focus.
    */
   displayValue?: React.ReactNode
-  /** Marks the field invalid; swaps the border to the error token. */
+  /** Marks the field invalid (`aria-invalid`); swaps the border to the error token. */
   error?: boolean
   /**
    * `pill` is the browser's address field: a 32px round, borderless well in the
@@ -89,6 +89,7 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
         ref={ref}
         type={type}
         disabled={disabled}
+        aria-invalid={error || undefined}
         className={cn(
           'size-full min-w-0 bg-transparent indent-1 disabled:cursor-not-allowed',
           // A text prefix reads as one string with the value, so the value closes the chip's gap.
