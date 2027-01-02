@@ -182,6 +182,7 @@ import {
   LookerIcon,
   LoopsIcon,
   LumaIcon,
+  LxmoneIcon,
   MailchimpIcon,
   MailgunIcon,
   MailServerIcon,
@@ -11634,6 +11635,73 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'marketing',
       tags: ['marketing', 'automation'],
       alsoIntegrations: ['gmail'],
+    },
+  ],
+  lxmone: [
+    {
+      icon: LxmoneIcon,
+      title: 'lxmone.xyz catalog watcher',
+      prompt:
+        'Build a scheduled workflow that fetches the live lxmone.xyz model catalog filtered to video models, compares the available model list against a Sim table, and posts newly available models and USD pricing to Slack.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['monitoring', 'automation'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: LxmoneIcon,
+      title: 'lxmone.xyz campaign still batch',
+      prompt:
+        'Create a workflow that reads product campaign rows from a Sim table, drafts studio photography prompts with an agent, generates images with lxmone.xyz using gpt-image-2.6 or seedream-5.5, and writes each image URL back to the table.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'marketing',
+      tags: ['content', 'automation'],
+    },
+    {
+      icon: LxmoneIcon,
+      title: 'lxmone.xyz async video pipeline',
+      prompt:
+        'Build a workflow that takes a creative brief, writes a concise motion prompt with an agent, submits a single video job with lxmone.xyz using seedance-2.6-flash, and stores the returned task ID in a Sim table for status polling.',
+      modules: ['agent', 'tables', 'workflows'],
+      category: 'marketing',
+      tags: ['content', 'automation'],
+    },
+    {
+      icon: LxmoneIcon,
+      title: 'lxmone.xyz video status poller',
+      prompt:
+        'Build a scheduled workflow that reads pending lxmone.xyz video task IDs from a Sim table, checks each job with Get Video Task, updates completed rows with the video and content URLs, and flags failed tasks.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['monitoring', 'automation'],
+    },
+    {
+      icon: LxmoneIcon,
+      title: 'lxmone.xyz storyboard keyframe generator',
+      prompt:
+        'Create a workflow that splits a short script into scene beats with an agent, generates consistent keyframe stills via lxmone.xyz nano-banana-3, and submits image-guided video tasks using kling-4.5-preview with reference image URLs.',
+      modules: ['agent', 'workflows'],
+      category: 'marketing',
+      tags: ['content', 'creative'],
+    },
+    {
+      icon: LxmoneIcon,
+      title: 'lxmone.xyz multi-model clip comparison',
+      prompt:
+        'Build a workflow that takes one visual prompt, submits parallel video tasks to pixverse-v7 and wan3.0-video-s on lxmone.xyz, and logs both task IDs and target settings into a Sim table for side-by-side review.',
+      modules: ['tables', 'workflows'],
+      category: 'engineering',
+      tags: ['evaluation', 'automation'],
+    },
+    {
+      icon: LxmoneIcon,
+      title: 'lxmone.xyz vertical social reel studio',
+      prompt:
+        'Create a workflow that turns a blog post into a 9:16 cover image using seedream-5.5 and a short vertical video clip using happywan on lxmone.xyz, saving the image URL and video task ID for publishing.',
+      modules: ['agent', 'workflows'],
+      category: 'marketing',
+      tags: ['social', 'content'],
     },
   ],
   mailchimp: [

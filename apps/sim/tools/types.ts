@@ -276,6 +276,12 @@ export interface ToolConfig<P = any, R = any> {
   version: string
   effect: ToolEffect
   /**
+   * False when replaying a failed call could duplicate external side effects or billable jobs
+   * (for example, an unkeyed POST to a paid generation API). Suppresses transport retries and
+   * marks every tool failure `retryable: false` so block retries do not resend the request.
+   */
+  retryable?: false
+  /**
    * Whether the tool returns knowledge base document or workspace file content and records it as
    * used. Required on every `knowledge_*` and `file_*` tool (`check:content-use`).
    */

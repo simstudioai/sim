@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01",
+  "updatedAt": "2027-01-02",
   "integrations": [
     {
       "type": "onepassword",
@@ -20765,6 +20765,42 @@
       "integrationType": "productivity",
       "tags": ["events", "calendar", "scheduling"],
       "updatedAt": "2026-11-10"
+    },
+    {
+      "type": "lxmone",
+      "slug": "lxmone-xyz",
+      "name": "lxmone.xyz",
+      "description": "Generate images and videos with lxmone.xyz models",
+      "longDescription": "Browse the live lxmone.xyz model catalog, generate images with OpenAI-compatible image models, submit asynchronous video generation tasks, and check video task status.",
+      "bgColor": "#111827",
+      "iconName": "LxmoneIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/lxmone",
+      "operations": [
+        {
+          "name": "List Models",
+          "description": "Fetch the live public lxmone.xyz model catalog with availability, protocol, and USD pricing (no API key required)."
+        },
+        {
+          "name": "Generate Image",
+          "description": "Generate one or more images via lxmone.xyz OpenAI-compatible image models (single-attempt POST)."
+        },
+        {
+          "name": "Generate Video",
+          "description": "Submit an asynchronous video generation task to lxmone.xyz (single-attempt POST returning the task ID)."
+        },
+        {
+          "name": "Get Video Task",
+          "description": "Check the status, progress, and output URL of an asynchronous lxmone.xyz video generation task."
+        }
+      ],
+      "operationCount": 4,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "category": "tools",
+      "integrationType": "ai",
+      "tags": ["image-generation", "video-generation", "automation"],
+      "updatedAt": "2027-01-02"
     },
     {
       "type": "mailchimp_v2",

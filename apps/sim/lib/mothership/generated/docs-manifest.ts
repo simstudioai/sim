@@ -252,6 +252,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/looker.mdx',
   'integrations/loops.mdx',
   'integrations/luma.mdx',
+  'integrations/lxmone.mdx',
   'integrations/mailchimp.mdx',
   'integrations/mailgun.mdx',
   'integrations/managed_agent.mdx',

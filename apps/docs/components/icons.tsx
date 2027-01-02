@@ -137,6 +137,23 @@ export function HiggsfieldIcon(props: HiggsfieldIconProps) {
   )
 }
 
+export function LxmoneIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        fillRule='evenodd'
+        clipRule='evenodd'
+        d='M11.8 4.6A7.2 7.2 0 1 0 11.8 19A7.2 7.2 0 1 0 11.8 4.6ZM12.4 7.5A4.9 4.9 0 1 1 12.4 17.3A4.9 4.9 0 1 1 12.4 7.5Z'
+        fill='currentColor'
+      />
+      <path
+        d='M2.5 17.6C6.4 12.9 14.9 7.8 21.5 6.4C17.7 10.6 9.3 15.8 2.5 17.6Z'
+        fill='currentColor'
+      />
+    </svg>
+  )
+}
+
 export function EnrichmentIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg

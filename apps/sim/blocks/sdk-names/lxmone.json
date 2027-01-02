@@ -1,0 +1,9 @@
+{
+  "namespace": "lxmone",
+  "methods": {
+    "lxmone_generate_image": "generateImage",
+    "lxmone_generate_video": "generateVideo",
+    "lxmone_get_video_task": "getVideoTask",
+    "lxmone_list_models": "listModels"
+  }
+}

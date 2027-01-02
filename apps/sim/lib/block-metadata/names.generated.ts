@@ -185,6 +185,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   loop: 'Loop',
   loops_v2: 'Loops',
   luma_v2: 'Luma',
+  lxmone: 'lxmone.xyz',
   mailchimp_v2: 'Mailchimp',
   mailgun_v2: 'Mailgun',
   managed_agent: 'Claude Managed Agents',

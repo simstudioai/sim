@@ -270,6 +270,7 @@ import { LogsBlock, LogsV2Block } from '@/blocks/blocks/logs'
 import { LookerBlock, LookerBlockMeta } from '@/blocks/blocks/looker'
 import { LoopsBlock, LoopsBlockMeta, LoopsV2Block } from '@/blocks/blocks/loops'
 import { LumaBlock, LumaBlockMeta, LumaV2Block } from '@/blocks/blocks/luma'
+import { LxmoneBlock, LxmoneBlockMeta } from '@/blocks/blocks/lxmone'
 import { MailchimpBlock, MailchimpBlockMeta, MailchimpV2Block } from '@/blocks/blocks/mailchimp'
 import { MailgunBlock, MailgunBlockMeta, MailgunV2Block } from '@/blocks/blocks/mailgun'
 import { ManagedAgentBlock, ManagedAgentBlockMeta } from '@/blocks/blocks/managed_agent'
@@ -794,6 +795,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   loops_v2: LoopsV2Block,
   luma: LumaBlock,
   luma_v2: LumaV2Block,
+  lxmone: LxmoneBlock,
   mailchimp: MailchimpBlock,
   mailchimp_v2: MailchimpV2Block,
   mailgun: MailgunBlock,
@@ -1238,6 +1240,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   looker: LookerBlockMeta,
   loops: LoopsBlockMeta,
   luma: LumaBlockMeta,
+  lxmone: LxmoneBlockMeta,
   mailchimp: MailchimpBlockMeta,
   mailgun: MailgunBlockMeta,
   managed_agent: ManagedAgentBlockMeta,

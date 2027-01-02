@@ -4863,6 +4863,29 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Invite Guests to Event\n\nSend invitations that recipients can accept, rather than registering them outright.\n\n## Steps\n1. Confirm the target event ID.\n2. Build a guests JSON array, one object per invitee with an email and optional name.\n3. Send Invites with the event ID, the guest array, and an optional short message.\n\n## Output\nThe count of guests invited, ready to log or report.',
     },
   ],
+  lxmone: [
+    {
+      name: 'browse-lxmone-models',
+      description:
+        'Inspect currently available lxmone.xyz image, video, language, and audio models with USD pricing.',
+      content:
+        '# Browse lxmone.xyz Models\n\nCheck live model availability before selecting a model ID for generation.\n\n## Steps\n1. Call List Models with `availableOnly: true` and an optional `purpose` filter (`image` or `video`).\n2. Confirm the model ID is marked `available: true` and note its `protocolId` and `pricingSummary`.\n3. Use `openai-images` models with Generate Image and `async-video-videos` models with Generate Video.\n\n## Output\nA short list of live model IDs with their purpose, protocol, and USD pricing summary.',
+    },
+    {
+      name: 'generate-lxmone-image',
+      description:
+        'Generate images with live lxmone.xyz models such as gpt-image-2.6, seedream-5.5, or nano-banana-3.',
+      content:
+        '# Generate an Image on lxmone.xyz\n\nCreate images using the OpenAI-compatible `/v1/images/generations` endpoint on lxmone.xyz.\n\n## Steps\n1. Choose a live image model (`gpt-image-2.6`, `seedream-5.5`, or `nano-banana-3`).\n2. Write a clear visual prompt and optionally specify `size`, `n`, and `responseFormat` (`url` or `b64_json`).\n3. Run Generate Image once — do not blindly retry billable POST requests on ambiguous failures.\n4. Save or download returned `imageUrl` links promptly before temporary URLs expire.\n\n## Output\nThe primary `imageUrl` and the full `images` list.',
+    },
+    {
+      name: 'generate-lxmone-video-async',
+      description:
+        'Submit an asynchronous video task on lxmone.xyz and track it safely with its returned task ID.',
+      content:
+        '# Generate a Video on lxmone.xyz\n\nSubmit a video job once and poll its status without creating duplicate billable tasks.\n\n## Steps\n1. Select a live video model (`seedance-2.6-flash`, `kling-4.5-preview`, `pixverse-v7`, `happywan`, or `wan3.0-video-s`).\n2. Call Generate Video with the prompt and optional `seconds`, `resolution`, `aspectRatio`, and public HTTP(S) `referenceImageUrls`.\n3. Persist the returned `taskId` immediately; never resubmit on transient poll errors.\n4. Call Get Video Task with that `taskId` until `status` is `completed` or `failed`, then fetch the completed video from `videoUrl` or `contentUrl`.\n\n## Output\nThe `taskId`, current `status`, `progress`, and final `videoUrl` / `contentUrl`.',
+    },
+  ],
   mailchimp: [
     {
       name: 'sync-contact-to-audience',

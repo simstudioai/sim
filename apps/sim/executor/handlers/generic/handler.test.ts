@@ -1,11 +1,13 @@
 import '@sim/testing/mocks/executor'
 
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import { executeBufferTool } from '@/lib/internal/buffer/execute-tool'
 import { BufferBlock } from '@/blocks/blocks/buffer'
 import { FlowBlock } from '@/blocks/blocks/flow'
 import { McpBlock } from '@/blocks/blocks/mcp'
 import { getBlock } from '@/blocks/index'
+import { isRetryableBlockError } from '@/executor/execution/block-retry'
 import { GenericBlockHandler } from '@/executor/handlers/generic/handler'
 import type { ExecutionContext } from '@/executor/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -641,4 +643,27 @@ describe('GenericBlockHandler', () => {
       entries: [{ name: 'FILE', encryptedValue: 'encrypted-file' }],
     })
   })
+
+  it.each([
+    { retryable: false, expectedRetryable: false },
+    { retryable: undefined, expectedRetryable: true },
+  ])(
+    'preserves retryable=$retryable on rebuilt tool failures so block retries stop when non-retryable',
+    async ({ retryable, expectedRetryable }) => {
+      mockExecuteTool.mockResolvedValueOnce({
+        success: false,
+        error: 'Upstream generation failed after dispatch',
+        output: { status: 502 },
+        ...(retryable !== undefined ? { retryable } : {}),
+      })
+
+      const thrown = await handler
+        .execute(mockContext, mockBlock, { param1: 'value1' })
+        .catch((error: unknown) => error)
+
+      expect(thrown).toBeInstanceOf(Error)
+      expect(thrown instanceof NonRetryableExecutionError).toBe(!expectedRetryable)
+      expect(isRetryableBlockError(thrown)).toBe(expectedRetryable)
+    }
+  )
 })
