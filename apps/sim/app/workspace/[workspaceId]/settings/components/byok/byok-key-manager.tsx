@@ -7,7 +7,6 @@ import {
   ChipModal,
   ChipModalBody,
   ChipModalDescription,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
@@ -19,7 +18,6 @@ import { createLogger } from '@sim/logger'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { AutofillDecoy } from '@/components/ui'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { BYOKProviderId } from '@/lib/api/contracts/byok-keys'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { BYOKProviderKeysModal } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-provider-keys-modal'
@@ -143,7 +141,6 @@ export function BYOKKeyManager({
   const [apiKeyInput, setApiKeyInput] = useState('')
   const [baseUrlInput, setBaseUrlInput] = useState('')
   const [nameInput, setNameInput] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
   const [managingProviderId, setManagingProviderId] = useState<BYOKProviderId | null>(null)
 
@@ -188,7 +185,6 @@ export function BYOKKeyManager({
     setApiKeyInput('')
     setBaseUrlInput(key?.baseUrl ?? '')
     setNameInput(key?.name ?? '')
-    setError(null)
   }
 
   const closeEditModal = () => {
@@ -196,7 +192,6 @@ export function BYOKKeyManager({
     setApiKeyInput('')
     setBaseUrlInput('')
     setNameInput('')
-    setError(null)
   }
 
   const openDeleteConfirm = (providerId: BYOKProviderId, key: BYOKManagerKey) => {
@@ -207,25 +202,21 @@ export function BYOKKeyManager({
     setDeleteConfirm({ providerId, keyId: key.id, label: key.name || `${providerName} key` })
   }
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!editing || !hasRequiredInput || isSaving || !canSaveEditingKey) {
       return
     }
 
-    setError(null)
-    try {
-      await onSaveKey({
-        providerId: editing.providerId,
-        apiKey: apiKeyInput.trim() || undefined,
-        baseUrl: editingEndpoint ? baseUrlInput.trim() : undefined,
-        keyId: editing.keyId,
-        name: nameInput.trim(),
-      })
-      closeEditModal()
-    } catch (err) {
-      setError(getUserFacingErrorMessage(err, "Couldn't save API key"))
+    return onSaveKey({
+      providerId: editing.providerId,
+      apiKey: apiKeyInput.trim() || undefined,
+      baseUrl: editingEndpoint ? baseUrlInput.trim() : undefined,
+      keyId: editing.keyId,
+      name: nameInput.trim(),
+    }).catch((err: unknown) => {
       logger.error('Failed to save BYOK key', { error: err })
-    }
+      throw err
+    })
   }
 
   const handleDelete = async () => {
@@ -345,10 +336,7 @@ export function BYOKKeyManager({
               type='input'
               title='Base URL'
               value={baseUrlInput}
-              onChange={(value) => {
-                setBaseUrlInput(value)
-                if (error) setError(null)
-              }}
+              onChange={setBaseUrlInput}
               placeholder={editingMeta?.baseUrlPlaceholder}
               inputType='url'
               autoComplete='off'
@@ -363,10 +351,7 @@ export function BYOKKeyManager({
                 <SecretInput
                   {...aria}
                   value={apiKeyInput}
-                  onChange={(value) => {
-                    setApiKeyInput(value)
-                    if (error) setError(null)
-                  }}
+                  onChange={setApiKeyInput}
                   placeholder={
                     editingEndpoint && isUpdatingExistingKey
                       ? 'Leave blank to keep the current key'
@@ -389,15 +374,16 @@ export function BYOKKeyManager({
             onChange={setNameInput}
             maxLength={120}
           />
-          <ChipModalError>{error}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={closeEditModal}
           cancelDisabled={isSaving}
           primaryAction={{
-            label: isSaving ? 'Saving…' : 'Save',
-            onClick: () => void handleSave(),
-            disabled: !hasRequiredInput || isSaving || !canSaveEditingKey,
+            label: 'Save',
+            pendingLabel: 'Saving…',
+            onClick: handleSave,
+            disabled: !hasRequiredInput || !canSaveEditingKey,
+            errorFallback: "Couldn't save API key",
           }}
         />
       </ChipModal>

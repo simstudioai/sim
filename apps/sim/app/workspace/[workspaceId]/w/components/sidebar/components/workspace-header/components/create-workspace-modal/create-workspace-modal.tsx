@@ -4,12 +4,10 @@ import { useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 
 const TITLE = 'Create workspace'
 
@@ -30,30 +28,17 @@ export function CreateWorkspaceModal({
   isCreating,
 }: CreateWorkspaceModalProps) {
   const [name, setName] = useState('')
-  const [error, setError] = useState<string | null>(null)
 
   const [prevOpen, setPrevOpen] = useState(open)
   if (prevOpen !== open) {
     setPrevOpen(open)
-    if (open) {
-      setName('')
-      setError(null)
-    }
+    if (open) setName('')
   }
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     const trimmed = name.trim()
-    if (!trimmed || isCreating) return
-    try {
-      await onConfirm(trimmed)
-    } catch (err) {
-      setError(getUserFacingErrorMessage(err, "Couldn't create workspace"))
-    }
-  }
-
-  const handleNameChange = (value: string) => {
-    setName(value)
-    setError(null)
+    if (!trimmed) return
+    return onConfirm(trimmed)
   }
 
   return (
@@ -64,21 +49,21 @@ export function CreateWorkspaceModal({
           type='input'
           title='Name'
           value={name}
-          onChange={handleNameChange}
+          onChange={setName}
           maxLength={100}
           autoComplete='off'
           disabled={isCreating}
           required
         />
-        <ChipModalError>{error ?? undefined}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
-        cancelDisabled={isCreating}
         primaryAction={{
-          label: isCreating ? 'Creating…' : 'Create',
-          onClick: () => void handleSubmit(),
-          disabled: !name.trim() || isCreating,
+          label: 'Create',
+          pendingLabel: 'Creating…',
+          onClick: handleSubmit,
+          errorFallback: "Couldn't create workspace",
+          disabled: !name.trim(),
         }}
       />
     </ChipModal>

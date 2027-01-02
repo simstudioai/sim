@@ -4,12 +4,10 @@ import { useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { ChangelogRelease } from '@/lib/api/contracts/changelog'
 import { useUpdateChangelogRelease } from '@/hooks/queries/changelog'
 
@@ -27,16 +25,13 @@ export function ReleaseDetailsModal({ workspaceId, release, onClose }: ReleaseDe
   const update = useUpdateChangelogRelease(workspaceId)
 
   const save = () =>
-    update.mutate(
-      {
-        releaseId: release.id,
-        expectedRevision: release.revision,
-        ...(title !== release.title ? { title } : {}),
-        ...(version !== release.version ? { version } : {}),
-        ...(bumpReason !== release.bumpReason ? { bumpReason } : {}),
-      },
-      { onSuccess: onClose }
-    )
+    update.mutateAsync({
+      releaseId: release.id,
+      expectedRevision: release.revision,
+      ...(title !== release.title ? { title } : {}),
+      ...(version !== release.version ? { version } : {}),
+      ...(bumpReason !== release.bumpReason ? { bumpReason } : {}),
+    })
 
   const unchanged =
     title === release.title && version === release.version && bumpReason === release.bumpReason
@@ -76,17 +71,16 @@ export function ReleaseDetailsModal({ workspaceId, release, onClose }: ReleaseDe
           required
           disabled={update.isPending}
         />
-        <ChipModalError>
-          {update.error && getUserFacingErrorMessage(update.error, "Couldn't save release")}
-        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
         cancelDisabled={update.isPending}
         primaryAction={{
-          label: update.isPending ? 'Saving…' : 'Save',
+          label: 'Save',
+          pendingLabel: 'Saving…',
           onClick: save,
-          disabled: update.isPending || unchanged || empty,
+          disabled: unchanged || empty,
+          errorFallback: "Couldn't save release",
         }}
       />
     </ChipModal>

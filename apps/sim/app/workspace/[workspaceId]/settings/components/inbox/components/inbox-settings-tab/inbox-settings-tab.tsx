@@ -11,7 +11,6 @@ import {
   ChipModal,
   ChipModalBody,
   ChipModalDescription,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
@@ -59,7 +58,6 @@ export function InboxSettingsTab() {
   const [isAddSenderOpen, setIsAddSenderOpen] = useState(false)
   const [newSenderEmail, setNewSenderEmail] = useState('')
   const [newSenderLabel, setNewSenderLabel] = useState('')
-  const [addSenderError, setAddSenderError] = useState<string | null>(null)
 
   const [isEditAddressOpen, setIsEditAddressOpen] = useState(false)
   const [newUsername, setNewUsername] = useState('')
@@ -84,21 +82,18 @@ export function InboxSettingsTab() {
     }
   }, [workspaceId, newUsername, updateAddress.mutateAsync])
 
-  const handleAddSender = useCallback(async () => {
+  const handleAddSender = useCallback(() => {
     if (!newSenderEmail.trim()) return
-    setAddSenderError(null)
-    try {
-      await addSender.mutateAsync({
+    return addSender
+      .mutateAsync({
         workspaceId,
         email: newSenderEmail.trim(),
         label: newSenderLabel.trim() || undefined,
       })
-      setIsAddSenderOpen(false)
-      setNewSenderEmail('')
-      setNewSenderLabel('')
-    } catch (error) {
-      setAddSenderError(getUserFacingErrorMessage(error, "Couldn't add sender"))
-    }
+      .then(() => {
+        setNewSenderEmail('')
+        setNewSenderLabel('')
+      })
   }, [workspaceId, newSenderEmail, newSenderLabel, addSender.mutateAsync])
 
   return (
@@ -144,7 +139,6 @@ export function InboxSettingsTab() {
               onClick={() => {
                 setNewSenderEmail('')
                 setNewSenderLabel('')
-                setAddSenderError(null)
                 setIsAddSenderOpen(true)
               }}
             >
@@ -253,10 +247,7 @@ export function InboxSettingsTab() {
             type='email'
             title='Email address'
             value={newSenderEmail}
-            onChange={(v) => {
-              setNewSenderEmail(v)
-              if (addSenderError) setAddSenderError(null)
-            }}
+            onChange={setNewSenderEmail}
             required
             placeholder='user@example.com'
           />
@@ -266,15 +257,16 @@ export function InboxSettingsTab() {
             value={newSenderLabel}
             onChange={setNewSenderLabel}
           />
-          <ChipModalError>{addSenderError}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => setIsAddSenderOpen(false)}
           cancelDisabled={addSender.isPending}
           primaryAction={{
-            label: addSender.isPending ? 'Adding…' : 'Add',
-            onClick: () => void handleAddSender(),
-            disabled: !newSenderEmail.trim() || addSender.isPending,
+            label: 'Add',
+            pendingLabel: 'Adding…',
+            onClick: handleAddSender,
+            disabled: !newSenderEmail.trim(),
+            errorFallback: "Couldn't add sender",
           }}
         />
       </ChipModal>
