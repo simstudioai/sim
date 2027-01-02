@@ -274,6 +274,15 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     label: 'Close Window',
     accelerator: 'CmdOrCtrl+Shift+W',
     click: (_item, focusedWindow) => {
+      /* Bare Ctrl+W is the shell's on Windows, so there Ctrl+Shift+W closes a terminal whose shell
+         has the keyboard, as in Windows Terminal. */
+      if (isWindows) {
+        const win = focusedMainOrFallback(focusedWindow)
+        if (win && deps.shellHasKeyboard(win)) {
+          deps.handleFocusedResourceShortcut(win, 'close-tab')
+          return
+        }
+      }
       focusedWindowOrMain(focusedWindow)?.close()
     },
   }
@@ -348,23 +357,6 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
         win.close()
       }),
     },
-    /* Bare Ctrl+W is the shell's on Windows, so there Ctrl+Shift+W closes a terminal, as in
-       Windows Terminal. */
-    ...(isWindows
-      ? [
-          {
-            label: 'Close Terminal',
-            accelerator: 'Ctrl+Shift+W',
-            visible: false,
-            click: (_item, focusedWindow) => {
-              const win = focusedMainOrFallback(focusedWindow)
-              if (win && deps.shellHasKeyboard(win)) {
-                deps.handleFocusedResourceShortcut(win, 'close-tab')
-              }
-            },
-          } satisfies MenuItemConstructorOptions,
-        ]
-      : []),
   ]
 
   return {

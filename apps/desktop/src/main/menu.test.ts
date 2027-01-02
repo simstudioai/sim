@@ -90,11 +90,13 @@ describe('buildMenuTemplate', () => {
     expect(roles).not.toContain('windowMenu')
   })
 
+  // `CmdOrCtrl+X` and `Ctrl+X` are the same key on Windows, where the first item bound wins.
   it('binds each Windows accelerator to exactly one item', () => {
     const counts = new Map<string, number>()
     for (const item of flatten(buildMenuTemplate(makeDeps('win32')))) {
       if (typeof item.accelerator === 'string') {
-        counts.set(item.accelerator, (counts.get(item.accelerator) ?? 0) + 1)
+        const key = item.accelerator.replace(/^CmdOrCtrl\+/, 'Ctrl+')
+        counts.set(key, (counts.get(key) ?? 0) + 1)
       }
     }
     expect([...counts].filter(([, count]) => count > 1)).toEqual([])
@@ -122,7 +124,7 @@ describe('buildMenuTemplate', () => {
   // With bare Ctrl+T/W going to the shell, Windows needs another way to open and close terminals.
   it.each([
     ['CmdOrCtrl+Shift+T', 'new-tab'],
-    ['Ctrl+Shift+W', 'close-tab'],
+    ['CmdOrCtrl+Shift+W', 'close-tab'],
   ] as const)(
     'opens or closes a terminal with %s while its shell has the keyboard on Windows',
     (accelerator, shortcut) => {
@@ -135,8 +137,21 @@ describe('buildMenuTemplate', () => {
       item?.click?.(item as never, win as never, {} as never)
 
       expect(deps.handleFocusedResourceShortcut).toHaveBeenCalledWith(win, shortcut)
+      expect(win.close).not.toHaveBeenCalled()
     }
   )
+
+  it('closes the window with Ctrl+Shift+W on Windows when no shell has the keyboard', () => {
+    const deps = makeDeps('win32')
+    const win = new BrowserWindow()
+    const item = flatten(buildMenuTemplate(deps)).find(
+      (entry) => entry.accelerator === 'CmdOrCtrl+Shift+W'
+    )
+    item?.click?.(item as never, win as never, {} as never)
+
+    expect(deps.handleFocusedResourceShortcut).not.toHaveBeenCalled()
+    expect(win.close).toHaveBeenCalled()
+  })
 
   it('keeps Command shortcuts for the menu on macOS', () => {
     const deps = makeDeps('darwin')
