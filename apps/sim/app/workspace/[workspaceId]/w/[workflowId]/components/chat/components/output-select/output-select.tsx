@@ -92,6 +92,14 @@ function getOutputValue(
   return valueMode === 'label' ? output.label : output.id
 }
 
+/**
+ * An output as the menu shows it: the block (with the Workflow blocks that invoke it) and the
+ * output's path, never the selector id a nested output is keyed by.
+ */
+function outputDisplayLabel(output: WorkflowOutputOption): string {
+  return output.path ? `${output.groupLabel} / ${output.path}` : output.groupLabel
+}
+
 function resolveOutputMenuNode(
   roots: readonly WorkflowOutputMenuNode[],
   menuPath: readonly string[]
@@ -280,7 +288,7 @@ function OutputSelectMenu({
   const selectedDisplayText =
     validOutputs.length === 0
       ? placeholder
-      : selectionSummary(validOutputs.length, validOutputs[0].label)
+      : selectionSummary(validOutputs.length, outputDisplayLabel(validOutputs[0]))
   const normalizedSelectedValues = validOutputs.map((output) => getOutputValue(output, valueMode))
 
   const folderOption = (node: WorkflowOutputMenuNode): ComboboxOption => ({
