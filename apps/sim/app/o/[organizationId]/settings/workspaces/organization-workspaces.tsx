@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Badge, ChipConfirmModal, ChipDropdown, cn, EmptyLine } from '@sim/emcn'
+import { ActivityRow, Badge, ChipDropdown, cn, EmptyLine } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
+import { DeleteWorkspaceConfirm } from '@/components/settings/delete-workspace-confirm'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -272,19 +273,15 @@ function WorkspaceDirectory({ organizationId, onOpenReport }: WorkspaceDirectory
         )}
       </SettingsPanel>
 
-      <ChipConfirmModal
+      <DeleteWorkspaceConfirm
         open={archiving !== null}
         onOpenChange={(open) => {
           if (!open) setArchiving(null)
         }}
-        title={`Delete ${archiving?.name ?? 'workspace'}`}
-        text={archiving ? 'Its workflows, files and history are deleted' : undefined}
-        confirm={{
-          label: 'Delete',
-          pendingLabel: 'Deleting…',
-          onClick: () =>
-            archiving &&
-            archiveWorkspace.mutateAsync({ organizationId, workspaceId: archiving.id }),
+        name={archiving?.name ?? 'workspace'}
+        onConfirm={async () => {
+          if (archiving)
+            await archiveWorkspace.mutateAsync({ organizationId, workspaceId: archiving.id })
         }}
       />
     </>
