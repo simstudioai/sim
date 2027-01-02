@@ -907,7 +907,7 @@ export function KnowledgeBase({
                   onChange: kbRename.setEditValue,
                   onSubmit: kbRename.submitRename,
                   onCancel: kbRename.cancelRename,
-                  disabled: kbRename.isSaving,
+                  saving: kbRename.isSaving,
                 }
               : undefined,
           },
@@ -1231,7 +1231,7 @@ export function KnowledgeBase({
                   onChange: documentRename.setEditValue,
                   onSubmit: documentRename.submitRename,
                   onCancel: documentRename.cancelRename,
-                  disabled: documentRename.isSaving,
+                  saving: documentRename.isSaving,
                 },
               },
             },

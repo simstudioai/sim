@@ -640,7 +640,7 @@ export function Document({
               onChange: docRename.setEditValue,
               onSubmit: docRename.submitRename,
               onCancel: docRename.cancelRename,
-              disabled: docRename.isSaving,
+              saving: docRename.isSaving,
             }
           : undefined,
       }),

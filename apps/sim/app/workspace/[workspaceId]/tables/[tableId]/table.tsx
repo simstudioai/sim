@@ -1352,6 +1352,7 @@ export function Table({
                       onChange: tableHeaderRename.setEditValue,
                       onSubmit: tableHeaderRename.submitRename,
                       onCancel: tableHeaderRename.cancelRename,
+                      saving: tableHeaderRename.isSaving,
                     }
                   : undefined,
               }
@@ -1368,6 +1369,7 @@ export function Table({
       tableHeaderRename.setEditValue,
       tableHeaderRename.submitRename,
       tableHeaderRename.cancelRename,
+      tableHeaderRename.isSaving,
     ]
   )
 

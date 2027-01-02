@@ -159,7 +159,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
                   onChange: listRename.setEditValue,
                   onSubmit: listRename.submitRename,
                   onCancel: listRename.cancelRename,
-                  disabled: listRename.isSaving,
+                  saving: listRename.isSaving,
                 },
               },
             },

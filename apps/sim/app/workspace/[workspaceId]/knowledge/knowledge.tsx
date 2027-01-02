@@ -727,7 +727,7 @@ function KnowledgeContent() {
               onChange: listRename.setEditValue,
               onSubmit: listRename.submitRename,
               onCancel: listRename.cancelRename,
-              disabled: listRename.isSaving,
+              saving: listRename.isSaving,
             },
           },
         },
@@ -1255,7 +1255,7 @@ function KnowledgeContent() {
                 onChange: breadcrumbRenameRef.current.setEditValue,
                 onSubmit: breadcrumbRenameRef.current.submitRename,
                 onCancel: breadcrumbRenameRef.current.cancelRename,
-                disabled: breadcrumbRename.isSaving,
+                saving: breadcrumbRename.isSaving,
               }
             : undefined,
       }),

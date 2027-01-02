@@ -34,7 +34,7 @@ export interface BreadcrumbEditing {
   onSubmit: () => void
   onCancel: () => void
   /** Read-only while the save is in flight (`useInlineRename`'s `isSaving`). */
-  disabled?: boolean
+  saving?: boolean
 }
 
 export interface BreadcrumbItem {
@@ -348,7 +348,7 @@ const BreadcrumbSegment = memo(function BreadcrumbSegment({
           onChange={editing.onChange}
           onSubmit={editing.onSubmit}
           onCancel={editing.onCancel}
-          saving={editing.disabled}
+          saving={editing.saving}
         />
       </span>
     )

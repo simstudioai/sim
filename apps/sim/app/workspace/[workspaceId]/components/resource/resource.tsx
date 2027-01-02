@@ -64,7 +64,7 @@ interface ResourceCellEditing {
    * Makes the rename field read-only while the save is in flight. Threaded from
    * `useInlineRename`'s `isSaving`.
    */
-  disabled?: boolean
+  saving?: boolean
 }
 
 export interface ResourceCell {
@@ -890,7 +890,7 @@ const CellContent = memo(function CellContent({
           onChange={editing.onChange}
           onSubmit={editing.onSubmit}
           onCancel={editing.onCancel}
-          saving={editing.disabled}
+          saving={editing.saving}
         />
       </span>
     )

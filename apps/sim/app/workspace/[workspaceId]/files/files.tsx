@@ -844,7 +844,7 @@ function FilesContent() {
               onChange: listRename.setEditValue,
               onSubmit: listRename.submitRename,
               onCancel: listRename.cancelRename,
-              disabled: listRename.isSaving,
+              saving: listRename.isSaving,
             },
           },
         },
@@ -1326,6 +1326,7 @@ function FilesContent() {
                     onChange: headerRename.setEditValue,
                     onSubmit: headerRename.submitRename,
                     onCancel: headerRename.cancelRename,
+                    saving: headerRename.isSaving,
                   }
                 : undefined,
             },
@@ -1342,6 +1343,7 @@ function FilesContent() {
     headerRename.setEditValue,
     headerRename.submitRename,
     headerRename.cancelRename,
+    headerRename.isSaving,
   ])
 
   /** The open file's own commands, after its crumb. Download sits on the control bar. */
@@ -1795,6 +1797,7 @@ function FilesContent() {
                 onChange: breadcrumbRename.setEditValue,
                 onSubmit: breadcrumbRename.submitRename,
                 onCancel: breadcrumbRename.cancelRename,
+                saving: breadcrumbRename.isSaving,
               }
             : undefined,
       }),
@@ -1809,6 +1812,7 @@ function FilesContent() {
       breadcrumbRename.setEditValue,
       breadcrumbRename.submitRename,
       breadcrumbRename.cancelRename,
+      breadcrumbRename.isSaving,
     ]
   )
 

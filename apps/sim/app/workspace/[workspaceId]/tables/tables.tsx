@@ -548,7 +548,7 @@ function TablesContent() {
               onChange: listRename.setEditValue,
               onSubmit: listRename.submitRename,
               onCancel: listRename.cancelRename,
-              disabled: listRename.isSaving,
+              saving: listRename.isSaving,
             },
           },
         },
@@ -632,7 +632,7 @@ function TablesContent() {
       onChange: breadcrumbRename.setEditValue,
       onSubmit: breadcrumbRename.submitRename,
       onCancel: breadcrumbRename.cancelRename,
-      disabled: breadcrumbRename.isSaving,
+      saving: breadcrumbRename.isSaving,
     }
   }, [
     currentFolderId,
