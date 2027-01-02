@@ -1,13 +1,7 @@
 'use client'
 
 import { type ComponentPropsWithoutRef, forwardRef, memo, useCallback, useRef } from 'react'
-import {
-  assignRef,
-  cn,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  useScrollEdges,
-} from '@sim/emcn'
+import { assignRef, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import { MemoizedCommandItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'

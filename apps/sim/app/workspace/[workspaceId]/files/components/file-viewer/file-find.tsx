@@ -50,7 +50,12 @@ export function FindChip({ onOpen, follows = false }: FindChipProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <Chip leftIcon={Search} mobileIconOnly edge={follows ? undefined : hostEdge} onClick={onOpen}>
+        <Chip
+          leftIcon={Search}
+          mobileIconOnly
+          edge={follows ? undefined : hostEdge}
+          onClick={onOpen}
+        >
           Find
         </Chip>
       </Tooltip.Trigger>

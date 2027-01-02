@@ -100,8 +100,7 @@ export const DetailsPanel = forwardRef<HTMLDivElement, DetailsPanelProps>(
       if (!wasOpen) return
       const opener = openerRef.current
       openerRef.current = null
-      const focusInPanel =
-        !active || active === document.body || panelRef.current?.contains(active)
+      const focusInPanel = !active || active === document.body || panelRef.current?.contains(active)
       if (!focusInPanel) return
       if (returnFocusRef.current) returnFocusRef.current()
       else if (opener?.isConnected) opener.focus()

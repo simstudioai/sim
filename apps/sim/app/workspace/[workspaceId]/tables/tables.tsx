@@ -1,14 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ChipConfirmModal,
-  ChipDropdown,
-  Plus,
-  PositionedMenu,
-  toast,
-  Upload,
-} from '@sim/emcn'
+import { ChipConfirmModal, ChipDropdown, Plus, PositionedMenu, toast, Upload } from '@sim/emcn'
 import { FolderPlus, Table as TableIcon } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'

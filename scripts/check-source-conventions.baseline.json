@@ -601,7 +601,7 @@
     "apps/sim/app/workspace/[workspaceId]/integrations/[block]/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/integrations/connected/[credentialId]/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components/chunk-editor/chunk-editor.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/base.tsx": 3,
+    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/base.tsx": 2,
     "apps/sim/app/workspace/[workspaceId]/knowledge/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/logs/components/log-details/components/trace-view/trace-view.tsx": 4,
     "apps/sim/app/workspace/[workspaceId]/logs/components/log-details/log-details.tsx": 1,

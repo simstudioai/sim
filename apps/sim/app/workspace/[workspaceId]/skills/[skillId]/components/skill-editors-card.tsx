@@ -33,54 +33,54 @@ export function SkillEditorsCard({ editors, canEdit }: SkillEditorsCardProps) {
   if (editors.editorsLoading && !editorsQuery.error) return null
   return (
     <>
-    <SettingsList
-      title='Skill editors'
-      status={
-        editorsQuery.error ? (
-          <QueryLoadError query={editorsQuery} fallback="Couldn't load editors" />
-        ) : undefined
-      }
-    >
-      {editors.editors.map((editor) => (
-        <MemberRow
-          key={editor.id}
-          name={editor.userName}
-          email={editor.userEmail ?? editor.userName ?? ''}
-          image={editor.userImage}
-          actions={
-            canEdit
-              ? [
-                  deleteAction(
-                    () =>
-                      setPendingRemoval({
-                        userId: editor.userId,
-                        name: editor.userName ?? editor.userEmail ?? 'editor',
-                      }),
-                    {
-                    label: 'Remove',
-                    disabled: editor.isWorkspaceAdmin,
-                    disabledReason: skillEditorLockReason(editor.isWorkspaceAdmin) ?? undefined,
-                    }
-                  ),
-                ]
-              : undefined
-          }
-        />
-      ))}
-    </SettingsList>
-    <ChipConfirmModal
-      open={pendingRemoval !== null}
-      onOpenChange={(open) => {
-        if (!open) setPendingRemoval(null)
-      }}
-      title={pendingRemoval ? `Remove ${pendingRemoval.name}` : 'Remove editor'}
-      text='They can no longer edit this skill'
-      confirm={{
-        label: 'Remove',
-        onClick: () => pendingRemoval && editors.removeEditor(pendingRemoval.userId),
-        pendingLabel: 'Removing…',
-      }}
-    />
+      <SettingsList
+        title='Skill editors'
+        status={
+          editorsQuery.error ? (
+            <QueryLoadError query={editorsQuery} fallback="Couldn't load editors" />
+          ) : undefined
+        }
+      >
+        {editors.editors.map((editor) => (
+          <MemberRow
+            key={editor.id}
+            name={editor.userName}
+            email={editor.userEmail ?? editor.userName ?? ''}
+            image={editor.userImage}
+            actions={
+              canEdit
+                ? [
+                    deleteAction(
+                      () =>
+                        setPendingRemoval({
+                          userId: editor.userId,
+                          name: editor.userName ?? editor.userEmail ?? 'editor',
+                        }),
+                      {
+                        label: 'Remove',
+                        disabled: editor.isWorkspaceAdmin,
+                        disabledReason: skillEditorLockReason(editor.isWorkspaceAdmin) ?? undefined,
+                      }
+                    ),
+                  ]
+                : undefined
+            }
+          />
+        ))}
+      </SettingsList>
+      <ChipConfirmModal
+        open={pendingRemoval !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRemoval(null)
+        }}
+        title={pendingRemoval ? `Remove ${pendingRemoval.name}` : 'Remove editor'}
+        text='They can no longer edit this skill'
+        confirm={{
+          label: 'Remove',
+          onClick: () => pendingRemoval && editors.removeEditor(pendingRemoval.userId),
+          pendingLabel: 'Removing…',
+        }}
+      />
     </>
   )
 }

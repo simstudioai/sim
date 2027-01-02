@@ -36,10 +36,7 @@ export function useWorkspaceOwners(workspaceId: string): WorkspaceOwners {
 }
 
 /** One picked owner reads as their name, several as a count of members. */
-function ownerFilterLabel(
-  selected: string[],
-  membersById: Map<string, WorkspaceMember>
-): string {
+function ownerFilterLabel(selected: string[], membersById: Map<string, WorkspaceMember>): string {
   if (selected.length === 1) return membersById.get(selected[0])?.name ?? '1 member'
   return countLabel(selected.length, 'member')
 }

@@ -1530,7 +1530,6 @@ export function KnowledgeBase({
   )
 }
 
-
 interface TagFilterEntry {
   id: string
   tagName: string

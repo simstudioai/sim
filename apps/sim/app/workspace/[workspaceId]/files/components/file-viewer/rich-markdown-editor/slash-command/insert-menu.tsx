@@ -12,11 +12,11 @@ import {
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import type { Editor } from '@tiptap/core'
+import { useFileControlsEdge } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
 import {
   filterSlashCommands,
   insertBlock,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/slash-command/commands'
-import { useFileControlsEdge } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
 
 interface InsertMenuProps {
   editor: Editor
