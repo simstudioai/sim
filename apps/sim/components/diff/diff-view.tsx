@@ -4,6 +4,7 @@ import { Fragment, type ReactNode, useState } from 'react'
 import { Chip, cn, scrollFadeAttributes, scrollFadeXClass, useScrollEdges } from '@sim/emcn'
 import { ChevronsUpDown } from '@sim/emcn/icons'
 import { diffWordsWithSpace } from 'diff'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { DiffHunk, DiffLine } from '@/lib/diff/unified'
 
 const CONTEXT_EDGE = 3
@@ -179,7 +180,7 @@ function CollapsedRun({ count, onExpand, row }: CollapsedRunProps) {
       style={row ? { gridRow: row } : undefined}
     >
       <Chip onClick={onExpand} leftIcon={ChevronsUpDown}>
-        Show {count} unchanged {count === 1 ? 'line' : 'lines'}
+        Show {countLabel(count, 'unchanged line')}
       </Chip>
     </div>
   )

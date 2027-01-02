@@ -5,6 +5,7 @@ import { parseDiffFromFile } from '@pierre/diffs'
 import { Chip, cn } from '@sim/emcn'
 import { diffWordsWithSpace } from 'diff'
 import { SimFileDiff } from '@/components/diff/sim-file-diff'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 /**
  * Line diffing is quadratic in the worst case; two bodies with more lines than this between
@@ -123,7 +124,7 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
           onClick={() => setShowRest(true)}
           className='rounded-none border-t border-[var(--border)]'
         >
-          {`${oneSidedLines - ONE_SIDED_VISIBLE_LINES} more ${oneSidedLines - ONE_SIDED_VISIBLE_LINES === 1 ? 'line' : 'lines'}`}
+          {countLabel(oneSidedLines - ONE_SIDED_VISIBLE_LINES, 'more line')}
         </Chip>
       )}
     </div>

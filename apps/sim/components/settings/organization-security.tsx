@@ -12,6 +12,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { useOrganizationSummary } from '@/hooks/queries/organization'
 import { useOrganizationNetwork } from '@/hooks/queries/organization-network'
 import {
@@ -50,10 +51,6 @@ export function OrganizationSecuritySettings({
   return hosted || features.sessionPolicies ? sections : <SettingsPanel>{sections}</SettingsPanel>
 }
 
-function membersPhrase(count: number): string {
-  return count === 1 ? '1 member' : `${count} members`
-}
-
 function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage: boolean): string {
   if (!policy.isEntitled) {
     return policy.requireTwoFactor
@@ -71,8 +68,8 @@ function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage:
   }
   if (missing === 0) return 'Every member has set up two-factor authentication'
   return policy.requireTwoFactor
-    ? `${membersPhrase(missing)} will be asked to set it up when they next sign in`
-    : `${membersPhrase(missing)} ${missing === 1 ? "hasn't" : "haven't"} set it up`
+    ? `${countLabel(missing, 'member')} will be asked to set it up when they next sign in`
+    : `${countLabel(missing, 'member')} ${missing === 1 ? "hasn't" : "haven't"} set it up`
 }
 
 /**
@@ -150,7 +147,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
             : missing > 0
               ? [
                   {
-                    text: `${membersPhrase(missing)} without two-factor authentication`,
+                    text: `${countLabel(missing, 'member')} without two-factor authentication`,
                     bold: true,
                   },
                   ' are signed out and asked to set it up when they next sign in',
