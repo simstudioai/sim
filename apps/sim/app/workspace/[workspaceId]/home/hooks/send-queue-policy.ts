@@ -37,7 +37,8 @@ export function sendRetry(attempt: number): SendRetry {
  * The one re-queue policy, for a message going back to its queue:
  * - `offline` waits for the browser to come back online (or the user);
  * - `unreachable` and `busy` retry on a growing delay after `previousAttempts`;
- * - `stop-failed` waits for the user and keeps its place, since it answers the response it stops;
+ * - `stop-failed` (a Send now whose Stop did not settle) waits for the user and keeps its place,
+ *   since it answers the response it stops;
  * - `failed` waits for the user without holding back later messages;
  * - `withdrawn` goes out again as soon as the queue drains.
  *

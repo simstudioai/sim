@@ -2500,6 +2500,47 @@ describe('useChat remount send recovery', () => {
     expect(getResult().error).toBeNull()
   })
 
+  /**
+   * A message typed while a Stop is in flight goes out once the Stop settles. When the Stop fails
+   * instead, it must not wait on the user for good, holding back every later message with nothing
+   * on screen to say why: it retries like a busy chat.
+   */
+  it('retries a message queued behind a Stop that failed instead of holding the queue', async () => {
+    const history: MothershipChatHistory = {
+      id: 'chat-queued-behind-failed-stop',
+      mode: 'agent',
+      title: 'Stop failed',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
+    state.postBehavior = 'task'
+    state.abortSettlements = [false, false]
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      void getResult().sendMessage('Long task')
+    })
+    await waitFor(() => state.liveStream !== undefined)
+    let stopping: Promise<void> | undefined
+    await act(async () => {
+      stopping = getResult()
+        .stopGeneration()
+        .catch(() => {})
+      await getResult().sendMessage('Typed while stopping')
+    })
+    await act(async () => {
+      await stopping
+    })
+    await waitFor(() => (useMothershipQueueStore.getState().queues[history.id]?.length ?? 0) === 1)
+
+    const [requeued] = useMothershipQueueStore.getState().queues[history.id] ?? []
+    expect(requeued.content).toBe('Typed while stopping')
+    expect(requeued.hold).toBeUndefined()
+    expect(requeued.retry).toBeDefined()
+    expect(state.postBodies).toHaveLength(1)
+  })
+
   /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
   it('stops reconnecting once the stream refuses the viewer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -3089,7 +3130,13 @@ describe('useChat remount send recovery', () => {
         await act(async () => {
           await sending
         })
-        await waitFor(() => allQueuedMessages().some((message) => message.hold === 'user'))
+        /** The user's own Send now waits on them; a message the drain sent behind the Stop retries. */
+        const waitsForUser = mode === 'send-now'
+        await waitFor(() =>
+          allQueuedMessages().some((message) =>
+            waitsForUser ? message.hold === 'user' : message.retry !== undefined
+          )
+        )
         expect(state.postBodies).toHaveLength(1)
         expect(allQueuedMessages()).toEqual([
           expect.objectContaining({ id: queued.id, content: queued.content }),
@@ -3100,7 +3147,7 @@ describe('useChat remount send recovery', () => {
         })
         const failed = allQueuedMessages()[0]
         expect(failed).toMatchObject({
-          hold: 'user',
+          ...(waitsForUser ? { hold: 'user' } : { retry: expect.any(Object) }),
           queuedSendHandoff: {
             stopRequired: true,
             supersededStreamId: state.postBodies[0].userMessageId,
@@ -3393,10 +3440,11 @@ describe('useChat remount send recovery', () => {
           description: 'The previous response is still stopping',
         })
         expect(readQueuedSendHandoffState()).toBeNull()
+        /** Recovered after a reload, it retries behind the Stop rather than waiting on the user. */
         expect(allQueuedMessages()).toEqual([
           expect.objectContaining({
             id: 'queued-correction',
-            hold: 'user',
+            retry: expect.any(Object),
             resumeUserMessageId: 'prepared-correction-request',
             queuedSendHandoff: expect.objectContaining({
               supersededStreamId: 'previous-response',

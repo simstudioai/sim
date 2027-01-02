@@ -5234,6 +5234,8 @@ export function useChat(
         epoch: number
         pendingStop?: Promise<void> | null
         queuedSendHandoff?: QueuedSendHandoffSeed
+        /** Send now: a Stop it waited on that fails leaves it for the user, not the drain. */
+        sentByUser?: boolean
       }
     ) => {
       if (queuedMessageDispatchIds.has(msg.id)) {
@@ -5333,7 +5335,11 @@ export function useChat(
           ...withoutRequeueFields(dispatched),
           ...(retainedHandoff ? { queuedSendHandoff: retainedHandoff } : {}),
           ...requeuedFields(
-            withdrawn?.reason ?? 'failed',
+            /* Only the user's own Send now waits on them after a failed Stop. A message the
+               drain sent behind a Stop retries like a busy chat, so the queue never stalls. */
+            withdrawn?.reason === 'stop-failed' && !options.sentByUser
+              ? 'busy'
+              : (withdrawn?.reason ?? 'failed'),
             dispatched.retry?.attempt ?? 0,
             chatless ? heldSendSurface : undefined
           ),
@@ -5826,6 +5832,7 @@ export function useChat(
         epoch: queueDispatchEpochRef.current,
         pendingStop,
         queuedSendHandoff,
+        sentByUser: true,
       })
     },
     [
