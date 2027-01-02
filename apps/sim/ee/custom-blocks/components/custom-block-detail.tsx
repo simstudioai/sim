@@ -443,12 +443,13 @@ export function CustomBlockDetail({
         <SettingsSection label='Source'>
           {isCreate && (
             <>
-              <SettingsField label='Workspace'>
+              <SettingsField label='Workspace' required>
                 <ChipCombobox
                   className='w-full'
                   dropdownWidth='trigger'
                   searchable
                   placeholder='Select workspace'
+                  aria-required
                   options={orgWorkspaces.map((w) => ({ value: w.id, label: w.name }))}
                   value={selectedWorkspaceId}
                   onChange={(v: string) => {
@@ -625,9 +626,10 @@ export function CustomBlockDetail({
             )}
           </SettingsField>
 
-          <SettingsField label='Outputs' hint='Pick at least one'>
+          <SettingsField label='Outputs' hint='Pick at least one' required={canManageBlock}>
             <ChipCombobox
               multiSelect
+              aria-required={canManageBlock}
               searchable
               searchPlaceholder='Search outputs…'
               className='w-full'
