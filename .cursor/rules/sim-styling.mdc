@@ -191,7 +191,7 @@ Headings inherit their weight. Tailwind preflight resets `h1`–`h6` to `font-we
 
 ## Color Tokens
 
-Contrast floors beat Paper: text meets WCAG AA (4.5:1) and every non-text mark a user must see (the focus ring, a switch's off track) meets 3:1, which is why `--focus-ring`, `--switch-unchecked` and `--text-muted` are darker than Paper draws them. A new ink or tint meets the same floor in both themes.
+Contrast floors beat Paper: text meets WCAG AA (4.5:1) and every non-text mark a user must see (the focus ring, a switch's off track) meets 3:1, which is why `--focus-ring`, `--switch-unchecked` and `--text-muted` are darker than Paper draws them. A new ink or tint meets the same floor in both themes, in the app and canvas palettes alike: `check:token-contrast` measures each text token on the surfaces it is drawn on, per palette block (add a pair to its `PAIRS` when a new ink or surface lands).
 
 Two text inks and one icon ink: body `--text-primary` (80% black, `#3b3b3b`, light; `#e6e6e6` dark) for values, labels, row titles and headings; muted `--text-muted` (60% black, `#666666`; `#b0b0b0` dark) for placeholders, descriptions, timestamps and a row's detail line; icons `--text-icon`, which in light mode aliases `--text-muted` (one grey), as do the placeholder and canvas-name greys outside the canvas; text on a primary fill `--text-inverse`. `--text-secondary`, `--text-tertiary`, `--text-subtle` and `--text-body` are canvas-palette names that only emcn and the workflow canvas read: app code never writes them.
 
