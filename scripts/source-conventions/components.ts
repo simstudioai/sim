@@ -112,6 +112,13 @@
  *   `userPermissions.canEdit` (and any name bound to the hook's result, or to `userPermissions`
  *   destructured under another name from `useWorkspacePermissionsContext()`). A renaming destructure of
  *   a role flag (`{ hasAdminRole: canAdmin }`) is the role, not the connection, and is fine.
+ * - `main-landmark` (`sim-components.md` "Landmarks"): a `<main>` element, or an element with
+ *   `role='main'`, in a module under the workspace or organization routes
+ *   (`app/workspace/[workspaceId]/`, `app/o/[organizationId]/`) other than `WorkspaceChrome`,
+ *   whose content pane is every such page's one `main`, and the access-denied shells that render in
+ *   its place. A second or nested `main` makes the landmark ambiguous for the people who jump to
+ *   it. Pages outside those routes (public pages, the extension, the standalone settings shell)
+ *   are their own shells and are not read.
  */
 import {
   attributeExpression,
@@ -187,6 +194,8 @@ const FIXES = {
     "Drop the size, width or height class: an icon button is `size='icon'` (28px) or `size='icon-sm'` (24px), so every one lines up. If it doesn't fit, change its container (a fixed-height row with the button centred in it), never the button (.claude/rules/emcn-components.md \"Component catalogue\").",
   'button-edge':
     "Drop the negative margin and pass `edge='start'` (a control leading its row) or `edge='end'` (one ending it): the control moves by its own inset, so its glyph or label sits on the content edge and its hover fill reaches past it (.claude/rules/sim-styling.md \"Optical alignment\").",
+  'main-landmark':
+    "Render this as a `div`: `WorkspaceChrome`'s content pane is the page's one `main` landmark, and the access-denied shells that replace the chrome own theirs (.claude/rules/sim-components.md \"Landmarks\").",
   'destructive-item':
     'Mark the Delete/Remove row destructive: `variant=\'destructive\'` on a `DropdownMenuItem`, `destructive: true` on a menu action (or build it with `deleteAction(fn, { label })` from `…/components/row-actions`), never a hand-coloured className (.claude/rules/emcn-components.md "DropdownMenu").',
 }
@@ -1277,6 +1286,30 @@ function findModalOpenProps(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** The routes `WorkspaceChrome` frames: its content pane is each page's `main` landmark. */
+const CHROME_ROUTES = /^apps\/sim\/app\/(?:workspace\/\[workspaceId\]|o\/\[organizationId\])\//
+
+/** The modules under {@link CHROME_ROUTES} that own a `main`: the chrome and the shells replacing it. */
+const MAIN_OWNERS = new Set([
+  'apps/sim/app/workspace/[workspaceId]/components/workspace-chrome/workspace-chrome.tsx',
+  'apps/sim/app/workspace/[workspaceId]/components/workspace-access-denied.tsx',
+  'apps/sim/app/o/[organizationId]/components/organization-access-denied.tsx',
+])
+
+/** A `<main>`, or any element with `role='main'`, inside the chrome's routes. */
+function findMainLandmarks(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const isMain =
+      jsxElementName(node) === 'main' ||
+      stringValue(attributeExpression(attributeNamed(node, 'role'))) === 'main'
+    if (!isMain) return
+    violations.push({ rule: 'main-landmark', file, line: lineOf(node), detail: '<main>' })
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<ComponentsRule>> = [
   {
     // Components and hooks take too many declaration forms for a reliable text gate.
@@ -1404,6 +1437,15 @@ const CHECKS: Array<Check<ComponentsRule>> = [
       /\bcan(?:Edit|Admin)\b/.test(f.source) &&
       /useUserPermissionsContext|userPermissions/.test(f.source),
     find: (f, program) => findConnectionFlagReads(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.tsx &&
+      !f.test &&
+      CHROME_ROUTES.test(f.path) &&
+      !MAIN_OWNERS.has(f.path) &&
+      /<main\b|role=\{?['"`]main['"`]/.test(f.source),
+    find: (f, program) => findMainLandmarks(f.path, program),
   },
 ]
 

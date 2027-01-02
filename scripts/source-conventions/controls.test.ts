@@ -439,3 +439,32 @@ describe('ime-key-guard', () => {
     expect(hits(COMPONENT, other, 'ime-key-guard')).toEqual([])
   })
 })
+
+describe('active-aria-current', () => {
+  const NAV = 'apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/nav.tsx'
+
+  it('flags an active ChipLink or Link that never sets aria-current', () => {
+    const source = [
+      'const a = <ChipLink href={href} active={active} {...props} />',
+      'const b = <Link href={href} active>Logs</Link>',
+    ].join('\n')
+    expect(lines(NAV, source, 'active-aria-current')).toEqual([1, 2])
+    expect(
+      hits('packages/emcn/src/components/chip-tabs/chip-tabs.tsx', source, 'active-aria-current')
+    ).toHaveLength(2)
+  })
+
+  it("leaves a link with aria-current, active={false}, other elements and tests alone", () => {
+    const source = [
+      "const a = <ChipLink href={href} active={active} aria-current={active ? 'page' : undefined} />",
+      'const b = <ChipLink href={href} active={false} />',
+      'const c = <Chip active={selected} onClick={select} />',
+      'const d = <SidebarNavChip item={item} active={active} />',
+    ].join('\n')
+    expect(hits(NAV, source, 'active-aria-current')).toEqual([])
+    const bare = 'const a = <ChipLink href={href} active />'
+    expect(
+      hits('apps/sim/app/workspace/[workspaceId]/w/nav.test.tsx', bare, 'active-aria-current')
+    ).toEqual([])
+  })
+})

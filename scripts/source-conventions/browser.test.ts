@@ -241,3 +241,35 @@ describe('smooth-scroll', () => {
     expect(hits('apps/sim/app/workspace/list.test.tsx', literal, 'smooth-scroll')).toEqual([])
   })
 })
+
+describe('viewport-motion', () => {
+  const CANVAS = 'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/workflow.tsx'
+
+  it('flags a React Flow camera tween that ignores reduced motion, a shorthand duration included', () => {
+    const source = [
+      'fitView({ padding: 0.1, duration: 200 })',
+      'reactFlowInstance.setCenter(x, y, { zoom, duration: FOCUS_MS })',
+      'instance.setViewport({ x, y, zoom }, { duration })',
+      'void zoomIn({ duration: 150 })',
+    ].join('\n')
+    expect(lines(CANVAS, source, 'viewport-motion')).toEqual([1, 2, 3, 4])
+    expect(
+      lines('packages/workflow-renderer/src/canvas.tsx', source, 'viewport-motion')
+    ).toHaveLength(4)
+  })
+
+  it('leaves a reduced-motion duration, an instant move, a wrapper, other calls and tests alone', () => {
+    const source = [
+      'fitView({ padding: 0.1, duration: prefersReducedMotion() ? 0 : 200 })',
+      'setViewport(next, { duration: reducedMotion ? 0 : 300 })',
+      'setCenter(x, y, { zoom, duration: 0 })',
+      'fitView({ padding: 0.1 })',
+      'fitViewToBounds({ nodes, duration: 600 })',
+      'toast({ message, duration: 5000 })',
+      'setViewport(next, options)',
+    ].join('\n')
+    expect(hits(CANVAS, source, 'viewport-motion')).toEqual([])
+    const tween = 'fitView({ duration: 200 })'
+    expect(hits('apps/sim/app/workspace/workflow.test.tsx', tween, 'viewport-motion')).toEqual([])
+  })
+})

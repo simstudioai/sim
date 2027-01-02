@@ -172,6 +172,10 @@
  *   `Spinner` and an `sr-only` label (a `LoadingStatus`, `inline` inside a line or row); and a
  *   `DropdownMenuItem` with a literal `disabled`, no `onSelect`, `onClick`, `asChild` or spread, and
  *   only text or a non-JSX expression inside (a menu's empty line, `DropdownMenuEmpty`).
+ * - `busy-reason-literal` (`sim-ui-copy.md` "Tooltip"): the string `'Wait for the current change to
+ *   finish'` in an `apps/sim` or emcn module anywhere but the initializer of an exported `const`, its
+ *   one definition. Every control paused by a change in flight gives the same reason, so the copies
+ *   import it instead of retyping it, and a rewording lands everywhere at once.
  */
 import {
   attributeExpression,
@@ -236,6 +240,8 @@ const FIXES = {
     "Head the column as every other list does: `owner` is 'Owner', `updated` is 'Last updated', `name` is 'Name' (.claude/rules/sim-ui-copy.md \"Wording\").",
   'locale-format':
     'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat`/`NumberFormat`/`RelativeTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
+  'busy-reason-literal':
+    "Import the busy reason from its one definition, the exported `const` that holds `'Wait for the current change to finish'`, instead of retyping it (.claude/rules/sim-ui-copy.md \"Tooltip\").",
 }
 
 type CopyRule = keyof typeof FIXES
@@ -2318,6 +2324,31 @@ function isProductCopy(f: { path: string; test: boolean; ui: boolean; shell: boo
   return f.ui || isClientState(f.path, f.test) || (f.shell && !f.test)
 }
 
+/** The reason every control paused by a change in flight gives. */
+const BUSY_REASON = 'Wait for the current change to finish'
+
+/** The busy reason written anywhere but an exported `const`'s initializer, its one definition. */
+function findBusyReasonLiterals(file: string, program: Node): Violation[] {
+  const definitions = new Set<Node>()
+  for (const statement of program.body as Node[]) {
+    const declaration = statement.declaration as Node | undefined
+    if (statement.type !== 'ExportNamedDeclaration' || declaration?.type !== 'VariableDeclaration')
+      continue
+    if (declaration.kind !== 'const') continue
+    for (const declarator of declaration.declarations as Node[]) {
+      const init = unwrap(declarator.init as Node)
+      if (init) definitions.add(init)
+    }
+  }
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'StringLiteral' && node.type !== 'TemplateLiteral') return
+    if (stringValue(node) !== BUSY_REASON || definitions.has(node)) return
+    violations.push({ rule: 'busy-reason-literal', file, line: lineOf(node), detail: BUSY_REASON })
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) => isProductCopy(f) && /\.(?:['"`]|\s*<\/|\$\{)|description|subtitle/.test(f.source),
@@ -2475,6 +2506,11 @@ const CHECKS: Array<Check<CopyRule>> = [
     wants: (f) =>
       !f.ui && (f.chrome || f.styled) && /toLocale(?:Date|Time)?String\(\s*\)/.test(f.source),
     find: (f, program) => findLocaleFormatting(f.path, program, { hostLocaleOnly: true }),
+  },
+  {
+    wants: (f) =>
+      (f.inSim || f.path.startsWith('packages/emcn/src/')) && !f.test && f.source.includes(BUSY_REASON),
+    find: (f, program) => findBusyReasonLiterals(f.path, program),
   },
 ]
 

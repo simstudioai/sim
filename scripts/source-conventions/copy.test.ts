@@ -1505,3 +1505,32 @@ describe('empty-line-action', () => {
     expect(hits(COMPONENT, source, 'empty-line-action')).toEqual([])
   })
 })
+
+describe('busy-reason-literal', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/settings/keys.tsx'
+
+  it('flags the busy reason retyped in a prop, a local const or a template', () => {
+    const source = [
+      "const BUSY_REASON = 'Wait for the current change to finish'",
+      "const a = <Chip disabledReason='Wait for the current change to finish' />",
+      'const b = saving ? `Wait for the current change to finish` : undefined',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'busy-reason-literal')).toEqual([1, 2, 3])
+    expect(
+      hits('packages/emcn/src/components/chip-modal/chip-modal.tsx', source, 'busy-reason-literal')
+    ).toHaveLength(3)
+  })
+
+  it('leaves its exported definition, other reasons and tests alone', () => {
+    const source = [
+      "export const BUSY_DISABLED_REASON = 'Wait for the current change to finish'",
+      "const a = <Chip disabledReason='Wait for the current import to finish' />",
+      '// Wait for the current change to finish',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'busy-reason-literal')).toEqual([])
+    const retyped = "const a = 'Wait for the current change to finish'"
+    expect(
+      hits('apps/sim/app/workspace/[workspaceId]/settings/keys.test.tsx', retyped, 'busy-reason-literal')
+    ).toEqual([])
+  })
+})

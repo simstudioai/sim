@@ -41,6 +41,13 @@
  *   reduced-motion `scroll-behavior` rule, so the scroll animates for someone who asked it not to.
  *   A scroll after a keypress passes no behavior (instant); any other takes
  *   `smoothScrollBehavior()` from `@sim/emcn`. A computed behavior is not counted.
+ * - `viewport-motion` (`sim-styling.md` "Tailwind" 5): a React Flow camera call (`fitView`,
+ *   `fitBounds`, `setViewport`, `setCenter`, `zoomTo`, `zoomIn`, `zoomOut`) in any `apps/*` or
+ *   `packages/*` module whose inline options set a `duration` other than `0` that reads no
+ *   reduced-motion name (`prefersReducedMotion()`, a `reducedMotion` flag). React Flow tweens the
+ *   camera in JavaScript, where the global reduced-motion CSS cannot reach, so the canvas glides
+ *   for someone who asked it not to. Options built elsewhere and a project wrapper's own calls
+ *   (`fitViewToBounds`, whose `setViewport` inside is read) are not counted.
  */
 import {
   type Check,
@@ -71,6 +78,8 @@ const FIXES = {
     'Read a browser value that never changes after load as `useHydrated() && read()` (`@/hooks/use-hydrated`), not a `useSyncExternalStore` with a subscribe that subscribes to nothing.',
   'smooth-scroll':
     'A scroll that follows a keypress (arrowing through a list) passes no `behavior`, so it lands at once; any other smooth scroll takes `behavior: smoothScrollBehavior()` from `@sim/emcn`, which is instant under reduced motion (.claude/rules/sim-styling.md "Tailwind" 5).',
+  'viewport-motion':
+    "Drop the camera tween under reduced motion: `duration: prefersReducedMotion() ? 0 : ms` (`prefersReducedMotion` from `@sim/emcn`). React Flow animates the viewport in JavaScript, which the global reduced-motion CSS cannot stop (.claude/rules/sim-styling.md \"Tailwind\" 5).",
   'render-browser-global':
     'For a browser value that never changes after load, read it as `useHydrated() && read()` (`@/hooks/use-hydrated`): false on the server and during hydration, the browser value after. For one that changes, subscribe with `useSyncExternalStore(subscribe, read, () => serverValue)`, whose server snapshot keeps the server render and hydration in step. A hook initializer runs during the server render, where `window` and `document` do not exist, so the page throws.',
 }
@@ -471,6 +480,59 @@ function findSmoothScrolls(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** React Flow's camera moves, which take a `duration` and tween in JavaScript. */
+const VIEWPORT_CALLS = new Set([
+  'fitView',
+  'fitBounds',
+  'setViewport',
+  'setCenter',
+  'zoomTo',
+  'zoomIn',
+  'zoomOut',
+])
+
+/** `prefersReducedMotion()`, `usePrefersReducedMotion()`, or a `reducedMotion` flag. */
+const REDUCED_MOTION_NAME = /reducedmotion/i
+
+/** A camera call whose inline `duration` animates even under reduced motion. */
+function findViewportTweens(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    const callee = unwrap(node.callee as Node)
+    const name =
+      callee?.type === 'Identifier'
+        ? callee.name
+        : callee && isMemberExpression(callee) && !callee.computed
+          ? (callee.property as Node).name
+          : undefined
+    if (typeof name !== 'string' || !VIEWPORT_CALLS.has(name)) return
+    for (const argument of node.arguments as Node[]) {
+      const options = unwrap(argument)
+      if (options?.type !== 'ObjectExpression') continue
+      for (const property of options.properties as Node[]) {
+        if (property.type !== 'ObjectProperty' || propertyKeyName(property) !== 'duration') continue
+        const value = unwrap(property.value as Node)
+        if (value?.type === 'NumericLiteral' && value.value === 0) continue
+        let guarded = false
+        walk(value, (current) => {
+          if (current.type === 'Identifier' && REDUCED_MOTION_NAME.test(current.name as string)) {
+            guarded = true
+          }
+        })
+        if (guarded) continue
+        violations.push({
+          rule: 'viewport-motion',
+          file,
+          line: lineOf(property),
+          detail: `${name} duration`,
+        })
+      }
+    }
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<BrowserRule>> = [
   {
     wants: (f) =>
@@ -522,6 +584,13 @@ const CHECKS: Array<Check<BrowserRule>> = [
   {
     wants: (f) => !f.test && /\bbehavior\s*:\s*['"`]smooth/.test(f.source),
     find: (f, program) => findSmoothScrolls(f.path, program),
+  },
+  {
+    wants: (f) =>
+      !f.test &&
+      /\bduration\b/.test(f.source) &&
+      /\b(?:fitView|fitBounds|setViewport|setCenter|zoomTo|zoomIn|zoomOut)\s*\(/.test(f.source),
+    find: (f, program) => findViewportTweens(f.path, program),
   },
 ]
 

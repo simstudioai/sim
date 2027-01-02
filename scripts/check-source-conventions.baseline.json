@@ -1196,5 +1196,42 @@
   "press-scale-bare": {},
   "raw-easing": {},
   "disclosure-chevron": {},
-  "smooth-scroll": {}
+  "smooth-scroll": {},
+  "main-landmark": {
+    "apps/sim/app/o/[organizationId]/components/organization-conversation.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/components/session-expired/session-expired.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/layout.tsx": 1
+  },
+  "viewport-motion": {
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/note-block/note-block.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/combobox/combobox.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/workflow.tsx": 2,
+    "apps/sim/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow/preview-workflow.tsx": 2,
+    "apps/sim/hooks/use-canvas-viewport.ts": 1
+  },
+  "active-aria-current": {
+    "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-nav-chip/sidebar-nav-chip.tsx": 1
+  },
+  "busy-reason-literal": {
+    "apps/sim/app/o/[organizationId]/people/directory-sync-modal.tsx": 1,
+    "apps/sim/app/o/[organizationId]/settings/components/glean-import/glean-import.tsx": 1,
+    "apps/sim/app/o/[organizationId]/settings/components/knowledge-graphs.tsx": 1,
+    "apps/sim/app/o/[organizationId]/settings/integrations/sources/[connectorId]/source-detail.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/components/resource/components/selection-actions/selection-actions.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connector-config-fields/connector-config-fields.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connector-documents/connector-documents.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/connector-settings-fields.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions.ts": 1,
+    "apps/sim/app/workspace/[workspaceId]/settings/components/admin/admin.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/empty-area-context-menu/empty-area-context-menu.tsx": 1,
+    "apps/sim/components/settings/save-discard-actions.tsx": 1,
+    "apps/sim/ee/credential-groups/components/organization-account-people.tsx": 2,
+    "apps/sim/ee/credential-groups/components/organization-account-provider-catalog.tsx": 1,
+    "apps/sim/ee/credential-groups/components/organization-account-providers.tsx": 1,
+    "apps/sim/ee/credential-groups/components/organization-account-workspace-access.tsx": 1,
+    "apps/sim/ee/credential-groups/components/organization-connection-requests.tsx": 1,
+    "apps/sim/ee/sim-search/components/integrations/live-search-settings.tsx": 1,
+    "apps/sim/ee/slack-search/components/organization-search-slack.tsx": 1,
+    "packages/emcn/src/components/chip-modal/chip-modal.tsx": 1
+  }
 }

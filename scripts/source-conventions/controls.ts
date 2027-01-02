@@ -77,6 +77,11 @@
  *   `compositionend`, with `isComposing` false and `keyCode` 229, so a guard on `isComposing`
  *   alone submits half-typed Japanese, Chinese or Korean text. An `InputEvent` narrowed by
  *   `instanceof InputEvent` has no key code and is not counted.
+ * - `active-aria-current` (`emcn-components.md` "Component catalogue"): a `ChipLink` or `Link` given
+ *   `active` (anything but `active={false}`) with no `aria-current`. `active` only paints the
+ *   current page's link; `aria-current='page'` (`active ? 'page' : undefined`) tells assistive tech
+ *   the same. A wrapper that renders the link (`SidebarNavChip`) is caught at its inner `ChipLink`,
+ *   so its callers are not read.
  */
 import {
   attributeExpression,
@@ -126,6 +131,8 @@ const FIXES = {
     'Test the key with `isImeKeyEvent(event)` from `@sim/emcn` (a React or native event): it reads both `isComposing` and Safari\'s `keyCode` 229, so the Enter or Space that commits an input method\'s text never submits or commits the field (.claude/rules/emcn-components.md "Keyboard").',
   'disabled-reason':
     "Say why the control is disabled: `disabledReason` on the `Chip`/`ChipLink`/`Button`, or the `disabledReason` key (or `...disabledBy(reason)`) on the menu action. A pending label on the same condition (`saving ? 'Saving…' : 'Save'`) already says why (.claude/rules/sim-styling.md \"Read-only\").",
+  'active-aria-current':
+    "Pair `active` with `aria-current={active ? 'page' : undefined}` on the link, so assistive tech hears which page is current, not only sees it (.claude/rules/emcn-components.md \"Component catalogue\").",
 }
 
 type ControlsRule = keyof typeof FIXES
@@ -823,6 +830,29 @@ function findImeGuards(file: string, program: Node): Violation[] {
   return violations.sort((a, b) => a.line - b.line)
 }
 
+/** The links whose `active` paints the current page. */
+const CURRENT_PAGE_LINKS = new Set(['ChipLink', 'Link'])
+
+/** A `ChipLink` or `Link` marked `active` that never says so with `aria-current`. */
+function findActiveWithoutAriaCurrent(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const name = jsxElementName(node)
+    if (!name || !CURRENT_PAGE_LINKS.has(name)) return
+    const active = attributeNamed(node, 'active')
+    if (!active || isLiteralFalse(attributeExpression(active))) return
+    if (attributeNamed(node, 'aria-current')) return
+    violations.push({
+      rule: 'active-aria-current',
+      file,
+      line: lineOf(node),
+      detail: `<${name} active> without aria-current`,
+    })
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<ControlsRule>> = [
   {
     wants: (f) => f.inSim && !f.test && /\buseDebounce\b/.test(f.source),
@@ -874,6 +904,10 @@ const CHECKS: Array<Check<ControlsRule>> = [
       f.path !== IME_HELPER_MODULE &&
       /\bisComposing\b|\b229\b/.test(f.source),
     find: (f, program) => findImeGuards(f.path, program),
+  },
+  {
+    wants: (f) => f.chrome && f.tsx && /\bactive\b/.test(f.source) && /<(?:Chip)?Link\b/.test(f.source),
+    find: (f, program) => findActiveWithoutAriaCurrent(f.path, program),
   },
 ]
 
