@@ -42,6 +42,17 @@ describe('check-token-contrast', () => {
     expect(onHover.ratio).toBeLessThan(4.5)
   })
 
+  it('composites a translucent ink over the surface it is measured on, not over the page', () => {
+    const source = css({
+      'app light': '  --bg: #ffffff;\n  --surface-2: #000000;\n  --focus-ring: #00000080;',
+    })
+    const [onPage, onSurface] = measurePairs(source, [
+      pair(['app light'], 'focus-ring', ['bg', 'surface-2'], 3),
+    ])
+    expect(onPage.ratio).toBeGreaterThanOrEqual(3)
+    expect(onSurface.ratio).toBeCloseTo(1)
+  })
+
   it('holds a mark to 3:1, not 4.5:1', () => {
     const source = css({ 'app dark': '  --bg: #141414;\n  --switch-unchecked: #787878;' })
     const measured = measurePairs(source, [pair(['app dark'], 'switch-unchecked', ['bg'], 3)])

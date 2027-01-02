@@ -12,8 +12,9 @@
  * Only the pairs in {@link PAIRS} are measured: each names a text token and the surfaces it is
  * actually drawn on, so a token that never sits on a surface is never held to it. Add a pair
  * when a new ink or surface lands. A value that is `var(--x)` resolves inside its block, then in
- * the app block of the same theme (the canvas blocks inherit the rest); a translucent colour
- * (`#0a0a0a0f`, `rgba(…)`) is composited over the block's `--bg`, where it is drawn.
+ * the app block of the same theme (the canvas blocks inherit the rest). A translucent surface
+ * (`#0a0a0a0f`, `rgba(…)`) is composited over the block's `--bg`, where it is drawn, and a
+ * translucent ink over the surface it is measured on.
  *
  * Fix a finding by changing the token's value in that block, never by dropping the pair. The
  * pairs that already failed when this check landed are listed in {@link KNOWN_FAILURES}; the list
@@ -220,16 +221,21 @@ export function measurePairs(css: string, pairs: Pair[] = PAIRS): Measurement[] 
     const parsed = parseColour(value)
     if (!parsed)
       throw new Error(`${GLOBALS} ${blockName}: --${token} is \`${value}\`, not a colour`)
+    return parsed
+  }
+  /** A surface as drawn: a translucent one over the block's page. */
+  const surfaceColour = (blockName: string, token: string): Rgba => {
+    const parsed = colour(blockName, token)
     if (parsed[3] === 1) return parsed
-    const page = parseColour(resolve(blockName, 'bg'))
-    if (!page || page[3] !== 1) throw new Error(`${GLOBALS} ${blockName}: --bg must be opaque`)
+    const page = colour(blockName, 'bg')
+    if (page[3] !== 1) throw new Error(`${GLOBALS} ${blockName}: --bg must be opaque`)
     return over(parsed, page)
   }
   const measurements: Measurement[] = []
   for (const pair of pairs) {
     for (const block of pair.blocks) {
       for (const on of pair.on) {
-        const surface = colour(block, on)
+        const surface = surfaceColour(block, on)
         measurements.push({
           key: `${block}: --${pair.text} on --${on}`,
           ratio: contrast(over(colour(block, pair.text), surface), surface),
