@@ -115,8 +115,9 @@
  * - `main-landmark` (`sim-components.md` "Landmarks"): a `<main>` element, or an element with
  *   `role='main'`, in a module under the workspace or organization routes
  *   (`app/workspace/[workspaceId]/`, `app/o/[organizationId]/`) other than `WorkspaceChrome`,
- *   whose content pane is every such page's one `main`, and the access-denied shells that render in
- *   its place. A second or nested `main` makes the landmark ambiguous for the people who jump to
+ *   whose content pane is every such page's one `main`, the access-denied shells that render in
+ *   its place, and `StandaloneConversationMain`, the page of the extension's standalone quick chat,
+ *   which renders outside the chrome. A second or nested `main` makes the landmark ambiguous for the people who jump to
  *   it. Pages outside those routes (public pages, the extension, the standalone settings shell)
  *   are their own shells and are not read.
  */
@@ -1291,13 +1292,14 @@ const CHROME_ROUTES = /^apps\/sim\/app\/(?:workspace\/\[workspaceId\]|o\/\[organ
 
 /**
  * The modules under {@link CHROME_ROUTES} that own a `main`: the chrome, the shells replacing it,
- * and the conversation, whose standalone quick-chat surface (`panelOptions`) renders outside the chrome.
+ * and the standalone quick chat's page, which renders outside the chrome. Each holds only that
+ * `main`'s component, so no other `main` can slip in beside it.
  */
 const MAIN_OWNERS = new Set([
   'apps/sim/app/workspace/[workspaceId]/components/workspace-chrome/workspace-chrome.tsx',
   'apps/sim/app/workspace/[workspaceId]/components/workspace-access-denied.tsx',
   'apps/sim/app/o/[organizationId]/components/organization-access-denied.tsx',
-  'apps/sim/app/o/[organizationId]/components/organization-conversation.tsx',
+  'apps/sim/app/o/[organizationId]/components/standalone-conversation-main.tsx',
 ])
 
 /** A `<main>`, or any element with `role='main'`, inside the chrome's routes. */

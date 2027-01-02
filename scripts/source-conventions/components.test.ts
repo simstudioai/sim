@@ -979,14 +979,22 @@ describe('main-landmark', () => {
     expect(
       lines('apps/sim/app/o/[organizationId]/components/conversation.tsx', source, 'main-landmark')
     ).toEqual([1, 2])
+    expect(
+      lines(
+        'apps/sim/app/o/[organizationId]/components/organization-conversation.tsx',
+        source,
+        'main-landmark'
+      )
+    ).toEqual([1, 2])
   })
 
-  it('leaves the chrome, the access-denied shells, standalone pages and other elements alone', () => {
+  it('leaves the main owners, standalone pages and other elements alone', () => {
     const main = 'const a = <main>{children}</main>'
     for (const file of [
       'apps/sim/app/workspace/[workspaceId]/components/workspace-chrome/workspace-chrome.tsx',
       'apps/sim/app/workspace/[workspaceId]/components/workspace-access-denied.tsx',
       'apps/sim/app/o/[organizationId]/components/organization-access-denied.tsx',
+      'apps/sim/app/o/[organizationId]/components/standalone-conversation-main.tsx',
       'apps/sim/app/extension/notice.tsx',
       'apps/sim/components/settings/standalone-settings-shell.tsx',
       'apps/sim/app/workspace/[workspaceId]/w/layout.test.tsx',

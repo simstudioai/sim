@@ -33,6 +33,7 @@ import {
   ASSISTANT_UNSUPPORTED_FILES_TOAST_ID,
   isAssistantImageType,
 } from '@/lib/uploads/shared/assistant-images'
+import { StandaloneConversationMain } from '@/app/o/[organizationId]/components/standalone-conversation-main'
 import {
   CustomizeHomeMenu,
   useHomeWidgetChoices,
@@ -612,10 +613,7 @@ function OrganizationConversationContent({
       (resource) => resource.type === 'sources' && resource.id === controller.activeResourceParam
     )
     return (
-      <main
-        ref={fileDropTarget}
-        className='ph-no-capture flex h-dvh min-w-0 flex-col overflow-hidden bg-[var(--bg)] text-[var(--text-primary)]'
-      >
+      <StandaloneConversationMain dropTargetRef={fileDropTarget}>
         {panelOptions.header}
         {content}
         <ChipModal
@@ -635,7 +633,7 @@ function OrganizationConversationContent({
             </div>
           )}
         </ChipModal>
-      </main>
+      </StandaloneConversationMain>
     )
   }
   return (
