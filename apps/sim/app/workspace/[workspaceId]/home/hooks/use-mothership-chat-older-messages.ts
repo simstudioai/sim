@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { isCancelledError, type QueryClient, useQueryClient } from '@tanstack/react-query'
+import { isCancelledError, type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   loadOlderMothershipChatMessages,
   type MothershipChatHistory,
+  mothershipChatHistoryQueryOptions,
   mothershipChatKeys,
 } from '@/hooks/queries/mothership-chats'
 
@@ -55,4 +56,19 @@ export function retryOlderMothershipChatMessages(queryClient: QueryClient, chatI
   queryClient.setQueryData<MothershipChatHistory>(mothershipChatKeys.detail(chatId), (current) =>
     current?.olderMessagesFailed ? { ...current, olderMessagesFailed: false } : current
   )
+}
+
+/**
+ * Where a chat's older messages stand, for the row above its first loaded message: `loading` while
+ * pages are still arriving, `failed` once one failed for good, `null` when the whole transcript is in.
+ */
+export function useOlderMessagesStatus(chatId: string | undefined): 'loading' | 'failed' | null {
+  const { data } = useQuery({
+    ...mothershipChatHistoryQueryOptions(chatId),
+    /** Reads what the chat's own query loaded; it never fetches on its own. */
+    enabled: false,
+    select: (history) =>
+      history.olderMessagesFailed ? 'failed' : history.olderCursor ? 'loading' : null,
+  })
+  return data ?? null
 }
