@@ -517,7 +517,12 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       : `${connectLabel} ${providerName}`
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={title}>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle={title}
+      dismissDisabled={isPending}
+    >
       <ChipModalHeader
         icon={ProviderIcon ? withBrandIcon(ProviderIcon) : null}
         onClose={handleClose}

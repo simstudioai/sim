@@ -160,6 +160,7 @@ function OracleDatabaseAccountForm({
       open={open}
       onOpenChange={onOpenChange}
       srTitle={`${action} Oracle Database connection`}
+      dismissDisabled={isPending}
     >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         {action} Oracle Database connection

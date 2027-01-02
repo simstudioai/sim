@@ -157,6 +157,7 @@ function MicrosoftAppAccountForm({
       open={open}
       onOpenChange={onOpenChange}
       srTitle={`${action} Microsoft app credential`}
+      dismissDisabled={isPending}
     >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         {action} Microsoft app credential

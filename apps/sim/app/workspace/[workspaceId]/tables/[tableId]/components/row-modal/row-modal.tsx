@@ -241,6 +241,7 @@ export function RowModal({
       onOpenChange={handleClose}
       srTitle={isAddMode ? 'Create row' : 'Edit row'}
       size='lg'
+      dismissDisabled={isSubmitting}
     >
       <ChipModalHeader onClose={handleClose}>
         {isAddMode ? 'Create row' : 'Edit row'}

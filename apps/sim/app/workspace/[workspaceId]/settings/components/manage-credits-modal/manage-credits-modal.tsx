@@ -133,7 +133,12 @@ export function ManageCreditsModal({
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Manage credits'>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle='Manage credits'
+      dismissDisabled={isSaving}
+    >
       <ChipModalHeader onClose={() => onOpenChange(false)}>
         {member ? `Manage credits — ${member.name || member.email}` : 'Manage credits'}
       </ChipModalHeader>

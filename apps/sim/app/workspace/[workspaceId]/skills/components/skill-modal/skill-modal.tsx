@@ -73,7 +73,13 @@ export function SkillModal({
   const title = isEditing ? 'Edit skill' : 'New skill'
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={title} size='lg'>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle={title}
+      size='lg'
+      dismissDisabled={saving}
+    >
       <ChipModalHeader onClose={() => onOpenChange(false)}>{title}</ChipModalHeader>
       <ChipModalBody>
         <div className='flex flex-col gap-5 px-2'>

@@ -87,7 +87,12 @@ export function LockSettingsModal({
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Table security'>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle='Table security'
+      dismissDisabled={updateLocks.isPending}
+    >
       <ChipModalHeader icon={Lock} onClose={close}>
         Table security
       </ChipModalHeader>

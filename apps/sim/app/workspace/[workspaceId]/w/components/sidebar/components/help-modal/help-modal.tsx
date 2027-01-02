@@ -213,7 +213,13 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Contact support' size='md'>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle='Contact support'
+      size='md'
+      dismissDisabled={helpMutation.isPending}
+    >
       <ChipModalHeader onClose={() => onOpenChange(false)}>Contact support</ChipModalHeader>
 
       <form onSubmit={handleSubmit(onSubmit)} className='flex min-h-0 flex-1 flex-col'>
