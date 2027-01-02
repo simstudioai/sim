@@ -193,10 +193,25 @@ describe('log-visitor-text', () => {
     ])
   })
 
+  it('flags metadata that is not an object literal, since it can carry the text unseen', () => {
+    const source = withLogger(
+      "logger.info('Sending message', payload)",
+      "logger.debug('Reply', data.message)",
+      "logger.warn('Parsed', JSON.parse(line))"
+    )
+    expect(hits(MODULE, source, 'log-visitor-text')).toEqual([
+      'payload',
+      'MemberExpression',
+      'CallExpression',
+    ])
+  })
+
   it('leaves measures, ids, errors, other folders and tests alone', () => {
     const fine = withLogger(
       "logger.info('Sending message', { messageId, contentLength, textCount, inputType })",
       "logger.error('Send failed', error)",
+      "logger.error('Parse failed', parseError)",
+      "logger.error('Read failed', err)",
       "logger.warn('Refused', { status: response.status })"
     )
     expect(hits(MODULE, fine, 'log-visitor-text')).toEqual([])
