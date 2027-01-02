@@ -1,1 +1,1 @@
-export { ResourceSelectionActions } from './selection-actions'
+export { ResourceSelectionActions, SelectionStatusRegionContext } from './selection-actions'

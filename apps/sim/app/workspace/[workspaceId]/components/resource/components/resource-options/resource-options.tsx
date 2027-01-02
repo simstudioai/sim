@@ -32,6 +32,7 @@ import {
   SettingsActionChip,
 } from '@/components/settings/settings-header'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
+import { SelectionStatusRegionContext } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 
 const SEARCH_ICON = (
   <Search className='pointer-events-none size-4 shrink-0 text-[var(--text-icon)]' />
@@ -153,6 +154,7 @@ export const ResourceOptions = memo(function ResourceOptions({
    * targets wins regardless of which `onOpenChange` fires first.
    */
   const [openMenu, setOpenMenu] = useState<'filter' | 'sort' | null>(null)
+  const [selectionStatus, setSelectionStatus] = useState<HTMLSpanElement | null>(null)
 
   const popoverFilter = filter && filter.mode !== 'toggle' ? filter : null
 
@@ -175,6 +177,8 @@ export const ResourceOptions = memo(function ResourceOptions({
       inert={inert}
       className='@container/toolbar shrink-0 px-4 pb-4 first:pt-2.5 md:px-page-inline'
     >
+      {selection && <span ref={setSelectionStatus} role='status' className='sr-only' />}
+      <SelectionStatusRegionContext value={selectionStatus}>
       <div className='flex flex-wrap items-center gap-x-2 gap-y-2'>
         {/* One wrap rule on a narrow bar: the search keeps Filter and Sort on its row, and the
             page's actions and an aside wrap to the rows below, so the field keeps its
@@ -357,6 +361,7 @@ export const ResourceOptions = memo(function ResourceOptions({
           </div>
         )}
       </div>
+      </SelectionStatusRegionContext>
     </div>
   )
 })
