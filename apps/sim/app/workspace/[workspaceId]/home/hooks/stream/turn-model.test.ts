@@ -9,6 +9,8 @@ import {
   type ToolNode,
   type TurnModel,
 } from '@/app/workspace/[workspaceId]/home/hooks/stream/turn-model'
+import { modelToContentBlocks } from '@/app/workspace/[workspaceId]/home/hooks/stream/turn-model-serialize'
+import { splitTrailingTurnError } from '@/app/workspace/[workspaceId]/home/components/message-content/turn-error'
 
 interface Scope {
   lane: 'subagent'
@@ -269,6 +271,50 @@ describe('turn-terminal propagation', () => {
     const m = apply([toolCall(1, 'tc-1', 'search'), toolResult(2, 'tc-1', false)])
     applyTurnTerminal(m, 'complete')
     expect(tool(m, 'tc-1').status).toBe('error')
+  })
+})
+
+describe('a failed turn ends on its failure notice', () => {
+  const subagent: Scope = { lane: 'subagent', spanId: 'S1', agentId: 'workflow' }
+
+  function trailingError(m: TurnModel): string | undefined {
+    const last = modelToContentBlocks(m).at(-1)
+    return last?.type === 'text' && !last.spanId
+      ? splitTrailingTurnError(last.content)?.message
+      : undefined
+  }
+
+  it('carries a subagent lane error to the main lane when the turn fails', () => {
+    const m = apply([
+      envelope(1, 'text', { channel: 'assistant', text: 'Building it.' }),
+      spanStart(2, 'S1', 'workflow', 'tc-wf'),
+      envelope(3, 'error', { message: 'raw', displayMessage: 'Workflow agent failed' }, subagent),
+      envelope(4, 'complete', { status: 'error' }),
+    ])
+    expect(trailingError(m)).toBe('Workflow agent failed')
+  })
+
+  it('ends a failure that arrived without an error frame on the fallback notice', () => {
+    const m = apply([
+      envelope(1, 'text', { channel: 'assistant', text: 'Working.' }),
+      toolCall(2, 'tc-1', 'search'),
+    ])
+    applyTurnTerminal(m, 'error')
+    expect(trailingError(m)).toBe("Couldn't get response")
+  })
+
+  it('adds no second notice when the main lane already ends on its error', () => {
+    const m = apply([
+      envelope(1, 'text', { channel: 'assistant', text: 'Working.' }),
+      envelope(2, 'error', { message: 'raw', displayMessage: 'Rate limited' }),
+    ])
+    applyTurnTerminal(m, 'error')
+    applyTurnTerminal(m, 'error')
+    const text = modelToContentBlocks(m)
+      .map((block) => block.content ?? '')
+      .join('')
+    expect(text.split('<mothership-error>')).toHaveLength(2)
+    expect(trailingError(m)).toBe('Rate limited')
   })
 })
 

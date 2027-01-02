@@ -39,13 +39,6 @@ export function dispatchStreamEvent(
   ctx: StreamLoopContext,
   parsed: PersistedStreamEventEnvelope
 ): void {
-  if (
-    parsed.type === MothershipStreamV1EventType.error &&
-    parsed.payload.code === INPUT_APPLIED_CODE
-  ) {
-    ctx.state.inputApplied = true
-    return
-  }
   // The model is the single source of truth: fold every event into it first,
   // then run the handlers for their side effects (resource/query/preview) and
   // the snapshot flush, which serializes the model.
@@ -70,7 +63,7 @@ export function dispatchStreamEvent(
       handleSpanEvent(ctx, parsed, computeEventScope(parsed))
       break
     case MothershipStreamV1EventType.error:
-      handleErrorEvent(ctx)
+      if (parsed.payload.code !== INPUT_APPLIED_CODE) handleErrorEvent(ctx)
       break
     case MothershipStreamV1EventType.complete:
       handleCompleteEvent(ctx, parsed)
