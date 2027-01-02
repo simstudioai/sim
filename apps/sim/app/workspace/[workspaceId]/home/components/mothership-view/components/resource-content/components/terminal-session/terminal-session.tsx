@@ -12,13 +12,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
+  FloatingTooltip,
   isImeKeyEvent,
   NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
   OverflowText,
   PositionedMenu,
   prefersReducedMotion,
   toast,
-  Tooltip,
 } from '@sim/emcn'
 import { Blimp, MoreHorizontal } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -727,18 +727,23 @@ const TerminalView = memo(function TerminalView({
       <PositionedMenu open={isMenuOpen} position={menuPosition} onClose={closeMenu} ref={menuRef}>
         {menuItems}
       </PositionedMenu>
-      <Tooltip.Root open={linkHint !== null}>
-        <Tooltip.Trigger asChild>
-          <span
-            aria-hidden
-            className='pointer-events-none fixed size-px'
-            style={linkHint ? { left: linkHint.x, top: linkHint.y } : undefined}
-          />
-        </Tooltip.Trigger>
-        <Tooltip.Content>
+      {linkHint && (
+        <FloatingTooltip
+          role='tooltip'
+          state={{
+            visible: true,
+            x: linkHint.x,
+            y: linkHint.y,
+            skew: 0,
+            scaleX: 1,
+            scaleY: 1,
+            alignX: 'left',
+            alignY: 'below',
+          }}
+        >
           {isMacPlatform() ? '⌘-click to open link' : 'Ctrl+click to open link'}
-        </Tooltip.Content>
-      </Tooltip.Root>
+        </FloatingTooltip>
+      )}
     </div>
   )
 })
