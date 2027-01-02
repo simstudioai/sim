@@ -847,18 +847,28 @@ async function exerciseViewport(
         if (viewport.width < 768) {
           const send = page.getByRole('button', { name: 'Send message', exact: true })
           await expectContained(page, send)
-          const bounds = await send.boundingBox()
+          // The circle keeps its visible size; an invisible 44px hit area around it takes the tap.
+          const hitArea = await send.evaluate((element) => {
+            const rect = element.getBoundingClientRect()
+            const x = rect.x + rect.width / 2
+            const y = rect.y + rect.height / 2
+            const reach = 21
+            const misses = [
+              [x - reach, y],
+              [x + reach, y],
+              [x, y - reach],
+              [x, y + reach],
+            ].filter(([px, py]) => !element.contains(document.elementFromPoint(px, py)))
+            return {
+              misses,
+              bounds: { width: rect.width, height: rect.height },
+              viewportWidth: innerWidth,
+              coarse: matchMedia('(pointer: coarse)').matches,
+            }
+          })
           assert(
-            bounds && bounds.width >= 44 && bounds.height >= 44,
-            `Send must be touch-sized: ${JSON.stringify({
-              bounds,
-              media: await send.evaluate((element) => ({
-                viewportWidth: innerWidth,
-                coarse: matchMedia('(pointer: coarse)').matches,
-                minWidth: getComputedStyle(element).minWidth,
-                minHeight: getComputedStyle(element).minHeight,
-              })),
-            })}`
+            hitArea.misses.length === 0,
+            `Send must take a tap anywhere in its 44px target: ${JSON.stringify(hitArea)}`
           )
           await composer.press('Enter')
           await expect(composer).toHaveValue('Keep this draft\n')
@@ -959,7 +969,7 @@ async function exerciseViewport(
             timeout: 120_000,
           })
           const fileChooser = page.waitForEvent('filechooser')
-          await page.getByRole('button', { name: 'Upload files', exact: true }).tap()
+          await page.getByRole('button', { name: 'Add files', exact: true }).tap()
           await (
             await fileChooser
           ).setFiles([
@@ -988,8 +998,16 @@ async function exerciseViewport(
             page,
             page.getByRole('button', { name: 'Send message', exact: true })
           )
+          // The textarea grows with the draft inside its scroller, which holds a quarter of the screen.
           await expect
-            .poll(async () => (await composer.boundingBox())?.height)
+            .poll(() =>
+              composer.evaluate((element) => {
+                let scroller = element.parentElement
+                while (scroller && getComputedStyle(scroller).overflowY !== 'auto')
+                  scroller = scroller.parentElement
+                return scroller?.getBoundingClientRect().height
+              })
+            )
             .toBeLessThanOrEqual(101)
           await page.getByRole('button', { name: 'Remove mobile-image.png', exact: true }).tap()
           await expect(removeButtons).toHaveCount(14)
