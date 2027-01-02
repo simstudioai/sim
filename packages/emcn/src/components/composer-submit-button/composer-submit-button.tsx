@@ -131,9 +131,13 @@ export const ComposerSubmitButton = forwardRef<HTMLButtonElement, ComposerSubmit
       />
     )
     if (!queueable) return stop
-    /** One wrapper whether or not the arrow shows, so Stop keeps its node (and focus) as it comes and goes. */
+    /**
+     * One wrapper whether or not the arrow shows, so Stop keeps its node (and focus) as it comes and
+     * goes. On a touch phone the gap widens so the two 44px hit areas around the 28px circles never
+     * overlap.
+     */
     return (
-      <span className='flex shrink-0 items-center gap-2'>
+      <span className='flex shrink-0 items-center gap-2 max-md:pointer-coarse:gap-4'>
         {canSubmit && (
           <CircleButton
             glyph='send'
