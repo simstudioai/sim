@@ -39,7 +39,7 @@ import {
 import { type TagDefinitionInput, useTagDefinitions } from '@/hooks/kb/use-tag-definitions'
 import { useNextAvailableSlotMutation, useUpdateDocumentTags } from '@/hooks/queries/kb/knowledge'
 
-/** The Value dropdown's trigger id, so its name keeps the selected value after the title. */
+/** The Value trigger's id (dropdown or date picker), so its name keeps the chosen value. */
 const TAG_VALUE_TRIGGER_ID = 'document-tag-value-trigger'
 
 /**
@@ -467,6 +467,9 @@ export function DocumentTagsModal({
               />
             ) : editTagForm.fieldType === 'date' ? (
               <ChipDatePicker
+                {...aria}
+                id={TAG_VALUE_TRIGGER_ID}
+                aria-labelledby={`${aria['aria-labelledby']} ${TAG_VALUE_TRIGGER_ID}`}
                 value={editTagForm.value || undefined}
                 onChange={(value) => setEditTagForm({ ...editTagForm, value })}
                 fullWidth
