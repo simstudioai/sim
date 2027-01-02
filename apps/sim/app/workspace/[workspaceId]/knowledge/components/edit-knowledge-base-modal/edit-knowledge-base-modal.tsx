@@ -8,7 +8,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { formatCount } from '@sim/utils/formatting'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH } from '@/lib/knowledge/constants'
 import type { ChunkingConfig } from '@/lib/knowledge/types'
 
@@ -83,12 +83,7 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
                   className='rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2'
                 >
                   <p className='text-caption text-[var(--text-muted)]'>{label}</p>
-                  <p className='text-sm text-[var(--text-primary)]'>
-                    {formatCount(value)}
-                    <span className='ml-0.5 text-caption text-[var(--text-muted)]'>
-                      {value === 1 ? unit : `${unit}s`}
-                    </span>
-                  </p>
+                  <p className='text-sm text-[var(--text-primary)]'>{countLabel(value, unit)}</p>
                 </div>
               ))}
             </div>

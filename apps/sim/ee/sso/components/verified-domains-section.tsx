@@ -108,7 +108,7 @@ export function VerifiedDomainsSection({
       await verifyDomain.mutateAsync({ orgId: organizationId, domainId: domain.id })
       toast.success(`${domain.domain} verified`)
     } catch (error) {
-      toast.error("Couldn't verify domain", {
+      toastError("Couldn't verify domain", error, {
         description: getUserFacingErrorMessage(error, 'Check the DNS record and try again'),
       })
     } finally {
