@@ -125,7 +125,12 @@ export function DirectorySyncWarnings({
   const title = 'Sync warnings'
 
   return (
-    <ChipModal open onOpenChange={(open) => !open && onClose()} srTitle={title}>
+    <ChipModal
+      open
+      onOpenChange={(open) => !open && onClose()}
+      srTitle={title}
+      dismissDisabled={exportIssues.isPending}
+    >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {query.error && (

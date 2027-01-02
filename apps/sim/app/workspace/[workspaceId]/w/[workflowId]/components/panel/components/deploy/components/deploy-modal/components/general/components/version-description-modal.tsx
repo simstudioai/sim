@@ -61,9 +61,6 @@ export function VersionDescriptionModal({
   const isTooLong = description.length > MAX_DESCRIPTION_LENGTH
 
   const handleCloseAttempt = () => {
-    if (updateMutation.isPending) {
-      return
-    }
     if (hasChanges) {
       setShowUnsavedChangesAlert(true)
     } else {
@@ -100,6 +97,7 @@ export function VersionDescriptionModal({
         open={open}
         onOpenChange={(openState) => !openState && handleCloseAttempt()}
         srTitle='Version description'
+        dismissDisabled={updateMutation.isPending}
       >
         <ChipModalHeader onClose={() => handleCloseAttempt()}>Version description</ChipModalHeader>
         <ChipModalBody>
@@ -134,7 +132,6 @@ export function VersionDescriptionModal({
         </ChipModalBody>
         <ChipModalFooter
           onCancel={handleCloseAttempt}
-          cancelDisabled={updateMutation.isPending}
           primaryAction={{
             label: updateMutation.isPending ? 'Saving…' : 'Save',
             onClick: handleSave,
