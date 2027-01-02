@@ -3,6 +3,7 @@ import {
   type Baseline,
   compareToBaseline,
   type CurrentCounts,
+  findViolations,
   nextBaseline,
   RULES,
 } from './check-source-conventions'
@@ -128,5 +129,21 @@ describe('baseline ratchet', () => {
     })
     const [error] = 'errors' in result ? result.errors : []
     for (const rule of Object.keys(EMPTY)) expect(error).toContain(rule)
+  })
+})
+
+describe('parsing', () => {
+  const FILE = 'apps/sim/app/workspace/[workspaceId]/files/row.tsx'
+
+  it('fails a file Babel only parsed by recovering from a syntax error, not a partial scan', () => {
+    const mismatched = "const a = <div className='gap-[8px]'>{x}</span>"
+    expect(() => findViolations(FILE, mismatched)).toThrow(/cannot parse/)
+  })
+
+  it('reads a file whose only errors leave the whole tree: a redeclared name, a top-level return', () => {
+    const source = "const a = 'gap-[8px]'\nconst a = 'w-[354px]'\nreturn a"
+    expect(
+      findViolations(FILE, source).filter(({ rule }) => rule === 'arbitrary-spacing')
+    ).toHaveLength(2)
   })
 })
