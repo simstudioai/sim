@@ -78,7 +78,9 @@ export interface TagItem {
 /**
  * Props for the TagInput component.
  */
-interface TagInputProps extends VariantProps<typeof tagInputVariants> {
+interface TagInputProps
+  extends VariantProps<typeof tagInputVariants>,
+    Pick<React.AriaAttributes, 'aria-required' | 'aria-invalid' | 'aria-describedby'> {
   /** Array of tag items with value and validity status */
   items: TagItem[]
   /**
@@ -173,6 +175,9 @@ function TagInput({
   autoFocus = false,
   triggerKeys = ['Enter', ',', ' '],
   variant,
+  'aria-required': ariaRequired,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedby,
 }: TagInputProps) {
   const [inputValue, setInputValue] = React.useState('')
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -301,6 +306,9 @@ function TagInput({
             data-lpignore='true'
             data-form-type='other'
             aria-autocomplete='none'
+            aria-required={ariaRequired}
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedby}
           />
         </div>
         {inputValue.trim() && (

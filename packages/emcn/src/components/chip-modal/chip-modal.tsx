@@ -951,7 +951,7 @@ function renderChipModalControl<T extends string>(
     case 'file':
       return <ChipModalFileControl {...props} id={id} {...aria} />
     case 'emails':
-      return <ChipModalEmailsControl {...props} id={id} errorId={errorId} />
+      return <ChipModalEmailsControl {...props} id={id} errorId={errorId} aria={aria} />
     case 'custom':
       return typeof props.children === 'function'
         ? props.children({ ...aria, 'aria-labelledby': labelId })
@@ -1093,7 +1093,8 @@ function ChipModalEmailsControl({
   error,
   errorId,
   id,
-}: ChipModalEmailsFieldProps & { id: string; errorId: string }) {
+  aria,
+}: ChipModalEmailsFieldProps & { id: string; errorId: string; aria: ChipModalFieldAria }) {
   return (
     <>
       <ChipEmailsInput
@@ -1107,6 +1108,7 @@ function ChipModalEmailsControl({
         autoFocus={autoFocus}
         disabled={disabled}
         onDraftChange={onDraftChange}
+        {...aria}
       />
       {error && <FieldError id={errorId}>{error}</FieldError>}
     </>
