@@ -103,7 +103,7 @@ export function FileCards({ files, run }: FileCardsProps) {
   }
 
   return (
-    <DetailsCard layout='block' label={`Files (${files.length})`} className='mt-1'>
+    <DetailsCard layout='block' label='Files' className='mt-1'>
       {files.map((file, index) => (
         <FileCard key={file.id || `file-${index}`} file={file} run={run} />
       ))}

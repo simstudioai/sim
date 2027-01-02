@@ -26,10 +26,10 @@ import { ActivityLog } from '@/app/workspace/[workspaceId]/settings/components/a
 import { useUsageLogs } from '@/hooks/queries/usage-logs'
 
 const PERIOD_OPTIONS: ComboboxOption[] = [
-  { value: '1d', label: 'Today' },
+  { value: 'all', label: 'All time' },
+  { value: '1d', label: 'Past 24 hours' },
   { value: '7d', label: 'Past 7 days' },
   { value: '30d', label: 'Past 30 days' },
-  { value: 'all', label: 'All time' },
   { value: 'custom', label: 'Custom range' },
 ]
 

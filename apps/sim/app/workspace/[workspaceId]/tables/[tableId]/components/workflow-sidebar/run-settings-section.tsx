@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipCombobox, Label } from '@sim/emcn'
+import { ChipCombobox, cn, Label } from '@sim/emcn'
 import type { ColumnDefinition } from '@/lib/table'
 import { getColumnId } from '@/lib/table/column-keys'
 import { SidebarFieldError } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
@@ -46,7 +46,12 @@ export function RunSettingsSection({
         multiSelectValues={deps}
         onMultiSelectChange={onChangeDeps}
         overlayContent={
-          <span className='truncate text-[var(--text-muted)]'>
+          <span
+            className={cn(
+              'truncate',
+              deps.length === 0 ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+            )}
+          >
             {deps.length === 0 ? 'Select at least one column' : `${deps.length} selected`}
           </span>
         }

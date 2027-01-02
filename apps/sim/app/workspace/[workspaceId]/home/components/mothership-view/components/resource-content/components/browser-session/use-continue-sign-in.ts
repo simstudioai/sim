@@ -157,7 +157,7 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
       const result = await importBack()
       // An older shell (no `retired`) ends the handoff on success, taking the notice with it.
       if (!result.error && result.cookiesImported > 0 && result.retired === undefined) {
-        toast.success(`${site} sign-in brought back from ${browserLabel}`)
+        toast.success(`${site} sign-in imported from ${browserLabel}`)
       }
     } catch {
       // The failure stays in the mutation state, which the notice shows.

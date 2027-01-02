@@ -154,7 +154,7 @@ function ColumnConfigBody({
   const [nameError, setNameError] = useState<string | null>(null)
   const [optionsError, setOptionsError] = useState<string | null>(null)
 
-  const saveDisabled = updateColumn.isPending || addColumn.isPending
+  const saving = updateColumn.isPending || addColumn.isPending
   const trimmedName = nameInput.trim()
   const nameMessage = showValidation && !trimmedName ? 'Column name is required' : nameError
   const wantsOptions = isSelectType(typeInput)
@@ -387,7 +387,7 @@ function ColumnConfigBody({
         onSave={handleSave}
         submitLabel={config.mode === 'create' ? 'Create' : undefined}
         pendingLabel={config.mode === 'create' ? 'Creating…' : undefined}
-        saving={saveDisabled}
+        saving={saving}
         disabled={readOnly}
         disabledReason={readOnly ? readOnlyReason : undefined}
       />
