@@ -90,7 +90,7 @@ interface ToolParameter {
   description?: string
 }
 
-/** The parameters a workflow tool's schema declares, by name; none without a `properties` object. */
+/** A workflow tool's parameters by name; none when its schema has no `properties` object. */
 function toolParameters(tool: WorkflowMcpTool | null): Record<string, ToolParameter> {
   const properties = tool?.parameterSchema.properties
   return isRecordLike(properties) ? (properties as Record<string, ToolParameter>) : {}

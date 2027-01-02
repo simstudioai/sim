@@ -42,7 +42,7 @@ function contentFillCounts(m: NonNullable<BackgroundWorkMetadata>): string[] {
     [m.files, 'file'],
     [m.skills, 'skill'],
   ]
-  return kinds.filter(([n]) => (n ?? 0) > 0).map(([n, noun]) => countLabel(n as number, noun))
+  return kinds.flatMap(([n, noun]) => (n ? [countLabel(n, noun)] : []))
 }
 
 /**
