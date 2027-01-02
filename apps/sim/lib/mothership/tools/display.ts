@@ -572,7 +572,6 @@ function workspaceFileTitle(args: ToolArgs): string {
   return `${verb} ${title}`
 }
 
-/** Static fallback titles for tools without an argument-aware title. */
 /**
  * Each subagent's name, as its lane header shows it when the lane has no
  * model-written title (it errored, or has not started a tool yet).
@@ -623,6 +622,7 @@ const SUBAGENT_TRIGGER_TOOLS = [
   'browser',
 ] as const
 
+/** Static fallback titles for tools without an argument-aware title. */
 const TOOL_TITLES: Record<string, string> = {
   // Gateway rows brand from the streamed toolId as soon as it resolves; this
   // covers only the instant before the integration is known. The raw
@@ -845,10 +845,9 @@ const MAX_COMMAND_TITLE_LENGTH = 48
 /**
  * Budget for a quoted value embedded in a title.
  *
- * Much shorter than {@link MAX_COMMAND_TITLE_LENGTH}: these rows carry a
- * subagent prefix ("Workflow Agent — ") plus a verb phrase ("Searched Sim docs
- * for ") ahead of the value, and quotes and an ellipsis cost five more columns —
- * roughly 44 characters of fixed overhead before the value starts. The chat pane
+ * Much shorter than {@link MAX_COMMAND_TITLE_LENGTH}: these rows carry a verb
+ * phrase ("Searched Sim docs for ") ahead of the value, and quotes and an
+ * ellipsis cost five more columns. The chat pane
  * also narrows whenever a resource panel is open, so the budget is set to keep
  * the row on one line there rather than at full width. A model-written search
  * query runs well past any of this if left alone.

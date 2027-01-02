@@ -122,21 +122,21 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
   } = controller
 
   if (pending) {
+    /* A bring-back under way replaces the last one's outcome, not sits beside it. */
+    const outcome = importing ? null : bringBackOutcome
     return (
       <BrowserNotice
-        message={pendingMessage(pending, bringBackOutcome)}
+        message={pendingMessage(pending, outcome)}
         actions={
           <>
-            {/* aria-disabled, not disabled: disabling the focused chip would drop keyboard focus. */}
             <Chip
-              aria-disabled={importing}
+              disabled={importing}
+              disabledReason={BUSY_DISABLED_REASON}
               aria-busy={importing}
               leftAdornment={importing ? <Spinner /> : undefined}
-              onClick={() => {
-                if (!importing) void bringBack()
-              }}
+              onClick={() => void bringBack()}
             >
-              {bringBackLabel(pending, bringBackOutcome)}
+              {bringBackLabel(pending, outcome)}
             </Chip>
             <Chip onClick={cancel}>{pending.broughtBack ? 'Done' : 'Cancel'}</Chip>
           </>

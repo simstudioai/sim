@@ -40,6 +40,14 @@ describe('isNotFoundRead', () => {
 })
 
 describe('getUserFacingErrorMessage', () => {
+  it("shows the fallback, not Electron's wrapper, when a desktop bridge call throws", () => {
+    const error = new Error(
+      "Error invoking remote method 'terminal:paste': Error: EACCES: permission denied"
+    )
+
+    expect(getUserFacingErrorMessage(error, "Couldn't paste")).toBe("Couldn't paste")
+  })
+
   it('shows the fallback, not the issue JSON, when a request fails its contract before sending', () => {
     const contract = z.object({ name: z.string().max(3) })
     const invalid = contract.safeParse({ name: 'too long' })

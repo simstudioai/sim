@@ -21,6 +21,9 @@ interface TerminalAppearance {
 
 const TERMINAL_FALLBACK_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 
+/** Each theme's appearance, read once: every open terminal renders with it. */
+const appearanceByTheme = new Map<'light' | 'dark', TerminalAppearance>()
+
 /**
  * The terminal's look for Sim's resolved appearance; light until next-themes resolves.
  *
@@ -29,12 +32,14 @@ const TERMINAL_FALLBACK_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, m
  * the terminal reads as part of the panel around it. Tokens are read from a
  * probe carrying the theme's own class rather than from the page: next-themes
  * swaps the page's class after this renders, so the page would still answer
- * with the previous theme.
+ * with the previous theme. The result is kept per theme once the tokens have loaded.
  */
 export function terminalAppearanceFor(resolvedTheme: string | undefined): TerminalAppearance {
   const theme = resolvedTheme === 'dark' ? 'dark' : 'light'
   const palette = theme === 'dark' ? TERMINAL_DARK_THEME : TERMINAL_LIGHT_THEME
   if (typeof document === 'undefined') return { palette, fontFamily: TERMINAL_FALLBACK_FONT }
+  const cached = appearanceByTheme.get(theme)
+  if (cached) return cached
 
   const probe = document.createElement('div')
   probe.className = theme
@@ -53,6 +58,8 @@ export function terminalAppearanceFor(resolvedTheme: string | undefined): Termin
     },
     fontFamily: token('--font-mono', TERMINAL_FALLBACK_FONT),
   }
+  const tokensLoaded = style.getPropertyValue('--bg').trim() !== ''
   probe.remove()
+  if (tokensLoaded) appearanceByTheme.set(theme, appearance)
   return appearance
 }

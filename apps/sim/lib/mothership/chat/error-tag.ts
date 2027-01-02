@@ -1,7 +1,7 @@
 import type { MothershipStreamV1ErrorPayload } from '@/lib/mothership/generated/mothership-stream-v1'
 
-/** What the chat shows when a worker error carries no copy written for people. */
-const MOTHERSHIP_ERROR_FALLBACK = "Couldn't get response"
+/** What the chat shows for a failed turn whose error carries no copy written for people. */
+export const MOTHERSHIP_ERROR_FALLBACK = "Couldn't get response"
 
 /** A worker error's most specific text, for the run's own record and logs: never for display. */
 export function mothershipErrorDiagnostic(
