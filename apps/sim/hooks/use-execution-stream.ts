@@ -586,7 +586,7 @@ export function useExecutionStream() {
           return
         case 'failed':
           await callbacks.onExecutionError?.({
-            error: recorded.error ?? 'Execution failed',
+            error: recorded.error ?? 'Run failed',
             duration,
           })
           return

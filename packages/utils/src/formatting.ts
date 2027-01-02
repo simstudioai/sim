@@ -249,6 +249,13 @@ export function formatDollars(dollars: number): string {
   return DOLLAR_FORMAT.format(dollars)
 }
 
+const PERCENT_FORMAT = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
+
+/** A 0–1 rate as a percent to one decimal, or `—` when there is no rate: `12.5%`. */
+export function formatPercent(rate: number | null): string {
+  return rate === null ? '—' : PERCENT_FORMAT.format(rate)
+}
+
 /**
  * Formats a count as a lower-bound claim, rounded down to two significant
  * figures (272 → "270+", 5421 → "5,400+"), so a published figure stays true

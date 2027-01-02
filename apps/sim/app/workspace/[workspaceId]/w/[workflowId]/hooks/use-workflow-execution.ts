@@ -113,7 +113,7 @@ function ownsScopedPersistenceExecution(
   )
 }
 
-const WORKFLOW_EXECUTION_FAILURE_MESSAGE = 'Workflow execution failed'
+const WORKFLOW_EXECUTION_FAILURE_MESSAGE = 'Workflow run failed'
 
 function getExecutionDisplayError(data: unknown): {
   displayError?: string
@@ -887,7 +887,7 @@ export function useWorkflowExecution() {
               }
               const errorResult = {
                 success: false,
-                error: error.message || 'Workflow execution failed',
+                error: error.message || WORKFLOW_EXECUTION_FAILURE_MESSAGE,
                 output: {},
                 logs: [],
                 metadata: {
