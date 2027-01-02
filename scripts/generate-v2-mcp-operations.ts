@@ -57,9 +57,14 @@ const NON_JSON_BUILDERS = new Set(['defineV2BinaryRoute', 'defineV2BodyLifecycle
 
 /**
  * Operations left out of the Sim MCP server on purpose. Organization Search has its own server, Search
- * MCP, with its own consent, so an app already connected to Sim MCP never gains it.
+ * MCP, with its own consent, so an app already connected to Sim MCP never gains it. Purging logs
+ * destroys records for good, so it is not offered to assistants as a tool.
  */
-const NOT_OFFERED_OPERATIONS = new Set(['searchOrganization', 'askOrganizationAssistant'])
+const NOT_OFFERED_OPERATIONS = new Set([
+  'searchOrganization',
+  'askOrganizationAssistant',
+  'purgeLogs',
+])
 
 /** `/api/v2/tables/[tableId]/rows` → `app/api/v2/tables/[tableId]/rows/route.ts`. */
 export function routeModulePath(contractPath: string): string {

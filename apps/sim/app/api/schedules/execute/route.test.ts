@@ -1,3 +1,4 @@
+import { idempotencyKey } from '@sim/db/schema'
 /**
  * Integration tests for scheduled workflow execution API route
  */
@@ -413,6 +414,32 @@ describe('Scheduled Workflow Execution API Route', () => {
       }
     }
   )
+
+  it('does not count a run whose log was purged as a failed occurrence', async () => {
+    mockShouldExecuteInline.mockReturnValue(true)
+    const claimedAt = new Date('2025-01-01T00:00:00.000Z')
+    mockProcessingCounts(0, 0)
+    orderByLimitMock.mockResolvedValueOnce([
+      {
+        id: 'completed-job-id',
+        status: 'completed',
+        payload: {
+          scheduleId: 'schedule-1',
+          workflowId: 'workflow-1',
+          executionId: 'execution-1',
+          now: claimedAt.toISOString(),
+          scheduledFor: claimedAt.toISOString(),
+        },
+      },
+    ])
+    queueTableRows(mockWorkflowExecutionLogs, [])
+    queueTableRows(idempotencyKey, [{ executionId: 'execution-1' }])
+
+    await runScheduleTick('test-request-id')
+
+    expect(mockApplyScheduleCancellationUpdate).toHaveBeenCalledOnce()
+    expect(mockApplyScheduleFailureUpdate).not.toHaveBeenCalled()
+  })
 
   it('preserves an already-cancelled database carrier while reconciling it', async () => {
     mockShouldExecuteInline.mockReturnValue(true)

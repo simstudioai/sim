@@ -60,7 +60,7 @@ describe('Response block gating by auth type', () => {
   beforeEach(() => {
     clearLargeValueCacheForTests()
     uploadedFiles.clear()
-    mockAddLargeValueReference.mockResolvedValue(undefined)
+    mockAddLargeValueReference.mockResolvedValue(true)
     mockRegisterLargeValueOwner.mockResolvedValue(true)
     mockUploadFile.mockImplementation(async ({ customKey, file }) => {
       uploadedFiles.set(customKey, file)

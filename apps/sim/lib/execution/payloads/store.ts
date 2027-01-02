@@ -261,7 +261,7 @@ export async function materializeLargeValueRef(
     // return a value whose reference was never recorded (it could later be
     // garbage-collected out from under a live consumer). Read-only consumers
     // that don't need a reference set trackReference: false to skip this.
-    await addLargeValueReference(
+    const available = await addLargeValueReference(
       {
         workspaceId: context.workspaceId,
         workflowId: context.workflowId,
@@ -270,6 +270,9 @@ export async function materializeLargeValueRef(
       },
       ref.key
     )
+    if (!available) {
+      return undefined
+    }
   }
 
   try {

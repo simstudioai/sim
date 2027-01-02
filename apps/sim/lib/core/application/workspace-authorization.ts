@@ -154,8 +154,8 @@ export interface WorkspaceAuthorizationOptions<C extends WorkspaceAuthorizationC
   executor?: DbOrTx
   forUpdate?: boolean
   /**
-   * Lets the check pass in a retired workspace, for the few changes that only take access away
-   * (removing a member), which an admin must still be able to make there.
+   * Lets the check pass in a retired workspace, for the few changes that only take access or data
+   * away (removing a member, purging run logs), which an admin must still be able to make there.
    */
   allowRetired?: boolean
   delegation?: WorkspaceDelegationPolicy<C>

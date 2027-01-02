@@ -44,6 +44,8 @@ export interface ResourceActionBarProps {
   onMove?: (optionValue: string) => void
   moveOptions?: MoveOptionNode[]
   onDelete?: () => void
+  /** Names the delete action where the list calls it something else. */
+  deleteLabel?: string
   /** Disables every action while a bulk mutation is in flight. */
   isLoading?: boolean
   /**
@@ -57,13 +59,13 @@ export interface ResourceActionBarProps {
 
 /**
  * Floating bulk-action bar for a `Resource.Table` with checkbox selection, shared so Files,
- * Tables, and Knowledge present the same strip in the same place.
+ * Tables, Knowledge, and Logs present the same strip in the same place.
  *
  * Actions are ordered to mirror the row context menu — move before delete, destructive last.
  * Each action is opt-in: a list that cannot perform one simply omits its handler, and a reader
  * omits the ones they lack permission for.
  *
- * The entrance is a CSS animation rather than framer-motion: this bar is reachable from three
+ * The entrance is a CSS animation rather than framer-motion: this bar is reachable from four
  * list pages, and an animation library on that path costs every one of them ~40 modules of page
  * weight for one fade. The trade is that dismissal is instant — an exit animation needs presence
  * tracking, which is the part that pulls the library back in.
@@ -74,6 +76,7 @@ export function ResourceActionBar({
   onMove,
   moveOptions,
   onDelete,
+  deleteLabel = 'Delete',
   isLoading = false,
   maxSelectable,
   className,
@@ -135,7 +138,7 @@ export function ResourceActionBar({
           {onDelete && (
             <ActionButton
               icon={Trash}
-              label='Delete'
+              label={deleteLabel}
               onClick={onDelete}
               disabled={actionsDisabled}
             />

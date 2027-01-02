@@ -559,7 +559,8 @@ async function gcsXmlApiRequest(
       new Error(
         `GCS XML API ${method} ${query.split('&')[0]} failed for ${key}: ${response.status} ${response.statusText}${errorBody ? ` – ${errorBody.slice(0, 500)}` : ''}`
       ),
-      { statusCode: response.status }
+      /** A missing upload and a missing bucket both answer 404; only the body says which. */
+      { statusCode: response.status, code: /<Code>([^<]+)<\/Code>/.exec(errorBody)?.[1] }
     )
   }
 

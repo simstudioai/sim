@@ -49,7 +49,7 @@ describe('large execution payload store', () => {
   beforeEach(() => {
     clearLargeValueCacheForTests()
     mockUploadFile.mockImplementation(async ({ customKey }) => ({ key: customKey }))
-    mockAddLargeValueReference.mockResolvedValue(undefined)
+    mockAddLargeValueReference.mockResolvedValue(true)
     mockRegisterLargeValueOwner.mockResolvedValue(true)
     mockDeleteFiles.mockResolvedValue({ deleted: 1, failed: [] })
     mockDeleteFileMetadata.mockResolvedValue(true)

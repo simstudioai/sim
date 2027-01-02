@@ -69,4 +69,17 @@ export const logOperations = {
     principalKinds: ['session', 'delegated'],
     delegatedServices: ['executor'],
   }),
+  /**
+   * Permanent deletion, so workspace admin is only the floor: the use case also requires an owner or
+   * admin of the organization the workspace belongs to.
+   */
+  // permission-group-exempt: organization owners and admins set the permission groups, so a group has nobody here to withhold this from
+  purge: defineWorkspaceOperation({
+    id: 'logs.purge',
+    oauthScope: 'api:write',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    capability: 'none',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
+  }),
 } as const

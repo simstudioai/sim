@@ -57,6 +57,7 @@ import {
 import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-recovery-event'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
 import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
+import { UPLOAD_SWEEP_EVENT } from '@/lib/logs/purge/upload-sweep-event'
 import {
   MEETING_DOC_RECONCILE_EVENT,
   MEETING_DOC_RETIRE_EVENT,
@@ -410,6 +411,13 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     load: async () => {
       const { accountStorageSweepOutboxHandlers } = await import('@/lib/users/storage-sweep')
       return accountStorageSweepOutboxHandlers
+    },
+  },
+  {
+    events: [UPLOAD_SWEEP_EVENT],
+    load: async () => {
+      const { uploadSweepOutboxHandlers } = await import('@/lib/logs/purge/upload-sweep')
+      return uploadSweepOutboxHandlers
     },
   },
   {

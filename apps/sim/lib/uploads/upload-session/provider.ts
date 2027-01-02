@@ -14,7 +14,7 @@ import {
 } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { getErrorMessage } from '@sim/utils/errors'
+import { describeError, getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import {
   getStorageConfig,
@@ -22,6 +22,7 @@ import {
   USE_GCS_STORAGE,
   USE_S3_STORAGE,
 } from '@/lib/uploads/config'
+import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
 import { UPLOAD_DIR_SERVER } from '@/lib/uploads/core/setup.server'
 import {
   LOCAL_MULTIPART_ROOT,
@@ -506,14 +507,27 @@ export async function deleteProviderObjectVersion(params: {
   })
 }
 
-export async function abortProviderUpload(params: {
+interface AbortProviderUploadParams {
   provider: UploadStorageProvider
   method: 'put' | 'multipart'
   providerUploadId: string | null
   uploadId: string
   key: string
   context: StorageContext
-}): Promise<void> {
+}
+
+/** Deletes the parts an upload stored. Safe to repeat: an upload that is already gone is aborted. */
+export async function abortProviderUpload(params: AbortProviderUploadParams): Promise<void> {
+  try {
+    await abortStoredParts(params)
+  } catch (error) {
+    const { code, name } = describeError(error)
+    if (code !== 'NoSuchUpload' && name !== 'NoSuchUpload' && !isObjectNotFoundError(error))
+      throw error
+  }
+}
+
+async function abortStoredParts(params: AbortProviderUploadParams): Promise<void> {
   if (params.provider === 'local') {
     await rm(localPartsDirectory(params.uploadId), { recursive: true, force: true })
     return

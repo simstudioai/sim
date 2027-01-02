@@ -5,6 +5,7 @@ import { generateShortId } from '@sim/utils/id'
 import { omit } from '@sim/utils/object'
 import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { getRecordedJobFailureError } from '@/lib/core/async-jobs/recorded-failure'
+import { jobNamesRuns } from '@/lib/core/async-jobs/run-references'
 import {
   AsyncJobEnqueueError,
   type EnqueueOptions,
@@ -484,14 +485,7 @@ export class DatabaseJobQueue implements JobQueueBackend {
             inArray(asyncJobs.status, [JOB_STATUS.PENDING, JOB_STATUS.PROCESSING]),
             inArray(asyncJobs.type, [...allowedJobTypes]),
             and(
-              or(
-                sql`${asyncJobs.metadata}->>'executionId' = ${binding.executionId}`,
-                sql`${asyncJobs.metadata}->'correlation'->>'executionId' = ${binding.executionId}`,
-                sql`${asyncJobs.payload}->>'executionId' = ${binding.executionId}`,
-                sql`${asyncJobs.payload}->>'parentExecutionId' = ${binding.executionId}`,
-                sql`${asyncJobs.payload}->>'resumeExecutionId' = ${binding.executionId}`,
-                sql`${asyncJobs.payload}->'correlation'->>'executionId' = ${binding.executionId}`
-              ),
+              jobNamesRuns([binding.executionId]),
               or(
                 sql`${asyncJobs.metadata}->>'workflowId' = ${binding.workflowId}`,
                 sql`${asyncJobs.metadata}->'correlation'->>'workflowId' = ${binding.workflowId}`,

@@ -13,6 +13,7 @@ import {
   ListFilter,
   Redo,
   SquareArrowUpRight,
+  Trash,
   X,
 } from '@sim/emcn'
 import type { WorkflowLogSummary } from '@/lib/api/contracts/logs'
@@ -37,6 +38,10 @@ interface LogRowContextMenuProps {
   isRetryPending?: boolean
   isFilteredByThisWorkflow: boolean
   hasActiveFilters: boolean
+  /** Omitted for anyone who may not purge logs. */
+  onPurge?: () => void
+  /** How many logs the purge acts on: the whole selection when this row is part of one. */
+  purgeCount: number
 }
 
 /**
@@ -62,6 +67,8 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
   isRetryPending = false,
   isFilteredByThisWorkflow,
   hasActiveFilters,
+  onPurge,
+  purgeCount,
 }: LogRowContextMenuProps) {
   const hasExecutionId = Boolean(log?.executionId)
   const hasWorkflow = Boolean(log?.workflow?.id || log?.workflowId)
@@ -131,8 +138,7 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
           <Eye />
           Open snapshot
         </DropdownMenuItem>
-        {/* Stops acting on this run and starts acting on the page's filters — the
-            second of the two scope changes this menu has. */}
+        {/* Stops acting on this run and starts acting on the page's filters. */}
         {(!isFilteredByThisWorkflow || hasActiveFilters) && <DropdownMenuSeparator />}
         {!isFilteredByThisWorkflow && (
           <DropdownMenuItem disabled={!hasWorkflow} onSelect={onToggleWorkflowFilter}>
@@ -145,6 +151,15 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
             <X />
             Clear filters
           </DropdownMenuItem>
+        )}
+        {onPurge && hasExecutionId && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onPurge}>
+              <Trash />
+              {purgeCount > 1 ? `Purge ${purgeCount} logs` : 'Purge log'}
+            </DropdownMenuItem>
+          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

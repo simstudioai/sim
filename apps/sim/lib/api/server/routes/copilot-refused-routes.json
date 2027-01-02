@@ -20,6 +20,11 @@
     "operation": "files.versions.download"
   },
   {
+    "method": "POST",
+    "path": "/api/v2/logs/purge",
+    "operation": "logs.purge"
+  },
+  {
     "method": "GET",
     "path": "/api/v2/meta",
     "operation": "meta.capabilities.read"

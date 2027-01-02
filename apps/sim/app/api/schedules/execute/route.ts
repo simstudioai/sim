@@ -44,6 +44,7 @@ import {
   unregisterManualExecutionAborter,
 } from '@/lib/execution/manual-cancellation'
 import { runJobLane } from '@/lib/mothership/jobs/lane'
+import { findPurgedExecutions } from '@/lib/workflows/executor/execution-id-claim'
 import {
   buildCarrierReconciledMetadata,
   carrierNotReconciledSql,
@@ -453,18 +454,20 @@ function classifyScheduleRecoveryEvidence(
  * Turns a carrier and its persisted execution log into the single outcome both
  * recovery paths act on. A log belonging to another workflow counts as no
  * evidence, and a carrier the queue already cancelled resolves as a
- * cancellation when its execution left no log behind.
+ * cancellation when its execution left no log behind. So does a run whose log
+ * was `purged`: how it ended is gone, and must not count as a failure.
  */
 function buildScheduleRecoveryEvidence(
   payload: ScheduleRecoveryMetadata | null,
   executionLog: { workflowId: string | null; status: string } | null | undefined,
-  carrierStatus: string
+  carrierStatus: string,
+  purged: boolean
 ): ScheduleRecoveryEvidence {
   const ownLog =
     executionLog && executionLog.workflowId === payload?.workflowId ? executionLog : null
   const evidence = classifyScheduleRecoveryEvidence(ownLog?.status ?? null, Boolean(ownLog))
 
-  if (!evidence.logFound && carrierStatus === JOB_STATUS.CANCELLED) {
+  if (!evidence.logFound && (purged || carrierStatus === JOB_STATUS.CANCELLED)) {
     return { outcome: 'cancelled', executionStatus: null, logFound: false }
   }
 
@@ -704,10 +707,16 @@ async function reconcileExistingScheduleJob(params: {
       cronExpression: schedule.cronExpression ?? undefined,
       timezone: schedule.timezone,
     } satisfies ScheduleRecoveryMetadata)
+  const executionLog = await getScheduleExecutionLog(validMetadata)
+  const purged =
+    !executionLog && validMetadata?.executionId
+      ? await findPurgedExecutions([validMetadata.executionId])
+      : []
   const evidence = buildScheduleRecoveryEvidence(
     validMetadata,
-    validMetadata ? await getScheduleExecutionLog(validMetadata) : null,
-    job.status
+    executionLog,
+    job.status,
+    purged.length > 0
   )
   const { disabled } = await applyScheduleRecoveryAccounting({
     payload: recoveryPayload,
@@ -872,13 +881,18 @@ async function recoverStaleDatabaseScheduleJobs(now: Date): Promise<void> {
             .where(inArray(workflowExecutionLogs.executionId, executionIds))
         : []
     const executionLogsById = new Map(executionLogs.map((log) => [log.executionId, log]))
+    const unloggedIds = executionIds.filter((executionId) => !executionLogsById.has(executionId))
+    const purgedIds = new Set(
+      unloggedIds.length > 0 ? await findPurgedExecutions(unloggedIds, tx) : []
+    )
 
     for (const row of claimedRows) {
       const payload = payloads.get(row.id) ?? null
       const recoveryEvidence = buildScheduleRecoveryEvidence(
         payload,
         payload?.executionId ? executionLogsById.get(payload.executionId) : null,
-        row.status
+        row.status,
+        Boolean(payload?.executionId && purgedIds.has(payload.executionId))
       )
 
       const knownOutcome = recoveryEvidence.outcome !== 'indeterminate'

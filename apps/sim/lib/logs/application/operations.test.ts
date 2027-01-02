@@ -24,7 +24,7 @@ describe('logs operation registry', () => {
     expect(logOperations.readStats.delegatedServices).toEqual(['copilot'])
 
     for (const operation of Object.values(logOperations)) {
-      expect(operation.minimumRole).toBe('read')
+      expect(operation.minimumRole).toBe(operation.id === 'logs.purge' ? 'admin' : 'read')
     }
   })
 

@@ -402,7 +402,8 @@ const S3_DELETE_OBJECTS_MAX_KEYS = 1000
  */
 export async function deleteManyFromS3(
   keys: string[],
-  customConfig?: S3Config
+  customConfig?: S3Config,
+  signal?: AbortSignal
 ): Promise<{ failed: Array<{ key: string; error: string }> }> {
   const failed: Array<{ key: string; error: string }> = []
   if (keys.length === 0) return { failed }
@@ -420,7 +421,8 @@ export async function deleteManyFromS3(
             Objects: chunk.map((Key) => ({ Key })),
             Quiet: true,
           },
-        })
+        }),
+        ...(signal ? [{ abortSignal: signal }] : [])
       )
       for (const error of response.Errors ?? []) {
         if (error.Key) {

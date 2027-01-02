@@ -13,6 +13,15 @@ export interface ExecutionContext {
   executionId: string
 }
 
+/** Folder one workflow's part of a run stores its files and values under. */
+export function executionFolder({
+  workspaceId,
+  workflowId,
+  executionId,
+}: ExecutionContext): string {
+  return `execution/${workspaceId}/${workflowId}/${executionId}/`
+}
+
 /**
  * Generate the deterministic storage key for a large-value execution payload.
  * Format: execution/workspace_id/workflow_id/execution_id/large-value-<id>.json
@@ -24,9 +33,7 @@ export interface ExecutionContext {
  * re-storing the same payload must be idempotent.
  */
 export function generateLargeValuePayloadKey(context: ExecutionContext, id: string): string {
-  const { workspaceId, workflowId, executionId } = context
-  const safeFileName = buildStorageKeySegment('', `large-value-${id}.json`)
-  return `execution/${workspaceId}/${workflowId}/${executionId}/${safeFileName}`
+  return `${executionFolder(context)}${buildStorageKeySegment('', `large-value-${id}.json`)}`
 }
 
 /**
@@ -47,9 +54,7 @@ export function generateUniqueExecutionFileKey(
   context: ExecutionContext,
   fileName: string
 ): string {
-  const { workspaceId, workflowId, executionId } = context
-  const safeFileName = buildStorageKeySegment('', fileName)
-  return `execution/${workspaceId}/${workflowId}/${executionId}/${generateId()}/${safeFileName}`
+  return `${executionFolder(context)}${generateId()}/${buildStorageKeySegment('', fileName)}`
 }
 
 /**

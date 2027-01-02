@@ -52,6 +52,37 @@ During manual or chat runs, the workflow builder's console highlights the active
 
 On Sim Cloud, the **Free** plan keeps logs for 30 days. Paid plans and billing-disabled deployments have no default expiry. Organization or workspace policies can set a retention window; expired logs are deleted permanently. See [Data retention](/platform/enterprise/data-retention).
 
+## Purge logs
+
+Organization owners and **Admins** can permanently delete the logs of chosen runs without waiting for retention, for example when a person asks you to remove what they sent. Workspace **Admins** who don't hold one of those organization roles can't purge, and neither can anyone in a workspace that belongs to no organization. A purge can't be undone.
+
+1. In **Logs**, right-click a run, or select several runs with their checkboxes.
+2. Choose **Purge log** from the menu, or **Purge** in the bar at the bottom of the page.
+3. Select **Purge** to confirm.
+
+To purge by run ID, up to 100 at a time, use [Purge logs](/api-reference/logs/purgeLogs) in the API or [`sim logs purge`](/cli/logs) with a personal API key or an OAuth login. Workspace API keys are refused.
+
+A purge deletes each run's log, inputs, outputs, trace, and files, and those of the child workflows and custom blocks it ran. Another run that was given one of those files can no longer open it. When a log is reported as purged, that content is gone, except for what is listed below. Sim keeps the run's usage charges and adds an [audit log](/platform/enterprise/audit-logs) entry with who purged, when, and the run IDs. Neither holds run content.
+
+A run is refused while it, or a custom block run it started, is still running or paused. Cancel it or wait for it to finish, then purge it. Allow a minute after a run ends, or five after a cancel, while Sim saves the last of its log. If some of a run's content can't be deleted, Sim keeps its log and says so; purge the run again to finish.
+
+### What a purge doesn't remove
+
+Each message a person sends can start a run of its own, and its text can end up outside the run's log. Check these separately:
+
+- **Agent memory.** An agent with [memory](/workflows/blocks/agent#memory) keeps the conversation for later runs. Delete it with the [Memory](/integrations/memory) block.
+- **Anything a run wrote** to tables, files, or knowledge bases.
+- **Conversations in Chat.** Delete the conversation itself. Deleted conversations, tables, and files are kept until [soft deletion cleanup](/platform/enterprise/data-retention#soft-deletion-cleanup) removes them, and **Enterprise** has no default window.
+- **Other runs with the same text**, such as a run started through the API by this one, or a rerun with the same input. Purge those too.
+- **Large values another run or agent memory still uses.** The result says how many were kept. Purging the last run that uses a value deletes it. If only agent memory used it, delete the memory and purge the run again. For a custom block run, use its run ID from the audit log, in the workspace that publishes the block.
+- **What a custom block run left after its own log expired**, when the workspace that publishes the block keeps logs for less time. Retention removes it about seven days after that log.
+- **The workflow builder's console**, which keeps recent runs in the browser of the person who ran them.
+- **Workflow test reports**, which repeat the values a test checked.
+- **The workflow itself**, including text typed into its blocks and the saved copy a run used.
+- **Database backups, background job records, and Sim's operational records**, until they expire. Sim no longer returns the input or output of a purged run's background job.
+- **Data already sent out** by data drains, exports, webhooks, or notifications.
+- **Copies held by model providers and other services** the run called.
+
 ## Related docs
 
 - [Debug a run](/logs-debugging) for tracing errors through resolved values

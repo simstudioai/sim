@@ -623,6 +623,20 @@ export async function cancelPendingMarkersForGovernedSubject(
 }
 
 /**
+ * Clears what `runIds` reported on the cells they filled. The cells keep their values and run state,
+ * so the table does not run them again.
+ */
+export async function clearRunOutputFromCells(
+  trx: DbOrTx,
+  runIds: readonly string[]
+): Promise<void> {
+  await trx
+    .update(tableRowExecutions)
+    .set({ error: null, blockErrors: {}, enrichmentDetails: null })
+    .where(inArray(tableRowExecutions.executionId, [...runIds]))
+}
+
+/**
  * Strips the given workflow group ids from every row's executions on a table —
  * used by the column / group delete paths so stale running/queued exec records
  * don't linger and inflate counters after the group is gone. The caller wraps

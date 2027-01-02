@@ -640,6 +640,28 @@ export function containsUserFileWithMetadata(value: unknown): boolean {
   return Object.values(value).some((entry) => containsUserFileWithMetadata(entry))
 }
 
+/** Deletes an execution's cached base64 entries, returns how many, and throws when Redis could not. */
+export async function deleteExecutionBase64Cache(executionId: string): Promise<number> {
+  const redis = getRedisClient()
+  const budgetEntries = await redis.hgetall(getBudgetIndexKey(executionId))
+  let deletedCount = 0
+  for (const [fileKey, rawEntry] of Object.entries(budgetEntries ?? {})) {
+    const budgetEntry = parseBudgetEntry(rawEntry)
+    if (!budgetEntry) continue
+    const cleanupResult = await cleanupBudgetEntry(
+      redis,
+      executionId,
+      fileKey,
+      rawEntry,
+      budgetEntry
+    )
+    if (cleanupResult.claimed) {
+      deletedCount += cleanupResult.deletedCount
+    }
+  }
+  return deletedCount
+}
+
 /**
  * Cleans up base64 cache entries for a specific execution.
  * Should be called at the end of workflow execution.
@@ -648,24 +670,7 @@ export async function cleanupExecutionBase64Cache(executionId: string): Promise<
   const logger = createLogger('UserFileBase64')
 
   try {
-    const redis = getRedisClient()
-    const budgetEntries = await redis.hgetall(getBudgetIndexKey(executionId))
-    let deletedCount = 0
-    for (const [fileKey, rawEntry] of Object.entries(budgetEntries ?? {})) {
-      const budgetEntry = parseBudgetEntry(rawEntry)
-      if (!budgetEntry) continue
-      const cleanupResult = await cleanupBudgetEntry(
-        redis,
-        executionId,
-        fileKey,
-        rawEntry,
-        budgetEntry
-      )
-      if (cleanupResult.claimed) {
-        deletedCount += cleanupResult.deletedCount
-      }
-    }
-
+    const deletedCount = await deleteExecutionBase64Cache(executionId)
     if (deletedCount > 0) {
       logger.info(`Cleaned up ${deletedCount} base64 cache entries for execution ${executionId}`)
     }

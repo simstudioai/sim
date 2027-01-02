@@ -39,8 +39,9 @@ clicked. That is the whole test — one question, asked the same way in every me
 | **Destroys or detaches** it (delete, leave, close, hide, remove) | yes |
 
 Most row menus only ever have the one transition, so they carry one rule, immediately before
-`Delete`. A menu that also filters the page or inserts siblings carries two. Nothing carries
-more, because there is no third thing a menu acts on.
+`Delete`. A menu that also filters the page or inserts siblings carries two. Only the logs row
+menu carries three: it leads with a group of its own (below), filters the page, and ends with
+`Purge Log`.
 
 Do **not** band by verb. "Navigation", "status", "edit", "copy" are categories of *what the verb
 is*, not of *what it touches*, and the user meets no such taxonomy anywhere else — every toolbar
@@ -49,8 +50,9 @@ in different groups depending on which siblings happened to be visible.
 
 The consequential group trails in almost every menu. It leads in exactly one: the **logs row
 menu**, where `Retry` and `Cancel Run` act on the run itself and are the primary actions on a
-failure, so they sit on top with the rule beneath them. Ordering follows the surface (see "The
-rule" above); the separator fences whichever end that group occupies.
+failure, so they sit on top with the rule beneath them; its destructive `Purge Log` still trails.
+Ordering follows the surface (see "The rule" above); the separator fences whichever end that group
+occupies.
 
 A group whose items are merely *disabled* still gets no extra rule — `disabled` is not a group.
 
@@ -62,11 +64,12 @@ Open in new tab │─── Rename, Lock │─── Duplicate, Export │─�
 Open in new tab, Rename, Lock, Duplicate, Export │─── Delete
 ```
 
-**Worked examples.** The logs row menu carries two: `Retry, Cancel Run │ Copy Run ID, Copy Link,
-Open Workflow, Open Snapshot │ Filter by Workflow, Clear Filters` — the run, then this log, then
-the page. The table row and column menus carry two: the rule before `Insert row above` /
-`Insert column left` is where the menu stops acting on the clicked cell and starts creating
-siblings. Every other row menu in the app has only the destructive transition, so it carries one.
+**Worked examples.** The logs row menu carries three: `Retry, Cancel Run │ Copy Run ID, Copy Link,
+Open Workflow, Open Snapshot │ Filter by Workflow, Clear Filters │ Purge Log`. It acts on the run,
+then this log, then the page, then destroys the log. The table row and column menus carry two: the
+rule before `Insert row above` / `Insert column left` is where the menu stops acting on the clicked
+cell and starts creating siblings. Every other row menu in the app has only the destructive
+transition, so it carries one.
 
 **The one standing exception: menus that emulate a native menu.** The text-editor menu
 (`editor-context-menu.tsx`), the terminal menu (`terminal-context-menu.tsx`), and the browser

@@ -5,15 +5,19 @@ import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/work
 import { and, eq, isNull } from 'drizzle-orm'
 import type { CreateInternalFileUploadBody } from '@/lib/api/contracts/upload-sessions'
 import type { WorkspaceOperation } from '@/lib/core/application'
+import type { ExecutionContext } from '@/lib/uploads/contexts/execution/utils'
 import { assertWorkspaceFileFolderTarget } from '@/lib/uploads/contexts/workspace'
 import {
+  abortUploadSession,
   assertUploadSessionAuthBinding,
+  type CreatedUploadSession,
   createUploadSession,
   UploadSessionError,
   type UploadSessionRecord,
 } from '@/lib/uploads/upload-session/service'
 import { isImageFileType } from '@/lib/uploads/utils/file'
 import { validateAttachmentFileType } from '@/lib/uploads/utils/validation'
+import { isAnyExecutionPurged } from '@/lib/workflows/executor/execution-id-claim'
 import {
   authorizeWorkspaceFileAccess,
   WORKSPACE_FILES_DELEGATION_AUDIENCE,
@@ -99,19 +103,35 @@ export async function createPurposeUploadSession(
         localOrigin,
       })
     case 'execution_attachment':
-      await requireExecutionPermission(userId, body.workflowId, body.workspaceId)
-      return createUploadSession({
-        purpose: body.purpose,
-        workspaceId: body.workspaceId,
-        workflowId: body.workflowId,
-        executionId: body.executionId,
-        userId,
-        fileName: body.name,
-        contentType: body.contentType,
-        fileSize: body.size,
-        localOrigin,
-      })
+      return createExecutionUploadSession(userId, body, localOrigin)
   }
+}
+
+async function createExecutionUploadSession(
+  userId: string,
+  body: Extract<CreateInternalFileUploadBody, { purpose: 'execution_attachment' }>,
+  localOrigin: string
+): Promise<CreatedUploadSession> {
+  await requireExecutionPermission(userId, body)
+  const session = await createUploadSession({
+    purpose: body.purpose,
+    workspaceId: body.workspaceId,
+    workflowId: body.workflowId,
+    executionId: body.executionId,
+    userId,
+    fileName: body.name,
+    contentType: body.contentType,
+    fileSize: body.size,
+    localOrigin,
+  })
+  try {
+    /** A purge that began since the check above may not have seen this session. */
+    await requireUnpurgedExecution(body.executionId)
+  } catch (error) {
+    await abortUploadSession(session)
+    throw error
+  }
+  return session
 }
 
 /**
@@ -141,11 +161,11 @@ export async function reauthorizeUploadPurpose(
       await requireWorkspacePermission(userId, requireSessionScope(session.workspaceId), 'admin')
       return
     case 'execution_attachment':
-      await requireExecutionPermission(
-        userId,
-        requireSessionScope(session.workflowId),
-        requireSessionScope(session.workspaceId)
-      )
+      await requireExecutionPermission(userId, {
+        workspaceId: requireSessionScope(session.workspaceId),
+        workflowId: requireSessionScope(session.workflowId),
+        executionId: requireSessionScope(session.executionId),
+      })
       return
   }
 }
@@ -222,8 +242,7 @@ async function requireWorkspacePermission(
 
 async function requireExecutionPermission(
   userId: string,
-  workflowId: string,
-  signedWorkspaceId: string
+  { workspaceId, workflowId, executionId }: ExecutionContext
 ): Promise<void> {
   const authorization = await authorizeWorkflowByWorkspacePermission({
     workflowId,
@@ -236,9 +255,16 @@ async function requireExecutionPermission(
   if (!authorization.allowed) {
     throw new UploadSessionError('forbidden', authorization.message ?? 'Workflow access denied')
   }
-  if (authorization.workflow.workspaceId !== signedWorkspaceId) {
+  if (authorization.workflow.workspaceId !== workspaceId) {
     throw new UploadSessionError('forbidden', 'Workflow does not belong to the upload workspace')
   }
+  await requireUnpurgedExecution(executionId)
+}
+
+/** An upload still open when its run was purged would bring content back. */
+async function requireUnpurgedExecution(executionId: string): Promise<void> {
+  if (await isAnyExecutionPurged([executionId]))
+    throw new UploadSessionError('conflict', 'The logs of this run were purged')
 }
 
 function requireSessionScope(value: string | null, label = 'scope'): string {

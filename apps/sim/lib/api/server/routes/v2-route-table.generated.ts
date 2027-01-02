@@ -313,6 +313,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
     load: () => import('@/app/api/v2/logs/[runId]/route'),
   },
   {
+    pattern: '/api/v2/logs/purge',
+    load: () => import('@/app/api/v2/logs/purge/route'),
+  },
+  {
     pattern: '/api/v2/logs/stats',
     load: () => import('@/app/api/v2/logs/stats/route'),
   },

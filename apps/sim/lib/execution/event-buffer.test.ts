@@ -48,6 +48,7 @@ afterEach(() => {
 
 import {
   createExecutionEventWriter,
+  deleteExecutionStream,
   flushExecutionStreamReplayBuffer,
   initializeExecutionStreamMeta,
   markExecutionStreamTerminal,
@@ -453,6 +454,13 @@ describe('execution event buffer', () => {
     await expect(resetExecutionStreamBuffer('exec-1')).resolves.toBe(true)
 
     expect(releasedBytes).toBe(256)
+  })
+
+  it('does not delete a stream whose budget owner could not be read', async () => {
+    mockRedis.hgetall.mockRejectedValueOnce(new Error('redis unavailable'))
+
+    await expect(deleteExecutionStream('exec-1')).rejects.toThrow('redis unavailable')
+    expect(mockRedis.eval).not.toHaveBeenCalled()
   })
 
   it('surfaces execution memory limit errors when the Redis budget is exceeded', async () => {

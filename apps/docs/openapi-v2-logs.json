@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sim API v2 — Logs",
-    "description": "Version 2 of the Sim REST API for workflow execution logs: listing and sorting runs with filters, retrieving complete diagnostic run snapshots, and reading bucketed execution statistics.",
+    "description": "Version 2 of the Sim REST API for workflow execution logs: listing and sorting runs with filters, retrieving complete diagnostic run snapshots, reading bucketed execution statistics, and permanently purging the logs of chosen runs.",
     "version": "2.0.0",
     "contact": {
       "name": "Sim Support",
@@ -23,7 +23,7 @@
   "tags": [
     {
       "name": "Logs",
-      "description": "Query workflow execution logs and retrieve complete run diagnostics."
+      "description": "Query workflow execution logs, retrieve complete run diagnostics, and purge chosen logs."
     }
   ],
   "security": [
@@ -798,6 +798,112 @@
           }
         }
       }
+    },
+    "/api/v2/logs/purge": {
+      "post": {
+        "operationId": "purgeLogs",
+        "summary": "Purge logs",
+        "description": "Permanently delete the logs of up to 100 runs, with their inputs, outputs, traces, and files, and the custom block runs they started. Only an owner or admin of the workspace's organization can purge; workspace API keys are rejected. Read each run's `outcome`: a `200` does not mean every run was purged. Runs in progress, paused, or just ended are refused. Purging a `failed` run again finishes it. Backups, exports, conversation memory, and Chat are not reached.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "logs.purge",
+        "x-oauth-scope": "api:write",
+        "tags": ["Logs"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The workspace, and the runs whose logs to delete permanently.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurgeLogsRequest"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "workspaceId": "a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64",
+                    "runIds": ["e4f8d2b6-9a1c-4e3d-8b7f-5c0a2d9e6f13"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How the purge ended for each run.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2PurgeLogsResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "results": [
+                          {
+                            "runId": "e4f8d2b6-9a1c-4e3d-8b7f-5c0a2d9e6f13",
+                            "outcome": "purged",
+                            "message": null,
+                            "customBlockRunCount": 0,
+                            "keptValueCount": 0
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -955,6 +1061,22 @@
               "error": {
                 "code": "PAYLOAD_TOO_LARGE",
                 "message": "Request body is too large"
+              }
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "The request uses an unsupported media type.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/V2Error"
+            },
+            "example": {
+              "error": {
+                "code": "UNSUPPORTED_MEDIA_TYPE",
+                "message": "Request body must be sent as application/json"
               }
             }
           }
@@ -2263,6 +2385,119 @@
               },
               "segmentMs": 600000
             }
+          }
+        ]
+      },
+      "V2PurgeLogsData": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "runId": {
+                  "type": "string",
+                  "description": "The run ID as requested."
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": ["purged", "not_found", "refused", "failed"],
+                  "description": "`purged`: the log and its content are gone. `not_found`: the workspace has no log for this run, because it was already purged, has expired, or belongs to another workspace. `refused`: nothing was deleted, because the run, or a custom block run it started, has not finished or ended moments ago, or because the ID belongs to a resume of another run. `failed`: some content could not be deleted and the log was kept; purge the run again to finish."
+                },
+                "message": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Why the run was not purged. `null` when it was."
+                },
+                "customBlockRunCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Runs of custom blocks that this run started and that were purged with it."
+                },
+                "keptValueCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Stored values kept because a run outside this request, or a conversation memory, still uses them."
+                }
+              },
+              "required": ["runId", "outcome", "message", "customBlockRunCount", "keptValueCount"],
+              "additionalProperties": false
+            },
+            "description": "One entry for each run in the request, in the order the runs were named."
+          }
+        },
+        "required": ["results"],
+        "additionalProperties": false,
+        "title": "Purge logs data",
+        "description": "How the purge ended for each run."
+      },
+      "V2PurgeLogsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2PurgeLogsData"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Purge logs response",
+        "description": "How the purge ended for each run.",
+        "examples": [
+          {
+            "data": {
+              "results": [
+                {
+                  "runId": "e4f8d2b6-9a1c-4e3d-8b7f-5c0a2d9e6f13",
+                  "outcome": "purged",
+                  "message": null,
+                  "customBlockRunCount": 0,
+                  "keptValueCount": 0
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "PurgeLogsRequest": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Workspace whose Logs page lists the runs."
+          },
+          "runIds": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            },
+            "description": "Runs to purge, by run ID, up to 100 entries. A repeated ID is purged and reported once."
+          }
+        },
+        "required": ["workspaceId", "runIds"],
+        "additionalProperties": false,
+        "title": "Purge logs request",
+        "description": "The workspace, and the runs whose logs to delete permanently.",
+        "examples": [
+          {
+            "workspaceId": "a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64",
+            "runIds": ["e4f8d2b6-9a1c-4e3d-8b7f-5c0a2d9e6f13"]
           }
         ]
       }
