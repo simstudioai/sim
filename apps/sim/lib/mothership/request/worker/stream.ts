@@ -134,7 +134,8 @@ function backendErrorMessage(status: number, body: string): string {
 export function workerFailureCopy(error: unknown): string | undefined {
   return error instanceof CopilotBackendError ||
     error instanceof WorkerUnreachableError ||
-    error instanceof WorkerStreamInterruptedError
+    error instanceof WorkerStreamInterruptedError ||
+    error instanceof StreamEndedWithoutTerminalError
     ? error.message
     : undefined
 }
