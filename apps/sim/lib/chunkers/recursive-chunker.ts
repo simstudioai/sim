@@ -180,16 +180,24 @@ export class RecursiveChunker {
     const prefixToken = keep === 'prefix' ? separator.slice(1) : ''
     const suffixToken = keep === 'suffix' ? separator.trimEnd() : ''
 
-    const rawParts = Array.from(iterateLiteralParts(text, separator))
+    const iterator = iterateLiteralParts(text, separator)
+    let current = iterator.next()
+    let partIndex = 0
     let currentChunk = ''
 
-    for (let i = 0; i < rawParts.length; i++) {
-      let part = rawParts[i]
+    while (!current.done) {
+      const next = iterator.next()
+      let part = current.value
+      const isFirst = partIndex === 0
+      const isLast = next.done === true
+      partIndex++
+      current = next
+
       if (!part.trim()) continue
 
-      if (keep === 'prefix' && i > 0) {
+      if (keep === 'prefix' && !isFirst) {
         part = prefixToken + part
-      } else if (keep === 'suffix' && i < rawParts.length - 1) {
+      } else if (keep === 'suffix' && !isLast) {
         part = part + suffixToken
       }
 
