@@ -748,3 +748,66 @@ describe('disclosure-chevron', () => {
     expect(hits('apps/sim/app/workspace/row.test.tsx', source, 'disclosure-chevron')).toEqual([])
   })
 })
+
+describe('touch-size', () => {
+  const FILE = 'apps/sim/app/workspace/[workspaceId]/components/thing/thing.tsx'
+
+  it('flags a call site sizing a control up for touch, under any variants', () => {
+    const source = [
+      "const a = <Button className='pointer-coarse:size-11' />",
+      "const b = <Chip className='flex max-md:pointer-coarse:size-11' />",
+      "const c = cn('md:hidden', 'max-md:pointer-coarse:size-11')",
+    ].join('\n')
+    expect(hits(FILE, source, 'touch-size')).toEqual([
+      'pointer-coarse:size-11',
+      'max-md:pointer-coarse:size-11',
+      'max-md:pointer-coarse:size-11',
+    ])
+  })
+
+  it("leaves other touch sizing, plain sizes and emcn's own source alone", () => {
+    const source =
+      "const a = 'size-11 max-md:size-11 pointer-coarse:h-11 pointer-coarse:min-h-11 pointer-coarse:size-12'"
+    expect(hits(FILE, source, 'touch-size')).toEqual([])
+    expect(
+      hits(
+        'packages/emcn/src/components/details-panel/details-panel.tsx',
+        "const a = 'max-md:pointer-coarse:size-11'",
+        'touch-size'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('composer-frame', () => {
+  it('flags a hand-rolled composer frame outside the shared shell', () => {
+    const source = "const a = <div className='relative rounded-composer border p-3' />"
+    expect(
+      hits('apps/sim/app/(interfaces)/chat/components/input/input.tsx', source, 'composer-frame')
+    ).toEqual(['rounded-composer'])
+    expect(
+      hits(
+        'apps/sim/app/o/[organizationId]/components/search-input-bar.tsx',
+        source,
+        'composer-frame'
+      )
+    ).toEqual(['rounded-composer'])
+  })
+
+  it('leaves the shared shell and other radii alone', () => {
+    expect(
+      hits(
+        'apps/sim/components/chat/composer/composer-frame.tsx',
+        "const a = 'rounded-composer border'",
+        'composer-frame'
+      )
+    ).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/page.tsx',
+        "const a = 'rounded-2xl rounded-lg'",
+        'composer-frame'
+      )
+    ).toEqual([])
+  })
+})
