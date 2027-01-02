@@ -1629,3 +1629,44 @@ describe('busy-reason-literal', () => {
     ).toEqual([])
   })
 })
+
+describe('selection-summary', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/run.tsx'
+
+  it('flags a count summary handed to a picker trigger, through a local too', () => {
+    const source = [
+      'const a = <ChipCombobox overlayContent={<span>{deps.length === 0 ? "Pick" : `${deps.length} selected`}</span>} />',
+      'const b = <ChipDropdown displayLabel={`${value.length} selected`} />',
+      'const label = useMemo(() => (ids.length > 1 ? `${ids.length} selected` : ids[0]), [ids])',
+      'const c = <Combobox overlayLabel={label} />',
+      'const props = { overlayContent: <span>{count} selected</span> }',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'selection-summary')).toEqual([1, 2, 3, 5])
+  })
+
+  it('flags a count with a plural noun and selected anywhere in a UI module', () => {
+    const source = 'function serversLabel(n: number) { return `${n} servers selected` }'
+    expect(hits(COMPONENT, source, 'selection-summary')).toEqual(['<n> servers selected'])
+  })
+
+  it('leaves selection bars, other trigger text, emcn and non-UI modules alone', () => {
+    const bar = [
+      'const label = `${formatCount(selectedCount)} selected`',
+      'const el = <span>{formatCount(count)} selected</span>',
+      'const chip = <Chip label={`${countLabel(cells, "cell")} selected`} />',
+      'const picker = <ChipCombobox overlayContent={selectedNames} overlayLabel="All selected" />',
+      'const warning = `${running.length} selected terminals have a running process`',
+    ].join('\n')
+    expect(hits(COMPONENT, bar, 'selection-summary')).toEqual([])
+    const trigger = 'const d = <ChipDropdown displayLabel={`${value.length} selected`} />'
+    expect(
+      hits(
+        'packages/emcn/src/components/chip-dropdown/chip-dropdown.tsx',
+        trigger,
+        'selection-summary'
+      )
+    ).toEqual([])
+    const noun = 'const a = `${n} servers selected`'
+    expect(hits('apps/sim/lib/mcp/servers.ts', noun, 'selection-summary')).toEqual([])
+  })
+})

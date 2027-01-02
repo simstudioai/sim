@@ -181,6 +181,14 @@
  *   `??`/`||`, a template's static tail) that ends in `(optional)`. A required field passes
  *   `required` (the title's `*` and `aria-required`); an optional one carries no marker. The
  *   public pages are `@sim/auth-ui`, whose `AuthField` has no `required` mark to set against.
+ * - `selection-summary` (`emcn-components.md` "Combobox" and "ChipDropdown"): in a UI module, a
+ *   picker's trigger text written by hand: a count followed by ` selected` (a template's tail or
+ *   JSX text after an interpolation) in an `overlayContent`, `overlayLabel` or `displayLabel`
+ *   (a JSX attribute or object key, following a local it names), and anywhere a count followed by
+ *   a plural noun and ` selected` (`${n} servers selected`). Every multi-select picker's trigger
+ *   reads the picked option's label for one and `N selected` for more, which `selectionSummary`
+ *   from `@sim/emcn` writes and Combobox and ChipDropdown already show. A selection bar's
+ *   `N selected` is not a picker's and is not read.
  * - `busy-reason-literal` (`sim-ui-copy.md` "Tooltip"): the string `'Wait for the current change to
  *   finish'` in an `apps/sim` or emcn module anywhere but its one definition, emcn's
  *   `export const BUSY_DISABLED_REASON` in `chip-modal.tsx`. Every control paused by a change in flight gives the same reason, so the copies
@@ -253,6 +261,8 @@ const FIXES = {
     'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat`/`NumberFormat`/`RelativeTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
   'optional-marker':
     "Drop `(optional)` from the field's title or label: an optional field carries no marker, and a field the form can't submit without passes `required` (the title's `*` and `aria-required`) (.claude/rules/sim-styling.md \"Chip Components (consumer usage)\").",
+  'selection-summary':
+    'Drop the hand-written trigger text: Combobox and ChipDropdown already show the picked label for one and `N selected` for more. Where a picker must name its picks itself, write `selectionSummary(count, firstLabel)` from `@sim/emcn` (.claude/rules/emcn-components.md "Combobox").',
   'busy-reason-literal':
     'Import `BUSY_DISABLED_REASON` from `@sim/emcn` instead of retyping `\'Wait for the current change to finish\'` (.claude/rules/sim-ui-copy.md "Tooltip").',
 }
@@ -2414,6 +2424,74 @@ function findOptionalMarkers(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** The text after a count in a hand-written picker summary: ` selected` or ` servers selected`. */
+const COUNT_SELECTED = /^\s+(?:[a-z]+s\s+)?selected\s*$/
+/** The same tail with a plural noun, which no selection bar writes: ` servers selected`. */
+const COUNT_NOUN_SELECTED = /^\s+[a-z]+s\s+selected\s*$/
+/** Props and keys that replace a picker's trigger text. */
+const TRIGGER_TEXT_PROPS = new Set(['overlayContent', 'overlayLabel', 'displayLabel'])
+
+/** Each `${count} selected` tail (template or JSX) under `node`, as the text that follows the count. */
+function countSelectedTails(node: Node | undefined): Array<{ node: Node; text: string }> {
+  const tails: Array<{ node: Node; text: string }> = []
+  walk(node, (inner) => {
+    if (inner.type === 'TemplateLiteral') {
+      const quasis = inner.quasis as Node[]
+      for (const quasi of quasis.slice(1)) {
+        const text = (quasi.value as { cooked: string }).cooked
+        if (COUNT_SELECTED.test(text)) tails.push({ node: inner, text })
+      }
+    } else if (inner.type === 'JSXElement' || inner.type === 'JSXFragment') {
+      const children = inner.children as Node[]
+      children.forEach((child, index) => {
+        if (index === 0 || children[index - 1].type !== 'JSXExpressionContainer') return
+        if (child.type === 'JSXText' && COUNT_SELECTED.test(child.value as string)) {
+          tails.push({ node: inner, text: (child.value as string).trim() })
+        }
+      })
+    }
+  })
+  return tails
+}
+
+/** Hand-written picker trigger summaries; see `selection-summary` above. */
+function findSelectionSummaries(file: string, program: Node): Violation[] {
+  const locals = new Map<string, Node>()
+  walk(program, (node) => {
+    const id = node.id as Node | undefined
+    if (node.type === 'VariableDeclarator' && id?.type === 'Identifier' && node.init) {
+      locals.set(id.name as string, node.init as Node)
+    }
+  })
+  const flagged = new Set<Node>()
+  const violations: Violation[] = []
+  const flag = ({ node, text }: { node: Node; text: string }) => {
+    if (flagged.has(node)) return
+    flagged.add(node)
+    violations.push({
+      rule: 'selection-summary',
+      file,
+      line: lineOf(node),
+      detail: `<n> ${text.trim()}`,
+    })
+  }
+  walk(program, (node) => {
+    const value =
+      node.type === 'JSXAttribute' && TRIGGER_TEXT_PROPS.has(jsxAttributeName(node) ?? '')
+        ? attributeExpression(node)
+        : node.type === 'ObjectProperty' && TRIGGER_TEXT_PROPS.has(propertyKeyName(node) ?? '')
+          ? (node.value as Node)
+          : undefined
+    if (!value) return
+    const named = value.type === 'Identifier' ? locals.get(value.name as string) : undefined
+    for (const tail of countSelectedTails(named ?? value)) flag(tail)
+  })
+  for (const tail of countSelectedTails(program)) {
+    if (COUNT_NOUN_SELECTED.test(tail.text)) flag(tail)
+  }
+  return violations.sort((a, b) => a.line - b.line)
+}
+
 /** The reason every control paused by a change in flight gives. */
 const BUSY_REASON = 'Wait for the current change to finish'
 /** The module that holds the busy reason's one definition. */
@@ -2613,6 +2691,10 @@ const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) => f.ui && !isPublicPage(f.path, f.source) && /\(optional\)/i.test(f.source),
     find: (f, program) => findOptionalMarkers(f.path, program),
+  },
+  {
+    wants: (f) => f.ui && /\bselected\b/.test(f.source),
+    find: (f, program) => findSelectionSummaries(f.path, program),
   },
   {
     wants: (f) =>
