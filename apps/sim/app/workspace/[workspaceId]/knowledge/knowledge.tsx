@@ -91,6 +91,8 @@ import {
 import KnowledgeLoading from '@/app/workspace/[workspaceId]/knowledge/loading'
 import { canDeleteKnowledgeBase } from '@/app/workspace/[workspaceId]/knowledge/permissions'
 import {
+  type KnowledgeConnectorFilter,
+  type KnowledgeContentFilter,
   knowledgeListPreferenceConfig,
   knowledgeParsers,
   knowledgeSortParams,
@@ -130,17 +132,30 @@ const SEARCH_COLUMNS: ResourceColumn[] = [...KNOWLEDGE_BASE_COLUMNS, FOLDER_LOCA
 
 const KNOWLEDGE_BASE_ICON = <Database className='size-3.5' />
 
-const CONNECTOR_FILTER_OPTIONS: ChipDropdownOption[] = [
+const CONNECTOR_FILTER_OPTIONS: ChipDropdownOption<KnowledgeConnectorFilter>[] = [
   { value: 'all', label: 'All' },
   { value: 'connected', label: 'With sources' },
   { value: 'unconnected', label: 'Without sources' },
 ]
 
-const CONTENT_FILTER_OPTIONS: ChipDropdownOption[] = [
+const CONTENT_FILTER_OPTIONS: ChipDropdownOption<KnowledgeContentFilter>[] = [
   { value: 'all', label: 'All' },
   { value: 'has-docs', label: 'Has documents' },
   { value: 'empty', label: 'Empty' },
 ]
+
+/** A single-value filter as the list preference's array: `all` is no filter. */
+function preferenceValues(value: string): string[] {
+  return value === 'all' ? [] : [value]
+}
+
+/** The remembered bucket among `options`, or `null` (the URL default, `all`) when none is. */
+function filterFromPreference<T extends string>(
+  options: readonly ChipDropdownOption<T>[],
+  values: readonly string[]
+): T | null {
+  return options.find((option) => option.value === values[0])?.value ?? null
+}
 
 /** This list's private drag MIME, so a drag started on another list is never mistaken for one
  *  of these rows. */
@@ -314,8 +329,8 @@ function KnowledgeContent() {
     () => ({
       sort: { column: sortColumn, direction: sortDirection },
       filters: {
-        connector: connectorFilter,
-        content: contentFilter,
+        connector: preferenceValues(connectorFilter),
+        content: preferenceValues(contentFilter),
         owner: ownerFilter,
       },
     }),
@@ -325,8 +340,8 @@ function KnowledgeContent() {
   const applyListPreference = useCallback(
     (preference: ResourceListPreference) => {
       void setKnowledgeFilters({
-        connector: [...preference.filters.connector],
-        content: [...preference.filters.content],
+        connector: filterFromPreference(CONNECTOR_FILTER_OPTIONS, preference.filters.connector),
+        content: filterFromPreference(CONTENT_FILTER_OPTIONS, preference.filters.content),
         owner: [...preference.filters.owner],
       })
       applyUrlSort(preference.sort.column, preference.sort.direction)
@@ -348,11 +363,11 @@ function KnowledgeContent() {
   })
 
   const setConnectorFilter = useCallback(
-    (next: string[]) => setListFilter('connector', next),
+    (next: KnowledgeConnectorFilter) => setListFilter('connector', preferenceValues(next)),
     [setListFilter]
   )
   const setContentFilter = useCallback(
-    (next: string[]) => setListFilter('content', next),
+    (next: KnowledgeContentFilter) => setListFilter('content', preferenceValues(next)),
     [setListFilter]
   )
   const setOwnerFilter = useCallback(
@@ -549,22 +564,14 @@ function KnowledgeContent() {
       getSearchText: (kb) => [kb.name, kb.description],
     })
 
-    if (connectorFilter.length > 0) {
-      result = result.filter((kb) => {
-        const hasConnectors = (kb.connectorTypes?.length ?? 0) > 0
-        if (connectorFilter.includes('connected') && hasConnectors) return true
-        if (connectorFilter.includes('unconnected') && !hasConnectors) return true
-        return false
-      })
+    if (connectorFilter !== 'all') {
+      const wantsConnectors = connectorFilter === 'connected'
+      result = result.filter((kb) => ((kb.connectorTypes?.length ?? 0) > 0) === wantsConnectors)
     }
 
-    if (contentFilter.length > 0) {
-      const docCount = (kb: KnowledgeBaseData) => kb.docCount ?? 0
-      result = result.filter((kb) => {
-        if (contentFilter.includes('has-docs') && docCount(kb) > 0) return true
-        if (contentFilter.includes('empty') && docCount(kb) === 0) return true
-        return false
-      })
+    if (contentFilter !== 'all') {
+      const wantsDocuments = contentFilter === 'has-docs'
+      result = result.filter((kb) => ((kb.docCount ?? 0) > 0) === wantsDocuments)
     }
 
     if (ownerFilter.length > 0) {
@@ -1303,7 +1310,7 @@ function KnowledgeContent() {
   )
 
   const hasActiveFilters =
-    connectorFilter.length > 0 || contentFilter.length > 0 || ownerFilter.length > 0
+    connectorFilter !== 'all' || contentFilter !== 'all' || ownerFilter.length > 0
 
   const filterContent = useMemo(
     () => (
@@ -1312,8 +1319,8 @@ function KnowledgeContent() {
           <ChipDropdown
             aria-label='Sources'
             options={CONNECTOR_FILTER_OPTIONS}
-            value={connectorFilter[0] ?? 'all'}
-            onChange={(value) => setConnectorFilter(value === 'all' ? [] : [value])}
+            value={connectorFilter}
+            onChange={setConnectorFilter}
             align='start'
             fullWidth
           />
@@ -1322,8 +1329,8 @@ function KnowledgeContent() {
           <ChipDropdown
             aria-label='Content'
             options={CONTENT_FILTER_OPTIONS}
-            value={contentFilter[0] ?? 'all'}
-            onChange={(value) => setContentFilter(value === 'all' ? [] : [value])}
+            value={contentFilter}
+            onChange={setContentFilter}
             align='start'
             fullWidth
           />
@@ -1378,19 +1385,17 @@ function KnowledgeContent() {
 
   const filterTags: FilterTag[] = useMemo(() => {
     const tags: FilterTag[] = []
-    if (connectorFilter.length > 0) {
-      const label =
-        connectorFilter.length === 1
-          ? `Sources: ${connectorFilter[0] === 'connected' ? 'With sources' : 'Without sources'}`
-          : `Sources: ${connectorFilter.length} selected`
-      tags.push({ label, onRemove: () => setConnectorFilter([]) })
+    if (connectorFilter !== 'all') {
+      tags.push({
+        label: `Sources: ${connectorFilter === 'connected' ? 'With sources' : 'Without sources'}`,
+        onRemove: () => setConnectorFilter('all'),
+      })
     }
-    if (contentFilter.length > 0) {
-      const label =
-        contentFilter.length === 1
-          ? `Content: ${contentFilter[0] === 'has-docs' ? 'Has documents' : 'Empty'}`
-          : `Content: ${contentFilter.length} selected`
-      tags.push({ label, onRemove: () => setContentFilter([]) })
+    if (contentFilter !== 'all') {
+      tags.push({
+        label: `Content: ${contentFilter === 'has-docs' ? 'Has documents' : 'Empty'}`,
+        onRemove: () => setContentFilter('all'),
+      })
     }
     if (ownerFilter.length > 0) {
       tags.push({

@@ -61,7 +61,9 @@ function normalizePreference(
       config.filterKeys.map((key) => {
         const allowed = config.filterValues?.[key]
         const values = preference.filters[key]
-        return [key, allowed ? values.filter((value) => allowed.includes(value)) : [...values]]
+        const kept = allowed ? values.filter((value) => allowed.includes(value)) : [...values]
+        const isSingleValue = config.singleValueFilterKeys?.includes(key) ?? false
+        return [key, isSingleValue && kept.length > 1 ? [] : kept]
       })
     ),
   }
