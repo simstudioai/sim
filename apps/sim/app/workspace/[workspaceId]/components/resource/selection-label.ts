@@ -9,16 +9,6 @@ export function deleteTitle(count: number, name: string, nouns: string): string 
   return count === 1 ? `Delete ${name}` : `Delete ${formatCount(count)} ${nouns}`
 }
 
-/**
- * Names a multi-row selection for a confirmation prompt: one row reads as itself, several read
- * as a count. Shared so the wording stays identical across every resource list — the phrasing
- * appears in destructive confirms, where an inconsistency reads as a different action.
- */
-export function selectionLabel(count: number, firstName: string | undefined): string {
-  if (count === 1) return firstName ?? 'selected item'
-  return `${formatCount(count)} selected items`
-}
-
 export function selectionActionLabel(
   action: string,
   selectedCount: number,
