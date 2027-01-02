@@ -16,6 +16,7 @@ import {
   getChatResourceSelectionId,
   type MothershipResource,
 } from '@/lib/mothership/resources/types'
+import { CHAT_PANEL_SIDE_MIN_WIDTH } from '@/app/workspace/[workspaceId]/home/components/chat-panel-layout'
 import {
   type ResourceEventOptions,
   shouldActivateResourceEvent,
@@ -33,8 +34,8 @@ import {
 import { isMobileViewport, useIsMobile } from '@/hooks/use-is-mobile'
 import { getSidebarFoldWidth, useSidebarStore } from '@/stores/sidebar/store'
 
-/** Narrowest chat area whose halves still hold a readable conversation and resource side by side. */
-const SIDE_BY_SIDE_MIN_WIDTH = 760
+/** Narrowest chat area that still holds a readable conversation and resource side by side. */
+const SIDE_BY_SIDE_MIN_WIDTH = 2 * CHAT_PANEL_SIDE_MIN_WIDTH
 
 interface ResourcePanelControllerOptions {
   /**
@@ -154,17 +155,27 @@ export function useResourcePanelController({
   }, [])
 
   /**
-   * A panel opening in a chat too narrow for the split, which folding the sidebar to its rail
-   * would make room for, folds it until the panel closes. The fold never touches the saved
-   * preference, and a sidebar the user reopens stays open.
+   * An open panel in a chat too narrow for the split, which folding the sidebar to its rail would
+   * make room for, folds it until the panel closes: on opening, and when the window narrows while
+   * the panel is open. The fold never touches the saved preference, and a sidebar the user reopens
+   * stays open until the panel closes.
    */
+  const sidebarFoldedRef = useRef(false)
+  const panelOpenOnScreen = !isResourceCollapsed && ownsUrl && !isCompactLayout
   useLayoutEffect(() => {
-    if (isResourceCollapsed || !ownsUrl || isCompactLayout || panelFitsRef.current) return
+    if (!panelOpenOnScreen) return
+    return () => {
+      if (!sidebarFoldedRef.current) return
+      sidebarFoldedRef.current = false
+      useSidebarStore.getState().setPanelFolded(false)
+    }
+  }, [panelOpenOnScreen])
+  useLayoutEffect(() => {
+    if (!panelOpenOnScreen || panelFits || sidebarFoldedRef.current) return
     if (chatAreaWidthRef.current + getSidebarFoldWidth() < SIDE_BY_SIDE_MIN_WIDTH) return
-    const { setPanelFolded } = useSidebarStore.getState()
-    setPanelFolded(true)
-    return () => setPanelFolded(false)
-  }, [isResourceCollapsed, ownsUrl, isCompactLayout])
+    sidebarFoldedRef.current = true
+    useSidebarStore.getState().setPanelFolded(true)
+  }, [panelOpenOnScreen, panelFits])
 
   /**
    * Reveals, activates or marks a resource the agent touched. `opensWhenNarrow` lets the panel open
@@ -298,7 +309,7 @@ export function useChatResourcePanel(
     chatAreaRef,
     onDesktopTabEvent,
   } = controller
-  /** Whether the open panel takes the whole chat area; every open starts at half. */
+  /** Whether the open panel takes the whole chat area; every open starts beside the chat. */
   const [isFullscreen, setFullscreen] = useState(false)
   effectiveActiveResourceIdRef.current = activeResourceId
   const resourceAttentionChatIdRef = useRef(resolvedChatId)

@@ -14,9 +14,9 @@ import {
 const SCOPE = 'chat-panel-fixture'
 
 /**
- * The resource panel's two sizes beside a chat column, with a native browser page laid over the
- * panel's body the way the browser session lays it, so the desktop spec can check the page follows
- * every size change.
+ * The resource panel beside a chat column, at its default half and expanded, with a native browser
+ * page laid over the panel's body the way the browser session lays it, so the desktop spec can
+ * check the page follows every size change.
  */
 function ChatPanelFixture() {
   const host = useRef<HTMLDivElement>(null)
