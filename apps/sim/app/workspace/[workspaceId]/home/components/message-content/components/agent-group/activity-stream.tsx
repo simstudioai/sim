@@ -5,7 +5,7 @@ import { ActivityStatus, type ActivityStatusProps } from '@/components/ui/activi
 import {
   ActivityDisclosure,
   type ActivityDisclosureProps,
-} from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/activity-disclosure'
+} from '@/components/chat/activity-disclosure'
 
 const ACTIVITY_UPDATE_INTERVAL_MS = 1000
 

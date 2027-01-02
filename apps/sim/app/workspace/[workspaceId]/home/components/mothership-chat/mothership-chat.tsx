@@ -68,7 +68,7 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { watchLabel } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
-import { JumpToLatest } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
+import { JumpToLatest } from '@/components/chat/jump-to-latest'
 import {
   prepareCopyableMarkdown,
   toCopyableMarkdown,

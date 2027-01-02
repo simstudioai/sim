@@ -18,7 +18,7 @@ import {
   type TranscriptRow,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
-import { JumpToLatest } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
+import { JumpToLatest } from '@/components/chat/jump-to-latest'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 
 /** The timestamp column, which a line still being spoken also leaves blank at the same width. */
