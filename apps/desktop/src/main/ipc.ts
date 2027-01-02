@@ -2254,9 +2254,30 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       gate: 'app-origin',
       requires: 'terminal',
       passSender: true,
-      handler: (sender, focused, rawScope) => {
+      handler: (sender, focused, rawScope, shellFocused) => {
         const scope = rendererScope(terminalScopeBySender, sender as WebContents, rawScope)
-        if (scope) deps.terminal.setPanelFocused(scope, focused === true, sender as WebContents)
+        if (scope) {
+          deps.terminal.setPanelFocused(
+            scope,
+            focused === true,
+            sender as WebContents,
+            shellFocused === true
+          )
+        }
+      },
+    },
+    'terminal:handles-commands': {
+      kind: 'send',
+      gate: 'app-origin',
+      requires: 'terminal',
+      passSender: true,
+      handler: (sender, commands) => {
+        if (Array.isArray(commands)) {
+          deps.terminal.setHandledCommands(
+            sender as WebContents,
+            commands.filter((command): command is string => typeof command === 'string')
+          )
+        }
       },
     },
     'terminal:visible': {

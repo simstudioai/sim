@@ -258,6 +258,7 @@ export class TerminalService {
   /** Insertion-ordered, which is also the tab order the user sees. */
   private readonly sessions = new Map<string, TerminalSession>()
   private activeId: string | null = null
+  private readonly pendingCloseConfirmations = new Set<string>()
   private agentActiveId: string | null = null
   private activeTerminalUserSelected = false
   /** True while tearing every shell down, so an exit does not respawn one. */
@@ -276,6 +277,8 @@ export class TerminalService {
    * nobody was looking at.
    */
   private focusOwner: WebContents | null = null
+  /** Whether the focus owner's keyboard is in a shell, not the panel's chrome. */
+  private shellFocused = false
   private releaseFocusListeners: (() => void) | null = null
   /** Renderer currently displaying this terminal panel, independent of DOM focus. */
   private visibleOwner: WebContents | null = null
@@ -668,14 +671,16 @@ export class TerminalService {
    * to the renderer that made the focus claim, so the same xterm action serves
    * native accelerators and the terminal's own menu. Closing a terminal with a
    * command still running goes to the renderer too, so the keyboard and the
-   * tab's close button ask through the same in-app confirmation. Reopening
-   * creates a fresh shell in the last closed terminal's directory; a dead
-   * process itself cannot be restored.
+   * tab's close button ask through the same in-app confirmation; a web build
+   * that cannot ask gets `confirmCloseRunning`, the shell's own dialog, instead.
+   * Reopening creates a fresh shell in the last closed terminal's directory; a
+   * dead process itself cannot be restored.
    */
   handleFocusedShortcut(
     shortcut: FocusedResourceShortcut,
     ownerWindow: BrowserWindow | null,
-    emitRendererCommand: (command: TerminalShortcutCommand, terminalId: string) => void
+    emitRendererCommand: (command: TerminalShortcutCommand, terminalId: string) => void,
+    confirmCloseRunning?: (running: string, shell: string) => Promise<boolean>
   ): boolean {
     // Hard reload and history have no terminal meaning — leave them to the Browser or shell.
     if (shortcut === 'hard-reload' || shortcut === 'back' || shortcut === 'forward') {
@@ -708,12 +713,15 @@ export class TerminalService {
         if (cwd !== undefined) this.openTerminal(cwd || undefined)
         return true
       }
-      case 'close-tab':
-        if (this.activeId) {
-          if (this.sessions.get(this.activeId)?.isBusy) emitRendererCommand('close', this.activeId)
-          else this.closeTerminal(this.activeId)
-        }
+      case 'close-tab': {
+        const active = this.activeId ? this.sessions.get(this.activeId) : undefined
+        if (!this.activeId || !active) return true
+        if (!active.isBusy) this.closeTerminal(this.activeId)
+        else if (confirmCloseRunning) {
+          void this.confirmCloseRunningTerminal(active, confirmCloseRunning)
+        } else emitRendererCommand('close', this.activeId)
         return true
+      }
       case 'reload-or-clear':
         if (this.activeId) {
           this.clearScrollback(this.activeId)
@@ -733,9 +741,35 @@ export class TerminalService {
    * back here and hands its shell the control byte the key would have typed.
    */
   forwardReadlineKey(ownerWindow: BrowserWindow | null, key: ReadlineMenuKey): boolean {
-    if (!this.activeId || !this.ownsInteraction(ownerWindow)) return false
+    if (!this.activeId || !this.hasShellKeyboard(ownerWindow)) return false
     this.write(this.activeId, READLINE_CONTROL_BYTES[key])
     return true
+  }
+
+  /** Whether a shell itself, not the panel's chrome, has the keyboard in `ownerWindow`. */
+  hasShellKeyboard(ownerWindow: BrowserWindow | null): boolean {
+    return this.shellFocused && this.ownsInteraction(ownerWindow)
+  }
+
+  /** Closes a running terminal once the shell's own dialog confirms, if it is still the same. */
+  private async confirmCloseRunningTerminal(
+    terminal: TerminalSession,
+    confirm: (running: string, shell: string) => Promise<boolean>
+  ): Promise<void> {
+    const id = this.activeId
+    if (!id || this.pendingCloseConfirmations.has(id)) return
+    const running = terminal.foreground ?? 'A process'
+    this.pendingCloseConfirmations.add(id)
+    try {
+      if (!(await confirm(running, terminal.shellProgram))) return
+      if (this.sessions.get(id) !== terminal) return
+      if (terminal.isBusy && (terminal.foreground ?? 'A process') !== running) return
+      this.closeTerminal(id)
+    } catch {
+      logger.warn('Could not confirm closing the running terminal')
+    } finally {
+      this.pendingCloseConfirmations.delete(id)
+    }
   }
 
   /**
@@ -747,7 +781,7 @@ export class TerminalService {
    * never runs the renderer's cleanup, so without that binding the flag latched
    * true forever and Cmd-W destroyed an invisible shell.
    */
-  setPanelFocused(focused: boolean, owner?: WebContents | null): void {
+  setPanelFocused(focused: boolean, owner?: WebContents | null, shellFocused = false): void {
     if (!focused) {
       // Only the holder may release. Every renderer reports its own blur — a
       // second window switching away from its terminal, or tearing its panel
@@ -765,6 +799,7 @@ export class TerminalService {
     // renderer behind it there is nothing that could ever release it.
     if (!owner || owner.isDestroyed()) return
     this.focusOwner = owner
+    this.shellFocused = shellFocused
     this.activeTerminalUserSelected = true
     const release = () => this.setPanelFocused(false, owner)
     const onNavigate = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
@@ -846,6 +881,7 @@ export class TerminalService {
     this.releaseFocusListeners?.()
     this.releaseFocusListeners = null
     this.focusOwner = null
+    this.shellFocused = false
   }
 
   private releaseVisibleOwner(): void {

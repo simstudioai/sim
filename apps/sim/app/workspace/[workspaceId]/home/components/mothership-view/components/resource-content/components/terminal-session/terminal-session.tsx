@@ -776,7 +776,11 @@ export function TerminalSession({ visible, scopeId, addsToChat = true }: Termina
     if (!visible || suspended) return
     const panel = panelRef.current
     if (!panel) return
-    return trackPanelFocus(panel, (focused) => reportTerminalFocused(focused, scopeId))
+    return trackPanelFocus(
+      panel,
+      (focused, shellFocused) => reportTerminalFocused(focused, scopeId, shellFocused),
+      (target) => target.classList.contains('xterm-helper-textarea')
+    )
   }, [visible, suspended, scopeId])
 
   useEffect(() => {

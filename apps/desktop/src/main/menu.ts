@@ -37,6 +37,8 @@ export interface MenuDeps {
    * focused terminal's shell; false when no terminal holds the keyboard.
    */
   forwardReadlineKey: (win: BrowserWindow | null, key: ReadlineMenuKey) => boolean
+  /** Whether a terminal's shell itself (not its panel chrome) has the keyboard in `win`. */
+  shellHasKeyboard: (win: BrowserWindow | null) => boolean
   toggleSidebar: () => void
   openSearch: () => void
   signOut: () => void
@@ -313,7 +315,11 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
       visible: false,
       click: (_item, focusedWindow) => {
         const win = focusedMainOrFallback(focusedWindow)
-        if (win) deps.handleFocusedResourceShortcut(win, 'reopen-closed-tab')
+        if (!win) return
+        /* Bare Ctrl+T is the shell's on Windows, so there Ctrl+Shift+T opens a terminal, as in
+           Windows Terminal. */
+        const shortcut = isWindows && deps.shellHasKeyboard(win) ? 'new-tab' : 'reopen-closed-tab'
+        deps.handleFocusedResourceShortcut(win, shortcut)
       },
     },
     {
@@ -342,6 +348,23 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
         win.close()
       }),
     },
+    /* Bare Ctrl+W is the shell's on Windows, so there Ctrl+Shift+W closes a terminal, as in
+       Windows Terminal. */
+    ...(isWindows
+      ? [
+          {
+            label: 'Close Terminal',
+            accelerator: 'Ctrl+Shift+W',
+            visible: false,
+            click: (_item, focusedWindow) => {
+              const win = focusedMainOrFallback(focusedWindow)
+              if (win && deps.shellHasKeyboard(win)) {
+                deps.handleFocusedResourceShortcut(win, 'close-tab')
+              }
+            },
+          } satisfies MenuItemConstructorOptions,
+        ]
+      : []),
   ]
 
   return {

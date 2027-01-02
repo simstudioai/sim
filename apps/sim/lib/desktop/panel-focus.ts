@@ -24,27 +24,33 @@
  */
 export function trackPanelFocus(
   panel: HTMLElement,
-  reportFocus: (focused: boolean) => void
+  reportFocus: (focused: boolean, onKeyboardTarget: boolean) => void,
+  /** Picks the panel's own keyboard target (a terminal's shell) out of the rest of its chrome. */
+  isKeyboardTarget: (target: Element) => boolean = () => false
 ): () => void {
   // Deduped: these listeners see every pointerdown and focus move in the whole
   // app, and each report is an IPC hop whose handler re-registers listeners on
   // the main thread. Only transitions are worth sending.
   let reported: boolean | null = null
+  let reportedKeyboardTarget = false
   const updateFocusOwner = (target: EventTarget | null) => {
     const owns = target instanceof Node && panel.contains(target)
-    if (owns === reported) return
+    const onKeyboardTarget = owns && target instanceof Element && isKeyboardTarget(target)
+    if (owns === reported && onKeyboardTarget === reportedKeyboardTarget) return
     reported = owns
-    reportFocus(owns)
+    reportedKeyboardTarget = onKeyboardTarget
+    reportFocus(owns, onKeyboardTarget)
   }
   const handlePointerDown = (event: PointerEvent) => updateFocusOwner(event.target)
   const handleFocusIn = (event: FocusEvent) => updateFocusOwner(event.target)
   const handleWindowBlur = () => {
+    reportedKeyboardTarget = false
     if (reported !== true) {
       reported = false
       return
     }
     reported = false
-    reportFocus(false)
+    reportFocus(false, false)
   }
   const handleWindowFocus = () => updateFocusOwner(document.activeElement)
   document.addEventListener('pointerdown', handlePointerDown, true)
@@ -58,6 +64,6 @@ export function trackPanelFocus(
     window.removeEventListener('focus', handleWindowFocus)
     // Unconditional: the panel is going away, so the shell must not be left
     // holding a claim for it even if nothing inside it was ever focused.
-    reportFocus(false)
+    reportFocus(false, false)
   }
 }

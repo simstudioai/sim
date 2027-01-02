@@ -166,14 +166,27 @@ export function onTerminalData(
  * routing. Menu accelerators are global, so this claim must survive transient
  * focus moves through the panel chrome.
  */
-export function reportTerminalFocused(focused: boolean, scopeId = currentTerminalScopeId()): void {
-  bridge()?.setFocused(focused, scopeId)
+export function reportTerminalFocused(
+  focused: boolean,
+  scopeId = currentTerminalScopeId(),
+  shellFocused = false
+): void {
+  bridge()?.setFocused(focused, scopeId, shellFocused)
 }
 
 /** Tells the shell which terminal panel is visibly open for tab shortcuts. */
 export function reportTerminalVisible(visible: boolean, scopeId = currentTerminalScopeId()): void {
   bridge()?.setVisible?.(visible, scopeId)
 }
+
+/** Every menu command a terminal view acts on, so the shell hands it `close` too. */
+const HANDLED_SHORTCUT_COMMANDS: readonly TerminalShortcutCommand[] = [
+  'clear',
+  'close',
+  'zoom-in',
+  'zoom-out',
+  'zoom-reset',
+]
 
 /** Subscribes to menu shortcuts routed to one focused terminal scope. */
 export function onTerminalShortcutCommand(
@@ -186,7 +199,7 @@ export function onTerminalShortcutCommand(
       if (eventScopeId !== scopeId) return
       if (eventTerminalId !== undefined && eventTerminalId !== terminalId) return
       callback(command)
-    }) ?? (() => {})
+    }, HANDLED_SHORTCUT_COMMANDS) ?? (() => {})
   )
 }
 
