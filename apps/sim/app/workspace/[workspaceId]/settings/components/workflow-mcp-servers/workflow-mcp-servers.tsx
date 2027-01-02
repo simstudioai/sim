@@ -730,7 +730,7 @@ function ServerDetailView({
                     ))}
                   </div>
                 ) : (
-                  <EmptyLine>No inputs for this workflow</EmptyLine>
+                  <EmptyLine>This workflow has no inputs</EmptyLine>
                 )
               })()}
             </ChipModalField>
@@ -923,7 +923,7 @@ export function WorkflowMcpServers() {
   const actions: SettingsAction[] = canAdmin
     ? [
         {
-          label: 'New server',
+          label: 'New MCP server',
           icon: Plus,
           variant: 'primary',
           onSelect: () => setShowAddModal(true),
