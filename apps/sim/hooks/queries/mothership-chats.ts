@@ -48,6 +48,7 @@ import {
 import { isStreamBatchEvent, type StreamBatchEvent } from '@/lib/mothership/request/session/types'
 import type { MothershipResource } from '@/lib/mothership/resources/types'
 import { recentlyDeletedKeys } from '@/hooks/queries/utils/recently-deleted-keys'
+import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import { useMothershipEffortStore } from '@/stores/mothership-effort/store'
 import { useMothershipQueueStore } from '@/stores/mothership-queue/store'
 
@@ -641,6 +642,7 @@ export function useDeleteMothershipChat(owner?: MothershipChatOwner) {
       await suspendDesktopChatScopes(chatId)
       queryClient.removeQueries({ queryKey: mothershipChatKeys.detail(chatId) })
       useMothershipQueueStore.getState().clearChat(chatId)
+      useMothershipDraftsStore.getState().clearChatDrafts(chatId)
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: mothershipChatKeys.ownerLists(owner) })
@@ -690,6 +692,7 @@ export function useDeleteMothershipChats(owner?: MothershipChatOwner) {
           await suspendDesktopChatScopes(chatId)
           queryClient.removeQueries({ queryKey: mothershipChatKeys.detail(chatId) })
           useMothershipQueueStore.getState().clearChat(chatId)
+          useMothershipDraftsStore.getState().clearChatDrafts(chatId)
         })
       )
       const failed = results.find((result) => result.status === 'rejected')
