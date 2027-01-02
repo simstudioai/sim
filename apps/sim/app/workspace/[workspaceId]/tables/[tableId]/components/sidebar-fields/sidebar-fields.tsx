@@ -15,9 +15,8 @@ export function RequiredLabel({
   children: React.ReactNode
 }) {
   return (
-    <Label htmlFor={htmlFor} className='flex items-baseline gap-1.5 whitespace-nowrap'>
+    <Label htmlFor={htmlFor} required className='flex whitespace-nowrap'>
       {children}
-      <span className='ml-0.5'>*</span>
     </Label>
   )
 }

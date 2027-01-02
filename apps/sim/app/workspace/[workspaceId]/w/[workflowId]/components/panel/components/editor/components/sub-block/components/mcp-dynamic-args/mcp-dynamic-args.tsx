@@ -511,11 +511,11 @@ export function McpDynamicArgs({
                 <div className='subblock-content flex flex-col gap-2'>
                   {showLabel && (
                     <div className='flex items-center justify-between gap-1.5'>
-                      <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>
+                      <Label
+                        required={toolSchema.required?.includes(paramName)}
+                        className='whitespace-nowrap'
+                      >
                         {formatParameterLabel(paramName)}
-                        {toolSchema.required?.includes(paramName) && (
-                          <span className='ml-0.5'>*</span>
-                        )}
                       </Label>
                     </div>
                   )}

@@ -249,9 +249,8 @@ const renderLabel = (
 
   return (
     <div className='flex items-center justify-between gap-1.5'>
-      <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>
-        {config.title}
-        {required && <span className='ml-0.5'>*</span>}
+      <div className='flex items-baseline gap-1.5 whitespace-nowrap'>
+        <Label required={required}>{config.title}</Label>
         {labelSuffix}
         {config.type === 'code' && config.language === 'json' && !isValidJson && (
           <Tooltip.Root>
@@ -265,7 +264,7 @@ const renderLabel = (
             </Tooltip.Content>
           </Tooltip.Root>
         )}
-      </Label>
+      </div>
       <div className='flex min-w-0 flex-1 items-center justify-end gap-1'>
         {showCopy && (
           <CopyButton
