@@ -29,7 +29,10 @@ interface ChatSurfaceLifecycleOptions {
   receivesHandoff: boolean
   /** Only a handoff asked for in this mode is taken; without one, any handoff for the owner is. */
   handoffMode?: ChatRequestMode
-  /** What a handed-off send carries unless the handoff says otherwise. */
+  /**
+   * The surface's own send settings (its mode, its search level), which a handed-off send takes
+   * over whatever the handoff recorded: the send runs the way this surface runs.
+   */
   sendDefaults?: Omit<SendPayload, 'content' | 'fileAttachments' | 'contexts'>
   /**
    * Takes live sends other surfaces dispatch while this chat is mounted (the terminal's and a
@@ -71,8 +74,8 @@ export function useChatSurfaceLifecycle({
     (payload: SendPayload, resumeUserMessageId: string | undefined) => {
       onBeforeSend?.()
       const { content, fileAttachments, contexts, ...options } = {
-        ...sendDefaults,
         ...sendPayload(payload),
+        ...sendDefaults,
       }
       void sendMessage(content, fileAttachments, contexts, {
         ...options,
