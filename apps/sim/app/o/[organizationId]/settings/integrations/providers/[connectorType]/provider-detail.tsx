@@ -29,7 +29,10 @@ import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organ
 import { connectedAccountsParam } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
 import { OrganizationSlackAccountRemoval } from '@/app/o/[organizationId]/settings/components/integrations/slack-account-removal'
 import { OrganizationSlackAccountSetup } from '@/app/o/[organizationId]/settings/components/integrations/slack-account-setup'
-import { deleteAction, setupGuideAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  deleteAction,
+  setupGuideAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { SearchSourceSetup } from '@/ee/sim-search/components/integrations/search-source-setup'
@@ -149,9 +152,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
   const { searchDocsUrl } = meta
   const actions: SettingsAction[] = [
     ...createActions,
-    ...(searchDocsUrl
-      ? [setupGuideAction(searchDocsUrl)]
-      : []),
+    ...(searchDocsUrl ? [setupGuideAction(searchDocsUrl)] : []),
     ...removalActions,
   ]
   if (overviewBlocked)

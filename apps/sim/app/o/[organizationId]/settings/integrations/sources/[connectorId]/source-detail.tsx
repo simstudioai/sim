@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { ActivityRow, ChipCopyInput, EmptyLine, BUSY_DISABLED_REASON } from '@sim/emcn'
+import { ActivityRow, BUSY_DISABLED_REASON, ChipCopyInput, EmptyLine } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
@@ -22,6 +22,7 @@ import type { ResourceScope } from '@/lib/core/resource-scope'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { setupGuideAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { ConnectorSettingsFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/connector-settings-fields'
 import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/use-connector-settings-form'
 import { ConnectorActionFeedback } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-actions'
@@ -35,7 +36,6 @@ import {
 } from '@/hooks/queries/kb/connectors'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
-import { setupGuideAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 
 interface OrganizationSourceDetailProps {
   connectorId: string
@@ -222,9 +222,7 @@ function SourcePanel({
                 }
               : action
           ),
-        ...(docsUrl
-          ? [setupGuideAction(docsUrl)]
-          : []),
+        ...(docsUrl ? [setupGuideAction(docsUrl)] : []),
         ...(actions ?? []),
       ]}
     >

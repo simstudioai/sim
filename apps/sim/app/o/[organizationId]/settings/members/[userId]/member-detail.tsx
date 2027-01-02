@@ -232,10 +232,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
                     prefetch={false}
                     className={cn('block min-w-0', titleLinkClass)}
                   >
-                    <OverflowText
-                      label={access.workspaceName}
-                      focusTarget='nearest-interactive'
-                    />
+                    <OverflowText label={access.workspaceName} focusTarget='nearest-interactive' />
                   </Link>
                 }
                 actions={
@@ -269,16 +266,13 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
                         ...(isSelf
                           ? []
                           : [
-                              removeWorkspaceAccessAction(
-                                access,
-                                member.isTeamWorkspaceAdmin,
-                                () =>
-                                  setRemovingFrom({
-                                    userId: member.userId,
-                                    name: displayName,
-                                    workspaceId: access.workspaceId,
-                                    workspaceName: access.workspaceName,
-                                  })
+                              removeWorkspaceAccessAction(access, member.isTeamWorkspaceAdmin, () =>
+                                setRemovingFrom({
+                                  userId: member.userId,
+                                  name: displayName,
+                                  workspaceId: access.workspaceId,
+                                  workspaceName: access.workspaceName,
+                                })
                               ),
                             ]),
                       ]}

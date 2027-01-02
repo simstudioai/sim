@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Badge, ChipConfirmModal, toast, BUSY_DISABLED_REASON } from '@sim/emcn'
+import { Badge, BUSY_DISABLED_REASON, ChipConfirmModal, toast } from '@sim/emcn'
 import { Mail, Plus, Send } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
@@ -34,7 +34,6 @@ interface OrganizationAccountPeopleProps {
   /** The page's view tabs, drawn under its title. */
   tabs?: ReactNode
 }
-
 
 const PERSON_STATUS_BADGES = {
   revoked: { label: 'Revoked', variant: 'gray' },

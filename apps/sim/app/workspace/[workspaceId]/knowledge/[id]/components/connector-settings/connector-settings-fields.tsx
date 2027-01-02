@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from 'react'
 import {
+  BUSY_DISABLED_REASON,
   Chip,
   ChipCombobox,
   ChipDropdown,
   ChipModalError,
   ChipModalField,
-  type ComboboxOption, BUSY_DISABLED_REASON } from '@sim/emcn'
+  type ComboboxOption,
+} from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
@@ -333,7 +335,11 @@ export function ConnectorSettingsFields({
                     : 'Change connection'}
               </Chip>
               {accessDirty && (
-                <Chip onClick={onResetAccess} disabled={isSaving} disabledReason={BUSY_DISABLED_REASON}>
+                <Chip
+                  onClick={onResetAccess}
+                  disabled={isSaving}
+                  disabledReason={BUSY_DISABLED_REASON}
+                >
                   Cancel
                 </Chip>
               )}

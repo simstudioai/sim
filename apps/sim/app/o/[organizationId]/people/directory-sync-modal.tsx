@@ -3,6 +3,7 @@ import {
   activityListClass,
   ActivityRow,
   Badge,
+  BUSY_DISABLED_REASON,
   Chip,
   ChipConfirmModal,
   ChipModal,
@@ -11,7 +12,8 @@ import {
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
-  ChipModalHeader, BUSY_DISABLED_REASON } from '@sim/emcn'
+  ChipModalHeader,
+} from '@sim/emcn'
 import { formatCount, formatDateTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
@@ -42,7 +44,6 @@ const PHASE_LABELS = {
   relationships: 'Reading reporting lines',
   publish: 'Finishing up',
 } as const
-
 
 interface DirectorySyncModalProps {
   organizationId: string

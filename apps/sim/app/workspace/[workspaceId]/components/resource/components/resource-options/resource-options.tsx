@@ -179,188 +179,188 @@ export const ResourceOptions = memo(function ResourceOptions({
     >
       {selection && <span ref={setSelectionStatus} role='status' className='sr-only' />}
       <SelectionStatusRegionContext value={selectionStatus}>
-      <div className='flex flex-wrap items-center gap-x-2 gap-y-2'>
-        {/* One wrap rule on a narrow bar: the search keeps Filter and Sort on its row, and the
+        <div className='flex flex-wrap items-center gap-x-2 gap-y-2'>
+          {/* One wrap rule on a narrow bar: the search keeps Filter and Sort on its row, and the
             page's actions and an aside wrap to the rows below, so the field keeps its
             placeholder and the filters sit in one place on every page. A wide bar stays one row
             while its groups fit beside the search's floor, then the trailing groups wrap. */}
-        {search && <SearchSection search={search} />}
-        {/* What is applied leads the bar, after the search. A rule chip removes its rule; the
+          {search && <SearchSection search={search} />}
+          {/* What is applied leads the bar, after the search. A rule chip removes its rule; the
             compound chip opens the filter panel. */}
-        {hasChips && (
-          <div
-            className={cn(
-              'flex min-w-0 flex-wrap items-center gap-1 @4xl/toolbar:flex-nowrap',
-              search && '@max-4xl/toolbar:order-last @max-4xl/toolbar:basis-full'
-            )}
-          >
-            {filterTags?.map((tag) =>
-              'onRemove' in tag ? (
-                <Chip
-                  key={tag.label}
-                  rightIcon={X}
-                  onClick={tag.onRemove}
-                  className='max-md:max-w-full'
-                >
-                  {tag.label}
-                </Chip>
-              ) : (
-                <Chip key={tag.label} onClick={tag.onOpen} className='max-md:max-w-full'>
-                  {tag.label}
-                </Chip>
-              )
-            )}
-            {sortChip && <SortChip {...sortChip} />}
-          </div>
-        )}
-        {/* A bar with page actions shows the selection in their place, in the end group. Without
+          {hasChips && (
+            <div
+              className={cn(
+                'flex min-w-0 flex-wrap items-center gap-1 @4xl/toolbar:flex-nowrap',
+                search && '@max-4xl/toolbar:order-last @max-4xl/toolbar:basis-full'
+              )}
+            >
+              {filterTags?.map((tag) =>
+                'onRemove' in tag ? (
+                  <Chip
+                    key={tag.label}
+                    rightIcon={X}
+                    onClick={tag.onRemove}
+                    className='max-md:max-w-full'
+                  >
+                    {tag.label}
+                  </Chip>
+                ) : (
+                  <Chip key={tag.label} onClick={tag.onOpen} className='max-md:max-w-full'>
+                    {tag.label}
+                  </Chip>
+                )
+              )}
+              {sortChip && <SortChip {...sortChip} />}
+            </div>
+          )}
+          {/* A bar with page actions shows the selection in their place, in the end group. Without
             them, a narrow bar with a search puts it on its own row, pulled out by the count's
             padding so the count starts on the search's edge, as the aside does below. */}
-        {selection && !hasActions && (
-          <div
-            className={cn(
-              'flex min-w-0 items-center empty:hidden @4xl/toolbar:shrink-0',
-              search &&
-                '@max-lg/toolbar:order-last @max-lg/toolbar:-ml-2 @max-lg/toolbar:basis-full'
-            )}
-          >
-            {selection}
-          </div>
-        )}
-        {/* `ml-auto` moves to the end group when present, so with a search only the trailing
+          {selection && !hasActions && (
+            <div
+              className={cn(
+                'flex min-w-0 items-center empty:hidden @4xl/toolbar:shrink-0',
+                search &&
+                  '@max-lg/toolbar:order-last @max-lg/toolbar:-ml-2 @max-lg/toolbar:basis-full'
+              )}
+            >
+              {selection}
+            </div>
+          )}
+          {/* `ml-auto` moves to the end group when present, so with a search only the trailing
             controls and actions are pushed to the far edge; without one Filter and Sort take it
             and the end group follows them. The last chip outsets its padding so its label, or its
             icon on a narrow bar, ends on the table's edge with the rows' ⋯. */}
-        {hasMenus && (
-          <div
-            className={cn(
-              'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/toolbar:shrink-0 @4xl/toolbar:flex-nowrap',
-              search && '@max-4xl/toolbar:contents',
-              search && !hasEnd && 'ml-auto',
-              menusRight && 'grow',
-              !hasEnd && 'md:-mr-2'
-            )}
-          >
-            {aside && (
-              // `empty:hidden`: a status widget that renders nothing (no imports running) leaves
-              // no blank row on a narrow bar.
-              <div
-                className={cn(
-                  'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden @4xl/toolbar:flex-nowrap',
-                  // On its own row its first chip's label lands on the search's edge. On a
-                  // phone it stays directly under the search, above the actions' row.
-                  search &&
-                    '@max-4xl/toolbar:order-last @max-4xl/toolbar:-ml-2 @max-4xl/toolbar:basis-full @max-lg/toolbar:order-1'
-                )}
-              >
-                {aside}
-              </div>
-            )}
-            {/* `empty:hidden`: with no Filter or Sort, a host's own controls (a file's Find) start
+          {hasMenus && (
+            <div
+              className={cn(
+                'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/toolbar:shrink-0 @4xl/toolbar:flex-nowrap',
+                search && '@max-4xl/toolbar:contents',
+                search && !hasEnd && 'ml-auto',
+                menusRight && 'grow',
+                !hasEnd && 'md:-mr-2'
+              )}
+            >
+              {aside && (
+                // `empty:hidden`: a status widget that renders nothing (no imports running) leaves
+                // no blank row on a narrow bar.
+                <div
+                  className={cn(
+                    'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden @4xl/toolbar:flex-nowrap',
+                    // On its own row its first chip's label lands on the search's edge. On a
+                    // phone it stays directly under the search, above the actions' row.
+                    search &&
+                      '@max-4xl/toolbar:order-last @max-4xl/toolbar:-ml-2 @max-4xl/toolbar:basis-full @max-lg/toolbar:order-1'
+                  )}
+                >
+                  {aside}
+                </div>
+              )}
+              {/* `empty:hidden`: with no Filter or Sort, a host's own controls (a file's Find) start
                 the bar on its edge rather than one gap in. Below @4xl a search makes the group
                 around this `contents`, so its outset is lost; this box then ends the search row
                 and outsets itself (a narrow bar moves the end group to its own row). */}
+              <div
+                className={cn(
+                  'flex min-w-0 flex-wrap items-center gap-1 empty:hidden @4xl/toolbar:flex-nowrap',
+                  search &&
+                    !asideEnd &&
+                    (hasEnd ? 'md:@max-lg/toolbar:-mr-2' : 'md:@max-4xl/toolbar:-mr-2'),
+                  menusRight && 'ml-auto'
+                )}
+              >
+                {filter?.mode === 'toggle' ? (
+                  <Chip
+                    active={filter.active}
+                    leftIcon={ListFilter}
+                    mobileIconOnly
+                    onClick={filter.onToggle}
+                  >
+                    Filter
+                  </Chip>
+                ) : popoverFilter ? (
+                  <Popover
+                    open={openMenu === 'filter'}
+                    onOpenChange={(open) =>
+                      setOpenMenu((current) =>
+                        open ? 'filter' : current === 'filter' ? null : current
+                      )
+                    }
+                  >
+                    <PopoverAnchor asChild>
+                      <div className='flex shrink-0 items-center gap-1'>
+                        <PopoverTrigger asChild>
+                          <Chip active={popoverFilter.active} leftIcon={ListFilter} mobileIconOnly>
+                            Filter
+                          </Chip>
+                        </PopoverTrigger>
+                        {sort && (
+                          <SortDropdown
+                            config={sort}
+                            open={openMenu === 'sort'}
+                            onOpenChange={(open) =>
+                              setOpenMenu((current) =>
+                                open ? 'sort' : current === 'sort' ? null : current
+                              )
+                            }
+                          />
+                        )}
+                      </div>
+                    </PopoverAnchor>
+                    <PopoverContent
+                      appearance='panel'
+                      align='end'
+                      alignOffset={RESOURCE_MENU_EDGE_OFFSET}
+                      collisionPadding={6}
+                      sideOffset={6}
+                      className={POPOVER_ANIMATION_CLASSES}
+                    >
+                      {popoverFilter.content}
+                    </PopoverContent>
+                  </Popover>
+                ) : null}
+                {sort && !popoverFilter && <SortDropdown config={sort} />}
+              </div>
+              {asideEnd}
+            </div>
+          )}
+          {hasEnd && (
             <div
               className={cn(
-                'flex min-w-0 flex-wrap items-center gap-1 empty:hidden @4xl/toolbar:flex-nowrap',
+                'flex shrink-0 items-center gap-1 md:-mr-2',
+                !menusRight && 'ml-auto',
                 search &&
-                  !asideEnd &&
-                  (hasEnd ? 'md:@max-lg/toolbar:-mr-2' : 'md:@max-4xl/toolbar:-mr-2'),
-                menusRight && 'ml-auto'
+                  '@max-lg/toolbar:order-2 @max-lg/toolbar:basis-full @max-lg/toolbar:justify-end'
               )}
             >
-              {filter?.mode === 'toggle' ? (
-                <Chip
-                  active={filter.active}
-                  leftIcon={ListFilter}
-                  mobileIconOnly
-                  onClick={filter.onToggle}
-                >
-                  Filter
-                </Chip>
-              ) : popoverFilter ? (
-                <Popover
-                  open={openMenu === 'filter'}
-                  onOpenChange={(open) =>
-                    setOpenMenu((current) =>
-                      open ? 'filter' : current === 'filter' ? null : current
-                    )
-                  }
-                >
-                  <PopoverAnchor asChild>
-                    <div className='flex shrink-0 items-center gap-1'>
-                      <PopoverTrigger asChild>
-                        <Chip active={popoverFilter.active} leftIcon={ListFilter} mobileIconOnly>
-                          Filter
-                        </Chip>
-                      </PopoverTrigger>
-                      {sort && (
-                        <SortDropdown
-                          config={sort}
-                          open={openMenu === 'sort'}
-                          onOpenChange={(open) =>
-                            setOpenMenu((current) =>
-                              open ? 'sort' : current === 'sort' ? null : current
-                            )
-                          }
-                        />
-                      )}
-                    </div>
-                  </PopoverAnchor>
-                  <PopoverContent
-                    appearance='panel'
-                    align='end'
-                    alignOffset={RESOURCE_MENU_EDGE_OFFSET}
-                    collisionPadding={6}
-                    sideOffset={6}
-                    className={POPOVER_ANIMATION_CLASSES}
-                  >
-                    {popoverFilter.content}
-                  </PopoverContent>
-                </Popover>
-              ) : null}
-              {sort && !popoverFilter && <SortDropdown config={sort} />}
-            </div>
-            {asideEnd}
-          </div>
-        )}
-        {hasEnd && (
-          <div
-            className={cn(
-              'flex shrink-0 items-center gap-1 md:-mr-2',
-              !menusRight && 'ml-auto',
-              search &&
-                '@max-lg/toolbar:order-2 @max-lg/toolbar:basis-full @max-lg/toolbar:justify-end'
-            )}
-          >
-            {trailing}
-            {/* The selection and the actions share one grid cell, so picking rows moves nothing
+              {trailing}
+              {/* The selection and the actions share one grid cell, so picking rows moves nothing
                 while the selection is no wider than the actions. A selection with content hides
                 the actions (`invisible` also takes them out of the tab order). */}
-            {hasActions && (
-              <div className='group/actions grid items-center'>
-                {selection && (
-                  <div
-                    data-selection=''
-                    className='col-start-1 row-start-1 flex min-w-0 items-center justify-self-end empty:hidden'
-                  >
-                    {selection}
+              {hasActions && (
+                <div className='group/actions grid items-center'>
+                  {selection && (
+                    <div
+                      data-selection=''
+                      className='col-start-1 row-start-1 flex min-w-0 items-center justify-self-end empty:hidden'
+                    >
+                      {selection}
+                    </div>
+                  )}
+                  <div className='col-start-1 row-start-1 flex items-center gap-1 justify-self-end group-has-[[data-selection]>*]/actions:invisible'>
+                    {orderHeaderActions(actions).map(({ action }) => (
+                      <SettingsActionChip
+                        key={action.id ?? action.label}
+                        action={action}
+                        mobileIconOnly
+                      />
+                    ))}
                   </div>
-                )}
-                <div className='col-start-1 row-start-1 flex items-center gap-1 justify-self-end group-has-[[data-selection]>*]/actions:invisible'>
-                  {orderHeaderActions(actions).map(({ action }) => (
-                    <SettingsActionChip
-                      key={action.id ?? action.label}
-                      action={action}
-                      mobileIconOnly
-                    />
-                  ))}
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+              )}
+            </div>
+          )}
+        </div>
       </SelectionStatusRegionContext>
     </div>
   )

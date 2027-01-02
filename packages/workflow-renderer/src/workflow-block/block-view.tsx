@@ -28,6 +28,7 @@ import { BLOCK_DIMENSIONS, HANDLE_POSITIONS } from '../dimensions'
 import { humanizeBlockName } from '../lib/humanize-block-name'
 import { OverflowSpan } from '../lib/overflow-span'
 import type { BlockRunStatus } from '../types'
+import { BadgeButton } from './badge-button'
 import {
   CONNECTION_KNOB_PEAK_PX,
   CURSOR_SWELL_LENGTH_PX,
@@ -35,7 +36,6 @@ import {
   type WorkflowBorderCursorHandle,
   type WorkflowBorderPort,
 } from './border'
-import { BadgeButton } from './badge-button'
 import { ChildWorkflowDeployBadge } from './child-deploy-badge'
 import {
   getCursorBranchSourceHandleId,

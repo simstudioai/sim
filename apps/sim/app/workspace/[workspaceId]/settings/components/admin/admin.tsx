@@ -3,13 +3,15 @@
 import { useState } from 'react'
 import {
   Badge,
+  BUSY_DISABLED_REASON,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
   ChipInput,
   ChipModalField,
   Switch,
-  toast, BUSY_DISABLED_REASON } from '@sim/emcn'
+  toast,
+} from '@sim/emcn'
 import {
   ArrowDown,
   ArrowUp,
@@ -57,7 +59,6 @@ import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { clearUserData } from '@/stores'
 
 const PAGE_SIZE = 20 as const
-
 
 /**
  * The row action awaiting confirmation. Holds ids, never the user row, so a
@@ -241,7 +242,8 @@ export function Admin() {
         primary: true,
         onSelect: () => handleImpersonate(u.id, u.email),
         disabled: importWorkflow.isPending || isImpersonating || disabled,
-        disabledReason: importWorkflow.isPending || isImpersonating ? BUSY_DISABLED_REASON : disabledReason,
+        disabledReason:
+          importWorkflow.isPending || isImpersonating ? BUSY_DISABLED_REASON : disabledReason,
       },
       {
         label: 'Reset password',

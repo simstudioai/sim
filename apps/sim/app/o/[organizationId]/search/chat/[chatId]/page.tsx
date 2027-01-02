@@ -23,7 +23,8 @@ export default async function OrganizationSearchChatPage({
   if (!context) notFound()
   const routes = organizationRoutes(organizationId)
   if (!context.searchAccess.memberScoped) redirect(routes.root)
-  if (!context.mothershipAvailable) redirect(serializeOrganizationHome(routes.home, { mode: 'search' }))
+  if (!context.mothershipAvailable)
+    redirect(serializeOrganizationHome(routes.home, { mode: 'search' }))
   const chat = await getAccessibleCopilotChatAuth(chatId, session.user.id, {
     principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
   })

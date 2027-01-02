@@ -1,13 +1,15 @@
 'use client'
 
 import {
+  BUSY_DISABLED_REASON,
   Button,
   ChipDropdown,
   ChipInput,
   ChipModalField,
   ChipTextarea,
   Info,
-  Tooltip, BUSY_DISABLED_REASON } from '@sim/emcn'
+  Tooltip,
+} from '@sim/emcn'
 import { ArrowLeftRight } from '@sim/emcn/icons'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
@@ -24,7 +26,6 @@ import type {
   ConfigFieldValue,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
-
 
 export interface ConnectorConfigFieldsProps {
   scope?: ResourceScope

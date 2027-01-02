@@ -3,11 +3,13 @@
 import { useState } from 'react'
 import {
   ActivityRow,
+  BUSY_DISABLED_REASON,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalHeader,
-  SearchField, BUSY_DISABLED_REASON } from '@sim/emcn'
+  SearchField,
+} from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'

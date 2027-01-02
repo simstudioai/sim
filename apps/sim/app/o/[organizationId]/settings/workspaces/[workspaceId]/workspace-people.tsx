@@ -241,9 +241,7 @@ function PersonRow({
       actions={
         isSelf || !access
           ? []
-          : [
-              removeWorkspaceAccessAction(access, member.isTeamWorkspaceAdmin, onRemove),
-            ]
+          : [removeWorkspaceAccessAction(access, member.isTeamWorkspaceAdmin, onRemove)]
       }
     />
   )

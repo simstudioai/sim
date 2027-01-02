@@ -566,12 +566,12 @@ function KnowledgeContent() {
 
     if (connectorFilter !== 'all') {
       const wantsConnectors = connectorFilter === 'connected'
-      result = result.filter((kb) => ((kb.connectorTypes?.length ?? 0) > 0) === wantsConnectors)
+      result = result.filter((kb) => (kb.connectorTypes?.length ?? 0) > 0 === wantsConnectors)
     }
 
     if (contentFilter !== 'all') {
       const wantsDocuments = contentFilter === 'has-docs'
-      result = result.filter((kb) => ((kb.docCount ?? 0) > 0) === wantsDocuments)
+      result = result.filter((kb) => (kb.docCount ?? 0) > 0 === wantsDocuments)
     }
 
     if (ownerFilter.length > 0) {

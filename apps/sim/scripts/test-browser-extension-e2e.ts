@@ -2154,9 +2154,7 @@ try {
     const captureScreenshot = (name: string) => screenshot(`${scope.name}-${name}`)
     const input = frame().getByLabel(scope.inputLabel, { exact: true })
     await expect(input).toBeVisible()
-    await expect(
-      frame().getByRole('button', { name: / reasoning effort$/ })
-    ).toBeVisible()
+    await expect(frame().getByRole('button', { name: / reasoning effort$/ })).toBeVisible()
 
     await expect(frame().getByRole('button', { name: 'Model', exact: true })).toHaveCount(0)
     const fastMode = frame().getByRole('button', { name: 'Fast mode', exact: true })
@@ -2167,7 +2165,9 @@ try {
       await fastMode.press('Enter')
       await expect(fastMode).toHaveAttribute('aria-pressed', 'false')
     }
-    await frame().getByRole('button', { name: / reasoning effort$/ }).press('Enter')
+    await frame()
+      .getByRole('button', { name: / reasoning effort$/ })
+      .press('Enter')
     await captureScreenshot('reasoning-menu')
     await frame().getByRole('menuitemradio', { name: 'Low', exact: true }).press('Enter')
     await capture()

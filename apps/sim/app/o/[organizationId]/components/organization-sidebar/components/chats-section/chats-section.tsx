@@ -129,8 +129,7 @@ export function ChatsSection({
   const actions = useSidebarChatActions({
     owner: { organizationId },
     chats,
-    getDeleteRedirect: (deletedChat) =>
-      organizationChatDeleteRedirect(organizationId, deletedChat),
+    getDeleteRedirect: (deletedChat) => organizationChatDeleteRedirect(organizationId, deletedChat),
   })
   const { hover, rename, selectedChats, menuOpenChatId } = actions
   const collapse = useSidebarSectionCollapse(isCollapsed)('Chats')

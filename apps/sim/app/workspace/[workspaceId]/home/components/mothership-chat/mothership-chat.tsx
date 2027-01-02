@@ -510,9 +510,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
 })
 
 type TurnAnnouncement =
-  | { phase: 'quiet' }
-  | { phase: 'responding' }
-  | { phase: 'ended'; messageId?: string }
+  { phase: 'quiet' } | { phase: 'responding' } | { phase: 'ended'; messageId?: string }
 
 /** A finished turn's outcome. A failure says nothing here: its notification already speaks. */
 function turnOutcome(message: ChatMessage | undefined): string {

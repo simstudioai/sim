@@ -3,6 +3,7 @@
 import { useId, useState } from 'react'
 import {
   Badge,
+  BUSY_DISABLED_REASON,
   Chip,
   ChipDropdown,
   ChipModal,
@@ -12,7 +13,8 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   Switch,
-  toast, BUSY_DISABLED_REASON } from '@sim/emcn'
+  toast,
+} from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'

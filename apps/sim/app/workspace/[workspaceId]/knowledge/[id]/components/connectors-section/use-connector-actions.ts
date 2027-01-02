@@ -1,8 +1,7 @@
 'use client'
 
-import { BUSY_DISABLED_REASON } from '@sim/emcn'
-
 import { useState } from 'react'
+import { BUSY_DISABLED_REASON } from '@sim/emcn'
 import type { MenuIcon } from '@sim/emcn'
 import { CirclePause, PlayOutline, RefreshCw, Settings } from '@sim/emcn/icons'
 import type { SettingsAction } from '@/components/settings/settings-header'

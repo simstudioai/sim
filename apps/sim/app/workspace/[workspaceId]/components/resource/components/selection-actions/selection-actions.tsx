@@ -1,8 +1,8 @@
 'use client'
 
 import { createContext, type ReactNode, useContext } from 'react'
-import { createPortal } from 'react-dom'
 import {
+  BUSY_DISABLED_REASON,
   Chip,
   cn,
   DropdownMenu,
@@ -10,8 +10,10 @@ import {
   DropdownMenuTrigger,
   MenuActionItems,
   type MenuCommand,
-  Tooltip, BUSY_DISABLED_REASON } from '@sim/emcn'
+  Tooltip,
+} from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
+import { createPortal } from 'react-dom'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import {

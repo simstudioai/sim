@@ -4,12 +4,14 @@ import { useState } from 'react'
 import {
   ActivityRow,
   Badge,
+  BUSY_DISABLED_REASON,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
-  ChipModalHeader, BUSY_DISABLED_REASON } from '@sim/emcn'
+  ChipModalHeader,
+} from '@sim/emcn'
 import { CircleCheck, Database, Plus } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
