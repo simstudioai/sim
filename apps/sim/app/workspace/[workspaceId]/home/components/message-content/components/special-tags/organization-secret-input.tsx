@@ -56,19 +56,19 @@ export function OrganizationSecretInputHost({
   if (!organizationContext || !matchesOrganization || !session?.user?.id)
     return renderContent(
       null,
-      <p role='status'>Open this chat in your organization to add Generic secrets</p>
+      <p role='status'>Open this chat in your organization to add generic secrets</p>
     )
   if (sourceQuery.isPending)
     return renderContent(
       null,
       <LoadingStatus inline className='flex'>
-        Loading Generic secrets…
+        Loading generic secrets…
       </LoadingStatus>
     )
   if (sourceQuery.isError)
     return renderContent(
       null,
-      <QueryLoadError inline query={sourceQuery} fallback="Couldn't load Generic secrets" />
+      <QueryLoadError inline query={sourceQuery} fallback="Couldn't load generic secrets" />
     )
 
   const source = sourceQuery.data?.source
@@ -78,7 +78,7 @@ export function OrganizationSecretInputHost({
       <p role='status'>
         {organizationContext.viewer.isAdmin ? (
           <>
-            Enable Generic secrets in{' '}
+            Enable generic secrets in{' '}
             <SettingsGuardedLink
               className={textLinkClass}
               href={organizationRoutes(organizationId).settingsSection('integrations')}
@@ -88,7 +88,7 @@ export function OrganizationSecretInputHost({
             , then add the keys here
           </>
         ) : (
-          'Ask an organization admin to enable Generic secrets in Integrations'
+          'Ask an organization admin to enable generic secrets in Integrations'
         )}
       </p>
     )
