@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import { Chip } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { sendBrowserPanelAction } from '@/lib/browser-agent/transport'
@@ -8,26 +7,21 @@ import { BrowserNotice } from '@/app/workspace/[workspaceId]/home/components/mot
 
 interface BrowserThemeNoticeProps {
   scopeId: string
+  onDismiss: () => void
 }
 
-/** Temporary theme helper while the browser theme interaction is being refined. */
-export function BrowserThemeNotice({ scopeId }: BrowserThemeNoticeProps) {
-  const [visible, setVisible] = useState(true)
-
-  if (!visible) return null
-
+/**
+ * Offered after Sim's theme changes while a page is open: many sites read the
+ * colour scheme only on load, so a reload is what brings them into line.
+ */
+export function BrowserThemeNotice({ scopeId, onDismiss }: BrowserThemeNoticeProps) {
   return (
     <BrowserNotice
       message='Some sites apply theme changes after a reload'
       actions={
         <>
           <Chip onClick={() => sendBrowserPanelAction('reload', {}, scopeId)}>Reload page</Chip>
-          <Chip
-            iconOnly
-            leftIcon={X}
-            aria-label='Dismiss theme notice'
-            onClick={() => setVisible(false)}
-          />
+          <Chip iconOnly leftIcon={X} aria-label='Dismiss theme notice' onClick={onDismiss} />
         </>
       }
     />

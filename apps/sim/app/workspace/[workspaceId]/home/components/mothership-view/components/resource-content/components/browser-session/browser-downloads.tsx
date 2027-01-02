@@ -41,6 +41,9 @@ function formatDownloadBytes(bytes: number): string {
 }
 
 function downloadMeta(download: BrowserDownloadInfo): string {
+  // Said in words, not only by the red mark, so it reads without colour and to a screen reader.
+  if (download.state === 'interrupted') return 'Failed'
+  if (download.state === 'cancelled') return 'Canceled'
   if (download.state === 'progressing' && download.totalBytes > 0) {
     return `${formatDownloadBytes(download.receivedBytes)} / ${formatDownloadBytes(download.totalBytes)}`
   }
@@ -155,14 +158,14 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
               className='absolute inset-x-1.5 bottom-1 h-0.5 overflow-hidden rounded-full bg-[var(--surface-tint)]'
             >
               <span
-                className='block h-full rounded-full bg-[var(--text-primary)] transition-[width] duration-150'
-                style={{ width: `${aggregatePercent}%` }}
+                className='block h-full origin-left rounded-full bg-[var(--brand-blue)] transition-transform duration-150'
+                style={{ transform: `scaleX(${aggregatePercent / 100})` }}
               />
             </span>
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' sideOffset={5} width='menu'>
+      <DropdownMenuContent align='end' width='menu'>
         <DropdownMenuLabel>Downloads</DropdownMenuLabel>
         {downloads.map((download) => {
           const completed = download.state === 'completed'

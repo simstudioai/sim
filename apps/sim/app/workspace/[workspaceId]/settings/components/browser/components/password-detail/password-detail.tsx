@@ -11,7 +11,6 @@ import {
   Duplicate,
   Eye,
   EyeOff,
-  toast,
 } from '@sim/emcn'
 import { BrowserCredentialIcon } from '@/components/browser-credential-icon'
 import { SettingsField } from '@/components/settings/settings-field'
@@ -87,7 +86,6 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
     setBusy(true)
     try {
       await bridge.copy(credential.id)
-      toast.success('Password copied')
     } catch (error) {
       toastError("Couldn't copy password", error)
     } finally {

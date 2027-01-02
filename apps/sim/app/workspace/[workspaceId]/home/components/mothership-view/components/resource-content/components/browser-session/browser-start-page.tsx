@@ -36,24 +36,29 @@ export function BrowserStartPage({ onOpenSite, onOpenTerminal }: BrowserStartPag
       aria-label='New tab'
       className='[container-type:size] absolute inset-0 overflow-auto bg-[var(--bg)]'
     >
-      {empty ? (
-        <EmptyState title='Browse the web' inset='page' />
-      ) : (
-        // Its rows' and labels' 8px inset puts their ink on the tab titles' and toolbar icons' edge.
-        <div className='mx-auto flex w-full max-w-chat flex-col gap-8 px-2.5 pt-[max(1rem,20cqb)] pb-8'>
-          {openTerminal && (
-            <ul aria-label='Session' className={sectionItemsClass()}>
-              <ActivityRow
-                leading={<TerminalWindow />}
-                title='Terminal'
-                detail='Run commands in this session'
-                onOpen={openTerminal}
-              />
-            </ul>
-          )}
-          <DesktopRecentlyVisited onOpenSite={onOpenSite} />
-        </div>
-      )}
+      {/* Its rows' and labels' 8px inset puts their ink on the tab titles' and toolbar icons' edge;
+          the empty line takes the same inset, so a blank tab never jumps between two layouts. */}
+      <div className='mx-auto flex w-full max-w-chat flex-col gap-8 px-2.5 pt-[max(1rem,20cqb)] pb-8'>
+        {empty ? (
+          <div className='px-2'>
+            <EmptyState title='Browse the web' inset='none' />
+          </div>
+        ) : (
+          <>
+            {openTerminal && (
+              <ul aria-label='Session' className={sectionItemsClass()}>
+                <ActivityRow
+                  leading={<TerminalWindow />}
+                  title='Terminal'
+                  detail='Run commands in this session'
+                  onOpen={openTerminal}
+                />
+              </ul>
+            )}
+            <DesktopRecentlyVisited onOpenSite={onOpenSite} />
+          </>
+        )}
+      </div>
     </section>
   )
 }
