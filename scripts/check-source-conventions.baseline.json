@@ -591,7 +591,7 @@
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/question/question.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/credential-workspace.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/organization-secret-input.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags.tsx": 9,
+    "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags.tsx": 6,
     "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-loading-bar.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session.tsx": 1,
@@ -1198,5 +1198,8 @@
   "busy-reason-literal": {},
   "negative-spacing": {},
   "optional-marker": {},
-  "log-visitor-text": {}
+  "log-visitor-text": {},
+  "touch-size": {},
+  "composer-frame": {},
+  "ui-sentence-case": {}
 }
