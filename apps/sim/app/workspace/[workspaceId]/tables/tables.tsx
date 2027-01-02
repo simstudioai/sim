@@ -53,8 +53,8 @@ import {
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import {
-  OwnerFilterSection,
   ownerFilterLabel,
+  OwnerFilterSection,
   useWorkspaceOwners,
 } from '@/app/workspace/[workspaceId]/components/resource/components/owner-filter'
 import type {

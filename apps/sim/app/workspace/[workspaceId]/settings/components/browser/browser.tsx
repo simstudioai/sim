@@ -17,6 +17,7 @@ import {
   browserViewParam,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { PasswordsView } from '@/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view'
+import { useRequireDesktopBridge } from '@/app/workspace/[workspaceId]/settings/hooks/use-require-desktop-bridge'
 import {
   useBrowserCredentials,
   useBrowserCredentialWriters,
@@ -25,7 +26,6 @@ import {
   useDesktopPreferences,
   useSetDesktopPreferences,
 } from '@/hooks/queries/desktop-preferences'
-import { useRequireDesktopBridge } from '@/app/workspace/[workspaceId]/settings/hooks/use-require-desktop-bridge'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
 
 interface DataRow {

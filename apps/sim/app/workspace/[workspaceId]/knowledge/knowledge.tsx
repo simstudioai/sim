@@ -2,14 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChipDropdownOption } from '@sim/emcn'
-import {
-  Chip,
-  ChipConfirmModal,
-  ChipDropdown,
-  PositionedMenu,
-  toast,
-  Tooltip,
-} from '@sim/emcn'
+import { Chip, ChipConfirmModal, ChipDropdown, PositionedMenu, toast, Tooltip } from '@sim/emcn'
 import { Database, FolderPlus, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
@@ -53,8 +46,8 @@ import {
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import {
-  OwnerFilterSection,
   ownerFilterLabel,
+  OwnerFilterSection,
   useWorkspaceOwners,
 } from '@/app/workspace/[workspaceId]/components/resource/components/owner-filter'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'

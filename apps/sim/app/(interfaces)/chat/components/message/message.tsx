@@ -121,7 +121,10 @@ export const ClientChatMessage = memo(function ClientChatMessage({
   const content =
     message.type === 'user' ? (
       <div
-        className={cn('group/user flex flex-col items-end gap-2', sentCopyText !== null ? 'pb-0' : 'pb-6')}
+        className={cn(
+          'group/user flex flex-col items-end gap-2',
+          sentCopyText !== null ? 'pb-0' : 'pb-6'
+        )}
         data-message-id={message.id}
       >
         {message.attachments && (

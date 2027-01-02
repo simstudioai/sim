@@ -606,7 +606,7 @@
     "apps/sim/app/workspace/[workspaceId]/knowledge/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/logs/components/log-details/components/trace-view/trace-view.tsx": 4,
     "apps/sim/app/workspace/[workspaceId]/logs/components/log-details/log-details.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/logs/logs.tsx": 2,
+    "apps/sim/app/workspace/[workspaceId]/logs/logs.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/providers/block-visibility-loader.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/providers/custom-blocks-loader.tsx": 1,
