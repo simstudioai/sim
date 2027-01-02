@@ -810,14 +810,12 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   }, [])
 
   /**
-   * Reset the hover-expanded flag whenever the stack empties. The hover wrapper
-   * unmounts without firing mouse-leave when the last toast goes (dismiss / clear
-   * / navigation), so without this `expanded` could stay `true` and stop the next
-   * toasts from auto-dismissing.
+   * Reset the hover-expanded flag whenever the stack empties, during render like the route sweep.
+   * The hover wrapper unmounts without firing mouse-leave when the last toast goes (dismiss /
+   * clear / navigation), so without this `expanded` could stay `true` and stop the next toasts
+   * from auto-dismissing.
    */
-  useEffect(() => {
-    if (toasts.length === 0) setExpanded(false)
-  }, [toasts.length])
+  if (toasts.length === 0 && expanded) setExpanded(false)
 
   /**
    * Adds a toast. Actionable toasts persist (`duration: 0`) unless an explicit
