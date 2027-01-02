@@ -8,7 +8,7 @@ import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SimLink } from '@/lib/api/contracts/sim-links'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SIM_FOR_CHROME_URL } from '@/lib/navigation/browser-extension'
-import { simLinkPath, simLinkUrl } from '@/lib/navigation/paths'
+import { simLinkPath } from '@/lib/navigation/paths'
 import { SIM_LINK_SEARCH_MAX_LENGTH, toSimLinkName } from '@/lib/sim-links/validation'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
@@ -25,7 +25,7 @@ import {
 } from '@/app/o/[organizationId]/links/search-params'
 import { SimLinkContextMenu } from '@/app/o/[organizationId]/links/sim-link-context-menu'
 import { SimLinkIcon } from '@/app/o/[organizationId]/links/sim-link-icon'
-import { SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
+import { copySimLink, SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
 import type {
   SearchConfig,
   SortConfig,
@@ -35,7 +35,6 @@ import {
   Resource,
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useDeleteSimLink, useSimLinks } from '@/hooks/queries/sim-links'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
@@ -64,10 +63,6 @@ const SIM_LINK_COLUMNS_WITHOUT_ACCESS = SIM_LINK_COLUMNS.filter((column) => colu
 
 function openLink(name: string) {
   window.open(simLinkPath(name), '_blank', 'noopener,noreferrer')
-}
-
-async function copyLink(name: string) {
-  await copyWithToast(simLinkUrl(window.location.origin, name), 'link')
 }
 
 interface SimLinksProps {
@@ -212,7 +207,7 @@ export function SimLinks({ organizationId }: SimLinksProps) {
           position={contextMenu.position}
           onClose={contextMenu.closeMenu}
           onOpen={() => openLink(menuLink.name)}
-          onCopyLink={() => void copyLink(menuLink.name)}
+          onCopyLink={() => void copySimLink(menuLink.name)}
           onEdit={menuLink.canEdit ? () => setEditing(menuLink) : undefined}
           onDelete={menuLink.canEdit ? () => setDeleting(menuLink) : undefined}
         />

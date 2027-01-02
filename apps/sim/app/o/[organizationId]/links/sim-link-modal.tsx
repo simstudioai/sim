@@ -43,6 +43,11 @@ interface SimLinkModalProps {
   onSaved?: () => void
 }
 
+/** Copies the full address of `sim/{name}`, with a toast saying whether it worked. */
+export function copySimLink(name: string): Promise<boolean> {
+  return copyWithToast(simLinkUrl(window.location.origin, name), 'link')
+}
+
 function draftOf(link: SimLink | undefined, initialName = '', initialUrl = ''): SimLinkBody {
   return {
     name: link?.name ?? initialName,
@@ -85,7 +90,7 @@ export function SimLinkModal({
     toast.success('Link created', {
       action: {
         label: 'Copy link',
-        onClick: () => void copyWithToast(simLinkUrl(window.location.origin, name), 'link'),
+        onClick: () => void copySimLink(name),
       },
     })
     onClose()

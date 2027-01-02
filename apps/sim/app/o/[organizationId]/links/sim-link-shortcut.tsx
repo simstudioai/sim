@@ -5,12 +5,11 @@ import { Chip, type MenuAction, toast, useCopyToClipboard } from '@sim/emcn'
 import { Check, Link, Plus } from '@sim/emcn/icons'
 import { simLinkUrl } from '@/lib/navigation/paths'
 import { suggestSimLinkName } from '@/lib/sim-links/validation'
-import { SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
+import { copySimLink, SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
 import {
   useOpenSimLinkForm,
   useSimLinkOrganizationId,
 } from '@/app/o/[organizationId]/links/sim-link-organization-provider'
-import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useSimLinksForUrl } from '@/hooks/queries/sim-links'
 
 /** New sim link waits for the lookup that would find this address's existing link. */
@@ -77,14 +76,15 @@ export function useSimLinkMenuAction(
 ): MenuAction | null {
   const organizationId = useSimLinkOrganizationId()
   const openSimLinkForm = useOpenSimLinkForm()
-  const { existing, isPending, isError } = useExistingSimLink(organizationId ?? '', url, enabled)
+  const { data, isPending, isError } = useSimLinksForUrl(organizationId ?? '', url, enabled)
+  const existing = data?.at(0)
   if (!organizationId || isError) return null
   if (existing) {
     return {
       id: 'sim-link',
       label: `Copy sim/${existing.name}`,
       icon: Link,
-      onSelect: () => void copyWithToast(simLinkUrl(window.location.origin, existing.name), 'link'),
+      onSelect: () => void copySimLink(existing.name),
     }
   }
   return {
