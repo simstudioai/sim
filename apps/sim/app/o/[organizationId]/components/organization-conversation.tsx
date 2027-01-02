@@ -21,7 +21,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
-import { BrowserStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
+import { BrowserStorage } from '@/lib/core/utils/browser-storage'
 import { createSearchResource } from '@/lib/mothership/resources/search'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
@@ -62,7 +62,7 @@ import {
   getMothershipUseChatOptions,
   useChat,
 } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
-import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
+import { useChatSurfaceLifecycle } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-surface-lifecycle'
 import {
   useChatResourcePanel,
   useResourcePanelController,
@@ -80,7 +80,6 @@ import type {
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
-import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
 import { COMPOSER_PROMPT_PLACEHOLDER } from '@/hooks/use-animated-placeholder'
 import type { PrepareChatSubmission } from '@/hooks/use-composer-submission'
 import { useHydrated } from '@/hooks/use-hydrated'
@@ -346,15 +345,23 @@ function OrganizationConversationContent({
     }
   }
   const fileDropTarget = useRef<HTMLElement>(null)
-  useChatErrorToast({ error: chat.error })
   const { sendMessage } = chat
-  const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })
   const firstName = userName?.split(' ')[0] ?? ''
   const widgetChoices = useHomeWidgetChoices(active && !hasChat && !compact)
 
-  useEffect(() => {
-    if (active && chat.resolvedChatId && !chat.isSending) markRead(chat.resolvedChatId)
-  }, [active, chat.resolvedChatId, chat.isSending, markRead])
+  const buildsResources = requestMode !== 'assistant' && !panelOptions
+  useChatSurfaceLifecycle({
+    chat,
+    owner: { organizationId: organization.id },
+    active,
+    receivesHandoff: !embedded && !chatId,
+    handoffMode: requestMode,
+    sendDefaults: {
+      requestMode,
+      ...(requestMode === 'assistant' ? { assistantSearchLevel } : {}),
+    },
+    onBeforeSend: buildsResources ? panel.prepareResourceViewForAgentTurn : undefined,
+  })
 
   const consumedSummary = useRef<string | null>(null)
   useEffect(() => {
@@ -368,29 +375,6 @@ function OrganizationConversationContent({
     })
   }, [active, summaryRequest, onSummaryConsumed, sendMessage])
 
-  useEffect(() => {
-    if (embedded || chatId) return
-    const handoff = MothershipHandoffStorage.consume(
-      { organizationId: organization.id },
-      undefined,
-      requestMode
-    )
-    if (handoff && (handoff.message || handoff.fileAttachments?.length)) {
-      void sendMessage(handoff.message ?? '', handoff.fileAttachments, handoff.contexts, {
-        requestMode,
-        ...(handoff.resumeUserMessageId
-          ? { resumeUserMessageId: handoff.resumeUserMessageId }
-          : {}),
-        ...(requestMode === 'assistant'
-          ? {
-              assistantSearchLevel,
-            }
-          : {}),
-        ...(handoff.assistantSearch ? { assistantSearch: handoff.assistantSearch } : {}),
-      })
-    }
-  }, [embedded, chatId, organization.id, requestMode, sendMessage, assistantSearchLevel])
-
   const send = (
     message: string,
     fileAttachments?: FileAttachmentForApi[],
@@ -398,7 +382,7 @@ function OrganizationConversationContent({
     assistantSearch?: WorkspaceSearchFilters
   ) => {
     if (requestMode !== 'assistant' && !canBuild) return
-    if (requestMode !== 'assistant' && !panelOptions) panel.prepareResourceViewForAgentTurn()
+    if (buildsResources) panel.prepareResourceViewForAgentTurn()
     void sendMessage(message, fileAttachments, contexts, {
       requestMode,
       ...(requestMode === 'assistant' ? { assistantSearchLevel } : {}),
@@ -527,12 +511,7 @@ function OrganizationConversationContent({
   )
 
   const content = (
-    <div
-      className={cn(
-        'flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg)]',
-        !panelOptions && 'md:min-w-[min(480px,50%)]'
-      )}
-    >
+    <div className='flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg)]'>
       {hasChat ? (
         <AssistantActionReviewProvider
           organizationId={organization.id}

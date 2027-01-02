@@ -49,7 +49,6 @@
     "apps/sim/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-loading-bar.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/mothership-view.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/home/home.tsx": 3,
     "apps/sim/app/workspace/[workspaceId]/home/hooks/message-reconcile.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/home/hooks/stream/handle-span-event.test.ts": 3,
     "apps/sim/app/workspace/[workspaceId]/home/hooks/stream/handle-tool-event.test.ts": 4,
