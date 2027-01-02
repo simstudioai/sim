@@ -342,9 +342,10 @@ export function AgentGroupView({
           {activity}
         </ActivityStream>
       )}
+      {/* The lane's error is the worker's diagnostic: kept for support, never shown. */}
       {error && (
         <ActivityTextColumn>
-          <p className='text-sm text-[var(--text-error)]'>{error}</p>
+          <p className='text-sm text-[var(--text-error)]'>Couldn't finish task</p>
         </ActivityTextColumn>
       )}
       {activeBrowserTakeover && (

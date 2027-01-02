@@ -151,7 +151,7 @@ describe('persisted-message', () => {
       expect(restored.content).toBe(content)
       expect(restored.contentBlocks?.at(-1)?.type).toBe('error')
       expect(blocks.at(-1)?.content).toBe(
-        '<mothership-error>{"message":"The worker connection was interrupted."}</mothership-error>'
+        `<mothership-error>{"message":"Couldn't get response"}</mothership-error>`
       )
       if (content) expect(blocks[0]?.content).toBe(content)
     }
