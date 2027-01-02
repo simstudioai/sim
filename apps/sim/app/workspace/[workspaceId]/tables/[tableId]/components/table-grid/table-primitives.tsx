@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { Checkbox, Chip, cn } from '@sim/emcn'
+import { Checkbox, Chip, cn, focusRingClass } from '@sim/emcn'
 import { Lock, Plus } from '@sim/emcn/icons'
 import { ADD_COL_WIDTH, CELL_HEADER_CHECKBOX, COL_WIDTH } from './constants'
 import type { DisplayColumn } from './types'
@@ -48,21 +48,31 @@ export const SelectAllCheckbox = React.memo(function SelectAllCheckbox({
   return (
     <th
       className={cn(CELL_HEADER_CHECKBOX, 'cursor-pointer')}
-      role='checkbox'
-      aria-checked={checked === 'indeterminate' ? 'mixed' : checked}
-      tabIndex={0}
       onMouseDown={(e) => {
         if (e.button !== 0) return
         onCheckedChange()
       }}
-      onKeyDown={(e) => {
-        if (e.key !== ' ' && e.key !== 'Enter') return
-        e.preventDefault()
-        onCheckedChange()
-      }}
     >
-      <div className='flex items-center justify-center' style={{ width: numRegionWidth }}>
-        <Checkbox size='sm' checked={checked} className='pointer-events-none' />
+      <div
+        role='checkbox'
+        aria-checked={checked === 'indeterminate' ? 'mixed' : checked}
+        aria-label='Select all rows'
+        tabIndex={0}
+        className={cn('flex items-center justify-center', focusRingClass)}
+        style={{ width: numRegionWidth }}
+        onKeyDown={(e) => {
+          if (e.key !== ' ' && e.key !== 'Enter') return
+          e.preventDefault()
+          onCheckedChange()
+        }}
+      >
+        <Checkbox
+          size='sm'
+          checked={checked}
+          tabIndex={-1}
+          aria-hidden
+          className='pointer-events-none'
+        />
       </div>
     </th>
   )

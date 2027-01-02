@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { Button, Checkbox, cn, handleKeyboardActivation } from '@sim/emcn'
+import { Button, Checkbox, cn, focusRingClass, handleKeyboardActivation } from '@sim/emcn'
 import { PlayOutline, Square } from '@sim/emcn/icons'
 import type { ActiveDispatch } from '@/lib/api/contracts/tables'
 import type { TableRow as TableRowType, WorkflowGroup } from '@/lib/table'
@@ -259,7 +259,10 @@ export const DataRow = React.memo(function DataRow({
             tabIndex={0}
             aria-checked={isRowSelected}
             aria-label={`Select row ${rowIndex + 1}`}
-            className='group/checkbox flex h-5 shrink-0 items-center justify-center'
+            className={cn(
+              'group/checkbox flex h-5 shrink-0 items-center justify-center',
+              focusRingClass
+            )}
             style={{ width: numRegionWidth }}
             onMouseDown={(e) => {
               if (e.button !== 0) return
@@ -272,7 +275,9 @@ export const DataRow = React.memo(function DataRow({
             <span
               className={cn(
                 'text-caption text-[var(--text-muted)] tabular-nums',
-                isRowSelected ? 'hidden' : 'block group-hover/checkbox:hidden'
+                isRowSelected
+                  ? 'hidden'
+                  : 'block group-hover/checkbox:hidden group-focus-visible/checkbox:hidden'
               )}
             >
               {rowIndex + 1}
@@ -280,10 +285,18 @@ export const DataRow = React.memo(function DataRow({
             <div
               className={cn(
                 'items-center justify-center',
-                isRowSelected ? 'flex' : 'hidden group-hover/checkbox:flex'
+                isRowSelected
+                  ? 'flex'
+                  : 'hidden group-hover/checkbox:flex group-focus-visible/checkbox:flex'
               )}
             >
-              <Checkbox size='sm' checked={isRowSelected} className='pointer-events-none' />
+              <Checkbox
+                size='sm'
+                checked={isRowSelected}
+                tabIndex={-1}
+                aria-hidden
+                className='pointer-events-none'
+              />
             </div>
           </div>
           {showRunButton && (
