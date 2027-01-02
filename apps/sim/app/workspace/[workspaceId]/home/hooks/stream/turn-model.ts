@@ -859,7 +859,7 @@ function endMainLaneOnError(model: TurnModel): void {
   const endsOnMainText =
     last?.kind === 'text' && last.spanId === MAIN_SPAN && last.channel === 'assistant'
   if (endsOnMainText && last.text.trimEnd().endsWith(ERROR_TAG_CLOSE)) return
-  const tag = latestErrorTag(model) ?? buildMothershipErrorTag({ message: '' })
+  const tag = latestErrorTag(model) ?? buildMothershipErrorTag({})
   if (endsOnMainText) {
     last.text += (last.text.endsWith('\n') ? '' : '\n') + tag
     return
