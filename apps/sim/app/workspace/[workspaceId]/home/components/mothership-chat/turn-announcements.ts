@@ -1,5 +1,6 @@
 import { RESPONSE_STOPPED } from '@/components/chat/turn-notice'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
+import { Terminal as TerminalTool } from '@/lib/mothership/generated/tool-catalog-v1'
 import { assistantMessageHasRenderableContent } from '@/app/workspace/[workspaceId]/home/components/message-content'
 import {
   credentialTagHasVisibleCard,
@@ -32,24 +33,24 @@ export function awaitingAnnouncement(
 ): string | null {
   if (message?.role !== 'assistant') return null
   let waitsForUser = false
+  let waitsInTerminal = false
   for (const block of message.contentBlocks ?? []) {
     const toolCall = block.toolCall
     if (!toolCall) continue
     if (toolCall.status === 'awaiting_approval') return 'Sim needs your permission to continue'
-    if (toolCall.name === WAIT_FOR_USER_TOOL && toolCall.status === 'executing') waitsForUser = true
+    if (toolCall.status !== 'executing') continue
+    if (toolCall.name === WAIT_FOR_USER_TOOL) waitsForUser = true
+    if (toolCall.name === TerminalTool.id && toolCall.params?.operation === 'handoff') {
+      waitsInTerminal = true
+    }
   }
+  if (waitsInTerminal) return 'Sim is waiting for you in the terminal'
   if (waitsForUser) return 'Sim is waiting for you to continue'
   const content = message.content?.trim() ?? ''
   if (content.endsWith('</question>')) return 'Sim asked you a question'
   if (!content.endsWith('</credential>')) return null
   const credentials = parseLastCredentialTag(content)
   if (!credentials) return null
-  if (credentials.some((item) => item.type === 'browser_takeover')) {
-    return 'Sim is waiting for you in the browser'
-  }
-  if (credentials.some((item) => item.type === 'terminal_handoff')) {
-    return 'Sim is waiting for you in the terminal'
-  }
   return credentialTagHasVisibleCard(credentials, hasEditRole, message.requestMode ?? requestMode)
     ? 'Sim needs your input to continue'
     : null
