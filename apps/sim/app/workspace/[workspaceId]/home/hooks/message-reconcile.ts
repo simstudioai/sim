@@ -165,14 +165,7 @@ export function markMessageStopped(message: PersistedMessage): PersistedMessage 
     }
     return {
       ...stamped,
-      toolCall: {
-        ...stamped.toolCall,
-        state: 'cancelled' as const,
-        display: {
-          ...(stamped.toolCall.display ?? {}),
-          title: 'Stopped by user',
-        },
-      },
+      toolCall: { ...stamped.toolCall, state: 'cancelled' as const },
     }
   })
 

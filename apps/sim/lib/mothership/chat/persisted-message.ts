@@ -511,12 +511,10 @@ export function buildPersistedAssistantMessage(
   if (message.contentBlocks) {
     message.contentBlocks = result.success
       ? settleUnfinishedToolCalls(message.contentBlocks, 'success')
-      : settleUnfinishedToolCalls(message.contentBlocks, 'cancelled', STOPPED_TOOL_DISPLAY)
+      : settleUnfinishedToolCalls(message.contentBlocks, 'cancelled')
   }
   return message
 }
-
-const STOPPED_TOOL_DISPLAY = { title: 'Stopped by user' } as const
 
 const UNSETTLED_TOOL_STATES: ReadonlySet<LocalToolCallStatus> = new Set<LocalToolCallStatus>([
   'pending',
@@ -530,25 +528,23 @@ export function isUnsettledToolState(state: string | undefined): boolean {
   return unsettled.has(state)
 }
 
-/** Settles every unfinished tool row at a turn terminal so none reloads as a spinner. */
+/**
+ * Settles every unfinished tool row at a turn terminal so none reloads as a spinner. A row keeps
+ * its own title: the display reads a stopped one as `Stopped <action>`.
+ */
 function settleUnfinishedToolCalls(
   blocks: PersistedContentBlock[],
-  state: 'success' | 'cancelled' | 'error',
-  display?: { title: string }
+  state: 'success' | 'cancelled' | 'error'
 ): PersistedContentBlock[] {
   return blocks.map((block) =>
     block.toolCall && isUnsettledToolState(block.toolCall.state)
-      ? { ...block, toolCall: { ...block.toolCall, state, ...(display ? { display } : {}) } }
+      ? { ...block, toolCall: { ...block.toolCall, state } }
       : block
   )
 }
 
 export function withStoppedContentBlock(message: PersistedMessage): PersistedMessage {
-  const contentBlocks = settleUnfinishedToolCalls(
-    message.contentBlocks ?? [],
-    'cancelled',
-    STOPPED_TOOL_DISPLAY
-  )
+  const contentBlocks = settleUnfinishedToolCalls(message.contentBlocks ?? [], 'cancelled')
   const hasAssistantText = contentBlocks.some(
     (block) =>
       block.type === MothershipStreamV1EventType.text &&
