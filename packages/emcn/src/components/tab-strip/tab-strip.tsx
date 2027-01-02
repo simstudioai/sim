@@ -40,6 +40,15 @@ import { TabStripAction } from './action'
 const DRAG_EDGE_ZONE = 40
 const DRAG_SCROLL_SPEED = 8
 const TAB_TRANSITION = { duration: 0.1, ease: EASE_IN_OUT }
+
+/**
+ * A scroller clips on both axes, so on a touch phone the tab scroller pads out into the strip's
+ * height, up to 44px, to hold its close buttons' 44px hit areas; the negative margin cancels the
+ * padding so the band's layout does not move.
+ */
+const TOUCH_SCROLLER_REACH =
+  'max-md:pointer-coarse:-my-[max(0px,calc((min(44px,var(--tab-strip-height,34px))-var(--tab-strip-band,30px))/2))] max-md:pointer-coarse:py-[max(0px,calc((min(44px,var(--tab-strip-height,34px))-var(--tab-strip-band,30px))/2))]'
+
 /**
  * Fixed duration for bringing the active tab into view. Native smooth scrolling
  * takes longer the further it travels, so a crowded strip crawled across dozens
@@ -987,6 +996,7 @@ export function TabStrip({
             {...scrollFadeAttributes({ left: canScrollLeft, right: canScrollRight })}
             className={cn(
               'flex min-w-0 shrink [scrollbar-width:none] items-center overflow-x-auto select-none [&::-webkit-scrollbar]:hidden',
+              TOUCH_SCROLLER_REACH,
               tabGap,
               scrollFadeXClass
             )}
