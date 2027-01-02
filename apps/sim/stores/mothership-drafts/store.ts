@@ -23,6 +23,8 @@ interface MothershipDraftsState {
   setDraft: (key: string, payload: DraftPayload) => void
   clearDraft: (key: string) => void
   migrateDraft: (fromKey: string, toKey: string) => void
+  /** Drops every surface's draft of a deleted chat: each chat key ends with `:<chatId>`. */
+  clearChatDrafts: (chatId: string) => void
   reset: () => void
 }
 
@@ -84,6 +86,13 @@ export const useMothershipDraftsStore = create<MothershipDraftsState>()(
             if (!(key in s.drafts)) return s
             const { [key]: _, ...rest } = s.drafts
             return { drafts: rest }
+          }),
+        clearChatDrafts: (chatId) =>
+          set((s) => {
+            const suffix = `:${chatId}`
+            const kept = Object.entries(s.drafts).filter(([key]) => !key.endsWith(suffix))
+            if (kept.length === Object.keys(s.drafts).length) return s
+            return { drafts: Object.fromEntries(kept) }
           }),
       }),
       {
