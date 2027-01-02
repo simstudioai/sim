@@ -76,6 +76,11 @@ export function openLinkAction(href: string, label = 'Open', state?: ActionState
   return { id: `open:${label}`, kind: 'open', label, icon: ArrowUpRight, href, ...state }
 }
 
+/** `Setup guide`: an integration's setup docs, in a new tab. */
+export function setupGuideAction(url: string): MenuCommand {
+  return openAction(() => window.open(url, '_blank', 'noopener,noreferrer'), 'Setup guide')
+}
+
 export function openInNewTabAction(onSelect: Select): MenuCommand {
   return openAction(onSelect, 'Open in new tab')
 }

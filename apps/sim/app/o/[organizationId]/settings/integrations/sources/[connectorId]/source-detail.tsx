@@ -2,7 +2,6 @@
 
 import { type ReactNode, useState } from 'react'
 import { ActivityRow, ChipCopyInput, EmptyLine } from '@sim/emcn'
-import { ArrowUpRight } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
@@ -36,6 +35,7 @@ import {
 } from '@/hooks/queries/kb/connectors'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
+import { setupGuideAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 
 interface OrganizationSourceDetailProps {
   connectorId: string
@@ -223,14 +223,7 @@ function SourcePanel({
               : action
           ),
         ...(docsUrl
-          ? [
-              {
-                id: 'setup-guide',
-                label: 'Setup guide',
-                icon: ArrowUpRight,
-                onSelect: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
-              },
-            ]
+          ? [setupGuideAction(docsUrl)]
           : []),
         ...(actions ?? []),
       ]}

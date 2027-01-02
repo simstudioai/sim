@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ActivityRow, EmptyLine } from '@sim/emcn'
-import { ArrowUpRight, Plus } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
@@ -29,7 +29,7 @@ import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organ
 import { connectedAccountsParam } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
 import { OrganizationSlackAccountRemoval } from '@/app/o/[organizationId]/settings/components/integrations/slack-account-removal'
 import { OrganizationSlackAccountSetup } from '@/app/o/[organizationId]/settings/components/integrations/slack-account-setup'
-import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { deleteAction, setupGuideAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { SearchSourceSetup } from '@/ee/sim-search/components/integrations/search-source-setup'
@@ -150,14 +150,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
   const actions: SettingsAction[] = [
     ...createActions,
     ...(searchDocsUrl
-      ? [
-          {
-            id: 'setup-guide',
-            label: 'Setup guide',
-            icon: ArrowUpRight,
-            onSelect: () => window.open(searchDocsUrl, '_blank', 'noopener,noreferrer'),
-          },
-        ]
+      ? [setupGuideAction(searchDocsUrl)]
       : []),
     ...removalActions,
   ]
