@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChipDropdownOption } from '@sim/emcn'
-import { Chip, ChipConfirmModal, ChipDropdown, PositionedMenu, toast, Tooltip } from '@sim/emcn'
+import { ChipConfirmModal, ChipDropdown, PositionedMenu, toast, Tooltip } from '@sim/emcn'
 import { Database, FolderPlus, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
@@ -1311,7 +1311,7 @@ function KnowledgeContent() {
 
   const filterContent = useMemo(
     () => (
-      <ResourceFilterPanel>
+      <ResourceFilterPanel onClear={hasActiveFilters ? clearKnowledgeFilters : undefined}>
         <ResourceFilterSection label='Sources'>
           <ChipDropdown
             aria-label='Sources'
@@ -1333,11 +1333,6 @@ function KnowledgeContent() {
           />
         </ResourceFilterSection>
         <OwnerFilterSection owners={owners} value={ownerFilter} onChange={setOwnerFilter} />
-        {hasActiveFilters && (
-          <Chip fullWidth className='justify-center' onClick={clearKnowledgeFilters}>
-            Clear filters
-          </Chip>
-        )}
       </ResourceFilterPanel>
     ),
     [

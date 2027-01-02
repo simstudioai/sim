@@ -10,7 +10,6 @@ import {
   useState,
 } from 'react'
 import {
-  Chip,
   ChipDropdown,
   type ChipDropdownOption,
   cn,
@@ -947,7 +946,7 @@ function LogsFilterPanel() {
   })
 
   return (
-    <ResourceFilterPanel>
+    <ResourceFilterPanel onClear={filtersActive ? resetFilters : undefined}>
       <ResourceFilterSection label='Folder'>
         <ChipDropdown
           aria-label='Folder'
@@ -974,11 +973,6 @@ function LogsFilterPanel() {
           fullWidth
         />
       </ResourceFilterSection>
-      {filtersActive && (
-        <Chip fullWidth className='justify-center' onClick={resetFilters}>
-          Clear filters
-        </Chip>
-      )}
     </ResourceFilterPanel>
   )
 }

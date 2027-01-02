@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Chip,
   ChipConfirmModal,
@@ -69,6 +69,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import {
   FILTER_SECTION_LABEL_CLASS,
+  ResourceFilterPanel,
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import {
@@ -1022,7 +1023,17 @@ export function KnowledgeBase({
 
   const filterContent = useMemo(
     () => (
-      <AutoWidthPanel>
+      <ResourceFilterPanel
+        fitContent
+        onClear={
+          enabledFilter !== 'all' || tagFilterEntries.length > 0
+            ? () => {
+                setTagFilterEntries([])
+                setEnabledFilter('all')
+              }
+            : undefined
+        }
+      >
         <ResourceFilterSection label='Status'>
           <ChipDropdown
             aria-label='Status'
@@ -1044,19 +1055,7 @@ export function KnowledgeBase({
             setCurrentPage(1)
           }}
         />
-        {(enabledFilter !== 'all' || tagFilterEntries.length > 0) && (
-          <Chip
-            fullWidth
-            className='justify-center'
-            onClick={() => {
-              setTagFilterEntries([])
-              setEnabledFilter('all')
-            }}
-          >
-            Clear filters
-          </Chip>
-        )}
-      </AutoWidthPanel>
+      </ResourceFilterPanel>
     ),
     [enabledFilter, tagDefinitions, tagFilterEntries]
   )
@@ -1533,17 +1532,6 @@ export function KnowledgeBase({
   )
 }
 
-/**
- * Sizes the filter popover to its content with pure CSS `max-content` (clamped to
- * `[280, 420]`). Because the padding box is part of `max-content`, the `p-3`
- * inset is preserved on every edge — there is no separate measured/animated outer
- * layer that can disagree by a few pixels and clip the right padding. The width
- * still adapts to the active filters; it just resizes instantly rather than
- * animating.
- */
-function AutoWidthPanel({ children }: { children: ReactNode }) {
-  return <div className='flex w-max max-w-105 min-w-70 flex-col gap-3 p-3'>{children}</div>
-}
 
 interface TagFilterEntry {
   id: string

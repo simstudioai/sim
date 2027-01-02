@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Chip,
   ChipConfirmModal,
   ChipDropdown,
   ChipSwitch,
@@ -1902,7 +1901,7 @@ function FilesContent() {
 
   const filterContent = useMemo(
     () => (
-      <ResourceFilterPanel>
+      <ResourceFilterPanel onClear={isFilteringFiles ? clearFileFilters : undefined}>
         <ResourceFilterSection label='File type'>
           <ChipDropdown
             aria-label='File type'
@@ -1935,11 +1934,6 @@ function FilesContent() {
           value={uploadedByFilter}
           onChange={setUploadedByFilter}
         />
-        {isFilteringFiles && (
-          <Chip fullWidth className='justify-center' onClick={clearFileFilters}>
-            Clear filters
-          </Chip>
-        )}
       </ResourceFilterPanel>
     ),
     [

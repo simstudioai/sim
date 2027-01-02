@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import {
-  Chip,
   ChipConfirmModal,
   chipContentLabelClass,
   ChipDropdown,
@@ -730,7 +729,9 @@ export function Document({
 
   const filterContent = useMemo(
     () => (
-      <ResourceFilterPanel>
+      <ResourceFilterPanel
+        onClear={enabledFilterParam !== 'all' ? () => setEnabledFilter('all') : undefined}
+      >
         <ResourceFilterSection label='Status'>
           <ChipDropdown
             aria-label='Status'
@@ -741,11 +742,6 @@ export function Document({
             fullWidth
           />
         </ResourceFilterSection>
-        {enabledFilterParam !== 'all' && (
-          <Chip fullWidth className='justify-center' onClick={() => setEnabledFilter('all')}>
-            Clear filters
-          </Chip>
-        )}
       </ResourceFilterPanel>
     ),
     [enabledFilterParam, setEnabledFilter]

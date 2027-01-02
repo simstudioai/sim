@@ -1,17 +1,39 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Tooltip } from '@sim/emcn'
+import { Chip, cn, Tooltip } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { FILTER_SECTION_LABEL_CLASS } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options/resource-options'
 
 interface ResourceFilterPanelProps {
+  /** Clears every filter. Pass it only while one is applied: it draws the panel's Clear filters chip. */
+  onClear?: () => void
+  /**
+   * Sizes the panel to its content between 280 and 420px, for filters that grow (tag rules). Pure
+   * CSS `max-content`, so the padding is part of the width and never clips.
+   */
+  fitContent?: boolean
   children: ReactNode
 }
 
 /** The filter content frame shared by resource lists and document chunks. */
-export function ResourceFilterPanel({ children }: ResourceFilterPanelProps) {
-  return <div className='flex w-60 flex-col gap-3 p-3'>{children}</div>
+export function ResourceFilterPanel({
+  onClear,
+  fitContent = false,
+  children,
+}: ResourceFilterPanelProps) {
+  return (
+    <div
+      className={cn('flex flex-col gap-3 p-3', fitContent ? 'w-max max-w-105 min-w-70' : 'w-60')}
+    >
+      {children}
+      {onClear && (
+        <Chip fullWidth className='justify-center' onClick={onClear}>
+          Clear filters
+        </Chip>
+      )}
+    </div>
+  )
 }
 
 interface FilterTagOption<T extends string> {

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Chip,
   ChipConfirmModal,
   ChipDropdown,
   Plus,
@@ -691,7 +690,7 @@ function TablesContent() {
 
   const filterContent = useMemo(
     () => (
-      <ResourceFilterPanel>
+      <ResourceFilterPanel onClear={hasActiveFilters ? clearTableFilters : undefined}>
         <ResourceFilterSection label='Row count'>
           <ChipDropdown
             aria-label='Row count'
@@ -704,11 +703,6 @@ function TablesContent() {
           />
         </ResourceFilterSection>
         <OwnerFilterSection owners={owners} value={ownerFilter} onChange={setOwnerFilter} />
-        {hasActiveFilters && (
-          <Chip fullWidth className='justify-center' onClick={clearTableFilters}>
-            Clear filters
-          </Chip>
-        )}
       </ResourceFilterPanel>
     ),
     [
