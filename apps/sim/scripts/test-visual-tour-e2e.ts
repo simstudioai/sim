@@ -1747,6 +1747,7 @@ async function installDesktopBridge(context: BrowserContext) {
         scene === 'browser-sign-in'
           ? {
               listChromeProfiles: async () => [],
+              listSites: async () => [],
               continueSignIn: async () => ({}),
               bringSignInBack: async () => ({ cookiesImported: 0, cookiesSkipped: 0 }),
               cancelSignIn: async () => true,
@@ -5732,7 +5733,8 @@ function chatStateSteps(): { wide: Step[]; phone: Step[] } {
   const heldSend = stalled(/^\/api\/mothership\/chat$/)
   const sendWhileHeld = async (page: Page) => {
     await composer(page).fill('Draft the launch announcement for Friday')
-    await page.keyboard.press('Enter')
+    // The send button rather than Enter: on a touch screen Enter adds a line.
+    await page.getByRole('button', { name: 'Send message', exact: true }).click()
     await stalledRequestPending(page)
     await expect(page.getByText(/^(Thinking|Working)…$/).first()).toBeVisible()
   }
@@ -5795,7 +5797,8 @@ function chatStateSteps(): { wide: Step[]; phone: Step[] } {
   }
   return {
     wide: [stopped, failed, sources, image, question, usage, jumpToLatest, working, queued],
-    phone: [failed, sources, image, question, queued],
+    // A phone queues nothing: Enter adds a line and the button stops the run while it works.
+    phone: [failed, sources, image, question, working],
   }
 }
 
@@ -5847,7 +5850,7 @@ function desktopChatSteps(): Step[] {
       'start',
       'browser-start',
       'tab-1',
-      tabReady(/New tab/, (panel) => visibleIn(panel.getByText('Browse the web')))
+      tabReady(/New tab/, (panel) => visibleIn(panel.getByText('Recently visited')))
     ),
     scene('chat-browser', 'page', 'browser-page', 'tab-1', loadedPage),
     scene(
@@ -5877,15 +5880,12 @@ function desktopChatSteps(): Step[] {
         .click()
       await expect(page.getByRole('menu').getByText('q4-renewals.csv')).toBeVisible()
     }),
-    scene(
-      'chat-browser',
-      'permission',
-      'browser-permission',
-      'tab-1',
-      tabReady(/Standup/, async (_panel, page) => {
-        await expect(openDialog(page)).toBeVisible()
-      })
-    ),
+    scene('chat-browser', 'permission', 'browser-permission', 'tab-1', async (page) => {
+      // The request's modal hides the rest of the page from the accessibility tree, tabs
+      // included, so the step waits for the modal itself.
+      await shows(DESKTOP_CHAT_ANSWER)(page)
+      await expect(openDialog(page)).toBeVisible({ timeout: 60_000 })
+    }),
     scene(
       'chat-browser',
       'sign-in',
@@ -5900,21 +5900,27 @@ function desktopChatSteps(): Step[] {
       'output',
       'terminal',
       'terminal:1',
-      tabReady(/^northwind$/, (panel) => visibleIn(panel.locator('.xterm')))
+      tabReady(/^northwind$/, (panel) =>
+        visibleIn(panel.locator('.xterm').filter({ visible: true }))
+      )
     ),
     scene(
       'chat-terminal',
       'running',
       'terminal-running',
       'terminal:2',
-      tabReady(runningShell, (panel) => visibleIn(panel.locator('.xterm')))
+      tabReady(runningShell, (panel) =>
+        visibleIn(panel.locator('.xterm').filter({ visible: true }))
+      )
     ),
     scene(
       'chat-terminal',
       'close-confirm',
       'terminal-running',
       'terminal:2',
-      tabReady(runningShell, (panel) => visibleIn(panel.locator('.xterm'))),
+      tabReady(runningShell, (panel) =>
+        visibleIn(panel.locator('.xterm').filter({ visible: true }))
+      ),
       async (page) => {
         const panel = resourcePanel(page)
         await panel.getByRole('tab', { name: runningShell }).first().hover()
