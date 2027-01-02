@@ -876,6 +876,7 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-hover: #f2f2f2;
     --surface-active: #ececec;
     --workflow-edge: #e0e0e0;
+    --workflow-tone-inverse: #3b3b3b;
     --text-primary: #1a1a1a;
     --text-secondary: #525252;
     --text-tertiary: #5c5c5c;
@@ -955,6 +956,8 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-hover: #262626;
     --surface-active: #2c2c2c;
     --workflow-edge: #454545;
+    /* Lifted off the canvas for the Agent tag; the #f8f8f8 label still clears 4.5:1 on it. */
+    --workflow-tone-inverse: #707070;
     --text-primary: #e6e6e6;
     --text-secondary: #cccccc;
     --text-tertiary: #b3b3b3;

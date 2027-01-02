@@ -129,6 +129,7 @@ export const PAIRS: Pair[] = [
   ].map((text) => ({ blocks: CANVAS, text, on: CANVAS_SURFACES, min: TEXT })),
   { blocks: CANVAS, text: 'text-icon', on: ['bg', 'surface-2'], min: MARK },
   { blocks: CANVAS, text: 'text-inverse', on: ['surface-primary'], min: TEXT },
+  { blocks: CANVAS, text: 'workflow-tone-inverse', on: ['bg', 'surface-1', 'surface-2'], min: MARK },
 ]
 
 /**
