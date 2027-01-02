@@ -151,6 +151,9 @@ export function ExtensionChat({ workspaceId, workspaceName, loadError }: Extensi
           }
           onRetryLoad={chat.retryChatHistory}
           isRetryingLoad={chat.isRetryingChatHistory}
+          chatUnavailable={
+            chat.isChatUnavailable ? { onNewChat: () => selectChat(null) } : undefined
+          }
           onSubmit={(message, files, contexts) => submit(message, files, contexts, false)}
           onComposerSubmit={submit}
           onStopGeneration={stop}
