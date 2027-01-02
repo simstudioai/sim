@@ -19,6 +19,8 @@ export const addConnectorParam = {
 /** Document `enabled` filter buckets, matching the status filter dropdown. */
 const ENABLED_FILTERS = ['all', 'enabled', 'disabled'] as const
 
+export type DocumentEnabledFilter = (typeof ENABLED_FILTERS)[number]
+
 /** Sortable document columns, matching the `Resource` sort menu / `DocumentSortField`. */
 const KB_SORT_COLUMNS = [
   'filename',

@@ -109,6 +109,7 @@ import {
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/document-columns'
 import {
   addConnectorParam,
+  type DocumentEnabledFilter,
   documentFiltersParsers,
   documentFiltersUrlKeys,
   kbDocumentSortParams,
@@ -170,7 +171,7 @@ const PROCESSING_POLL_INTERVAL_MS = 3000
 /** Slower cadence while only a connector sync is running: rows arrive in batches. */
 const CONNECTOR_SYNC_DOCUMENT_POLL_INTERVAL_MS = 5000
 
-const STATUS_FILTER_OPTIONS: ChipDropdownOption[] = [
+const STATUS_FILTER_OPTIONS: ChipDropdownOption<DocumentEnabledFilter>[] = [
   { value: 'all', label: 'All' },
   { value: 'enabled', label: 'Enabled' },
   { value: 'disabled', label: 'Disabled' },
@@ -418,7 +419,7 @@ export function KnowledgeBase({
   }
 
   const setEnabledFilter = useCallback(
-    (value: 'all' | 'enabled' | 'disabled') => {
+    (value: DocumentEnabledFilter) => {
       void setDocumentFilters({ enabled: value, page: 1 })
     },
     [setDocumentFilters]
@@ -1039,10 +1040,7 @@ export function KnowledgeBase({
             aria-label='Status'
             options={STATUS_FILTER_OPTIONS}
             value={enabledFilter}
-            onChange={(value) => {
-              if (value !== 'all' && value !== 'enabled' && value !== 'disabled') return
-              setEnabledFilter(value)
-            }}
+            onChange={setEnabledFilter}
             align='start'
             fullWidth
           />
