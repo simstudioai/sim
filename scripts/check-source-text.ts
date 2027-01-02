@@ -24,8 +24,10 @@
  *
  * No retired styling forms in `apps/sim`, `packages/emcn` or `packages/workflow-renderer`
  * (`.claude/rules/sim-styling.md`):
- * an arbitrary font weight (`font-[450]`) or a `--font-weight-*` variable, since weight is three
- * stock steps and values between them do not read as hierarchy; the hand-written `leading-[18px]`
+ * an arbitrary font weight (`font-[450]`), a stock weight off the three steps (`font-thin`,
+ * `font-extralight`, `font-light`, `font-bold`, `font-extrabold`, `font-black`) or a
+ * `--font-weight-*` variable, since weight is three stock steps and values between them do not
+ * read as hierarchy; the hand-written `leading-[18px]`
  * and `tracking-[-0.02em]` that `text-control` and `tracking-title` name; and a line hand-rolled as
  * `shadow-[inset_0_-1px_0_…]`, which has its own width and renders at double weight beside every
  * `border-*` that follows `--border-width` (in a styled TS module, `check:source-conventions`
@@ -34,9 +36,10 @@
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describeFile } from './source-conventions/core'
 
-const ROOT = path.resolve(import.meta.dir, '..')
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 /** Extensions whose contents are source text a human reads in review. */
 const SOURCE_EXTENSIONS = [
@@ -137,6 +140,12 @@ const RETIRED_STYLES: Array<{
     emailExempt: true,
   },
   {
+    needle: 'font-',
+    pattern: /(?<![\w-])font-(?:thin|extralight|light|bold|extrabold|black)(?![\w-])/g,
+    fix: 'use font-normal, font-medium or font-semibold (or no class: 400 is inherited)',
+    emailExempt: true,
+  },
+  {
     needle: '--font-weight-',
     pattern: /--font-weight-[\w-]+/g,
     fix: 'use font-normal, font-medium or font-semibold; weight has no variables',
@@ -164,7 +173,7 @@ const STYLED_SOURCE =
   /^(?:apps\/sim|packages\/emcn|packages\/workflow-renderer)\/.*\.(?:[jt]sx?|css|mdx)$/
 
 /** `file:line form → fix` for every retired styling form in one `apps/sim` or emcn source. */
-function findRetiredStyles(file: string, text: string): string[] {
+export function findRetiredStyles(file: string, text: string): string[] {
   const present = RETIRED_STYLES.filter(({ needle }) => text.includes(needle))
   if (present.length === 0) return []
   const emailTemplate = text.includes('@react-email/')
@@ -181,80 +190,84 @@ function findRetiredStyles(file: string, text: string): string[] {
   return offenders
 }
 
-const listed = spawnSync('git', ['ls-files', '-z', '--', ...SOURCE_EXTENSIONS], {
-  cwd: ROOT,
-  encoding: 'buffer',
-  maxBuffer: 256 * 1024 * 1024,
-})
+async function main(): Promise<void> {
+  const listed = spawnSync('git', ['ls-files', '-z', '--', ...SOURCE_EXTENSIONS], {
+    cwd: ROOT,
+    encoding: 'buffer',
+    maxBuffer: 256 * 1024 * 1024,
+  })
 
-if (listed.status !== 0) {
-  console.error(`Source-text audit failed: \`git ls-files\` exited ${listed.status}.`)
-  process.exit(1)
-}
-
-const files = listed.stdout
-  .toString('utf8')
-  .split('\0')
-  .filter((entry) => entry.length > 0)
-
-const nulOffenders: string[] = []
-const dataScriptOffenders: string[] = []
-const styleOffenders: string[] = []
-const decoder = new TextDecoder()
-for (const file of files) {
-  const source = Bun.file(path.join(ROOT, file))
-  if (!(await source.exists())) continue
-  const bytes = await source.bytes()
-  if (bytes.includes(0)) nulOffenders.push(file)
-  let decodedText: string | undefined
-  const decode = () => (decodedText ??= decoder.decode(bytes))
-  if (STYLED_SOURCE.test(file)) styleOffenders.push(...findRetiredStyles(file, decode()))
-  if (file.startsWith('apps/') && /\.(?:[jt]sx|mdx)$/.test(file)) {
-    const decoded = decode()
-    const text = file.endsWith('.mdx')
-      ? decoded.replace(MDX_CODE, (code) => code.replace(/[^\n]/g, ' '))
-      : decoded
-    if (!text.includes('next/script')) continue
-    for (const line of findDataNextScripts(text)) dataScriptOffenders.push(`${file}:${line}`)
+  if (listed.status !== 0) {
+    console.error(`Source-text audit failed: \`git ls-files\` exited ${listed.status}.`)
+    process.exit(1)
   }
-}
 
-if (nulOffenders.length > 0) {
-  console.error(
-    `Source-text audit failed: ${nulOffenders.length} tracked source file(s) contain a raw NUL byte,\n` +
-      `which makes git treat them as binary and hides their contents from review.\n\n${nulOffenders
-        .map((file) => `  ${file}`)
-        .join(
-          '\n'
-        )}\n\n  Write the character as the escape '\\u0000' instead — the runtime string is identical.\n`
+  const files = listed.stdout
+    .toString('utf8')
+    .split('\0')
+    .filter((entry) => entry.length > 0)
+
+  const nulOffenders: string[] = []
+  const dataScriptOffenders: string[] = []
+  const styleOffenders: string[] = []
+  const decoder = new TextDecoder()
+  for (const file of files) {
+    const source = Bun.file(path.join(ROOT, file))
+    if (!(await source.exists())) continue
+    const bytes = await source.bytes()
+    if (bytes.includes(0)) nulOffenders.push(file)
+    let decodedText: string | undefined
+    const decode = () => (decodedText ??= decoder.decode(bytes))
+    if (STYLED_SOURCE.test(file)) styleOffenders.push(...findRetiredStyles(file, decode()))
+    if (file.startsWith('apps/') && /\.(?:[jt]sx|mdx)$/.test(file)) {
+      const decoded = decode()
+      const text = file.endsWith('.mdx')
+        ? decoded.replace(MDX_CODE, (code) => code.replace(/[^\n]/g, ' '))
+        : decoded
+      if (!text.includes('next/script')) continue
+      for (const line of findDataNextScripts(text)) dataScriptOffenders.push(`${file}:${line}`)
+    }
+  }
+
+  if (nulOffenders.length > 0) {
+    console.error(
+      `Source-text audit failed: ${nulOffenders.length} tracked source file(s) contain a raw NUL byte,\n` +
+        `which makes git treat them as binary and hides their contents from review.\n\n${nulOffenders
+          .map((file) => `  ${file}`)
+          .join(
+            '\n'
+          )}\n\n  Write the character as the escape '\\u0000' instead — the runtime string is identical.\n`
+    )
+  }
+
+  if (dataScriptOffenders.length > 0) {
+    console.error(
+      `Source-text audit failed: ${dataScriptOffenders.length} \`next/script\` element(s) carry a non-JavaScript \`type\`,\n` +
+        `which next/script never writes into the server HTML, so crawlers never see the data.\n\n${dataScriptOffenders
+          .map((location) => `  ${location}`)
+          .join(
+            '\n'
+          )}\n\n  Render a native <script type='application/ld+json' dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }} />\n` +
+        `  instead, as apps/docs/components/structured-data.tsx does.\n`
+    )
+  }
+
+  if (styleOffenders.length > 0) {
+    console.error(
+      `Source-text audit failed: ${styleOffenders.length} retired styling form(s) in apps/sim or emcn\n` +
+        `(.claude/rules/sim-styling.md "Font Weight", "Color Tokens", "Line weight").\n\n${styleOffenders
+          .map((offender) => `  ${offender}`)
+          .join('\n')}\n`
+    )
+  }
+
+  if (nulOffenders.length > 0 || dataScriptOffenders.length > 0 || styleOffenders.length > 0) {
+    process.exit(1)
+  }
+
+  console.log(
+    `Source-text audit passed (${files.length} files, no raw NUL bytes, no data-typed next/script, no retired styling forms).`
   )
 }
 
-if (dataScriptOffenders.length > 0) {
-  console.error(
-    `Source-text audit failed: ${dataScriptOffenders.length} \`next/script\` element(s) carry a non-JavaScript \`type\`,\n` +
-      `which next/script never writes into the server HTML, so crawlers never see the data.\n\n${dataScriptOffenders
-        .map((location) => `  ${location}`)
-        .join(
-          '\n'
-        )}\n\n  Render a native <script type='application/ld+json' dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }} />\n` +
-      `  instead, as apps/docs/components/structured-data.tsx does.\n`
-  )
-}
-
-if (styleOffenders.length > 0) {
-  console.error(
-    `Source-text audit failed: ${styleOffenders.length} retired styling form(s) in apps/sim or emcn\n` +
-      `(.claude/rules/sim-styling.md "Font Weight", "Color Tokens", "Line weight").\n\n${styleOffenders
-        .map((offender) => `  ${offender}`)
-        .join('\n')}\n`
-  )
-}
-
-if (nulOffenders.length > 0 || dataScriptOffenders.length > 0 || styleOffenders.length > 0) {
-  process.exit(1)
-}
-
-console.log(
-  `Source-text audit passed (${files.length} files, no raw NUL bytes, no data-typed next/script, no retired styling forms).`
-)
+if (import.meta.main) await main()
