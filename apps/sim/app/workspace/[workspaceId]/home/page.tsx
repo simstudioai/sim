@@ -1,10 +1,13 @@
 import { Suspense } from 'react'
 import { createLogger } from '@sim/logger'
 import type { Metadata } from 'next'
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { HomeFallback } from '@/components/home'
+import { TIMEZONE_COOKIE } from '@/components/home/greeting'
 import { getSession } from '@/lib/auth'
 import { isChatEnabled } from '@/lib/core/config/env-flags'
+import { hourInTimeZone } from '@/lib/core/utils/date-display'
 import {
   getOrganizationSurfaceContext,
   type OrganizationSurfaceContext,
@@ -27,14 +30,16 @@ export default async function HomePage({ params }: { params: Promise<{ workspace
     redirect(`/workspace/${workspaceId}`)
   }
 
-  const session = await getSession()
+  const [session, cookieStore] = await Promise.all([getSession(), cookies()])
   const userId = session?.user?.id
+  const timeZone = cookieStore.get(TIMEZONE_COOKIE)?.value
 
   return (
     <Suspense fallback={<HomeFallback />}>
       <Home
         userName={session?.user?.name}
         userId={userId}
+        initialHour={timeZone ? hourInTimeZone(timeZone) : null}
         organizationContext={userId ? loadOrganizationContext(workspaceId, userId) : undefined}
       />
     </Suspense>
