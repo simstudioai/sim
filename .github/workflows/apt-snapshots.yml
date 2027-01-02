@@ -32,12 +32,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each provider keeps its own caches. WebKit runs from a container on Blacksmith.
+        # Each provider keeps its own caches.
         runner: ${{ fromJSON((vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && '["ubuntu-24.04","blacksmith-2vcpu-ubuntu-2404"]' || '["ubuntu-24.04"]') }}
         set: [chromium, webkit]
-        exclude:
-          - runner: blacksmith-2vcpu-ubuntu-2404
-            set: webkit
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6

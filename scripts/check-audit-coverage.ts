@@ -75,12 +75,14 @@ export const RETIRED_ACTIONS: readonly string[] = [
   'SCHEDULE_DELETED',
   'WEBHOOK_CREATED',
   'WEBHOOK_DELETED',
+  'WORKFLOW_RUN_LOGS_EXPORTED',
   'WORKSPACE_DUPLICATED',
 ]
 
 /** Entries written on the way to a change, about something other than the change. */
 const INCIDENTAL_ACTIONS = new Set([
   'ACCESS_DENIED',
+  'ACCESS_EXEMPTION_USED',
   'CREDENTIAL_ACCESSED',
   'CREDENTIAL_REFRESH_FAILED',
   'OVERAGE_BILLED',

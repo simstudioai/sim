@@ -55,6 +55,11 @@ export interface InternalToolOperationContext {
   userIsActing?: boolean
   copilotInteractionMode?: 'interactive' | 'headless'
   requestMode?: string
+  /**
+   * A background read for the organization with a member's own crawling-bound account, set only by
+   * `lib/mothership/sources`. Read tools alone accept it in place of a workspace.
+   */
+  organizationSourceRead?: boolean
   chatId?: string
   /** The chat run a Chat tool call belongs to. */
   runId?: string

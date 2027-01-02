@@ -1,6 +1,7 @@
 import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
+import type { AccessGrantAudience } from '@sim/db/schema'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { filterUndefined } from '@sim/utils/object'
 import { accessGrantOperations } from '@/lib/access-grants/application/operations'
@@ -76,6 +77,8 @@ export interface AccessGrantChanges {
 export type CreateAccessGrantInput = OrganizationInput &
   Required<Pick<AccessGrantChanges, 'name' | 'reason' | 'items'>> &
   Pick<AccessGrantChanges, 'endsAt' | 'workspaceIds' | 'appliesEverywhere' | 'directoryGroupId'> & {
+    /** Whom the grant is for, people when omitted. Fixed once created. */
+    audience?: AccessGrantAudience
     members?: AccessGrantPersonInput[]
   }
 
@@ -92,6 +95,7 @@ function auditedGrant(grant: AccessGrantDetail): Record<string, unknown> {
   return {
     name: grant.name,
     reason: grant.reason,
+    audience: grant.audience,
     endsAt: grant.endsAt?.toISOString() ?? null,
     items: grant.items.map((item) => item.key).sort(),
     appliesEverywhere: grant.appliesEverywhere,
@@ -172,7 +176,7 @@ function workspacesFor(
   if (required || appliesEverywhere === false || workspaceIds)
     throw new OrchestrationError(
       'validation',
-      'Name at least one workspace in workspaceIds, or set appliesEverywhere to true'
+      'Name at least one workspace in workspaceIds, or, for a grant for people, set appliesEverywhere to true'
     )
   return undefined
 }
@@ -214,14 +218,16 @@ export const createAccessGrant = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireAccessControl,
   async execute({ input, principal }: OrganizationUseCaseContext<CreateAccessGrantInput>) {
     const actor = actorOf(principal)
+    const audience = input.audience ?? 'people'
     const workspaceIds = workspacesFor(input, true) ?? []
     const items = expandAccessGrantItems(
       input.items,
       await loadCatalog(input.organizationId, actor),
-      { limitedToWorkspaces: workspaceIds.length > 0 }
+      { audience, limitedToWorkspaces: workspaceIds.length > 0 }
     )
     const grantId = await writeGrant(input.organizationId, async (tx) => {
       const id = await insertAccessGrantRecord(tx, input.organizationId, actor, {
+        audience,
         name: input.name,
         reason: input.reason,
         endsAt: input.endsAt ?? null,
@@ -243,6 +249,7 @@ export const createAccessGrant = defineAuthorizedOrganizationUseCase({
     description: `Created access grant "${result.name}"`,
     metadata: {
       reason: result.reason,
+      audience: result.audience,
       endsAt: result.endsAt?.toISOString() ?? null,
       items: result.items.map((item) => item.key),
       workspaceIds: result.workspaceIds,
@@ -273,6 +280,8 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
               previous.items.filter((item) => item.includedForKey === null).map((item) => item.key),
             catalog,
             {
+              audience: previous.audience,
+              heldKeys: previous.items.map((item) => item.key),
               limitedToWorkspaces: changes.workspaceIds
                 ? changes.workspaceIds.length > 0
                 : !previous.appliesEverywhere,

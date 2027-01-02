@@ -1,9 +1,14 @@
 import { useCallback } from 'react'
+import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useReactFlow } from '@xyflow/react'
-import type { AutoLayoutOptions } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/auto-layout'
-import { applyAutoLayoutAndUpdateStore as applyAutoLayoutStandalone } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/auto-layout'
+import { toastError } from '@/lib/api/client/error-toast'
+import {
+  applyAutoLayoutAndUpdateStore as applyAutoLayoutStandalone,
+  AUTO_LAYOUT_LOCKED,
+  AUTO_LAYOUT_NEEDS_BLOCKS,
+  type AutoLayoutOptions,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/auto-layout'
 import { useSnapToGridSize } from '@/hooks/queries/general-settings'
 import type { CanvasViewportOptions } from '@/hooks/use-canvas-viewport'
 import { useCanvasViewport } from '@/hooks/use-canvas-viewport'
@@ -11,6 +16,31 @@ import { useCanvasViewport } from '@/hooks/use-canvas-viewport'
 export type { AutoLayoutOptions }
 
 const logger = createLogger('useAutoLayout')
+
+interface AutoLayoutAvailability {
+  hasBlocks: boolean
+  hasLockedBlocks: boolean
+  isExecuting: boolean
+  /** Why edits are paused while the connection is down. */
+  editPausedReason?: string
+}
+
+/**
+ * Why auto layout is unavailable, or `undefined` when it can run. One rule for the canvas menu,
+ * the Shift+L shortcut and the panel ⋯.
+ */
+export function getAutoLayoutBlockedReason({
+  hasBlocks,
+  hasLockedBlocks,
+  isExecuting,
+  editPausedReason,
+}: AutoLayoutAvailability): string | undefined {
+  if (editPausedReason) return editPausedReason
+  if (!hasBlocks) return AUTO_LAYOUT_NEEDS_BLOCKS
+  if (hasLockedBlocks) return AUTO_LAYOUT_LOCKED
+  if (isExecuting) return 'Workflow is running'
+  return undefined
+}
 
 /**
  * Hook providing auto-layout functionality for workflows.
@@ -41,33 +71,37 @@ export function useAutoLayout(workflowId: string | null, options?: CanvasViewpor
   )
 
   /**
-   * Applies auto-layout and animates to fit all blocks in view
+   * Applies auto-layout and animates to fit all blocks in view. A failure raises a notification,
+   * and so does a `blockedReason` (from {@link getAutoLayoutBlockedReason}), without running.
    */
-  const handleAutoLayout = useCallback(async () => {
-    try {
-      const result = await applyAutoLayoutAndUpdateStore()
+  const handleAutoLayout = useCallback(
+    async (blockedReason?: string) => {
+      const title = "Couldn't auto layout workflow"
+      const notifyFailure = (description?: string) =>
+        toast.error(title, { description: description || undefined })
 
-      if (result.success) {
-        logger.info('Auto layout completed successfully')
-        requestAnimationFrame(() => {
-          fitViewToBounds({ padding: 0.15, duration: 600 })
-        })
-      } else {
-        logger.error('Auto layout failed:', result.error)
+      if (blockedReason) {
+        notifyFailure(blockedReason)
+        return
       }
-
-      return result
-    } catch (error) {
-      logger.error('Auto layout error:', error)
-      return {
-        success: false,
-        error: getErrorMessage(error, 'Unknown error'),
+      try {
+        const result = await applyAutoLayoutAndUpdateStore()
+        if (result.success) {
+          logger.info('Auto layout completed successfully')
+          requestAnimationFrame(() => {
+            fitViewToBounds({ padding: 0.15, duration: 600 })
+          })
+        } else {
+          logger.error('Auto layout failed:', result.error)
+          notifyFailure(result.error)
+        }
+      } catch (error) {
+        logger.error('Auto layout error:', error)
+        toastError(title, error)
       }
-    }
-  }, [applyAutoLayoutAndUpdateStore, fitViewToBounds])
+    },
+    [applyAutoLayoutAndUpdateStore, fitViewToBounds]
+  )
 
-  return {
-    applyAutoLayoutAndUpdateStore,
-    handleAutoLayout,
-  }
+  return { handleAutoLayout }
 }

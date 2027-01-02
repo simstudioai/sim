@@ -8,16 +8,12 @@
 @source "../../../apps/desktop/src/renderer";
 @theme {
   --spacing: 4px;
-  --text-title: 24px;
-  --text-title--line-height: 32px;
   --text-body: 14px;
   --text-body--line-height: 22px;
   --text-control: 13px;
   --text-control--line-height: 18px;
   --text-caption: 12px;
   --text-caption--line-height: 18px;
-  --text-md: 16px;
-  --text-md--line-height: 24px;
   --radius-lg: 8px;
 }
 @theme inline {

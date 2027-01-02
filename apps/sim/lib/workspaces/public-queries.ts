@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import { member, permissions, user, workspace } from '@sim/db/schema'
 import { ORG_ADMIN_ROLES, type PermissionType } from '@sim/platform-authz/workspace'
-import { compareStrings } from '@sim/utils/string'
 import { and, asc, eq, exists, gt, inArray, isNull, sql } from 'drizzle-orm'
+import { compareCodePoints } from '@/lib/core/utils/collation'
 import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 export interface PublicWorkspaceDetail {
@@ -307,7 +307,7 @@ export async function queryPublicWorkspaceMembers(
   }
 
   const sorted = Array.from(byUserId.values()).sort((left, right) =>
-    compareStrings(left.email, right.email)
+    compareCodePoints(left.email, right.email)
   )
   const hasMore = sorted.length > options.limit
   const members = sorted.slice(0, options.limit)

@@ -283,7 +283,7 @@ describe('signing in to Glean', () => {
       expect(row.oauthClientSecret).toBeTruthy()
       expect(row.oauthClientSecret).not.toContain(SECRET)
 
-      expect(await loadPreregisteredClient(row.id)).toEqual({
+      expect(await loadPreregisteredClient(row.id, MCP_URL)).toEqual({
         clientId: CLIENT_ID,
         clientSecret: SECRET,
         scope: SCOPE,
@@ -327,7 +327,7 @@ describe('signing in to Glean', () => {
         expect(JSON.stringify(result)).not.toContain(SECRET)
         const row = await storedServer(result.mcpServer.id)
         expect(row.oauthClientSecret).not.toContain(SECRET)
-        expect(await loadPreregisteredClient(row.id)).toEqual({
+        expect(await loadPreregisteredClient(row.id, MCP_URL)).toEqual({
           clientId: 'self-registered-client',
           clientSecret: SECRET,
           scope: SCOPE,
@@ -583,6 +583,8 @@ describe('signing in to Glean', () => {
     })
 
     it('leaves a Databricks registration with no scope and no origin pin', async () => {
+      const databricksUrl =
+        'https://fixture.cloud.databricks.com/api/2.0/mcp/functions/catalog/schema'
       const { mcpServer } = await createManagedMcpConnector({
         organizationId: org,
         credentialGroupId: group,
@@ -590,12 +592,12 @@ describe('signing in to Glean', () => {
         input: {
           connectorId: 'databricks',
           name: 'Databricks',
-          url: 'https://fixture.cloud.databricks.com/api/2.0/mcp/functions/catalog/schema',
+          url: databricksUrl,
           oauthClientId: 'databricks-client',
           oauthClientSecret: 'databricks-secret',
         },
       })
-      expect(await loadPreregisteredClient(mcpServer.id)).toEqual({
+      expect(await loadPreregisteredClient(mcpServer.id, databricksUrl)).toEqual({
         clientId: 'databricks-client',
         clientSecret: 'databricks-secret',
         issuer: undefined,
@@ -813,7 +815,7 @@ describe('signing in to Glean', () => {
         input: { organizationId: org, connectorId: 'glean' },
       })
       await expect(source().getToken()).rejects.toMatchObject({ reason: 'not_registered' })
-      await expect(loadPreregisteredClient(serverId)).rejects.toThrow(
+      await expect(loadPreregisteredClient(serverId, MCP_URL)).rejects.toThrow(
         'Glean OAuth registration is not available'
       )
     })

@@ -1,16 +1,17 @@
 import {
+  type BoundWorkflowExecutionDelegatedPrincipal,
   type DelegatedPrincipal,
   EXECUTOR_DELEGATION_TTL_MS,
   type ExecutorGovernedSubject,
   type ExecutorOrganizationDelegatedPrincipal,
-  requirePrincipalSubjectUserId,
   resolvePrincipalSubject,
 } from '@sim/auth/principal'
 import { generateId } from '@sim/utils/id'
 import { bindInternalExecutorDelegation } from '@/lib/auth/internal-delegation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
-import { requireSlackAskerUserId } from '@/lib/internal/principals/slack-asker'
+import { resolveRunPerson } from '@/lib/internal/principals/run-person'
+import type { RunPersonProof } from '@/lib/internal/principals/run-person-claim'
 import { ExecutorDelegationOriginRequiredError } from '@/lib/internal/tool-operations/identity-faults'
 import {
   internalToolHoldsGrants,
@@ -124,19 +125,6 @@ export async function createExecutorPrincipalFromExecutionContext({
   })
 }
 
-/**
- * A run resumed by someone other than the person who started it. Organization reads act as that
- * person, so a resume by another member or a workspace API key cannot steer them.
- */
-class ExecutorResumedByAnotherError extends OrchestrationError {
-  constructor() {
-    super(
-      'forbidden',
-      'This tool acts as the person who started the run, and this run was resumed by someone else'
-    )
-  }
-}
-
 /** A workflow run outside an organization workspace has no organization to act in. */
 class ExecutorOrganizationRequiredError extends OrchestrationError {
   constructor() {
@@ -145,39 +133,47 @@ class ExecutorOrganizationRequiredError extends OrchestrationError {
 }
 
 /**
- * Organization authority for a workflow run, acting as the run's person: the Sim user who started
- * it, or the member who asked a customer's Slack bot. The executor delegation is bound first, so
- * the workflow, run and deployment are re-validated as for any executor call; a run without a
- * person (a schedule, a workspace API key, another webhook or a chat sender) fails with
+ * Organization authority for a workflow run, acting as the run's person as {@link resolveRunPerson}
+ * finds them under the operation's own policy of which proofs it `accepts`. The executor delegation
+ * is bound first, so the workflow, run and deployment are re-validated as for any executor call; a
+ * run without a person (a schedule, a workspace API key or another webhook) fails with
  * {@link PrincipalSubjectUserRequiredError} instead of borrowing anyone. The organization is the
  * workspace's own, never tool input.
  */
 export async function createExecutorOrganizationPrincipal({
   context,
   audience,
+  accepts,
+  bound: alreadyBound,
 }: {
   context: InternalToolOperationContext
   audience: string
+  accepts: readonly RunPersonProof[]
+  /**
+   * The run's delegation, when the caller bound it for `context` and `audience` already. The two
+   * principals then share one `delegationId`, which ties the person to that same binding.
+   */
+  bound?: BoundWorkflowExecutionDelegatedPrincipal
 }): Promise<ExecutorOrganizationDelegatedPrincipal> {
-  const bound = await createExecutorPrincipalFromExecutionContext({ context, audience })
+  const origin = context.executorDelegationOrigin
+  if (
+    alreadyBound &&
+    (alreadyBound.audience !== audience ||
+      alreadyBound.delegationContext.workflowId !== origin?.workflowId ||
+      alreadyBound.delegationContext.executionId !== origin?.executionId)
+  )
+    throw new Error('A reused delegation must be bound for this run and audience')
+  const bound =
+    alreadyBound ?? (await createExecutorPrincipalFromExecutionContext({ context, audience }))
   const workspace = await loadActiveWorkspaceApplicationContext(bound.workspaceId)
   if (!workspace?.workspaceOrganizationId) throw new ExecutorOrganizationRequiredError()
   const organizationId = workspace.workspaceOrganizationId
-  const { resumedBy, slackAsk } = context.executorDelegationOrigin ?? {}
-  const subject = resolvePrincipalSubject(bound)
-  let subjectUserId: string
-  if (subject?.kind === 'external_user' && subject.provider === 'slack') {
-    if (resumedBy) throw new ExecutorResumedByAnotherError()
-    subjectUserId = await requireSlackAskerUserId(subject, slackAsk, {
-      workspaceId: bound.workspaceId,
-      organizationId,
-    })
-  } else {
-    // actorless-unsupported: organization reads act as the run's person; a run without one is refused with subject_user_required, never given another member's access.
-    subjectUserId = requirePrincipalSubjectUserId(bound)
-    if (resumedBy && resumedBy.subjectUserId !== subjectUserId)
-      throw new ExecutorResumedByAnotherError()
-  }
+  const { userId: subjectUserId } = await resolveRunPerson({
+    bound,
+    origin: origin ?? {},
+    organizationId,
+    accepts,
+  })
   const { workflowId, executionId } = bound.delegationContext
   return {
     kind: 'organization_delegated',

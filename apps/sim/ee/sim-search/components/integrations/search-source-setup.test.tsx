@@ -128,7 +128,7 @@ vi.mock('@/app/workspace/[workspaceId]/providers/workspace-host-provider', () =>
   useWorkspaceHostContext: () => ({ ownerBilling: {}, features: mocks.features }),
   useOptionalWorkspaceHostContext: () => ({ ownerBilling: {}, features: mocks.features }),
 }))
-vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-provider', () => ({
+vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-context', () => ({
   useUserPermissionsContext: () => ({ canAdmin: mocks.canAdmin }),
 }))
 vi.mock('@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-scope', () => ({
@@ -175,12 +175,34 @@ vi.mock('@/hooks/use-credential-refresh-triggers', () => ({
   useCredentialRefreshTriggers: () => undefined,
 }))
 
+import { ChipModal } from '@sim/emcn'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { AddConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/add-connector-modal'
-import { EditConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal'
+import { ConnectorDetails } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-details'
 import { useConnectorSetupStore } from '@/stores/connector-setup/store'
 
 const mockPush = nextNavigationMockFns.router.push
+
+/** A connection's Settings view in its modal, as Connected sources opens it from Settings. */
+function ConnectorSettings(props: {
+  knowledgeBaseId: string
+  isSearchIndex?: boolean
+  connector: ConnectorData
+}) {
+  return (
+    <ChipModal open onOpenChange={vi.fn()}>
+      <ConnectorDetails
+        {...props}
+        scope={{ kind: 'workspace', workspaceId: 'workspace-1' }}
+        canEdit
+        initialTab='settings'
+        onBack={vi.fn()}
+        onClose={vi.fn()}
+        onSavingChange={vi.fn()}
+      />
+    </ChipModal>
+  )
+}
 nextNavigationMockFns.mockUseParams.mockReturnValue({ workspaceId: 'workspace-1' })
 nextNavigationMockFns.mockUsePathname.mockReturnValue('/o/org-1/settings/integrations')
 authClientMockFns.mockUseSession.mockImplementation(() => ({
@@ -263,9 +285,19 @@ async function render(node: ReactNode, searchParams = '') {
   )
 }
 
+/** A button's visible text, leaving out the hidden reason a disabled control carries. */
+function visibleText(node: Element): string {
+  return Array.from(node.childNodes)
+    .map((child) => {
+      if (child instanceof Element) return child.hasAttribute('hidden') ? '' : visibleText(child)
+      return child.textContent ?? ''
+    })
+    .join('')
+}
+
 function button(label: string): HTMLButtonElement {
   const match = Array.from(document.querySelectorAll('button')).find(
-    (node) => node.textContent?.trim() === label || node.getAttribute('aria-label') === label
+    (node) => visibleText(node).trim() === label || node.getAttribute('aria-label') === label
   )
   expect(match, `Button ${label}`).toBeDefined()
   return match as HTMLButtonElement
@@ -316,6 +348,24 @@ async function chooseCombo(currentLabel: string, nextLabel: string) {
   )
   expect(option, `Option ${nextLabel}`).toBeDefined()
   await act(async () => option?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+}
+
+/** A ChipDropdown trigger (a menu button), found by the label it shows. */
+function dropdown(currentLabel: string): HTMLButtonElement {
+  const trigger = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')
+  ).find((node) => node.textContent?.includes(currentLabel))
+  if (!trigger) throw new Error(`Dropdown ${currentLabel} not found`)
+  return trigger
+}
+
+async function chooseDropdown(currentLabel: string, nextLabel: string) {
+  await act(async () => {
+    dropdown(currentLabel).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+    )
+  })
+  await click(menuItem(nextLabel))
 }
 
 function connector(overrides: Partial<ConnectorData> = {}): ConnectorData {
@@ -450,11 +500,8 @@ describe('member content credentials in real add and edit dialogs', () => {
       sourceConfig: { excludeChannels: 'legal' },
     })
     await click(button('Choose another source'))
-    await fill('Search sources...', 'gitlab')
-    const card = Array.from(document.querySelectorAll('button')).find(
-      (node) => node.getAttribute('aria-label') === 'GitLab'
-    )
-    await click(card!)
+    await fill('Search sources…', 'gitlab')
+    await click(button('GitLab'))
     expect(document.body.textContent).not.toContain('Connected members')
     expect(document.body.textContent).not.toContain('Administrator token')
     expect(document.body.textContent).toContain('Everyone in this workspace')
@@ -473,14 +520,7 @@ describe('member content credentials in real add and edit dialogs', () => {
   })
 
   it('changes indexing authority without warning that the existing member group will lose access', async () => {
-    await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-search'
-        connector={connector()}
-      />
-    )
+    await render(<ConnectorSettings knowledgeBaseId='kb-search' connector={connector()} />)
     await chooseCombo('Connected members', 'Indexing account')
     expect(document.body.textContent).not.toContain('Members of the previous group lose access')
     expect(button('Save')).toBeDisabled()
@@ -500,9 +540,7 @@ describe('member content credentials in real add and edit dialogs', () => {
 
   it('saves source settings without changing a dedicated indexing account', async () => {
     await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
+      <ConnectorSettings
         knowledgeBaseId='kb-search'
         connector={connector({ credentialId: 'cred-source' })}
       />
@@ -521,26 +559,13 @@ describe('member content credentials in real add and edit dialogs', () => {
 
   it('sends explicit null when returning to connected members and locks access controls for readers', async () => {
     const existing = connector({ credentialId: 'cred-source' })
-    await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-search'
-        connector={existing}
-      />
-    )
+    await render(<ConnectorSettings knowledgeBaseId='kb-search' connector={existing} />)
     await chooseCombo('Indexing account', 'Connected members')
     await click(button('Change sync account'))
     expect(mocks.applyAccess.mock.calls[0][0].access.credentialId).toBeNull()
     mocks.canAdmin = false
     await render(
-      <EditConnectorModal
-        key='reader'
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-search'
-        connector={existing}
-      />
+      <ConnectorSettings key='reader' knowledgeBaseId='kb-search' connector={existing} />
     )
     const combo = Array.from(document.querySelectorAll('[role="combobox"]')).find((node) =>
       node.textContent?.includes('Indexing account')
@@ -628,12 +653,10 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       />
     )
     await render(modal)
-    await chooseCombo('Last 6 months', 'All time')
+    await chooseDropdown('Last 6 months', 'All time')
     await render(cloneElement(modal))
     expect(document.body.textContent).toContain('All time')
     expect(document.body.textContent).not.toContain('Last 6 months')
-    await click(button('More options'))
-    await click(button('More options'))
     await click(button('Create and invite'))
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -658,7 +681,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
           initialAccessMode='admin'
         />
       )
-      await openCombo('Select a service account')
+      await openCombo('Select service account')
       const options = Array.from(document.querySelectorAll('[role="option"]'))
       expect(
         options.some((node) => node.textContent?.trim() === 'Connect Confluence account')
@@ -748,7 +771,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       expect(document.body.textContent).not.toContain(oauthCredential.name)
       expect(button('Connect and sync')).toBeDisabled()
       const picker = Array.from(document.querySelectorAll<HTMLElement>('[role="combobox"]')).find(
-        (node) => node.textContent?.includes('Select a service account')
+        (node) => node.textContent?.includes('Select service account')
       )!
       await click(picker)
       expect(document.body.textContent).not.toContain(`Connect ${name} account`)
@@ -777,9 +800,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     const replacement = { ...driveCredential, id: 'drive-new', name: 'Replacement service account' }
     mocks.credentials = [oauthCredential, driveCredential, replacement]
     await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
+      <ConnectorSettings
         knowledgeBaseId='kb-search'
         isSearchIndex
         connector={connector({
@@ -820,23 +841,16 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       connectorType: 'google_drive',
       sourceConfig: { folderId: 'original-folder', _canonicalModes: { folderId: 'advanced' } },
     })
-    await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-general'
-        connector={existing}
-      />
-    )
+    await render(<ConnectorSettings knowledgeBaseId='kb-general' connector={existing} />)
     await fill(folderPlaceholder, 'draft-folder')
     await click(button('Service account'))
     expect(document.body.textContent).toContain(
-      'Set Crawl as and save before changing the connection method.'
+      'Set Crawl as and save before changing the connection method'
     )
-    expect(button('Apply connection method')).toBeDisabled()
+    expect(button('Apply connection method')).toHaveAttribute('aria-disabled', 'true')
     expect(button('Save')).toBeDisabled()
     await fill(adminEmailPlaceholder, 'admin@example.com')
-    expect(button('Apply connection method')).toBeDisabled()
+    expect(button('Apply connection method')).toHaveAttribute('aria-disabled', 'true')
     await click(button('Edit settings'))
 
     expect(button('Member accounts')).toHaveAttribute('aria-checked', 'true')
@@ -861,10 +875,8 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     expect(mocks.applyAccess).not.toHaveBeenCalled()
 
     await render(
-      <EditConnectorModal
+      <ConnectorSettings
         key='saved-settings'
-        open
-        onOpenChange={vi.fn()}
         knowledgeBaseId='kb-general'
         connector={connector({
           ...existing,
@@ -873,7 +885,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       />
     )
     await click(button('Service account'))
-    await chooseCombo('Select the account to sync as', driveCredential.name)
+    await chooseCombo('Select Google Drive account', driveCredential.name)
     expect(button('Apply connection method')).toBeEnabled()
     await click(button('Apply connection method'))
     expect(mocks.applyAccess).toHaveBeenCalledExactlyOnceWith(
@@ -890,9 +902,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
   it('does not offer Confluence administrator access while its member identity feature is unavailable', async () => {
     mocks.features.knowledgeMemberAccess = false
     await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
+      <ConnectorSettings
         knowledgeBaseId='kb-search'
         isSearchIndex
         connector={connector({
@@ -904,7 +914,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     expect(document.body.textContent).toContain('Member accounts')
     expect(
       Array.from(document.querySelectorAll('button')).some((node) =>
-        ['Admin or service account', 'Apply connection method'].includes(node.textContent ?? '')
+        ['Admin or service account', 'Apply connection method'].includes(visibleText(node))
       )
     ).toBe(false)
     expect(mocks.applyAccess).not.toHaveBeenCalled()
@@ -923,21 +933,14 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       connectorType: 'confluence',
       sourceConfig: { domain: 'team.atlassian.net', spaceKey: 'ENG' },
     })
-    const modal = (
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-general'
-        connector={existing}
-      />
-    )
+    const modal = <ConnectorSettings knowledgeBaseId='kb-general' connector={existing} />
     await render(modal)
     await click(button('Service account'))
-    await chooseCombo('Select the account to sync as', 'Confluence indexing account')
+    await chooseCombo('Select Confluence account', 'Confluence indexing account')
     expect(button('Apply connection method')).toBeEnabled()
     mocks.features.knowledgeMemberAccess = false
     await render(cloneElement(modal))
-    expect(button('Apply connection method')).toBeDisabled()
+    expect(button('Apply connection method')).toHaveAttribute('aria-disabled', 'true')
     await click(button('Apply connection method'))
     expect(mocks.applyAccess).not.toHaveBeenCalled()
   })
@@ -959,9 +962,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
             initialAccessMode='admin'
           />
         ) : (
-          <EditConnectorModal
-            open
-            onOpenChange={vi.fn()}
+          <ConnectorSettings
             knowledgeBaseId='kb-search'
             isSearchIndex
             connector={connector({
@@ -974,12 +975,8 @@ describe('administrator source prerequisites in real connector dialogs', () => {
         )
       )
       expect(document.querySelector(`input[placeholder="${adminEmailPlaceholder}"]`)).toBeDisabled()
-      expect(button('Switch Folders to manual input')).toBeDisabled()
-      if (phase === 'creating') await click(button('More options'))
-      const dropdown = Array.from(document.querySelectorAll('[role="combobox"]')).find((node) =>
-        node.textContent?.includes('Select file type')
-      )
-      expect(dropdown).toHaveAttribute('aria-disabled', 'true')
+      expect(button('Switch Folders to manual input')).toHaveAttribute('aria-disabled', 'true')
+      expect(dropdown('Select file type')).toBeDisabled()
       const folders = Array.from(document.querySelectorAll('[role="combobox"]')).find((node) =>
         node.textContent?.includes('Select one or more folders (optional)')
       )
@@ -1011,24 +1008,16 @@ describe('canonical Search connector safety', () => {
         'Slack',
         'Airtable',
         'Google Chat',
-      ].some((name) => node.getAttribute('aria-label') === name)
+      ].some((name) => node.textContent?.trim() === name)
     )
-    expect(sourceButtons.map((node) => node.getAttribute('aria-label'))).toHaveLength(8)
-    expect(sourceButtons.some((node) => node.getAttribute('aria-label') === 'Airtable')).toBe(false)
-    expect(sourceButtons.some((node) => node.getAttribute('aria-label') === 'Google Chat')).toBe(
-      false
-    )
+    expect(sourceButtons.map((node) => node.textContent?.trim())).toHaveLength(8)
+    expect(sourceButtons.some((node) => node.textContent?.trim() === 'Airtable')).toBe(false)
+    expect(sourceButtons.some((node) => node.textContent?.trim() === 'Google Chat')).toBe(false)
   })
 
   it('keeps an existing Search member source out of workspace-wide mode', async () => {
     await render(
-      <EditConnectorModal
-        open
-        onOpenChange={() => {}}
-        knowledgeBaseId='kb-search'
-        isSearchIndex
-        connector={connector()}
-      />
+      <ConnectorSettings knowledgeBaseId='kb-search' isSearchIndex connector={connector()} />
     )
     expect(document.body.textContent).toContain('Member accounts')
     expect(
@@ -1065,7 +1054,6 @@ describe('resuming Search source setup', () => {
       />
     )
     await render(form)
-    await click(button('More options'))
     await chooseCombo('Connected members', 'Indexing account')
     await fill('e.g. hr, legal, C01ABC23DEF', 'legal')
     mocks.credentialGroup = null
@@ -1100,7 +1088,6 @@ describe('resuming Search source setup', () => {
       ],
     }
     await render(form)
-    await click(button('More options'))
     expect(
       document.querySelector<HTMLInputElement>('input[placeholder="e.g. hr, legal, C01ABC23DEF"]')
         ?.value
@@ -1176,7 +1163,7 @@ describe('adding several GitLab groups at once', () => {
     )
     await fill('Enter your GitLab PAT', 'admin-pat')
     await fill('gitlab.example.com', 'gitlab.example.test')
-    await chooseCombo('Project', 'Group')
+    await chooseDropdown('Project', 'Group')
   }
 
   function groupsField() {

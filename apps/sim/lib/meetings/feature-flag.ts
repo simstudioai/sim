@@ -15,3 +15,8 @@ export async function requireMeetingsEnabled(organizationId: string): Promise<vo
   if (enabled === null) throw new OrchestrationError('unavailable', 'Not available right now')
   if (!enabled) throw new MeetingsOffError()
 }
+
+/** Whether the organization may have Sim Desktop post the recording notice in the call's chat. */
+export function canPostCallNotice(organizationId: string): Promise<boolean> {
+  return isFeatureEnabled('meeting-call-notice', { orgId: organizationId })
+}

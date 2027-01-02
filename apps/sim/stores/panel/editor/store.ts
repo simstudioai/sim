@@ -7,7 +7,7 @@ import type {
   WorkflowSearchTarget,
   WorkflowSearchValuePath,
 } from '@/lib/workflows/search-replace/types'
-import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
+import { EDITOR_CONNECTIONS_HEIGHT, isConnectionsCollapsed } from '@/stores/constants'
 import { usePanelStore } from '../store'
 
 let renameCallback: (() => void) | null = null
@@ -119,27 +119,13 @@ export const usePanelEditorStore = create<PanelEditorState>()(
           Math.min(EDITOR_CONNECTIONS_HEIGHT.MAX, height)
         )
         set({ connectionsHeight: clampedHeight })
-        if (typeof window !== 'undefined') {
-          document.documentElement.style.setProperty(
-            '--editor-connections-height',
-            `${clampedHeight}px`
-          )
-        }
       },
       toggleConnectionsCollapsed: () => {
-        const currentState = get()
-        const isAtMinHeight = currentState.connectionsHeight <= 35
-        const newHeight = isAtMinHeight
-          ? EDITOR_CONNECTIONS_HEIGHT.DEFAULT
-          : EDITOR_CONNECTIONS_HEIGHT.MIN
-
-        set({ connectionsHeight: newHeight })
-        if (typeof window !== 'undefined') {
-          document.documentElement.style.setProperty(
-            '--editor-connections-height',
-            `${newHeight}px`
-          )
-        }
+        set({
+          connectionsHeight: isConnectionsCollapsed(get().connectionsHeight)
+            ? EDITOR_CONNECTIONS_HEIGHT.DEFAULT
+            : EDITOR_CONNECTIONS_HEIGHT.MIN,
+        })
       },
     }),
     {
@@ -148,14 +134,6 @@ export const usePanelEditorStore = create<PanelEditorState>()(
         currentBlockId: state.currentBlockId,
         connectionsHeight: state.connectionsHeight,
       }),
-      onRehydrateStorage: () => (state) => {
-        if (state && typeof window !== 'undefined') {
-          document.documentElement.style.setProperty(
-            '--editor-connections-height',
-            `${state.connectionsHeight || EDITOR_CONNECTIONS_HEIGHT.DEFAULT}px`
-          )
-        }
-      },
     }
   )
 )

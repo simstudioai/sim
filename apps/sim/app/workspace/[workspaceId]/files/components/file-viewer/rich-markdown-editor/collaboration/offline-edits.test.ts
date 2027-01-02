@@ -1,5 +1,6 @@
-/** What is written while the connection is down, between real documents and a relay that keeps one. */
 import { FILE_DOC_SEED } from '@sim/realtime-protocol/file-doc'
+/** What is written while the connection is down, between real documents and a relay that keeps one. */
+import { idbKeyvalMock, idbKeyvalMockFns } from '@sim/testing/mocks/idb-keyval.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
@@ -9,13 +10,7 @@ import {
   RELAY_OWNER,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/relay.test-helpers'
 
-const journal = vi.hoisted(() => new Map<string, unknown>())
-vi.mock('idb-keyval', () => ({
-  get: async (key: string) => journal.get(key),
-  update: async (key: string, updater: (value: unknown) => unknown) => {
-    journal.set(key, updater(journal.get(key)))
-  },
-}))
+vi.mock('idb-keyval', () => idbKeyvalMock)
 
 /** Longer than a batch waits, its journal entry is written and its answer returns. */
 const settle = () => vi.advanceTimersByTimeAsync(1_000)
@@ -50,7 +45,7 @@ function openPage(relay: ReturnType<typeof createRelay>) {
 }
 
 beforeEach(() => {
-  journal.clear()
+  idbKeyvalMockFns.store.clear()
   vi.useFakeTimers()
 })
 afterEach(() => {

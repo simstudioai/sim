@@ -1,95 +1,77 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import { usePanelEditorStore } from '@/stores/panel'
+import { type PanelResizerKey, stepPanelSize } from '@sim/emcn'
+import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
 
-/**
- * Minimum height for the connections section (header only)
- */
-const MIN_CONNECTIONS_HEIGHT = 30
-/**
- * Maximum height for the connections section
- */
-const MAX_CONNECTIONS_HEIGHT = 300
+const { MIN: MIN_CONNECTIONS_HEIGHT, MAX: MAX_CONNECTIONS_HEIGHT } = EDITOR_CONNECTIONS_HEIGHT
 
-/**
- * Props for the useConnectionsResize hook
- */
-interface UseConnectionsResizeProps {
-  /** Reference to the subblocks section to calculate available space */
-  subBlocksRef: React.RefObject<HTMLDivElement | null>
+function clampConnectionsHeight(height: number): number {
+  return Math.max(MIN_CONNECTIONS_HEIGHT, Math.min(MAX_CONNECTIONS_HEIGHT, height))
 }
 
 /**
- * Custom hook to handle connections section resize functionality.
- * Manages the resizing of the connections section within the editor view.
+ * Drag and keyboard resizing for a block editor's Connections section, whose handle sits on the
+ * section's top edge: moving it up makes the section taller. The caller owns the height, so the
+ * live editor keeps it in its store and the preview in local state.
  *
- * @param props - Configuration object containing section refs
- * @param props.subBlocksRef - Reference to the subblocks section for boundary calculations
- * @returns Object containing resize handler
+ * @returns The handle's pointer-down and arrow-key handlers, and whether a drag is live
  */
-export function useConnectionsResize({ subBlocksRef }: UseConnectionsResizeProps) {
-  const { connectionsHeight, setConnectionsHeight } = usePanelEditorStore(
-    useShallow((state) => ({
-      connectionsHeight: state.connectionsHeight,
-      setConnectionsHeight: state.setConnectionsHeight,
-    }))
-  )
-
+export function useConnectionsResize(height: number, setHeight: (height: number) => void) {
   const [isResizing, setIsResizing] = useState(false)
-  const startYRef = useRef<number>(0)
-  const startHeightRef = useRef<number>(0)
-  const maxHeightRef = useRef<number>(MAX_CONNECTIONS_HEIGHT)
+  const teardownRef = useRef<(() => void) | null>(null)
 
-  /**
-   * Handles mouse down event on the resize handle to initiate resizing
-   *
-   * @param e - The React mouse event from the resize handle
-   */
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.button !== 0 || teardownRef.current) return
+      const handle = e.currentTarget
+      const { pointerId, clientY: startY } = e
+      const startHeight = height
+
+      const onPointerMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return
+        setHeight(clampConnectionsHeight(startHeight + startY - ev.clientY))
+      }
+      const endDrag = () => {
+        if (handle.hasPointerCapture?.(pointerId)) handle.releasePointerCapture(pointerId)
+        document.removeEventListener('pointermove', onPointerMove)
+        document.removeEventListener('pointerup', onPointerEnd)
+        document.removeEventListener('pointercancel', onPointerEnd)
+        window.removeEventListener('blur', endDrag)
+        document.body.style.cursor = ''
+        document.body.style.userSelect = ''
+        teardownRef.current = null
+        setIsResizing(false)
+      }
+      function onPointerEnd(ev: PointerEvent) {
+        if (ev.pointerId === pointerId) endDrag()
+      }
+
+      handle.setPointerCapture?.(pointerId)
+      document.addEventListener('pointermove', onPointerMove)
+      document.addEventListener('pointerup', onPointerEnd)
+      document.addEventListener('pointercancel', onPointerEnd)
+      window.addEventListener('blur', endDrag)
+      document.body.style.cursor = 'ns-resize'
+      document.body.style.userSelect = 'none'
+      teardownRef.current = endDrag
       setIsResizing(true)
-      startYRef.current = e.clientY
-      startHeightRef.current = connectionsHeight
-      // Freeze max height for current resize session to prevent jitter
-      maxHeightRef.current = MAX_CONNECTIONS_HEIGHT
     },
-    [connectionsHeight]
+    [height, setHeight]
   )
 
-  /**
-   * Sets up resize event listeners and body styles during resize operations
-   */
-  useEffect(() => {
-    if (!isResizing || !subBlocksRef.current) return
+  useEffect(() => () => teardownRef.current?.(), [])
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaY = startYRef.current - e.clientY // Inverted because we're resizing from bottom up
-      let newHeight = startHeightRef.current + deltaY
+  const handleStep = useCallback(
+    (key: PanelResizerKey) => {
+      setHeight(
+        stepPanelSize(key, height, {
+          min: MIN_CONNECTIONS_HEIGHT,
+          max: MAX_CONNECTIONS_HEIGHT,
+          grows: 'up',
+        })
+      )
+    },
+    [height, setHeight]
+  )
 
-      // Clamp height between fixed min and max for stable behavior
-      newHeight = Math.max(MIN_CONNECTIONS_HEIGHT, Math.min(maxHeightRef.current, newHeight))
-      setConnectionsHeight(newHeight)
-    }
-
-    const handleMouseUp = () => {
-      setIsResizing(false)
-    }
-
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
-    document.body.style.cursor = 'ns-resize'
-    document.body.style.userSelect = 'none'
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-    }
-  }, [isResizing, subBlocksRef, setConnectionsHeight])
-
-  return {
-    handleMouseDown,
-    isResizing,
-  }
+  return { handlePointerDown, handleStep, isResizing }
 }

@@ -1,10 +1,4 @@
-import {
-  createSerializer,
-  parseAsArrayOf,
-  parseAsInteger,
-  parseAsString,
-  parseAsStringLiteral,
-} from 'nuqs/server'
+import { createSerializer, parseAsArrayOf, parseAsString, parseAsStringLiteral } from 'nuqs/server'
 import {
   ADOPTION_BREAKDOWN_DIMENSIONS,
   ADOPTION_MEMBER_SORTS,
@@ -23,6 +17,9 @@ import {
   USAGE_TAB_ORDER,
 } from '@/ee/organization-usage/constants'
 
+/** The workspace open in Usage (`useSettingsSubview`). */
+export const usageWorkspaceParam = { key: 'workspace' } as const
+
 /** Custom dates stay nullable because other presets resolve their bounds server-side. */
 export const organizationUsageParsers = {
   preset: parseAsStringLiteral(USAGE_WINDOW_PRESETS).withDefault(DEFAULT_USAGE_PRESET),
@@ -33,9 +30,7 @@ export const organizationUsageParsers = {
   workspace: parseAsString,
   activityDimension: parseAsStringLiteral(ACTIVITY_DIMENSIONS).withDefault('workspace'),
   activitySort: parseAsStringLiteral(ACTIVITY_SORTS).withDefault('runs'),
-  activityPage: parseAsInteger.withDefault(0),
   adoptionSort: parseAsStringLiteral(ADOPTION_MEMBER_SORTS).withDefault('days'),
-  adoptionPage: parseAsInteger.withDefault(0),
   adoptionDimension: parseAsStringLiteral(ADOPTION_BREAKDOWN_DIMENSIONS).withDefault('department'),
   searchGroup: parseAsStringLiteral(SEARCH_REQUEST_GROUPINGS).withDefault('member'),
   gleanImportState: parseAsStringLiteral(['all', ...GLEAN_ADOPTION_STATES]).withDefault('all'),
@@ -53,9 +48,7 @@ export const organizationUsageUrlKeys = {
     endDate: 'end-date',
     activityDimension: 'activity-group',
     activitySort: 'activity-sort',
-    activityPage: 'activity-page',
     adoptionSort: 'adoption-sort',
-    adoptionPage: 'adoption-page',
     adoptionDimension: 'adoption-group',
     searchGroup: 'search-group',
     gleanImportState: 'glean-import',

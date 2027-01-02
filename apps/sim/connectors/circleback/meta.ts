@@ -12,6 +12,7 @@ export const circlebackConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your Circleback API key (cb_...)',
+    keyDestination: 'fixed',
   },
 
   configFields: [

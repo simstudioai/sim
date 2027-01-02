@@ -19,6 +19,7 @@ vi.mock(
 let root: Root
 let container: HTMLDivElement
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
   mocks.save.mockResolvedValue(undefined)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal(
@@ -29,7 +30,6 @@ beforeEach(() => {
       disconnect() {}
     }
   )
-  Element.prototype.scrollTo = vi.fn()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -50,7 +50,6 @@ async function render(props: Partial<ComponentProps<typeof SecretsEditor>> = {})
                 variables={{}}
                 canCreate
                 save={mocks.save}
-                isLoading={false}
                 isSaving={false}
                 {...props}
               />
@@ -61,8 +60,14 @@ async function render(props: Partial<ComponentProps<typeof SecretsEditor>> = {})
     )
   )
 }
+/** A disabled chip carries its reason in a hidden description inside the button, so it is left out. */
+function visibleLabel(node: HTMLElement) {
+  const copy = node.cloneNode(true) as HTMLElement
+  for (const hidden of copy.querySelectorAll('[hidden]')) hidden.remove()
+  return copy.textContent
+}
 const button = (label: string) =>
-  [...document.querySelectorAll('button')].find((node) => node.textContent === label)!
+  [...document.querySelectorAll('button')].find((node) => visibleLabel(node) === label)!
 function paste(input: HTMLInputElement, text: string) {
   const event = new Event('paste', { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } })

@@ -1,17 +1,10 @@
-import { useId, useRef, useState } from 'react'
-import {
-  Chip,
-  cn,
-  overflowFadeSizeClass,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  useScrollEdges,
-} from '@sim/emcn'
-import { ChevronDown, ChevronRight } from '@sim/emcn/icons'
+import { useId, useState } from 'react'
+import { Chip, cn, DisclosureChevron } from '@sim/emcn'
 import {
   assistantActionFieldPresentation,
   assistantActionPresentation,
 } from '@/components/assistant-actions/presentation'
+import { ScrollableValue } from '@/components/ui/scrollable-value'
 import type { AssistantActionsResponse } from '@/lib/api/contracts/assistant-actions'
 
 type ReviewField = AssistantActionsResponse['actions'][number]['fields'][number]
@@ -30,11 +23,11 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
   return (
     <div className='flex min-w-0 flex-col gap-2'>
       {(account || targets.length > 0) && (
-        <div className='flex flex-col gap-1'>
+        <div className='flex flex-col gap-0.5'>
           {account && (
-            <dl className='grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] items-baseline gap-x-3 text-small'>
-              <dt className='text-caption text-[var(--text-muted)]'>Account</dt>
-              <dd className='min-w-0 break-all text-[var(--text-body)]'>{account}</dd>
+            <dl className='grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] items-baseline gap-x-3 text-sm'>
+              <dt className='text-caption leading-4.5 text-[var(--text-muted)]'>Account</dt>
+              <dd className='min-w-0 break-all text-[var(--text-primary)]'>{account}</dd>
             </dl>
           )}
           {targets.map((field) => (
@@ -43,7 +36,7 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
         </div>
       )}
       {primary.length > 0 && (
-        <div className='flex min-w-0 flex-col gap-1 border-t border-[var(--border)] pt-2'>
+        <div className='flex min-w-0 flex-col gap-0.5'>
           {primary.map((field, index) => (
             <PreviewField
               key={field.name}
@@ -61,7 +54,8 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
               <Chip
                 aria-expanded={expanded}
                 aria-controls={detailsId}
-                leftIcon={expanded ? ChevronDown : ChevronRight}
+                rightAdornment={<DisclosureChevron expanded={expanded} />}
+                edge='start'
                 onClick={() => setExpanded(!expanded)}
               >
                 Details
@@ -88,8 +82,6 @@ interface PreviewFieldProps {
 }
 
 function PreviewField({ field, compact = false, prominent = false }: PreviewFieldProps) {
-  const scroll = useRef<HTMLDivElement>(null)
-  const edges = useScrollEdges(scroll)
   const display = assistantActionFieldPresentation(field)
   let value = display.value
   if (field.format === 'json') {
@@ -103,27 +95,19 @@ function PreviewField({ field, compact = false, prominent = false }: PreviewFiel
         'min-w-0',
         compact && field.format === 'text'
           ? 'grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] items-baseline gap-x-3'
-          : 'flex flex-col gap-1'
+          : 'flex flex-col gap-0.5'
       )}
     >
-      <dt className='text-caption break-words text-[var(--text-muted)]'>{display.label}</dt>
+      <dt className='text-caption leading-4.5 break-words text-[var(--text-muted)]'>
+        {display.label}
+      </dt>
       <dd className='min-w-0'>
-        <div
-          ref={scroll}
-          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take keyboard focus so it can be scrolled without a mouse
-          tabIndex={edges.top || edges.bottom ? 0 : undefined}
-          role='region'
-          aria-label={`${display.label} preview`}
-          className={cn(
-            'max-h-32 overflow-auto text-small break-words whitespace-pre-wrap text-[var(--text-body)]',
-            scrollFadeClass,
-            overflowFadeSizeClass,
-            prominent && 'font-medium'
-          )}
-          {...scrollFadeAttributes(edges)}
+        <ScrollableValue
+          label={`${display.label} preview`}
+          className={cn('text-sm break-words', prominent && 'font-medium')}
         >
-          <span className='block'>{value}</span>
-        </div>
+          {value}
+        </ScrollableValue>
       </dd>
     </dl>
   )

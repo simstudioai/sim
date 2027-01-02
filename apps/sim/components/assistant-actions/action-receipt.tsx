@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Chip, cn, OverflowText } from '@sim/emcn'
-import { ChevronDown, ChevronRight, ShieldCheck } from '@sim/emcn/icons'
+import { Chip, cn, DisclosureChevron, OverflowText } from '@sim/emcn'
+import { ShieldCheck } from '@sim/emcn/icons'
 import { ActionPreview } from '@/components/assistant-actions/action-preview'
 import { assistantActionPresentation } from '@/components/assistant-actions/presentation'
 import type { AssistantActionReceiptsResponse } from '@/lib/api/contracts/assistant-actions'
@@ -37,9 +37,9 @@ export function AssistantActionReceipt({ receipt }: AssistantActionReceiptProps)
         title={
           <span className='flex min-w-0 items-center gap-2'>
             {display?.icon ? (
-              <BrandIcon icon={display.icon} className='size-[14px] shrink-0' />
+              <BrandIcon icon={display.icon} className='size-4 shrink-0' />
             ) : (
-              <ShieldCheck className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+              <ShieldCheck className='size-4 shrink-0 text-[var(--text-icon)]' />
             )}
             <span className='min-w-0 break-words'>{presentation.title}</span>
           </span>
@@ -48,27 +48,28 @@ export function AssistantActionReceipt({ receipt }: AssistantActionReceiptProps)
           <Chip
             aria-label={`${expanded ? 'Hide' : 'View'} ${presentation.title} receipt: ${STATE_LABELS[receipt.state]}`}
             aria-expanded={expanded}
-            rightIcon={expanded ? ChevronDown : ChevronRight}
+            rightAdornment={<DisclosureChevron expanded={expanded} />}
+            edge='end'
             onClick={() => setExpanded(!expanded)}
           >
             {STATE_LABELS[receipt.state]}
           </Chip>
         }
       >
-        <div className='flex min-w-0 flex-col gap-2 px-2 pb-2'>
+        <div className='flex min-w-0 flex-col gap-2'>
           {!expanded && presentation.primary[0] && (
             <OverflowText
               label={presentation.primary[0].value}
-              className='text-small text-[var(--text-muted)]'
+              className='text-sm text-[var(--text-muted)]'
             />
           )}
           {receipt.state === 'uncertain' && (
-            <p className='text-small text-[var(--text-error)]'>Check the app before retrying.</p>
+            <p className='text-sm text-[var(--text-error)]'>Check the app before retrying</p>
           )}
           {receipt.warning && (
             <p
               className={cn(
-                'text-small break-words whitespace-pre-wrap text-[var(--text-muted)]',
+                'text-sm break-words whitespace-pre-wrap text-[var(--text-muted)]',
                 !expanded && 'line-clamp-2'
               )}
             >
@@ -84,9 +85,9 @@ export function AssistantActionReceipt({ receipt }: AssistantActionReceiptProps)
                   full
                 />
               ) : (
-                <div className='flex flex-col gap-1 text-small break-words text-[var(--text-muted)]'>
+                <div className='flex flex-col gap-0.5 text-sm break-words text-[var(--text-muted)]'>
                   <p>{receipt.account?.displayName ?? 'Account unavailable'}</p>
-                  <p>Details are no longer available for this action.</p>
+                  <p>Action details unavailable</p>
                 </div>
               )}
             </>

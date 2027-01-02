@@ -20,8 +20,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { escapeRegExp, stripTrailingSlashes, truncate } from '@sim/utils/string'
-import type { BrowserWindow } from 'electron'
-import { app, dialog, Menu, shell } from 'electron'
+import { app, dialog, shell } from 'electron'
 import micromatch from 'micromatch'
 import safeRegex from 'safe-regex2'
 import {
@@ -31,7 +30,6 @@ import {
   runAccountDataMutation,
   waitForAccountDataMutations,
 } from '@/main/account-data-generation'
-import { showShellDialog } from '@/main/dialogs'
 import { fileEntryKind, type FileIdentity, sameFileIdentity } from '@/main/file-identity'
 import type {
   LocalFilesystemGrantStore,
@@ -88,7 +86,7 @@ class LocalFilesystemError extends Error {
 function mountNotFound(): LocalFilesystemError {
   return new LocalFilesystemError(
     'MOUNT_NOT_FOUND',
-    'That local folder is no longer available. Select it again.'
+    'That local folder was not found. Select it again.'
   )
 }
 
@@ -234,6 +232,11 @@ function encodeUriPath(relativePath: string): string {
 function localUri(mountId: string, relativePath = ''): string {
   const encodedPath = encodeUriPath(relativePath)
   return `localfs://${mountId}/${encodedPath}`
+}
+
+/** The name a remembered grant shows, available or not. */
+function grantName(grant: PersistedLocalFilesystemGrant): string {
+  return basename(grant.rootPath) || grant.name || 'Local files'
 }
 
 function normalizeVfsDisplaySegment(segment: string): string {
@@ -821,7 +824,7 @@ export class LocalFilesystemService {
       if (!existing && !waiting && this.mounts.size + this.unavailable.size >= 256) {
         throw new LocalFilesystemError(
           'INVALID_REQUEST',
-          'Forget an unused folder in File → Folder Access before adding more.'
+          'Forget an unused folder in Settings → Desktop before adding more.'
         )
       }
       const id = existing?.id ?? waiting?.id ?? generateId()
@@ -960,41 +963,6 @@ export class LocalFilesystemService {
     }
   }
 
-  /** Native controls share the same grant store and revocation path as the desktop bridge. */
-  showAccessMenu(parent: BrowserWindow): void {
-    const generation = captureAccountDataGeneration()
-    const run = (operation: () => Promise<unknown>) => {
-      if (!isAccountDataGenerationCurrent(generation) || parent.isDestroyed()) return
-      void operation().catch((error) =>
-        showShellDialog(parent, {
-          title: 'Folder access',
-          message: getErrorMessage(error),
-          buttons: ['OK'],
-        })
-      )
-    }
-    Menu.buildFromTemplate([
-      { label: 'Add Folder…', click: () => run(() => this.mountDirectory()) },
-      { type: 'separator' },
-      ...[...this.mounts.values()].map((mount) => ({
-        label: displayPath(mount.rootPath),
-        submenu: [
-          { label: 'Show Folder', click: () => run(async () => this.revealMount(mount.uri)) },
-          { label: 'Forget Folder', click: () => run(() => this.forgetMount(mount.uri)) },
-        ],
-      })),
-      ...[...this.unavailable.values()].map((grant) => ({
-        label: `${displayPath(grant.rootPath)} (unavailable)`,
-        submenu: [
-          { label: 'Forget Folder', click: () => run(() => this.forgetUnavailableGrant(grant.id)) },
-        ],
-      })),
-      ...(this.mounts.size + this.unavailable.size === 0
-        ? [{ label: 'No folders allowed', enabled: false }]
-        : []),
-    ]).popup({ window: parent })
-  }
-
   /** The root of a remembered grant covering `path` that the user must allow again, if any. */
   unconfirmedRootFor(path: string): string | undefined {
     for (const grant of this.unavailable.values()) {
@@ -1006,7 +974,17 @@ export class LocalFilesystemService {
   }
 
   private listMounts(): LocalFilesystemData {
-    return { mounts: [...this.mounts.values()].map((mount) => this.publicMount(mount)) }
+    const mounts = [...this.mounts.values()].map((mount) => this.publicMount(mount))
+    if (this.unavailable.size === 0) return { mounts }
+    return {
+      mounts,
+      unavailableMounts: [...this.unavailable.values()].map((grant) => ({
+        id: grant.id,
+        name: grantName(grant),
+        uri: localUri(grant.id),
+        remembered: true,
+      })),
+    }
   }
 
   private publicMount(mount: GrantedMount): LocalFilesystemMount {
@@ -1134,7 +1112,7 @@ export class LocalFilesystemService {
     }
     this.mounts.set(grant.id, {
       id: grant.id,
-      name: basename(grant.rootPath) || grant.name || 'Local files',
+      name: grantName(grant),
       uri: localUri(grant.id),
       rootPath: grant.rootPath,
       ...identity,
@@ -1184,6 +1162,11 @@ export class LocalFilesystemService {
   }
 
   private async forgetMount(uri: string): Promise<LocalFilesystemData> {
+    const mountId = this.parseLocalfsUrl(uri).hostname
+    if (this.unavailable.has(mountId)) {
+      await this.forgetUnavailableGrant(mountId)
+      return { forgotten: true }
+    }
     const generation = captureAccountDataGeneration()
     const { mount } = this.parseUri(uri)
     mount.stopAccessing?.()
@@ -1293,7 +1276,8 @@ export class LocalFilesystemService {
     return null
   }
 
-  private parseUri(uri: string): { mount: GrantedMount; relativePath: string } {
+  /** A well-formed `localfs://` URI, whose hostname is the mount id; throws for any other URI. */
+  private parseLocalfsUrl(uri: string): URL {
     if (!uri.startsWith('localfs://')) {
       throw new LocalFilesystemError('INVALID_URI', 'The localfs URI is invalid.')
     }
@@ -1330,7 +1314,11 @@ export class LocalFilesystemService {
     ) {
       throw new LocalFilesystemError('INVALID_URI', 'The localfs URI is invalid.')
     }
+    return parsed
+  }
 
+  private parseUri(uri: string): { mount: GrantedMount; relativePath: string } {
+    const parsed = this.parseLocalfsUrl(uri)
     const mount = this.mounts.get(parsed.hostname)
     if (!mount) {
       if (!this.unavailable.has(parsed.hostname)) throw mountNotFound()

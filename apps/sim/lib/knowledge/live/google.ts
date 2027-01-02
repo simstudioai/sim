@@ -4,7 +4,12 @@ import { compareStrings, truncate } from '@sim/utils/string'
 import { zonedWallClockToUtc } from '@sim/utils/timezone'
 import { LRUCache } from 'lru-cache'
 import { collaboratorNames, oldestInstant } from '@/lib/knowledge/live/activity-page'
-import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/knowledge/live/dates'
+import {
+  dateSortDirection,
+  hasDateBounds,
+  inSourceDateOrder,
+  nativeText,
+} from '@/lib/knowledge/live/dates'
 import { readDiscussionSection } from '@/lib/knowledge/live/discussion'
 import { driveDownloadExtension, readDriveFileContent } from '@/lib/knowledge/live/drive-content'
 import {
@@ -17,6 +22,7 @@ import {
   string,
   withRequestSignal,
 } from '@/lib/knowledge/live/http'
+import { mailAddress, mailParticipants } from '@/lib/knowledge/live/mail-headers'
 import { interleaveByRank } from '@/lib/knowledge/live/pages'
 import { permitsResources } from '@/lib/knowledge/live/policy'
 import {
@@ -102,6 +108,7 @@ export async function searchDrive(
     (text ? `fullText contains '${escapeDriveLiteral(text)}'` : 'trashed = false')
   const person = input.involving && `'${escapeDriveLiteral(input.involving)}'`
   const dates = nativeDateBounds(input)
+  const direction = dateSortDirection(input.filters)
   const data = object(
     await client.json('/drive/v3/files', {
       query: {
@@ -111,11 +118,7 @@ export async function searchDrive(
           ...(dates.start ? [`modifiedTime >= '${dates.start}'`] : []),
           ...(dates.end ? [`modifiedTime <= '${dates.end}'`] : []),
         ].join(' and '),
-        ...(dateSortDirection(input.filters)
-          ? {
-              orderBy: `modifiedTime${dateSortDirection(input.filters) === 'asc' ? '' : ' desc'}`,
-            }
-          : {}),
+        ...(direction ? { orderBy: `modifiedTime${direction === 'asc' ? '' : ' desc'}` } : {}),
         fields: `nextPageToken,incompleteSearch,files(${DRIVE_FIELDS}${input.contributors ? DRIVE_CONTRIBUTOR_FIELDS : ''})`,
         pageSize: String(input.limit),
         spaces: 'drive',
@@ -128,8 +131,15 @@ export async function searchDrive(
       },
     })
   )
+  const documents = array(data.files).map(driveDocument)
   return {
-    documents: array(data.files).map(driveDocument),
+    documents,
+    // Drive keeps relevance order for a fullText query, whatever orderBy asks.
+    ...(direction &&
+    !/\bfullText\s+contains\b/i.test(query) &&
+    inSourceDateOrder(documents, 'google_drive', direction)
+      ? { dateOrdered: true as const }
+      : {}),
     nextCursor: string(data.nextPageToken) || undefined,
     partial: data.incompleteSearch === true,
     message:
@@ -300,6 +310,26 @@ export async function readDrive(
   return document
 }
 
+/** Sheets one spreadsheet read covers, and the rows and columns it reads of each. */
+const SHEET_MAX_READ = 20
+const SHEET_MAX_ROWS = 1000
+const SHEET_MAX_COLUMNS = 52
+
+/** A sheet's row or column count, at most `max`; `max` when Sheets reports none. */
+function gridBound(count: unknown, max: number): number {
+  return typeof count === 'number' && Number.isInteger(count) && count > 0
+    ? Math.min(count, max)
+    : max
+}
+
+/** A 1-based column number as its A1 letters (`1` is `A`, `27` is `AA`). */
+function columnLetters(column: number): string {
+  let letters = ''
+  for (let rest = column; rest > 0; rest = Math.floor((rest - 1) / 26))
+    letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters
+  return letters
+}
+
 /** The text a Drive read returns for the file's kind, without its comments. */
 async function readDriveBody(
   client: NativeClient,
@@ -323,17 +353,27 @@ async function readDriveBody(
     const metadata = object(
       await client.json(`/v4/spreadsheets/${segment(id)}`, {
         service: 'sheets',
-        query: { fields: 'sheets.properties.title' },
+        query: {
+          fields: 'sheets.properties(title,sheetType,gridProperties(rowCount,columnCount))',
+        },
       })
     )
-    const titles = array(metadata.sheets).map((sheet) => string(object(sheet.properties).title))
+    // Chart and data source sheets hold no cells, and a range past a sheet's grid is refused.
+    const ranges = array(metadata.sheets)
+      .map((sheet) => object(sheet.properties))
+      .filter((properties) => properties.sheetType === undefined || properties.sheetType === 'GRID')
+      .slice(0, SHEET_MAX_READ)
+      .map((properties) => {
+        const grid = object(properties.gridProperties)
+        const rows = gridBound(grid.rowCount, SHEET_MAX_ROWS)
+        const columns = gridBound(grid.columnCount, SHEET_MAX_COLUMNS)
+        return `'${string(properties.title).replace(/'/g, "''")}'!A1:${columnLetters(columns)}${rows}`
+      })
+    if (!ranges.length) return 'This spreadsheet has no sheets with cell values. Open the source.'
     const values = object(
       await client.json(`/v4/spreadsheets/${segment(id)}/values:batchGet`, {
         service: 'sheets',
-        query: {
-          ranges: titles.slice(0, 20).map((title) => `'${title.replace(/'/g, "''")}'!A1:AZ1000`),
-          valueRenderOption: 'FORMATTED_VALUE',
-        },
+        query: { ranges, valueRenderOption: 'FORMATTED_VALUE' },
       })
     )
     return `Spreadsheet values (up to 20 sheets, first 1,000 rows and 52 columns each; formulas are shown as formatted values):\n${array(
@@ -435,11 +475,6 @@ function gmailDateClauses(start?: string, end?: string): string[] {
     start ? `after:${Math.floor(Date.parse(start) / 1000) - 1}` : '',
     end ? `before:${Math.ceil(Date.parse(end) / 1000) + 1}` : '',
   ].filter(Boolean)
-}
-
-/** The address in a From header, such as `Ada <ada@example.com>`. */
-function mailAddress(from: string): string {
-  return (from.match(/<([^>]+)>/)?.[1] ?? from).trim()
 }
 
 /**
@@ -557,15 +592,6 @@ export async function searchGmail(
 
 /** Gmail lists at most this many sent messages per activity page; each costs a metadata read. */
 const GMAIL_ACTIVITY_PAGE_SIZE = 20
-
-/** The display name, or else the address, of each mailbox in an address-list header. */
-function mailParticipants(value: string): string[] {
-  return (value.match(/(?:"[^"]*"|[^,])+/g) ?? []).flatMap((entry) => {
-    const named = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/)
-    const label = named ? named[1].trim() || named[2].trim() : entry.trim()
-    return label ? [label] : []
-  })
-}
 
 /**
  * Mail the connected member sent, newest first. A message answering another (it carries
@@ -810,7 +836,7 @@ export async function readGmail(
       } catch (error) {
         options.signal.throwIfAborted()
         if (error instanceof NativeSearchError && error.httpStatus === 404)
-          return { omitted: 'some messages are no longer available' }
+          return { omitted: 'some messages were not found' }
         throw error
       }
       if (row.id !== candidateId || row.threadId !== threadId)

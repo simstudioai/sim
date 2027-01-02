@@ -68,14 +68,14 @@ describe('matchPeopleColumns', () => {
   it('refuses two columns that name the same field, rather than ignoring one', () => {
     expect(matchPeopleColumns(['Email', 'e-mail', 'Title'])).toEqual({
       ok: false,
-      message: 'The Email and e-mail columns name the same field; keep one',
+      message: 'The Email and e-mail columns map to the same field. Keep one',
     })
   })
 
   it('refuses a file without an email column, which is how people are matched', () => {
     expect(matchPeopleColumns(['name', 'title'])).toEqual({
       ok: false,
-      message: 'Add an email column so each row can be matched to a member',
+      message: 'Add an email column to match rows to members',
     })
   })
 
@@ -311,7 +311,7 @@ describe('planPeopleImport', () => {
       expect.objectContaining({
         row: 3,
         severity: 'warning',
-        message: expect.stringContaining('would make a reporting loop'),
+        message: expect.stringContaining('would create a reporting loop'),
       }),
     ])
   })

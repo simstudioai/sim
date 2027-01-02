@@ -58,7 +58,7 @@
     "TS2554": 1
   },
   "apps/sim/app/api/chat/[identifier]/otp/route.test.ts": {
-    "TS2345": 3
+    "TS2345": 2
   },
   "apps/sim/app/api/chat/[identifier]/route.test.ts": {
     "TS18048": 4
@@ -434,7 +434,7 @@
     "TS2322": 4,
     "TS2550": 1
   },
-  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form.test.tsx": {
+  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/use-connector-settings-form.test.tsx": {
     "TS2322": 1
   },
   "apps/sim/app/workspace/[workspaceId]/knowledge/hooks/use-knowledge-upload.test.tsx": {
@@ -452,7 +452,7 @@
   "apps/sim/app/workspace/[workspaceId]/settings/components/byok/byok.test.tsx": {
     "TS2339": 4
   },
-  "apps/sim/app/workspace/[workspaceId]/settings/components/general/components/privacy-view.test.tsx": {
+  "apps/sim/app/workspace/[workspaceId]/settings/components/general/components/privacy-settings.test.tsx": {
     "TS2550": 2
   },
   "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-filter/table-filter.test.tsx": {
@@ -586,13 +586,6 @@
   "apps/sim/ee/access-control/components/group-detail.test.tsx": {
     "TS2345": 1
   },
-  "apps/sim/hooks/queries/permission-groups.test.tsx": {
-    "TS2741": 3
-  },
-  "apps/sim/lib/access-requests/catalog.test.ts": {
-    "TS2345": 1,
-    "TS2740": 17
-  },
   "apps/sim/ee/data-drains/lib/destinations/azure-blob.test.ts": {
     "TS2345": 2,
     "TS2352": 1
@@ -623,6 +616,9 @@
   },
   "apps/sim/ee/scim/lib/projection/reconcile-user.test.ts": {
     "TS2345": 15
+  },
+  "apps/sim/ee/scim/lib/scim-route.test.ts": {
+    "TS2322": 2
   },
   "apps/sim/ee/sim-search/application/search-integrations.test.ts": {
     "TS2353": 1
@@ -810,6 +806,9 @@
   "apps/sim/hooks/queries/organization.test.tsx": {
     "TS2339": 7
   },
+  "apps/sim/hooks/queries/permission-groups.test.tsx": {
+    "TS2741": 3
+  },
   "apps/sim/hooks/queries/table-analytics.test.tsx": {
     "TS2741": 1
   },
@@ -836,6 +835,10 @@
     "TS2493": 1,
     "TS2550": 1
   },
+  "apps/sim/lib/access-requests/catalog.test.ts": {
+    "TS2345": 1,
+    "TS2740": 17
+  },
   "apps/sim/lib/admin/member-operation.test.ts": {
     "TS2739": 3
   },
@@ -857,9 +860,6 @@
   },
   "apps/sim/lib/api/server/routes/definition.test.ts": {
     "TS2741": 1
-  },
-  "apps/sim/ee/scim/lib/scim-route.test.ts": {
-    "TS2322": 2
   },
   "apps/sim/lib/api/server/routes/v2-body-lifecycle-route.test.ts": {
     "TS18046": 3,
@@ -1046,9 +1046,6 @@
   "apps/sim/lib/credential-groups/application/public-enrollment.test.ts": {
     "TS2741": 2
   },
-  "apps/sim/lib/credential-groups/application/slack-managed-users.test.ts": {
-    "TS2739": 1
-  },
   "apps/sim/lib/credential-groups/oauth.test.ts": {
     "TS2345": 8
   },
@@ -1100,8 +1097,7 @@
     "TS2322": 2
   },
   "apps/sim/lib/desktop/preferences-loading.test.ts": {
-    "TS2550": 1,
-    "TS2740": 1
+    "TS2550": 1
   },
   "apps/sim/lib/desktop/update-feed.test.ts": {
     "TS2345": 1
@@ -1383,8 +1379,7 @@
     "TS2322": 1
   },
   "apps/sim/lib/invitations/resend-policy.test.ts": {
-    "TS2345": 4,
-    "TS2741": 1
+    "TS2345": 4
   },
   "apps/sim/lib/invitations/workspace-invitations.test.ts": {
     "TS2322": 3,
@@ -2048,9 +2043,6 @@
     "TS2739": 1,
     "TS2741": 12
   },
-  "apps/sim/lib/workflows/comparison/format-description.test.ts": {
-    "TS2322": 1
-  },
   "apps/sim/lib/workflows/comparison/redact.test.ts": {
     "TS2353": 1
   },
@@ -2110,7 +2102,7 @@
     "TS2352": 1
   },
   "apps/sim/lib/workflows/search-replace/indexer.test.ts": {
-    "TS2322": 29
+    "TS2322": 28
   },
   "apps/sim/lib/workflows/search-replace/replacements.test.ts": {
     "TS2322": 6
@@ -2229,7 +2221,6 @@
   },
   "apps/sim/providers/groq/index.test.ts": {
     "TS18046": 1,
-    "TS2345": 1,
     "TS2739": 2
   },
   "apps/sim/providers/index.test.ts": {
@@ -2274,12 +2265,10 @@
   },
   "apps/sim/providers/settled-tool-streams.test.ts": {
     "TS2322": 2,
-    "TS2345": 1,
     "TS2353": 1
   },
   "apps/sim/providers/specialist-reasoning.test.ts": {
     "TS2322": 1,
-    "TS2345": 1,
     "TS2739": 1
   },
   "apps/sim/providers/streaming-execution.test.ts": {

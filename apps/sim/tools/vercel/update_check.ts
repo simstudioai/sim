@@ -1,3 +1,4 @@
+import { parseJsonParam } from '@/tools/shared/json-param'
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -6,7 +7,8 @@ import type { VercelCheckResponse, VercelUpdateCheckParams } from '@/tools/verce
 export const vercelUpdateCheckTool: ToolConfig<VercelUpdateCheckParams, VercelCheckResponse> = {
   id: 'vercel_update_check',
   name: 'Vercel Update Check',
-  description: 'Update an existing deployment check',
+  description:
+    'Update an existing deployment check. Vercel accepts this only from an integration (OAuth2) token; a personal access token gets a 400',
   version: '1.0.0',
   effect: 'write',
   oauth: VERCEL_CREDENTIAL_OAUTH,
@@ -107,13 +109,8 @@ export const vercelUpdateCheckTool: ToolConfig<VercelUpdateCheckParams, VercelCh
       if (params.detailsUrl) body.detailsUrl = params.detailsUrl
       if (params.externalId) body.externalId = params.externalId
       if (params.path) body.path = params.path
-      if (params.output) {
-        try {
-          body.output = JSON.parse(params.output)
-        } catch {
-          body.output = params.output
-        }
-      }
+      const output = parseJsonParam(params.output, 'output')
+      if (output !== undefined) body.output = output
       return body
     },
   },

@@ -601,22 +601,6 @@ export const EC2Block: BlockConfig = {
       placeholder: '[{"Name": "vpc-id", "Values": ["vpc-0abc123def456"]}]',
       condition: { field: 'operation', value: FILTERABLE_DESCRIBES },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Amazon EC2 API filter list as a JSON array based on the user's description.
-Each entry is {"Name": "<filter-name>", "Values": ["<value>", ...]}. Values in one entry are ORed; entries are ANDed.
-Common filter names:
-- Instances: instance-state-name (pending|running|stopping|stopped|terminated), instance-type, vpc-id, subnet-id, tag:<key>, tag-key
-- Elastic IPs: domain, instance-id, association-id, network-interface-id, tag:<key>
-- NAT gateways: state (pending|failed|available|deleting|deleted), subnet-id, vpc-id, tag:<key>
-- Route tables: vpc-id, association.subnet-id, association.main, route.nat-gateway-id, route.gateway-id, route.state (active|blackhole)
-- Security groups: vpc-id, group-name, ip-permission.cidr, ip-permission.from-port
-- Volumes: status (available|in-use), volume-type, attachment.instance-id, encrypted
-- Snapshots: volume-id, status, start-time
-Return ONLY the JSON array, no explanation.`,
-        placeholder: 'Describe the resources to match...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'maxResults',

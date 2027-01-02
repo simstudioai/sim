@@ -28,7 +28,7 @@ Keep your existing SAML or OIDC sign-in app. Use the same account email for sign
 <Step>
 ### Enable provisioning in Sim
 
-Open **Settings → Organization → Single sign-on → Provisioning** and enable **Enable directory provisioning**. Copy **Connection → Base URL**. Under **Tokens**, choose an expiry and select **Issue token**. Copy the token before closing its dialog; Sim shows it once.
+Open **Settings → Single sign-on → Provisioning** and enable **Enable directory provisioning**. Copy **Connection → Base URL**. Under **Tokens**, choose an expiry and select **Issue token**. Copy the token before closing its dialog; Sim shows it once.
 </Step>
 
 <Step>
@@ -80,7 +80,7 @@ The account email must be in a domain verified in Sim; if the UPN differs from i
 ## Verify the user lifecycle
 
 1. Open **Provision on demand**, search for the assigned test account, and select **Provision**. Inspect the import, scope, matching, and action results.
-2. In Sim, confirm the member under **Organization → Members** and successful requests under **Single sign-on → Provisioning → Activity**.
+2. In Sim, confirm the member under **Settings → Members** and successful requests under **Settings → Single sign-on → Provisioning → Activity**.
 3. Change its display name in Entra, provision again, and confirm the new name in Sim.
 4. Remove the app assignment, provision on demand again, and confirm Sim deactivates the member.
 5. Reassign and provision it, and confirm the same account is reactivated. Assignment changes can take a few minutes to reach provisioning.
@@ -106,7 +106,7 @@ Deactivation suspends access but keeps membership, ownership, and the seat. See 
 With P1 or higher, create a security group with **Assigned** membership, add test accounts as direct members, and assign it under **Users and groups**. Keep group provisioning enabled in **Attribute mapping**. Create the target workspace in Sim first.
 
 1. Run **Provision on demand** for one group and select up to five test members, or wait for a scheduled cycle. Nested membership is unsupported; see [Microsoft group assignment](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal).
-2. Once the group appears under **Single sign-on → Provisioning → Group mappings** in Sim, map it to a **Workspace**, and confirm a test member gets access.
+2. Once the group appears under **Settings → Single sign-on → Provisioning → Group mappings** in Sim, map it to a **Workspace**, and confirm a test member gets access.
 3. To give the group's members more than their workspaces allow, add it to a [grant](/platform/enterprise/access-control#grants) under **Settings → Grants**.
 4. Remove a test member from the group, keeping a direct app assignment. After the next sync, confirm the workspace access is withdrawn and the account stays active.
 5. Add the member back and confirm access returns.
@@ -129,7 +129,7 @@ Sim allows two active tokens. Issue a new one, replace **Secret token** under **
 | --- | --- |
 | Connection test fails | Enter the token alone. Check the full HTTPS Tenant URL, token expiry, and Sim provisioning switch. |
 | Account is out of scope | Check app assignment, provisioning scope, and scoping filters. Allow time for assignment propagation. |
-| User creation fails | Verify the domain, available seats, and whether the account belongs to another Sim organization. Check mapped UPN and work email. |
+| User creation fails | Verify the domain, available seats, whether the account belongs to another Sim organization, and whether its email is [still unconfirmed](/platform/enterprise/scim#match-an-existing-account). Check mapped UPN and work email. |
 | Repeat provisioning is **Skipped** | Inspect its reason. **RedundantExport** means source and target already match. |
 | Disablement or deletion has not reached Sim | Inspect the scheduled log, `IsSoftDeleted` mapping to `active`, enabled **Update** actions, and accidental deletion protection. Confirm **Skip out of scope deletions** is disabled. A connection test does not verify lifecycle changes. |
 | Group assignment is unavailable | Check licensing. Free supports individual assignment; group assignment and provisioning require an upgrade. |

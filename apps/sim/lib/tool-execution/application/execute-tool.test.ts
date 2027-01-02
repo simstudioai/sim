@@ -9,6 +9,7 @@ import {
   billingAttributionMock,
   billingAttributionMockFns,
 } from '@sim/testing/mocks/billing-attribution.mock'
+import { billingThresholdMock } from '@sim/testing/mocks/billing-threshold.mock'
 import {
   billingUsageGateCacheMock,
   billingUsageGateCacheMockFns,
@@ -104,6 +105,9 @@ vi.mock('@/lib/billing/core/usage-gate-cache', () => billingUsageGateCacheMock)
 
 vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 
+vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
+
+import { NOT_A_CONNECTION_MEMBER } from '@/lib/auth/credential-access'
 import { observeContentDelivery } from '@/lib/core/application'
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { executeFileTool } from '@/lib/internal/file/execute-tool'
@@ -116,10 +120,18 @@ import {
 } from '@/lib/tool-execution/application/execute-tool'
 import { getAllBlocks, getBlock, getBlockMeta } from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
+import { enrichmentRunTool } from '@/tools/enrichment/run'
 import { fileReadTool } from '@/tools/file/get'
+import { functionExecuteTool } from '@/tools/function/execute'
+import { llmChatTool } from '@/tools/llm/chat'
+import { searchTool } from '@/tools/search/tool'
 
 const TOOL_METADATA: Record<string, Record<string, unknown>> = {
   file_read: { ...fileReadTool },
+  llm_chat: { ...llmChatTool },
+  function_execute: { ...functionExecuteTool },
+  search_tool: { ...searchTool },
+  enrichment_run: { ...enrichmentRunTool },
   slack_message: {
     id: 'slack_message',
     name: 'Slack Send Message',
@@ -255,6 +267,12 @@ const zendeskBlock = block({ type: 'zendesk', tools: { access: ['zendesk_get_tic
 const thinkingBlock = block({ type: 'thinking', tools: { access: ['thinking_tool'] } })
 const savedKeyBlock = block({ type: 'saved_key', tools: { access: ['saved_key_call'] } })
 const snowflakeBlock = block({ type: 'snowflake', tools: { access: ['snowflake_execute_sql'] } })
+const simPaidBlock = block({
+  type: 'sim_paid',
+  tools: {
+    access: ['llm_chat', 'function_execute', 'search_tool', 'enrichment_run'],
+  },
+})
 const confluenceBlock = block({
   type: 'confluence_v2',
   tools: { access: ['confluence_read_v2'] },
@@ -304,6 +322,7 @@ describe('executeToolForCaller', () => {
       thinkingBlock,
       snowflakeBlock,
       savedKeyBlock,
+      simPaidBlock,
     ])
     mocks.executeRegistryTool.mockResolvedValue({ success: true, output: { markdown: '# Hi' } })
     mocks.resolveBillingAttribution.mockResolvedValue({ workspaceId: WORKSPACE_ID })
@@ -587,7 +606,30 @@ describe('executeToolForCaller', () => {
       run({ toolId: 'slack_message', credentialId: 'credential-1', input: { text: 'hi' } })
     ).rejects.toMatchObject({
       code: 'forbidden',
+      detailCode: 'CREDENTIAL_NOT_USABLE',
       message: expect.stringContaining('credential you can use in this workspace'),
+    })
+    expect(mocks.executeRegistryTool).not.toHaveBeenCalled()
+  })
+
+  /**
+   * A workspace admin may manage a teammate's OAuth login but not act through it. Their remedy
+   * (join the connection) differs from every other credential refusal, so it carries its own code.
+   */
+  it('refuses an admin acting through a connection they are not a member of, naming why', async () => {
+    credentialsAccessMockFns.mockGetCredentialActorContext.mockResolvedValue({
+      credential: { id: 'credential-1', workspaceId: WORKSPACE_ID, type: 'oauth' },
+      member: null,
+      hasWorkspaceAccess: true,
+      isAdmin: true,
+    })
+
+    await expect(
+      run({ toolId: 'slack_message', credentialId: 'credential-1', input: { text: 'hi' } })
+    ).rejects.toMatchObject({
+      code: 'forbidden',
+      detailCode: 'CONNECTION_MEMBERSHIP_REQUIRED',
+      message: NOT_A_CONNECTION_MEMBER,
     })
     expect(mocks.executeRegistryTool).not.toHaveBeenCalled()
   })
@@ -698,13 +740,8 @@ describe('executeToolForCaller', () => {
     )
   })
 
-  /**
-   * `output.cost` is not a hosted-key marker. `knowledge_upload_chunk` and the
-   * enrichment runner report their own cost there, and the registry only writes
-   * hosted-key cost when it actually injected a key. Billing on the field alone
-   * charged a second time for spend already metered elsewhere.
-   */
-  it('does not bill a tool that reports its own cost without a hosted key', async () => {
+  /** `output.cost` alone proves nothing: an MCP server can put one in its own result. */
+  it('does not bill a cost reported by a tool that does not spend for Sim', async () => {
     mocks.executeRegistryTool.mockResolvedValue({
       success: true,
       output: { chunk: 'ok', cost: { total: 0.002 } },
@@ -734,6 +771,31 @@ describe('executeToolForCaller', () => {
     await run({ input: { url: 'https://a.co' } })
 
     expect(mocks.recordUsage).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, Record<string, unknown>]>([
+    ['llm_chat', { model: 'gpt-5.5-pro', context: 'hi' }],
+    ['function_execute', { language: 'python', code: 'print(1)' }],
+    ['search_tool', { query: 'sim' }],
+    ['enrichment_run', { enrichmentId: 'work-email', inputs: {} }],
+  ])('refuses %s over the usage limit before it spends anything', async (toolId, input) => {
+    mocks.checkUsageLimits.mockResolvedValue({ isExceeded: true })
+
+    await expect(run({ toolId, input })).rejects.toBeInstanceOf(ToolUsageLimitExceededError)
+    expect(mocks.executeRegistryTool).not.toHaveBeenCalled()
+  })
+
+  it('bills the sandbox a Function used even though its code failed', async () => {
+    mocks.executeRegistryTool.mockResolvedValue({
+      success: false,
+      error: 'ValueError',
+      output: { cost: { input: 0, output: 0, total: 0.014 } },
+    })
+
+    await expect(
+      run({ toolId: 'function_execute', input: { code: 'raise ValueError()' } })
+    ).resolves.toMatchObject({ status: 'failed' })
+    expect(mocks.recordUsage.mock.calls.map(([usage]) => usage.entries[0].cost)).toEqual([0.014])
   })
 
   const referencedImageCall = {

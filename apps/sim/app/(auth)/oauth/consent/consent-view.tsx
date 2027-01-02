@@ -1,14 +1,13 @@
 'use client'
 
-import { AuthAccountMenu, AuthButton as Chip, AuthIcon } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
+import { AuthAccountMenu, AuthButton, AuthIcon } from '@sim/auth-ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   OAUTH_SCOPE_DESCRIPTIONS,
   SIM_CLI_CLIENT_ID,
   visibleOAuthScopes,
 } from '@/lib/auth/oauth-provider'
 import { AuthFormMessage, AuthHeader, AuthSubmitButton } from '@/app/(auth)/components'
-import { AUTH_BUTTON_CLASS } from '@/app/(auth)/components/constants'
 import { OAuthConsentLoading } from '@/app/(auth)/oauth/consent/loading'
 import {
   useOAuthConsent,
@@ -21,8 +20,8 @@ type OAuthConsentRefusal = 'expired' | 'missing' | 'tampered' | 'unsigned'
 const REFUSAL_MESSAGES: Record<OAuthConsentRefusal, string> = {
   expired: 'This authorization request has expired. Start sign-in again from the app.',
   missing: 'The authorization request is missing its client identifier.',
-  tampered: 'This authorization request was altered on its way here.',
-  unsigned: 'This authorization request did not come from Sim.',
+  tampered: 'This authorization request was tampered with.',
+  unsigned: "This authorization request isn't from Sim.",
 }
 
 interface OAuthConsentViewProps {
@@ -75,13 +74,13 @@ export function OAuthConsentView({
   if (reason || client.isError) {
     return (
       <AuthHeader
-        title='Unable to connect'
+        title="Couldn't connect"
         description={
           reason
             ? REFUSAL_MESSAGES[reason]
-            : getErrorMessage(
+            : getUserFacingErrorMessage(
                 client.error,
-                'Sim could not identify the app. Start again from the app.'
+                "Sim couldn't identify the app. Start again from the app."
               )
         }
       />
@@ -96,8 +95,8 @@ export function OAuthConsentView({
   if (!appName) {
     return (
       <AuthHeader
-        title='Unable to connect'
-        description='Sim could not identify the app. Start again from the app asking for access.'
+        title="Couldn't connect"
+        description="Sim couldn't identify the app. Start again from the app asking for access."
       />
     )
   }
@@ -152,7 +151,7 @@ export function OAuthConsentView({
                 >
                   <AuthIcon
                     name='check'
-                    className='au:mt-[3px] au:size-4 au:shrink-0 au:text-[var(--auth-secondary)]'
+                    className='au:mt-0.75 au:size-4 au:shrink-0 au:text-[var(--auth-secondary)]'
                   />
                   <span>{OAUTH_SCOPE_DESCRIPTIONS[item]}</span>
                 </li>
@@ -175,23 +174,22 @@ export function OAuthConsentView({
           >
             Allow
           </AuthSubmitButton>
-          <Chip
+          <AuthButton
             type='button'
             variant='border'
             fullWidth
             disabled={isPending}
-            className={AUTH_BUTTON_CLASS}
             onClick={() => decide(false)}
           >
             {consent.isPending && consent.variables === false ? 'Declining…' : 'Deny'}
-          </Chip>
+          </AuthButton>
         </div>
         {(consent.isError || switchAccount.isError) && (
           <div role='alert'>
-            <AuthFormMessage type='error' align='center'>
-              {getErrorMessage(
+            <AuthFormMessage type='error'>
+              {getUserFacingErrorMessage(
                 consent.error ?? switchAccount.error,
-                'Something went wrong. Please try again.'
+                'Something went wrong. Try again.'
               )}
             </AuthFormMessage>
           </div>

@@ -490,6 +490,66 @@ describe('large execution payload store', () => {
     ).resolves.toEqual({ value: { ok: true }, bytes: 11 })
   })
 
+  const unrelatedKey =
+    'execution/workspace-1/workflow-2/unrelated-execution/large-value-lv_ABCDEFGHIJKL.json'
+  it.each([
+    ['a workflow-scoped read', { allowLargeValueWorkflowScope: true }],
+    [
+      'an exact key grant',
+      {
+        largeValueKeys: [unrelatedKey],
+      },
+    ],
+  ])('never lets %s reach an unrelated run of another workflow', async (_, grant) => {
+    await expect(
+      readLargeValueRefFromStorage(
+        {
+          __simLargeValueRef: true,
+          version: 1,
+          id: 'lv_ABCDEFGHIJKL',
+          kind: 'object',
+          size: 11,
+          key: unrelatedKey,
+          executionId: 'unrelated-execution',
+        },
+        {
+          workspaceId: 'workspace-1',
+          workflowId: 'workflow-1',
+          executionId: 'execution-1',
+          ...grant,
+        }
+      )
+    ).rejects.toThrow('Large execution value is not available in this execution.')
+    expect(mockDownloadFile).not.toHaveBeenCalled()
+  })
+
+  it('keeps a child workflow value a parent read out of reach of the parent workflow scope', async () => {
+    const stored = JSON.stringify({ ok: true })
+    const ref = {
+      __simLargeValueRef: true,
+      version: 1,
+      id: 'lv_CHILDVALUE12',
+      kind: 'object',
+      size: Buffer.byteLength(stored, 'utf8'),
+      key: 'execution/workspace-1/child-workflow/execution-1/large-value-lv_CHILDVALUE12.json',
+      executionId: 'execution-1',
+    } as const
+    const parentScope = { workspaceId: 'workspace-1', workflowId: 'parent-workflow' }
+    mockDownloadFile.mockResolvedValueOnce(Buffer.from(stored, 'utf8'))
+    await expect(
+      materializeLargeValueRef(ref, { ...parentScope, executionId: 'execution-1' })
+    ).resolves.toEqual({ ok: true })
+
+    const { key: _key, executionId: _executionId, ...keyless } = ref
+    expect(
+      materializeLargeValueRefSync(keyless, {
+        ...parentScope,
+        executionId: 'other-execution',
+        allowLargeValueWorkflowScope: true,
+      })
+    ).toBeUndefined()
+  })
+
   it('does not materialize forged keyless refs from another cached execution', () => {
     cacheLargeValue('lv_FORGEDCACHE1', { secret: true }, 16, {
       workspaceId: 'workspace-1',

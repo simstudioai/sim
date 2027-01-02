@@ -12,7 +12,10 @@
 import { createLogger } from '@sim/logger'
 import type { ChatCompletionChunk } from 'openai/resources/chat/completions'
 import type { CompletionUsage } from 'openai/resources/completions'
-import { captureProviderConversationStep } from '@/providers/conversation-history'
+import {
+  captureProviderConversationStep,
+  recordProviderConversationUsage,
+} from '@/providers/conversation-history'
 import { getChatCompletionConversationUsage } from '@/providers/openai-compat/conversation-usage'
 import {
   getOpenRouterReasoningDetailText,
@@ -55,6 +58,8 @@ export interface CreateOpenAICompatibleAgentEventStreamOptions {
   turn?: TextDeltaTurn
   /** Emit tool_call_start from delta.tool_calls when id+name known. Default false for no-tools path. */
   emitToolCallStarts?: boolean
+  /** Throws on an answer the caller rejects, before it is saved to conversation history. */
+  assertContent?: (content: string) => void
   onComplete?: (result: OpenAICompatStreamComplete) => void
 }
 
@@ -270,6 +275,17 @@ export function createOpenAICompatibleAgentEventStream(
                 function: { name: buf.name, arguments: buf.args || '{}' },
               })
             }
+          }
+          try {
+            options.assertContent?.(fullContent)
+          } catch (error) {
+            if (options.request) {
+              await recordProviderConversationUsage(
+                options.request,
+                getChatCompletionConversationUsage(nativeUsage)
+              )
+            }
+            throw error
           }
           if (options.request && !emitToolCallStarts) {
             await captureProviderConversationStep(

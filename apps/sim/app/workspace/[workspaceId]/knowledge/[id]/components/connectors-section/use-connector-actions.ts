@@ -1,9 +1,15 @@
 'use client'
 
 import { useState } from 'react'
+import { BUSY_DISABLED_REASON } from '@sim/emcn'
+import type { MenuIcon } from '@sim/emcn'
+import { CirclePause, PlayOutline, RefreshCw, Settings } from '@sim/emcn/icons'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-state'
+import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import {
   useDeleteConnector,
   useTriggerSync,
@@ -15,8 +21,8 @@ export interface ConnectorActionsOptions {
   connector: ConnectorData
   knowledgeBaseId: string
   canEdit: boolean
-  disabled?: boolean
-  primarySync?: boolean
+  /** Why the actions are unavailable, if a caller holds them (an unsaved form): disables them. */
+  disabledReason?: string
   onEdit?: () => void
   onRemoved?: () => void
 }
@@ -25,8 +31,7 @@ export function useConnectorActions({
   connector,
   knowledgeBaseId,
   canEdit,
-  disabled = false,
-  primarySync = false,
+  disabledReason,
   onEdit,
   onRemoved,
 }: ConnectorActionsOptions) {
@@ -45,22 +50,20 @@ export function useConnectorActions({
   })
   const requiresDocumentDeletion = connector.accessMode !== 'workspace'
   const state = getConnectorSyncState(connector)
-  const actionsDisabled = disabled || sync.isPending || update.isPending || remove.isPending
+  const actionsDisabled =
+    Boolean(disabledReason) || sync.isPending || update.isPending || remove.isPending
   const syncRunning =
     connector.status === 'syncing' ||
     (state.syncsPerMember && connector.memberSyncStatus === 'running')
   const pauseDisabled = actionsDisabled || syncRunning
-
-  function resetErrors() {
-    sync.reset()
-    update.reset()
-    remove.reset()
-  }
+  const actionsDisabledReason = disabledReason ?? BUSY_DISABLED_REASON
 
   function triggerSync() {
     if (!canEdit || !canSync || actionsDisabled || state.syncDisabled) return
-    resetErrors()
-    sync.mutate({ knowledgeBaseId, connectorId: connector.id })
+    sync.mutate(
+      { knowledgeBaseId, connectorId: connector.id },
+      { onError: (error) => toastError("Couldn't start sync", error) }
+    )
   }
 
   function setRemoveOpen(open: boolean) {
@@ -69,48 +72,65 @@ export function useConnectorActions({
     if (!open) setDeleteDocuments(false)
   }
 
-  const actions: SettingsAction[] = canEdit
+  /** Every connection action carries its mark: they also render as `⋯` menu rows. */
+  const actions: (SettingsAction & { icon: MenuIcon })[] = canEdit
     ? [
         ...(canSync
           ? [
               {
                 id: 'sync',
-                text: state.syncLabel,
-                variant: primarySync ? ('primary' as const) : undefined,
+                label: state.syncLabel,
+                icon: RefreshCw,
                 disabled: state.syncDisabled || actionsDisabled,
-                tooltip: state.syncTooltip,
+                disabledReason: state.syncTooltip,
                 onSelect: () => triggerSync(),
               },
             ]
           : []),
         ...(onEdit
-          ? [{ id: 'settings', text: 'Settings', disabled: actionsDisabled, onSelect: onEdit }]
+          ? [
+              {
+                id: 'settings',
+                label: 'Settings',
+                icon: Settings,
+                disabled: actionsDisabled,
+                disabledReason: actionsDisabledReason,
+                onSelect: onEdit,
+              },
+            ]
           : []),
         {
           id: 'pause',
-          text: state.canResume ? 'Resume syncing' : 'Pause syncing',
+          label: state.canResume ? 'Resume syncing' : 'Pause syncing',
+          icon: state.canResume ? PlayOutline : CirclePause,
           disabled: pauseDisabled,
-          tooltip: syncRunning ? 'Wait for the current sync to finish' : undefined,
+          disabledReason: syncRunning ? 'Wait for the current sync to finish' : undefined,
           onSelect: () => {
             if (!canEdit || pauseDisabled) return
-            resetErrors()
-            update.mutate({
-              knowledgeBaseId,
-              connectorId: connector.id,
-              updates: { status: state.canResume ? 'active' : 'paused' },
-            })
+            update.mutate(
+              {
+                knowledgeBaseId,
+                connectorId: connector.id,
+                updates: { status: state.canResume ? 'active' : 'paused' },
+              },
+              {
+                onError: (error) =>
+                  toastError(
+                    state.canResume ? "Couldn't resume syncing" : "Couldn't pause syncing",
+                    error
+                  ),
+              }
+            )
           },
         },
-        {
-          id: 'delete',
-          text: 'Remove connection',
-          disabled: actionsDisabled,
-          onSelect: () => {
+        deleteAction(
+          () => {
             if (actionsDisabled) return
-            resetErrors()
+            remove.reset()
             setRemoveOpen(true)
           },
-        },
+          { label: 'Remove connection', disabled: actionsDisabled }
+        ),
       ]
     : []
 
@@ -118,8 +138,9 @@ export function useConnectorActions({
     actions,
     actionsDisabled,
     canEdit,
-    error: sync.error ?? update.error,
     removal: {
+      /** The connection's name, which the confirm is titled with. */
+      subject: CONNECTOR_META_REGISTRY[connector.connectorType]?.name || connector.connectorType,
       open: confirmRemove,
       onOpenChange: setRemoveOpen,
       requiresDocumentDeletion,

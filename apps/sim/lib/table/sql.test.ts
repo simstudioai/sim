@@ -11,6 +11,7 @@
  * substrings like `::timestamptz` against the generated SQL.
  */
 import { describe, expect, it } from 'vitest'
+import { TableQueryValidationError } from '@/lib/table/errors'
 import {
   MULTI_SELECT_FILTER_OPERATORS,
   SINGLE_SELECT_FILTER_OPERATORS,
@@ -552,9 +553,23 @@ describe('SQL Builder', () => {
 })
 
 describe('fieldPredicate (shared leaf)', () => {
-  it('empty in/nin arrays are a no-op (undefined)', () => {
-    expect(fieldPredicate(TABLE, 'wins', 'in', [], undefined)).toBeUndefined()
+  it('an empty in matches no row and an empty nin restricts nothing', () => {
+    expect(render(fieldPredicate(TABLE, 'wins', 'in', [], undefined))).toBe('false')
+    expect(render(fieldPredicate(TABLE, 'id', 'in', [], undefined))).toBe('false')
     expect(fieldPredicate(TABLE, 'wins', 'nin', [], undefined)).toBeUndefined()
+    expect(fieldPredicate(TABLE, 'id', 'nin', [], undefined)).toBeUndefined()
+  })
+
+  it('refuses an in/nin operand that is not a list', () => {
+    for (const field of ['wins', 'id']) {
+      for (const op of ['in', 'nin'] as const) {
+        for (const value of ['a', 1, null, undefined]) {
+          expect(() => fieldPredicate(TABLE, field, op, value, undefined)).toThrow(
+            TableQueryValidationError
+          )
+        }
+      }
+    }
   })
 
   it('isNull / isNotNull are strict null checks (no empty-string clause)', () => {
@@ -770,9 +785,19 @@ describe('buildPredicateClause (v2 grammar)', () => {
     expect(out).toContain(' OR ')
   })
 
-  it('an empty group is a no-op (undefined)', () => {
+  it('an empty all restricts nothing and an empty any matches no row', () => {
     expect(buildPredicateClause({ all: [] }, TABLE, [])).toBeUndefined()
-    expect(buildPredicateClause({ any: [] }, TABLE, [])).toBeUndefined()
+    expect(render(buildPredicateClause({ any: [] }, TABLE, []))).toBe('false')
+  })
+
+  it('refuses an any alternative that restricts nothing', () => {
+    const p: TablePredicate = {
+      any: [
+        { field: 'a', op: 'nin', value: [] },
+        { field: 'b', op: 'eq', value: 1 },
+      ],
+    }
+    expect(() => buildPredicateClause(p, TABLE, [])).toThrow(TableQueryValidationError)
   })
 
   it('validates leaf field names', () => {
@@ -813,6 +838,32 @@ describe('legacy compiler rejects a v2 predicate (version-mismatch fail-fast)', 
         NO_COLUMNS
       )
     ).toThrow(/v2 predicate tree/)
+  })
+})
+
+/**
+ * `{ "AND": [{ column, operator, value }] }` is refused like any array on a plain column, but the
+ * `$in` hint sends its author the wrong way: they meant a combinator and dropped the `$`.
+ */
+describe('array under a combinator-like key points at $and / $or', () => {
+  it.each(['AND', 'or', 'Conditions'])('names $and/$or for "%s"', (key) => {
+    const filter = { [key]: [{ column: 'status', operator: 'eq', value: 'a' }] }
+    expect(() => buildFilterClause(filter as unknown as Filter, TABLE, NO_COLUMNS)).toThrow(
+      `Filter key "${key}" is not an operator. Use "$and" or "$or" to combine conditions`
+    )
+  })
+
+  it.each([
+    ['any other key', 'status', NO_COLUMNS],
+    [
+      'a real column named like one',
+      'and',
+      [{ name: 'and', type: 'string' }] as ColumnDefinition[],
+    ],
+  ])('keeps the $in hint for %s', (_, key, columns) => {
+    expect(() =>
+      buildFilterClause({ [key]: ['a', 'b'] } as unknown as Filter, TABLE, columns)
+    ).toThrow(/Use \{ "\$in": \[\.\.\.\] \}/)
   })
 })
 

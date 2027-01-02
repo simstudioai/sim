@@ -160,6 +160,11 @@ export interface ProviderToolConfig {
    * alone does not stop a model from emitting one anyway.
    */
   modelBlockedParams?: string[]
+  /**
+   * The params the block's password fields fill, masked in the tool-call record
+   * (`toolCalls[].arguments`) a run returns whatever they are named.
+   */
+  passwordParams?: readonly string[]
   /** Block-level params transformer — converts SubBlock values to tool-ready params */
   paramsTransform?: (params: Record<string, any>) => Record<string, any>
   /**
@@ -284,6 +289,11 @@ export interface ProviderRequest {
    * `sanitizeRequest` clears it otherwise.
    */
   promptCaching?: boolean
+  /**
+   * Whether a later request will resend this prompt, when the caller knows. Providers that charge for
+   * automatic cache writes skip them when it will not; left unset, they judge by the request's shape.
+   */
+  reusesPrompt?: boolean
   /** Stable identity of the block issuing the request, used for cache routing. */
   blockId?: string
   isDeployedContext?: boolean

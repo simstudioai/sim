@@ -425,7 +425,7 @@ export class FixtureSim {
       'Set-Cookie': 'better-auth.session_token=fixture; HttpOnly; SameSite=Lax; Path=/',
     })
     response.end(
-      path === '/counter'
+      path === '/chat/counter'
         ? `<!doctype html><title>Counter ${url.searchParams.get('chat')}</title>
 <button onclick="fetch('/hit?chat=${url.searchParams.get('chat')}').then(r => r.json()).then(b => { document.getElementById('count').textContent = String(b.count) })">Count visit</button>
 <p id="count">0</p>`

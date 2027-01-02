@@ -1,5 +1,7 @@
+import { Tooltip } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { ActivityStatus } from '@/components/ui/activity-status'
+import { formatTime } from '@/lib/core/utils/date-display'
 import type { TaskBlockInfo } from '@/lib/mothership/request/types'
 import { resolveResourceDisplayName } from '@/lib/mothership/tools/client/resource-display'
 import { useMothershipTaskStatus } from '@/hooks/queries/mothership-tasks'
@@ -25,10 +27,7 @@ export function watchLabel(task: TaskBlockInfo, routedWorkspaceId?: string): str
     }[status]
   }
   const at = typeof task.target.firesAt === 'string' ? new Date(task.target.firesAt) : undefined
-  const time =
-    at && Number.isFinite(at.getTime())
-      ? at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : undefined
+  const time = at && Number.isFinite(at.getTime()) ? formatTime(at) : undefined
   if (status === 'pending') return time ? `Waiting until ${time}` : 'Waiting for timer'
   const label = {
     completed: 'Timer finished',
@@ -48,13 +47,17 @@ export function WatchActivity({ task: recorded }: WatchActivityProps) {
       ? { ...recorded, status: data.status, summary: data.summary ?? undefined }
       : recorded
   const pending = task.status === undefined || task.status === 'pending'
-  return (
-    <div
-      data-chat-activity
-      aria-busy={pending}
-      title={[task.summary, task.note].filter(Boolean).join('\n')}
-    >
+  const detail = [task.summary, task.note].filter(Boolean).join('\n')
+  const activity = (
+    <div data-chat-activity aria-busy={pending}>
       <ActivityStatus label={watchLabel(task, params?.workspaceId)} isActive={pending} />
     </div>
+  )
+  if (!detail) return activity
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{activity}</Tooltip.Trigger>
+      <Tooltip.Content className='whitespace-pre-line'>{detail}</Tooltip.Content>
+    </Tooltip.Root>
   )
 }

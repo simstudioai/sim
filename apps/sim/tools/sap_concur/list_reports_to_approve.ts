@@ -2,10 +2,12 @@ import type { ListReportsToApproveParams, SapConcurResponse } from '@/tools/sap_
 import {
   baseSapConcurInput,
   buildListQuery,
+  reportAmountOutputProperties,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listReportsToApproveTool: InternalToolConfig<
   ListReportsToApproveParams,
@@ -18,48 +20,7 @@ export const listReportsToApproveTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     userId: {
       type: 'string',
       required: true,
@@ -92,20 +53,16 @@ export const listReportsToApproveTool: InternalToolConfig<
     },
   },
   operation: {
-    input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = (params.contextType ?? 'MANAGER').trim() || 'MANAGER'
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reportsToApprove`,
-        method: 'GET',
-        query: buildListQuery({
-          sort: params.sort,
-          order: params.order,
-          includeDelegateApprovals: params.includeDelegateApprovals,
-        }),
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/expensereports/v4/users/${safeUrlPathSegment(params.userId, 'userId')}/context/${safeUrlPathSegment(params.contextType?.trim() || 'MANAGER', 'contextType')}/reportsToApprove`,
+      method: 'GET',
+      query: buildListQuery({
+        sort: params.sort,
+        order: params.order,
+        includeDelegateApprovals: params.includeDelegateApprovals,
+      }),
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
@@ -143,16 +100,19 @@ export const listReportsToApproveTool: InternalToolConfig<
             type: 'json',
             description: 'Amount due employee { value, currencyCode }',
             optional: true,
+            properties: reportAmountOutputProperties,
           },
           claimedAmount: {
             type: 'json',
             description: 'Total claimed amount { value, currencyCode }',
             optional: true,
+            properties: reportAmountOutputProperties,
           },
           totalApprovedAmount: {
             type: 'json',
             description: 'Total approved amount { value, currencyCode }',
             optional: true,
+            properties: reportAmountOutputProperties,
           },
           hasExceptions: {
             type: 'boolean',
@@ -161,7 +121,8 @@ export const listReportsToApproveTool: InternalToolConfig<
           },
           reportType: {
             type: 'string',
-            description: 'Report creation method identifier',
+            description:
+              'How the report was created: Regular, Reconciliation, Statement, or AutoCreated',
             optional: true,
           },
           links: { type: 'array', description: 'HATEOAS links', optional: true },

@@ -1,6 +1,6 @@
-# SubBlock types, conditions, dependsOn, required, wandConfig
+# SubBlock types, conditions, dependsOn, required
 
-Templates for each subBlock type and the full syntax of `condition`, `dependsOn`, `required`, and `wandConfig`. Every subblock still needs a unique `id` (see SKILL.md → SubBlock Types Reference).
+Templates for each subBlock type and the full syntax of `condition`, `dependsOn`, and `required`. Every subblock still needs a unique `id` (SKILL.md step 3).
 
 ## Contents
 
@@ -9,7 +9,6 @@ Templates for each subBlock type and the full syntax of `condition`, `dependsOn`
 - Condition Syntax
 - DependsOn Pattern
 - Required Pattern
-- WandConfig Pattern
 - Advanced mode for optional fields
 - Option list examples
 
@@ -202,15 +201,8 @@ dependsOn: {
 
 ## Required Pattern
 
-Can be boolean or condition-based.
+A boolean, or a condition:
 
-### Simple Boolean
-```typescript
-required: true
-required: false
-```
-
-### Conditional Required
 ```typescript
 required: { field: 'operation', value: 'create' }
 // Required only when operation === 'create'
@@ -218,35 +210,6 @@ required: { field: 'operation', value: 'create' }
 required: { field: 'operation', value: ['create', 'update'] }
 // Required when operation is 'create' OR 'update'
 ```
-
-## WandConfig Pattern
-
-Enables AI-assisted field generation.
-
-```typescript
-{
-  id: 'query',
-  title: 'Query',
-  type: 'code',
-  language: 'json',
-  wandConfig: {
-    enabled: true,
-    prompt: 'Generate a query based on the user request. Return ONLY the JSON.',
-    placeholder: 'Describe what you want to query...',
-    generationType: 'json-object',  // Optional: affects AI behavior
-    maintainHistory: true,          // Optional: keeps conversation context
-  },
-}
-```
-
-### Generation Types (common values; the full list is `GenerationType` in `apps/sim/blocks/types.ts`)
-- `'javascript-function-body'` - JS code generation
-- `'json-object'` - Raw JSON (adds "no markdown" instruction)
-- `'json-schema'` - JSON Schema definitions
-- `'sql-query'` - SQL statements
-- `'timestamp'` - Adds current date/time context
-
-When to use `wandConfig`: SKILL.md → WandConfig.
 
 ## Advanced mode for optional fields
 
@@ -263,7 +226,7 @@ When to use `wandConfig`: SKILL.md → WandConfig.
 
 ## Option list examples
 
-Rules: SKILL.md → Option Lists. A remote list uses `selectorKey` (here a Gmail trigger; note `canonicalParamId: 'oauthCredential'` on the credential):
+Rules: SKILL.md step 3 → Option lists. A remote list uses `selectorKey` (here a Gmail trigger; note `canonicalParamId: 'oauthCredential'` on the credential):
 
 ```ts
 { id: 'triggerCredentials', type: 'oauth-input', canonicalParamId: 'oauthCredential', mode: 'trigger' },
@@ -280,3 +243,10 @@ options: (params) => {
   return typeof model === 'string' ? effortsFor(model) : DEFAULT_EFFORTS
 }
 ```
+
+Selector context comes from the shared context builder, which projects only active `dependsOn`
+values and keys canonical pairs by their canonical id. Exact environment references such as
+`{{GMAIL_CREDENTIAL_ID}}` stay unresolved in the browser and are resolved only by the authorized
+server executor. The builder does not infer a nonstandard credential id from `type: 'oauth-input'`:
+give the credential `canonicalParamId: 'oauthCredential'`, or declare an explicit manifest
+`sourceFields` alias when a legacy source id must be retained.

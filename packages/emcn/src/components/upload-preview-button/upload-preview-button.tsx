@@ -1,7 +1,8 @@
 import { type ComponentPropsWithoutRef, forwardRef } from 'react'
 import { ImageUp } from '../../icons/image-up'
-import { Loader } from '../../icons/loader'
 import { cn } from '../../lib/cn'
+import { focusRingClass } from '../chip/chrome'
+import { Spinner } from '../spinner/spinner'
 
 export interface UploadPreviewButtonProps extends Omit<ComponentPropsWithoutRef<'button'>, 'type'> {
   /** Accessible name describing which image will be uploaded or replaced. */
@@ -29,12 +30,13 @@ export const UploadPreviewButton = forwardRef<HTMLButtonElement, UploadPreviewBu
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'group relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)] transition-colors hover:bg-[var(--surface-3)] disabled:opacity-50',
+        'group relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)] transition-colors disabled:opacity-40 hover-hover:tint-hover',
+        focusRingClass,
         className
       )}
     >
       {loading ? (
-        <Loader className='size-5 text-[var(--text-muted)]' animate />
+        <Spinner />
       ) : (
         (children ?? <ImageUp className='size-5 text-[var(--text-muted)]' />)
       )}

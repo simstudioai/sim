@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getPanelWidth, getTerminalHeight } from '@/lib/workflows/layout'
+import { pressStartsOnControl } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/float/use-float-layout'
 import {
   MAX_CHAT_HEIGHT,
   MAX_CHAT_WIDTH,
@@ -151,11 +152,11 @@ export function useFloatResize({
   }, [])
 
   /**
-   * Handle mouse down on edge/corner - start resizing
+   * Handle pointer down on edge/corner - start resizing
    */
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      if (e.button !== 0) return
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      if (e.button !== 0 || e.defaultPrevented || pressStartsOnControl(e)) return
 
       const chatElement = e.currentTarget as HTMLElement
       const direction = detectResizeDirection(e, chatElement)
@@ -163,7 +164,6 @@ export function useFloatResize({
       if (!direction) return
 
       e.preventDefault()
-      e.stopPropagation()
 
       isResizingRef.current = true
       activeDirectionRef.current = direction
@@ -182,10 +182,10 @@ export function useFloatResize({
   )
 
   /**
-   * Handle global mouse move - update dimensions while resizing
+   * Handle global pointer move - update dimensions while resizing
    */
-  const handleGlobalMouseMove = useCallback(
-    (e: MouseEvent) => {
+  const handleGlobalPointerMove = useCallback(
+    (e: PointerEvent) => {
       if (!isResizingRef.current || !activeDirectionRef.current) return
 
       let deltaX = e.clientX - resizeStartRef.current.x
@@ -320,13 +320,13 @@ export function useFloatResize({
     },
     [onDimensionsChange, onPositionChange]
   )
-  const handleGlobalMouseMoveRef = useRef(handleGlobalMouseMove)
-  handleGlobalMouseMoveRef.current = handleGlobalMouseMove
+  const handleGlobalPointerMoveRef = useRef(handleGlobalPointerMove)
+  handleGlobalPointerMoveRef.current = handleGlobalPointerMove
 
   /**
-   * Handle global mouse up - stop resizing
+   * Handle global pointer up or cancel - stop resizing
    */
-  const handleGlobalMouseUp = useCallback(() => {
+  const handleGlobalPointerUp = useCallback(() => {
     if (!isResizingRef.current) return
 
     isResizingRef.current = false
@@ -336,26 +336,28 @@ export function useFloatResize({
     document.body.style.userSelect = ''
     setCursor('')
   }, [])
-  const handleGlobalMouseUpRef = useRef(handleGlobalMouseUp)
-  handleGlobalMouseUpRef.current = handleGlobalMouseUp
+  const handleGlobalPointerUpRef = useRef(handleGlobalPointerUp)
+  handleGlobalPointerUpRef.current = handleGlobalPointerUp
 
   /**
-   * Set up global mouse event listeners
+   * Set up global pointer event listeners
    */
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      handleGlobalMouseMoveRef.current(e)
+    const handlePointerMove = (e: PointerEvent) => {
+      handleGlobalPointerMoveRef.current(e)
     }
-    const handleMouseUp = () => {
-      handleGlobalMouseUpRef.current()
+    const handlePointerUp = () => {
+      handleGlobalPointerUpRef.current()
     }
 
-    window.addEventListener('mousemove', handleMouseMove)
-    window.addEventListener('mouseup', handleMouseUp)
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+    window.addEventListener('pointercancel', handlePointerUp)
 
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove)
-      window.removeEventListener('mouseup', handleMouseUp)
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+      window.removeEventListener('pointercancel', handlePointerUp)
     }
   }, [])
 
@@ -363,6 +365,6 @@ export function useFloatResize({
     cursor,
     handleMouseMove,
     handleMouseLeave,
-    handleMouseDown,
+    handlePointerDown,
   }
 }

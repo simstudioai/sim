@@ -2,7 +2,7 @@ import {
   MEET_SPEAKER_NAME_MAX_LENGTH,
   MEET_SPEAKER_TURNS_MAX,
 } from '@sim/browser-extension-protocol'
-import type { ImportSource } from '@sim/db/schema'
+import type { ImportSource, MeetingCallSurface } from '@sim/db/schema'
 
 const MINUTE_MS = 60_000
 
@@ -33,8 +33,12 @@ export const MEETING_BILLING_INTERVAL_MS = 15 * MINUTE_MS
 export const MEETING_RESUME_WINDOW_MS = 30 * MINUTE_MS
 
 export const MEETING_TITLE_MAX_LENGTH = 300
+/** The longest search the meetings list takes, matched against titles and summaries. */
+export const MEETING_SEARCH_MAX_LENGTH = 200
 /** The most people of one meeting that are taken from a calendar, or shown. */
 export const MEETING_ATTENDEES_MAX = 200
+/** The most calendar events listed at once, as many as someone will look through. */
+export const MEETING_CALENDAR_EVENTS_MAX = 50
 /** Characters of a calendar invite that are kept and shown. */
 export const MEETING_INVITE_MAX_LENGTH = 20_000
 /** The highest a transcript line may be numbered: more lines than any three-hour meeting has. */
@@ -92,6 +96,13 @@ export const MEETING_SHARE_BATCH_MAX = 50
 /** What people call each product meetings are imported from. */
 export const MEETING_IMPORT_SOURCE_NAMES: Record<ImportSource, string> = {
   glean: 'Glean',
+}
+
+/** What people call each app whose call chat the recorder can post its notice in. */
+export const MEETING_CALL_SURFACE_NAMES: Record<MeetingCallSurface, string> = {
+  zoom: 'Zoom',
+  meet: 'Google Meet',
+  teams: 'Microsoft Teams',
 }
 
 /** The most audio one track of one capture may upload: about 3 hours at the recorder's bitrate, doubled. */

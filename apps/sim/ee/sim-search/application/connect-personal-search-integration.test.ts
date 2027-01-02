@@ -114,9 +114,9 @@ describe('personal live Search connection', () => {
   )
 
   it('refuses a stale or forged target before creating any OAuth attempt', async () => {
-    m.resolve.mockRejectedValue(new Error('This connection is no longer available'))
+    m.resolve.mockRejectedValue(new Error('This connection is unavailable'))
     await expect(connectPersonalSearchIntegration.execute({ principal, input })).rejects.toThrow(
-      'no longer available'
+      'This connection is unavailable'
     )
     expect(m.oauth).not.toHaveBeenCalled()
   })
@@ -128,7 +128,7 @@ describe('personal live Search connection', () => {
       options: [{ id: 'slack-option', status: 'disabled' }],
     })
     await expect(connectPersonalSearchIntegration.execute({ principal, input })).rejects.toThrow(
-      'no longer available'
+      'Account option not found'
     )
     expect(m.oauth).not.toHaveBeenCalled()
   })

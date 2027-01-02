@@ -1,10 +1,11 @@
 import type { DeleteExpenseReportParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const deleteExpenseReportTool: InternalToolConfig<
   DeleteExpenseReportParams,
@@ -12,52 +13,12 @@ export const deleteExpenseReportTool: InternalToolConfig<
 > = {
   id: 'sap_concur_delete_expense_report',
   name: 'SAP Concur Delete Expense Report',
-  description: 'Delete an expense report (DELETE /expensereports/v4/reports/{reportId}).',
+  description:
+    'Delete an unsubmitted expense report (DELETE /expensereports/v4/reports/{reportId}).',
   version: '1.0.0',
   effect: 'write',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     reportId: {
       type: 'string',
       required: true,
@@ -66,14 +27,11 @@ export const deleteExpenseReportTool: InternalToolConfig<
     },
   },
   operation: {
-    input: (params) => {
-      const reportId = trimRequired(params.reportId, 'reportId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/reports/${encodeURIComponent(reportId)}`,
-        method: 'DELETE',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/expensereports/v4/reports/${safeUrlPathSegment(params.reportId, 'reportId')}`,
+      method: 'DELETE',
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {

@@ -17,10 +17,10 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 
 export type AccessRequestApplyDecision = Extract<ResolveAccessRequestDecision, { action: 'apply' }>
 
-/** The fields an apply may carry besides its fingerprint; each belongs to exactly one kind. */
+/** The fields an apply may carry besides its fingerprint and note; each belongs to one kind. */
 export type AccessRequestApplyField = Exclude<
   keyof AccessRequestApplyDecision,
-  'action' | 'expectedFingerprint'
+  'action' | 'expectedFingerprint' | 'note'
 >
 
 /** What a kind reads before the resolve transaction opens, so none of it waits under locks. */
@@ -64,8 +64,17 @@ interface AccessRequestKindApplyArgs {
   now: Date
 }
 
-interface AccessRequestKindApplied {
-  decision: AccessRequestDecision
+/** What one request of the decided entry got; null closes one that can no longer be decided. */
+interface AppliedAccessRequest {
+  requestId: string
+  decision: AccessRequestDecision | null
+}
+
+type AccessRequestKindApplied = (
+  | { decision: AccessRequestDecision }
+  /** For a kind people can share an entry of: every request in it, the reviewed one included. */
+  | { entry: AppliedAccessRequest[] }
+) & {
   /** Workspace access the commit changed, whose credential memberships follow it after commit. */
   reconcile?: { workspaceId: string; actorUserId: string | null }
 }

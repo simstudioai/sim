@@ -17,6 +17,7 @@ export const GET = defineInternalJsonRoute({
     config: { maxTokens: 120, refillRate: 60, refillIntervalMs: 60000 },
   }),
   errorPolicy: internalOrchestrationErrorPolicy,
-  mapInput: ({ query }) => query,
+  /** Sim offers an item someone has when the workspace can still request it. */
+  mapInput: ({ query }) => ({ ...query, matchChoices: true }),
   useCase: discoverAccessRequests,
 })

@@ -99,7 +99,6 @@ interface EditableFileContent {
   saveImmediately: () => Promise<void>
   isDirty: boolean
   hasConflict: boolean
-  isReloading: boolean
   reloadLatestContent: () => Promise<void>
   downloadDraft: () => void
   acceptedBaselineContent?: string
@@ -336,7 +335,7 @@ export function useEditableFileContent({
       if (!expectedUpdatedAt) {
         conflictRef.current = true
         markConflict()
-        throw new Error('The file version is unavailable; reload before saving')
+        throw new Error('File version unavailable. Reload before saving')
       }
       try {
         const result = await updateContentRef.current.mutateAsync({
@@ -349,7 +348,7 @@ export function useEditableFileContent({
         if (!version) {
           conflictRef.current = true
           markConflict()
-          throw new Error('Saved file version is unavailable; reload before continuing')
+          throw new Error('Saved file version unavailable. Reload to continue')
         }
         const acknowledgedVersion = new Date(version).toISOString()
         if (
@@ -400,7 +399,9 @@ export function useEditableFileContent({
     onRestoreDraft: isUnsupportedEncoding ? restoreConflictingDraft : setDraftContent,
     onRestoreConflictingDraft: restoreConflictingDraft,
     onDiscardCorrectionFailed: () =>
-      toast.error(`Failed to discard changes to "${file.name}". They may still be saved.`),
+      toast.error(`Couldn't discard changes to "${file.name}"`, {
+        description: 'They may still be saved',
+      }),
   })
   const saveStatus = hasConflict ? 'error' : autosaveStatus
 
@@ -414,9 +415,9 @@ export function useEditableFileContent({
       raw: GENERATED_SOURCE_FILE_TYPES.has(file.type),
     })
     if (streamActiveRef.current)
-      throw new Error('An agent edit started while reloading. Retry after it finishes.')
+      throw new Error('An agent edit started while reloading. Retry after it finishes')
     if (contentRef.current !== draftAtStart)
-      throw new Error('Your draft changed while reloading. Download it or retry reload.')
+      throw new Error('Draft changed while reloading. Download it or reload again')
     if (!result.file.contentUpdatedAt) throw new Error('The latest file version is unavailable')
     const latestContent =
       normalizeBaseline && !everStreamedRef.current
@@ -506,7 +507,6 @@ export function useEditableFileContent({
     saveImmediately,
     isDirty: isDirtyForCaller,
     hasConflict,
-    isReloading: reloadContent.isPending,
     reloadLatestContent,
     downloadDraft,
     acceptedBaselineContent,

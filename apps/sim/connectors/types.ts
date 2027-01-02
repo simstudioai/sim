@@ -7,6 +7,13 @@ import type { SelectorKey } from '@/lib/selectors/manifest'
 import type { ConnectorSourceReasonState } from '@/connectors/source-error'
 
 /**
+ * Where a connector sends its stored key: `fixed` when that is always the vendor's own service, and
+ * otherwise the server its source settings name. A change of destination is refused unless the key
+ * is entered again.
+ */
+export type ConnectorKeyDestination = 'fixed' | ((sourceConfig: Record<string, unknown>) => string)
+
+/**
  * Authentication configuration for a connector.
  * OAuth connectors reuse the existing credential system.
  * API key connectors store an encrypted key in the `encryptedApiKey` column.
@@ -21,7 +28,7 @@ export type ConnectorAuthConfig =
       /** Credential type required for permission-mirroring crawls. */
       adminCredentialType?: 'service_account'
       /** Optional token authentication for workspace crawls; member access always uses OAuth. */
-      apiKey?: { label: string; placeholder?: string }
+      apiKey?: { label: string; placeholder?: string; keyDestination: ConnectorKeyDestination }
       /**
        * Scopes to mint with when the connector's credential is a service
        * account rather than a person's OAuth account.
@@ -53,6 +60,7 @@ export type ConnectorAuthConfig =
       mode: 'apiKey'
       label?: string
       placeholder?: string
+      keyDestination: ConnectorKeyDestination
       /**
        * When true, the key may be left blank — the source is reachable without
        * authentication (e.g. a public documentation site). A blank key is
@@ -344,8 +352,6 @@ export interface ConnectorConfigField {
   required?: boolean
   /** Required when an administrator account supplies documents and source permissions. */
   requiredInAdminMode?: true
-  /** Secondary Search setup controls, shown in the shared More options disclosure. */
-  setupGroup?: 'options'
   description?: string
   /** Setup guidance specific to a central crawl that mirrors source permissions. */
   descriptionInAdminMode?: string
@@ -502,8 +508,6 @@ export interface ConnectorMeta {
    * for every document it returns.
    */
   mirrorsSourceAcls?: true
-  /** Provider prerequisites shown when an administrator configures permission-aware indexing. */
-  adminSetupHint?: string
   /** Mirrored ACLs identify people by their own verified OAuth subject instead of email. */
   requiresMemberIdentity?: true
 }

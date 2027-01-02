@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title,
       description,
       url,
-      siteName: 'Sim Documentation',
+      siteName: 'Sim documentation',
       images: [{ url: image, width: 1200, height: 675, alt: page.title }],
       ...(page.lastModified ? { modifiedTime: page.lastModified } : {}),
     },

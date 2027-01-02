@@ -23,6 +23,7 @@ import { createOpenAICompatAssistantHistory } from '@/providers/openai-compat/as
 import { getChatCompletionConversationUsage } from '@/providers/openai-compat/conversation-usage'
 import { createOpenAICompatibleAgentEventStream } from '@/providers/openai-compat/stream-events'
 import { createChatCompletionUsageMeter } from '@/providers/openai-compat/usage-meter'
+import { executeResponsesProviderRequest } from '@/providers/openai/core'
 import { executeProviderTool } from '@/providers/runtime-context'
 import { createSettledAgentEventStream } from '@/providers/stream-events'
 import { createStreamingExecution } from '@/providers/streaming-execution'
@@ -49,9 +50,16 @@ import {
   prepareToolsWithUsageControl,
   sumToolCosts,
 } from '@/providers/utils'
-import { createResponseFormatPayload } from '@/providers/xai/utils'
+import {
+  createResponseFormatPayload,
+  getXaiConversationProtocol,
+  supportsXaiClientTools,
+} from '@/providers/xai/utils'
 
 const logger = createLogger('XAIProvider')
+
+/** The global endpoint xAI documents for its Responses API models; those docs no longer list `api.x.ai`. */
+const XAI_RESPONSES_ENDPOINT = 'https://api.grok.com/v1/responses'
 
 /** xAI excludes separately reported reasoning tokens from its completion count. */
 function normalizeXaiUsage(usage: CompletionUsage): CompletionUsage {
@@ -63,7 +71,8 @@ function normalizeXaiUsage(usage: CompletionUsage): CompletionUsage {
 }
 
 /**
- * xAI's Grok models via an OpenAI-compatible chat-completions API
+ * xAI's Grok models. Those {@link getXaiConversationProtocol} names run on the Responses API
+ * through the shared OpenAI core; the rest use an OpenAI-compatible chat-completions API
  * (`api.x.ai/v1`), with these documented deviations:
  * - `reasoning_effort` maps from `request.reasoningEffort`. Sim's `auto`
  *   sentinel means "let the model pick its own default" and is never
@@ -89,6 +98,32 @@ export const xAIProvider: ProviderConfig = {
   ): Promise<ProviderResponse | StreamingExecution> => {
     if (!request.apiKey) {
       throw new UserFailure('API key is required for xAI')
+    }
+
+    if (getXaiConversationProtocol(request.model) === 'responses') {
+      if (
+        !supportsXaiClientTools(request.model) &&
+        request.tools?.some((tool) => tool.usageControl !== 'none')
+      ) {
+        throw new UserFailure(
+          `${request.model} can't use tools. Remove the tools or choose another Grok model.`
+        )
+      }
+
+      return executeResponsesProviderRequest(request, {
+        providerId: 'xai',
+        providerLabel: 'xAI',
+        modelName: request.model,
+        endpoint: XAI_RESPONSES_ENDPOINT,
+        headers: {
+          Authorization: `Bearer ${request.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        logger,
+        fetch: outboundFetch,
+        // xAI keeps responses for 30 days by default; its Chat Completions API keeps none.
+        stateless: true,
+      })
     }
 
     const xai = new OpenAI({
@@ -129,11 +164,6 @@ export const xAIProvider: ProviderConfig = {
     const tools = request.tools?.length
       ? request.tools.map((tool) => adaptOpenAIChatToolSchema(tool))
       : undefined
-    if (tools?.length && request.responseFormat) {
-      logger.warn(
-        'XAI Provider - Detected both tools and response format. Using tools first, then response format for final response.'
-      )
-    }
     const basePayload: any = {
       model: request.model,
       messages: formattedMessages,
@@ -162,7 +192,7 @@ export const xAIProvider: ProviderConfig = {
 
       const streamingParams: ChatCompletionCreateParamsStreaming = request.responseFormat
         ? {
-            ...createResponseFormatPayload(basePayload, allMessages, request.responseFormat),
+            ...createResponseFormatPayload(basePayload, request.responseFormat),
             stream: true,
             stream_options: { include_usage: true },
           }
@@ -206,23 +236,20 @@ export const xAIProvider: ProviderConfig = {
 
       const initialPayload = { ...basePayload }
 
-      let originalToolChoice: any
       const forcedTools = preparedTools?.forcedTools || []
       let usedForcedTools: string[] = []
 
       if (preparedTools?.tools?.length && preparedTools.toolChoice) {
-        const { tools: filteredTools, toolChoice } = preparedTools
-        initialPayload.tools = filteredTools
-        initialPayload.tool_choice = toolChoice
-        originalToolChoice = toolChoice
+        initialPayload.tools = preparedTools.tools
+        initialPayload.tool_choice = preparedTools.toolChoice
       } else if (request.responseFormat) {
-        const responseFormatPayload = createResponseFormatPayload(
-          basePayload,
-          allMessages,
-          request.responseFormat
+        Object.assign(
+          initialPayload,
+          createResponseFormatPayload(basePayload, request.responseFormat)
         )
-        Object.assign(initialPayload, responseFormatPayload)
       }
+      let toolChoice = initialPayload.tool_choice
+      const needsSchemaPass = Boolean(request.responseFormat && initialPayload.tools)
 
       let currentResponse = await xai.chat.completions.create(
         await prepareConversationGeneration(request, 'chat-completions', initialPayload),
@@ -245,6 +272,7 @@ export const xAIProvider: ProviderConfig = {
       const toolResults: Record<string, unknown>[] = []
       const currentMessages = [...formattedMessages]
       let iterationCount = 0
+      let hasUnansweredToolCalls = false
 
       let hasUsedForcedTool = false
       let modelTime = firstResponseTime
@@ -258,10 +286,10 @@ export const xAIProvider: ProviderConfig = {
           duration: firstResponseTime,
         },
       ]
-      if (originalToolChoice) {
+      if (toolChoice) {
         const result = checkForForcedToolUsageOpenAI(
           currentResponse,
-          originalToolChoice,
+          toolChoice,
           'xAI',
           forcedTools,
           usedForcedTools
@@ -456,57 +484,18 @@ export const xAIProvider: ProviderConfig = {
           const thisToolsTime = Date.now() - toolsStartTime
           toolsTime += thisToolsTime
 
-          let nextPayload: any
-          if (
-            typeof originalToolChoice === 'object' &&
-            hasUsedForcedTool &&
-            forcedTools.length > 0
-          ) {
+          if (typeof toolChoice === 'object' && hasUsedForcedTool && forcedTools.length > 0) {
             const remainingTools = forcedTools.filter((tool) => !usedForcedTools.includes(tool))
+            toolChoice =
+              remainingTools.length > 0
+                ? { type: 'function', function: { name: remainingTools[0] } }
+                : 'auto'
+          }
 
-            if (remainingTools.length > 0) {
-              nextPayload = {
-                ...basePayload,
-                messages: currentMessages,
-                tools: preparedTools?.tools,
-                tool_choice: {
-                  type: 'function',
-                  function: { name: remainingTools[0] },
-                },
-              }
-            } else {
-              if (request.responseFormat) {
-                nextPayload = createResponseFormatPayload(
-                  basePayload,
-                  allMessages,
-                  request.responseFormat,
-                  currentMessages
-                )
-              } else {
-                nextPayload = {
-                  ...basePayload,
-                  messages: currentMessages,
-                  tool_choice: 'auto',
-                  tools: preparedTools?.tools,
-                }
-              }
-            }
-          } else {
-            if (request.responseFormat) {
-              nextPayload = createResponseFormatPayload(
-                basePayload,
-                allMessages,
-                request.responseFormat,
-                currentMessages
-              )
-            } else {
-              nextPayload = {
-                ...basePayload,
-                messages: currentMessages,
-                tools: preparedTools?.tools,
-                tool_choice: 'auto',
-              }
-            }
+          const nextPayload = {
+            ...initialPayload,
+            messages: currentMessages,
+            tool_choice: toolChoice,
           }
 
           const nextModelStartTime = Date.now()
@@ -572,58 +561,56 @@ export const xAIProvider: ProviderConfig = {
             pendingToolCalls,
             { model: request.model, provider: 'xai' }
           )
+          hasUnansweredToolCalls = Boolean(pendingToolCalls?.length)
+        }
 
-          if (pendingToolCalls?.length) {
-            const finalPayload = request.responseFormat
-              ? createResponseFormatPayload(
-                  basePayload,
-                  allMessages,
-                  request.responseFormat,
-                  currentMessages
-                )
-              : {
-                  ...basePayload,
-                  messages: currentMessages,
-                  tools: preparedTools?.tools,
-                  tool_choice: 'none',
-                }
-            const finalStartTime = Date.now()
-            const finalResponse = await xai.chat.completions.create(
-              await prepareConversationGeneration(request, 'chat-completions', finalPayload),
-              request.abortSignal ? { signal: request.abortSignal } : undefined
-            )
-            if (finalResponse.usage) finalResponse.usage = normalizeXaiUsage(finalResponse.usage)
-            usageMeter.record(finalResponse.usage)
-            if (!finalResponse.choices[0]?.message?.tool_calls?.length) {
-              await captureProviderConversationStep(
-                request,
-                'chat-completions',
-                finalResponse.choices[0]?.message,
-                getChatCompletionConversationUsage(finalResponse.usage)
-              )
-            }
-            const finalEndTime = Date.now()
-            const finalDuration = finalEndTime - finalStartTime
-
-            timeSegments.push({
-              type: 'model',
-              name: 'Final answer after tool iteration limit',
-              startTime: finalStartTime,
-              endTime: finalEndTime,
-              duration: finalDuration,
-            })
-            modelTime += finalDuration
-
-            if (finalResponse.choices[0]?.message?.content) {
-              content = finalResponse.choices[0].message.content
-            }
-            enrichLastModelSegmentFromChatCompletions(
-              timeSegments,
-              finalResponse,
-              finalResponse.choices[0]?.message?.tool_calls?.filter(isFunctionToolCall),
-              { model: request.model, provider: 'xai' }
+        if (needsSchemaPass || hasUnansweredToolCalls) {
+          const finalPayload = request.responseFormat
+            ? createResponseFormatPayload(basePayload, request.responseFormat, currentMessages)
+            : {
+                ...basePayload,
+                messages: currentMessages,
+                tools: preparedTools?.tools,
+                tool_choice: 'none',
+              }
+          const finalStartTime = Date.now()
+          const finalResponse = await xai.chat.completions.create(
+            await prepareConversationGeneration(request, 'chat-completions', finalPayload),
+            request.abortSignal ? { signal: request.abortSignal } : undefined
+          )
+          if (finalResponse.usage) finalResponse.usage = normalizeXaiUsage(finalResponse.usage)
+          usageMeter.record(finalResponse.usage)
+          if (!finalResponse.choices[0]?.message?.tool_calls?.length) {
+            await captureProviderConversationStep(
+              request,
+              'chat-completions',
+              finalResponse.choices[0]?.message,
+              getChatCompletionConversationUsage(finalResponse.usage)
             )
           }
+          const finalEndTime = Date.now()
+          const finalDuration = finalEndTime - finalStartTime
+
+          timeSegments.push({
+            type: 'model',
+            name: needsSchemaPass
+              ? 'Final structured response'
+              : 'Final answer after tool iteration limit',
+            startTime: finalStartTime,
+            endTime: finalEndTime,
+            duration: finalDuration,
+          })
+          modelTime += finalDuration
+
+          if (finalResponse.choices[0]?.message?.content) {
+            content = finalResponse.choices[0].message.content
+          }
+          enrichLastModelSegmentFromChatCompletions(
+            timeSegments,
+            finalResponse,
+            finalResponse.choices[0]?.message?.tool_calls?.filter(isFunctionToolCall),
+            { model: request.model, provider: 'xai' }
+          )
         }
       } catch (error) {
         logger.error('XAI Provider - Error in tool processing loop:', {
@@ -644,7 +631,7 @@ export const xAIProvider: ProviderConfig = {
             modelTime,
             toolsTime,
             firstResponseTime,
-            iterations: iterationCount + 1,
+            iterations: timeSegments.filter((segment) => segment.type === 'model').length,
             timeSegments,
           },
           initialTokens: { ...usageMeter.tokens },
@@ -695,7 +682,7 @@ export const xAIProvider: ProviderConfig = {
           modelTime: modelTime,
           toolsTime: toolsTime,
           firstResponseTime: firstResponseTime,
-          iterations: iterationCount + 1,
+          iterations: timeSegments.filter((segment) => segment.type === 'model').length,
           timeSegments: timeSegments,
         },
       }

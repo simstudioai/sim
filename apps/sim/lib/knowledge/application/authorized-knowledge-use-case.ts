@@ -11,6 +11,7 @@ import {
   runDeclaredContentOperation,
   type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { recordOperationRefusal, type RefusalTarget } from '@/lib/core/application/refusal-audit'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
@@ -249,44 +250,46 @@ export function defineAuthorizedKnowledgeUseCase<
       })
     },
     async execute({ principal, input, request }) {
-      const recordRefusal = (error: unknown, target?: RefusalTarget) =>
-        recordOperationRefusal({ error, principal, operation: definition.operation, target })
-      const resolved = await resolveAuthorizedContext({ principal, input }, recordRefusal)
-      if (resolved.scope === 'workspace') {
-        return workspaceUseCase.execute({
-          principal: resolved.principal,
-          input: { originalInput: input, context: resolved.context },
-          request,
-        })
-      }
-      const executionContext = {
-        principal: resolved.principal,
-        input,
-        context: resolved.context,
-        seatClass: resolved.seatClass,
-        request,
-      }
-      const { organizationId } = resolved.context
-      try {
-        return await runWithOutboundOrganization(organizationId, () =>
-          runDeclaredContentOperation(
-            definition.operation,
-            resolved.principal,
-            () => definition.execute(executionContext),
-            async (result) => {
-              const resultContext = { ...executionContext, result }
-              recordOrganizationAudit(resultContext, organizationId)
-              await definition.afterSuccess?.(resultContext)
-            }
-          )
-        )
-      } catch (error) {
-        /** A check that needs the loaded resource runs in the use case itself, and names its cause. */
-        if (error instanceof ForbiddenOperationError) {
-          recordRefusal(error, { workspaceId: null, organizationId })
+      return withExemptionAudit({ principal, operation: definition.operation }, async () => {
+        const recordRefusal = (error: unknown, target?: RefusalTarget) =>
+          recordOperationRefusal({ error, principal, operation: definition.operation, target })
+        const resolved = await resolveAuthorizedContext({ principal, input }, recordRefusal)
+        if (resolved.scope === 'workspace') {
+          return workspaceUseCase.execute({
+            principal: resolved.principal,
+            input: { originalInput: input, context: resolved.context },
+            request,
+          })
         }
-        throw error
-      }
+        const executionContext = {
+          principal: resolved.principal,
+          input,
+          context: resolved.context,
+          seatClass: resolved.seatClass,
+          request,
+        }
+        const { organizationId } = resolved.context
+        try {
+          return await runWithOutboundOrganization(organizationId, () =>
+            runDeclaredContentOperation(
+              definition.operation,
+              resolved.principal,
+              () => definition.execute(executionContext),
+              async (result) => {
+                const resultContext = { ...executionContext, result }
+                recordOrganizationAudit(resultContext, organizationId)
+                await definition.afterSuccess?.(resultContext)
+              }
+            )
+          )
+        } catch (error) {
+          /** A check that needs the loaded resource runs in the use case itself, and names its cause. */
+          if (error instanceof ForbiddenOperationError) {
+            recordRefusal(error, { workspaceId: null, organizationId })
+          }
+          throw error
+        }
+      })
     },
   }
 }

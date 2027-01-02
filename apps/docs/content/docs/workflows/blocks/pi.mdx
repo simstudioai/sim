@@ -34,7 +34,7 @@ Plan clones the repository into a disposable sandbox and removes its authenticat
 
 ### Create PR
 
-Create PR runs in a disposable sandbox. It clones the repo, lets the agent work with full read/shell/edit/git, pushes a branch, and opens a PR.
+Create PR runs in a disposable sandbox. It clones the repo, lets the agent work with full read/shell/edit/git, pushes a branch from a separate sandbox, and opens a PR.
 
 - Requires sandbox execution to be enabled.
 - Requires **your own provider API key (BYOK)** — the model key is handed to the sandbox.
@@ -56,7 +56,7 @@ Waiting for checks and reviews does not use up **Maximum Rounds**. The sandbox s
 
 Babysit acts only on threads where every comment comes from an owner, member, collaborator, or GitHub App bot; it skips any other thread, and `threadsClean` stays `false`. Bots that post through ordinary user accounts are skipped unless their association is trusted. Optional check failures are shown to Pi in a fixing round but do not affect `checksGreen`. A required check that is failing, pending, missing after the push, or can't be read keeps `checksGreen` `false`.
 
-During Babysit, Pi has no GitHub token, GitHub tool, or Sim integration. Sim makes the GitHub calls itself from the block's settings, and workspace tool restrictions don't apply to them. The model and optional search keys do enter the editing sandbox, and the GitHub token is used there only to clone and push. This reduces risk but does not isolate the token: the push runs inside a sandbox the agent has controlled.
+During Babysit, Pi has no GitHub token, GitHub tool, or Sim integration. Sim makes the GitHub calls itself from the block's settings, and workspace tool restrictions don't apply to them. The model and optional search keys do enter the editing sandbox, and the GitHub token is used there only to clone, before Pi starts. Sim pushes from a separate sandbox that Pi never touches.
 
 - Requires at least one **Reviewer Mention**, such as `@greptile` or `@cursor review`.
 - Needs **Contents, Pull requests, Issues, Actions, and commit-status/check read access** as described in [Create PR setup](#setup-cloud-pr) and [Update PR setup](#setup-cloud-branch).
@@ -92,9 +92,11 @@ Local Dev runs the agent against a repository on a machine you control, reached 
 
 - The machine must be reachable on a **public hostname** — `localhost` and LAN/private addresses are blocked. Expose it with a tunnel (see [Setup](#setup-local)).
 - File-tool paths are checked against **Repository Path**. Shell commands start there and run with the SSH account's permissions; they are not confined to that directory.
-- You can also expose **Sim tools** (Gmail, Slack, Exa, …) to the agent so it can act beyond the repo while it works.
+- **Tools** can give the agent Sim tools (Gmail, Slack, Exa, …) to act beyond the repo while it works.
 
 ## Configuration
+
+**Tools**, **Skills**, **Thinking Level**, **Memory**, and fields marked *(Additional fields)* are under **Additional fields**.
 
 ### Task
 
@@ -102,11 +104,11 @@ What the agent should do, in plain language — for example *"Add input validati
 
 ### Model
 
-The model that drives the agent. Defaults to `claude-sonnet-4-6`. The dropdown contains the intersection of models available in Sim and exact provider-relative entries in the installed Pi catalog.
+The model that drives the agent. Defaults to `claude-sonnet-4-6`. See [Model and SSH constraints](#model-and-ssh-constraints) for which models are offered.
 
 ### API key
 
-Your key for the chosen provider. On Sim Cloud it is optional for Local Dev and Review Code runs (Sim's key is used and metered to your workspace). **Plan, Create PR, and Update PR require your own key** because their model client runs in the sandbox, including during a Babysit continuation. When the provider supports workspace BYOK, you can store the key in **Settings → BYOK** instead of entering it on the block.
+Your key for the chosen provider. On Sim Cloud it is optional for Local Dev and Review Code runs (Sim's key is used and metered to your workspace). **Plan, Create PR, and Update PR require your own key** because their model client runs in the sandbox, including during a Babysit continuation. When the provider supports workspace BYOK, the key can be stored in **Settings → BYOK** instead of on the block.
 
 ### Internet search
 
@@ -116,6 +118,8 @@ Search always uses your own key for the selected provider, entered in the block'
 
 <Callout type="warn">
   **Plan, Create PR, and Update PR expose keys to the sandbox.** These modes run the model client and the search client *inside* the sandbox, so the model key and the search key reach it as environment variables — and Pi copies its own environment into every shell command it runs. Your prompt, or instructions injected through the contents of the cloned repository, can therefore read either key and write it anywhere the agent can reach, including into the pull request itself. Sim strips verbatim key text out of run output, but that does not stop an agent that encodes the value first. Babysit Mode's continuation sandbox carries both keys the same way.
+
+  The GitHub token is handled differently: Sim uses it in the agent's sandbox only to clone, before Pi starts, and pushes from a separate sandbox that receives only the agent's commits. Still prefer a fine-grained token limited to the one repository. A classic `repo` token covers every repository its owner can access.
 
   This is why the search key has no **Settings → BYOK** fallback: a workspace key would be readable by anyone who can run a Pi block. Use keys you are willing to rotate.
 </Callout>
@@ -132,18 +136,18 @@ The agent is told to treat search results as untrusted data. Its queries can inc
 - **Base Branch** — the branch the PR is opened against and cloned from. Defaults to the repository's default branch.
 - **Babysit Mode** — creates a ready-for-review PR, requests bot reviews, and monitors trusted feedback and required checks.
 - **Reviewer Mentions** — required when Babysit Mode is enabled. A bounded comma-separated list of issue-comment commands; each entry is posted immediately and after every pushed fix.
-- **Maximum Rounds** *(advanced)* — fixing rounds that invoke Pi, from `1` to `10`; defaults to `3`. Wait-only polling does not consume this count.
-- **Branch Name** *(advanced)* — the branch to push. Auto-generated when blank.
-- **Open as Draft PR** *(advanced)* — opens the PR as a draft. On by default and hidden when Babysit Mode is enabled, because those PRs are always ready for review.
-- **PR Title / PR Body** *(advanced)* — generated from the run when blank.
+- **Maximum Rounds** *(Additional fields)* — fixing rounds that invoke Pi, from `1` to `10`; defaults to `3`. Wait-only polling does not consume this count.
+- **Branch Name** *(Additional fields)* — the branch to push. Auto-generated when blank.
+- **Open as Draft PR** *(Additional fields)* — opens the PR as a draft. On by default and hidden when Babysit Mode is enabled, because those PRs are always ready for review.
+- **PR Title / PR Body** *(Additional fields)* — generated from the run when blank.
 
 ### Update PR fields
 
 - **Target Branch** — the existing remote branch to update. The run fails if it does not exist, is protected against the token, or changes before Pi pushes.
 - **Base Branch** — changes an existing PR's base when set, or becomes a new PR's base. A new PR defaults to the repository's default branch when blank.
 - **Babysit Mode / Reviewer Mentions / Maximum Rounds** — the same controls as Create PR. Babysit makes the PR ready for review and creates it first when the target branch has no open PR.
-- **PR State** *(advanced)* — preserves an existing PR's draft state, converts it to draft, or marks it ready for review. A missing PR opens as a draft for **Leave unchanged** or **Draft**, and ready for **Ready for review**. Hidden during Babysit because Babysit always requires a ready PR.
-- **PR Title / PR Body** *(advanced)* — update an existing PR only when set. For a missing PR, blank values are generated from the task and run summary.
+- **PR State** *(Additional fields)* — preserves an existing PR's draft state, converts it to draft, or marks it ready for review. A missing PR opens as a draft for **Leave unchanged** or **Draft**, and ready for **Ready for review**. Hidden during Babysit because Babysit always requires a ready PR.
+- **PR Title / PR Body** *(Additional fields)* — update an existing PR only when set. For a missing PR, blank values are generated from the task and run summary.
 
 ### Review code fields
 
@@ -157,8 +161,8 @@ The agent is told to treat search results as untrusted data. Its queries can inc
 - **Authentication Method** — `Password` or `Private Key`.
 - **Password / Private Key** — the credential for that method. Use a key where you can.
 - **Repository Path** — the absolute path to the repo on the target machine (for example `/home/user/my-repo`). File-tool paths are checked against this directory. Shell commands start here with the SSH account's permissions.
-- **Port** *(advanced)* — the SSH port. Defaults to `22`; set this to your tunnel's port if it differs.
-- **Passphrase** *(advanced)* — for an encrypted private key.
+- **Port** *(Additional fields)* — the SSH port. Defaults to `22`; set this to your tunnel's port if it differs.
+- **Passphrase** *(Additional fields)* — for an encrypted private key.
 
 ### Tools for Local Dev
 
@@ -190,7 +194,7 @@ For Plan, Create PR, Update PR, and Local Dev, memory is folded into the agent's
 - **Sim trims before the run.** The selected memory type bounds what's injected: **Conversation** is automatically capped to a fraction of the model's context window (for models in Sim's catalog), **Sliding window (messages)** keeps the last N messages, and **Sliding window (tokens)** keeps history up to an explicit token budget.
 - **Pi compacts during the run.** In all modes, Pi summarizes older turns to stay under the window.
 
-The one case neither layer can rescue is a *first* prompt that already exceeds the window — Pi can only compact once there are older turns to summarize. A large task or selected skills can exceed the first-prompt budget too. Manually entered models without a catalog context window also lack Conversation's model-based cap. For long histories — and whenever you use a manually entered model — choose **Sliding window (tokens)**: its budget applies regardless of the model. Leave room for the task prompt, tool definitions, and generated output.
+The one case neither layer can rescue is a *first* prompt that already exceeds the window — Pi compacts only once there are older turns to summarize. A large task or selected skills can exceed the first-prompt budget too. Manually entered models without a catalog context window also lack Conversation's model-based cap. For long histories — and whenever you use a manually entered model — choose **Sliding window (tokens)**: its budget applies regardless of the model. Leave room for the task prompt, tool definitions, and generated output.
 
 ## Outputs
 
@@ -228,7 +232,7 @@ Create PR runs in a sandbox image with the Pi CLI, Git, Node.js, and Bun baked i
 
 1. **Enable sandbox execution.** Plan, Create PR, Update PR, and Review Code stay hidden until the deployment has a sandbox provider with the Pi image configured. On a self-hosted deployment, see [Sandbox setup](/platform/self-hosting/sandboxes).
 
-   A sandbox lives no longer than the run's remaining execution time, so one that expires before the push can lose uncommitted work. A run that finishes destroys its sandbox. Babysit Mode starts a second sandbox after the first is destroyed, and it is billed while it waits for checks and reviews.
+   A sandbox lives no longer than the run's remaining execution time, so one that expires before the push can lose uncommitted work. A run that finishes destroys its sandbox. Each push briefly uses a second sandbox, which is also billed, and can carry up to 50 MB of compressed changes. Babysit Mode starts its own sandbox after the authoring one is destroyed, and it is billed while it waits for checks and reviews.
 2. **Bring your own model key.** Set the provider API key in the block's API Key field, or store it in **Settings → BYOK** when the provider supports workspace BYOK.
 3. **Create a GitHub token** with permission to clone, push, and open a PR:
    - *Fine-grained:* select the repo, then **Contents: Read and write** + **Pull requests: Read and write**.

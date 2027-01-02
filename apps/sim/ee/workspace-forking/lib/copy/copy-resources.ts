@@ -92,6 +92,7 @@ import {
   rewriteForkResourceUrls,
 } from '@/lib/workspace-forking/remap-content-refs'
 import { resolveForkFolderMapping } from '@/ee/workspace-forking/lib/copy/copy-workflows'
+import { assertCustomToolCopyAllowed } from '@/ee/workspace-forking/lib/copy/custom-tool-access'
 import {
   assertForkCopyActive,
   bindForkCopyEmbeddings,
@@ -204,7 +205,11 @@ export interface CopyResourcesParams {
   tx: DbOrTx
   sourceWorkspaceId: string
   childWorkspaceId: string
+  /** The organization (null for none) of a child that `tx` is creating; omitted when it exists. */
+  newWorkspaceOrganizationId?: string | null
   userId: string
+  /** Whether `userId` is the person acting, so their access grants count. */
+  userHoldsGrants: boolean
   now: Date
   /** Source resource ids selected for copy, by kind. */
   selection: {
@@ -394,7 +399,16 @@ type SkillSkeletonInsert = Omit<typeof skill.$inferInsert, 'content'> & { conten
 export async function copyForkResourceContainers(
   params: CopyResourcesParams
 ): Promise<CopyResourcesResult> {
-  const { tx, sourceWorkspaceId, childWorkspaceId, userId, now, selection, workflowIdMap } = params
+  const {
+    tx,
+    sourceWorkspaceId,
+    childWorkspaceId,
+    newWorkspaceOrganizationId,
+    userId,
+    now,
+    selection,
+    workflowIdMap,
+  } = params
   const referencedDocumentIds = params.referencedDocumentIds ?? []
   const resolveEnvName = params.resolveEnvName
   const idMap = new Map<ForkResourceType, Map<string, string>>()
@@ -434,6 +448,18 @@ export async function copyForkResourceContainers(
   }
 
   if (selection.customTools.length > 0) {
+    // permission-group-enforced: custom_tools.use — only a fork or sync that copies tools needs it
+    await assertCustomToolCopyAllowed({
+      executor: tx,
+      toolIds: selection.customTools,
+      sourceWorkspaceId,
+      target:
+        newWorkspaceOrganizationId === undefined
+          ? { workspaceId: childWorkspaceId }
+          : { newWorkspaceOrganizationId },
+      userId,
+      userHoldsGrants: params.userHoldsGrants,
+    })
     const rows = await tx
       .select()
       .from(customTools)
@@ -554,6 +580,7 @@ export async function copyForkResourceContainers(
         and(
           inArray(mcpServers.id, selection.mcpServers),
           eq(mcpServers.workspaceId, sourceWorkspaceId),
+          isNull(mcpServers.managedConnectorId),
           isNull(mcpServers.deletedAt)
         )
       )
@@ -584,6 +611,8 @@ export async function copyForkResourceContainers(
         id: childId,
         workspaceId: childWorkspaceId,
         createdBy: userId,
+        // Still the source's author, not whoever forks: copying headers is not choosing what they send.
+        configuredBy: row.configuredBy,
         url: typeof row.url === 'string' ? rewriteEnv(row.url) : row.url,
         headers,
         // Normalize legacy `http`/`sse` transports to the only supported value so a

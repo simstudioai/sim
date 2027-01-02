@@ -2,25 +2,26 @@
 
 import { type ReactNode, useMemo, useState } from 'react'
 import {
-  Checkbox,
-  ChipInput,
+  Button,
+  CheckboxRow,
   ChipModal,
   ChipModalBody,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipModalTabs,
+  ChipSwitch,
   cn,
+  DisclosureChevron,
+  EmptyLine,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
+  SearchField,
   useScrollEdges,
 } from '@sim/emcn'
-import { ChevronDown, Search } from '@sim/emcn/icons'
 import { accessItemKey } from '@/lib/permission-groups/access-items'
 import { PLATFORM_CATEGORY_ORDER, PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import { OAUTH_APP_IDS, OAUTH_APPS } from '@/lib/permission-groups/oauth-apps'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { BlockIcon } from '@/ee/access-control/components/permission-rows'
 import {
   CHAT_DEPLOY_AUTH_TYPE_OPTIONS,
@@ -28,7 +29,6 @@ import {
   KNOWLEDGE_CONNECTOR_OPTIONS,
   type useAccessItemCatalog,
 } from '@/ee/access-control/hooks/access-catalog'
-import { describeGrantItem } from '@/ee/access-grants/lib/items'
 import { PROVIDER_DEFINITIONS } from '@/providers/models'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -93,6 +93,22 @@ function searchSections(sections: PickerSection[], query: string): PickerSection
     .filter((section) => section.items.length > 0)
 }
 
+/** Keeps the rows on offer; one that is not stays while an option under it is. */
+function offeredSections(
+  sections: PickerSection[],
+  isOffered: (item: PickerItem) => boolean
+): PickerSection[] {
+  return sections
+    .map((section) => ({
+      ...section,
+      items: section.items.flatMap((item) => {
+        const children = item.children?.filter(isOffered)
+        return isOffered(item) || children?.length ? [{ ...item, children }] : []
+      }),
+    }))
+    .filter((section) => section.items.length > 0)
+}
+
 type AccessItemCatalog = ReturnType<typeof useAccessItemCatalog>
 
 /** A copy of `set` with `key` removed when present, added when not. */
@@ -111,8 +127,12 @@ interface GrantItemPickerProps {
   unavailableFeatures: readonly string[]
   selected: ReadonlySet<string>
   onChange: (selected: Set<string>) => void
-  /** A grant limited to workspaces cannot give items that work only outside them. */
-  appliesEverywhere: boolean
+  /**
+   * Why there is no use choosing an item for this grant, shown beside its row; null when there is.
+   */
+  blockedReason: (key: string) => string | null
+  /** Whether every workspace the grant is for already allows the item, so it is not offered. */
+  isAlreadyAllowed: (key: string) => boolean
 }
 
 /** Chooses the items a grant gives, from the same catalog and grouping as the group editor. */
@@ -123,7 +143,8 @@ export function GrantItemPicker({
   unavailableFeatures,
   selected,
   onChange,
-  appliesEverywhere,
+  blockedReason,
+  isAlreadyAllowed,
 }: GrantItemPickerProps) {
   const [tab, setTab] = useState<PickerTab>('models')
   const [search, setSearch] = useState('')
@@ -182,11 +203,11 @@ export function GrantItemPicker({
       models: [{ label: 'Model providers', items: [...providers, ...vendors] }],
       blocks: [
         {
-          label: 'Core Blocks',
+          label: 'Core blocks',
           items: grantable.filter((block) => block.category === 'blocks').map(blockItem),
         },
         {
-          label: 'Integrations and Triggers',
+          label: 'Integrations and triggers',
           items: grantable
             .filter((block) => block.category === 'tools' || block.category === 'triggers')
             .sort((a, b) => a.name.localeCompare(b.name))
@@ -215,96 +236,88 @@ export function GrantItemPicker({
     unavailableFeatures,
   ])
 
-  const sections = searchSections(sectionsByTab[tab], query)
+  const found = searchSections(sectionsByTab[tab], query)
+  const sections = offeredSections(
+    found,
+    (item) => selected.has(item.key) || !isAlreadyAllowed(item.key)
+  )
 
   const toggle = (key: string) => onChange(toggled(selected, key))
   const toggleExpanded = (key: string) => setExpanded((previous) => toggled(previous, key))
 
   const renderRow = (item: PickerItem, nested: boolean, isExpanded: boolean) => {
-    const blocked =
-      !appliesEverywhere &&
-      !selected.has(item.key) &&
-      describeGrantItem(item.key, access.catalog).organizationOnly
+    const reason = selected.has(item.key) ? null : blockedReason(item.key)
     const chosenChildren = item.children?.filter((child) => selected.has(child.key)).length ?? 0
     return (
-      <div
+      <CheckboxRow
         key={item.key}
-        className={cn('flex min-h-9 items-center gap-2.5 rounded-lg px-2', nested && 'ml-6')}
+        id={`grant-item-${item.key}`}
+        bleed={!nested}
+        className={nested ? '-mr-2 ml-4' : undefined}
+        checked={selected.has(item.key)}
+        disabled={reason !== null}
+        onCheckedChange={() => toggle(item.key)}
+        aria-label={item.label}
+        trailing={
+          item.children?.length ? (
+            <Button
+              variant='quiet'
+              size='icon-sm'
+              aria-expanded={isExpanded}
+              aria-label={`${isExpanded ? 'Hide' : 'Show'} ${item.label} options`}
+              onClick={() => toggleExpanded(item.key)}
+            >
+              <DisclosureChevron expanded={isExpanded} />
+            </Button>
+          ) : undefined
+        }
       >
-        <Checkbox
-          checked={selected.has(item.key)}
-          disabled={blocked}
-          onCheckedChange={() => toggle(item.key)}
-          aria-label={item.label}
-        />
         {item.icon}
-        <OverflowText
-          label={item.label}
-          className={cn('min-w-0 text-sm text-[var(--text-body)]', blocked && 'opacity-60')}
-        />
-        {blocked && (
-          <span className='shrink-0 text-caption text-[var(--text-muted)]'>Needs Everywhere</span>
-        )}
+        <OverflowText label={item.label} className='min-w-0 text-sm text-[var(--text-primary)]' />
+        {reason && <span className='shrink-0 text-caption text-[var(--text-muted)]'>{reason}</span>}
         {chosenChildren > 0 && !isExpanded && (
           <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
             {chosenChildren} chosen
           </span>
         )}
-        {item.children?.length ? (
-          <button
-            type='button'
-            aria-expanded={isExpanded}
-            aria-label={`${isExpanded ? 'Hide' : 'Show'} ${item.label} options`}
-            onClick={() => toggleExpanded(item.key)}
-            className='ml-auto flex size-7 shrink-0 items-center justify-center rounded-md hover-hover:bg-[var(--surface-active)]'
-          >
-            <ChevronDown
-              className={cn(
-                'size-[14px] text-[var(--text-icon)] transition-transform motion-reduce:transition-none',
-                isExpanded && 'rotate-180'
-              )}
-            />
-          </button>
-        ) : null}
-      </div>
+      </CheckboxRow>
     )
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} size='md' srTitle='Choose items'>
+    <ChipModal open={open} onOpenChange={onOpenChange} size='md' fixedHeight srTitle='Choose items'>
       <ChipModalHeader onClose={() => onOpenChange(false)}>Choose items</ChipModalHeader>
       <ChipModalBody>
-        <ChipModalTabs
-          tabs={TABS}
+        <ChipSwitch
+          className='shrink-0'
+          options={TABS}
           value={tab}
-          onChange={(value) => setTab(value as PickerTab)}
+          onChange={setTab}
           aria-label='Item kind'
         />
         <ChipModalField type='custom' title='Items' submitOnEnter={false}>
           <div className='flex flex-col gap-3'>
-            <ChipInput
-              icon={Search}
-              aria-label='Search items'
-              placeholder='Search items...'
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+            <SearchField placeholder='Search items…' value={search} onChange={setSearch} />
             <div
               ref={setScrollElement}
               role='region'
               aria-label='Items'
               className={cn(
-                'flex max-h-[420px] scrollbar-none flex-col gap-4 overflow-y-auto',
+                '-mx-2 flex max-h-105 scrollbar-none flex-col gap-4 overflow-y-auto px-2',
                 scrollFadeClass
               )}
               {...scrollFadeAttributes(scrollEdges)}
             >
               {sections.length === 0 && (
-                <SettingsEmptyState variant='inline'>No items found</SettingsEmptyState>
+                <EmptyLine>
+                  {found.length > 0
+                    ? 'Already allowed in the workspaces you chose'
+                    : 'No matching items'}
+                </EmptyLine>
               )}
               {sections.map((section) => (
                 <div key={section.label} className='flex flex-col gap-0.5'>
-                  <span className='px-2 pb-1 text-caption text-[var(--text-muted)]'>
+                  <span className='pb-1 text-caption text-[var(--text-muted)]'>
                     {section.label}
                   </span>
                   {section.items.map((item) => {

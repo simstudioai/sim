@@ -4,6 +4,7 @@ import { Fragment, type ReactNode, useState } from 'react'
 import { Chip, cn, scrollFadeAttributes, scrollFadeXClass, useScrollEdges } from '@sim/emcn'
 import { ChevronsUpDown } from '@sim/emcn/icons'
 import { diffWordsWithSpace } from 'diff'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { DiffHunk, DiffLine } from '@/lib/diff/unified'
 
 const CONTEXT_EDGE = 3
@@ -12,9 +13,9 @@ const WORD_DIFF_MAX_CHARS = 1000
 const INLINE_MARKDOWN = /(\*\*[^*]+\*\*|`[^`]+`)/
 
 const ADD_ROW =
-  'relative bg-[color-mix(in_srgb,var(--badge-success-bg)_18%,transparent)] before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-[var(--badge-success-text)]'
+  'relative bg-[color-mix(in_srgb,var(--badge-success-bg)_18%,transparent)] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[var(--badge-success-text)]'
 const DEL_ROW =
-  'relative bg-[color-mix(in_srgb,var(--badge-error-bg)_18%,transparent)] before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-[var(--badge-error-text)]'
+  'relative bg-[color-mix(in_srgb,var(--badge-error-bg)_18%,transparent)] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[var(--badge-error-text)]'
 const ADD_WORD = 'rounded-sm bg-[color-mix(in_srgb,var(--badge-success-bg)_70%,transparent)]'
 const DEL_WORD = 'rounded-sm bg-[color-mix(in_srgb,var(--badge-error-bg)_70%,transparent)]'
 const MARKER = 'select-none py-0.5 text-center text-caption'
@@ -160,7 +161,7 @@ function LineText({ line, segments }: LineTextProps) {
         ) : code ? (
           <code
             key={index}
-            className='rounded-sm bg-[var(--surface-5)] px-1 font-mono text-caption dark:bg-[var(--surface-4)]'
+            className='rounded-sm bg-[var(--surface-tint)] px-1 font-mono text-caption'
           >
             {content}
           </code>
@@ -179,7 +180,7 @@ function CollapsedRun({ count, onExpand, row }: CollapsedRunProps) {
       style={row ? { gridRow: row } : undefined}
     >
       <Chip onClick={onExpand} leftIcon={ChevronsUpDown}>
-        Show {count} unchanged {count === 1 ? 'line' : 'lines'}
+        Show {countLabel(count, 'unchanged line')}
       </Chip>
     </div>
   )
@@ -328,10 +329,10 @@ function ProseColumn({ items, side, wrapLines }: ProseColumnProps) {
 function HunkHeading({ hunk, row }: HunkHeadingProps) {
   return (
     <div
-      className='sticky left-0 col-span-full border-y border-[var(--border)] bg-[var(--surface-3)] px-4 py-2 font-season text-caption text-[var(--text-muted)]'
+      className='sticky left-0 col-span-full border-y border-[var(--border)] bg-[var(--surface-3)] px-4 py-2 text-caption text-[var(--text-muted)]'
       style={row ? { gridRow: row } : undefined}
     >
-      {hunk.file && <span className='text-[var(--text-body)]'>{hunk.file} </span>}
+      {hunk.file && <span className='text-[var(--text-primary)]'>{hunk.file} </span>}
       {hunk.heading || (hunk.file ? '' : '⋯')}
     </div>
   )
@@ -356,7 +357,7 @@ function ProseRows({ hunks, wrapLines }: ProseRowsProps) {
   if (items.length === 0) return null
   return (
     <div
-      className='grid w-full grid-cols-2 py-1 font-season text-small leading-relaxed text-[var(--text-body)]'
+      className='grid w-full grid-cols-2 py-1 text-sm leading-body text-[var(--text-primary)]'
       style={{ gridTemplateRows: `repeat(${items.length}, auto)` }}
     >
       <ProseColumn items={items} side='old' wrapLines={wrapLines} />

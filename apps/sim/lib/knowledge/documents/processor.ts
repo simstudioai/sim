@@ -23,6 +23,7 @@ import {
   waitForProviderAdmission,
 } from '@/lib/core/rate-limiter/provider-admission'
 import { ProviderCapacityDeferredError } from '@/lib/core/rate-limiter/provider-capacity-error'
+import { RegexTimeoutError } from '@/lib/core/security/linear-regex'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   isPayloadSizeLimitError,
@@ -389,6 +390,13 @@ export async function processDocument(
         throw new PermanentDocumentProcessingError(
           'document_complexity_limit',
           `This document would produce more than ${error.maxChunks.toLocaleString()} index chunks. Split it into smaller files or increase its knowledge-base chunk size, then retry.`,
+          error
+        )
+      }
+      if (error instanceof RegexTimeoutError) {
+        throw new PermanentDocumentProcessingError(
+          'document_complexity_limit',
+          "This knowledge base's regex chunking pattern took too long to run on this document. Simplify the pattern or split the document into smaller files, then retry.",
           error
         )
       }

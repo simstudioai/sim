@@ -5,6 +5,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import {
   remoteSandboxProviderMock,
   remoteSandboxProviderMockFns,
@@ -1332,7 +1333,7 @@ describe('session sandbox lease', () => {
     let installed = false
     let created = false
     let running = 0
-    let peak = 0
+    const bothRunning = createDeferred<void>()
     mockFindSessionSandbox.mockImplementation(async () => (created ? handle : null))
     mockCreate.mockImplementation(async () => {
       created = true
@@ -1346,9 +1347,9 @@ describe('session sandbox lease', () => {
     const runCode = handle.runCode.bind(handle)
     handle.runCode = async (code, options) => {
       expect(installed).toBe(true)
-      peak = Math.max(peak, ++running)
-      await sleep(60)
-      running--
+      if (++running === 2) bothRunning.resolve()
+      // Calls that ran one after the other would wait here until the test times out.
+      await bothRunning.promise
       return runCode(code, options)
     }
     const request = {
@@ -1359,7 +1360,6 @@ describe('session sandbox lease', () => {
     expect(mockCreate).toHaveBeenCalledTimes(1)
     expect(results.map((r) => r.sandboxSession).sort()).toEqual(['created', 'reused'])
     expect(calls.runCode).toHaveLength(2)
-    expect(peak).toBe(2)
     expect(calls.killed).toBe(false)
   })
 

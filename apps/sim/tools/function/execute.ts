@@ -109,6 +109,7 @@ To read a file, pass its id in \`files\`: each one is mounted read-only under ${
 To return a file from a Function sandbox, write it to ${SANDBOX_OUTPUT_DIR}. In a Mothership workbench, use the per-call SIM_OUTPUT_DIR instead (Python: os.environ["SIM_OUTPUT_DIR"], JavaScript: process.env.SIM_OUTPUT_DIR, shell: $SIM_OUTPUT_DIR). Files in the export directory come back in this tool's \`files\` output as platform file objects, which another tool that takes a file accepts directly — no upload step in between.`,
   version: '1.0.0',
   effect: 'write',
+  callerBillsCost: true,
 
   params: {
     code: {
@@ -210,6 +211,18 @@ To return a file from a Function sandbox, write it to ${SANDBOX_OUTPUT_DIR}. In 
       visibility: 'hidden',
       description: 'Environment variables to make available during execution',
       default: {},
+    },
+    contextVariables: {
+      type: 'object',
+      required: false,
+      visibility: 'hidden',
+      description: 'Values the code reads by name, bound from the references its author wrote',
+    },
+    sourceCode: {
+      type: 'string',
+      required: false,
+      visibility: 'hidden',
+      description: 'Display copy of the code, shown in errors in place of its bound form',
     },
     blockData: {
       type: 'object',

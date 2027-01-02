@@ -6,10 +6,8 @@ import { type MothershipEnvironment, mothershipEnvironmentSchema } from '@/lib/a
 import { env } from '@/lib/core/config/env'
 import { SIM_AGENT_API_URL } from '@/lib/mothership/constants'
 
-export interface GetMothershipBaseURLOptions {
+interface GetMothershipBaseURLOptions {
   userId?: string | null
-  environment?: MothershipEnvironment
-  fallbackUrl?: string | null
 }
 
 type ConcreteMothershipEnvironment = Exclude<MothershipEnvironment, 'default'>
@@ -36,11 +34,6 @@ function getConfiguredEnvironmentUrl(environment: MothershipEnvironment): string
   return normalizeUrl(ENVIRONMENT_URLS[environment])
 }
 
-function getDefaultMothershipBaseURL(fallbackUrl?: string | null): string {
-  const fallback = typeof fallbackUrl === 'string' ? fallbackUrl : undefined
-  return normalizeUrl(fallback) ?? SIM_AGENT_API_URL
-}
-
 /**
  * Superuser-gate cache: almost every user is NOT an admin with superuser mode on, yet the
  * check joined user+settings on every chat turn. Caching only the negative gate keeps the
@@ -61,12 +54,10 @@ export function clearSuperUserGate(): void {
 export async function getMothershipBaseURL(
   options: GetMothershipBaseURLOptions = {}
 ): Promise<string> {
-  const defaultUrl = getDefaultMothershipBaseURL(options.fallbackUrl)
-
   const { userId } = options
-  if (!userId) return defaultUrl
+  if (!userId) return SIM_AGENT_API_URL
 
-  if (superUserGate.get(userId) === false) return defaultUrl
+  if (superUserGate.get(userId) === false) return SIM_AGENT_API_URL
 
   const [row] = await db
     .select({
@@ -81,13 +72,12 @@ export async function getMothershipBaseURL(
 
   const effectiveSuperUser = row?.role === 'admin' && (row.superUserModeEnabled ?? false)
   superUserGate.set(userId, effectiveSuperUser)
-  if (!effectiveSuperUser) return defaultUrl
+  if (!effectiveSuperUser) return SIM_AGENT_API_URL
 
-  const selectedEnvironment = options.environment ?? row.mothershipEnvironment
-  const parsedEnvironment = mothershipEnvironmentSchema.safeParse(selectedEnvironment)
+  const parsedEnvironment = mothershipEnvironmentSchema.safeParse(row.mothershipEnvironment)
   const environment = parsedEnvironment.success ? parsedEnvironment.data : 'default'
 
-  return getConfiguredEnvironmentUrl(environment) ?? defaultUrl
+  return getConfiguredEnvironmentUrl(environment) ?? SIM_AGENT_API_URL
 }
 
 export function getMothershipSourceEnvHeaders(): Record<string, string> {

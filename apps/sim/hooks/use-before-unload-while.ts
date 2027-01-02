@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { isSessionEndedElsewhere } from '@/stores/identity-boundary'
 
 /**
  * Asks the browser to confirm before the page unloads while `active` is true, using the
@@ -11,7 +12,7 @@ export function useBeforeUnloadWhile(active: boolean) {
   useEffect(() => {
     if (!active) return
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
+      if (!isSessionEndedElsewhere()) event.preventDefault()
     }
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)

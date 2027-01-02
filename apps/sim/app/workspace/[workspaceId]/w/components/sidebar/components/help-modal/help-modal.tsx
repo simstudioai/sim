@@ -3,20 +3,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
+  Button,
   ChipModal,
   ChipModalBody,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  smoothScrollBehavior,
+  toast,
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { useMutation } from '@tanstack/react-query'
 import imageCompression from 'browser-image-compression'
 import Image from 'next/image'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { toastError } from '@/lib/api/client/error-toast'
 import { resourceParam } from '@/app/workspace/[workspaceId]/home/search-params'
+import { useSubmitHelpRequest } from '@/hooks/queries/help-requests'
 
 const logger = createLogger('HelpModal')
 
@@ -25,7 +29,6 @@ const TARGET_SIZE_MB = 2
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif']
 
 const SCROLL_DELAY_MS = 100
-const SUCCESS_RESET_DELAY_MS = 2000
 
 const DEFAULT_REQUEST_TYPE = 'bug'
 
@@ -53,13 +56,6 @@ interface ImageWithPreview extends File {
 interface HelpModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  workflowId?: string
-  workspaceId?: string
-}
-
-interface SubmitHelpVariables {
-  data: FormValues
-  images: ImageWithPreview[]
   workflowId?: string
   workspaceId?: string
 }
@@ -96,39 +92,10 @@ function currentPage(): string {
   return resource ? `${pathname}?${resourceParam.key}=${encodeURIComponent(resource)}` : pathname
 }
 
-async function submitHelpRequest({ data, images, workflowId, workspaceId }: SubmitHelpVariables) {
-  const formData = new FormData()
-  formData.append('subject', data.subject)
-  formData.append('message', data.message)
-  formData.append('type', data.type)
-  if (workspaceId) formData.append('workspaceId', workspaceId)
-  formData.append('userAgent', navigator.userAgent)
-  formData.append('page', currentPage())
-  if (workflowId) {
-    formData.append('workflowId', workflowId)
-  }
-
-  images.forEach((image, index) => {
-    formData.append(`image_${index}`, image)
-  })
-
-  // boundary-raw-fetch: multipart/form-data submission with image attachments, requestJson only supports JSON bodies
-  const response = await fetch('/api/help', {
-    method: 'POST',
-    body: formData,
-  })
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => null)
-    throw new Error(errorData?.error || 'Failed to submit help request')
-  }
-}
-
 export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpModalProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const imagesRef = useRef<ImageWithPreview[]>([])
 
-  const [submitStatus, setSubmitStatus] = useState<'success' | 'error' | null>(null)
   const [images, setImages] = useState<ImageWithPreview[]>([])
   const [isProcessing, setIsProcessing] = useState(false)
 
@@ -142,19 +109,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
     mode: 'onSubmit',
   })
 
-  const helpMutation = useMutation({
-    mutationFn: submitHelpRequest,
-    onSuccess: (_data, variables) => {
-      setSubmitStatus('success')
-      reset()
-      variables.images.forEach((image) => URL.revokeObjectURL(image.preview))
-      setImages([])
-    },
-    onError: (error) => {
-      logger.error('Error submitting help request:', { error })
-      setSubmitStatus('error')
-    },
-  })
+  const helpMutation = useSubmitHelpRequest()
 
   useEffect(() => {
     imagesRef.current = images
@@ -162,9 +117,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
 
   useEffect(() => {
     if (open) {
-      setSubmitStatus(null)
       setIsProcessing(false)
-      helpMutation.reset()
       reset({
         subject: '',
         message: '',
@@ -186,21 +139,12 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
   }, [])
 
   useEffect(() => {
-    if (submitStatus === 'success') {
-      const timer = setTimeout(() => {
-        setSubmitStatus(null)
-      }, SUCCESS_RESET_DELAY_MS)
-      return () => clearTimeout(timer)
-    }
-  }, [submitStatus])
-
-  useEffect(() => {
     if (images.length > 0 && scrollContainerRef.current) {
       const scrollContainer = scrollContainerRef.current
       const timer = setTimeout(() => {
         scrollContainer.scrollTo({
           top: scrollContainer.scrollHeight,
-          behavior: 'smooth',
+          behavior: smoothScrollBehavior(),
         })
       }, SCROLL_DELAY_MS)
       return () => clearTimeout(timer)
@@ -214,16 +158,11 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
 
     try {
       const newImages: ImageWithPreview[] = []
-      let hasError = false
+      let rejected = 0
 
       for (const file of Array.from(files)) {
-        if (file.size > MAX_FILE_SIZE) {
-          hasError = true
-          continue
-        }
-
-        if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-          hasError = true
+        if (file.size > MAX_FILE_SIZE || !ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+          rejected++
           continue
         }
 
@@ -235,11 +174,15 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
         newImages.push(imageWithPreview)
       }
 
-      if (!hasError && newImages.length > 0) {
-        setImages((prev) => [...prev, ...newImages])
+      if (newImages.length > 0) setImages((prev) => [...prev, ...newImages])
+      if (rejected > 0) {
+        toast.error(rejected === 1 ? "Couldn't attach image" : "Couldn't attach images", {
+          description: `Use PNG, JPEG, WebP or GIF under ${MAX_FILE_SIZE / 1024 / 1024} MB`,
+        })
       }
     } catch (error) {
       logger.error('Error processing images:', { error })
+      toast.error("Couldn't attach images")
     } finally {
       setIsProcessing(false)
     }
@@ -254,12 +197,29 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
 
   function onSubmit(data: FormValues) {
     if (helpMutation.isPending) return
-    setSubmitStatus(null)
-    helpMutation.mutate({ data, images, workflowId, workspaceId })
+    helpMutation.mutate(
+      { ...data, images, page: currentPage(), workflowId, workspaceId },
+      {
+        onSuccess: () => {
+          onOpenChange(false)
+          toast.success('Request sent')
+        },
+        onError: (error) => {
+          logger.error('Error submitting help request:', { error })
+          toastError("Couldn't send request", error)
+        },
+      }
+    )
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Contact support' size='md'>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle='Contact support'
+      size='md'
+      dismissDisabled={helpMutation.isPending}
+    >
       <ChipModalHeader onClose={() => onOpenChange(false)}>Contact support</ChipModalHeader>
 
       <form onSubmit={handleSubmit(onSubmit)} className='flex min-h-0 flex-1 flex-col'>
@@ -271,11 +231,12 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
             render={({ field, fieldState }) => (
               <ChipModalField
                 type='dropdown'
+                required
                 title='Request'
                 value={field.value}
                 onChange={field.onChange}
                 options={REQUEST_TYPE_OPTIONS}
-                placeholder='Select a request type'
+                placeholder='Select request type'
                 error={fieldState.error?.message}
               />
             )}
@@ -286,10 +247,10 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
             render={({ field, fieldState }) => (
               <ChipModalField
                 type='input'
+                required
                 title='Subject'
                 value={field.value}
                 onChange={field.onChange}
-                placeholder='Short summary'
                 error={fieldState.error?.message}
               />
             )}
@@ -300,10 +261,10 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
             render={({ field, fieldState }) => (
               <ChipModalField
                 type='textarea'
+                required
                 title='Message'
                 value={field.value}
                 onChange={field.onChange}
-                placeholder='Describe your request...'
                 rows={6}
                 error={fieldState.error?.message}
               />
@@ -311,9 +272,9 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
           />
           <ChipModalField
             type='file'
-            title='Attach images (optional)'
+            title='Attach images'
             label='Drop images here or click to browse'
-            description='PNG, JPEG, WebP, GIF (max 20MB each)'
+            description='PNG, JPEG, WebP, GIF (max 20 MB each)'
             accept={ACCEPTED_IMAGE_TYPES.join(',')}
             multiple
             onChange={processFiles}
@@ -324,10 +285,10 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
               <div className='grid grid-cols-2 gap-3'>
                 {images.map((image, index) => (
                   <div
-                    className='group relative overflow-hidden rounded-sm border'
+                    className='overflow-hidden rounded-md border border-[var(--border)]'
                     key={image.preview}
                   >
-                    <div className='relative flex max-h-[120px] min-h-[80px] w-full items-center justify-center'>
+                    <div className='relative flex max-h-30 min-h-20 w-full items-center justify-center'>
                       <Image
                         src={image.preview}
                         alt={`Preview ${index + 1}`}
@@ -336,16 +297,19 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
                         sizes='(max-width: 768px) 100vw, 50vw'
                         className='object-contain'
                       />
-                      <button
-                        aria-label='Remove image'
+                    </div>
+                    <div className='flex items-center gap-1 py-1 pr-1 pl-1.5'>
+                      <span className='min-w-0 flex-1 truncate text-caption'>{image.name}</span>
+                      <Button
                         type='button'
-                        className='absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100'
+                        variant='quiet'
+                        size='icon-sm'
+                        aria-label={`Remove ${image.name}`}
                         onClick={() => removeImage(index)}
                       >
-                        <X className='size-[18px] text-white' />
-                      </button>
+                        <X className='size-4' />
+                      </Button>
                     </div>
-                    <div className='truncate p-1.5 text-caption'>{image.name}</div>
                   </div>
                 ))}
               </div>
@@ -357,13 +321,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
           onCancel={() => onOpenChange(false)}
           cancelDisabled={helpMutation.isPending}
           primaryAction={{
-            label: helpMutation.isPending
-              ? 'Submitting...'
-              : submitStatus === 'error'
-                ? 'Error'
-                : submitStatus === 'success'
-                  ? 'Success'
-                  : 'Submit',
+            label: helpMutation.isPending ? 'Submitting…' : 'Submit',
             onClick: () => void handleSubmit(onSubmit)(),
             disabled: helpMutation.isPending || isProcessing,
           }}

@@ -11,7 +11,6 @@ interface SlackCompletionProps {
   state?: string
   reason?: string
   credentialGroupId?: string
-  slackBotCredentialId?: string
 }
 
 export function SlackCompletion({
@@ -21,7 +20,6 @@ export function SlackCompletion({
   state,
   reason,
   credentialGroupId,
-  slackBotCredentialId,
 }: SlackCompletionProps) {
   const started = useRef<boolean>(false)
   useEffect(() => {
@@ -51,11 +49,10 @@ export function SlackCompletion({
         state,
         reason,
         credentialGroupId,
-        slackBotCredentialId,
       })
       channel.close()
       if (ok) window.close()
     })
-  }, [organizationId, mode, ok, state, reason, credentialGroupId, slackBotCredentialId])
+  }, [organizationId, mode, ok, state, reason, credentialGroupId])
   return null
 }

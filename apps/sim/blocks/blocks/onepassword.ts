@@ -133,18 +133,6 @@ export const OnePasswordBlock: BlockConfig = {
       placeholder: 'op://vault-name-or-id/item-name-or-id/field-name',
       required: { field: 'operation', value: 'resolve_secret' },
       condition: { field: 'operation', value: 'resolve_secret' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a 1Password secret reference URI based on the user's description.
-The format is: op://vault-name-or-id/item-name-or-id/field-name
-You can also use: op://vault/item/section/field for fields inside sections.
-Examples:
-- op://Development/AWS/access-key
-- op://Production/Database/password
-- op://MyVault/Stripe/API Keys/secret-key
-
-Return ONLY the op:// URI - no explanations, no quotes, no markdown.`,
-      },
     },
     {
       id: 'vaultId',
@@ -199,16 +187,6 @@ Return ONLY the op:// URI - no explanations, no quotes, no markdown.`,
       placeholder: 'SCIM filter (e.g., name eq "My Vault")',
       condition: { field: 'operation', value: ['list_vaults', 'list_items'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a SCIM filter expression for a 1Password vault or item list based on the user's description.
-Examples:
-- name eq "My Vault"
-- title eq "API Key"
-- tag eq "production"
-
-Return ONLY the SCIM filter expression - no explanations, no quotes, no markdown.`,
-      },
     },
     {
       id: 'category',
@@ -261,16 +239,6 @@ Return ONLY the SCIM filter expression - no explanations, no quotes, no markdown
       placeholder:
         '[\n  {\n    "label": "username",\n    "value": "admin",\n    "type": "STRING",\n    "purpose": "USERNAME"\n  }\n]',
       condition: { field: 'operation', value: 'create_item' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a 1Password item fields JSON array based on the user's description.
-Each field object can have: label, value, type (STRING, CONCEALED, EMAIL, URL, TOTP, DATE), purpose (USERNAME, PASSWORD, NOTES, or empty).
-Examples:
-- [{"label":"username","value":"admin","type":"STRING","purpose":"USERNAME"},{"label":"password","value":"secret123","type":"CONCEALED","purpose":"PASSWORD"}]
-- [{"label":"API Key","value":"sk-abc123","type":"CONCEALED"}]
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-      },
     },
     {
       id: 'item',
@@ -280,16 +248,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
         '{\n  "vault": {"id": "..."},\n  "category": "LOGIN",\n  "title": "My Item",\n  "fields": []\n}',
       required: { field: 'operation', value: 'replace_item' },
       condition: { field: 'operation', value: 'replace_item' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a full 1Password item JSON object based on the user's description.
-The object must include vault.id, category, and optionally title, tags, fields, and sections.
-Categories: LOGIN, PASSWORD, API_CREDENTIAL, SECURE_NOTE, SERVER, DATABASE, CREDIT_CARD, IDENTITY, SSH_KEY.
-Field types: STRING, CONCEALED, EMAIL, URL, TOTP, DATE. Purposes: USERNAME, PASSWORD, NOTES, or empty.
-Example: {"vault":{"id":"abc123"},"category":"LOGIN","title":"My Login","fields":[{"label":"username","value":"admin","type":"STRING","purpose":"USERNAME"}]}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-      },
     },
     {
       id: 'operations',
@@ -299,17 +257,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
         '[\n  {\n    "op": "replace",\n    "path": "/title",\n    "value": "New Title"\n  }\n]',
       required: { field: 'operation', value: 'update_item' },
       condition: { field: 'operation', value: 'update_item' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of RFC6902 patch operations for a 1Password item based on the user's description.
-Each operation has: op (add, remove, replace), path (JSON pointer), and value.
-Examples:
-- [{"op":"replace","path":"/title","value":"New Title"}]
-- [{"op":"replace","path":"/fields/username/value","value":"newuser"}]
-- [{"op":"add","path":"/tags/-","value":"production"}]
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-      },
     },
   ],
 

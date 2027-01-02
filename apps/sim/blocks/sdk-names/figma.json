@@ -1,0 +1,50 @@
+{
+  "namespace": "figma",
+  "methods": {
+    "figma_add_comment": "addComment",
+    "figma_add_comment_reaction": "addCommentReaction",
+    "figma_create_dev_resources": "createDevResources",
+    "figma_create_webhook": "createWebhook",
+    "figma_delete_comment": "deleteComment",
+    "figma_delete_comment_reaction": "deleteCommentReaction",
+    "figma_delete_dev_resource": "deleteDevResource",
+    "figma_delete_webhook": "deleteWebhook",
+    "figma_get_component": "getComponent",
+    "figma_get_component_set": "getComponentSet",
+    "figma_get_current_user": "getCurrentUser",
+    "figma_get_file": "getFile",
+    "figma_get_file_metadata": "getFileMetadata",
+    "figma_get_file_nodes": "getFileNodes",
+    "figma_get_file_versions": "getFileVersions",
+    "figma_get_image_fills": "getImageFills",
+    "figma_get_library_actions": "getLibraryActionsEnterprise",
+    "figma_get_library_usages": "getLibraryUsagesEnterprise",
+    "figma_get_local_variables": "getLocalVariablesEnterprise",
+    "figma_get_published_variables": "getPublishedVariablesEnterprise",
+    "figma_get_style": "getStyle",
+    "figma_get_webhook": "getWebhook",
+    "figma_list_comment_reactions": "listCommentReactions",
+    "figma_list_comments": "listComments",
+    "figma_list_dev_resources": "listDevResources",
+    "figma_list_file_component_sets": "listFileComponentSets",
+    "figma_list_file_components": "listFileComponents",
+    "figma_list_file_styles": "listFileStyles",
+    "figma_list_folder_files": "listFolderFiles",
+    "figma_list_subfolders": "listSubfolders",
+    "figma_list_team_component_sets": "listTeamComponentSets",
+    "figma_list_team_components": "listTeamComponents",
+    "figma_list_team_folders": "listTeamFolders",
+    "figma_list_team_styles": "listTeamStyles",
+    "figma_list_webhook_requests": "listWebhookRequests",
+    "figma_list_webhooks": "listWebhooks",
+    "figma_render_images": "renderImages",
+    "figma_update_dev_resources": "updateDevResources",
+    "figma_update_variables": "updateVariablesEnterprise",
+    "figma_update_webhook": "updateWebhook"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

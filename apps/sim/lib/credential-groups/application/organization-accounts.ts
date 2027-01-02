@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
+import { type Principal, resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { credentialGroup as credentialGroupTable } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import type {
@@ -58,6 +58,7 @@ import { listSavedSearchCredentials } from '@/lib/knowledge/live/accounts'
 export const organizationAccountOperations = {
   read: defineOrganizationOperation({
     id: 'organization_accounts.read',
+    pageRead: true,
     contentDelivery: 'none',
     minimumRole: 'member',
     principalKinds: ['session', 'organization_delegated'],
@@ -104,7 +105,11 @@ export function defineOrganizationAccountsUseCase<
   R,
 >(definition: {
   operation: O
-  execute(args: { input: I; context: OrganizationMembershipContext }): Promise<R>
+  execute(args: {
+    input: I
+    context: OrganizationMembershipContext
+    principal: Principal
+  }): Promise<R>
   projectAudit?(
     result: NoInfer<R>
   ): { resourceId: string; resourceName: string; description: string } | null
@@ -130,8 +135,9 @@ export function defineOrganizationAccountsUseCase<
         if (group)
           await requireOrganizationAccountsSetup(context.organizationId, group.credentialGroupId)
       }
+      const args = { input, context, principal }
       return runWithOutboundOrganization(context.organizationId, async () => {
-        const result = await definition.execute({ input, context }).catch((error: unknown) => {
+        const result = await definition.execute(args).catch((error: unknown) => {
           if (error instanceof ManagedMcpConnectorError)
             throw new OrchestrationError(
               error.code === 'bad_gateway' ? 'internal' : error.code,
@@ -300,7 +306,7 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
       throw new OrchestrationError('not_found', 'Ask an organization admin to set up this source')
     if ('mcpServerId' in input) {
       if (!group.mcpServers.some((server) => server.id === input.mcpServerId && server.enabled))
-        throw new OrchestrationError('not_found', 'This account provider is no longer available')
+        throw new OrchestrationError('not_found', 'Account provider not found')
       if (input.oauthCompletionId) {
         return startViewerCredentialGroupMcpOAuth({
           organizationId: context.organizationId,
@@ -328,7 +334,7 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
     if (
       !group.options.some((option) => option.id === input.optionId && option.status === 'active')
     ) {
-      throw new OrchestrationError('not_found', 'This account option is no longer available')
+      throw new OrchestrationError('not_found', 'Account option not found')
     }
     if (input.oauthCompletionId) {
       return startViewerCredentialGroupOAuth({

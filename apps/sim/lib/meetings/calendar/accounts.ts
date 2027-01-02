@@ -6,6 +6,7 @@ import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scope
 import {
   ManagedOAuthCredentialError,
   type ManagedOAuthCredentialErrorCode,
+  recordManagedTokenRejected,
   rejectManagedOAuthToken,
   resolveManagedOAuthToken,
 } from '@/lib/credentials/managed-oauth'
@@ -94,8 +95,12 @@ async function listAccounts(
     userId,
     includeExpired: true,
   })
+  /** Only a connected calendar is about to be read, so only then is an admin using an exemption. */
+  const connected = providers.filter((provider) =>
+    accounts.some(({ providerId }) => providerId === CALENDARS[provider].providerId)
+  )
   const allowed = await Promise.all(
-    providers.map(async (provider) => ((await isAllowed(actor, provider)) ? [provider] : []))
+    connected.map(async (provider) => ((await isAllowed(actor, provider)) ? [provider] : []))
   )
   return allowed.flat().flatMap((provider) =>
     accounts
@@ -111,7 +116,7 @@ async function listAccounts(
 
 /** A token the provider refuses may only have been replaced early, so it is renewed once. */
 async function readEvents(
-  { organizationId }: MeetingActor,
+  { organizationId, userId }: MeetingActor,
   { credentialId, provider }: CalendarAccount,
   window: CalendarWindow
 ): Promise<CalendarEvent[]> {
@@ -127,8 +132,15 @@ async function readEvents(
     return await open(accessToken).listEvents(window)
   } catch (error) {
     if (!(error instanceof CalendarAccessError && error.tokenRejected)) throw error
-    if (await rejectManagedOAuthToken({ ...connection, rejectedAccessToken: accessToken }))
+    if (await rejectManagedOAuthToken({ ...connection, rejectedAccessToken: accessToken })) {
+      recordManagedTokenRejected({
+        credentialId,
+        organizationId,
+        providerId,
+        actor: { actorId: userId },
+      })
       throw error
+    }
     const renewed = await resolveManagedOAuthToken(connection)
     return open(renewed.accessToken).listEvents(window)
   }

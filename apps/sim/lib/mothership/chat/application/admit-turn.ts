@@ -15,11 +15,14 @@ import { insertRunSegment, withRunAdmissionLock } from '@/lib/mothership/async-r
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
-import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
+import {
+  ChatSendSupersededError,
+  SteerAlreadyAppliedError,
+} from '@/lib/mothership/chat/application/send-superseded'
 import { withChatEffortChoice } from '@/lib/mothership/chat/intent'
 import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { lockChatOwnersTx } from '@/lib/mothership/chat/lock-owners'
-import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
+import { appendCopilotChatMessages, isAppliedSteer } from '@/lib/mothership/chat/messages-store'
 import { authorizeOrganizationChat } from '@/lib/mothership/chat/organization-chats'
 import {
   buildPersistedUserMessage,
@@ -163,6 +166,8 @@ export const admitChatTurn = defineAuthorizedChatUseCase({
     const desktopDeviceId = await turnDesktopDevice(principal, workspaceId, input.desktopDeviceId)
     const run = await withRunAdmissionLock(userId, request.messageId, async (tx) => {
       const chat = await moveChatToTurn(tx, context, request, input.effortChoice)
+      /** Under the chat row lock `storeAppliedSteer` takes; the throw rolls the move back. */
+      if (await isAppliedSteer(chatId, request.messageId, tx)) throw new SteerAlreadyAppliedError()
       await appendCopilotChatMessages(
         chatId,
         [buildPersistedUserMessage(input.message)],

@@ -1,42 +1,40 @@
 'use client'
 
-import { useRef, useState } from 'react'
 import {
-  Button,
-  chipContentIconClass,
   chipVariants,
   cn,
+  MenuLoadingRow,
   OverflowText,
   RowActions,
   rowActionsGroupClass,
-  Tooltip,
+  Section,
 } from '@sim/emcn'
-import { MoreHorizontal, Search, Task, X } from '@sim/emcn/icons'
-import { CHAT_SEARCH_QUERY_MAX_LENGTH } from '@/lib/api/contracts/mothership-chats'
-import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { MoreHorizontal, Plus, Task } from '@sim/emcn/icons'
+import { useRouter } from 'next/navigation'
+import { requestNewMothershipChat } from '@/lib/mothership/events'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import {
-  CHAT_SEARCH_RESULT_SELECTOR,
-  ChatSearchResults,
-} from '@/app/o/[organizationId]/components/organization-sidebar/components/chats-section/chat-search-results'
-import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
-import { useOrganizationChatActions } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chat-actions'
+  type OrganizationChat,
+  organizationChatDeleteRedirect,
+} from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
+import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
+import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
 import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import {
   ChatNavigationLink,
   CollapsedChatFlyoutItem,
   CollapsedSidebarMenu,
-  SidebarSection,
+  SidebarChatMenus,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
-import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
-import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/delete-modal/delete-modal'
 import {
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSidebarChatActions } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
+import { useSidebarSectionCollapse } from '@/hooks/use-sidebar-section-collapse'
 
 interface ChatRowProps {
   chat: OrganizationChat
@@ -44,6 +42,7 @@ interface ChatRowProps {
   isSelected: boolean
   isMenuOpen: boolean
   onSelectChat: (chatId: string, shiftKey: boolean) => void
+  onRename: (chatId: string, name: string) => void
   onContextMenu: (e: React.MouseEvent, chatId: string) => void
   onMorePointerDown: () => void
   onMoreClick: (e: React.MouseEvent<HTMLButtonElement>, chatId: string) => void
@@ -55,6 +54,7 @@ function ChatRow({
   isSelected,
   isMenuOpen,
   onSelectChat,
+  onRename,
   onContextMenu,
   onMorePointerDown,
   onMoreClick,
@@ -71,7 +71,16 @@ function ChatRow({
       onContextMenu={(e) => onContextMenu(e, chat.id)}
       onSelectChat={onSelectChat}
     >
-      <OverflowText label={chat.name} className='flex-1 text-[var(--text-body)]' />
+      <div
+        className='min-w-0 flex-1'
+        onDoubleClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          onRename(chat.id, chat.name)
+        }}
+      >
+        <OverflowText label={chat.name} className='block' />
+      </div>
       <RowActions
         open={isMenuOpen}
         indicator={chatStatusIndicator({
@@ -81,7 +90,7 @@ function ChatRow({
         })}
       >
         <SidebarRowAction
-          aria-label='Chat options'
+          aria-label={`Actions for ${chat.name}`}
           onPointerDown={onMorePointerDown}
           onClick={(e) => {
             e.preventDefault()
@@ -89,7 +98,7 @@ function ChatRow({
             onMoreClick(e, chat.id)
           }}
         >
-          <MoreHorizontal className='size-[14px] text-[var(--text-icon)]' />
+          <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
         </SidebarRowAction>
       </RowActions>
     </ChatNavigationLink>
@@ -102,6 +111,7 @@ interface ChatsSectionProps {
   isLoading: boolean
   isFailed: boolean
   onRetry: () => void
+  isRetrying: boolean
   isCollapsed: boolean
   pathname: string | null
 }
@@ -112,84 +122,69 @@ export function ChatsSection({
   isLoading,
   isFailed,
   onRetry,
+  isRetrying,
   isCollapsed,
   pathname,
 }: ChatsSectionProps) {
-  const searchToggleRef = useRef<HTMLButtonElement>(null)
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const resultsRef = useRef<HTMLDivElement>(null)
-  const actions = useOrganizationChatActions({ organizationId, chats })
-  const { menu, hover, rename, selectedChat, selectedChats, menuOpenChatId } = actions
-  /** Not URL state: opening a result navigates, which would drop the param and close the search. */
-  const [isSearchOpen, setIsSearchOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const query = searchQuery.trim()
-  const debouncedQuery = useDebounce(query, SEARCH_DEBOUNCE_MS)
-  const isSearching = isSearchOpen && query.length > 0
+  const actions = useSidebarChatActions({
+    owner: { organizationId },
+    chats,
+    getDeleteRedirect: (deletedChat) => organizationChatDeleteRedirect(organizationId, deletedChat),
+  })
+  const { hover, rename, selectedChats, menuOpenChatId } = actions
+  const collapse = useSidebarSectionCollapse(isCollapsed)('Chats')
+  const router = useRouter()
+  const { canBuild } = useOrganizationContext()
+  /**
+   * An open Home starts over in its own mode; anywhere else opens Home's default chat mode. The
+   * section mounts only where the Agent is available, so building decides Agent or Assistant.
+   */
+  const startNewChat = () => {
+    if (requestNewMothershipChat()) return
+    router.push(
+      serializeOrganizationHome(organizationRoutes(organizationId).home, {
+        mode: canBuild ? 'agent' : 'assistant',
+      })
+    )
+  }
   const saveRename = () => {
-    void rename.saveRename()
+    void rename.submitRename()
   }
-  const closeSearch = () => {
-    setIsSearchOpen(false)
-    setSearchQuery('')
-  }
-  const dismissSearch = () => {
-    closeSearch()
-    searchToggleRef.current?.focus()
-  }
-  const focusFirstResult = () => {
-    resultsRef.current?.querySelector<HTMLElement>(CHAT_SEARCH_RESULT_SELECTOR)?.focus()
-  }
-
   return (
     <>
-      <SidebarSection
-        title='Chats'
-        railCollapsed={isCollapsed}
+      <Section
+        label='Chats'
+        labelClassName='sidebar-collapse-hide'
+        empty={null}
+        collapse={collapse}
         className={cn(SIDEBAR_SECTION_GAP_CLASS, 'chats-section shrink-0')}
-        action={
-          isCollapsed
-            ? undefined
-            : ({ expanded, expand }) => (
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      ref={searchToggleRef}
-                      aria-label='Search chats'
-                      aria-pressed={isSearchOpen && expanded}
-                      variant='quiet'
-                      size='icon'
-                      onMouseDown={(event) => {
-                        if (isSearchOpen) event.preventDefault()
-                      }}
-                      onClick={() => {
-                        if (isSearchOpen && expanded) closeSearch()
-                        else {
-                          expand()
-                          setIsSearchOpen(true)
-                        }
-                      }}
-                    >
-                      <Search className='size-[14px]' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>
-                    <p>Search chats</p>
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              )
+        actions={
+          isCollapsed ? undefined : (
+            <SidebarRowAction aria-label='New chat' data-closes-navigation onClick={startNewChat}>
+              <Plus className='size-4' />
+            </SidebarRowAction>
+          )
         }
       >
         {isCollapsed ? (
           <div className='px-2'>
             <CollapsedSidebarMenu
-              icon={<Task className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
+              icon={<Task className='size-4 shrink-0 text-[var(--text-icon)]' />}
               hover={hover}
               ariaLabel='Chats'
               isEditing={rename.editingId !== null}
+              primaryAction={{ label: 'New chat', onSelect: startNewChat }}
             >
-              {isLoading ? null : chats.length === 0 ? (
-                <SectionPlaceholder noun='chats' failed={isFailed} onRetry={onRetry} inMenu />
+              {isLoading ? (
+                <MenuLoadingRow />
+              ) : chats.length === 0 ? (
+                <SectionPlaceholder
+                  noun='chats'
+                  failed={isFailed}
+                  onRetry={onRetry}
+                  isRetrying={isRetrying}
+                  inMenu
+                />
               ) : (
                 chats.map((chat) => (
                   <CollapsedChatFlyoutItem
@@ -200,10 +195,10 @@ export function ChatsSection({
                     onSelectChat={actions.handleChatClick}
                     isMenuOpen={menuOpenChatId === chat.id}
                     isEditing={rename.editingId === chat.id}
-                    editValue={rename.value}
+                    editValue={rename.editValue}
                     inputRef={rename.inputRef}
                     isRenaming={rename.isSaving}
-                    onEditValueChange={rename.setValue}
+                    onEditValueChange={rename.setEditValue}
                     onEditKeyDown={rename.handleKeyDown}
                     onEditBlur={saveRename}
                     onContextMenu={actions.onContextMenu}
@@ -216,67 +211,28 @@ export function ChatsSection({
           </div>
         ) : (
           <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
-            {isSearchOpen && (
-              <SidebarRenameRow
-                ref={searchInputRef}
-                autoFocus
-                maxLength={CHAT_SEARCH_QUERY_MAX_LENGTH}
-                placeholder='Search chats'
-                aria-label='Search chats'
-                leadingAdornment={<Search className={chipContentIconClass} />}
-                trailingAdornment={
-                  <SidebarRowAction
-                    aria-label='Close search'
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={dismissSearch}
-                  >
-                    <X className='size-[14px] text-[var(--text-icon)]' />
-                  </SidebarRowAction>
-                }
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                onBlur={() => {
-                  if (!query) closeSearch()
-                }}
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing) return
-                  if (event.key === 'Escape') {
-                    event.preventDefault()
-                    dismissSearch()
-                  } else if (event.key === 'ArrowDown' || event.key === 'Enter') {
-                    event.preventDefault()
-                    focusFirstResult()
-                  }
-                }}
-              />
-            )}
-            {isSearching && (
-              <div ref={resultsRef}>
-                <ChatSearchResults
-                  organizationId={organizationId}
-                  /* Blank while typing, so Enter never lands on a match for an earlier query. */
-                  query={query === debouncedQuery ? query : ''}
-                  pathname={pathname}
-                  onFocusInput={() => searchInputRef.current?.focus()}
-                />
-              </div>
-            )}
-            {!isSearching && !isLoading && (
+            {!isLoading && (
               <>
                 {chats.length === 0 && (
-                  <SectionPlaceholder noun='chats' failed={isFailed} onRetry={onRetry} />
+                  <SectionPlaceholder
+                    noun='chats'
+                    failed={isFailed}
+                    onRetry={onRetry}
+                    isRetrying={isRetrying}
+                  />
                 )}
                 {chats.map((chat) =>
                   rename.editingId === chat.id ? (
                     <SidebarRenameRow
                       key={chat.id}
+                      itemId={chat.id}
                       ref={rename.inputRef}
                       aria-label={`Rename chat ${chat.name}`}
-                      value={rename.value}
-                      onChange={(event) => rename.setValue(event.target.value)}
+                      value={rename.editValue}
+                      onChange={(event) => rename.setEditValue(event.target.value)}
                       onKeyDown={rename.handleKeyDown}
                       onBlur={saveRename}
-                      disabled={rename.isSaving}
+                      saving={rename.isSaving}
                     />
                   ) : (
                     <ChatRow
@@ -286,6 +242,7 @@ export function ChatsSection({
                       isSelected={selectedChats.size > 1 && selectedChats.has(chat.id)}
                       isMenuOpen={menuOpenChatId === chat.id}
                       onSelectChat={actions.handleChatClick}
+                      onRename={rename.startRename}
                       onContextMenu={actions.onContextMenu}
                       onMorePointerDown={actions.onMorePointerDown}
                       onMoreClick={actions.onMoreClick}
@@ -296,38 +253,8 @@ export function ChatsSection({
             )}
           </div>
         )}
-      </SidebarSection>
-      <ContextMenu
-        isOpen={menu.isOpen}
-        position={menu.position}
-        menuRef={menu.menuRef}
-        onClose={menu.closeMenu}
-        onOpenInNewTab={actions.openInNewTab}
-        onCopyLink={selectedChat ? actions.copyLink : undefined}
-        onRename={actions.startRename}
-        renameInputRef={rename.inputRef}
-        onTogglePin={actions.togglePin}
-        onMarkAsRead={actions.markRead}
-        onMarkAsUnread={actions.markUnread}
-        showOpenInNewTab={Boolean(selectedChat)}
-        showRename={Boolean(selectedChat)}
-        showPin={Boolean(selectedChat)}
-        isPinned={Boolean(selectedChat?.isPinned)}
-        showMarkAsRead={Boolean(selectedChat?.isUnread)}
-        showMarkAsUnread={Boolean(selectedChat) && !selectedChat?.isUnread}
-        onDelete={actions.startDelete}
-        showDelete={actions.selectedCount > 0}
-        selectedCount={actions.selectedCount}
-        showDuplicate={false}
-      />
-      <DeleteModal
-        isOpen={actions.chatsToDelete.length > 0}
-        onClose={actions.cancelDelete}
-        onConfirm={actions.confirmDelete}
-        isDeleting={actions.isDeleting}
-        itemType='task'
-        itemName={actions.chatsToDelete.map((chat) => chat.name)}
-      />
+      </Section>
+      <SidebarChatMenus actions={actions} />
     </>
   )
 }

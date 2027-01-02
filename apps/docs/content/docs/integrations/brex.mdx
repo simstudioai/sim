@@ -1,9 +1,9 @@
 ---
 title: Brex
-description: Manage expenses, receipts, transactions, and team data in Brex
+description: Manage expenses, cards, receipts, transactions, budgets, and team data in Brex
 integration:
   type: "brex_v2"
-  color: "#171717"
+  color: "#15191E"
 ---
 
 import { ReferenceDetails } from "@/components/ui/reference-details"
@@ -23,13 +23,13 @@ Authenticate with a Brex user token from **Developer → Settings** in the Brex 
 
 ## Use the block [#usage-instructions]
 
-List and update expenses, upload and match receipts, view card and cash transactions, accounts, budgets, spend limits, vendors, transfers, and team data.
+List and update expenses, upload and match receipts, view card and cash transactions, accounts, and statements, issue, update, lock, and terminate cards, invite and update users, create and update budgets and spend limits, manage vendors and transfers, and look up team data and travel trips.
 
 ## Actions
 
 ### Brex List Expenses
 
-List expenses in the Brex account with optional filters for user, status, payment status, and purchase date range
+List expenses in the Brex account with optional filters for user, budget, type, status, payment status, compliance status, and purchase or update date range
 
 <ReferenceDetails>
 
@@ -38,10 +38,15 @@ List expenses in the Brex account with optional filters for user, status, paymen
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `userIds` | string | No | Comma-separated user IDs to filter expenses by owner |
+| `budgetIds` | string | No | Comma-separated budget IDs to filter expenses by budget |
+| `expenseTypes` | string | No | Comma-separated expense types to filter by: CARD, BILLPAY, REIMBURSEMENT, CLAWBACK, UNSET |
 | `statuses` | string | No | Comma-separated expense statuses to filter by: DRAFT, SUBMITTED, APPROVED, OUT_OF_POLICY, VOID, CANCELED, SPLIT, SETTLED |
 | `paymentStatuses` | string | No | Comma-separated payment statuses to filter by: NOT_STARTED, PROCESSING, CANCELED, DECLINED, CLEARED, REFUNDING, REFUNDED, CASH_ADVANCE, CREDITED, AWAITING_PAYMENT, SCHEDULED, HELD |
+| `complianceStatuses` | string | No | Comma-separated documentation compliance statuses to filter by: DUE, OVERDUE, COMPLETED \(DUE and OVERDUE list expenses missing receipts, memos, or other required documentation\) |
 | `purchasedAtStart` | string | No | Only include expenses purchased at or after this ISO 8601 timestamp |
 | `purchasedAtEnd` | string | No | Only include expenses purchased at or before this ISO 8601 timestamp |
+| `updatedAtStart` | string | No | Only include expenses updated at or after this ISO 8601 timestamp |
+| `updatedAtEnd` | string | No | Only include expenses updated at or before this ISO 8601 timestamp |
 | `cursor` | string | No | Pagination cursor from a previous response |
 | `limit` | string | No | Number of expenses to return \(max 100\) |
 
@@ -85,8 +90,22 @@ List expenses in the Brex account with optional filters for user, status, paymen
 |   ↳ `receipts` | array | Receipts attached to the expense |
 |     ↳ `id` | string | Receipt ID |
 |     ↳ `download_uris` | array | Pre-signed receipt download URLs |
+|   ↳ `usd_equivalent_amount` | json | USD equivalent amount |
+|     ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|     ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+|   ↳ `budget_amount` | json | Amount counted against the budget |
+|     ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|     ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+|   ↳ `cost_center` | json | Cost center of the expense |
+|     ↳ `id` | string | Cost center ID |
+|     ↳ `name` | string | Cost center name |
 |   ↳ `purchased_at` | string | Purchase timestamp \(ISO 8601\) |
 |   ↳ `updated_at` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `payment_posted_at` | string | Timestamp the payment was posted \(ISO 8601\) |
+|   ↳ `submitted_at` | string | Submission timestamp \(ISO 8601\) |
+|   ↳ `approved_at` | string | Approval timestamp \(ISO 8601\) |
+|   ↳ `derived_compliance_status` | string | Compliance status \(COMPLETED, DOCUMENTATION_DUE, REVIEW_DUE\) |
+|   ↳ `trip_id` | string | Trip ID for a trip expense |
 |   ↳ `dashboard_url` | string | Link to the expense in the Brex dashboard |
 | `nextCursor` | string | Cursor for fetching the next page of results |
 
@@ -148,9 +167,24 @@ Get a single Brex expense by its ID, including merchant, user, and receipt detai
 | `usdEquivalentAmount` | json | USD equivalent amount |
 |   ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
 |   ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+| `budgetAmount` | json | Amount counted against the budget |
+|   ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|   ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+| `costCenterId` | string | Cost center ID |
+| `costCenter` | json | Cost center of the expense |
+|   ↳ `id` | string | Cost center ID |
+|   ↳ `name` | string | Cost center name |
 | `purchasedAt` | string | Purchase timestamp \(ISO 8601\) |
 | `updatedAt` | string | Last update timestamp \(ISO 8601\) |
 | `paymentPostedAt` | string | Timestamp the payment was posted \(ISO 8601\) |
+| `approvedAt` | string | Approval timestamp \(ISO 8601\) |
+| `submittedAt` | string | Submission timestamp \(ISO 8601\) |
+| `completionDate` | string | When the payment will be or was completed \(ISO 8601\) |
+| `exportedAt` | string | When the expense was exported to the accounting system \(ISO 8601\) |
+| `derivedComplianceStatus` | string | Compliance status combining documentation and review \(COMPLETED, DOCUMENTATION_DUE, REVIEW_DUE\) |
+| `tripId` | string | Trip ID for a trip expense |
+| `bookingId` | string | Booking ID for a trip expense |
+| `cardTransactionReferenceId` | string | Reference ID of the underlying card transaction |
 | `receipts` | array | Receipts attached to the expense |
 |   ↳ `id` | string | Receipt ID |
 |   ↳ `download_uris` | array | Pre-signed receipt download URLs |
@@ -182,6 +216,8 @@ Update the memo of a Brex card expense
 | `category` | string | Expense category \(e.g., RESTAURANTS, RECURRING_SOFTWARE_AND_SAAS, AIRLINE_EXPENSES\) |
 | `merchantId` | string | Merchant ID |
 | `budgetId` | string | Budget ID |
+| `departmentId` | string | Department ID |
+| `locationId` | string | Location ID |
 | `originalAmount` | json | Original transaction amount |
 |   ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
 |   ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
@@ -274,6 +310,11 @@ List settled card transactions for all Brex card accounts
 |     ↳ `mcc` | string | Merchant category code |
 |     ↳ `country` | string | Merchant country |
 |   ↳ `expense_id` | string | Associated expense ID |
+|   ↳ `usd_equivalent_amount` | json | Transaction amount in USD \(an estimate when neither currency is USD\) |
+|     ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|     ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+|   ↳ `card_metadata` | json | Key-value metadata set on the card used |
+|   ↳ `card_transaction_operation_reference_id` | string | Card transaction operation reference ID |
 | `nextCursor` | string | Cursor for fetching the next page of results |
 
 </ReferenceDetails>
@@ -372,6 +413,7 @@ List all Brex cash accounts with balances and account details
 |   ↳ `account_number` | string | Bank account number |
 |   ↳ `routing_number` | string | Bank routing number |
 |   ↳ `primary` | boolean | Whether this is the primary cash account |
+|   ↳ `account_type` | string | Cash account type \(CHECKING, VAULT, TREASURY\) |
 | `nextCursor` | string | Cursor for fetching the next page of results |
 
 </ReferenceDetails>
@@ -404,6 +446,7 @@ Get a Brex cash account by ID, or the primary cash account when no ID is provide
 | `accountNumber` | string | Bank account number |
 | `routingNumber` | string | Bank routing number |
 | `primary` | boolean | Whether this is the primary cash account |
+| `accountType` | string | Cash account type \(CHECKING, VAULT, TREASURY\) |
 
 </ReferenceDetails>
 
@@ -470,7 +513,7 @@ List finalized statements for a Brex cash account
 
 ### Brex List Users
 
-List users in the Brex account, optionally filtered by email
+List users in the Brex account, optionally filtered by name, status, department, location, or manager, or looked up by exact email
 
 <ReferenceDetails>
 
@@ -478,7 +521,12 @@ List users in the Brex account, optionally filtered by email
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `email` | string | No | Filter users by exact email address |
+| `email` | string | No | Look up a single user by exact email address \(cannot be combined with the other filters\) |
+| `name` | string | No | Fuzzy, case-insensitive match against the user's first name, last name, and email |
+| `statuses` | string | No | Comma-separated user statuses to filter by: INVITED, ACTIVE, DISABLED, PENDING_ACTIVATION, INACTIVE, ARCHIVED \(archived users are excluded unless requested\) |
+| `departmentIds` | string | No | Comma-separated department IDs to filter by |
+| `locationIds` | string | No | Comma-separated location IDs to filter by |
+| `managerIds` | string | No | Comma-separated manager user IDs to filter by |
 | `cursor` | string | No | Pagination cursor from a previous response |
 | `limit` | string | No | Number of users to return \(default 100, max 1000\) |
 
@@ -496,6 +544,11 @@ List users in the Brex account, optionally filtered by email
 |   ↳ `department_id` | string | Department ID |
 |   ↳ `location_id` | string | Location ID |
 |   ↳ `title_id` | string | Title ID |
+|   ↳ `cost_center_id` | string | Cost center ID |
+|   ↳ `legal_entity_id` | string | Legal entity ID |
+|   ↳ `role_name` | string | Role as shown in the Brex dashboard \(e.g., Employee, Card admin\) |
+|   ↳ `remote_display_id` | string | Identifier shown in the connected IDP or HR system |
+|   ↳ `metadata` | json | Custom key-value attributes |
 | `nextCursor` | string | Cursor for fetching the next page of results |
 
 </ReferenceDetails>
@@ -525,6 +578,11 @@ Get a Brex user by their ID
 | `departmentId` | string | Department ID |
 | `locationId` | string | Location ID |
 | `titleId` | string | Title ID |
+| `costCenterId` | string | Cost center ID |
+| `legalEntityId` | string | Legal entity ID |
+| `roleName` | string | Role as shown in the Brex dashboard \(e.g., Employee, Card admin\) |
+| `remoteDisplayId` | string | Identifier shown in the connected IDP or HR system |
+| `metadata` | json | Custom key-value attributes |
 
 </ReferenceDetails>
 
@@ -552,6 +610,11 @@ Get the Brex user associated with the API token
 | `departmentId` | string | Department ID |
 | `locationId` | string | Location ID |
 | `titleId` | string | Title ID |
+| `costCenterId` | string | Cost center ID |
+| `legalEntityId` | string | Legal entity ID |
+| `roleName` | string | Role as shown in the Brex dashboard \(e.g., Employee, Card admin\) |
+| `remoteDisplayId` | string | Identifier shown in the connected IDP or HR system |
+| `metadata` | json | Custom key-value attributes |
 
 </ReferenceDetails>
 
@@ -653,16 +716,34 @@ List cards in the Brex account, optionally filtered by card owner
 | `items` | array | Cards in the Brex account |
 |   ↳ `id` | string | Unique card ID |
 |   ↳ `owner` | json | Card owner \(type, user_id\) |
-|   ↳ `status` | string | Card status |
+|   ↳ `status` | string | Card status \(ACTIVE, SHIPPED, LOCKED, TERMINATED\) |
 |   ↳ `last_four` | string | Last four digits of the card number |
 |   ↳ `card_name` | string | Card name |
 |   ↳ `created_at` | string | Card creation timestamp |
 |   ↳ `card_type` | string | Card type \(VIRTUAL or PHYSICAL\) |
 |   ↳ `limit_type` | string | Limit type \(CARD or USER\) |
-|   ↳ `spend_controls` | json | Spend controls on the card |
+|   ↳ `spend_controls` | json | Spend controls on the card \(spend_limit, spend_available, spend_duration, lock_after_date, allowed/blocked merchants\) |
 |   ↳ `billing_address` | json | Billing address of the card |
+|     ↳ `line1` | string | Address line 1 |
+|     ↳ `line2` | string | Address line 2 |
+|     ↳ `city` | string | City |
+|     ↳ `state` | string | State or region |
+|     ↳ `country` | string | Two-letter country code |
+|     ↳ `postal_code` | string | ZIP or postal code |
+|     ↳ `phone_number` | string | Phone number |
+|   ↳ `mailing_address` | json | Mailing address of a physical card |
+|     ↳ `line1` | string | Address line 1 |
+|     ↳ `line2` | string | Address line 2 |
+|     ↳ `city` | string | City |
+|     ↳ `state` | string | State or region |
+|     ↳ `country` | string | Two-letter country code |
+|     ↳ `postal_code` | string | ZIP or postal code |
+|     ↳ `phone_number` | string | Phone number |
 |   ↳ `expiration_date` | json | Card expiration date \(month, year\) |
+|   ↳ `has_been_transferred` | boolean | Whether the card has been transferred |
+|   ↳ `metadata` | json | Key-value metadata on the card |
 |   ↳ `budget_id` | string | Associated budget ID |
+|   ↳ `partner` | string | Partner that manages the card |
 | `nextCursor` | string | Cursor for fetching the next page of results |
 
 </ReferenceDetails>
@@ -794,8 +875,8 @@ Create a new budget in the Brex account
 | `amount` | json | Budget amount |
 |   ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
 |   ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
-| `spendBudgetStatus` | string | Status of the created budget |
-| `limitType` | string | Budget limit type |
+| `spendBudgetStatus` | string | Budget status \(ACTIVE, ARCHIVED, DELETED, EXPIRED\) |
+| `limitType` | string | Budget limit type \(HARD or SOFT\) |
 
 </ReferenceDetails>
 
@@ -844,7 +925,7 @@ List spend limits in the Brex account, optionally filtered by member user
 |   ↳ `name` | string | Spend limit name |
 |   ↳ `description` | string | Spend limit description |
 |   ↳ `parent_budget_id` | string | Parent budget ID |
-|   ↳ `status` | string | Spend limit status |
+|   ↳ `status` | string | Spend limit status \(ACTIVE, EXPIRED, ARCHIVED, DELETED\) |
 |   ↳ `period_recurrence_type` | string | Period recurrence \(PER_WEEK, PER_MONTH, PER_QUARTER, PER_YEAR, ONE_TIME\) |
 |   ↳ `spend_type` | string | Spend type of the limit |
 |   ↳ `start_date` | string | Spend limit start date |
@@ -862,7 +943,16 @@ List spend limits in the Brex account, optionally filtered by member user
 |     ↳ `rollover_amount` | json | Amount rolled over from previous periods |
 |       ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
 |       ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
-|   ↳ `authorization_settings` | json | Authorization settings \(base limit, authorization type, rollover refresh\) |
+|   ↳ `authorization_settings` | json | Authorization settings \(base_limit, limit_buffer_percentage, authorization_type, rollover_refresh_rate, limit_with_increases\) |
+|   ↳ `expense_visibility` | string | Expense visibility \(SHARED, PRIVATE\) |
+|   ↳ `authorization_visibility` | string | Authorization visibility \(PUBLIC, PRIVATE\) |
+|   ↳ `transaction_limit` | json | Per-transaction limit |
+|     ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|     ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+|   ↳ `limit_increase_setting` | string | Whether members can request limit increases \(ENABLED, DISABLED\) |
+|   ↳ `expense_policy_id` | string | Expense policy ID |
+|   ↳ `legal_entity_id` | string | Legal entity ID |
+|   ↳ `department_id` | string | Department ID |
 | `nextCursor` | string | Cursor for fetching the next page of results |
 
 </ReferenceDetails>
@@ -890,9 +980,11 @@ Get a Brex spend limit by its ID
 | `parentBudgetId` | string | Parent budget ID |
 | `status` | string | Spend limit status \(ACTIVE, EXPIRED, ARCHIVED, DELETED\) |
 | `periodRecurrenceType` | string | Period recurrence \(PER_WEEK, PER_MONTH, PER_QUARTER, PER_YEAR, ONE_TIME\) |
-| `spendType` | string | Spend type of the limit |
+| `spendType` | string | Spend type \(BUDGET_PROVISIONED_CARDS_ONLY, NON_BUDGET_PROVISIONED_CARDS_ALLOWED\) |
 | `startDate` | string | Spend limit start date |
 | `endDate` | string | Spend limit end date |
+| `startTimeUtc` | string | Start time in UTC |
+| `endTimeUtc` | string | Expiry time in UTC |
 | `ownerUserIds` | array | User IDs of the spend limit owners |
 | `memberUserIds` | array | User IDs of the spend limit members |
 | `currentPeriodBalance` | json | Spend and rollover amounts for the current period |
@@ -906,7 +998,21 @@ Get a Brex spend limit by its ID
 |   ↳ `rollover_amount` | json | Amount rolled over from previous periods |
 |     ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
 |     ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
-| `authorizationSettings` | json | Authorization settings \(base limit, authorization type, rollover refresh\) |
+| `authorizationSettings` | json | Authorization settings \(base_limit, limit_buffer_percentage, authorization_type, rollover_refresh_rate, limit_with_increases\) |
+| `expenseVisibility` | string | Expense visibility \(SHARED, PRIVATE\) |
+| `authorizationVisibility` | string | Authorization visibility \(PUBLIC, PRIVATE\) |
+| `merchantCategoryControls` | json | Allowed and blocked merchant categories |
+| `transactionLimit` | json | Per-transaction limit |
+|   ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|   ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+| `limitIncreaseSetting` | string | Whether members can request limit increases \(ENABLED, DISABLED\) |
+| `autoTransferCardsSetting` | string | Auto transfer cards setting \(ENABLED, DISABLED\) |
+| `autoCreateLimitCardsSetting` | string | Auto create limit cards setting \(DISABLED, ALL_MEMBERS\) |
+| `expensePolicyId` | string | Expense policy ID |
+| `limitIncreaseRequestPolicyId` | string | Policy ID for limit increase requests |
+| `limitApprovalPolicyId` | string | Policy ID for limit increase approvals |
+| `legalEntityId` | string | Legal entity the spend limit expenses are attributed to |
+| `departmentId` | string | Department the spend limit expenses are attributed to |
 
 </ReferenceDetails>
 
@@ -941,6 +1047,8 @@ Create a new spend limit (hard-authorization card program) in the Brex account
 | `transactionLimitAmount` | number | No | Per-transaction limit this spend limit enforces, in the smallest unit of the currency |
 | `ownerUserIds` | string | No | Comma-separated user IDs of the spend limit owners |
 | `memberUserIds` | string | No | Comma-separated user IDs of the spend limit members |
+| `legalEntityId` | string | No | ID of the legal entity the spend limit expenses are attributed to \(defaults to the account default\) |
+| `departmentId` | string | No | ID of the department the spend limit expenses are attributed to |
 
 #### Output
 
@@ -951,11 +1059,13 @@ Create a new spend limit (hard-authorization card program) in the Brex account
 | `name` | string | Spend limit name |
 | `description` | string | Spend limit description |
 | `parentBudgetId` | string | Parent budget ID |
-| `status` | string | Spend limit status |
+| `status` | string | Spend limit status \(ACTIVE, EXPIRED, ARCHIVED, DELETED\) |
 | `periodRecurrenceType` | string | Period recurrence \(PER_WEEK, PER_MONTH, PER_QUARTER, PER_YEAR, ONE_TIME\) |
-| `spendType` | string | Spend type of the limit |
+| `spendType` | string | Spend type \(BUDGET_PROVISIONED_CARDS_ONLY, NON_BUDGET_PROVISIONED_CARDS_ALLOWED\) |
 | `startDate` | string | Spend limit start date |
 | `endDate` | string | Spend limit end date |
+| `startTimeUtc` | string | Start time in UTC |
+| `endTimeUtc` | string | Expiry time in UTC |
 | `ownerUserIds` | array | User IDs of the spend limit owners |
 | `memberUserIds` | array | User IDs of the spend limit members |
 | `currentPeriodBalance` | json | Spend and rollover amounts for the current period |
@@ -969,7 +1079,21 @@ Create a new spend limit (hard-authorization card program) in the Brex account
 |   ↳ `rollover_amount` | json | Amount rolled over from previous periods |
 |     ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
 |     ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
-| `authorizationSettings` | json | Authorization settings \(base limit, authorization type, rollover refresh\) |
+| `authorizationSettings` | json | Authorization settings \(base_limit, limit_buffer_percentage, authorization_type, rollover_refresh_rate, limit_with_increases\) |
+| `expenseVisibility` | string | Expense visibility \(SHARED, PRIVATE\) |
+| `authorizationVisibility` | string | Authorization visibility \(PUBLIC, PRIVATE\) |
+| `merchantCategoryControls` | json | Allowed and blocked merchant categories |
+| `transactionLimit` | json | Per-transaction limit |
+|   ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|   ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+| `limitIncreaseSetting` | string | Whether members can request limit increases \(ENABLED, DISABLED\) |
+| `autoTransferCardsSetting` | string | Auto transfer cards setting \(ENABLED, DISABLED\) |
+| `autoCreateLimitCardsSetting` | string | Auto create limit cards setting \(DISABLED, ALL_MEMBERS\) |
+| `expensePolicyId` | string | Expense policy ID |
+| `limitIncreaseRequestPolicyId` | string | Policy ID for limit increase requests |
+| `limitApprovalPolicyId` | string | Policy ID for limit increase approvals |
+| `legalEntityId` | string | Legal entity the spend limit expenses are attributed to |
+| `departmentId` | string | Department the spend limit expenses are attributed to |
 
 </ReferenceDetails>
 
@@ -1021,7 +1145,7 @@ Get a Brex vendor by its ID
 | `companyName` | string | Vendor company name |
 | `email` | string | Vendor email address |
 | `phone` | string | Vendor phone number |
-| `paymentAccounts` | array | Payment accounts associated with the vendor |
+| `paymentAccounts` | array | Payment accounts associated with the vendor \(each has details with type and payment_instrument_id\) |
 
 </ReferenceDetails>
 
@@ -1038,6 +1162,7 @@ Create a new vendor in the Brex account
 | `companyName` | string | Yes | Name for the vendor \(must be unique\) |
 | `email` | string | No | Email address for the vendor |
 | `phone` | string | No | Phone number for the vendor |
+| `paymentAccounts` | json | No | Payment accounts as a JSON array of \{"details": \{...\}\} objects, where details.type is ACH \(routing_number, account_number, account_type CHECKING/SAVING, account_class BUSINESS/PERSONAL\), DOMESTIC_WIRE \(routing_number, account_number, address\), or CHEQUE \(mailing_address, recipient_name\) |
 
 #### Output
 
@@ -1047,7 +1172,7 @@ Create a new vendor in the Brex account
 | `companyName` | string | Vendor company name |
 | `email` | string | Vendor email address |
 | `phone` | string | Vendor phone number |
-| `paymentAccounts` | array | Payment accounts associated with the vendor |
+| `paymentAccounts` | array | Payment accounts associated with the vendor \(each has details with type and payment_instrument_id\) |
 
 </ReferenceDetails>
 
@@ -1065,6 +1190,8 @@ Update an existing vendor in the Brex account
 | `companyName` | string | No | New name for the vendor |
 | `email` | string | No | New email address for the vendor |
 | `phone` | string | No | New phone number for the vendor |
+| `beneficiaryName` | string | No | New beneficiary name for the vendor |
+| `paymentAccounts` | json | No | Payment accounts as a JSON array of \{"details": \{...\}\} objects, where details.type is ACH \(routing_number, account_number, account_type CHECKING/SAVING, account_class BUSINESS/PERSONAL\), DOMESTIC_WIRE \(routing_number, account_number, address\), or CHEQUE \(mailing_address, recipient_name\) \(send the full payload for each payment account being updated\) |
 
 #### Output
 
@@ -1074,7 +1201,7 @@ Update an existing vendor in the Brex account
 | `companyName` | string | Vendor company name |
 | `email` | string | Vendor email address |
 | `phone` | string | Vendor phone number |
-| `paymentAccounts` | array | Payment accounts associated with the vendor |
+| `paymentAccounts` | array | Payment accounts associated with the vendor \(each has details with type and payment_instrument_id\) |
 
 </ReferenceDetails>
 
@@ -1106,13 +1233,15 @@ List money transfers in the Brex account
 |   ↳ `process_date` | string | Date the transfer processes |
 |   ↳ `originating_account` | json | Account the transfer originates from |
 |   ↳ `status` | string | Transfer status \(PROCESSING, SCHEDULED, PENDING_APPROVAL, FAILED, PROCESSED\) |
-|   ↳ `cancellation_reason` | string | Reason the transfer was canceled |
+|   ↳ `cancellation_reason` | string | Reason the transfer was canceled \(USER_CANCELLED, INSUFFICIENT_FUNDS, APPROVAL_DENIED, BLOCKED_BY_POSITIVE_PAY\) |
 |   ↳ `estimated_delivery_date` | string | Estimated delivery date |
 |   ↳ `creator_user_id` | string | ID of the user who created the transfer |
 |   ↳ `created_at` | string | Creation timestamp |
 |   ↳ `display_name` | string | Transfer display name |
 |   ↳ `external_memo` | string | External memo |
 |   ↳ `is_ppro_enabled` | boolean | Whether Principal Protection \(PPRO\) is enabled |
+|   ↳ `imad` | string | IMAD of the wire |
+|   ↳ `omad` | string | OMAD of the wire |
 | `nextCursor` | string | Cursor for fetching the next page of results |
 
 </ReferenceDetails>
@@ -1143,13 +1272,15 @@ Get a Brex money transfer by its ID
 | `processDate` | string | Date the transfer processes |
 | `originatingAccount` | json | Account the transfer originates from |
 | `status` | string | Transfer status \(PROCESSING, SCHEDULED, PENDING_APPROVAL, FAILED, PROCESSED\) |
-| `cancellationReason` | string | Reason the transfer was canceled |
+| `cancellationReason` | string | Reason the transfer was canceled \(USER_CANCELLED, INSUFFICIENT_FUNDS, APPROVAL_DENIED, BLOCKED_BY_POSITIVE_PAY\) |
 | `estimatedDeliveryDate` | string | Estimated delivery date |
 | `creatorUserId` | string | ID of the user who created the transfer |
 | `createdAt` | string | Creation timestamp |
 | `displayName` | string | Transfer display name |
 | `externalMemo` | string | External memo |
 | `isPproEnabled` | boolean | Whether Principal Protection \(PPRO\) is enabled |
+| `imad` | string | IMAD \(Input Message Accountability Data\) of the wire |
+| `omad` | string | OMAD \(Output Message Accountability Data\) of the wire |
 
 </ReferenceDetails>
 
@@ -1178,21 +1309,729 @@ Create a money transfer from a Brex cash account to a vendor
 | --------- | ---- | ----------- |
 | `id` | string | Unique transfer ID |
 | `counterparty` | json | Transfer counterparty details |
-| `description` | string | Description of the transfer |
+| `description` | string | Transfer description |
 | `paymentType` | string | Payment type \(ACH, DOMESTIC_WIRE, CHEQUE, INTERNATIONAL_WIRE, BOOK_TRANSFER, STABLECOIN\) |
 | `amount` | json | Transfer amount |
 |   ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
 |   ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
-| `processDate` | string | Transaction processing date |
-| `originatingAccount` | json | Originating account details for the transfer |
+| `processDate` | string | Date the transfer processes |
+| `originatingAccount` | json | Account the transfer originates from |
 | `status` | string | Transfer status \(PROCESSING, SCHEDULED, PENDING_APPROVAL, FAILED, PROCESSED\) |
-| `cancellationReason` | string | Reason the transfer was canceled |
-| `estimatedDeliveryDate` | string | Estimated delivery date for the transfer |
+| `cancellationReason` | string | Reason the transfer was canceled \(USER_CANCELLED, INSUFFICIENT_FUNDS, APPROVAL_DENIED, BLOCKED_BY_POSITIVE_PAY\) |
+| `estimatedDeliveryDate` | string | Estimated delivery date |
 | `creatorUserId` | string | ID of the user who created the transfer |
-| `createdAt` | string | Creation timestamp of the transfer |
-| `displayName` | string | Human-readable name of the transfer |
-| `externalMemo` | string | External memo of the transfer |
-| `isPproEnabled` | boolean | Whether Principal Protection \(PPRO\) is enabled for the transfer |
+| `createdAt` | string | Creation timestamp |
+| `displayName` | string | Transfer display name |
+| `externalMemo` | string | External memo |
+| `isPproEnabled` | boolean | Whether Principal Protection \(PPRO\) is enabled |
+| `imad` | string | IMAD \(Input Message Accountability Data\) of the wire |
+| `omad` | string | OMAD \(Output Message Accountability Data\) of the wire |
+
+</ReferenceDetails>
+
+### Brex Archive Spend Limit
+
+Archive a Brex spend limit so it can no longer be used for future expenses and is removed from the UI
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spendLimitId` | string | Yes | ID of the spend limit to archive |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the archived spend limit |
+| `status` | string | Status of the spend limit after archiving |
+
+</ReferenceDetails>
+
+### Brex Create Card
+
+Issue a new virtual or physical Brex card to a user, optionally as a vendor card with its own spend limit
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | ID of the user who will own the card |
+| `cardName` | string | Yes | Name for the card |
+| `cardType` | string | Yes | Card type: VIRTUAL or PHYSICAL |
+| `limitType` | string | Yes | Limit type: CARD for a vendor card with its own spend limit \(must be VIRTUAL\), or USER to draw on the owner's user limit |
+| `spendLimitAmount` | number | No | Spend limit in the smallest unit of the currency \(e.g., cents for USD\); required for CARD limit cards |
+| `currency` | string | No | ISO 4217 currency code for the spend limit \(defaults to USD\) |
+| `spendDuration` | string | No | How often the spend limit resets: MONTHLY, QUARTERLY, YEARLY, or ONE_TIME; required for CARD limit cards |
+| `lockAfterDate` | string | No | Date \(YYYY-MM-DD, UTC\) after which the card locks |
+| `parentBudgetId` | string | No | Budget to nest the card's new budget under \(Empower accounts; defaults to the top-level budget\) |
+| `policyId` | string | No | ID of the expense policy for the card |
+| `allowedMerchants` | string | No | Comma-separated merchant names the card may be used at \(max 50; cannot be combined with blocked merchants\) |
+| `blockedMerchants` | string | No | Comma-separated merchant names the card is blocked at \(max 50; cannot be combined with allowed merchants\) |
+| `mailingAddress` | json | No | Shipping address for a physical card \(required for PHYSICAL\): \{"line1", "line2", "city", "state", "country", "postal_code", "phone_number"\} |
+| `metadata` | json | No | Key-value string pairs to store on the card \(max 50 keys; no personal or sensitive data\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Unique card ID |
+| `owner` | json | Card owner \(type, user_id\) |
+| `status` | string | Card status \(ACTIVE, SHIPPED, LOCKED, TERMINATED\) |
+| `lastFour` | string | Last four digits of the card number |
+| `cardName` | string | Card name |
+| `cardType` | string | Card type \(VIRTUAL or PHYSICAL\) |
+| `limitType` | string | Limit type \(CARD or USER\) |
+| `spendControls` | json | Spend controls on the card \(spend_limit, spend_available, spend_duration, lock_after_date, allowed/blocked merchants\) |
+| `billingAddress` | json | Billing address of the card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `mailingAddress` | json | Mailing address of a physical card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `expirationDate` | json | Card expiration date |
+|   ↳ `month` | number | Expiration month |
+|   ↳ `year` | number | Expiration year |
+| `hasBeenTransferred` | boolean | Whether the card has been transferred |
+| `metadata` | json | Key-value metadata on the card |
+| `budgetId` | string | Associated budget ID |
+| `partner` | string | Partner that manages the card |
+| `createdAt` | string | Card creation timestamp |
+
+</ReferenceDetails>
+
+### Brex Delete Vendor
+
+Delete a vendor from the Brex account
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `vendorId` | string | Yes | ID of the vendor to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the deleted vendor |
+| `deleted` | boolean | Whether the vendor was deleted |
+
+</ReferenceDetails>
+
+### Brex Get Card
+
+Get a Brex card by its ID, including status, spend controls, and owner
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cardId` | string | Yes | ID of the card to fetch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Unique card ID |
+| `owner` | json | Card owner \(type, user_id\) |
+| `status` | string | Card status \(ACTIVE, SHIPPED, LOCKED, TERMINATED\) |
+| `lastFour` | string | Last four digits of the card number |
+| `cardName` | string | Card name |
+| `cardType` | string | Card type \(VIRTUAL or PHYSICAL\) |
+| `limitType` | string | Limit type \(CARD or USER\) |
+| `spendControls` | json | Spend controls on the card \(spend_limit, spend_available, spend_duration, lock_after_date, allowed/blocked merchants\) |
+| `billingAddress` | json | Billing address of the card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `mailingAddress` | json | Mailing address of a physical card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `expirationDate` | json | Card expiration date |
+|   ↳ `month` | number | Expiration month |
+|   ↳ `year` | number | Expiration year |
+| `hasBeenTransferred` | boolean | Whether the card has been transferred |
+| `metadata` | json | Key-value metadata on the card |
+| `budgetId` | string | Associated budget ID |
+| `partner` | string | Partner that manages the card |
+| `createdAt` | string | Card creation timestamp |
+
+</ReferenceDetails>
+
+### Brex Get Trip
+
+Get a Brex Travel trip by its ID, including its traveler, status, and dates
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `tripId` | string | Yes | ID of the trip to fetch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Unique trip ID |
+| `name` | string | Trip name |
+| `status` | string | Trip status \(e.g., PENDING, UPCOMING, IN_PROGRESS, COMPLETED, CANCELED, APPROVAL_REQUESTED\) |
+| `bookerUserId` | string | ID of the user who booked the trip |
+| `traveler` | json | Traveler \(type EMPLOYEE or GUEST, name, user_id, guest_email\) |
+| `version` | number | Current version of the trip |
+| `createdAt` | string | Creation timestamp |
+| `updatedAt` | string | Last update timestamp |
+| `billableAt` | string | When the trip became billable |
+| `startsAt` | string | Start of the first booking |
+| `endsAt` | string | End of the last booking |
+| `tripReference` | string | Trip reference number shown in the dashboard |
+
+</ReferenceDetails>
+
+### Brex Invite User
+
+Invite a new user to Brex with an optional role, manager, department, location, and title
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `firstName` | string | Yes | First name of the user |
+| `lastName` | string | Yes | Last name of the user |
+| `email` | string | Yes | Email address to send the invitation to |
+| `managerId` | string | No | User ID of the user's manager |
+| `departmentId` | string | No | Department ID to assign |
+| `locationId` | string | No | Location ID to assign |
+| `titleId` | string | No | Title ID to assign |
+| `costCenterId` | string | No | Cost center ID to assign |
+| `legalEntityId` | string | No | Legal entity ID to assign |
+| `roleName` | string | No | Role to assign, exactly as the Brex dashboard shows it \(Employee, Bookkeeper, Card admin, User management admin, Account admin, AP clerk, or a custom role's name\); defaults to Employee |
+| `metadata` | json | No | Custom key-value string attributes for the user \(max 100 entries\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Unique user ID |
+| `firstName` | string | First name |
+| `lastName` | string | Last name |
+| `email` | string | Email address |
+| `status` | string | User status \(INVITED, ACTIVE, DISABLED, PENDING_ACTIVATION, INACTIVE, ARCHIVED\) |
+| `managerId` | string | ID of the manager |
+| `departmentId` | string | Department ID |
+| `locationId` | string | Location ID |
+| `titleId` | string | Title ID |
+| `costCenterId` | string | Cost center ID |
+| `legalEntityId` | string | Legal entity ID |
+| `roleName` | string | Role as shown in the Brex dashboard \(e.g., Employee, Card admin\) |
+| `remoteDisplayId` | string | Identifier shown in the connected IDP or HR system |
+| `metadata` | json | Custom key-value attributes |
+
+</ReferenceDetails>
+
+### Brex List Cost Centers
+
+List cost centers in the Brex account, optionally filtered by name
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | No | Filter cost centers by name |
+| `cursor` | string | No | Pagination cursor from a previous response |
+| `limit` | string | No | Number of cost centers to return \(default 100, max 1000\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Cost centers in the Brex account |
+|   ↳ `id` | string | Unique cost center ID |
+|   ↳ `name` | string | Cost center name |
+| `nextCursor` | string | Cursor for fetching the next page of results |
+
+</ReferenceDetails>
+
+### Brex List Legal Entities
+
+List the legal entities in the Brex account
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cursor` | string | No | Pagination cursor from a previous response |
+| `limit` | string | No | Number of legal entities to return \(default 100, max 1000\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Legal entities in the Brex account |
+|   ↳ `id` | string | Unique legal entity ID |
+|   ↳ `displayName` | string | Display name of the legal entity |
+|   ↳ `billingAddress` | json | Billing address, also used for cards issued to its users |
+|     ↳ `line1` | string | Address line 1 |
+|     ↳ `line2` | string | Address line 2 |
+|     ↳ `city` | string | City |
+|     ↳ `state` | string | State or region |
+|     ↳ `country` | string | Two-letter country code |
+|     ↳ `postal_code` | string | ZIP or postal code |
+|     ↳ `phone_number` | string | Phone number |
+|   ↳ `createdAt` | string | Creation timestamp \(UTC\) |
+|   ↳ `status` | string | Verification status \(UNSUBMITTED, UNVERIFIED, IN_PROGRESS, VERIFIED, REJECTED\) |
+|   ↳ `isDefault` | boolean | Whether this is the default legal entity of the account |
+| `nextCursor` | string | Cursor for fetching the next page of results |
+
+</ReferenceDetails>
+
+### Brex List Trips
+
+List Brex Travel trips, optionally only those updated after a given time
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `lastUpdatedAfter` | string | No | Only include trips updated after this ISO 8601 timestamp |
+| `cursor` | string | No | Pagination cursor from a previous response |
+| `limit` | string | No | Number of trips to return \(default 100, max 1000\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Trips in the Brex account |
+|   ↳ `id` | string | Unique trip ID |
+|   ↳ `name` | string | Trip name |
+|   ↳ `status` | string | Trip status \(e.g., PENDING, UPCOMING, IN_PROGRESS, COMPLETED, CANCELED, APPROVAL_REQUESTED\) |
+|   ↳ `booker_user_id` | string | ID of the user who booked the trip |
+|   ↳ `traveler` | json | Traveler \(type EMPLOYEE or GUEST, name, user_id, guest_email\) |
+|   ↳ `version` | number | Current version of the trip |
+|   ↳ `created_at` | string | Creation timestamp |
+|   ↳ `updated_at` | string | Last update timestamp |
+|   ↳ `billable_at` | string | When the trip became billable |
+|   ↳ `starts_at` | string | Start of the first booking |
+|   ↳ `ends_at` | string | End of the last booking |
+|   ↳ `trip_reference` | string | Trip reference number shown in the dashboard |
+| `nextCursor` | string | Cursor for fetching the next page of results |
+
+</ReferenceDetails>
+
+### Brex Lock Card
+
+Lock an active Brex card so it cannot be used; the card owner is notified
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cardId` | string | Yes | ID of the card to lock |
+| `reason` | string | Yes | Reason for the change \(CARD_DAMAGED, CARD_LOST, CARD_NOT_RECEIVED, DO_NOT_NEED_PHYSICAL_CARD, DO_NOT_NEED_VIRTUAL_CARD, FRAUD, OTHER\) |
+| `description` | string | No | Free-text description of the reason |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Unique card ID |
+| `owner` | json | Card owner \(type, user_id\) |
+| `status` | string | Card status \(ACTIVE, SHIPPED, LOCKED, TERMINATED\) |
+| `lastFour` | string | Last four digits of the card number |
+| `cardName` | string | Card name |
+| `cardType` | string | Card type \(VIRTUAL or PHYSICAL\) |
+| `limitType` | string | Limit type \(CARD or USER\) |
+| `spendControls` | json | Spend controls on the card \(spend_limit, spend_available, spend_duration, lock_after_date, allowed/blocked merchants\) |
+| `billingAddress` | json | Billing address of the card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `mailingAddress` | json | Mailing address of a physical card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `expirationDate` | json | Card expiration date |
+|   ↳ `month` | number | Expiration month |
+|   ↳ `year` | number | Expiration year |
+| `hasBeenTransferred` | boolean | Whether the card has been transferred |
+| `metadata` | json | Key-value metadata on the card |
+| `budgetId` | string | Associated budget ID |
+| `partner` | string | Partner that manages the card |
+| `createdAt` | string | Card creation timestamp |
+
+</ReferenceDetails>
+
+### Brex Terminate Card
+
+Permanently terminate a Brex card; the card owner is notified
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cardId` | string | Yes | ID of the card to terminate |
+| `reason` | string | Yes | Reason for the change \(CARD_DAMAGED, CARD_LOST, CARD_NOT_RECEIVED, DO_NOT_NEED_PHYSICAL_CARD, DO_NOT_NEED_VIRTUAL_CARD, FRAUD, OTHER\) |
+| `description` | string | No | Free-text description of the reason |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Unique card ID |
+| `owner` | json | Card owner \(type, user_id\) |
+| `status` | string | Card status \(ACTIVE, SHIPPED, LOCKED, TERMINATED\) |
+| `lastFour` | string | Last four digits of the card number |
+| `cardName` | string | Card name |
+| `cardType` | string | Card type \(VIRTUAL or PHYSICAL\) |
+| `limitType` | string | Limit type \(CARD or USER\) |
+| `spendControls` | json | Spend controls on the card \(spend_limit, spend_available, spend_duration, lock_after_date, allowed/blocked merchants\) |
+| `billingAddress` | json | Billing address of the card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `mailingAddress` | json | Mailing address of a physical card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `expirationDate` | json | Card expiration date |
+|   ↳ `month` | number | Expiration month |
+|   ↳ `year` | number | Expiration year |
+| `hasBeenTransferred` | boolean | Whether the card has been transferred |
+| `metadata` | json | Key-value metadata on the card |
+| `budgetId` | string | Associated budget ID |
+| `partner` | string | Partner that manages the card |
+| `createdAt` | string | Card creation timestamp |
+
+</ReferenceDetails>
+
+### Brex Unlock Card
+
+Unlock a locked Brex card
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cardId` | string | Yes | ID of the card to unlock |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Unique card ID |
+| `owner` | json | Card owner \(type, user_id\) |
+| `status` | string | Card status \(ACTIVE, SHIPPED, LOCKED, TERMINATED\) |
+| `lastFour` | string | Last four digits of the card number |
+| `cardName` | string | Card name |
+| `cardType` | string | Card type \(VIRTUAL or PHYSICAL\) |
+| `limitType` | string | Limit type \(CARD or USER\) |
+| `spendControls` | json | Spend controls on the card \(spend_limit, spend_available, spend_duration, lock_after_date, allowed/blocked merchants\) |
+| `billingAddress` | json | Billing address of the card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `mailingAddress` | json | Mailing address of a physical card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `expirationDate` | json | Card expiration date |
+|   ↳ `month` | number | Expiration month |
+|   ↳ `year` | number | Expiration year |
+| `hasBeenTransferred` | boolean | Whether the card has been transferred |
+| `metadata` | json | Key-value metadata on the card |
+| `budgetId` | string | Associated budget ID |
+| `partner` | string | Partner that manages the card |
+| `createdAt` | string | Card creation timestamp |
+
+</ReferenceDetails>
+
+### Brex Update Budget
+
+Update a Brex budget's name, description, amount, period, owners, parent, or dates
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `budgetId` | string | Yes | ID of the budget to update |
+| `name` | string | No | New name for the budget |
+| `description` | string | No | New description of what the budget is used for |
+| `parentBudgetId` | string | No | ID of the new parent budget |
+| `periodRecurrenceType` | string | No | New budget period \(WEEKLY, MONTHLY, QUARTERLY, YEARLY, ONE_TIME\) |
+| `amount` | number | No | New budget amount in the smallest unit of the currency \(e.g., cents for USD\) |
+| `currency` | string | No | ISO 4217 currency code for the amount \(defaults to USD\) |
+| `ownerUserIds` | string | No | Comma-separated user IDs of the budget owners \(replaces the current owners\) |
+| `startDate` | string | No | Date the budget should start counting \(YYYY-MM-DD\) |
+| `endDate` | string | No | Date the budget should stop counting \(YYYY-MM-DD\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `budgetId` | string | Unique budget ID |
+| `accountId` | string | Account ID the budget belongs to |
+| `name` | string | Budget name |
+| `description` | string | Budget description |
+| `parentBudgetId` | string | Parent budget ID |
+| `ownerUserIds` | array | User IDs of the budget owners |
+| `periodRecurrenceType` | string | Budget period recurrence \(WEEKLY, MONTHLY, QUARTERLY, YEARLY, ONE_TIME\) |
+| `startDate` | string | Budget start date |
+| `endDate` | string | Budget end date |
+| `amount` | json | Budget amount |
+|   ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|   ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+| `spendBudgetStatus` | string | Budget status \(ACTIVE, ARCHIVED, DELETED, EXPIRED\) |
+| `limitType` | string | Budget limit type \(HARD or SOFT\) |
+
+</ReferenceDetails>
+
+### Brex Update Card
+
+Update a Brex vendor card's spend limit, reset period, lock date, merchant controls, or metadata
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cardId` | string | Yes | ID of the vendor card to update |
+| `spendLimitAmount` | number | No | New spend limit in the smallest unit of the currency \(e.g., cents for USD\) |
+| `currency` | string | No | ISO 4217 currency code for the spend limit \(defaults to USD\) |
+| `spendDuration` | string | No | How often the spend limit resets: MONTHLY, QUARTERLY, YEARLY, or ONE_TIME |
+| `lockAfterDate` | string | No | Date \(YYYY-MM-DD, UTC\) after which the card locks |
+| `allowedMerchants` | string | No | Comma-separated merchant names the card may be used at \(max 50; cannot be combined with blocked merchants\) |
+| `blockedMerchants` | string | No | Comma-separated merchant names the card is blocked at \(max 50; cannot be combined with allowed merchants\) |
+| `metadata` | json | No | Key-value string pairs to store on the card \(max 50 keys; no personal or sensitive data\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Unique card ID |
+| `owner` | json | Card owner \(type, user_id\) |
+| `status` | string | Card status \(ACTIVE, SHIPPED, LOCKED, TERMINATED\) |
+| `lastFour` | string | Last four digits of the card number |
+| `cardName` | string | Card name |
+| `cardType` | string | Card type \(VIRTUAL or PHYSICAL\) |
+| `limitType` | string | Limit type \(CARD or USER\) |
+| `spendControls` | json | Spend controls on the card \(spend_limit, spend_available, spend_duration, lock_after_date, allowed/blocked merchants\) |
+| `billingAddress` | json | Billing address of the card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `mailingAddress` | json | Mailing address of a physical card |
+|   ↳ `line1` | string | Address line 1 |
+|   ↳ `line2` | string | Address line 2 |
+|   ↳ `city` | string | City |
+|   ↳ `state` | string | State or region |
+|   ↳ `country` | string | Two-letter country code |
+|   ↳ `postal_code` | string | ZIP or postal code |
+|   ↳ `phone_number` | string | Phone number |
+| `expirationDate` | json | Card expiration date |
+|   ↳ `month` | number | Expiration month |
+|   ↳ `year` | number | Expiration year |
+| `hasBeenTransferred` | boolean | Whether the card has been transferred |
+| `metadata` | json | Key-value metadata on the card |
+| `budgetId` | string | Associated budget ID |
+| `partner` | string | Partner that manages the card |
+| `createdAt` | string | Card creation timestamp |
+
+</ReferenceDetails>
+
+### Brex Update Spend Limit
+
+Update a Brex spend limit's name, amount, period, authorization settings, members, owners, or policy
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spendLimitId` | string | Yes | ID of the spend limit to update |
+| `name` | string | No | New name for the spend limit |
+| `description` | string | No | New description of what the spend limit is used for |
+| `periodRecurrenceType` | string | No | New period type \(PER_WEEK, PER_MONTH, PER_QUARTER, PER_YEAR, ONE_TIME\) |
+| `startDate` | string | No | Date the spend limit should start counting \(YYYY-MM-DD\) |
+| `endDate` | string | No | Date the spend limit should expire \(YYYY-MM-DD\) |
+| `spendType` | string | No | Whether the spend limit can only be spent from cards it provisions \(BUDGET_PROVISIONED_CARDS_ONLY, NON_BUDGET_PROVISIONED_CARDS_ALLOWED\) |
+| `expenseVisibility` | string | No | Whether expenses on this spend limit are viewable by all members \(SHARED, PRIVATE\) |
+| `authorizationVisibility` | string | No | Whether the limit amount is visible to all members, or just controllers/bookkeepers/owners \(PUBLIC, PRIVATE\) |
+| `limitIncreaseSetting` | string | No | Whether members can request limit increases \(ENABLED, DISABLED\) |
+| `autoTransferCardsSetting` | string | No | How auto transfer works for virtual cards on this spend limit \(DISABLED, ENABLED\) |
+| `autoCreateLimitCardsSetting` | string | No | How auto limit card creation works for members \(DISABLED, ALL_MEMBERS\) |
+| `expensePolicyId` | string | No | ID of the expense policy for this spend limit |
+| `baseLimitAmount` | number | No | New base limit, without increases/rollovers, in the smallest unit of the currency \(e.g., cents for USD\) |
+| `currency` | string | No | ISO 4217 currency code for the amounts \(defaults to USD\) |
+| `authorizationType` | string | No | Whether authorizations decline based on available balance \(HARD, SOFT\) |
+| `rolloverRefreshRate` | string | No | Recurrence at which rolled-over unused funds stop rolling over \(OFF, NEVER, PER_MONTH, PER_QUARTER, PER_YEAR\) |
+| `limitBufferPercentage` | number | No | Flexible buffer on the limit as a whole-number percentage from 0 to 100 |
+| `transactionLimitAmount` | number | No | New per-transaction limit in the smallest unit of the currency \(e.g., cents for USD\) |
+| `ownerUserIds` | string | No | Comma-separated user IDs of the owners \(replaces the current owners\) |
+| `memberUserIds` | string | No | Comma-separated user IDs of the members \(replaces the current members\) |
+| `legalEntityId` | string | No | ID of the legal entity the spend limit expenses are attributed to |
+| `departmentId` | string | No | ID of the department the spend limit expenses are attributed to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Unique spend limit ID |
+| `accountId` | string | Account ID the spend limit belongs to |
+| `name` | string | Spend limit name |
+| `description` | string | Spend limit description |
+| `parentBudgetId` | string | Parent budget ID |
+| `status` | string | Spend limit status \(ACTIVE, EXPIRED, ARCHIVED, DELETED\) |
+| `periodRecurrenceType` | string | Period recurrence \(PER_WEEK, PER_MONTH, PER_QUARTER, PER_YEAR, ONE_TIME\) |
+| `spendType` | string | Spend type \(BUDGET_PROVISIONED_CARDS_ONLY, NON_BUDGET_PROVISIONED_CARDS_ALLOWED\) |
+| `startDate` | string | Spend limit start date |
+| `endDate` | string | Spend limit end date |
+| `startTimeUtc` | string | Start time in UTC |
+| `endTimeUtc` | string | Expiry time in UTC |
+| `ownerUserIds` | array | User IDs of the spend limit owners |
+| `memberUserIds` | array | User IDs of the spend limit members |
+| `currentPeriodBalance` | json | Spend and rollover amounts for the current period |
+|   ↳ `start_date` | string | Start date of the current period |
+|   ↳ `end_date` | string | End date of the current period |
+|   ↳ `start_time` | string | Start time of the current period \(ISO 8601\) |
+|   ↳ `end_time` | string | End time of the current period \(ISO 8601\) |
+|   ↳ `amount_spent` | json | Amount spent in the current period |
+|     ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|     ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+|   ↳ `rollover_amount` | json | Amount rolled over from previous periods |
+|     ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|     ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+| `authorizationSettings` | json | Authorization settings \(base_limit, limit_buffer_percentage, authorization_type, rollover_refresh_rate, limit_with_increases\) |
+| `expenseVisibility` | string | Expense visibility \(SHARED, PRIVATE\) |
+| `authorizationVisibility` | string | Authorization visibility \(PUBLIC, PRIVATE\) |
+| `merchantCategoryControls` | json | Allowed and blocked merchant categories |
+| `transactionLimit` | json | Per-transaction limit |
+|   ↳ `amount` | number | Amount in the smallest unit of the currency \(e.g., cents for USD\) |
+|   ↳ `currency` | string | ISO 4217 currency code \(e.g., USD\) |
+| `limitIncreaseSetting` | string | Whether members can request limit increases \(ENABLED, DISABLED\) |
+| `autoTransferCardsSetting` | string | Auto transfer cards setting \(ENABLED, DISABLED\) |
+| `autoCreateLimitCardsSetting` | string | Auto create limit cards setting \(DISABLED, ALL_MEMBERS\) |
+| `expensePolicyId` | string | Expense policy ID |
+| `limitIncreaseRequestPolicyId` | string | Policy ID for limit increase requests |
+| `limitApprovalPolicyId` | string | Policy ID for limit increase approvals |
+| `legalEntityId` | string | Legal entity the spend limit expenses are attributed to |
+| `departmentId` | string | Department the spend limit expenses are attributed to |
+
+</ReferenceDetails>
+
+### Brex Update User
+
+Update a Brex user's status (suspend, reactivate, archive, or delete), role, manager, department, location, title, or cost center
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | ID of the user to update |
+| `status` | string | No | New status: ACTIVE or DISABLED \(suspend/unsuspend an active user\), INACTIVE or ARCHIVED \(archive/restore an inactive user\), or DELETED \(withdraw an invitation or delete an inactive user\) |
+| `managerId` | string | No | User ID of the user's manager |
+| `departmentId` | string | No | Department ID to assign |
+| `locationId` | string | No | Location ID to assign |
+| `titleId` | string | No | Title ID to assign |
+| `costCenterId` | string | No | Cost center ID to assign |
+| `legalEntityId` | string | No | Legal entity ID the user reports into |
+| `roleName` | string | No | New role, exactly as the Brex dashboard shows it \(Employee, Bookkeeper, Card admin, User management admin, Account admin, AP clerk, or a custom role's name\); card access is unchanged |
+| `metadata` | json | No | Custom key-value string attributes for the user \(max 100 entries\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Unique user ID |
+| `firstName` | string | First name |
+| `lastName` | string | Last name |
+| `email` | string | Email address |
+| `status` | string | User status \(INVITED, ACTIVE, DISABLED, PENDING_ACTIVATION, INACTIVE, ARCHIVED\) |
+| `managerId` | string | ID of the manager |
+| `departmentId` | string | Department ID |
+| `locationId` | string | Location ID |
+| `titleId` | string | Title ID |
+| `costCenterId` | string | Cost center ID |
+| `legalEntityId` | string | Legal entity ID |
+| `roleName` | string | Role as shown in the Brex dashboard \(e.g., Employee, Card admin\) |
+| `remoteDisplayId` | string | Identifier shown in the connected IDP or HR system |
+| `metadata` | json | Custom key-value attributes |
 
 </ReferenceDetails>
 

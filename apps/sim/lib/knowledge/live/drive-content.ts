@@ -2,7 +2,12 @@ import { toStringOrNull } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { documentExtension, extractDocumentText } from '@/lib/knowledge/live/file-text'
-import { NATIVE_RESPONSE_MAX_BYTES, NativeSearchError, segment } from '@/lib/knowledge/live/http'
+import {
+  googleDownloadRefusal,
+  NATIVE_RESPONSE_MAX_BYTES,
+  NativeSearchError,
+  segment,
+} from '@/lib/knowledge/live/http'
 import type { NativeClient } from '@/lib/knowledge/live/types'
 
 /**
@@ -20,7 +25,9 @@ export function driveDownloadExtension(
       'unavailable',
       'Drive returned a different file. Search again before reading it.'
     )
-  if (toRecord(row.capabilities).canDownload !== true)
+  const { canDownload } = toRecord(row.capabilities)
+  if (canDownload === false) throw googleDownloadRefusal()
+  if (canDownload !== true)
     throw new NativeSearchError(
       'unavailable',
       'Drive does not allow downloading this file. Ask the owner to allow downloads or open the source.'

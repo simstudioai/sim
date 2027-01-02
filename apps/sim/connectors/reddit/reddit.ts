@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { DEFAULT_MAX_POSTS, redditConnectorMeta } from '@/connectors/reddit/meta'
@@ -143,7 +144,7 @@ async function redditApiGet(
  */
 function normalizeSubreddit(value: unknown): string | null {
   if (typeof value !== 'string') return null
-  const name = value.trim().replace(/^\/+/, '').replace(/^r\//i, '').replace(/\/+$/, '')
+  const name = stripTrailingSlashes(value.trim().replace(/^\/+/, '').replace(/^r\//i, ''))
   return SUBREDDIT_PATTERN.test(name) ? name : null
 }
 

@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { act, createRef } from 'react'
+import { idbKeyvalMock, idbKeyvalMockFns } from '@sim/testing/mocks/idb-keyval.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from '@/lib/api/client/errors'
@@ -16,9 +17,6 @@ const mocks = vi.hoisted(() => ({
   },
   save: vi.fn(),
   reload: vi.fn(),
-  readDraft: vi.fn(),
-  writeDraft: vi.fn(),
-  deleteDraft: vi.fn(),
 }))
 vi.mock('@/hooks/queries/workspace-files', () => ({
   useWorkspaceFileContent: () => ({
@@ -30,11 +28,7 @@ vi.mock('@/hooks/queries/workspace-files', () => ({
   useUpdateWorkspaceFileContent: () => ({ mutateAsync: mocks.save }),
   useReloadWorkspaceFileContent: () => ({ mutateAsync: mocks.reload, isPending: false }),
 }))
-vi.mock('idb-keyval', () => ({
-  get: mocks.readDraft,
-  set: mocks.writeDraft,
-  del: mocks.deleteDraft,
-}))
+vi.mock('idb-keyval', () => idbKeyvalMock)
 
 const V1 = '2026-09-03T20:00:00.000Z'
 const V2 = '2026-09-03T20:00:01.000Z'
@@ -89,9 +83,9 @@ beforeEach(() => {
   isAgentEditing = false
   mocks.query.content = 'original'
   mocks.query.encoding = 'utf-8'
-  mocks.readDraft.mockResolvedValue(undefined)
-  mocks.writeDraft.mockResolvedValue(undefined)
-  mocks.deleteDraft.mockResolvedValue(undefined)
+  idbKeyvalMockFns.mockGet.mockResolvedValue(undefined)
+  idbKeyvalMockFns.mockSet.mockResolvedValue(undefined)
+  idbKeyvalMockFns.mockDel.mockResolvedValue(undefined)
   mocks.save.mockResolvedValue({ success: true, file: { ...FILE, contentUpdatedAt: new Date(V2) } })
   container = document.createElement('div')
   root = createRoot(container)
@@ -124,7 +118,7 @@ describe('versioned solo-file editing', () => {
     expect(latest.isStreamInteractionLocked).toBe(true)
     await act(async () => root.unmount())
     root = createRoot(container)
-    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(expect.any(String), {
       content: 'trailing draft',
       savedContent: 'first draft',
     })
@@ -139,7 +133,7 @@ describe('versioned solo-file editing', () => {
     expect(latest.isStreamInteractionLocked).toBe(true)
     await act(async () => root.unmount())
     root = createRoot(container)
-    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(expect.any(String), {
       content: 'local not yet persisted',
       savedContent: 'original',
     })
@@ -156,7 +150,7 @@ describe('versioned solo-file editing', () => {
     expect(latest.isStreamInteractionLocked).toBe(true)
     await advance()
     expect(mocks.save).not.toHaveBeenCalled()
-    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(expect.any(String), {
       content: 'local unsaved',
       savedContent: 'original',
     })
@@ -203,7 +197,7 @@ describe('versioned solo-file editing', () => {
     await advance()
     await act(async () => latest.saveImmediately())
     expect(mocks.save).not.toHaveBeenCalled()
-    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(expect.any(String), {
       content: 'local continuing',
       savedContent: 'original',
     })
@@ -223,7 +217,7 @@ describe('versioned solo-file editing', () => {
     await act(async () => root.unmount())
     root = createRoot(container)
     expect(mocks.save).toHaveBeenCalledTimes(1)
-    expect(mocks.writeDraft).toHaveBeenCalledWith(
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ content: 'local newer' })
     )
@@ -352,7 +346,7 @@ describe('versioned solo-file editing', () => {
     await edit('local newer')
     await act(async () => {
       pending.resolve({ content: 'remote', file })
-      await expect(reloading).rejects.toThrow('Your draft changed')
+      await expect(reloading).rejects.toThrow('Draft changed while reloading')
     })
     expect(latest.content).toBe('local newer')
     expect(latest.hasConflict).toBe(true)
@@ -451,7 +445,7 @@ describe('stored text encoding', () => {
     'recovers a local draft of "%s" for download after the file stops being UTF-8',
     async (savedContent) => {
       mocks.query.encoding = 'unsupported'
-      mocks.readDraft.mockResolvedValue({ content: 'unsaved draft', savedContent })
+      idbKeyvalMockFns.mockGet.mockResolvedValue({ content: 'unsaved draft', savedContent })
       await render()
       await advance()
       expect(latest.content).toBe('unsaved draft')
@@ -470,7 +464,7 @@ describe('stored text encoding', () => {
     expect(latest.content).toBe('local')
     expect(latest.hasConflict).toBe(true)
     expect(mocks.save).not.toHaveBeenCalled()
-    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(expect.any(String), {
       content: 'local',
       savedContent: 'original',
     })
@@ -481,5 +475,130 @@ describe('stored text encoding', () => {
     await render()
     await advance()
     expect(latest.content).toBe('{"a":1}')
+  })
+
+  describe('a file only its own reader changed', () => {
+    it('opens clean when the stored draft already reached the file', async () => {
+      idbKeyvalMockFns.mockGet.mockResolvedValue({
+        content: 'original',
+        savedContent: 'before the save',
+      })
+      await render()
+      await advance(0)
+      expect(latest.hasConflict).toBe(false)
+      expect(latest.isDirty).toBe(false)
+      expect(idbKeyvalMockFns.mockDel).toHaveBeenCalled()
+    })
+
+    it('restores a draft typed while the save that reached the file was in flight', async () => {
+      idbKeyvalMockFns.mockGet.mockResolvedValue({
+        content: 'original and more',
+        savedContent: 'before the save',
+        submittedContent: 'original',
+      })
+      await render()
+      await advance(0)
+      expect(latest.hasConflict).toBe(false)
+      expect(latest.content).toBe('original and more')
+      expect(latest.isDirty).toBe(true)
+    })
+
+    it('stores the draft against the latest save when typing outlives it', async () => {
+      let resolveSave: (result: { success: boolean; file: WorkspaceFileRecord }) => void = () => {}
+      mocks.save.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveSave = resolve
+        })
+      )
+      await render()
+      await edit('first')
+      let saving: Promise<void> | undefined
+      act(() => {
+        saving = latest.saveImmediately()
+      })
+      await edit('first and more')
+      await advance(400)
+      await act(async () => {
+        resolveSave({ success: true, file: { ...FILE, contentUpdatedAt: new Date(V2) } })
+        await saving
+      })
+      await advance(400)
+      expect(idbKeyvalMockFns.mockSet).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ content: 'first and more', savedContent: 'first' })
+      )
+    })
+
+    it('settles when the save it flushed on leaving arrives after the draft is restored', async () => {
+      idbKeyvalMockFns.mockGet.mockResolvedValue({ content: 'my edit', savedContent: 'original' })
+      await render()
+      await advance(0)
+      expect(latest.content).toBe('my edit')
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      mocks.query.content = 'my edit'
+      await render()
+      expect(latest.hasConflict).toBe(false)
+      expect(latest.isDirty).toBe(false)
+    })
+
+    it('settles a refused save once the file turns out to hold the same text', async () => {
+      mocks.save.mockRejectedValueOnce(
+        new ApiClientError({ status: 409, message: 'File changed', body: {} })
+      )
+      await render()
+      await edit('my edit')
+      await act(async () => latest.saveImmediately())
+      expect(latest.hasConflict).toBe(true)
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      mocks.query.content = 'my edit'
+      await render()
+      await advance(5000)
+      expect(latest.hasConflict).toBe(false)
+      expect(latest.isDirty).toBe(false)
+      expect(latest.saveStatus).toBe('idle')
+      expect(mocks.save).toHaveBeenCalledTimes(1)
+    })
+
+    it('saves again when a refused save only met a newer version of the text it started from', async () => {
+      mocks.save.mockRejectedValueOnce(
+        new ApiClientError({ status: 409, message: 'File changed', body: {} })
+      )
+      await render()
+      await edit('my edit')
+      await act(async () => latest.saveImmediately())
+      expect(latest.hasConflict).toBe(true)
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      await render()
+      expect(latest.hasConflict).toBe(false)
+      await advance(5000)
+      expect(mocks.save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ content: 'my edit', expectedUpdatedAt: V2 })
+      )
+    })
+
+    it('keeps typing when the saved bytes come back in their normalized form', async () => {
+      await render()
+      await edit('* item')
+      await act(async () => latest.saveImmediately())
+      await edit('* item two')
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      mocks.query.content = '- item'
+      await render()
+      expect(latest.hasConflict).toBe(false)
+      expect(latest.content).toBe('* item two')
+    })
+  })
+
+  it('keeps a recovered draft in conflict when the newer file is written again unchanged', async () => {
+    idbKeyvalMockFns.mockGet.mockResolvedValue({ content: 'my draft', savedContent: 'long gone' })
+    await render()
+    await advance(0)
+    expect(latest.hasConflict).toBe(true)
+    file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+    await render()
+    await advance(5000)
+    expect(latest.hasConflict).toBe(true)
+    expect(latest.content).toBe('my draft')
+    expect(mocks.save).not.toHaveBeenCalled()
   })
 })

@@ -41,7 +41,6 @@ export const freshserviceCreateProblemTool: ToolConfig<
       'priority',
       'status',
       'impact',
-      'dueBy',
     ]),
     workspaceId: FRESHSERVICE_WORKSPACE_PARAM,
   },

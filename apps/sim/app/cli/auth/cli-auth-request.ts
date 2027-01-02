@@ -86,7 +86,7 @@ export function resolveCliAuthRequest({
   ) {
     return {
       valid: false,
-      reason: `The key expiry must be a whole number of days from ${CLI_AUTH_MIN_EXPIRY_DAYS} to ${CLI_AUTH_MAX_EXPIRY_DAYS}.`,
+      reason: `Key expiry must be ${CLI_AUTH_MIN_EXPIRY_DAYS}–${CLI_AUTH_MAX_EXPIRY_DAYS} whole days.`,
     }
   }
 

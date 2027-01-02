@@ -51,6 +51,10 @@ vi.mock('@/lib/uploads/upload-session/cleanup', () => ({
   maybeCleanupLocalUploadArtifacts: vi.fn().mockResolvedValue({ scanned: 0, removed: 0 }),
 }))
 
+const { mockReadObjectHead } = vi.hoisted(() => ({
+  mockReadObjectHead: vi.fn<() => Promise<Buffer>>(),
+}))
+
 vi.mock('@/lib/uploads/upload-session/provider', () => ({
   abortProviderUpload: mockAbortProviderUpload,
   completeMultipartProviderUpload: mockCompleteMultipart,
@@ -60,6 +64,7 @@ vi.mock('@/lib/uploads/upload-session/provider', () => ({
   headProviderObject: mockHeadObject,
   initiateMultipartProviderUpload: mockInitiateMultipart,
   listMultipartProviderParts: mockListMultipartParts,
+  readProviderObjectHead: mockReadObjectHead,
   uploadStorageProvider: mockUploadStorageProvider,
 }))
 
@@ -115,6 +120,9 @@ const executorPrincipal: WorkflowExecutionDelegatedPrincipal = createExecutorPri
 describe('upload sessions', () => {
   beforeEach(() => {
     resetDbChainMock()
+    mockReadObjectHead.mockResolvedValue(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    )
     mockResolveBillingContext.mockResolvedValue({ workspaceId: WORKSPACE_ID })
     mockCheckStorageQuota.mockResolvedValue({ allowed: true })
     mockUploadStorageProvider.mockReturnValue('s3')
@@ -738,6 +746,39 @@ describe('upload sessions', () => {
     expect(finalize).toHaveBeenCalledOnce()
   })
 
+  it('refuses an uploaded program at completion and deletes it before any purpose uses it', async () => {
+    const session = sessionRecord({ fileName: 'invoice.pdf', contentType: 'application/pdf' })
+    mockHeadObject.mockResolvedValue(providerObject(session, 'version-1'))
+    const program = Buffer.alloc(0x100)
+    program.write('MZ', 0, 'latin1')
+    program.writeUInt32LE(0x80, 0x3c)
+    program.write('PE\0\0', 0x80, 'latin1')
+    mockReadObjectHead.mockResolvedValueOnce(program)
+    queueCompletionRows(session, 'version-1')
+    const finalize = vi.fn()
+
+    await expect(completeUploadSession({ session, finalize })).rejects.toMatchObject({
+      code: 'validation',
+    })
+    expect(finalize).not.toHaveBeenCalled()
+    expect(mockDeleteObjectVersion).toHaveBeenCalledWith(
+      expect.objectContaining({ key: FINAL_KEY, version: 'version-1' })
+    )
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'aborted' }))
+  })
+
+  it('lets a workflow run upload any file as its input', async () => {
+    const session = sessionRecord({ purpose: 'execution_attachment', fileName: 'sample.exe' })
+    mockHeadObject.mockResolvedValue(providerObject(session, 'version-1'))
+    queueCompletionRows(session, 'version-1')
+    const finalize = vi.fn().mockResolvedValue({ value: 'file-1' })
+
+    await expect(completeUploadSession({ session, finalize })).resolves.toMatchObject({
+      value: 'file-1',
+    })
+    expect(mockReadObjectHead).not.toHaveBeenCalled()
+  })
+
   it('rejects missing or incorrectly sized provider parts before completion', async () => {
     const session = sessionRecord({
       fileSize: UPLOAD_SESSION_PART_SIZE + 3,
@@ -1063,6 +1104,9 @@ function uploadRow(overrides: Record<string, unknown> = {}) {
 
 function rowGeometry(session: UploadSessionRecord): Record<string, unknown> {
   return {
+    purpose: session.purpose,
+    fileName: session.fileName,
+    contentType: session.contentType,
     method: session.method,
     providerUploadId: session.providerUploadId,
     providerObjectVersion: session.providerObjectVersion,

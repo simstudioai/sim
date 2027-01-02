@@ -1,5 +1,20 @@
-import { Chip, cn } from '@sim/emcn'
-import { ChevronLeft, ChevronRight, RefreshCw, ZoomIn, ZoomOut } from '@sim/emcn/icons'
+'use client'
+
+import {
+  Chip,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@sim/emcn'
+import { ChevronDown, ChevronLeft, ChevronRight, SelectAll, ZoomIn, ZoomOut } from '@sim/emcn/icons'
+import {
+  FileControls,
+  useFileControlsEdge,
+  useFileControlsHosted,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
+import { FindChip } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 
 interface PreviewNavigationControls {
   current: number
@@ -7,8 +22,6 @@ interface PreviewNavigationControls {
   label: string
   onPrevious: () => void
   onNext: () => void
-  canPrevious?: boolean
-  canNext?: boolean
 }
 
 interface PreviewZoomControls {
@@ -17,31 +30,46 @@ interface PreviewZoomControls {
   onZoomIn: () => void
   canZoomOut?: boolean
   canZoomIn?: boolean
-  onReset?: () => void
+  /** Scales the file back to fit its pane. */
+  onFit: () => void
 }
 
 interface PreviewToolbarProps {
+  /** Opens the file's find, as Cmd/Ctrl+F does. Shown in the host's bar only, like every file's find chip. */
+  onFind?: () => void
   navigation?: PreviewNavigationControls
   zoom?: PreviewZoomControls
-  className?: string
 }
 
-export function PreviewToolbar({ navigation, zoom, className }: PreviewToolbarProps) {
+/** The file's find, page and zoom controls: in the host's bar when it has one, else a line of their own. */
+export function PreviewToolbar({ onFind, navigation, zoom }: PreviewToolbarProps) {
+  const hosted = useFileControlsHosted()
+  const hostEdge = useFileControlsEdge()
+  /** A single page or slide has nowhere to go, so it draws no page controls. */
+  const pageNavigation = (edge?: 'start') =>
+    navigation && navigation.total > 1 && <PreviewNavigationControls {...navigation} edge={edge} />
+  if (hosted) {
+    return (
+      <FileControls>
+        {onFind && <FindChip onOpen={onFind} />}
+        {pageNavigation(onFind ? undefined : hostEdge)}
+        {zoom && <PreviewZoomMenu {...zoom} />}
+      </FileControls>
+    )
+  }
   return (
-    <div
-      className={cn(
-        'flex h-[41px] shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)] px-2 max-md:h-auto max-md:min-h-[45px] max-md:flex-wrap max-md:gap-x-2',
-        className
-      )}
-    >
-      <div className='flex items-center gap-1'>
-        {navigation && <PreviewNavigationControls {...navigation} />}
-      </div>
+    <div className='flex h-10.25 shrink-0 items-center justify-between bg-[var(--surface-1)] px-4 max-md:h-auto max-md:min-h-11.25 max-md:flex-wrap max-md:gap-x-2 md:px-page-inline'>
+      <div className='flex items-center gap-1'>{pageNavigation('start')}</div>
       <div className='flex items-center gap-1 max-md:ml-auto'>
-        {zoom && <PreviewZoomControls {...zoom} />}
+        {zoom && <PreviewZoomMenu {...zoom} edge='end' />}
       </div>
     </div>
   )
+}
+
+interface PreviewNavigationControlsProps extends PreviewNavigationControls {
+  /** The controls lead their row, so Previous's glyph sits on the content edge. */
+  edge?: 'start'
 }
 
 function PreviewNavigationControls({
@@ -50,48 +78,84 @@ function PreviewNavigationControls({
   label,
   onPrevious,
   onNext,
-  canPrevious = current > 1,
-  canNext = current < total,
-}: PreviewNavigationControls) {
+  edge,
+}: PreviewNavigationControlsProps) {
   return (
     <>
       <Chip
         leftIcon={ChevronLeft}
+        edge={edge}
         onClick={onPrevious}
-        disabled={!canPrevious}
+        disabled={current <= 1}
+        disabledReason={`Already on first ${label}`}
         aria-label={`Previous ${label}`}
       />
-      <span className='min-w-[4.5rem] text-center text-sm text-[var(--text-body)]'>
-        {total > 0 ? `${current} / ${total}` : '0 / 0'}
+      <span className='min-w-18 text-center text-sm text-[var(--text-primary)]'>
+        {current} / {total}
       </span>
       <Chip
         leftIcon={ChevronRight}
         onClick={onNext}
-        disabled={!canNext}
+        disabled={current >= total}
+        disabledReason={`Already on last ${label}`}
         aria-label={`Next ${label}`}
       />
     </>
   )
 }
 
-function PreviewZoomControls({
+interface PreviewZoomMenuProps extends PreviewZoomControls {
+  /** The chip ends its row, so its chevron sits on the content edge. */
+  edge?: 'end'
+}
+
+/**
+ * The zoom as one chip naming its level, opening Zoom in, Zoom out and Fit. Stepping keeps the menu
+ * open, so the level can be walked without reopening it.
+ */
+function PreviewZoomMenu({
   label,
   onZoomOut,
   onZoomIn,
   canZoomOut = true,
   canZoomIn = true,
-  onReset,
-}: PreviewZoomControls) {
+  onFit,
+  edge,
+}: PreviewZoomMenuProps) {
   return (
-    <>
-      {onReset && (
-        <Chip leftIcon={RefreshCw} mobileIconOnly onClick={onReset} aria-label='Reset zoom'>
-          Reset
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Chip rightIcon={ChevronDown} edge={edge} aria-label={`Zoom, ${label}`}>
+          {label}
         </Chip>
-      )}
-      <Chip leftIcon={ZoomOut} onClick={onZoomOut} disabled={!canZoomOut} aria-label='Zoom out' />
-      <span className='min-w-[3.25rem] text-center text-sm text-[var(--text-body)]'>{label}</span>
-      <Chip leftIcon={ZoomIn} onClick={onZoomIn} disabled={!canZoomIn} aria-label='Zoom in' />
-    </>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' width='menu'>
+        <DropdownMenuItem
+          disabled={!canZoomIn}
+          onSelect={(event) => {
+            event.preventDefault()
+            onZoomIn()
+          }}
+        >
+          <ZoomIn />
+          Zoom in
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={!canZoomOut}
+          onSelect={(event) => {
+            event.preventDefault()
+            onZoomOut()
+          }}
+        >
+          <ZoomOut />
+          Zoom out
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onFit}>
+          <SelectAll />
+          Fit
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

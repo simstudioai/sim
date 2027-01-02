@@ -35,7 +35,7 @@ on:
 # Pull requests cancel a superseded run; pushes never do, so a newer push cannot cut off a chart
 # publish already in flight.
 concurrency:
-  group: helm-${{ github.ref }}
+  group: helm-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

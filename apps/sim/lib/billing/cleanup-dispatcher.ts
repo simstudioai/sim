@@ -414,7 +414,11 @@ async function forEachCleanupChunk(
       for (const group of groups.values()) {
         if (shouldStop()) break
         for (const projectIds of chunkArray(group.projectIds ?? [], WORKSPACES_PER_CLEANUP_CHUNK))
-          await emitChunk({ ...group, projectIds })
+          await emitChunk({
+            ...group,
+            projectIds,
+            label: `${group.plan}/projects/${projectIds[0]}`,
+          })
       }
     }
   }
@@ -531,6 +535,11 @@ export async function dispatchCleanupJobs(jobType: CleanupJobType): Promise<{
         currentBatch.map((payload) => ({
           payload,
           options: {
+            // A cron caller that times out retries while this dispatch is still enqueueing; the
+            // key folds those retries into the runs already started. The TTL stays well under the
+            // shortest documented schedule (hourly), so the next scheduled tick still runs.
+            idempotencyKey: `${jobType}:${payload.label}`,
+            idempotencyKeyTTL: '15m',
             tags: [`plan:${payload.plan}`, `jobType:${jobType}`],
             concurrencyKey: getCleanupConcurrencyKey(jobType),
             region,

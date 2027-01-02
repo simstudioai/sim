@@ -125,9 +125,10 @@ import type {
 import { credentialProviderMatchesService, type ServiceProviderIdentity } from '@/lib/oauth'
 import { ServiceAccountTokenError } from '@/lib/oauth/credential-service'
 import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
-import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
+import { isRefused } from '@/lib/permission-groups/exemption-use.server'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
-import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import { getUserPermissionAccessForOrganization } from '@/lib/permission-groups/resolve.server'
 import {
   connectorAuthModeLabel,
   connectorUsesCredential,
@@ -135,6 +136,7 @@ import {
   isConnectorCredentialTypeAllowed,
 } from '@/connectors/auth'
 import { discoveryReference } from '@/connectors/gitlab/permission-config/discovery'
+import { changesKeyDestination } from '@/connectors/key-destination'
 import { getConnectorMeta } from '@/connectors/registry'
 import type { ConnectorAuthConfig } from '@/connectors/types'
 import { PER_MEMBER_LISTING_CONTEXT } from '@/connectors/utils'
@@ -255,13 +257,14 @@ export async function assertConnectorTypeAllowed(
   const userId = resolvePrincipalSubjectUserId(principal)
   if (!userId) return
   const grants = principalHoldsGrants(principal, userId)
-  const config =
+  const access =
     scope.kind === 'organization'
-      ? await getUserPermissionConfigForOrganization(scope.organizationId, grants ? userId : null)
-      : await resolvePermissionGroupConfig(userId, scope.workspaceId, undefined, { grants })
-  if (!config || !CONNECTOR_ALLOWLIST_RULE.deniedBy(config, connectorType)) return
-
-  refuseCapability('knowledge.connectors')
+      ? await getUserPermissionAccessForOrganization(scope.organizationId, grants ? userId : null)
+      : await resolvePermissionGroupAccess(userId, scope.workspaceId, undefined, { grants })
+  const refused = isRefused(access, 'knowledge.connectors', (config) =>
+    CONNECTOR_ALLOWLIST_RULE.deniedBy(config, connectorType)
+  )
+  if (refused) refuseCapability('knowledge.connectors')
 }
 
 export function requireSuccessfulOutcome<T extends object>(
@@ -456,6 +459,21 @@ export async function validateConnectorSourceConfig(input: {
     if (!input.connector.encryptedApiKey && !apiKeyConfig?.optional) {
       return {
         message: 'API key not found. Please reconfigure the connector.',
+        errorCode: 'validation',
+      }
+    }
+    if (
+      input.connector.encryptedApiKey &&
+      !input.permissionChange?.encryptedApiKey &&
+      changesKeyDestination(
+        apiKeyConfig?.keyDestination,
+        input.connector.sourceConfig as Record<string, unknown>,
+        input.sourceConfig
+      )
+    ) {
+      return {
+        message:
+          'The saved key only works with the server it was added for. To use a different server, add it as a new source.',
         errorCode: 'validation',
       }
     }
@@ -1464,7 +1482,7 @@ export const updateKnowledgeConnectorDocuments = defineAuthorizedKnowledgeUseCas
     const documentIds = [...new Set(input.documentIds)]
     const restoring = input.operation === 'restore'
     if (restoring && !requiresConnectorIndexing(context.knowledgeBase.isSearchIndex)) {
-      throw new OrchestrationError('validation', 'This search index is inactive; use Sim Search.')
+      throw new OrchestrationError('validation', 'This search index is inactive. Use Sim Search')
     }
     const access = await context.access.get()
     const updated = await db.transaction(async (tx) => {

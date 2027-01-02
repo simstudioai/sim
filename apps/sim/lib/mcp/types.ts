@@ -36,6 +36,15 @@ export interface McpServerConfig {
   updatedAt?: string
 }
 
+/** A server config whose `{{NAME}}` references are still to be resolved. */
+export interface AuthoredMcpServerConfig extends McpServerConfig {
+  /**
+   * The person who last changed `url` or a header, null when a workspace API key did. They chose
+   * where a secret is sent, so a reference resolves only to one they may use.
+   */
+  configuredBy: string | null
+}
+
 export interface McpVersionInfo {
   supported: string[]
   preferred: string
@@ -207,16 +216,52 @@ export class McpOauthAuthorizationRequiredError extends McpError {
 }
 
 /**
+ * Whose access an MCP connection uses, and whether it may read their personal secrets. Required
+ * wherever a server's config resolves, so no caller lends personal secrets by omission.
+ */
+export interface McpCredentialIdentity {
+  userId: string
+  /** Nobody is acting for themselves, so `{{NAME}}` resolves workspace secrets only. */
+  workspaceSecretsOnly: boolean
+}
+
+function missingVarsRemedy(
+  plural: boolean,
+  configuredBy: string | null,
+  { userId, workspaceSecretsOnly }: McpCredentialIdentity
+): string {
+  const variables = plural ? 'these variables' : 'this variable'
+  if (configuredBy === null) {
+    return `Please set ${variables} as workspace secrets. Nobody is recorded as having set up this server, so it can't use personal secrets.`
+  }
+  if (configuredBy !== userId) {
+    return `This server's URL and headers were last set by someone else, so they can use only workspace secrets that person may use. To fix it, set ${variables} as workspace secrets, then have someone who may use them add any extra header to the server and save. They can remove that header afterwards.`
+  }
+  return workspaceSecretsOnly
+    ? `Please set ${variables} as workspace secrets. MCP servers use personal secrets only when their owner is running the workflow or chatting.`
+    : `Please set ${variables} in your workspace or personal environment settings.`
+}
+
+/**
  * The server's stored config references environment variables the workspace or its owner has not
  * set. The author fixes it by setting them, so it is a {@link UserFailure}.
  */
 export class McpMissingEnvVarsError extends UserFailure {
-  constructor(missingVars: string[]) {
+  /** Another person may still reach the server, so this must not mark it failing for everyone. */
+  readonly callerSpecific: boolean
+
+  constructor(
+    missingVars: string[],
+    { configuredBy }: Pick<AuthoredMcpServerConfig, 'configuredBy'>,
+    identity: McpCredentialIdentity
+  ) {
+    const plural = missingVars.length > 1
+    const remedy = missingVarsRemedy(plural, configuredBy, identity)
     super(
-      `Missing required environment variable${missingVars.length > 1 ? 's' : ''}: ${missingVars.join(', ')}. ` +
-        `Please set ${missingVars.length > 1 ? 'these variables' : 'this variable'} in your workspace or personal environment settings.`
+      `Missing required environment variable${plural ? 's' : ''}: ${missingVars.join(', ')}. ${remedy}`
     )
     this.name = 'McpMissingEnvVarsError'
+    this.callerSpecific = identity.workspaceSecretsOnly || configuredBy !== identity.userId
   }
 }
 
@@ -267,9 +312,10 @@ export interface McpClientOptions {
 
 export interface ToolsChangedEvent {
   serverId: string
-  serverName: string
   workspaceId: string
   timestamp: number
+  /** The server was edited or deleted, so connections opened with its old settings must close. */
+  settingsChanged?: boolean
 }
 
 export interface ManagedConnectionState {
@@ -279,6 +325,8 @@ export interface ManagedConnectionState {
   userId: string
   connected: boolean
   supportsListChanged: boolean
+  /** The stored settings it was opened with; see `McpConnectionManager.connect`. */
+  settings: string
   reconnectAttempts: number
   lastActivity: number
 }

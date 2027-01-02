@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipConfirmModal, ChipModalError } from '@sim/emcn'
+import { ChipConfirmModal } from '@sim/emcn'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { useUpdateOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 
@@ -8,44 +8,37 @@ interface OrganizationSlackAccountRemovalProps {
   organizationId: string
   group: NonNullable<OrganizationAccountsSettings['credentialGroup']>
   onClose: () => void
-  onRemoved: () => void
 }
 
 export function OrganizationSlackAccountRemoval({
   organizationId,
   group,
   onClose,
-  onRemoved,
 }: OrganizationSlackAccountRemovalProps) {
   const update = useUpdateOrganizationAccounts()
   return (
     <ChipConfirmModal
       open
       onOpenChange={(open) => {
-        if (!open && !update.isPending) onClose()
+        if (!open) onClose()
       }}
-      title='Remove Slack app setup?'
-      text='This disconnects your organization’s Slack accounts and clears their saved app configuration. Remove any connections using these accounts first.'
+      title='Remove Slack app setup'
+      text="Your organization's Slack accounts are disconnected and their app configuration is cleared. Remove connections that use them first"
       confirm={{
         label: 'Remove',
+        pendingLabel: 'Removing…',
         variant: 'destructive',
-        pending: update.isPending,
         onClick: () =>
-          update.mutate(
-            {
-              organizationId,
-              groupId: group.id,
-              update: {
-                options: group.options
-                  .filter((option) => option.provider !== 'slack')
-                  .map(({ id, provider, label, required }) => ({ id, provider, label, required })),
-              },
+          update.mutateAsync({
+            organizationId,
+            groupId: group.id,
+            update: {
+              options: group.options
+                .filter((option) => option.provider !== 'slack')
+                .map(({ id, provider, label, required }) => ({ id, provider, label, required })),
             },
-            { onSuccess: onRemoved }
-          ),
+          }),
       }}
-    >
-      <ChipModalError>{update.error?.message}</ChipModalError>
-    </ChipConfirmModal>
+    />
   )
 }

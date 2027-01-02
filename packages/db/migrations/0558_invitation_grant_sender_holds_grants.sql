@@ -1,0 +1,1 @@
+ALTER TABLE "invitation_workspace_grant" ADD COLUMN IF NOT EXISTS "sender_holds_grants" boolean DEFAULT true NOT NULL;

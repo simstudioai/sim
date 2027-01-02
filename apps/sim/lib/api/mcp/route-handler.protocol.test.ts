@@ -1,4 +1,8 @@
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import {
+  Client,
+  type ListChangedHandlers,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client'
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/client/validators/ajv'
 import { Client as LegacyClient } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport as LegacyStreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
@@ -67,11 +71,11 @@ function routeFetch(log: Array<{ method: string; rpc?: string; status: number }>
   }
 }
 
-function modernClient(mode: 'auto' | { pin: string }) {
+function modernClient(mode: 'auto' | { pin: string }, listChanged?: ListChangedHandlers) {
   const log: Array<{ method: string; rpc?: string; status: number }> = []
   const client = new Client(
     { name: 'modern-test', version: '1.0.0' },
-    { versionNegotiation: { mode } }
+    { versionNegotiation: { mode }, listChanged }
   )
   const transport = new StreamableHTTPClientTransport(URL_, {
     fetch: routeFetch(log),
@@ -279,6 +283,23 @@ describe('Sim MCP protocol eras', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('application/json')
     expect(await response.json()).toMatchObject({ id: 1, error: { code: -32603 } })
+  })
+
+  it('tells both eras its tool list never changes, so a client listening for changes opens no subscription', async () => {
+    const modern = modernClient('auto', { tools: { onChanged: () => {} } })
+    const legacy = legacyClient()
+    await modern.client.connect(modern.transport)
+    await legacy.client.connect(legacy.transport)
+    try {
+      expect(modern.client.getServerCapabilities()?.tools?.listChanged).toBe(false)
+      expect(legacy.client.getServerCapabilities()?.tools?.listChanged).toBe(false)
+      await modern.client.listTools()
+      expect(modern.log.map((exchange) => exchange.rpc)).not.toContain('subscriptions/listen')
+      expect(modern.log.every((exchange) => exchange.status < 400)).toBe(true)
+    } finally {
+      await modern.client.close()
+      await legacy.client.close()
+    }
   })
 
   it('answers an unknown protocol revision with the versions it serves, logged as expected', async () => {

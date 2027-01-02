@@ -314,33 +314,6 @@ export const GoogleSheetsBlock: BlockConfig = {
       title: 'Range',
       type: 'short-input',
       placeholder: 'Sheet name and cell range (e.g., Sheet1!A1:D10)',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a valid Google Sheets range based on the user's description.
-
-### VALID FORMATS
-1. Sheet name only (for appending to end): Sheet1
-2. Full range (for reading/writing specific cells): Sheet1!A1:D10
-
-### RANGE RULES
-- Sheet names with spaces must be quoted: 'My Sheet'!A1:B10
-- Column letters are uppercase: A, B, C, ... Z, AA, AB, etc.
-- Row numbers start at 1 (not 0)
-- Range format: SheetName!StartCell:EndCell (e.g., Sheet1!A2:C10)
-- For a single column: Sheet1!A:A
-- For a single row: Sheet1!1:1
-
-### EXAMPLES
-- "the first sheet" -> Sheet1
-- "data sheet from A1 to E100" -> 'Data Sheet'!A1:E100
-- "append to orders sheet" -> Orders
-- "cells A1 through C50 on Sheet2" -> Sheet2!A1:C50
-- "column A of inventory" -> Inventory!A:A
-- "just the headers row" -> Sheet1!1:1
-
-Return ONLY the range string - no explanations, no quotes around the entire output, no extra text.`,
-        placeholder: 'Describe the range (e.g., "all data from Sheet1" or "A1 to D50")...',
-      },
     },
     {
       id: 'values',
@@ -350,22 +323,6 @@ Return ONLY the range string - no explanations, no quotes around the entire outp
         'Enter values as JSON array of arrays (e.g., [["A1", "B1"], ["A2", "B2"]]) or an array of objects (e.g., [{"name":"John", "age":30}, {"name":"Jane", "age":25}])',
       condition: { field: 'operation', value: 'write' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Google Sheets data as a JSON array based on the user's description.
-
-Format options:
-1. Array of arrays: [["Header1", "Header2"], ["Value1", "Value2"]]
-2. Array of objects: [{"column1": "value1", "column2": "value2"}]
-
-Examples:
-- "sales data with product and revenue columns" -> [["Product", "Revenue"], ["Widget A", 1500], ["Widget B", 2300]]
-- "list of employees with name and email" -> [{"name": "John Doe", "email": "john@example.com"}, {"name": "Jane Smith", "email": "jane@example.com"}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the data you want to write...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'valueInputOption',
@@ -385,22 +342,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         'Enter values as JSON array of arrays (e.g., [["A1", "B1"], ["A2", "B2"]]) or an array of objects (e.g., [{"name":"John", "age":30}, {"name":"Jane", "age":25}])',
       condition: { field: 'operation', value: 'update' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Google Sheets data as a JSON array based on the user's description.
-
-Format options:
-1. Array of arrays: [["Header1", "Header2"], ["Value1", "Value2"]]
-2. Array of objects: [{"column1": "value1", "column2": "value2"}]
-
-Examples:
-- "update with new prices" -> [["Product", "Price"], ["Widget A", 29.99], ["Widget B", 49.99]]
-- "quarterly targets" -> [{"Q1": 10000, "Q2": 12000, "Q3": 15000, "Q4": 18000}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the data you want to update...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'valueInputOption',
@@ -420,22 +361,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         'Enter values as JSON array of arrays (e.g., [["A1", "B1"], ["A2", "B2"]]) or an array of objects (e.g., [{"name":"John", "age":30}, {"name":"Jane", "age":25}])',
       condition: { field: 'operation', value: 'append' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Google Sheets data as a JSON array based on the user's description.
-
-Format options:
-1. Array of arrays: [["Value1", "Value2"], ["Value3", "Value4"]]
-2. Array of objects: [{"column1": "value1", "column2": "value2"}]
-
-Examples:
-- "add new sales record" -> [["2024-01-15", "Widget Pro", 5, 249.99]]
-- "append customer info" -> [{"name": "Acme Corp", "contact": "John Smith", "status": "Active"}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the data you want to append...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'valueInputOption',
@@ -754,32 +679,6 @@ export const GoogleSheetsV2Block: BlockConfig = {
       type: 'short-input',
       placeholder: 'Cell range (e.g., A1:D10). Defaults to A1 for write.',
       condition: { field: 'operation', value: ['read', 'write', 'update', 'clear'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a valid cell range based on the user's description.
-
-### VALID FORMATS
-- Single cell: A1
-- Range: A1:D10
-- Entire column: A:A
-- Entire row: 1:1
-- Multiple columns: A:D
-- Multiple rows: 1:10
-
-### RANGE RULES
-- Column letters are uppercase: A, B, C, ... Z, AA, AB, etc.
-- Row numbers start at 1 (not 0)
-
-### EXAMPLES
-- "first 100 rows" -> A1:Z100
-- "cells A1 through C50" -> A1:C50
-- "column A" -> A:A
-- "just the headers row" -> 1:1
-- "first cell" -> A1
-
-Return ONLY the range string - no sheet name, no explanations, no quotes.`,
-        placeholder: 'Describe the range (e.g., "first 50 rows" or "column A")...',
-      },
     },
     {
       id: 'filterColumn',
@@ -862,22 +761,6 @@ Return ONLY the range string - no sheet name, no explanations, no quotes.`,
         'Enter values as JSON array of arrays (e.g., [["A1", "B1"], ["A2", "B2"]]) or an array of objects (e.g., [{"name":"John", "age":30}])',
       condition: { field: 'operation', value: 'write' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Google Sheets data as a JSON array based on the user's description.
-
-Format options:
-1. Array of arrays: [["Header1", "Header2"], ["Value1", "Value2"]]
-2. Array of objects: [{"column1": "value1", "column2": "value2"}]
-
-Examples:
-- "sales data with product and revenue columns" -> [["Product", "Revenue"], ["Widget A", 1500], ["Widget B", 2300]]
-- "list of employees with name and email" -> [{"name": "John Doe", "email": "john@example.com"}, {"name": "Jane Smith", "email": "jane@example.com"}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the data you want to write...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'valueInputOption',
@@ -914,22 +797,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         'Enter values as JSON array of arrays (e.g., [["A1", "B1"], ["A2", "B2"]]) or an array of objects',
       condition: { field: 'operation', value: 'update' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Google Sheets data as a JSON array based on the user's description.
-
-Format options:
-1. Array of arrays: [["Header1", "Header2"], ["Value1", "Value2"]]
-2. Array of objects: [{"column1": "value1", "column2": "value2"}]
-
-Examples:
-- "update with new prices" -> [["Product", "Price"], ["Widget A", 29.99], ["Widget B", 49.99]]
-- "quarterly targets" -> [{"Q1": 10000, "Q2": 12000, "Q3": 15000, "Q4": 18000}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the data you want to update...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'values',
@@ -939,22 +806,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         'Enter values as JSON array of arrays (e.g., [["A1", "B1"], ["A2", "B2"]]) or an array of objects',
       condition: { field: 'operation', value: 'append' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Google Sheets data as a JSON array based on the user's description.
-
-Format options:
-1. Array of arrays: [["Value1", "Value2"], ["Value3", "Value4"]]
-2. Array of objects: [{"column1": "value1", "column2": "value2"}]
-
-Examples:
-- "add new sales record" -> [["2024-01-15", "Widget Pro", 5, 249.99]]
-- "append customer info" -> [{"name": "Acme Corp", "contact": "John Smith", "status": "Active"}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the data you want to append...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'insertDataOption',
@@ -989,33 +840,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         'JSON array of ranges to read (e.g., ["Sheet1!A1:D10", "Sheet2!A1:B5"]). Include sheet name in each range.',
       condition: { field: 'operation', value: 'batch_get' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Google Sheets ranges based on the user's description.
-
-### FORMAT
-Return a JSON array of range strings. Each range must include the sheet name.
-Format: ["SheetName!CellRange", "SheetName!CellRange", ...]
-
-### RANGE RULES
-- Always include sheet name: Sheet1!A1:D10 (not just A1:D10)
-- Sheet names with spaces must be quoted: 'My Sheet'!A1:B10
-- Column letters are uppercase: A, B, C, ... Z, AA, AB
-- Row numbers start at 1
-- For entire column: Sheet1!A:A
-- For entire row: Sheet1!1:1
-
-### EXAMPLES
-- "all data from Sales and the summary from Reports" -> ["Sales!A1:Z1000", "Reports!A1:D20"]
-- "first 100 rows from Sheet1 and Sheet2" -> ["Sheet1!A1:Z100", "Sheet2!A1:Z100"]
-- "headers from all three sheets" -> ["Sheet1!1:1", "Sheet2!1:1", "Sheet3!1:1"]
-- "column A from Products and Orders" -> ["Products!A:A", "Orders!A:A"]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder:
-          'Describe the ranges you want to read (e.g., "all data from Sales and summary from Reports")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'batchData',
@@ -1025,37 +849,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         'JSON array of {range, values} objects (e.g., [{"range": "Sheet1!A1:B2", "values": [["A","B"],["C","D"]]}])',
       condition: { field: 'operation', value: 'batch_update' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of data updates for Google Sheets based on the user's description.
-
-### FORMAT
-Return a JSON array where each item has:
-- "range": The target range including sheet name (e.g., "Sheet1!A1:B2")
-- "values": A 2D array of values to write
-
-Format: [{"range": "SheetName!CellRange", "values": [[row1], [row2], ...]}, ...]
-
-### RANGE RULES
-- Always include sheet name: Sheet1!A1:D10
-- Sheet names with spaces must be quoted: 'My Sheet'!A1:B10
-- The range size should match the values array dimensions
-
-### EXAMPLES
-- "set headers to Name, Email, Phone in Sheet1 and Status, Date in Sheet2" ->
-  [{"range": "Sheet1!A1:C1", "values": [["Name", "Email", "Phone"]]}, {"range": "Sheet2!A1:B1", "values": [["Status", "Date"]]}]
-
-- "add totals row in A10 of Sales with formula" ->
-  [{"range": "Sales!A10:B10", "values": [["Total", "=SUM(B1:B9)"]]}]
-
-- "update the first three rows of data in Products" ->
-  [{"range": "Products!A2:C4", "values": [["Widget", 10, 29.99], ["Gadget", 5, 49.99], ["Tool", 20, 9.99]]}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder:
-          'Describe the updates (e.g., "set headers in Sheet1 and add totals in Sheet2")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'ranges',
@@ -1065,34 +858,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         'JSON array of ranges to clear (e.g., ["Sheet1!A1:D10", "Sheet2!A1:B5"]). Include sheet name in each range.',
       condition: { field: 'operation', value: 'batch_clear' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Google Sheets ranges to clear based on the user's description.
-
-### FORMAT
-Return a JSON array of range strings. Each range must include the sheet name.
-Format: ["SheetName!CellRange", "SheetName!CellRange", ...]
-
-### RANGE RULES
-- Always include sheet name: Sheet1!A1:D10 (not just A1:D10)
-- Sheet names with spaces must be quoted: 'My Sheet'!A1:B10
-- Column letters are uppercase: A, B, C, ... Z, AA, AB
-- Row numbers start at 1
-- For entire column: Sheet1!A:A
-- For entire row: Sheet1!1:1
-- For entire sheet: Sheet1!A:ZZ (or use large range)
-
-### EXAMPLES
-- "clear all data from Sales and Reports" -> ["Sales!A1:ZZ10000", "Reports!A1:ZZ10000"]
-- "clear rows 2-100 from Sheet1 and Sheet2, keep headers" -> ["Sheet1!A2:ZZ100", "Sheet2!A2:ZZ100"]
-- "clear column A from Products and Orders" -> ["Products!A:A", "Orders!A:A"]
-- "clear the summary section in Reports" -> ["Reports!A1:D20"]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder:
-          'Describe the ranges to clear (e.g., "clear all data from Sales and Reports, keep headers")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sheetId',

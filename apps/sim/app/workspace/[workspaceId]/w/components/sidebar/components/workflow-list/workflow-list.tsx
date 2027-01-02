@@ -4,6 +4,10 @@ import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import { cn } from '@sim/emcn'
 import { useShallow } from 'zustand/react/shallow'
 import { buildFolderTree, getFolderPath } from '@/lib/folders/tree'
+import {
+  buildDescendantIndex,
+  buildMoveOptionsExcludingSubtrees,
+} from '@/app/workspace/[workspaceId]/components/folders'
 import { EmptyAreaContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/empty-area-context-menu'
 import { FolderItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/folder-item/folder-item'
 import { WorkflowItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/workflow-item/workflow-item'
@@ -58,7 +62,7 @@ const DropIndicatorLine = memo(function DropIndicatorLine({
       className='pointer-events-none absolute right-0 left-0 z-20'
       style={{ ...positionStyle, paddingLeft: `${level * TREE_SPACING.INDENT_PER_LEVEL}px` }}
     >
-      <div className='h-[2px] rounded-full bg-[var(--text-subtle)]' />
+      <div className='h-0.5 bg-[var(--brand-blue)]' />
     </div>
   )
 })
@@ -104,6 +108,7 @@ export const WorkflowList = memo(function WorkflowList({
     createEdgeDropZone,
     handleDragStart,
     handleDragEnd,
+    moveSelection,
   } = useDragDrop({ disabled: !canReorder })
 
   useEffect(() => {
@@ -345,6 +350,21 @@ export const WorkflowList = memo(function WorkflowList({
   const activeWorkflowIdRef = useRef(workflowId)
   activeWorkflowIdRef.current = workflowId
 
+  /** Read through a ref so a folder change doesn't re-render every row through the list context. */
+  const folderMapRef = useRef(folderMap)
+  folderMapRef.current = folderMap
+  /** A locked folder and everything under it refuse new items, so neither is a destination. */
+  const getMoveOptions = useCallback((excludeFolderIds: readonly string[]) => {
+    const folders = Object.values(folderMapRef.current)
+    const lockedFolderIds = folders.filter((folder) => folder.locked).map((folder) => folder.id)
+    return buildMoveOptionsExcludingSubtrees({
+      folders,
+      rootLabel: 'Workflows',
+      excludeFolderIds: [...excludeFolderIds, ...lockedFolderIds],
+      descendantsByFolderId: buildDescendantIndex(folders),
+    })
+  }, [])
+
   const listContextValue = useSidebarListContextValue({
     isAnyDragActive: isDragging,
     dragDisabled,
@@ -353,6 +373,8 @@ export const WorkflowList = memo(function WorkflowList({
     onFolderClick: handleFolderClick,
     onItemDragStart: handleDragStart,
     onItemDragEnd: handleDragEnd,
+    getMoveOptions,
+    onMoveSelection: moveSelection,
   })
 
   const isWorkflowActive = useCallback((wfId: string) => wfId === workflowId, [workflowId])
@@ -446,8 +468,8 @@ export const WorkflowList = memo(function WorkflowList({
           <DropIndicatorLine show={showBefore} level={level} position='before' />
           <div
             className={cn(
-              'pointer-events-none absolute inset-0 z-10 rounded-sm',
-              showInside && isDragging ? 'bg-[var(--text-subtle)] opacity-10' : 'hidden'
+              'pointer-events-none absolute inset-0 z-10 rounded-md',
+              showInside && isDragging ? 'bg-[var(--text-muted)] opacity-10' : 'hidden'
             )}
           />
           <div
@@ -471,7 +493,7 @@ export const WorkflowList = memo(function WorkflowList({
                     : renderWorkflowItem(item.data as WorkflowMetadata, level + 1, folder.id)
                 )}
                 {!hasChildren && isDragging && (
-                  <div className='h-[24px]' {...createEmptyFolderDropZone(folder.id)} />
+                  <div className='h-6' {...createEmptyFolderDropZone(folder.id)} />
                 )}
               </div>
             </div>
@@ -540,12 +562,7 @@ export const WorkflowList = memo(function WorkflowList({
 
   const handleContainerContextMenu = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      const target = e.target as HTMLElement
-      const isOnEmptyArea =
-        target === e.currentTarget ||
-        target.classList.contains('space-y-0.5') ||
-        target.closest('[data-empty-area]')
-      if (!isOnEmptyArea) return
+      if (!(e.target instanceof Element) || !e.target.matches('[data-empty-area]')) return
       if (!onCreateWorkflow && !onCreateFolder) return
       handleEmptyAreaContextMenu(e)
     },
@@ -570,19 +587,19 @@ export const WorkflowList = memo(function WorkflowList({
         data-empty-area
       >
         <div
-          className={cn('relative flex-1 rounded-sm', !hasRootItems && 'min-h-[26px]')}
+          className={cn('relative flex-1 rounded-md', !hasRootItems && 'min-h-7.5')}
           {...rootDropZoneHandlers}
           data-empty-area
         >
           <div
             className={cn(
-              'pointer-events-none absolute inset-0 z-10 rounded-sm',
-              showRootInside && isDragging ? 'bg-[var(--text-subtle)] opacity-10' : 'hidden'
+              'pointer-events-none absolute inset-0 z-10 rounded-md',
+              showRootInside && isDragging ? 'bg-[var(--text-muted)] opacity-10' : 'hidden'
             )}
           />
           {isDragging && hasRootItems && (
             <div
-              className='absolute top-0 right-0 left-0 z-30 h-[12px]'
+              className='absolute top-0 right-0 left-0 z-30 h-3'
               {...createEdgeDropZone(firstItemId, 'before')}
             />
           )}
@@ -595,7 +612,7 @@ export const WorkflowList = memo(function WorkflowList({
           </div>
           {isDragging && hasRootItems && (
             <div
-              className='absolute right-0 bottom-0 left-0 z-30 h-[12px]'
+              className='absolute right-0 bottom-0 left-0 z-30 h-3'
               {...createEdgeDropZone(lastItemId, 'after')}
             />
           )}

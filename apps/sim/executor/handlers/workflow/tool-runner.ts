@@ -101,6 +101,8 @@ export async function runWorkflowTool(
     piiBlockOutputRedaction?: PiiBlockOutputRedaction
     unrecordedModelCost?: UnrecordedModelCost
     sideEffects?: SideEffectPolicy
+    largeValueExecutionIds?: string[]
+    fileKeys?: string[]
   }
 ): Promise<ToolResponse> {
   if (!params.workflowId) {

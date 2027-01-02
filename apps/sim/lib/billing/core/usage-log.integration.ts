@@ -132,7 +132,7 @@ describe('Cumulative billing with PostgreSQL', () => {
     await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
     await connection.unsafe(`
       CREATE TABLE usage_log (
-        id text PRIMARY KEY, user_id text NOT NULL, category text NOT NULL,
+        id text PRIMARY KEY, user_id text, category text NOT NULL,
         source text NOT NULL, description text NOT NULL, metadata jsonb,
         cost numeric NOT NULL, event_key text, billing_entity_type text,
         billing_entity_id text, billing_period_start timestamp, billing_period_end timestamp,

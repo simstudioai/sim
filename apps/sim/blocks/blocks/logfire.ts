@@ -16,62 +16,6 @@ const toNumber = (value: unknown): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined
 }
 
-const LOGFIRE_QUERY_PROMPT = `You are an expert Pydantic Logfire analyst. Write read-only SQL SELECT queries against Logfire observability data based on the user's request.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the SQL query. Do not include any explanations, markdown formatting, comments, or additional text. Just the raw SQL query.
-
-### QUERY GUIDELINES
-1. **Syntax**: Logfire runs Apache DataFusion with PostgreSQL-compatible syntax
-2. **Tables**: \`records\` holds one row per span or log and is what you almost always want; \`metrics\` holds pre-aggregated numeric data
-3. **Time window**: Do NOT add a start_timestamp filter — the block sends the time window separately as min_timestamp/max_timestamp
-4. **Readability**: Format queries with proper indentation and spacing
-
-### RECORDS COLUMNS
-- Identity: span_name, message, kind (span, log, span_event), tags, attributes (JSON)
-- Severity: level — stored as an OpenTelemetry severity number but comparable to names, so \`level >= 'error'\` works. Project \`level_name(level)\` for a readable severity
-- Span tree: trace_id, span_id, parent_span_id
-- Timing: start_timestamp, end_timestamp, duration (seconds, null for logs)
-- Exceptions: is_exception, exception_type, exception_message, exception_stacktrace
-- Resource: service_name, service_version, deployment_environment, otel_scope_name
-- HTTP: http_route, http_method, url_path, url_full, http_response_status_code
-
-### LOGFIRE FEATURES
-- Extract JSON from attributes with the \`->>\` operator, e.g. \`attributes->>'user_id'\`
-- Use \`level_num('warn')\` to convert a name to its number, \`level_name(level)\` for the reverse
-- Errors that are exceptions: \`WHERE is_exception AND level >= 'error'\`
-
-### EXAMPLES
-
-**Recent errors**: "Show me the latest errors per service"
-→ SELECT start_timestamp, service_name, level_name(level) AS level, message, exception_type
-  FROM records
-  WHERE level >= 'error'
-  ORDER BY start_timestamp DESC;
-
-**Latency aggregation**: "What are my slowest operations by p95?"
-→ SELECT
-      span_name,
-      count(*) AS calls,
-      approx_percentile_cont(duration, 0.95) AS p95_seconds
-  FROM records
-  WHERE duration IS NOT NULL
-  GROUP BY span_name
-  ORDER BY p95_seconds DESC;
-
-**Exception breakdown**: "Group exceptions by type for the checkout service"
-→ SELECT exception_type, count(*) AS occurrences
-  FROM records
-  WHERE is_exception AND service_name = 'checkout-api'
-  GROUP BY exception_type
-  ORDER BY occurrences DESC;
-
-### REMEMBER
-Return ONLY the SQL query - no explanations, no markdown, no extra text.`
-
 const SEARCH_FILTER_FIELD = ['query', 'service', 'spanName'] as const
 
 export const LogfireBlock: BlockConfig = {
@@ -161,13 +105,6 @@ export const LogfireBlock: BlockConfig = {
       placeholder: "SELECT message, level_name(level) AS level FROM records WHERE level >= 'error'",
       condition: { field: 'operation', value: 'logfire_query' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: LOGFIRE_QUERY_PROMPT,
-        placeholder: 'Describe the Logfire data you want to query...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'query',
@@ -241,13 +178,6 @@ export const LogfireBlock: BlockConfig = {
         value: ['logfire_query', 'logfire_search_records', 'logfire_get_trace'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 UTC timestamp for the start of the requested time window. Return ONLY the timestamp string.',
-        placeholder: 'Describe the start of the time window...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'maxTimestamp',
@@ -259,13 +189,6 @@ export const LogfireBlock: BlockConfig = {
         value: ['logfire_query', 'logfire_search_records', 'logfire_get_trace'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 UTC timestamp for the end of the requested time window. Return ONLY the timestamp string.',
-        placeholder: 'Describe the end of the time window...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'limit',
@@ -285,21 +208,6 @@ export const LogfireBlock: BlockConfig = {
       placeholder: 'Europe/Paris',
       condition: { field: 'operation', value: 'logfire_query' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description into an IANA timezone identifier.
-
-Examples:
-- "New York" or "Eastern" -> America/New_York
-- "London" -> Europe/London
-- "Paris" -> Europe/Paris
-- "Tokyo" -> Asia/Tokyo
-- "UTC" or "GMT" -> UTC
-
-Return ONLY the IANA timezone string - no explanations or quotes.`,
-        placeholder: 'Describe the timezone (e.g., "New York", "Pacific time")...',
-        generationType: 'timezone',
-      },
     },
   ],
   tools: {

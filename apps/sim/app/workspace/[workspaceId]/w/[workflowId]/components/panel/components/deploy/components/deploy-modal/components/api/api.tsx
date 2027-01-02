@@ -1,23 +1,28 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import {
-  Button,
-  ChipButtonGroup,
-  ChipButtonGroupItem,
+  ChipDropdown,
+  type ChipDropdownOption,
+  ChipSwitch,
   Code,
-  Combobox,
+  CopyButton,
+  EmptyLine,
   Label,
-  Skeleton,
-  Tooltip,
 } from '@sim/emcn'
-import { Check, Clipboard } from '@sim/emcn/icons'
+import { type LoadErrorQuery, QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
 import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
   AGENT_STREAM_PROTOCOL_V1,
 } from '@/lib/workflows/streaming/agent-stream-protocol'
+import type { OutputWorkflowState } from '@/lib/workflows/streaming/nested-output-options'
+import { resolveOutputSelectorsLeniently } from '@/lib/workflows/streaming/resolve-output-selectors'
 import { OutputSelect } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/chat/components/output-select/output-select'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
+import type { WorkflowState } from '@/stores/workflows/workflow/types'
+
+const NO_LIVE_STATE: OutputWorkflowState = { blocks: {}, edges: [] }
 
 interface WorkflowDeploymentInfo {
   isDeployed: boolean
@@ -32,7 +37,11 @@ interface WorkflowDeploymentInfo {
 interface ApiDeployProps {
   workflowId: string | null
   deploymentInfo: WorkflowDeploymentInfo | null
+  /** The live version, which is what the API checks a public caller's selection against. */
+  deployedState?: WorkflowState | null
   isLoading: boolean
+  /** The deployment-info read, when it failed: shown as a load error, never as "not deployed". */
+  loadError: LoadErrorQuery | null
   needsRedeployment: boolean
   getInputFormatExample: (includeStreaming?: boolean) => string
   selectedStreamingOutputs: string[]
@@ -40,20 +49,21 @@ interface ApiDeployProps {
 }
 
 type AsyncExampleType = 'execute' | 'status' | 'rate-limits'
+
+const ASYNC_EXAMPLE_OPTIONS: ChipDropdownOption<AsyncExampleType>[] = [
+  { label: 'Start execution', value: 'execute' },
+  { label: 'Check status', value: 'status' },
+  { label: 'Usage limits', value: 'rate-limits' },
+]
+
 type CodeLanguage = 'curl' | 'python' | 'javascript' | 'typescript'
 
-type CopiedState = {
-  sync: boolean
-  stream: boolean
-  async: boolean
-}
-
-const LANGUAGE_LABELS: Record<CodeLanguage, string> = {
-  curl: 'cURL',
-  python: 'Python',
-  javascript: 'JavaScript',
-  typescript: 'TypeScript',
-}
+const LANGUAGE_OPTIONS: { value: CodeLanguage; label: string }[] = [
+  { value: 'curl', label: 'cURL' },
+  { value: 'python', label: 'Python' },
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'typescript', label: 'TypeScript' },
+]
 
 const LANGUAGE_SYNTAX: Record<CodeLanguage, 'python' | 'javascript' | 'json'> = {
   curl: 'javascript',
@@ -65,7 +75,9 @@ const LANGUAGE_SYNTAX: Record<CodeLanguage, 'python' | 'javascript' | 'json'> = 
 export function ApiDeploy({
   workflowId,
   deploymentInfo,
+  deployedState,
   isLoading,
+  loadError,
   needsRedeployment,
   getInputFormatExample,
   selectedStreamingOutputs,
@@ -73,13 +85,9 @@ export function ApiDeploy({
 }: ApiDeployProps) {
   const [asyncExampleType, setAsyncExampleType] = useState<AsyncExampleType>('execute')
   const [language, setLanguage] = useState<CodeLanguage>('curl')
-  const [copied, setCopied] = useState<CopiedState>({
-    sync: false,
-    stream: false,
-    async: false,
-  })
 
   const info = deploymentInfo ? { ...deploymentInfo, needsRedeployment } : null
+  const publicState = info?.isPublicApi ? (deployedState ?? NO_LIVE_STATE) : undefined
 
   /**
    * Thinking and tool frames come off the block's stream sink, independent of
@@ -108,8 +116,19 @@ export function ApiDeploy({
 
   const getStreamPayloadObject = (): Record<string, unknown> => {
     const payload: Record<string, unknown> = { ...getPayloadObject(), stream: true }
-    if (selectedStreamingOutputs && selectedStreamingOutputs.length > 0) {
-      payload.selectedOutputs = selectedStreamingOutputs
+    /** An output picked before access became public may be one the API refuses. */
+    const refused = publicState
+      ? resolveOutputSelectorsLeniently({
+          selectedOutputs: selectedStreamingOutputs,
+          currentBlocks: publicState.blocks,
+          publicAccess: { edges: publicState.edges },
+        }).rejected.map(({ selector }) => selector)
+      : []
+    const selectedOutputs = selectedStreamingOutputs.filter(
+      (selector) => !refused.includes(selector)
+    )
+    if (selectedOutputs.length > 0) {
+      payload.selectedOutputs = selectedOutputs
     }
     /** Paired with the protocol header, which the API requires alongside them. */
     if (hasAgentBlock) {
@@ -130,7 +149,7 @@ export function ApiDeploy({
         return `curl -X POST \\
 ${isPublic ? '' : '  -H "X-API-Key: $SIM_API_KEY" \\\n'}  -H "Content-Type: application/json" \\
   -d '${JSON.stringify(payload)}' \\
-  ${endpoint}`
+  "${endpoint}"`
 
       case 'python':
         return `import os
@@ -194,7 +213,7 @@ console.log(data);`
         return `curl -X POST \\
 ${isPublic ? '' : '  -H "X-API-Key: $SIM_API_KEY" \\\n'}${protocol.curl}  -H "Content-Type: application/json" \\
   -d '${JSON.stringify(payload)}' \\
-  ${endpoint}`
+  "${endpoint}"`
 
       case 'python':
         return `import os
@@ -274,7 +293,7 @@ while (true) {
   -H "X-API-Key: $SIM_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '${JSON.stringify(payload)}' \\
-  ${endpoint}`
+  "${endpoint}"`
 
           case 'python':
             return `import os
@@ -416,156 +435,107 @@ console.log(limits);`
     }
   }
 
-  const handleCopy = (key: keyof CopiedState, value: string) => {
-    navigator.clipboard.writeText(value)
-    setCopied((prev) => ({ ...prev, [key]: true }))
-    setTimeout(() => setCopied((prev) => ({ ...prev, [key]: false })), 2000)
-  }
-
-  if (isLoading || !info) {
+  if (isLoading) {
     return (
-      <div className='space-y-4'>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[62px]' />
-          <Skeleton className='h-[28px] w-[260px] rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[90px]' />
-          <Skeleton className='h-[120px] w-full rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[180px]' />
-          <Skeleton className='h-[160px] w-full rounded-sm' />
-        </div>
+      <div className='flex py-8'>
+        <LoadingStatus>Loading API details…</LoadingStatus>
       </div>
     )
+  }
+
+  if (loadError && !info) {
+    return <QueryLoadError query={loadError} fallback="Couldn't load API details" />
+  }
+
+  if (!info) {
+    return <EmptyLine>Deploy your workflow to call it as an API</EmptyLine>
   }
 
   return (
     <div className='space-y-4'>
       <div>
-        <div className='mb-[6.5px] flex items-center justify-between'>
-          <Label className='block pl-0.5 text-small'>Language</Label>
-        </div>
-        <ChipButtonGroup value={language} onValueChange={(val) => setLanguage(val as CodeLanguage)}>
-          {(Object.keys(LANGUAGE_LABELS) as CodeLanguage[]).map((lang) => (
-            <ChipButtonGroupItem key={lang} value={lang}>
-              {LANGUAGE_LABELS[lang]}
-            </ChipButtonGroupItem>
-          ))}
-        </ChipButtonGroup>
-      </div>
-
-      <div>
-        <div className='mb-[6.5px] flex items-center justify-between'>
-          <Label className='block pl-0.5 text-small'>Run workflow</Label>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                variant='ghost'
-                onClick={() => handleCopy('sync', getSyncCommand())}
-                aria-label='Copy command'
-                iconPadding='md'
-                className='-my-1.5'
-              >
-                {copied.sync ? <Check className='size-3' /> : <Clipboard className='size-3' />}
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content>
-              <span>{copied.sync ? 'Copied' : 'Copy'}</span>
-            </Tooltip.Content>
-          </Tooltip.Root>
-        </div>
-        <Code.Viewer
-          code={getSyncCommand()}
-          language={LANGUAGE_SYNTAX[language]}
-          wrapText
-          className='min-h-0! rounded-sm border border-[var(--border-1)]'
+        <ExampleHeader label='Language' />
+        <ChipSwitch
+          aria-label='Language'
+          value={language}
+          onChange={setLanguage}
+          options={LANGUAGE_OPTIONS}
         />
       </div>
 
       <div>
-        <div className='mb-[6.5px] flex items-center justify-between'>
-          <Label className='block pl-0.5 text-small'>Run workflow (stream response)</Label>
+        <ExampleHeader label='Run workflow'>
+          <CopyButton value={getSyncCommand()} label='Copy command' className='-my-1.5' />
+        </ExampleHeader>
+        <Code.Viewer
+          code={getSyncCommand()}
+          language={LANGUAGE_SYNTAX[language]}
+          wrapText
+          className='min-h-0 rounded-sm border border-[var(--border)]'
+        />
+      </div>
+
+      <div>
+        <ExampleHeader label='Run workflow (stream response)'>
           <div className='flex items-center gap-1.5'>
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Button
-                  variant='ghost'
-                  onClick={() => handleCopy('stream', getStreamCommand())}
-                  aria-label='Copy command'
-                  iconPadding='md'
-                  className='-my-1.5'
-                >
-                  {copied.stream ? <Check className='size-3' /> : <Clipboard className='size-3' />}
-                </Button>
-              </Tooltip.Trigger>
-              <Tooltip.Content>
-                <span>{copied.stream ? 'Copied' : 'Copy'}</span>
-              </Tooltip.Content>
-            </Tooltip.Root>
+            <CopyButton value={getStreamCommand()} label='Copy command' className='-my-1.5' />
             <OutputSelect
               workflowId={workflowId}
               selectedOutputs={selectedStreamingOutputs}
               onOutputSelect={onSelectedStreamingOutputsChange}
               placeholder='Select outputs'
+              publicState={publicState}
               valueMode='label'
               align='end'
+              variant='chip'
+              className='w-fit'
             />
           </div>
-        </div>
+        </ExampleHeader>
         <Code.Viewer
           code={getStreamCommand()}
           language={LANGUAGE_SYNTAX[language]}
           wrapText
-          className='min-h-0! rounded-sm border border-[var(--border-1)]'
+          className='min-h-0 rounded-sm border border-[var(--border)]'
         />
       </div>
 
       {!info.isPublicApi && (
         <div>
-          <div className='mb-[6.5px] flex items-center justify-between'>
-            <Label className='block pl-0.5 text-small'>Run workflow (async)</Label>
+          <ExampleHeader label='Run workflow (async)'>
             <div className='flex items-center gap-1.5'>
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <Button
-                    variant='ghost'
-                    onClick={() => handleCopy('async', getAsyncCommand())}
-                    aria-label='Copy command'
-                    iconPadding='md'
-                    className='-my-1.5'
-                  >
-                    {copied.async ? <Check className='size-3' /> : <Clipboard className='size-3' />}
-                  </Button>
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                  <span>{copied.async ? 'Copied' : 'Copy'}</span>
-                </Tooltip.Content>
-              </Tooltip.Root>
-              <Combobox
-                size='sm'
-                className='w-fit! min-w-[100px] rounded-md px-[9px] py-0.5!'
-                options={[
-                  { label: 'Start execution', value: 'execute' },
-                  { label: 'Check status', value: 'status' },
-                  { label: 'Usage limits', value: 'rate-limits' },
-                ]}
-                value={asyncExampleType}
-                onChange={(value) => setAsyncExampleType(value as AsyncExampleType)}
+              <CopyButton value={getAsyncCommand()} label='Copy command' className='-my-1.5' />
+              <ChipDropdown
                 align='end'
-                dropdownWidth={160}
+                options={ASYNC_EXAMPLE_OPTIONS}
+                value={asyncExampleType}
+                onChange={setAsyncExampleType}
               />
             </div>
-          </div>
+          </ExampleHeader>
           <Code.Viewer
             code={getAsyncCommand()}
             language={LANGUAGE_SYNTAX[language]}
             wrapText
-            className='min-h-0! rounded-sm border border-[var(--border-1)]'
+            className='min-h-0 rounded-sm border border-[var(--border)]'
           />
         </div>
       )}
+    </div>
+  )
+}
+
+interface ExampleHeaderProps {
+  label: string
+  children?: ReactNode
+}
+
+/** A code example's title line, with its copy and option controls on the right. */
+function ExampleHeader({ label, children }: ExampleHeaderProps) {
+  return (
+    <div className='mb-2 flex items-center justify-between'>
+      <Label className='block text-control font-medium'>{label}</Label>
+      {children}
     </div>
   )
 }

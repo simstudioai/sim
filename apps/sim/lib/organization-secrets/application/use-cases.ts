@@ -50,7 +50,7 @@ export const configureOrganizationSecretSource = defineOrganizationConfiguration
     action: AuditAction.ENVIRONMENT_UPDATED,
     resourceType: AuditResourceType.ENVIRONMENT,
     resourceId: result.source.id,
-    description: 'Configured Generic Secrets source',
+    description: 'Configured Generic secrets source',
     metadata: { mode: result.source.mode },
   }),
 })
@@ -65,7 +65,7 @@ export const removeOrganizationSecretSource = defineOrganizationConfigurationUse
     action: AuditAction.ENVIRONMENT_DELETED,
     resourceType: AuditResourceType.ENVIRONMENT,
     resourceId: input.sourceId,
-    description: 'Removed Generic Secrets source',
+    description: 'Removed Generic secrets source',
   }),
 })
 
@@ -106,7 +106,7 @@ export const saveOrganizationSecrets = defineOrganizationConfigurationUseCase({
           action: AuditAction.ENVIRONMENT_UPDATED,
           resourceType: AuditResourceType.ENVIRONMENT,
           resourceId: input.sourceId,
-          description: 'Updated Generic Secrets',
+          description: 'Updated Generic secrets',
           metadata: { mode: input.mode, keys: result.changedNames },
         }
       : undefined,

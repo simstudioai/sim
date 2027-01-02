@@ -12,6 +12,7 @@ import {
   mergeAndRedactPersistedBlocks,
   redactSensitiveContent,
 } from '@/lib/mothership/chat/sim-key-redaction'
+import { turnOf } from '@/lib/mothership/chat/turn-start'
 import { CopilotChatFinalizeOutcome } from '@/lib/mothership/observability/trace-attribute-values'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
@@ -173,7 +174,7 @@ export async function finalizeAssistantTurn({
         const canAppendAssistant =
           !alreadyHasResponse &&
           lastMessage?.role === 'user' &&
-          (lastMessage.messageId === userMessageId || lastMessage.streamId === userMessageId)
+          turnOf({ ...lastMessage, id: lastMessage.messageId }) === userMessageId
 
         const updateWhere = userId
           ? and(eq(copilotChats.id, chatId), eq(copilotChats.userId, userId))

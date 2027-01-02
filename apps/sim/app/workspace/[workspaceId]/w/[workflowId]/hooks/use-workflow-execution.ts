@@ -101,7 +101,6 @@ function isReconnectNonRetryable(error: unknown): boolean {
 
 interface DebugValidationResult {
   isValid: boolean
-  error?: string
 }
 
 function ownsScopedPersistenceExecution(
@@ -114,7 +113,7 @@ function ownsScopedPersistenceExecution(
   )
 }
 
-const WORKFLOW_EXECUTION_FAILURE_MESSAGE = 'Workflow execution failed'
+const WORKFLOW_EXECUTION_FAILURE_MESSAGE = 'Workflow run failed'
 
 function getExecutionDisplayError(data: unknown): {
   displayError?: string
@@ -491,18 +490,7 @@ export function useWorkflowExecution() {
    * Validates debug state before performing debug operations
    */
   const validateDebugState = useCallback((): DebugValidationResult => {
-    if (!executor || !debugContext || pendingBlocks.length === 0) {
-      const missing = []
-      if (!executor) missing.push('executor')
-      if (!debugContext) missing.push('debugContext')
-      if (pendingBlocks.length === 0) missing.push('pendingBlocks')
-
-      return {
-        isValid: false,
-        error: `Cannot perform debug operation - missing: ${missing.join(', ')}. Try restarting debug mode.`,
-      }
-    }
-    return { isValid: true }
+    return { isValid: Boolean(executor && debugContext && pendingBlocks.length > 0) }
   }, [executor, debugContext, pendingBlocks])
 
   /**
@@ -899,7 +887,7 @@ export function useWorkflowExecution() {
               }
               const errorResult = {
                 success: false,
-                error: error.message || 'Workflow execution failed',
+                error: error.message || WORKFLOW_EXECUTION_FAILURE_MESSAGE,
                 output: {},
                 logs: [],
                 metadata: {
@@ -1087,7 +1075,7 @@ export function useWorkflowExecution() {
           TriggerUtils.getTriggerValidationMessage('chat', 'missing'),
           'validation',
           'validation',
-          'Workflow Validation'
+          'Workflow validation'
         )
       }
 
@@ -1105,7 +1093,7 @@ export function useWorkflowExecution() {
           entry.issue.message,
           'validation',
           'validation',
-          'Workflow Validation'
+          'Workflow validation'
         )
       }
 
@@ -2086,9 +2074,9 @@ export function useWorkflowExecution() {
 
               if (isWorkflowModified) {
                 clearLastExecutionSnapshot(workflowId)
-                toast.error(
-                  'Workflow was modified. Run the workflow again to enable running from block.'
-                )
+                toast.error("Couldn't run from block", {
+                  description: 'The workflow changed. Run it in full first',
+                })
               }
 
               handleExecutionErrorConsole({

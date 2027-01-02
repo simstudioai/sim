@@ -41,7 +41,10 @@ interface PreparedWorkflow {
   live: { id: string; state: WorkflowState } | null
 }
 
-type LockedWorkflow = Pick<typeof workflow.$inferSelect, 'id' | 'name' | 'userId'>
+type LockedWorkflow = Pick<
+  typeof workflow.$inferSelect,
+  'id' | 'name' | 'userId' | 'ownerIsStandIn'
+>
 
 /** What the move writes into a workflow that moves with its accounts cleared. */
 interface WorkflowClearing {
@@ -60,7 +63,12 @@ export interface StoppedWorkflowWork {
 /** The live workflows of the source among `ids`. */
 function liveWorkflows(executor: DbOrTx, sourceWorkspaceId: string, ids: readonly string[]) {
   return executor
-    .select({ id: workflow.id, name: workflow.name, userId: workflow.userId })
+    .select({
+      id: workflow.id,
+      name: workflow.name,
+      userId: workflow.userId,
+      ownerIsStandIn: workflow.ownerIsStandIn,
+    })
     .from(workflow)
     .where(
       and(
@@ -324,6 +332,8 @@ async function takeWebhooks(
       workflowId: row.id,
       workspaceId: sourceWorkspaceId,
       ownerUserId: row.userId,
+      /** Sent only when set: a server on the previous release refuses a key it does not know. */
+      ...(row.ownerIsStandIn ? { ownerIsStandIn: true } : {}),
       webhookIds: taken.map((hook) => hook.id),
       webhooks: taken.map(({ providerConfig, ...hook }) => ({
         ...hook,
@@ -416,6 +426,7 @@ export async function rehomeWorkflows(
       .set({
         workspaceId: targetWorkspaceId,
         userId: ownerId,
+        ownerIsStandIn: row.ownerIsStandIn || row.userId !== ownerId,
         folderId: null,
         name,
         isDeployed: false,

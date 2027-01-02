@@ -412,6 +412,15 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     })
   }
 
+  /** The roster's order: the name it shows, then email, both by UTF-8 byte like `COLLATE "C"`. */
+  const byBytes = (left: string, right: string) =>
+    Buffer.compare(Buffer.from(left), Buffer.from(right))
+  const byNameThenEmail = (
+    left: { name: string; email: string },
+    right: { name: string; email: string }
+  ) =>
+    byBytes(left.name || left.email, right.name || right.email) || byBytes(left.email, right.email)
+
   /** Every page of the roster, following its cursor, plus whatever `between` does between pages. */
   async function walkRoster(
     organizationId: string,
@@ -453,7 +462,7 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     return { organizationId, ownerId, adminId, memberIds, externalIds, teamId }
   }
 
-  it('pages every member and outside collaborator exactly once, in email order', async () => {
+  it('pages every member and outside collaborator exactly once, in name order', async () => {
     const seeded = await seedPagedOrganization(11)
     const everyone = [seeded.ownerId, seeded.adminId, ...seeded.memberIds, ...seeded.externalIds]
 
@@ -464,8 +473,7 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     expect(pages.every((page) => page.members.length <= 3)).toBe(true)
     expect(listed.map((row) => row.userId).sort()).toEqual([...everyone].sort())
     expect(new Set(listed.map((row) => row.userId)).size).toBe(listed.length)
-    const emails = listed.map((row) => row.email)
-    expect(emails).toEqual([...emails].sort(compareStrings))
+    expect(listed).toEqual([...listed].sort(byNameThenEmail))
     expect(pages[0].memberTotal).toBe(everyone.length)
     expect(pages[1].memberTotal).toBeUndefined()
     expect(pages[0].viewer).toEqual({ role: 'owner', isRoleDirectoryManaged: false })
@@ -488,6 +496,34 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     )
   })
 
+  it('pages names outside the basic plane in the same order the database does', async () => {
+    const seeded = await seedPagedOrganization(3)
+    // UTF-16 puts the emoji before the full-width letter; UTF-8 bytes, and so the database, do not.
+    const wideIds = await seedUsers(['\uFF21lice', '\u{1F600} Alex'])
+    await rt.db.insert(rt.schema.member).values(
+      wideIds.map((userId) => ({
+        id: generateId(),
+        organizationId: seeded.organizationId,
+        userId,
+        role: 'member',
+      }))
+    )
+    const everyone = [
+      seeded.ownerId,
+      seeded.adminId,
+      ...seeded.memberIds,
+      ...seeded.externalIds,
+      ...wideIds,
+    ]
+    for (const limit of [1, 2, 3, 4, 5]) {
+      const listed = (await walkRoster(seeded.organizationId, seeded.ownerId, limit)).flatMap(
+        (page) => page.members
+      )
+      expect(listed.map((row) => row.userId).sort()).toEqual([...everyone].sort())
+      expect(listed).toEqual([...listed].sort(byNameThenEmail))
+    }
+  })
+
   it('keeps its order stable while people join between pages', async () => {
     const seeded = await seedPagedOrganization(9)
     const original = [seeded.ownerId, seeded.adminId, ...seeded.memberIds, ...seeded.externalIds]
@@ -501,7 +537,7 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
         userIds.push(id)
         await rt.db.insert(rt.schema.user).values({
           id,
-          name: 'Joiner',
+          name: `${prefix} Joiner`,
           email: `${prefix}-${id}@member-roster.test`,
           emailVerified: true,
           createdAt: new Date(),
@@ -519,8 +555,8 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
 
     expect(new Set(listed).size).toBe(listed.length)
     expect(listed).toEqual(expect.arrayContaining(original))
-    const emails = pages.flatMap((page) => page.members.map((row) => row.email))
-    expect(emails).toEqual([...emails].sort(compareStrings))
+    const rows = pages.flatMap((page) => page.members)
+    expect(rows).toEqual([...rows].sort(byNameThenEmail))
     /** Joiners after the cursor are reached; joiners before it are not replayed. */
     expect(listed.filter((id) => joined.includes(id)).length).toBeGreaterThan(0)
   })
@@ -575,9 +611,6 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
 
     await expect(
       rosterPage(seeded.organizationId, seeded.ownerId, { limit: 2, cursorKeys: [42] })
-    ).rejects.toMatchObject({ code: 'validation' })
-    await expect(
-      rosterPage(seeded.organizationId, seeded.ownerId, { limit: 2, cursorKeys: ['a', 'b'] })
     ).rejects.toMatchObject({ code: 'validation' })
   })
 

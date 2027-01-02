@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Chip, cn, useNativeSurfaceOcclusionReady } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { useSession } from '@/lib/auth/client'
 import { recoverFromStaleSession } from '@/lib/auth/stale-session-recovery'
 
@@ -29,6 +30,9 @@ import { recoverFromStaleSession } from '@/lib/auth/stale-session-recovery'
 export function SessionExpired() {
   const { data: session, isPending, error } = useSession()
   const startedRef = useRef(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const tryAgainRef = useRef<HTMLButtonElement>(null)
+  const messageId = useId()
   const [sawSession, setSawSession] = useState(false)
   const [wasImpersonation, setWasImpersonation] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -50,6 +54,11 @@ export function SessionExpired() {
     })
   }, [])
 
+  // A screen reader lands on the takeover once it shows, not on the app it covers.
+  useEffect(() => {
+    if (expired && nativeSurfaceReady) dialogRef.current?.focus()
+  }, [expired, nativeSurfaceReady])
+
   useEffect(() => {
     if (!expired || startedRef.current) return
     startedRef.current = true
@@ -60,27 +69,40 @@ export function SessionExpired() {
     return null
   }
 
+  /** The takeover is modal: Tab stays on it rather than moving into the app it covers. */
+  const keepTabInside = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') return
+    event.preventDefault()
+    const target = tryAgainRef.current ?? dialogRef.current
+    target?.focus()
+  }
+
   const subject = wasImpersonation ? 'The impersonation session expired' : 'Your session expired'
 
   return (
-    <main
-      className='fixed inset-0 z-[var(--z-takeover)] flex flex-col items-center justify-center gap-3 bg-[var(--bg)] p-6 text-center'
+    <div
+      ref={dialogRef}
+      role='alertdialog'
+      aria-modal='true'
+      aria-labelledby={messageId}
+      tabIndex={-1}
+      className='fixed inset-0 z-[var(--z-takeover)] flex flex-col items-center justify-center gap-3 bg-[var(--bg)] p-6 text-center outline-none'
       style={{ visibility: nativeSurfaceReady ? undefined : 'hidden' }}
       data-native-surface-occlusion='takeover'
+      onKeyDown={keepTabInside}
     >
       <p
-        className={cn(
-          'text-sm',
-          failed ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]'
-        )}
+        id={messageId}
+        aria-live='polite'
+        className={cn('text-sm', failed ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]')}
       >
-        {failed ? `${subject}, but signing out failed.` : `${subject}. Signing you out...`}
+        {failed ? `${subject}, but signing out failed` : `${subject}. Signing you out…`}
       </p>
       {failed && (
-        <Chip variant='primary' onClick={attemptRecovery}>
+        <Chip ref={tryAgainRef} leftIcon={RefreshCw} variant='primary' onClick={attemptRecovery}>
           Try again
         </Chip>
       )}
-    </main>
+    </div>
   )
 }

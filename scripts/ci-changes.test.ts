@@ -333,7 +333,7 @@ describe('CI task attribution through real Turborepo', () => {
       'organization-search',
       'public-routes',
       'sign-in-lockout',
-      'workflow-code-ui',
+      'sign-out-storage',
     ])
     expect(plan.flags).toMatchObject({
       desktop_live: true,
@@ -457,7 +457,7 @@ describe('CI task attribution through real Turborepo', () => {
   })
   it.each([
     ['test-mobile-e2e.ts', 'mobile'],
-    ['test-workflow-code-ui-e2e.ts', 'workflow-code-ui'],
+    ['test-sign-out-storage-e2e.ts', 'sign-out-storage'],
     ['test-project-file-sharing-e2e.ts', 'project-files'],
     ['test-scim-e2e.ts', 'scim'],
     ['test-public-routes-e2e.ts', 'public-routes'],
@@ -527,8 +527,8 @@ describe('CI task attribution through real Turborepo', () => {
       'scim',
       'search-permissions',
       'sign-in-lockout',
+      'sign-out-storage',
       'sso-oidc',
-      'workflow-code-ui',
       'workflow-stop-after',
     ])
     expect(plan.typecheckPackages).toContain('@sim/app')
@@ -583,6 +583,33 @@ describe('CI task attribution through real Turborepo', () => {
     ])
     expect(plan.fallback).toBeUndefined()
     expect(Object.values(plan.flags).some(Boolean)).toBe(false)
+  })
+  it('runs everything when a changed source file is no task input', () => {
+    const { repo } = fixture()
+    const tasks = { inputs: ['src/**'] }
+    write(
+      repo,
+      'packages/security/turbo.json',
+      JSON.stringify({
+        extends: ['//'],
+        tasks: {
+          'ci:runtime': tasks,
+          transit: tasks,
+          test: tasks,
+          build: tasks,
+          'type-check': tasks,
+        },
+      })
+    )
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '--quiet', '-m', 'narrow the inputs')
+    const base = git(repo, 'rev-parse', 'HEAD')
+    write(repo, 'packages/security/policy/rules.ts', 'export const rule = 1\n')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '--quiet', '-m', 'change outside every input')
+    const plan = classify(repo, base)
+    expect(plan.fallback).toContain('packages/security/policy/rules.ts')
+    expect(Object.values(plan.flags).every(Boolean)).toBe(true)
   })
   it('selects Electron without unrelated app suites for shell-only edits', () => {
     const plan = classifyFiles(['apps/desktop/src/main/menu.ts'])

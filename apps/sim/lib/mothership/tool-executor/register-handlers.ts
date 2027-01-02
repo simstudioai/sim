@@ -11,6 +11,7 @@ import {
 } from '@/lib/mothership/generated/tool-catalog-v1'
 import { executeConnectSlackBot } from '@/lib/mothership/tools/handlers/connect-slack-bot'
 import { executeOAuthGetAuthLink } from '@/lib/mothership/tools/handlers/oauth'
+import { executeRefreshSource } from '@/lib/mothership/tools/handlers/refresh-source'
 import { createServerToolHandler } from '@/lib/mothership/tools/registry/server-tool-adapter'
 import { getRegisteredServerToolNames } from '@/lib/mothership/tools/server/router'
 import { executeFunctionExecute } from '../tools/handlers/function-execute'
@@ -72,6 +73,7 @@ function buildHandlerMap(): Record<string, ToolHandler> {
     // The worker's CLI surface, executed in-process via the CLI's own command
     // tree (sim/embed) against this deployment's internal API base.
     sim_cli: h(executeSimCli),
+    refresh_source: h(executeRefreshSource),
     ...buildServerToolHandlers(),
   }
 }

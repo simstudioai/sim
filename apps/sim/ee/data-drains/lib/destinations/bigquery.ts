@@ -327,6 +327,7 @@ export const bigqueryDestination: DrainDestination<
   displayName: 'Google BigQuery',
   configSchema: bigqueryConfigSchema,
   credentialsSchema: bigqueryCredentialsSchema,
+  credentialDestination: () => 'fixed',
 
   /**
    * Probes table existence, IAM access, and credential validity in a single

@@ -312,29 +312,6 @@ const BOOLEAN_CHOICES = [
   { label: 'No', id: 'false' },
 ]
 
-const DATE_WAND = (subject: string) => ({
-  enabled: true,
-  placeholder: `Describe the ${subject}, e.g. "end of next month"`,
-  prompt: `Generate the ${subject} as a calendar date in YYYY-MM-DD format based on the user's description. Return ONLY the date string.`,
-  generationType: 'timestamp' as const,
-})
-
-const ID_LIST_WAND = (subject: string) => ({
-  enabled: true,
-  placeholder: `Paste text or data containing the ${subject}`,
-  prompt: `Extract the ${subject} from the input. Return ONLY a JSON array of ID strings, with duplicates removed.`,
-  generationType: 'json-array' as const,
-})
-
-const FILTERS_WAND = {
-  enabled: true,
-  placeholder:
-    'Describe which records to match, e.g. "created this quarter with title containing VP"',
-  prompt:
-    'Generate a Monaco filter as a JSON array of {"field", "condition", "value"} rules, which are ANDed, or as {"operator": "and" | "or", "filters": [...]} for OR or nested logic. Conditions include is, is_not, equals, contains, not_contains, greater_than, less_than, is_empty, and is_not_empty; compare dates with greater_than (after) and less_than (before). Use snake_case field keys such as status, created_at, or custom_field_<id>, enum keys rather than display names, and ISO 8601 dates. Return ONLY the JSON.',
-  generationType: 'json-value' as const,
-}
-
 export const MonacoBlock: BlockConfig = {
   type: 'monaco',
   name: 'Monaco',
@@ -711,7 +688,6 @@ export const MonacoBlock: BlockConfig = {
         'monaco_remove_audience_contacts',
         'monaco_enroll_campaign_contacts'
       ),
-      wandConfig: ID_LIST_WAND('Monaco contact IDs'),
     },
     {
       id: 'audienceIds',
@@ -720,7 +696,6 @@ export const MonacoBlock: BlockConfig = {
       placeholder: 'Comma-separated audience IDs or a JSON array',
       condition: ops('monaco_add_campaign_audiences'),
       required: true,
-      wandConfig: ID_LIST_WAND('Monaco audience IDs'),
     },
     {
       id: 'audienceFilters',
@@ -729,7 +704,6 @@ export const MonacoBlock: BlockConfig = {
       language: 'json',
       placeholder: '[{"field": "title", "condition": "contains", "value": "VP"}]',
       condition: ops('monaco_create_audience'),
-      wandConfig: FILTERS_WAND,
     },
     {
       id: 'excludedIds',
@@ -738,7 +712,6 @@ export const MonacoBlock: BlockConfig = {
       placeholder: 'Contact IDs to leave out of the filtered set',
       condition: ops('monaco_create_audience'),
       mode: 'advanced',
-      wandConfig: ID_LIST_WAND('Monaco contact IDs to exclude'),
     },
     {
       id: 'sourceAudienceId',
@@ -815,7 +788,6 @@ export const MonacoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: ops('monaco_update_contact'),
       mode: 'advanced',
-      wandConfig: DATE_WAND("contact's current job start date"),
     },
     {
       id: 'doNotContact',
@@ -976,7 +948,6 @@ export const MonacoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: ops(...ACCOUNT_WRITE_OPERATIONS),
       mode: 'advanced',
-      wandConfig: DATE_WAND('date of the most recent funding round'),
     },
     {
       id: 'industries',
@@ -1083,7 +1054,6 @@ export const MonacoBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
       condition: ops(...OPPORTUNITY_WRITE_OPERATIONS),
-      wandConfig: DATE_WAND('expected close date'),
     },
     {
       id: 'actualCloseDate',
@@ -1092,7 +1062,6 @@ export const MonacoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: ops('monaco_update_opportunity'),
       mode: 'advanced',
-      wandConfig: DATE_WAND('date the opportunity closed'),
     },
     {
       id: 'ownerUserId',
@@ -1157,13 +1126,6 @@ export const MonacoBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '2026-01-15T17:00:00Z',
       condition: ops(...TASK_WRITE_OPERATIONS),
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe when the task is due, e.g. "Friday at 5pm Pacific"',
-        prompt:
-          "Generate an ISO 8601 date-time for when the task is due, based on the user's description. Return ONLY the timestamp string.",
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'assigneeId',
@@ -1182,13 +1144,6 @@ export const MonacoBlock: BlockConfig = {
         '{"recipients": [{"name": "Ada", "email": "ada@acme.com"}], "subject": "Follow up", "body": "Hi Ada,"}',
       condition: ops(...TASK_WRITE_OPERATIONS),
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the email to draft and who it goes to',
-        prompt:
-          'Generate a Monaco email task draft as {"recipients": [{"name", "email"}], "cc": [{"name", "email"}], "subject", "body"}. recipients, subject, and body are required; cc is optional; body may be plain text or HTML. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -1227,13 +1182,6 @@ export const MonacoBlock: BlockConfig = {
         ...OPPORTUNITY_WRITE_OPERATIONS
       ),
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the custom field values to set',
-        prompt:
-          'Generate a JSON object of Monaco custom field values keyed by their full custom_field_<id> keys from Get Field Schemas. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'clearFields',
@@ -1327,7 +1275,6 @@ export const MonacoBlock: BlockConfig = {
       placeholder:
         '[{"field": "created_at", "condition": "greater_than", "value": "2026-01-01T00:00:00Z"}]',
       condition: ops(...LIST_OPERATIONS),
-      wandConfig: FILTERS_WAND,
     },
     {
       id: 'sort',

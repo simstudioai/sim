@@ -75,6 +75,7 @@ import { getDocumentTagDefinitions } from '@/lib/knowledge/tags/service'
 import { validateTagValue, validateTagValueLength } from '@/lib/knowledge/tags/utils'
 import { StorageService } from '@/lib/uploads'
 import { generateKnowledgeBaseFileKey } from '@/lib/uploads/contexts/knowledge-base/file-manager'
+import { CONTENT_CHECK_BYTES, refusedFileContent } from '@/lib/uploads/server/content-policy'
 import { recordKnowledgeBaseFileOwnership } from '@/lib/uploads/server/metadata'
 import {
   EMPTY_KNOWLEDGE_DOCUMENT_MESSAGE,
@@ -489,6 +490,12 @@ export const uploadKnowledgeDocument = defineAuthorizedKnowledgeUseCase({
     }
     const fileTypeError = validateFileType(input.file.filename, input.file.mimeType)
     if (fileTypeError) throw new OrchestrationError('validation', fileTypeError.message)
+    const contentRefusal = refusedFileContent(
+      input.file.filename,
+      input.file.buffer.subarray(0, CONTENT_CHECK_BYTES),
+      input.file.mimeType
+    )
+    if (contentRefusal) throw new OrchestrationError('validation', contentRefusal)
     if (input.usageAdmission !== 'pre_admitted') {
       const billingAttribution = await resolveKnowledgeBillingAttribution(principal, context)
       const usage = await checkAttributedUsageLimits(billingAttribution)
@@ -950,7 +957,7 @@ export const updateKnowledgeDocument = defineAuthorizedKnowledgeUseCase({
       ? { ...input.updates }
       : { filename: input.filename, enabled: input.enabled }
     if (updates.enabled && !requiresConnectorIndexing(context.knowledgeBase.isSearchIndex)) {
-      throw new OrchestrationError('validation', 'This search index is inactive; use Sim Search.')
+      throw new OrchestrationError('validation', 'This search index is inactive. Use Sim Search')
     }
     if (input.tagValues !== undefined) {
       Object.assign(
@@ -1010,7 +1017,7 @@ export const bulkUpdateKnowledgeDocuments = defineAuthorizedKnowledgeUseCase({
       input.operation === 'enable' &&
       !requiresConnectorIndexing(context.knowledgeBase.isSearchIndex)
     ) {
-      throw new OrchestrationError('validation', 'This search index is inactive; use Sim Search.')
+      throw new OrchestrationError('validation', 'This search index is inactive. Use Sim Search')
     }
     const result = input.selectAll
       ? await bulkDocumentOperationByFilter(

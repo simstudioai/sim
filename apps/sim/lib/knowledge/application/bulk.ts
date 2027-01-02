@@ -213,7 +213,7 @@ export const bulkMoveKnowledgeItems = defineAuthorizedKnowledgeUseCase({
     if (input.targetFolderId !== null && plan.covered.has(input.targetFolderId)) {
       throw new OrchestrationError(
         'validation',
-        'Cannot move a folder into itself or one of its own subfolders'
+        "Can't move a folder into itself or its subfolders"
       )
     }
 

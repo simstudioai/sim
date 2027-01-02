@@ -107,6 +107,27 @@ describe('webflow listDocuments deletion-reconciliation guards', () => {
   })
 })
 
+describe('webflow item text', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', mockFetch)
+  })
+
+  it('strips rich text but keeps what plain text holds in angle brackets', async () => {
+    const plain = 'Mail <alice@example.com>\nSee <https://acme.com>, then replace <username>'
+    const item = itemFixture('a')
+    mockNameThenItems({
+      items: [
+        { ...item, fieldData: { ...item.fieldData, plain, rich: '<p>Hello <b>you</b></p>' } },
+      ],
+      pagination: { total: 1 },
+    })
+
+    const { documents } = await webflowConnector.listDocuments(ACCESS_TOKEN, CONFIG)
+
+    expect(documents[0].content).toContain(`plain: ${plain}\nrich: Hello you`)
+  })
+})
+
 /**
  * With no collection ids configured the run's whole scope comes from
  * `GET /sites/{id}/collections`.

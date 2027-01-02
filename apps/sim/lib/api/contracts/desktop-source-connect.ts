@@ -5,7 +5,7 @@ import { connectPersonalSearchIntegrationBodySchema } from '@/lib/api/contracts/
 import { knowledgeConnectorParamsSchema } from '@/lib/api/contracts/knowledge/shared'
 import { startSlackSearchOAuthBodySchema } from '@/lib/api/contracts/knowledge/slack'
 import { startOrganizationAccountConnectionBodySchema } from '@/lib/api/contracts/organization-accounts'
-import { organizationIdSchema, resourceOwnerSchema } from '@/lib/api/contracts/primitives'
+import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 export const desktopSourceRequestSchema = z.discriminatedUnion('kind', [
@@ -32,7 +32,7 @@ export const desktopSourceRequestSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('slack-managed-users'),
-    owner: resourceOwnerSchema,
+    owner: z.object({ organizationId: organizationIdSchema }),
     credentialGroupId: z.string().min(1).max(128),
     body: startSlackCredentialGroupConfigurationBodySchema,
   }),

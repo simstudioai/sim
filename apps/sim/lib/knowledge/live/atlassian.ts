@@ -1,10 +1,9 @@
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { LRUCache } from 'lru-cache'
 import { collaboratorNames, oldestInstant } from '@/lib/knowledge/live/activity-page'
-import { dateSortDirection, nativeText } from '@/lib/knowledge/live/dates'
+import { dateSortDirection, inSourceDateOrder, nativeText } from '@/lib/knowledge/live/dates'
 import {
   array,
-  NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
   NativeSearchError,
   object,
   segment,
@@ -27,11 +26,13 @@ import {
 } from '@/lib/knowledge/live/types'
 import { providerText } from '@/lib/knowledge/provider-text'
 import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
+import { recordSearchProviderSignal } from '@/lib/knowledge/search/diagnostics'
 import {
   confluenceTextClause,
   holdsHalfTheTerms,
   jiraTextClause,
 } from '@/lib/knowledge/search/text-match'
+import { confluenceStorageToPlainText } from '@/connectors/confluence/confluence'
 
 /** Place trusted scope before ORDER BY while respecting quoted JQL/CQL values. */
 export function scopeAtlassianQuery(query: string, scope?: string, order?: string): string {
@@ -551,6 +552,10 @@ export async function searchAtlassian(
     const unreadable = pages.some((result) => result.unreadable)
     return {
       documents,
+      // Sites interleave by rank, so only a lone site's page keeps the order it was asked for.
+      ...(single && direction && inSourceDateOrder(documents, provider, direction)
+        ? { dateOrdered: true as const }
+        : {}),
       /** Excluded matches are kinds Sim cannot read, filtered out by design rather than missed. */
       partial:
         unreadable ||
@@ -1215,9 +1220,20 @@ export async function previewConfluence(
 }
 
 /**
+ * How long a Confluence page gets to render before it is read unrendered. Confluence renders
+ * macros such as Jira issue lists before it answers, which can take far longer than the page.
+ */
+const CONFLUENCE_VIEW_WAIT_MS = 4_000
+
+const CONFLUENCE_UNRENDERED_NOTICE =
+  'Coverage incomplete: Confluence was too slow to render this page, so it was read without macro output such as Jira issue lists, included pages and app content. Open the source for the full page.'
+
+/**
  * Reads through the v2 API, whose page, blog post, and space endpoints need only the granular
  * read scopes a Search connection grants; v1 content reads also need read:content-details.
- * A space is read as its homepage. The document is completed with the site URL once known.
+ * A space is read as its homepage. A page Confluence is slow to render is read from its stored
+ * body instead, without macro output and with a notice saying so. The document is completed with
+ * the site URL once known.
  */
 async function readConfluence(
   client: NativeClient,
@@ -1240,14 +1256,39 @@ async function readConfluence(
     contentId = string(space.homepageId)
     contentKind = 'page'
   }
-  const content = (type: string) =>
-    client.json(`${api}/${type}/${segment(contentId)}`, {
-      query: { 'body-format': 'view' },
-      timeoutMs: NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
-      signal,
-    })
+  const content = async (
+    type: string
+  ): Promise<{ row: Record<string, unknown>; text: string; notice?: string }> => {
+    const path = `${api}/${type}/${segment(contentId)}`
+    const rendering = new AbortController()
+    const wait = setTimeout(
+      () => rendering.abort(new DOMException('Confluence page render timed out', 'TimeoutError')),
+      CONFLUENCE_VIEW_WAIT_MS
+    )
+    try {
+      const row = object(
+        await client.json(path, {
+          query: { 'body-format': 'view' },
+          signal: AbortSignal.any([signal, rendering.signal]),
+        })
+      )
+      return { row, text: providerText(string(object(object(row.body).view).value), 'html') }
+    } catch (error) {
+      if (!rendering.signal.aborted || signal.aborted) throw error
+    } finally {
+      clearTimeout(wait)
+    }
+    // The conversion drops include and app macros, which can show each reader different content.
+    const row = object(await client.json(path, { query: { 'body-format': 'storage' }, signal }))
+    recordSearchProviderSignal('confluence.view_unrendered')
+    return {
+      row,
+      text: confluenceStorageToPlainText(string(object(object(row.body).storage).value)),
+      notice: CONFLUENCE_UNRENDERED_NOTICE,
+    }
+  }
   /** A reference issued before kinds were recorded may name a blog post; its page read is a 404. */
-  const row = object(
+  const { row, text, notice } =
     kind === undefined
       ? await content('pages').catch((error: unknown) => {
           if (error instanceof NativeSearchError && error.httpStatus === 404) {
@@ -1257,16 +1298,15 @@ async function readConfluence(
           throw error
         })
       : await content(contentKind === 'blogpost' ? 'blogposts' : 'pages')
-  )
   const pageTitle = string(row.title)
+  const body = text || title || pageTitle
   return (site) => ({
     id,
     kind: kind === 'space' ? 'space' : contentKind,
     container: cloudId,
     title: title || pageTitle,
     url: `${site}/wiki${string(object(row._links).webui) || `/pages/${segment(contentId)}`}`,
-    content:
-      providerText(string(object(object(row.body).view).value), 'html') || title || pageTitle,
+    content: notice ? `${notice}\n\n${body}` : body,
     modifiedAt: string(object(row.version).createdAt) || string(row.createdAt),
   })
 }

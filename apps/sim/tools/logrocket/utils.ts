@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 const DEFAULT_API_HOST = 'https://api.logrocket.com'
 
 interface AppScope {
@@ -12,7 +13,7 @@ interface AppScope {
  * See https://docs.logrocket.com/docs/data-export
  */
 export function buildAppUrl(params: AppScope, path: string): URL {
-  const host = (params.apiHost || DEFAULT_API_HOST).trim().replace(/\/+$/, '')
+  const host = stripTrailingSlashes((params.apiHost || DEFAULT_API_HOST).trim())
   const org = encodeURIComponent(params.orgId.trim())
   const app = encodeURIComponent(params.appId.trim())
   return new URL(`${host}/v1/orgs/${org}/apps/${app}/${path}`)

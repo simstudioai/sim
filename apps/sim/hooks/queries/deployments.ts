@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { createLogger } from '@sim/logger'
 import type { QueryClient } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { requestJson, requestRaw } from '@/lib/api/client/request'
+import { requestJson } from '@/lib/api/client/request'
 import {
   activateDeploymentVersionContract,
   type ActivateDeploymentVersionResponse,
@@ -22,8 +22,6 @@ import {
   type UpdateDeploymentVersionMetadataResponse,
   updatePublicApiContract,
 } from '@/lib/api/contracts/deployments'
-import { wandGenerateStreamContract } from '@/lib/api/contracts/hotspots'
-import { fetchDeploymentVersionState } from '@/hooks/queries/utils/fetch-deployment-version-state'
 import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
 import { webhookKeys } from '@/hooks/queries/webhooks'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
@@ -417,124 +415,6 @@ export function useUpdateDeploymentVersion() {
       return queryClient.invalidateQueries({
         queryKey: deploymentKeys.versions(variables.workflowId),
       })
-    },
-  })
-}
-
-/**
- * Variables for generating a version description
- */
-interface GenerateVersionDescriptionVariables {
-  workflowId: string
-  version: number
-  onStreamChunk?: (accumulated: string) => void
-  /** Aborts the diff fetches + SSE stream when the modal unmounts mid-generation. */
-  signal?: AbortSignal
-}
-
-const VERSION_DESCRIPTION_SYSTEM_PROMPT = `You are writing deployment version descriptions for a workflow automation platform.
-
-Write a brief, factual description (1-3 sentences, under 2000 characters) that states what changed between versions.
-
-Guidelines:
-- Use the specific values provided (credential names, channel names, model names)
-- Be precise: "Changes Slack channel from #general to #alerts" not "Updates channel configuration"
-- Combine related changes: "Updates Agent model to claude-sonnet-4-5 and increases temperature to 0.8"
-- For added/removed blocks, mention their purpose if clear from the type
-
-Format rules:
-- Plain text only, no quotes around the response
-- No markdown formatting
-- No filler phrases ("for improved efficiency", "streamlining the workflow")
-- No version numbers or "This version" prefixes
-
-Examples:
-- Switches Agent model from gpt-4o to claude-sonnet-4-5. Changes Slack credential to Production OAuth.
-- Adds Gmail notification block for sending alerts. Removes unused Function block. Updates Router conditions.
-- Updates system prompt for more concise responses. Reduces temperature from 0.7 to 0.3.
-- Connects Slack block to Router. Adds 2 new workflow connections. Configures error handling path.`
-
-/**
- * Hook for generating a version description using AI based on workflow diff
- */
-export function useGenerateVersionDescription() {
-  return useMutation({
-    mutationFn: async ({
-      workflowId,
-      version,
-      onStreamChunk,
-      signal,
-    }: GenerateVersionDescriptionVariables): Promise<string> => {
-      /*
-       * Deep paths, not the barrel: `describe` carries the block/selector
-       * registries and `apps/sim` has no `sideEffects: false`, so a barrel
-       * import would re-anchor that graph into this route's initial chunk.
-       */
-      const [{ generateWorkflowDiffSummary }, { formatDiffSummaryForDescriptionAsync }] =
-        await Promise.all([
-          import('@/lib/workflows/comparison/compare'),
-          import('@/lib/workflows/comparison/describe'),
-        ])
-
-      const currentState = await fetchDeploymentVersionState(workflowId, version, signal)
-
-      let previousState = null
-      if (version > 1) {
-        try {
-          previousState = await fetchDeploymentVersionState(workflowId, version - 1, signal)
-        } catch {
-          // Previous version may not exist, continue without it
-        }
-      }
-
-      const diffSummary = generateWorkflowDiffSummary(currentState, previousState)
-      const diffText = await formatDiffSummaryForDescriptionAsync(
-        diffSummary,
-        currentState,
-        workflowId
-      )
-
-      const wandResponse = await requestRaw(
-        wandGenerateStreamContract,
-        {
-          body: {
-            prompt: `Generate a deployment version description based on these changes:\n\n${diffText}`,
-            systemPrompt: VERSION_DESCRIPTION_SYSTEM_PROMPT,
-            stream: true,
-            workflowId,
-          },
-          signal,
-        },
-        {
-          headers: {
-            'Cache-Control': 'no-cache, no-transform',
-          },
-          cache: 'no-store',
-        }
-      )
-
-      if (!wandResponse.body) {
-        throw new Error('Response body is null')
-      }
-
-      const { readSSEStream } = await import('@/lib/core/utils/sse')
-      const accumulatedContent = await readSSEStream(wandResponse.body, {
-        onAccumulated: onStreamChunk,
-        signal,
-      })
-
-      if (!accumulatedContent) {
-        throw new Error('Failed to generate description')
-      }
-
-      return accumulatedContent.trim()
-    },
-    onSuccess: (content) => {
-      logger.info('Generated version description', { length: content.length })
-    },
-    onError: (error) => {
-      if (error.name === 'AbortError') return
-      logger.error('Failed to generate version description', { error })
     },
   })
 }

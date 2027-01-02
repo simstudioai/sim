@@ -1,6 +1,11 @@
 import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { z } from 'zod'
-import { ORGANIZATION_SETTINGS_ITEMS } from '@/components/settings/navigation'
+import {
+  ACCOUNT_SETTINGS_ITEMS,
+  buildUnifiedSettingsCatalog,
+  ORGANIZATION_SETTINGS_ITEMS,
+  UNIFIED_TO_WORKSPACE_SECTION,
+} from '@/components/settings/navigation'
 import {
   listOrganizationByokKeys,
   readInheritedByokStatus,
@@ -11,6 +16,7 @@ import { listWorkspaceByokKeys } from '@/lib/api-key/application/workspace-byok-
 import {
   type MothershipSettingsInput,
   mothershipSettingsInputSchema,
+  type MothershipSettingsScope,
 } from '@/lib/api/contracts/mothership-settings'
 import {
   updateOrganizationDataRetentionBodySchema,
@@ -311,6 +317,39 @@ const adapters: Record<string, SettingAdapter> = {
   },
 }
 
+const NAVIGATION_LABELS: Record<MothershipSettingsScope, ReadonlyMap<string, string>> = {
+  account: new Map(ACCOUNT_SETTINGS_ITEMS.map((item) => [item.id, item.label])),
+  organization: new Map(ORGANIZATION_SETTINGS_ITEMS.map((item) => [item.id, item.label])),
+  workspace: new Map(
+    buildUnifiedSettingsCatalog().flatMap((item) => {
+      const section = UNIFIED_TO_WORKSPACE_SECTION[item.id]
+      return section ? [[section, item.label] as const] : []
+    })
+  ),
+}
+
+/**
+ * Every section's page must have a navigation item. Both sides are static, so a missing one fails
+ * when this module loads (in CI) rather than failing the Assistant's settings list at runtime.
+ */
+for (const [scope, sections] of Object.entries(settingsSections) as [
+  MothershipSettingsScope,
+  readonly SettingsSection[],
+][]) {
+  for (const { uiSection } of sections) {
+    if (uiSection && !NAVIGATION_LABELS[scope].has(uiSection)) {
+      throw new Error(`Settings section "${uiSection}" has no ${scope} navigation item`)
+    }
+  }
+}
+
+/** The sidebar label of the settings page a section opens, so the Assistant names pages as people see them. */
+function navigationLabel(scope: MothershipSettingsScope, uiSection: string): string {
+  const label = NAVIGATION_LABELS[scope].get(uiSection)
+  if (!label) throw new Error(`Settings section "${uiSection}" has no ${scope} navigation item`)
+  return label
+}
+
 async function describeSection(context: SettingsContext, section: SettingsSection) {
   if (
     context.scope === 'organization' &&
@@ -351,6 +390,7 @@ async function describeSection(context: SettingsContext, section: SettingsSectio
         : `/account/settings/${uiSection}`
   return {
     ...section,
+    label: uiSection ? navigationLabel(context.scope, uiSection) : section.label,
     ...(setupUrl ? { setupUrl } : {}),
     actions: [
       'open',

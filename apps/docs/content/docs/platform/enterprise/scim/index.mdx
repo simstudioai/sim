@@ -15,8 +15,8 @@ Directory provisioning uses SCIM 2.0 to create, update, and deactivate organizat
 ## Before you start
 
 - On Sim Cloud, use an Enterprise organization and an organization owner or **Admin** account.
-- [Verify every email domain](/platform/enterprise/verified-domains) you will provision. Sim refuses account creation or an email change to an unverified domain.
-- On self-hosted deployments, enable SSO to reach **Single sign-on → Provisioning**, and enable SCIM. `ENTERPRISE_ENABLED` enables both; individual setup uses `SSO_ENABLED` and `SCIM_ENABLED`. See [Self-hosted SSO setup](/platform/enterprise/sso#self-hosted-setup) and [Deployment and upgrades](#deployment-and-upgrades).
+- [Verify every email domain](/platform/enterprise/verified-domains) you will provision. Sim refuses to create an account in an unverified domain, or move one to it.
+- On self-hosted deployments, enable SSO to reach **Settings → Single sign-on → Provisioning**, and enable SCIM. `ENTERPRISE_ENABLED` enables both; individual setup uses `SSO_ENABLED` and `SCIM_ENABLED`. See [Self-hosted SSO setup](/platform/enterprise/sso#self-hosted-setup) and [Deployment and upgrades](#deployment-and-upgrades).
 
 ## Plan membership and access
 
@@ -38,7 +38,8 @@ Permission groups govern workspaces, not people, so a directory group can't be m
 | Directory request | Sim behavior |
 | --- | --- |
 | Provision a person | Creates or links an account and adds new organization members as Members. Workspace access requires a mapping or existing grant. |
-| Update name or email | Updates the account. An email change ends its sessions and OAuth grants. |
+| Update name | Updates the account. |
+| Update email | Updates an account nobody has used yet. Once someone has signed in, set a password, or confirmed the email, the account [keeps its address](#email-changes). |
 | Deactivate a person | Suspends sign-in and personal API keys, and blocks scheduled runs or triggers acting as that person. Ownership, credentials, grants, and workspace history are retained. Shared workspace keys keep working. |
 | Reactivate a person | Lifts the suspension. Current group memberships and mappings govern directory access. |
 | Send SCIM `DELETE` | Removes organization membership, ends sessions and OAuth grants, deletes personal API keys, and reassigns owned resources. The Sim account survives. |
@@ -52,7 +53,17 @@ The directory can't suspend or remove the organization owner. Transfer ownership
 
 Sim links an account already in your organization or in no organization, using its verified-domain email. An account in another organization causes a conflict: a Sim account can belong to only one organization, so remove it there before provisioning here.
 
+If the account is in use but its email was never confirmed, for example after a Microsoft or GitHub sign-in, provisioning returns a conflict. Ask the person to sign in to Sim with SSO or an emailed code, which confirms the address, then retry.
+
 New members follow the organization's seat policy. A Team plan adds a billed seat for each new member. A fixed-seat plan rejects a join when full; add seats and let the provider retry.
+
+### Email changes
+
+Anyone who can read an account's mailbox can sign in to it, so the directory can't move an account someone uses to another address. The same applies to the organization owner. Sim applies the rest of the update, including deactivation, and its response returns the address the account kept.
+
+Don't give the old address to someone else while the account still uses it: they could sign in to that account with an emailed code.
+
+If you delete someone from the directory and recreate them with a different email, Sim relinks their earlier account only if nobody has used it. Otherwise it matches the new address like any other person.
 
 ## Enable provisioning
 
@@ -60,13 +71,13 @@ New members follow the organization's seat policy. A Team plan adds a billed sea
 <Step>
 ### Verify domains
 
-Verify each provisioned email domain under **Settings → Organization → Single sign-on → Domains**.
+Verify each provisioned email domain under **Settings → Single sign-on → Domains**.
 </Step>
 
 <Step>
 ### Enable the connection
 
-Open **Single sign-on → Provisioning** and turn on **Enable directory provisioning**. Copy the **Base URL** under **Connection**:
+Open **Settings → Single sign-on → Provisioning** and turn on **Enable directory provisioning**. Copy the **Base URL** under **Connection**:
 
 ```
 https://<your-sim-domain>/api/scim/v2
@@ -157,7 +168,7 @@ People the directory doesn't manage can be invited as usual.
 
 A provisioned member signs in through SSO on the same verified domain to the same account.
 
-To stop SSO adding new organization members, turn on **Provisioning rules → Manage rules → Disable just-in-time provisioning**. While the SCIM connection is on, this overrides **Sign-in → First sign-in → Automatic**. Existing members, including invited ones, can still sign in.
+To stop SSO adding new organization members, turn on **Provisioning rules → Disable just-in-time provisioning**. While the SCIM connection is on, this overrides **Sign-in → First sign-in → Join automatically**. Existing members, including invited ones, can still sign in.
 
 ## Inspect activity and reconcile access
 

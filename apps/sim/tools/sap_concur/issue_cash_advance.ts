@@ -1,10 +1,11 @@
 import type { IssueCashAdvanceParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const issueCashAdvanceTool: InternalToolConfig<IssueCashAdvanceParams, SapConcurResponse> = {
   id: 'sap_concur_issue_cash_advance',
@@ -13,48 +14,7 @@ export const issueCashAdvanceTool: InternalToolConfig<IssueCashAdvanceParams, Sa
   version: '1.0.0',
   effect: 'write',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     cashAdvanceId: {
       type: 'string',
       required: true,
@@ -66,19 +26,16 @@ export const issueCashAdvanceTool: InternalToolConfig<IssueCashAdvanceParams, Sa
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Optional request body. All documented fields are optional: accountCode, comment, and exchangeRate.',
+        'Optional request body. All fields are optional: accountCode (string), comment (string, max 2000 characters), and exchangeRate (number; the system rate is used when omitted).',
     },
   },
   operation: {
-    input: (params) => {
-      const cashAdvanceId = trimRequired(params.cashAdvanceId, 'cashAdvanceId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/cashadvance/v4.1/cashadvances/${encodeURIComponent(cashAdvanceId)}/issue`,
-        method: 'POST',
-        body: params.body ?? {},
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/cashadvance/v4.1/cashadvances/${safeUrlPathSegment(params.cashAdvanceId, 'cashAdvanceId')}/issue`,
+      method: 'POST',
+      body: params.body ?? {},
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
@@ -89,7 +46,7 @@ export const issueCashAdvanceTool: InternalToolConfig<IssueCashAdvanceParams, Sa
       properties: {
         issuedDate: {
           type: 'string',
-          description: 'Date the cash advance was issued (YYYY-MM-DD)',
+          description: 'Datetime the cash advance was issued (UTC; the example shows YYYY-MM-DD)',
           optional: true,
         },
         status: {

@@ -13,6 +13,7 @@ import {
   ChipModalHeader,
   type ComboboxOption,
 } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { OrganizationAccountWorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { isOrganizationCredentialType } from '@/lib/credential-groups/credential-types'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH } from '@/lib/credential-groups/limits'
@@ -57,11 +58,17 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
   const [access, setAccess] = useState<Grant['access']>(
     props.mode === 'edit' ? props.grant.access : { mode: 'selected', credentialTypes: [] }
   )
+  /** Which footer action started the pending save, so only its label turns pending. */
+  const [started, setStarted] = useState<'save' | 'remove' | null>(null)
   const title = props.mode === 'create' ? 'Add workspace' : `Edit ${props.workspaceName} access`
+  const saving = disabled && started === 'save'
+  const [saveLabel, savingLabel] =
+    props.mode === 'create' ? ['Add workspace', 'Adding…'] : ['Save access', 'Saving…']
   const save = () => {
     if (!workspaceId) throw new Error('Select a workspace before granting access')
     if (access.mode === 'selected' && !access.credentialTypes.length)
       throw new Error('Select at least one integration')
+    setStarted('save')
     onSave({ workspaceId, access })
   }
 
@@ -96,10 +103,10 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
           title='Integrations'
           required
           submitOnEnter={false}
-          hint={access.mode === 'all' ? 'Includes integrations added in the future.' : undefined}
+          hint={access.mode === 'all' ? 'Includes integrations added in the future' : undefined}
         >
           {(aria) => (
-            <ChipDropdown
+            <ChipDropdown<string>
               multiple
               options={[
                 { value: ALL_INTEGRATIONS, label: 'All integrations' },
@@ -120,7 +127,7 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
               aria-label='Integrations'
               showAllOption={false}
               searchable
-              searchPlaceholder='Search integrations'
+              searchPlaceholder='Search integrations…'
               disabled={disabled}
               fullWidth
               matchTriggerWidth
@@ -135,7 +142,7 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
         onCancel={onClose}
         cancelDisabled={disabled}
         primaryAction={{
-          label: props.mode === 'create' ? 'Add workspace' : 'Save access',
+          label: saving ? savingLabel : saveLabel,
           disabled:
             disabled ||
             !workspaceId ||
@@ -146,10 +153,13 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
           props.mode === 'edit'
             ? [
                 {
-                  label: 'Remove access',
+                  label: disabled && started === 'remove' ? 'Removing…' : 'Remove access',
                   variant: 'destructive',
                   disabled,
-                  onClick: props.onRemove,
+                  onClick: () => {
+                    setStarted('remove')
+                    props.onRemove()
+                  },
                 },
               ]
             : undefined
@@ -202,12 +212,14 @@ function WorkspaceSearchSelect({
       searchMaxLength={ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH}
       onSearchChange={setSearch}
       onOpenChange={setOpen}
-      searchPlaceholder='Search workspaces'
+      searchPlaceholder='Search workspaces…'
       isLoading={waiting || query.isPending}
-      error={query.error?.message}
+      error={
+        query.error ? getUserFacingErrorMessage(query.error, "Couldn't load workspaces") : undefined
+      }
       emptyMessage={
         term
-          ? 'No workspaces found'
+          ? 'No matching workspaces'
           : hasGrants
             ? 'Every workspace already has access'
             : 'This organization has no workspaces'

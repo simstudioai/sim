@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo } from 'react'
-import { usePopoverContext } from '@sim/emcn'
+import { isImeKeyEvent, usePopoverContext } from '@sim/emcn'
 import { useNestedNavigation } from '../tag-dropdown'
 import type { BlockTagGroup, NestedBlockTagGroup, NestedTag } from '../types'
 
@@ -187,7 +187,7 @@ export const KeyboardNavigationHandler: React.FC<KeyboardNavigationHandlerProps>
   }, [visible, isInFolder, currentFolder, nestedPathLength])
 
   const handleKeyboardEvent = useEffectEvent((e: KeyboardEvent) => {
-    if (!flatTagList.length) return
+    if (!flatTagList.length || isImeKeyEvent(e)) return
 
     const enterFolder = (folderId: string, parentTag: string) => {
       const parentIdx = flatTagList.findIndex((item) => item.tag === parentTag)

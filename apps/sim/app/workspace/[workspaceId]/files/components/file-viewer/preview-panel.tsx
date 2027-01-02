@@ -74,7 +74,7 @@ export const PreviewPanel = memo(function PreviewPanel({
         <div className='flex min-h-0 flex-1 flex-col'>
           <PreviewNotice>
             Showing the source because the --- block that opens this file is not a valid Sim page
-            header: {headerError}.
+            header: {headerError}
           </PreviewNotice>
           <ReadOnlySource key={fileId} content={content} name={filename} type={mimeType ?? ''} />
         </div>
@@ -396,7 +396,7 @@ const HtmlPreview = memo(function HtmlPreview({
     <div ref={containerRef} className='flex min-h-0 flex-1 flex-col overflow-hidden'>
       {hasBlockedContent && !isStreaming && (
         <PreviewNotice>
-          This page loads content from other sites, which previews block. Some parts may be missing.
+          Previews block content from other sites. Some parts may be missing
         </PreviewNotice>
       )}
       {isRenderable && (
@@ -411,7 +411,7 @@ const HtmlPreview = memo(function HtmlPreview({
              which works in the sandbox but only on a real user click. */
           sandbox='allow-scripts'
           referrerPolicy='no-referrer'
-          title='HTML Preview'
+          title='HTML preview'
           className='min-h-0 w-full flex-1 border-0 bg-[var(--surface-2)]'
         />
       )}
@@ -430,7 +430,7 @@ function SvgPreview({ content }: { content: string }) {
   }, [content])
 
   if (blobUrl && blobUrl === failedUrl) {
-    return <PreviewError label='SVG' error='This file is empty or is not a valid SVG image.' />
+    return <PreviewError label='SVG' error="This file is empty or isn't a valid SVG" />
   }
 
   return (

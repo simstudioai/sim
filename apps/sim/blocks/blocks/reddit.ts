@@ -388,26 +388,6 @@ export const RedditBlock: BlockConfig = {
       placeholder: 'Enter search query',
       condition: { field: 'operation', value: 'search' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Reddit search query based on the user's description.
-
-Reddit search supports:
-- Simple text: "machine learning"
-- Field searches: title:question, author:username, selftext:content, subreddit:name, url:example.com, site:example.com, flair:discussion
-- Boolean operators: AND, OR, NOT (must be uppercase)
-- Grouping with parentheses: (cats OR dogs) AND cute
-- Exact phrases with quotes: "exact phrase"
-
-Examples:
-- "posts about AI from last month" -> artificial intelligence
-- "questions about Python" -> title:question python
-- "posts linking to github" -> site:github.com
-- "posts by user spez" -> author:spez
-
-Return ONLY the search query - no explanations, no extra text.`,
-        placeholder: 'Describe what you want to search for...',
-      },
     },
     {
       id: 'searchSort',
@@ -481,26 +461,6 @@ Return ONLY the search query - no explanations, no extra text.`,
         field: 'operation',
         value: 'submit_post',
         and: { field: 'postType', value: 'text' },
-      },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate Reddit post content in markdown format based on the user's description.
-
-Reddit markdown supports:
-- **bold**, *italic*, ~~strikethrough~~
-- [links](url), ![images](url)
-- > blockquotes
-- - bullet lists, 1. numbered lists
-- \`inline code\`, code blocks with triple backticks
-- Headers with # (use sparingly)
-- Horizontal rules with ---
-- Tables with | pipes |
-- Superscript with ^
-
-Write engaging, well-formatted content appropriate for the subreddit context.
-Return ONLY the markdown content - no meta-commentary.`,
-        placeholder: 'Describe what your post should say...',
       },
     },
     {
@@ -619,22 +579,6 @@ Return ONLY the markdown content - no meta-commentary.`,
       placeholder: 'Enter reply text in markdown format',
       condition: { field: 'operation', value: 'reply' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate a Reddit comment reply in markdown format based on the user's description.
-
-Reddit markdown supports:
-- **bold**, *italic*, ~~strikethrough~~
-- [links](url)
-- > blockquotes (for quoting parent)
-- - bullet lists, 1. numbered lists
-- \`inline code\`, code blocks with triple backticks
-
-Write a natural, conversational reply. Match the tone to the context.
-Return ONLY the markdown content - no meta-commentary.`,
-        placeholder: 'Describe what your reply should say...',
-      },
     },
 
     {
@@ -716,14 +660,6 @@ Return ONLY the markdown content - no meta-commentary.`,
       placeholder: 'Enter message in markdown format',
       condition: { field: 'operation', value: 'send_message' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Reddit private message in markdown format based on the user's description.
-
-Write a clear, polite message. Reddit markdown supports **bold**, *italic*, [links](url), > quotes, lists, and code blocks.
-Return ONLY the message content - no meta-commentary.`,
-        placeholder: 'Describe what your message should say...',
-      },
     },
     {
       id: 'messageFromSr',

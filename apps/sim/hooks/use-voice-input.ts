@@ -81,7 +81,10 @@ export function useVoiceInput({
   organizationId,
   getValue,
   onChange,
-  onUsageLimitExceeded = (message) => toast.error(message || 'You are out of credits.'),
+  onUsageLimitExceeded = (message) =>
+    toast.error("Couldn't start voice input", {
+      description: message || "You're out of credits",
+    }),
 }: UseVoiceInputProps) {
   const openPermissionSettings = useContext(VoiceInputPermissionContext)
   const prefixRef = useRef('')
@@ -93,7 +96,8 @@ export function useVoiceInput({
   function handleSpeechError(error: SpeechToTextError) {
     if (error === 'microphone-blocked') {
       if (openPermissionSettings) {
-        toast.error('Allow microphone access in your browser settings.', {
+        toast.error("Couldn't use microphone", {
+          description: 'Allow microphone access in your browser settings',
           action: { label: 'Open settings', onClick: openPermissionSettings },
         })
         return
@@ -101,19 +105,15 @@ export function useVoiceInput({
       const desktopBridge = getDesktopBridge()
       if (desktopBridge) {
         const { openMicrophoneSettings } = desktopBridge
-        toast.error(
-          'Microphone access is blocked. Allow Sim to use the microphone in your system privacy settings.',
-          openMicrophoneSettings
-            ? {
-                action: {
-                  label: 'Open settings',
-                  onClick: () => void openMicrophoneSettings(),
-                },
-              }
-            : undefined
-        )
+        toast.error("Couldn't use microphone", {
+          description: 'Allow Sim to use the microphone in your system privacy settings',
+          ...(openMicrophoneSettings && {
+            action: { label: 'Open settings', onClick: () => void openMicrophoneSettings() },
+          }),
+        })
       } else {
-        toast.error('Microphone access is blocked. Allow it for this site and try again.', {
+        toast.error("Couldn't use microphone", {
+          description: 'Allow microphone access for this site',
           action: {
             label: 'Show steps',
             onClick: () => setPermissionHelpOpen(true),
@@ -123,10 +123,10 @@ export function useVoiceInput({
       return
     }
     if (error === 'microphone-unavailable') {
-      toast.error('No microphone found. Connect one and try again.')
+      toast.error("Couldn't use microphone", { description: 'No microphone found' })
       return
     }
-    toast.error('Failed to start voice input. Try again.')
+    toast.error("Couldn't start voice input")
   }
 
   const {

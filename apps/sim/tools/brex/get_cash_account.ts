@@ -3,6 +3,7 @@ import { BREX_MONEY_PROPERTIES } from '@/tools/brex/types'
 import { BREX_API_BASE, buildBrexHeaders, parseBrexJson } from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const brexGetCashAccountTool: ToolConfig<
   BrexGetCashAccountParams,
@@ -34,7 +35,7 @@ export const brexGetCashAccountTool: ToolConfig<
     url: (params) => {
       const accountId = params.accountId?.trim()
       return accountId
-        ? `${BREX_API_BASE}/v2/accounts/cash/${encodeURIComponent(accountId)}`
+        ? `${BREX_API_BASE}/v2/accounts/cash/${safeUrlPathSegment(accountId, 'accountId')}`
         : `${BREX_API_BASE}/v2/accounts/cash/primary`
     },
     method: 'GET',
@@ -54,6 +55,7 @@ export const brexGetCashAccountTool: ToolConfig<
         accountNumber: data.account_number ?? '',
         routingNumber: data.routing_number ?? '',
         primary: data.primary ?? false,
+        accountType: data.account_type ?? null,
       },
     }
   },
@@ -75,5 +77,10 @@ export const brexGetCashAccountTool: ToolConfig<
     accountNumber: { type: 'string', description: 'Bank account number' },
     routingNumber: { type: 'string', description: 'Bank routing number' },
     primary: { type: 'boolean', description: 'Whether this is the primary cash account' },
+    accountType: {
+      type: 'string',
+      description: 'Cash account type (CHECKING, VAULT, TREASURY)',
+      optional: true,
+    },
   },
 }

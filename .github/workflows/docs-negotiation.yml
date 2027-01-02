@@ -72,8 +72,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: docs-negotiation-${{ github.ref }}-${{ inputs.benchmark && 'benchmark' || 'verification' }}
-  cancel-in-progress: ${{ !inputs.benchmark }}
+  group: docs-negotiation-${{ github.event.pull_request.number || github.ref }}-${{ inputs.benchmark && 'benchmark' || 'verification' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   benchmark:

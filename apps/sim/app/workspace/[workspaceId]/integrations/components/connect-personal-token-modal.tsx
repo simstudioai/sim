@@ -4,7 +4,6 @@ import { useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
@@ -45,26 +44,18 @@ function PersonalTokenForm({
   const [token, setToken] = useState('')
   const create = useCreateWorkspaceCredential()
   const update = useUpdateWorkspaceCredential(workspaceId)
-  const pending = create.isPending || update.isPending
-  const error = (credentialId ? update.error : create.error)?.message
   function submit() {
-    if (!host.trim() || !token.trim() || pending) return
-    const onSuccess = () => {
-      onConnected?.()
-      onOpenChange(false)
-    }
-    if (credentialId) update.mutate({ credentialId, apiToken: token.trim() }, { onSuccess })
-    else
-      create.mutate(
-        {
+    if (!host.trim() || !token.trim()) return
+    const request = credentialId
+      ? update.mutateAsync({ credentialId, apiToken: token.trim() })
+      : create.mutateAsync({
           workspaceId,
           type: 'personal_token',
           providerId: 'gitlab',
           apiToken: token.trim(),
           domain: host.trim(),
-        },
-        { onSuccess }
-      )
+        })
+    return request.then(() => onConnected?.())
   }
   return (
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Connect your GitLab account'>
@@ -88,7 +79,7 @@ function PersonalTokenForm({
           type='custom'
           title='Personal access token'
           required
-          hint='Only you can use this connection.'
+          hint='Only you can use this connection'
         >
           <SecretInput
             value={token}
@@ -97,14 +88,14 @@ function PersonalTokenForm({
             placeholder='glpat-…'
           />
         </ChipModalField>
-        <ChipModalError>{error}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: pending ? 'Connecting...' : credentialId ? 'Reconnect' : 'Connect',
+          label: credentialId ? 'Reconnect' : 'Connect',
+          pendingLabel: 'Connecting…',
           onClick: submit,
-          disabled: pending || !host.trim() || !token.trim(),
+          disabled: !host.trim() || !token.trim(),
         }}
         secondaryActions={[
           {

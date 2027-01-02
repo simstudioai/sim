@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { V2KnowledgeDocumentSummary } from '@/lib/api/contracts/v2/knowledge'
 import type { KnowledgeDocumentUploadRecipe } from '@/lib/knowledge/upload-metadata'
 import {
@@ -15,6 +16,9 @@ import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { useInFlightUploadsStore } from '@/stores/in-flight-uploads/store'
 
 const logger = createLogger('KnowledgeUpload')
+
+/** Shown when the page lost the workspace or knowledge base it uploads to. */
+const UPLOAD_UNAVAILABLE = "Couldn't upload files. Reload the page and try again"
 
 interface KnowledgeDocumentUploadFile extends File {
   tag1?: string
@@ -96,7 +100,7 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
     processingOptions: ProcessingOptions
   ): Promise<V2KnowledgeDocumentSummary> => {
     if (!options.workspaceId) {
-      throw new KnowledgeUploadError('workspaceId is required for upload', 'MISSING_WORKSPACE_ID')
+      throw new KnowledgeUploadError(UPLOAD_UNAVAILABLE, 'MISSING_WORKSPACE_ID')
     }
     const onProgress = (event: UploadProgressEvent) => {
       updateFileStatus(fileIndex, { progress: event.percent, status: 'uploading' })
@@ -135,7 +139,7 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
     processingOptions: ProcessingOptions
   ): Promise<V2KnowledgeDocumentSummary[]> => {
     if (!options.workspaceId) {
-      throw new KnowledgeUploadError('workspaceId is required for upload', 'MISSING_WORKSPACE_ID')
+      throw new KnowledgeUploadError(UPLOAD_UNAVAILABLE, 'MISSING_WORKSPACE_ID')
     }
 
     const fileStatuses: FileUploadStatus[] = files.map((file) => ({
@@ -163,7 +167,10 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
           updateFileStatus(index, { status: 'completed', progress: 100 })
           return uploaded
         } catch (error) {
-          updateFileStatus(index, { status: 'failed', error: getErrorMessage(error) })
+          updateFileStatus(index, {
+            status: 'failed',
+            error: getUserFacingErrorMessage(error, 'Try again'),
+          })
           throw error
         }
       }
@@ -184,8 +191,10 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
 
     if (failed.length > 0) {
       throw new KnowledgeUploadError(
-        `Failed to upload ${failed.length} of ${files.length} files: ${failed
-          .map(({ file, error }) => `${file.name} (${error.message})`)
+        `Couldn't upload ${failed.length} of ${files.length} files: ${failed
+          .map(
+            ({ file, error }) => `${file.name} (${getUserFacingErrorMessage(error, 'Try again')})`
+          )
           .join(', ')}`,
         succeeded.length > 0 ? 'PARTIAL_UPLOAD_FAILURE' : 'UPLOAD_FAILED',
         { failedFiles: failed, uploadedDocuments: succeeded }
@@ -201,10 +210,10 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
     processingOptions: ProcessingOptions = {}
   ): Promise<V2KnowledgeDocumentSummary[]> => {
     if (files.length === 0) {
-      throw new KnowledgeUploadError('No files provided for upload', 'NO_FILES')
+      throw new KnowledgeUploadError('Select files to upload', 'NO_FILES')
     }
     if (!knowledgeBaseId?.trim()) {
-      throw new KnowledgeUploadError('Knowledge base ID is required', 'INVALID_KB_ID')
+      throw new KnowledgeUploadError(UPLOAD_UNAVAILABLE, 'INVALID_KB_ID')
     }
 
     const releaseUpload = useInFlightUploadsStore.getState().begin()
@@ -242,9 +251,10 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
           ? { message: err.message, code: err.code, details: err.details, timestamp: Date.now() }
           : err instanceof MultiFileUploadAdmissionError
             ? { message: err.message, code: err.code, timestamp: Date.now() }
-            : err instanceof Error
-              ? { message: err.message, timestamp: Date.now() }
-              : { message: 'Unknown error occurred during upload', timestamp: Date.now() }
+            : {
+                message: getUserFacingErrorMessage(err, "Couldn't upload files"),
+                timestamp: Date.now(),
+              }
 
       setUploadError(error)
       options.onError?.(error)

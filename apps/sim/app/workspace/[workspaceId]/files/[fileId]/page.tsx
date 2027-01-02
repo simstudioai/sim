@@ -5,11 +5,22 @@ import { getSession } from '@/lib/auth'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import FilesFileLoading from '@/app/workspace/[workspaceId]/files/[fileId]/loading'
 import { Files } from '@/app/workspace/[workspaceId]/files/files'
-import { prefetchFilesBrowser } from '@/app/workspace/[workspaceId]/files/prefetch'
+import {
+  prefetchFilesBrowser,
+  readOpenFileName,
+} from '@/app/workspace/[workspaceId]/files/prefetch'
 
-export const metadata: Metadata = {
-  title: 'Files',
-  robots: { index: false },
+interface FilesFilePageProps {
+  params: Promise<{ workspaceId: string; fileId: string }>
+}
+
+/** Names the tab, and so the phone top bar, after the open file, as `useRecordTitle` does. */
+export async function generateMetadata({ params }: FilesFilePageProps): Promise<Metadata> {
+  const { workspaceId, fileId } = await params
+  return {
+    title: (await readOpenFileName(workspaceId, fileId)) ?? 'Files',
+    robots: { index: false },
+  }
 }
 
 /**
@@ -26,11 +37,7 @@ export const metadata: Metadata = {
  * `Files` reads URL query params via nuqs (`useSearchParams` internally), so it must sit under a
  * Suspense boundary; the fallback is the detail chrome, matching the route's own `loading.tsx`.
  */
-export default async function FilesFilePage({
-  params,
-}: {
-  params: Promise<{ workspaceId: string; fileId: string }>
-}) {
+export default async function FilesFilePage({ params }: FilesFilePageProps) {
   const [{ workspaceId, fileId }, session] = await Promise.all([params, getSession()])
 
   const queryClient = getQueryClient()

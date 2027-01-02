@@ -106,17 +106,17 @@ export function simTokenOverrides(theme: 'dark' | 'light'): string {
  * - layout: global.css --spacing-fd-container 1400px, TOC column 268px,
  *   --content-gap 2.25rem. There is no left sidebar — the TOC is the page's
  *   only navigation rail.
- * The face is the PLATFORM's, not the docs' webfont: --font-sans is the
- * system stack (pages live inside the app, and Inter read as foreign next to
- * emcn/sim chrome). The docs' geometry survives; only the face differs.
+ * The face is a system stack, not the docs' Inter webfont: the frame loads no
+ * webfont, and Inter read as foreign beside the app's chrome. The docs'
+ * geometry survives; only the face differs.
  */
 /**
- * The dark palette, mirrored from globals.css and emitted under BOTH dark
- * selectors (the prefers-color-scheme fallback and the explicit
- * data-theme="dark" stamp) from this single constant — two hand-maintained
- * copies is how the badge colors already diverged between them. The
- * mirror-vs-app sync is enforced by artifact-stylesheet.test.ts, which parses
- * globals.css and fails naming any token that drifts.
+ * The dark palette, emitted under BOTH dark selectors (the prefers-color-scheme
+ * fallback and the explicit data-theme="dark" stamp) from this single constant —
+ * two hand-maintained copies is how the badge colors already diverged between
+ * them. It is a fixed palette, kept as is because exported artifacts carry it;
+ * nothing checks it against globals.css. Inside the app, {@link simTokenOverrides}
+ * rebinds the {@link ARTIFACT_TOKENS} subset to the live values.
  */
 const DARK_TOKEN_DECLARATIONS = `
   --bg: #1b1b1b;
@@ -131,7 +131,7 @@ const DARK_TOKEN_DECLARATIONS = `
   --text-primary: #e6e6e6;
   --text-secondary: #cccccc;
   --text-body: #c1c1c1;
-  --text-muted: #6e6e6e;
+  --text-muted: #949494;
   --text-icon: #969696;
   --text-error: #ef4444;
   --brand-accent: #33c482;
@@ -168,7 +168,7 @@ export const SIM_ARTIFACT_STYLESHEET = `
   --text-primary: #1a1a1a;
   --text-secondary: #525252;
   --text-body: #434343;
-  --text-muted: #7a7a7a;
+  --text-muted: #6b6b6b;
   --text-icon: #5a5a5a;
   --text-error: #ef4444;
   --brand-accent: #33c482;
@@ -190,9 +190,8 @@ export const SIM_ARTIFACT_STYLESHEET = `
   --code-bg: #f5f5f5;
   --code-surface: var(--surface-5);
   --selection-bg: #add6ff;
-  /* The PLATFORM stack, not the docs' webfont: pages live inside the app,
-     and emcn/sim render the system face — Inter here read as foreign. The
-     docs' geometry survives; the face is the platform's. */
+  /* A system stack, not the docs' Inter webfont: the frame loads no webfont,
+     and Inter read as foreign beside the app's chrome. */
   --font-sans: ui-sans-serif, -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --text-caption: 12px;
@@ -975,7 +974,11 @@ export const SIM_ARTIFACT_SHELL = `<script>
       event.preventDefault()
       const id = decodeURIComponent((anchor.getAttribute('href') || '').slice(1))
       const target = id ? document.getElementById(id) : null
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      if (target)
+        target.scrollIntoView({
+          block: 'start',
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        })
     },
     true
   )

@@ -2,23 +2,13 @@
  * @vitest-environment jsdom
  */
 import { act, startTransition, Suspense } from 'react'
+import { idbKeyvalMock, idbKeyvalMockFns } from '@sim/testing/mocks/idb-keyval.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // jsdom has no real IndexedDB; fake idb-keyval with an in-memory map so draft persistence is
 // deterministic and inspectable without depending on a browser implementation.
-const { fakeDraftStore } = vi.hoisted(() => ({ fakeDraftStore: new Map<string, unknown>() }))
-vi.mock('idb-keyval', () => ({
-  get: vi.fn((key: string) => Promise.resolve(fakeDraftStore.get(key))),
-  set: vi.fn((key: string, value: unknown) => {
-    fakeDraftStore.set(key, value)
-    return Promise.resolve()
-  }),
-  del: vi.fn((key: string) => {
-    fakeDraftStore.delete(key)
-    return Promise.resolve()
-  }),
-}))
+vi.mock('idb-keyval', () => idbKeyvalMock)
 
 import { type SaveStatus, useAutosave } from '@/hooks/use-autosave'
 
@@ -135,7 +125,7 @@ describe('useAutosave', () => {
   beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
     vi.useFakeTimers()
-    fakeDraftStore.clear()
+    idbKeyvalMockFns.store.clear()
   })
   afterEach(() => {
     vi.runOnlyPendingTimers()
@@ -160,7 +150,7 @@ describe('useAutosave', () => {
       expect(view.container.textContent).toBe('committed draft')
 
       await act(async () => vi.advanceTimersByTime(400))
-      expect(fakeDraftStore.get('autosave-draft:committed-file')).toEqual({
+      expect(idbKeyvalMockFns.store.get('autosave-draft:committed-file')).toEqual({
         content: 'committed draft',
         savedContent: 'baseline',
       })
@@ -285,7 +275,7 @@ describe('useAutosave', () => {
     // the cleanup itself must persist the draft, not just attempt (and here, fail) the network flush.
     handle.unmount()
     await flush()
-    expect(fakeDraftStore.get('autosave-draft:file-unmount')).toEqual({
+    expect(idbKeyvalMockFns.store.get('autosave-draft:file-unmount')).toEqual({
       content: 'a1',
       savedContent: 'a',
     })
@@ -313,14 +303,14 @@ describe('useAutosave', () => {
       })
       await flush()
       // The network save is in flight; the local draft is still the only record of the edit.
-      expect(fakeDraftStore.has('autosave-draft:file-2')).toBe(true)
+      expect(idbKeyvalMockFns.store.has('autosave-draft:file-2')).toBe(true)
 
       handle.rerender({ savedContent: 'a1' })
       await act(async () => {
         resolveSave?.()
       })
       await flush()
-      expect(fakeDraftStore.has('autosave-draft:file-2')).toBe(false)
+      expect(idbKeyvalMockFns.store.has('autosave-draft:file-2')).toBe(false)
     })
 
     it('does not clear the local draft when a newer edit lands while the save is in flight', async () => {
@@ -343,7 +333,7 @@ describe('useAutosave', () => {
         vi.advanceTimersByTime(1500)
       })
       await flush()
-      expect(fakeDraftStore.has('autosave-draft:file-2b')).toBe(true)
+      expect(idbKeyvalMockFns.store.has('autosave-draft:file-2b')).toBe(true)
 
       // A further edit lands while the first save is still in flight.
       handle.rerender({ content: 'a12' })
@@ -360,12 +350,15 @@ describe('useAutosave', () => {
       await flush()
       // Still dirty ('a12' !== 'a1') — the local backup for the untransmitted edit must survive,
       // even though `save()`'s success no longer explicitly clears it.
-      expect(fakeDraftStore.has('autosave-draft:file-2b')).toBe(true)
-      expect(fakeDraftStore.get('autosave-draft:file-2b')).toMatchObject({ content: 'a12' })
+      expect(idbKeyvalMockFns.store.has('autosave-draft:file-2b')).toBe(true)
+      expect(idbKeyvalMockFns.store.get('autosave-draft:file-2b')).toMatchObject({ content: 'a12' })
     })
 
     it('does not clobber a fresh edit made while the recovery read was still in flight', async () => {
-      fakeDraftStore.set('autosave-draft:file-6', { content: 'recovered', savedContent: 'a' })
+      idbKeyvalMockFns.store.set('autosave-draft:file-6', {
+        content: 'recovered',
+        savedContent: 'a',
+      })
       const onSave = vi.fn(async () => {})
       const onRestoreDraft = vi.fn()
       const { handle } = renderAutosave({
@@ -383,7 +376,7 @@ describe('useAutosave', () => {
     })
 
     it('discards and purges a stale draft when the server baseline has moved on', async () => {
-      fakeDraftStore.set('autosave-draft:file-5', {
+      idbKeyvalMockFns.store.set('autosave-draft:file-5', {
         content: 'stale-edit',
         savedContent: 'old-baseline',
       })
@@ -401,7 +394,7 @@ describe('useAutosave', () => {
       expect(onRestoreDraft).not.toHaveBeenCalled()
       // Purged, not merely skipped — otherwise a later open where the baseline coincidentally
       // matches this stale snapshot again would silently resurrect the outdated edit.
-      expect(fakeDraftStore.has('autosave-draft:file-5')).toBe(false)
+      expect(idbKeyvalMockFns.store.has('autosave-draft:file-5')).toBe(false)
     })
 
     it('discard clears the local draft immediately and blocks any further write, even mid-race with unmount', async () => {
@@ -418,19 +411,19 @@ describe('useAutosave', () => {
         vi.advanceTimersByTime(400)
       })
       await flush()
-      expect(fakeDraftStore.has('autosave-draft:file-discard')).toBe(true)
+      expect(idbKeyvalMockFns.store.has('autosave-draft:file-discard')).toBe(true)
 
       // Discard fires before the caller's content===savedContent reset has landed — the hook's
       // own flag must block persistence regardless of that race, not just the IndexedDB delete.
       act(() => handle.discard())
       await flush()
-      expect(fakeDraftStore.has('autosave-draft:file-discard')).toBe(false)
+      expect(idbKeyvalMockFns.store.has('autosave-draft:file-discard')).toBe(false)
 
       // Simulate the unmount flush racing in right after discard, while still (from the hook's
       // perspective) dirty: neither the local draft nor the network save must fire.
       handle.unmount()
       await flush()
-      expect(fakeDraftStore.has('autosave-draft:file-discard')).toBe(false)
+      expect(idbKeyvalMockFns.store.has('autosave-draft:file-discard')).toBe(false)
       expect(onSave).not.toHaveBeenCalled()
     })
 
@@ -673,7 +666,7 @@ describe('useAutosave', () => {
         (key: string, value: unknown) =>
           new Promise<void>((resolve) => {
             resolveWrite = () => {
-              fakeDraftStore.set(key, value)
+              idbKeyvalMockFns.store.set(key, value)
               resolve()
             }
           })
@@ -694,12 +687,12 @@ describe('useAutosave', () => {
       // The write is now in flight (not yet resolved) when discard's delete is queued behind it.
       act(() => handle.discard())
       await flush()
-      expect(fakeDraftStore.has('autosave-draft:file-race')).toBe(false)
+      expect(idbKeyvalMockFns.store.has('autosave-draft:file-race')).toBe(false)
 
       // The slow write finally resolves — it must not resurrect the entry the queued delete removed.
       resolveWrite?.()
       await flush()
-      expect(fakeDraftStore.has('autosave-draft:file-race')).toBe(false)
+      expect(idbKeyvalMockFns.store.has('autosave-draft:file-race')).toBe(false)
     })
   })
 })

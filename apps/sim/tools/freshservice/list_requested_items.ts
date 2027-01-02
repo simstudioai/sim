@@ -8,8 +8,11 @@ import {
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
+  FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
   freshserviceId,
+  freshserviceNextPage,
+  freshservicePage,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
@@ -34,13 +37,15 @@ export const freshserviceListRequestedItemsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Service request ID, such as 12 or SR-12',
     },
+    ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_READ,
     url: (params) =>
       freshserviceUrl(
         params.domain,
-        `/tickets/${freshserviceId(params.ticketId, 'ticketId')}/requested_items`
+        `/tickets/${freshserviceId(params.ticketId, 'ticketId')}/requested_items`,
+        freshservicePage(params)
       ),
   },
   transformResponse: async (response) => {
@@ -51,14 +56,20 @@ export const freshserviceListRequestedItemsTool: ToolConfig<
         requestedItems: toArray(data.requested_items).map((entry) =>
           mapFreshservice(entry, FRESHSERVICE_REQUESTED_ITEM_PROPERTIES)
         ),
+        nextPage: freshserviceNextPage(response),
       },
     }
   },
   outputs: {
     requestedItems: {
       type: 'array',
-      description: 'Requested items',
+      description: 'Requested items on this page, newest first',
       items: { type: 'object', properties: FRESHSERVICE_REQUESTED_ITEM_PROPERTIES },
+    },
+    nextPage: {
+      type: 'number',
+      description: 'Page to ask for next, or null on the last page',
+      nullable: true,
     },
   },
 }

@@ -3,7 +3,7 @@
  * height) that never change what a workflow runs. Source never prints them; the lock carries them
  * as `layout` ({@link layoutOf}), and every comparison of "what changed" ignores them.
  *
- * Client-safe: the Code tab imports it to tell a drag from an edit, so it imports types only.
+ * Client-safe: it imports types only.
  */
 import type { BlockState } from '@sim/workflow-types/workflow'
 import type { LockLayout } from './lock'

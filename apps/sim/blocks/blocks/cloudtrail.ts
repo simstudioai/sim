@@ -178,13 +178,6 @@ export const CloudTrailBlock: BlockConfig = {
       placeholder: '2026-09-01T00:00:00Z',
       condition: { field: 'operation', value: 'lookup_events' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp with a UTC offset for the start of the requested CloudTrail lookup window. CloudTrail event history only covers the last 90 days. Return ONLY the timestamp string.',
-        placeholder: 'Describe the start of the time window...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endTime',
@@ -193,13 +186,6 @@ export const CloudTrailBlock: BlockConfig = {
       placeholder: '2026-09-04T00:00:00Z',
       condition: { field: 'operation', value: 'lookup_events' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp with a UTC offset for the end of the requested CloudTrail lookup window. Return ONLY the timestamp string.',
-        placeholder: 'Describe the end of the time window...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'eventCategory',
@@ -269,24 +255,6 @@ export const CloudTrailBlock: BlockConfig = {
       placeholder:
         "SELECT eventTime, eventName, userIdentity.arn FROM <event-data-store-id> WHERE eventName = 'ConsoleLogin' LIMIT 100",
       condition: { field: 'operation', value: 'start_query' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a CloudTrail Lake SQL query from the user's description.
-CloudTrail Lake uses a Presto-based SQL dialect. The FROM clause names the event data store ID (not a table name).
-Common columns: eventTime, eventName, eventSource, awsRegion, sourceIPAddress, userAgent, errorCode, errorMessage,
-readOnly, recipientAccountId, requestParameters, responseElements, and the userIdentity struct
-(userIdentity.type, userIdentity.arn, userIdentity.principalId, userIdentity.accountId,
-userIdentity.sessionContext.sessionIssuer.userName).
-
-Examples:
-- SELECT eventTime, eventName, userIdentity.arn FROM <eds-id> WHERE eventTime > '2026-08-01 00:00:00' LIMIT 100
-- SELECT userIdentity.arn, count(*) AS calls FROM <eds-id> WHERE errorCode IS NOT NULL GROUP BY userIdentity.arn
-- SELECT eventName, sourceIPAddress FROM <eds-id> WHERE eventSource = 'iam.amazonaws.com' AND readOnly = false
-
-Return ONLY the SQL query — no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the audit question you want answered...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'queryAlias',

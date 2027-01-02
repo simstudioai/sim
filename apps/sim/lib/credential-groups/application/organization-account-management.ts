@@ -35,6 +35,7 @@ import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'
 export const organizationAccountManagementOperations = {
   people: defineOrganizationOperation({
     id: 'organization_accounts.people.list',
+    pageRead: true,
     contentDelivery: 'none',
     minimumRole: 'admin',
     principalKinds: ['session', 'organization_delegated'],
@@ -122,8 +123,7 @@ function searchConnectionIntent(
     option && isCredentialGroupProvider(option.provider)
       ? getCredentialGroupIndexingConnector(option.provider)
       : undefined
-  if (!connector)
-    throw new OrchestrationError('not_found', 'Search account provider is no longer available')
+  if (!connector) throw new OrchestrationError('not_found', 'Search account provider not found')
   return { optionId, providerName: connector.meta.name }
 }
 

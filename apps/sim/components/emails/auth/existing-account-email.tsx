@@ -23,8 +23,8 @@ export function ExistingAccountEmail({ username }: ExistingAccountEmailProps) {
       showUnsubscribe={false}
     >
       <Text style={baseStyles.paragraph}>
-        Someone just tried to create a Sim account with this email address, but you already have
-        one. If this was you, sign in instead, or reset your password if you&apos;ve forgotten it.
+        Someone tried to sign up for Sim with this email, but it already has an account. If this was
+        you, sign in or reset your password.
       </Text>
       <EmailButton href={loginLink}>Sign in</EmailButton>
       <Text style={baseStyles.paragraph}>

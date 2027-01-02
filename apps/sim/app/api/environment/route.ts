@@ -11,6 +11,7 @@ import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { lockPersonalEnvMap } from '@/lib/credentials/env-locks'
 import { syncPersonalEnvCredentialsForUser } from '@/lib/credentials/environment'
@@ -31,8 +32,12 @@ const logger = createLogger('EnvironmentAPI')
  *
  * permission-group-enforced: secrets.manage — the personal secrets route never enters the workspace funnel.
  */
-function secretsManagementWithheld(tx: DbTransaction, userId: string): Promise<boolean> {
-  return isCapabilityWithheldForUserInTx(tx, userId, 'secrets.manage', { grants: true })
+function secretsManagementWithheld(
+  tx: DbTransaction,
+  userId: string,
+  attempt?: string
+): Promise<boolean> {
+  return isCapabilityWithheldForUserInTx(tx, userId, 'secrets.manage', { grants: true, attempt })
 }
 
 export const POST = withRouteHandler(async (req: NextRequest) => {
@@ -78,7 +83,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
      * under this same lock so a later save cannot be undone by stale keys.
      */
     const withheld = await db.transaction(async (tx) => {
-      if (await secretsManagementWithheld(tx, session.user.id)) return true
+      if (await secretsManagementWithheld(tx, session.user.id, 'personal_secrets.save')) return true
       await lockPersonalEnvMap(tx, session.user.id)
 
       await tx
@@ -112,7 +117,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       action: AuditAction.ENVIRONMENT_UPDATED,
       resourceType: AuditResourceType.ENVIRONMENT,
       resourceId: session.user.id,
-      description: `Updated ${Object.keys(variables).length} personal environment variable(s)`,
+      description: `Updated ${countLabel(Object.keys(variables).length, 'personal environment variable')}`,
       metadata: {
         variableCount: Object.keys(variables).length,
         scope: 'personal',

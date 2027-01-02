@@ -1,21 +1,24 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { createLogger } from '@sim/logger'
 import type { AddPeopleTarget } from '@/components/permissions'
+import type { LoadErrorQuery } from '@/components/resource-states'
+import { readableData } from '@/lib/api/client/errors'
 import type { SkillEditor } from '@/lib/api/contracts'
 import { useRemoveSkillMember, useSkillMembers, useUpsertSkillMember } from '@/hooks/queries/skills'
 
-const logger = createLogger('SkillEditorsController')
+const NO_EDITORS: SkillEditor[] = []
 
 export interface SkillEditorsController {
   editors: SkillEditor[]
   editorsLoading: boolean
-  editorsError: boolean
+  /** The roster read, for its load notice; the roster stays on screen unless the read was refused. */
+  editorsQuery: LoadErrorQuery
   /** Lowercased emails already on the roster (incl. workspace admins) — feeds the Add People modal. */
   existingEditorEmails: Set<string>
   addEditor: (target: AddPeopleTarget) => Promise<unknown>
-  removeEditor: (userId: string) => Promise<void>
+  /** Rejects on failure, so the confirm that asked shows why. */
+  removeEditor: (userId: string) => Promise<unknown>
 }
 
 interface UseSkillEditorsControllerParams {
@@ -36,11 +39,9 @@ export function useSkillEditorsController({
   workspaceId,
   enabled = true,
 }: UseSkillEditorsControllerParams): SkillEditorsController {
-  const {
-    data: editors = [],
-    isPending: editorsLoading,
-    isError: editorsError,
-  } = useSkillMembers(skillId, { enabled })
+  const membersQuery = useSkillMembers(skillId, { enabled })
+  const data = readableData(membersQuery)
+  const editors = data ?? NO_EDITORS
   const { mutateAsync: upsertEditorAsync } = useUpsertSkillMember()
   const { mutateAsync: removeEditorAsync } = useRemoveSkillMember()
 
@@ -55,20 +56,14 @@ export function useSkillEditorsController({
   )
 
   const removeEditor = useCallback(
-    async (userId: string) => {
-      try {
-        await removeEditorAsync({ skillId, workspaceId, userId })
-      } catch (error) {
-        logger.error('Failed to remove skill editor', error)
-      }
-    },
+    (userId: string) => removeEditorAsync({ skillId, workspaceId, userId }),
     [removeEditorAsync, skillId, workspaceId]
   )
 
   return {
     editors,
-    editorsLoading,
-    editorsError,
+    editorsLoading: membersQuery.isPending,
+    editorsQuery: membersQuery,
     existingEditorEmails,
     addEditor,
     removeEditor,

@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react'
-import { usePrefersReducedMotion } from '@sim/emcn'
+import { Button, usePrefersReducedMotion } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import {
   BaseEdge,
@@ -53,6 +53,12 @@ function getExecutionPulseMotion(length: number) {
 interface WorkflowEdgeData extends Record<string, unknown> {
   isSelected?: boolean
   onDelete?: (edgeId: string) => void
+  /** Why deleting is paused (offline): the delete control shows disabled with it. */
+  deletePausedReason?: string
+  /** Stacks the delete control above a target container that would otherwise cover it. */
+  labelZIndex?: number
+  /** The source handle, for edges whose `sourceHandleId` prop is not set. */
+  sourceHandle?: string | null
 }
 
 export type WorkflowEdge = Edge<WorkflowEdgeData>
@@ -61,9 +67,7 @@ export interface WorkflowEdgeViewProps extends EdgeProps<WorkflowEdge> {
   /** Pre-resolved diff state (container reads the diff store). */
   diffStatus: EdgeDiffStatus
   /** Pre-resolved execution outcome (container reads the execution store). */
-  runStatus: EdgeRunStatus
-  /** Whether `runStatus` came from a preview run (drives success coloring). */
-  isPreviewRun: boolean
+  runStatus?: EdgeRunStatus
   /** Whether canvas execution is active, which suppresses per-edge success progression. */
   isWorkflowRunning?: boolean
   /** Whether the edge's target block is currently executing. */
@@ -99,7 +103,6 @@ export function WorkflowEdgeView({
   style,
   diffStatus,
   runStatus,
-  isPreviewRun,
   isWorkflowRunning = false,
   isTargetActive = false,
   isConnectedToSelection = false,
@@ -138,11 +141,10 @@ export function WorkflowEdgeView({
   }, [isHorizontal, sourceX, sourceY, targetX, targetY])
 
   const isSelected = data?.isSelected ?? false
-  const labelZIndex =
-    (data as { labelZIndex?: number } | undefined)?.labelZIndex ?? DEFAULT_EDGE_LABEL_Z_INDEX
-
-  const dataSourceHandle = (data as { sourceHandle?: string } | undefined)?.sourceHandle
-  const isErrorEdge = (sourceHandleId ?? dataSourceHandle) === 'error'
+  const onDelete = data?.onDelete
+  const deletePausedReason = data?.deletePausedReason
+  const labelZIndex = data?.labelZIndex ?? DEFAULT_EDGE_LABEL_Z_INDEX
+  const isErrorEdge = (sourceHandleId ?? data?.sourceHandle) === 'error'
   const hasRunStatus = runStatus === 'success' || runStatus === 'error'
   const isTraversing = isWorkflowRunning && hasRunStatus && isTargetActive && !diffStatus
   /*
@@ -186,7 +188,7 @@ export function WorkflowEdgeView({
       if (runStatus === 'error' || isErrorEdge) {
         color = 'var(--text-error)'
       } else if (runStatus === 'success') {
-        color = isPreviewRun ? 'var(--brand-accent)' : 'var(--border-success)'
+        color = 'var(--border-success)'
       } else if (isConnectedToSelection) {
         color = 'var(--text-secondary)'
       }
@@ -211,7 +213,6 @@ export function WorkflowEdgeView({
     isErrorEdge,
     hasRunStatus,
     runStatus,
-    isPreviewRun,
     isWorkflowRunning,
     isConnectedToSelection,
   ])
@@ -277,14 +278,16 @@ export function WorkflowEdgeView({
         )}
       </g>
 
-      {isSelected && (
+      {isSelected && onDelete && (
         <EdgeLabelRenderer>
-          <button
+          <Button
+            variant='ghost'
+            size='icon-sm'
             aria-label='Delete connection'
-            type='button'
-            className='nodrag nopan group flex size-[22px] cursor-pointer items-center justify-center transition-colors'
+            disabled={Boolean(deletePausedReason)}
+            disabledReason={deletePausedReason}
+            className='nodrag nopan group absolute'
             style={{
-              position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
               pointerEvents: 'all',
               zIndex: labelZIndex,
@@ -293,13 +296,11 @@ export function WorkflowEdgeView({
               e.preventDefault()
               e.stopPropagation()
 
-              if (data?.onDelete) {
-                data.onDelete(id)
-              }
+              onDelete(id)
             }}
           >
             <X className='size-4 text-[var(--text-error)] transition-colors group-hover:text-[color-mix(in_srgb,var(--text-error)_80%,transparent)]' />
-          </button>
+          </Button>
         </EdgeLabelRenderer>
       )}
     </>

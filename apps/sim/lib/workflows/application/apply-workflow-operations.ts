@@ -479,7 +479,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
           resourceType: AuditResourceType.WORKFLOW,
           resourceId: context.workflowId,
           resourceName: result.workflowName,
-          description: `Applied ${result.operationCount} edit operation(s) to workflow "${result.workflowName}"`,
+          description: `Edited workflow "${result.workflowName}"`,
           metadata: {
             op: 'apply_operations',
             operationCount: result.operationCount,

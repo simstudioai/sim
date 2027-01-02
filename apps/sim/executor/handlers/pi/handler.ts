@@ -499,7 +499,9 @@ export class PiBlockHandler implements BlockHandler {
       for (const toolId of toolIds) await assertPermissionsAllowed({ ...scope, toolId })
     } catch (error) {
       if (error instanceof IntegrationNotAllowedError || error instanceof ToolNotAllowedError) {
-        throw new Error(`${PI_CLOUD_MODE_LABELS[mode]} uses GitHub. ${error.message}.`)
+        throw new Error(
+          `${PI_CLOUD_MODE_LABELS[mode]} uses GitHub. ${error.message.replace(/\.$/, '')}.`
+        )
       }
       throw error
     }

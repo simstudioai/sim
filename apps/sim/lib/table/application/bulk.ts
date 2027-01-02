@@ -409,7 +409,7 @@ export const bulkMoveTables = defineAuthorizedTableUseCase({
     if (targetFolderId !== null && plan.covered.has(targetFolderId)) {
       throw new OrchestrationError(
         'validation',
-        'Cannot move a folder into itself or one of its own subfolders'
+        "Can't move a folder into itself or its subfolders"
       )
     }
 

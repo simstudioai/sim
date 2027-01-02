@@ -8,6 +8,8 @@ import { isRateLimitError } from '@/lib/knowledge/documents/utils'
 import { fetchGitHubWithRetry } from '@/connectors/github/request'
 
 const URL = 'https://api.github.com/repos/example/repository/git/blobs/blob-id'
+/** A body this long is handed over unread, so the caller's own read is what these cases see. */
+const UNREAD_BODY = { 'content-length': String(64 * 1024 * 1024) }
 const OPTIONS = { headers: { Authorization: 'Bearer private-token' } }
 
 describe('GitHub coordinated requests', () => {
@@ -27,7 +29,11 @@ describe('GitHub coordinated requests', () => {
       vi.fn(
         async () =>
           new Response('complete content', {
-            headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1800003600' },
+            headers: {
+              ...UNREAD_BODY,
+              'x-ratelimit-remaining': '0',
+              'x-ratelimit-reset': '1800003600',
+            },
           })
       )
     )
@@ -49,7 +55,7 @@ describe('GitHub coordinated requests', () => {
   it('does not leak a lease when a caller abandons its body until the deadline', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response(new ReadableStream()))
+      vi.fn(async () => new Response(new ReadableStream(), { headers: UNREAD_BODY }))
     )
     const controller = new AbortController()
     await fetchGitHubWithRetry(URL, { ...OPTIONS, signal: controller.signal })

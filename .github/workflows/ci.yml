@@ -8,8 +8,8 @@ name: ci
 # A repo variable, not a committed value: during a Blacksmith outage there is no
 # working CI to merge a switchover through. Only unset/'blacksmith' selects
 # Blacksmith; anything unrecognized selects GitHub so a typo can't queue jobs
-# against the provider you're escaping. Integration, build and browser jobs and their cache
-# actions share this predicate. Task planning, the aggregate gate and HTTP acceptance use free GitHub runners.
+# against the provider you're escaping. Integration, build, HTTP acceptance and browser jobs and their cache
+# actions share this predicate. Task planning and the aggregate gate use free GitHub runners.
 #
 # GitHub mode is break-glass, not a peer — cold layers, slower runs. The app image
 # is the one job on a paid larger runner: next build needs ~32 GB and OOM-kills
@@ -18,8 +18,9 @@ name: ci
 # Merge queue toggle, read from the MERGE_QUEUE repo variable. Unset is the default: every pull
 # request runs the whole `checks` suite, and the merge queue (once enabled) runs it again on the
 # merge group. Set to 'on', a pull request into staging or main skips the slow suites (build,
-# e2e, integration, desktop-live) and waits only on lint and audits, test-types and the affected
-# unit tests; the merge group still runs everything the diff can affect before the commit lands.
+# e2e, integration, desktop-live) and waits only on lint and audits, type-check and test-types, and
+# the affected unit tests; the merge group still runs everything the diff can affect before the
+# commit lands.
 # Pull requests into other branches always run the whole suite. Rollout, in this order:
 #
 #   1. Staging and main rulesets: require the status check `checks / ci`.
@@ -40,8 +41,11 @@ on:
   merge_group:
     types: [checks_requested]
 
+# Pull request runs are grouped by PR number: a run that starts after its PR merged has the base
+# branch's ref, and grouped by ref it cancelled that branch's push run, the production deploy.
+# See scripts/check-workflow-concurrency.ts.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -321,7 +325,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           node-version: ''
 
       - name: Select Trigger environment
@@ -689,7 +693,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           node-version: ''
 
       - name: Configure AWS credentials
@@ -1276,7 +1280,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           node-version: ''
 
       - name: Create release

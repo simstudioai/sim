@@ -12,6 +12,7 @@ export const greenhouseConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your Greenhouse Harvest API key',
+    keyDestination: 'fixed',
   },
 
   supportsIncrementalSync: true,

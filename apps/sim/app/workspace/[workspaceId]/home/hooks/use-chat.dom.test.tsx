@@ -20,6 +20,7 @@
  */
 
 import { act as reactAct, type ReactNode, StrictMode, useEffect, useState } from 'react'
+import { flushMacrotask } from '@sim/testing/helpers/async'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
@@ -31,6 +32,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   mockRequestJson,
+  mockSteer,
+  mockSteerDisposition,
   mockExecuteWorkflow,
   mockExecuteBrowserToolOnClient,
   mockExecuteLocalFilesystemTool,
@@ -38,6 +41,8 @@ const {
   mockExecuteBrowserToolOnClient: vi.fn(),
   mockExecuteLocalFilesystemTool: vi.fn(),
   mockRequestJson: vi.fn(),
+  mockSteer: vi.fn(),
+  mockSteerDisposition: vi.fn(),
   mockExecuteWorkflow:
     vi.fn<
       (options: {
@@ -69,6 +74,10 @@ vi.mock('@/lib/api/client/request', async (importOriginal) => {
   return {
     ...actual,
     requestJson<C extends AnyApiRouteContract>(contract: C, input: ApiClientRequest<C>) {
+      if (contract.path === '/api/copilot/chat/steer') return mockSteer(input.body)
+      if (contract.path === '/api/copilot/chat/steer/disposition') {
+        return mockSteerDisposition(input.body)
+      }
       return contract.path === '/api/mothership/chat/abort'
         ? actual.requestJson(contract, input)
         : mockRequestJson(contract, input)
@@ -77,6 +86,7 @@ vi.mock('@/lib/api/client/request', async (importOriginal) => {
 })
 
 import { ToastProvider } from '@sim/emcn'
+import { ApiClientError } from '@/lib/api/client/errors'
 import type { ApiClientRequest } from '@/lib/api/client/request'
 import type { AnyApiRouteContract } from '@/lib/api/contracts'
 import type {
@@ -160,7 +170,10 @@ interface NetworkState {
    * - `accept` — a normal streaming response
    * - `deduped` — the 409 the server returns for an already-claimed send
    */
-  postBehavior: 'hang' | 'accept' | 'deduped' | 'tool' | 'task'
+  postBehavior:
+    'hang' | 'accept' | 'deduped' | 'tool' | 'task' | 'input_applied' | 'input_applied_refusal'
+  /** The open stream of the latest `task` turn, for a test to add frames to. */
+  liveStream?: { streamId: string; controller: ReadableStreamDefaultController<Uint8Array> }
   postBodies: Array<{ message: string; userMessageId?: string; chatId?: string; effort?: string }>
   pendingAdmissions: Map<string, () => void>
   abortSettlements: boolean[]
@@ -254,11 +267,52 @@ async function fetchStub(input: RequestInfo | URL, init?: RequestInit): Promise<
       return new Response(
         new ReadableStream<Uint8Array>({
           start(controller) {
+            state.liveStream = { streamId, controller }
             controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`))
           },
         }),
         { status: 200, headers: admissionHeaders }
       )
+    }
+    if (state.postBehavior === 'input_applied_refusal') {
+      /** Sim's admission refusing a turn under an applied steer's id, before any stream. */
+      return Response.json(
+        {
+          error: 'This message was already included in the response it steered',
+          code: 'input_applied',
+        },
+        { status: 409 }
+      )
+    }
+    if (state.postBehavior === 'input_applied') {
+      const streamId = state.postBodies.at(-1)?.userMessageId
+      if (!streamId) throw new Error('Missing request identity')
+      /** What turn admission streams for a turn whose id a run already applied as a steer. */
+      const frames: MothershipStreamV1EventEnvelope[] = [
+        {
+          v: 1,
+          seq: 1,
+          ts: new Date().toISOString(),
+          type: 'error',
+          stream: { streamId },
+          payload: {
+            message: 'This message was already included in the response it steered.',
+            code: 'input_applied',
+          },
+        },
+        {
+          v: 1,
+          seq: 2,
+          ts: new Date().toISOString(),
+          type: 'complete',
+          stream: { streamId },
+          payload: { status: MothershipStreamV1CompletionStatus.error },
+        },
+      ]
+      return new Response(frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''), {
+        status: 200,
+        headers: admissionHeaders,
+      })
     }
     if (state.postBehavior === 'tool') {
       const streamId = state.postBodies.at(-1)?.userMessageId
@@ -559,7 +613,10 @@ function renderComposerSwap(): {
       return result
     },
     shownEffort: () =>
-      container.querySelector('[aria-label="Reasoning effort"]')?.getAttribute('aria-description'),
+      container
+        .querySelector('[aria-label$=" reasoning effort"]')
+        ?.getAttribute('aria-label')
+        ?.replace(/ reasoning effort$/, ''),
     visit: (pathname) => {
       mockUsePathname.mockReturnValue(pathname)
       render()
@@ -634,6 +691,16 @@ describe('useChat remount send recovery', () => {
     state.stopBodies = []
     state.abortTraceparents = []
     mockRequestJson.mockResolvedValue({ chats: [] })
+    /** Send now falls back to stopping the turn unless a test lets the steer in. */
+    mockSteer.mockReset()
+    mockSteer.mockRejectedValue(
+      new ApiClientError({ status: 503, message: 'not sent', body: null })
+    )
+    mockSteerDisposition.mockReset()
+    mockSteerDisposition.mockImplementation(async (body: { steeringId: string }) => ({
+      steeringId: body.steeringId,
+      status: 'not_applied',
+    }))
     useMothershipQueueStore.setState({ queues: {}, editing: {}, cleared: {} })
     useExecutionStore.setState({ workflowExecutions: new Map() })
     window.sessionStorage.clear()
@@ -1306,6 +1373,634 @@ describe('useChat remount send recovery', () => {
     expect(state.abortBodies).toHaveLength(1)
   })
 
+  describe('Send now steers the running turn', () => {
+    async function liveTurn() {
+      state.postBehavior = 'task'
+      const rendered = renderUseChatInChat('chat-a')
+      await act(async () => {
+        void rendered.getResult().sendMessage('Original request')
+      })
+      await waitFor(() => state.postBodies.length === 1 && rendered.getResult().isSending)
+      return { ...rendered, streamId: state.postBodies[0].userMessageId }
+    }
+
+    async function queueDuringLiveTurn() {
+      const rendered = await liveTurn()
+      await act(async () => {
+        await rendered.getResult().sendMessage('Use the latest report')
+      })
+      const [queued] = allQueuedMessages()
+      return { ...rendered, queued }
+    }
+
+    function steerAnswers(...statuses: Array<'queued' | 'applied' | 'not_applied'>) {
+      mockSteer.mockImplementation(async (body: { steeringId: string }) => ({
+        steeringId: body.steeringId,
+        status: statuses[Math.min(mockSteer.mock.calls.length, statuses.length) - 1],
+      }))
+    }
+
+    const steeringIdSent = () => mockSteer.mock.calls[0][0].steeringId as string
+
+    /** The chat's transcript as read after the run, holding the steer's row its run stored. */
+    function transcriptHoldsSteer(streamId: string | undefined) {
+      const chat: MothershipChatHistory = {
+        id: 'chat-a',
+        mode: 'agent',
+        title: null,
+        messages: [
+          {
+            id: steeringIdSent(),
+            streamId,
+            role: 'user',
+            content: 'Use the latest report',
+            timestamp: new Date().toISOString(),
+          },
+        ],
+        activeStreamId: null,
+        resources: [],
+      }
+      mockRequestJson.mockResolvedValue({ chat })
+    }
+
+    it('joins the running turn instead of stopping it and starting another', async () => {
+      steerAnswers('queued')
+      const { getResult, queued, streamId } = await queueDuringLiveTurn()
+
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+
+      expect(mockSteer).toHaveBeenCalledWith(
+        expect.objectContaining({ streamId, chatId: 'chat-a', content: 'Use the latest report' })
+      )
+      expect(state.abortBodies).toHaveLength(0)
+      expect(state.postBodies).toHaveLength(1)
+      expect(getResult().messageQueue).toHaveLength(0)
+      expect(getResult().isSending).toBe(true)
+      /** Shown as the user's message in the running turn, ahead of its reply. */
+      expect(getResult().messages.map(({ role, content }) => [role, content])).toEqual([
+        ['user', 'Original request'],
+        ['user', 'Use the latest report'],
+        ['assistant', expect.any(String)],
+      ])
+    })
+
+    it('sends a steer the run ended without as a new turn under its steeringId', async () => {
+      steerAnswers('not_applied')
+      const { getResult, queued } = await queueDuringLiveTurn()
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+
+      await waitFor(() => state.postBodies.length === 2)
+      expect(state.postBodies[1]).toMatchObject({
+        message: 'Use the latest report',
+        userMessageId: steeringIdSent(),
+      })
+    })
+
+    it('asks again with the same input after a steer with no answer, and keeps the run if it holds it', async () => {
+      mockSteer
+        .mockRejectedValueOnce(new ApiClientError({ status: 502, message: 'lost', body: null }))
+        .mockImplementation(async (body: { steeringId: string }) => ({
+          steeringId: body.steeringId,
+          status: 'queued',
+        }))
+      const { getResult, queued } = await queueDuringLiveTurn()
+
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+
+      expect(mockSteer).toHaveBeenCalledTimes(2)
+      expect(mockSteer.mock.calls[1][0]).toEqual(mockSteer.mock.calls[0][0])
+      expect(mockSteerDisposition).not.toHaveBeenCalled()
+      expect(state.abortBodies).toHaveLength(0)
+      expect(getResult().isSending).toBe(true)
+      expect(getResult().messageQueue).toHaveLength(0)
+    })
+
+    it('stops and sends under its steeringId a steer the run refused when asked again', async () => {
+      mockSteer
+        .mockRejectedValueOnce(new ApiClientError({ status: 502, message: 'lost', body: null }))
+        .mockImplementation(async (body: { steeringId: string }) => ({
+          steeringId: body.steeringId,
+          status: 'not_applied',
+        }))
+      const { getResult, queued } = await queueDuringLiveTurn()
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+
+      await waitFor(() => state.postBodies.length === 2)
+      expect(state.abortBodies).toHaveLength(1)
+      expect(state.postBodies[1]).toMatchObject({
+        message: 'Use the latest report',
+        userMessageId: steeringIdSent(),
+      })
+    })
+
+    /**
+     * The worker may still take the first request after Sim's timeout (steer v2 waits on the chat
+     * lock), so a steer with no answer stops nothing while its run is live, and is read at its end.
+     */
+    it('keeps a steer that stays unanswered in the run until the run ends, then reads its fate', async () => {
+      mockSteer.mockRejectedValue(new ApiClientError({ status: 502, message: 'lost', body: null }))
+      const { getResult, queued } = await queueDuringLiveTurn()
+
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+
+      expect(state.abortBodies).toHaveLength(0)
+      expect(mockSteerDisposition).not.toHaveBeenCalled()
+      expect(getResult().messages.map(({ content }) => content)).toContain('Use the latest report')
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+
+      await waitFor(() => state.postBodies.length === 2)
+      expect(mockSteerDisposition).toHaveBeenCalled()
+      expect(state.postBodies[1].userMessageId).toBe(steeringIdSent())
+    })
+
+    it('saves the steeringId with the message before the steer goes out, so a reload keeps it', async () => {
+      mockSteer.mockImplementation(() => new Promise(() => {}))
+      const { getResult, queued, streamId } = await queueDuringLiveTurn()
+
+      await act(async () => {
+        void getResult().sendNow(queued.id)
+      })
+      await waitFor(() => mockSteer.mock.calls.length === 1)
+
+      expect(allQueuedMessages()).toEqual([
+        expect.objectContaining({
+          id: queued.id,
+          steeringId: steeringIdSent(),
+          resumeUserMessageId: steeringIdSent(),
+          steeredInto: streamId,
+        }),
+      ])
+    })
+
+    it('never puts back a message the user removed while its steer was out', async () => {
+      let answerSteer: () => void = () => {}
+      mockSteer.mockImplementation(
+        (body: { steeringId: string }) =>
+          new Promise((resolve) => {
+            answerSteer = () => resolve({ steeringId: body.steeringId, status: 'not_applied' })
+          })
+      )
+      const { getResult, queued } = await queueDuringLiveTurn()
+      let sending: Promise<void> = Promise.resolve()
+      await act(async () => {
+        sending = getResult().sendNow(queued.id)
+      })
+      await waitFor(() => mockSteer.mock.calls.length === 1)
+
+      await act(async () => {
+        getResult().removeFromQueue(queued.id)
+        answerSteer()
+        await sending
+      })
+
+      expect(allQueuedMessages()).toHaveLength(0)
+      expect(state.abortBodies).toHaveLength(0)
+      expect(state.postBodies).toHaveLength(1)
+    })
+
+    it('never sends a steer its run applied as a turn, when this tab missed the run saying so', async () => {
+      steerAnswers('queued')
+      mockSteerDisposition.mockImplementation(async (body: { steeringId: string }) => ({
+        steeringId: body.steeringId,
+        status: 'applied',
+      }))
+      const { getResult, queued, streamId } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      transcriptHoldsSteer(streamId)
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+      await waitFor(() => allQueuedMessages().length === 0)
+      await act(async () => {
+        await flushMacrotask()
+      })
+
+      expect(state.postBodies).toHaveLength(1)
+    })
+
+    it('settles a steer its run applied before the steer’s answer came back', async () => {
+      let answerSteer: () => void = () => {}
+      mockSteer.mockImplementation(
+        (body: { steeringId: string }) =>
+          new Promise((resolve) => {
+            answerSteer = () => resolve({ steeringId: body.steeringId, status: 'queued' })
+          })
+      )
+      mockSteerDisposition.mockRejectedValue(
+        new ApiClientError({ status: 502, message: 'unreadable', body: null })
+      )
+      const { getResult, queued, streamId } = await queueDuringLiveTurn()
+      let sending: Promise<void> = Promise.resolve()
+      await act(async () => {
+        sending = getResult().sendNow(queued.id)
+      })
+      await waitFor(() => mockSteer.mock.calls.length === 1)
+      const applied: MothershipStreamV1EventEnvelope = {
+        v: 1,
+        seq: 2,
+        ts: new Date().toISOString(),
+        type: 'run',
+        stream: { streamId: streamId ?? '' },
+        payload: { kind: 'steering_applied', steeringId: steeringIdSent() },
+      }
+
+      await act(async () => {
+        state.liveStream?.controller.enqueue(
+          new TextEncoder().encode(`data: ${JSON.stringify(applied)}\n\n`)
+        )
+      })
+      await act(async () => {
+        answerSteer()
+        await sending
+      })
+      transcriptHoldsSteer(streamId)
+      state.postBehavior = 'accept'
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+      await waitFor(() => allQueuedMessages().length === 0)
+      await act(async () => {
+        await flushMacrotask()
+      })
+
+      expect(state.postBodies).toHaveLength(1)
+    })
+
+    it('sends a queued steer the stopped run never applied under its steeringId', async () => {
+      steerAnswers('queued')
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+
+      await waitFor(() => state.postBodies.length === 2)
+      expect(mockSteer).toHaveBeenCalledOnce()
+      expect(mockSteerDisposition).toHaveBeenCalledOnce()
+      expect(state.postBodies[1]).toMatchObject({
+        message: 'Use the latest report',
+        userMessageId: steeringIdSent(),
+      })
+      expect(
+        getResult().messages.filter((message) => message.content === 'Use the latest report')
+      ).toHaveLength(1)
+    })
+
+    it('shows a steer a run already applied without an error when its turn is refused', async () => {
+      steerAnswers('queued')
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      state.postBehavior = 'input_applied'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+
+      await waitFor(() => state.postBodies.length === 2 && !getResult().isSending)
+      expect(state.postBodies[1].userMessageId).toBe(steeringIdSent())
+      expect(getResult().error).toBeNull()
+      expect(allQueuedMessages()).toHaveLength(0)
+      expect(
+        getResult().messages.some((message) => message.content.includes('mothership-error'))
+      ).toBe(false)
+    })
+
+    it('treats admission’s own input_applied refusal as sent, with no error and no retry', async () => {
+      steerAnswers('queued')
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      state.postBehavior = 'input_applied_refusal'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+
+      await waitFor(() => state.postBodies.length === 2 && !getResult().isSending)
+      await act(async () => {
+        await flushMacrotask()
+      })
+      expect(state.postBodies).toHaveLength(2)
+      expect(getResult().error).toBeNull()
+      expect(allQueuedMessages()).toHaveLength(0)
+    })
+
+    /** The chat's transcript as the server reads it back mid-turn: the turn's own message only. */
+    function readBack(streamId: string | undefined, extra: MothershipChatHistory['messages'] = []) {
+      const history: MothershipChatHistory = {
+        id: 'chat-a',
+        title: null,
+        messages: [
+          {
+            id: streamId ?? '',
+            streamId,
+            role: 'user',
+            content: 'Original request',
+            timestamp: new Date().toISOString(),
+          },
+          ...extra,
+        ],
+        activeStreamId: streamId ?? null,
+        resources: [],
+      }
+      queryClient.setQueryData(mothershipChatKeys.detail('chat-a'), history)
+    }
+
+    it('keeps a steer waiting on its run in view after the page loads again', async () => {
+      steerAnswers('queued')
+      const { getResult, queued, unmount } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+
+      await act(async () => {
+        unmount()
+      })
+      const reloaded = renderUseChatInChat('chat-a')
+      await waitFor(() => reloaded.getResult() !== undefined)
+
+      expect(reloaded.getResult().messages.map(({ content }) => content)).toContain(
+        'Use the latest report'
+      )
+      expect(reloaded.getResult().messageQueue).toHaveLength(0)
+    })
+
+    it('drops a steer waiting on its run once the transcript holds the row its run stored', async () => {
+      steerAnswers('queued')
+      const { getResult, queued, streamId } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+
+      await act(async () => {
+        readBack(streamId, [
+          {
+            id: steeringIdSent(),
+            streamId,
+            role: 'user',
+            content: 'Use the latest report',
+            timestamp: new Date().toISOString(),
+          },
+        ])
+      })
+
+      await waitFor(() => allQueuedMessages().length === 0)
+      expect(
+        getResult().messages.filter((message) => message.content === 'Use the latest report')
+      ).toHaveLength(1)
+    })
+
+    it('keeps an applied steer shown after its run ends until the transcript is read again', async () => {
+      steerAnswers('applied')
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      mockRequestJson.mockImplementation(() => new Promise(() => {}))
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+      await waitFor(() => !getResult().isSending)
+      await act(async () => {
+        await flushMacrotask()
+      })
+
+      expect(getResult().messages.map(({ content }) => content)).toContain('Use the latest report')
+      expect(state.postBodies).toHaveLength(1)
+    })
+
+    it('keeps a steer its run applied shown until the transcript is read after the run', async () => {
+      steerAnswers('queued')
+      mockSteerDisposition.mockImplementation(async (body: { steeringId: string }) => ({
+        steeringId: body.steeringId,
+        status: 'applied',
+      }))
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      mockRequestJson.mockImplementation(() => new Promise(() => {}))
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+      await waitFor(() => mockSteerDisposition.mock.calls.length > 0 && !getResult().isSending)
+      await act(async () => {
+        await flushMacrotask()
+      })
+
+      expect(getResult().messages.map(({ content }) => content)).toContain('Use the latest report')
+      expect(state.postBodies).toHaveLength(1)
+    })
+
+    it.each([
+      ['its answer', 'applied', 'not_applied'],
+      ['its disposition after the run', 'queued', 'applied'],
+    ] as const)(
+      'sends the message queued after a steer applied per %s, even if the transcript read hangs',
+      async (_, answer, disposition) => {
+        steerAnswers(answer)
+        mockSteerDisposition.mockImplementation(async (body: { steeringId: string }) => ({
+          steeringId: body.steeringId,
+          status: disposition,
+        }))
+        const { getResult, queued } = await queueDuringLiveTurn()
+        await act(async () => {
+          await getResult().sendNow(queued.id)
+          await getResult().sendMessage('And then chart it')
+        })
+        mockRequestJson.mockImplementation(() => new Promise(() => {}))
+        state.postBehavior = 'accept'
+
+        await act(async () => {
+          await getResult().stopGeneration()
+        })
+
+        await waitFor(() => state.postBodies.length === 2)
+        expect(state.postBodies[1].message).toBe('And then chart it')
+        expect(getResult().messages.map(({ content }) => content)).toContain(
+          'Use the latest report'
+        )
+      }
+    )
+
+    it('holds a new message behind a steer whose run ended before its fate is known', async () => {
+      steerAnswers('queued')
+      let answerDisposition: () => void = () => {}
+      mockSteerDisposition.mockImplementation(
+        (body: { steeringId: string }) =>
+          new Promise((resolve) => {
+            answerDisposition = () =>
+              resolve({ steeringId: body.steeringId, status: 'not_applied' })
+          })
+      )
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      state.postBehavior = 'accept'
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+      await waitFor(() => mockSteerDisposition.mock.calls.length > 0 && !getResult().isSending)
+
+      await act(async () => {
+        await getResult().sendMessage('And then chart it')
+      })
+      expect(state.postBodies).toHaveLength(1)
+      await act(async () => {
+        answerDisposition()
+      })
+
+      await waitFor(() => state.postBodies.length >= 2)
+      expect(state.postBodies[1]).toMatchObject({
+        message: 'Use the latest report',
+        userMessageId: steeringIdSent(),
+      })
+    })
+
+    it('asks again for a steer whose fate is still undecided after its run, then sends it', async () => {
+      steerAnswers('queued')
+      mockSteerDisposition
+        .mockImplementationOnce(async (body: { steeringId: string }) => ({
+          steeringId: body.steeringId,
+          status: 'queued',
+        }))
+        .mockImplementation(async (body: { steeringId: string }) => ({
+          steeringId: body.steeringId,
+          status: 'not_applied',
+        }))
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+
+      await waitFor(() => state.postBodies.length === 2, 8000)
+      expect(mockSteerDisposition).toHaveBeenCalledTimes(2)
+      expect(state.postBodies[1].userMessageId).toBe(steeringIdSent())
+    })
+
+    it('sends a steer whose run is gone under its steeringId instead of hiding it for good', async () => {
+      steerAnswers('queued')
+      mockSteerDisposition.mockRejectedValue(
+        new ApiClientError({ status: 404, message: 'gone', body: null })
+      )
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+      })
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+
+      await waitFor(() => state.postBodies.length === 2)
+      expect(state.postBodies[1].userMessageId).toBe(steeringIdSent())
+    })
+
+    it('sends a steer its stopped run never applied before the message queued after it', async () => {
+      steerAnswers('queued')
+      const { getResult, queued } = await queueDuringLiveTurn()
+      await act(async () => {
+        await getResult().sendNow(queued.id)
+        await getResult().sendMessage('And then chart it')
+      })
+      state.postBehavior = 'accept'
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+
+      await waitFor(() => state.postBodies.length >= 2)
+      expect(state.postBodies[1]).toMatchObject({
+        message: 'Use the latest report',
+        userMessageId: steeringIdSent(),
+      })
+    })
+
+    /**
+     * [A, B] queued; Send now on B; the run ends before the steer answers and the queue sends A.
+     * B's answer must not stop A's turn: it waits in the queue behind A, under its steeringId.
+     */
+    it('leaves a steer whose run ended queued behind the turn running now, without stopping it', async () => {
+      let answerSteer: (status: 'not_applied') => void = () => {}
+      mockSteer.mockImplementation(
+        (body: { steeringId: string }) =>
+          new Promise((resolve) => {
+            answerSteer = (status) => resolve({ steeringId: body.steeringId, status })
+          })
+      )
+      const { getResult } = await liveTurn()
+      await act(async () => {
+        await getResult().sendMessage('First follow-up')
+        await getResult().sendMessage('Second follow-up')
+      })
+      const [, second] = allQueuedMessages()
+      let sending: Promise<void> = Promise.resolve()
+      await act(async () => {
+        sending = getResult().sendNow(second.id)
+      })
+      await waitFor(() => mockSteer.mock.calls.length === 1)
+
+      await act(async () => {
+        await getResult().stopGeneration()
+      })
+      await waitFor(() => state.postBodies.length === 2 && getResult().isSending)
+      expect(state.postBodies[1].message).toBe('First follow-up')
+      await act(async () => {
+        answerSteer('not_applied')
+        await sending
+      })
+
+      expect(state.abortBodies).toHaveLength(1)
+      expect(state.postBodies).toHaveLength(2)
+      expect(getResult().messageQueue).toEqual([
+        expect.objectContaining({
+          content: 'Second follow-up',
+          resumeUserMessageId: steeringIdSent(),
+        }),
+      ])
+    })
+  })
+
   /**
    * "Send now" on a queued message stops the running turn first. If the user
    * switches chats while that Stop settles, the message is not sent into the
@@ -1375,7 +2070,10 @@ describe('useChat remount send recovery', () => {
         assistantSearchLevel: 'fast',
       })
     })
-    expect(getResult().error).toBe('Fast Search is unavailable for this request')
+    expect(getResult().error).toEqual({
+      title: "Couldn't send message",
+      description: 'Fast Search is unavailable for this request',
+    })
     expect(getResult().isSending).toBe(false)
     expect(
       getResult()
@@ -1876,7 +2574,7 @@ describe('useChat remount send recovery', () => {
       for (; seconds < 600 && tails < 15; seconds++) {
         await act(async () => vi.advanceTimersByTimeAsync(1_000))
         const error = getResult().error
-        if (error) errors.add(error)
+        if (error) errors.add(error.title)
       }
 
       expect(tails).toBeGreaterThanOrEqual(15)
@@ -2134,7 +2832,10 @@ describe('useChat remount send recovery', () => {
         expect(allQueuedMessages()).toEqual([
           expect.objectContaining({ id: queued.id, content: queued.content }),
         ])
-        expect(getResult().error).toBe('Previous response is still shutting down.')
+        expect(getResult().error).toEqual({
+          title: "Couldn't stop previous response",
+          description: 'The previous response is still stopping',
+        })
         const failed = allQueuedMessages()[0]
         expect(failed).toMatchObject({
           hold: 'user',
@@ -2328,18 +3029,25 @@ describe('useChat remount send recovery', () => {
           admissionUnknown: admissionUnknown !== false,
         }),
       ])
-      expect(document.body.textContent).toContain('Edit or remove it before sending.')
-      expect(document.querySelectorAll('[aria-label="Notifications"] li')).toHaveLength(1)
+      expect(document.body.textContent).toContain('Edit the message before sending')
+      const notifications = () => document.querySelectorAll('[aria-label="Notifications"] li')
+      expect(notifications()).toHaveLength(1)
+      await act(async () => {
+        document.querySelector<HTMLButtonElement>('[aria-label="Dismiss notification"]')?.click()
+      })
+      await waitFor(() => notifications().length === 0)
       await act(async () => {
         void getResult().sendNow('queued-selection')
       })
       expect(state.abortBodies).toHaveLength(0)
       expect(state.postBodies).toHaveLength(0)
-      expect(document.querySelectorAll('[aria-label="Notifications"] li')).toHaveLength(2)
+      expect(notifications()).toHaveLength(1)
+      expect(notifications()[0].textContent).toContain('Edit the message before sending')
       await act(() => {
         void getResult().sendNow('queued-selection')
       })
-      expect(document.querySelectorAll('[aria-label="Notifications"] li')).toHaveLength(3)
+      /* A repeated refusal restarts the one notice instead of stacking copies of it. */
+      expect(notifications()).toHaveLength(1)
 
       await act(async () => {
         const edited = getResult().editQueuedMessage('queued-selection')
@@ -2418,7 +3126,10 @@ describe('useChat remount send recovery', () => {
           await sleep(40)
         })
         expect(state.postBodies).toHaveLength(0)
-        expect(getResult().error).toBe('Previous response is still shutting down.')
+        expect(getResult().error).toEqual({
+          title: "Couldn't stop previous response",
+          description: 'The previous response is still stopping',
+        })
         expect(readQueuedSendHandoffState()).toBeNull()
         expect(allQueuedMessages()).toEqual([
           expect.objectContaining({
@@ -2530,7 +3241,7 @@ describe('useChat remount send recovery', () => {
     await waitFor(() => state.postBodies.length === 1)
     await act(async () => {
       await expect(getResult().stopGeneration()).rejects.toThrow(
-        'Previous response is still shutting down.'
+        'The previous response is still stopping'
       )
     })
     expect(state.abortBodies).toHaveLength(2)
@@ -5327,7 +6038,7 @@ describe('useChat remount send recovery', () => {
           await vi.advanceTimersByTimeAsync(20)
         })
 
-        expect(getResult().error).toBe('Try again shortly.')
+        expect(getResult().error?.description).toBe('Try again shortly.')
         expect(getResult().isSending).toBe(false)
         expect(transcript(getResult)).toEqual(['user: Earlier question'])
         expect(getResult().messageQueue).toEqual([

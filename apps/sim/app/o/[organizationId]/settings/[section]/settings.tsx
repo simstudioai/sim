@@ -22,9 +22,9 @@ const OrganizationRecentlyDeleted = dynamic(() =>
   )
 )
 
-const OrganizationIntegrationsSettings = dynamic(() =>
-  import('@/app/o/[organizationId]/settings/components/integrations/organization-integrations-settings').then(
-    (m) => m.OrganizationIntegrationsSettings
+const LiveSearchSettings = dynamic(() =>
+  import('@/ee/sim-search/components/integrations/live-search-settings').then(
+    (m) => m.LiveSearchSettings
   )
 )
 const OrganizationSearchMcp = dynamic(() =>
@@ -40,6 +40,12 @@ const OrganizationConnectedAccounts = dynamic(() =>
 const OrganizationSearchSlack = dynamic(() =>
   import('@/ee/slack-search/components/organization-search-slack').then(
     (m) => m.OrganizationSearchSlack
+  )
+)
+
+const OrganizationGeneral = dynamic(() =>
+  import('@/app/o/[organizationId]/settings/components/organization-general/organization-general').then(
+    (m) => m.OrganizationGeneral
   )
 )
 
@@ -106,22 +112,27 @@ interface OrganizationSettingsProps {
 }
 
 export function OrganizationSettings({ section }: OrganizationSettingsProps) {
-  const { organization, viewer } = useOrganizationContext()
+  const { organization, viewer, meetingsAvailable } = useOrganizationContext()
   const organizationId = organization.id
   const meta = ORGANIZATION_SETTINGS_ITEMS.find(({ id }) => id === section)
 
   return (
     <SettingsSectionProvider section={section} meta={meta}>
       {section === 'recently-deleted' && (
-        <OrganizationRecentlyDeleted key={organizationId} organizationId={organizationId} />
+        <OrganizationRecentlyDeleted
+          key={organizationId}
+          organizationId={organizationId}
+          meetingsAvailable={meetingsAvailable}
+        />
       )}
       {section === 'knowledge-graphs' && <KnowledgeGraphs organizationId={organizationId} />}
-      {section === 'integrations' && <OrganizationIntegrationsSettings />}
+      {section === 'integrations' && <LiveSearchSettings />}
       {section === 'connected-accounts' && (
         <OrganizationConnectedAccounts organizationId={organizationId} />
       )}
       {section === 'search-mcp' && <OrganizationSearchMcp />}
       {section === 'search-slack' && <OrganizationSearchSlack />}
+      {section === 'identity' && <OrganizationGeneral />}
       {section === 'members' && (
         <TeamManagement
           organizationId={organizationId}
@@ -137,11 +148,7 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
       {section === 'workspaces' && <OrganizationWorkspaces organizationId={organizationId} />}
       {section === 'billing' && <Billing scope='organization' organizationId={organizationId} />}
       {section === 'access-control' && (
-        <AccessControl
-          organizationId={organizationId}
-          isOrganizationAdmin={viewer.isAdmin}
-          requestsHref={getOrganizationSettingsHref(organizationId, 'requests')}
-        />
+        <AccessControl organizationId={organizationId} isOrganizationAdmin={viewer.isAdmin} />
       )}
       {section === 'grants' && <AccessGrants organizationId={organizationId} />}
       {section === 'requests' && (

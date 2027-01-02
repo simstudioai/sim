@@ -108,12 +108,6 @@ export const GranolaBlock: BlockConfig = {
       placeholder: 'e.g., 2026-01-01',
       condition: { field: 'operation', value: 'list_notes' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date or datetime string. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'createdBefore',
@@ -122,12 +116,6 @@ export const GranolaBlock: BlockConfig = {
       placeholder: 'e.g., 2026-03-01',
       condition: { field: 'operation', value: 'list_notes' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date or datetime string. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'updatedAfter',
@@ -136,12 +124,6 @@ export const GranolaBlock: BlockConfig = {
       placeholder: 'e.g., 2026-01-01',
       condition: { field: 'operation', value: 'list_notes' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date or datetime string. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'folderId',
@@ -193,12 +175,6 @@ export const GranolaBlock: BlockConfig = {
       description: 'Must fall within the one-year audit retention window.',
       condition: { field: 'operation', value: 'list_audit_events' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date or datetime string. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'occurredBefore',
@@ -208,12 +184,6 @@ export const GranolaBlock: BlockConfig = {
       description: 'Must fall within the one-year audit retention window.',
       condition: { field: 'operation', value: 'list_audit_events' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date or datetime string. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'url',

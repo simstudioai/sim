@@ -2,6 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
+import { auditedUseCase } from '@/lib/core/application/exemption-audit'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
@@ -29,7 +30,7 @@ export const createProject: OperationUseCase<
   typeof projectOperations.create,
   CreateProjectInput,
   CreatedProject
-> = {
+> = auditedUseCase({
   operation: projectOperations.create,
   async execute({ principal, input, request }) {
     requireProjectPrincipal(principal, projectOperations.create)
@@ -37,6 +38,7 @@ export const createProject: OperationUseCase<
     const { organizationId, name, initialEnvironment } = input
     const policy = await getWorkspaceCreationPolicy({
       userId: principal.userId,
+      grants: true,
       activeOrganizationId: organizationId,
       pinOrganization: true,
     })
@@ -56,6 +58,7 @@ export const createProject: OperationUseCase<
       created = await db.transaction((tx) =>
         createWorkspaceWithProjectInTransaction(tx, {
           userId: principal.userId,
+          grants: true,
           name: initialEnvironment.name,
           projectName: name,
           organizationId,
@@ -123,4 +126,4 @@ export const createProject: OperationUseCase<
       initialEnvironment: { id: environment.id, name: environment.name },
     }
   },
-}
+})

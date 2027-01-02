@@ -1,4 +1,5 @@
 import { collectStream } from '@sim/testing/helpers/async'
+import { groqSdkMock } from '@sim/testing/mocks/chat-completions-sdks.mock'
 import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
 import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,11 +8,7 @@ import type { ProviderConfig, ProviderResponse } from '@/providers/types'
 
 vi.mock('openai', () => openaiMock)
 
-vi.mock('groq-sdk', () => ({
-  Groq: class {
-    chat = { completions: { create: openaiMockFns.mockChatCompletionsCreate } }
-  },
-}))
+vi.mock('groq-sdk', () => groqSdkMock)
 
 vi.mock('@/providers', () => providersMock)
 
@@ -57,7 +54,7 @@ describe.each<[string, ProviderConfig, string, Record<string, unknown>, number]>
     groqProvider,
     'groq/openai/gpt-oss-120b',
     { prompt_tokens_details: { cached_tokens: 800_000 } },
-    0.2 * 0.15 + 0.8 * 0.075,
+    0.2 * 0.33 + 0.8 * 0.17,
   ],
   [
     'Meta',
@@ -78,7 +75,7 @@ describe.each<[string, ProviderConfig, string, Record<string, unknown>, number]>
     sakanaProvider,
     'fugu-max',
     { prompt_tokens_details: { cached_tokens: 800_000 } },
-    0.2 * 2 + 0.8 * 0.25,
+    0.2 * 1 + 0.8 * 0.1,
   ],
   [
     'Fireworks (shared Chat Completions path)',

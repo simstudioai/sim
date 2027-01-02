@@ -68,6 +68,10 @@ interface NativeProvider {
   involvingByEmailScope?: string
   /** Plain queries must contain every word, so an underfilled search retries with any term. */
   requiresEveryTerm?: true
+  /** Items carry no modification time, so an updated-date filter matches none of them. */
+  noModifiedDate?: true
+  /** Search refuses a query without terms, whatever its filters. */
+  requiresTerms?: true
   /**
    * Full text for a search preview, for providers whose search returns only an excerpt or
    * metadata. At most one request; undefined for kinds without a cheap text form.
@@ -86,12 +90,17 @@ interface NativeProvider {
 interface ManagedMcpProvider {
   guide: NativeQueryGuide
   transport: 'managed_mcp'
+  /** Items carry no modification time, so an updated-date filter matches none of them. */
+  noModifiedDate?: true
+  /** Search refuses a query without terms, whatever its filters. */
+  requiresTerms?: true
 }
 
 /** Native providers implement both reads; managed MCP retrieval is dispatched by account-session. */
 const LIVE_SEARCH_PROVIDERS = {
   hex: {
     transport: 'managed_mcp',
+    requiresTerms: true,
     guide: {
       syntax:
         'Nonempty plain project search terms, at most 400 characters, without wildcards. Searches published and unpublished projects and verifies at most ten candidates. No search continuation or whole-workspace inventory is available.',
@@ -104,6 +113,7 @@ const LIVE_SEARCH_PROVIDERS = {
   },
   lucid: {
     transport: 'managed_mcp',
+    requiresTerms: true,
     guide: {
       syntax:
         'Nonempty document-title keywords, at most 400 characters. Results are relevance-ranked, not guaranteed literal title matches. The provider returns at most 200 relevance-ranked candidates; Sim verifies metadata for at most 10. Title search has no continuation. To discover available documents without guessing keywords, use native query {provider: lucid, query: empty string, browse: folder}; omit project for the root folder, or pass a returned numeric folder ID. Each page lists direct children, with child folders in account coverage; follow the cursor with the same account, mode, project, filters and topK. Do not claim recursive or whole-account completeness.',
@@ -146,6 +156,7 @@ const LIVE_SEARCH_PROVIDERS = {
     read: (client, reference, options) => readGmail(client, reference.id, options),
   },
   google_meet: {
+    noModifiedDate: true,
     guide: {
       syntax:
         'Literal words or a phrase, matched locally against recent conference transcripts and participant names. Meet has no server-side full-text or title search. Search inspects at most 3 recent conferences and 5 finalized artifacts per call; coverage is bounded, not exhaustive.',
@@ -160,6 +171,7 @@ const LIVE_SEARCH_PROVIDERS = {
   },
   zoom: {
     transport: 'managed_mcp',
+    noModifiedDate: true,
     guide: {
       syntax:
         'Plain keywords matched by Zoom against meeting topics, agendas and available meeting content. Search returns past meeting occurrences and verifies at most 10 candidates per page. Read a result for available transcripts, personal notes and separately labeled AI summaries.',
@@ -282,6 +294,7 @@ const LIVE_SEARCH_PROVIDERS = {
     read: (client, reference, options) => readJama(client, reference, options.origin),
   },
   flow: {
+    requiresTerms: true,
     guide: {
       syntax:
         'Nonempty plain text up to 1024 characters, searched by Flow across accessible engineering items. Results are bounded; the API provides no search cursor.',
@@ -327,6 +340,8 @@ const LIVE_SEARCH_PROVIDERS = {
     read: (client, reference) => readLinear(client, reference.id),
   },
   airtable: {
+    noModifiedDate: true,
+    requiresTerms: true,
     guide: {
       syntax:
         'Nonempty plain keywords. Airtable has no search API, so Sim keeps records whose text fields (text, long text, rich text, email, URL, phone and single select) contain every query word, case-insensitively, up to six words. Quotes, grouping and AND/OR are ignored and -word or NOT word drops that word. Only records containing every word return, so use fewer, distinctive words. Without project it searches the first 7 readable bases the member granted, at least 3 tables per base and up to 10 when fewer bases are granted, 20 records per table, with no continuation. All nativeQueries of one search share 24 table searches per base, so split alternatives across queries only when needed.',
@@ -353,6 +368,7 @@ const LIVE_SEARCH_PROVIDERS = {
   },
   fireflies: {
     transport: 'managed_mcp',
+    noModifiedDate: true,
     guide: {
       syntax:
         'Plain search terms, up to 255 characters, matched against meeting titles and transcript sentences. For a known meeting, search its title alone; read the result for topics or quotes. Reads return speaker-attributed transcript text and summaries.',
@@ -365,6 +381,7 @@ const LIVE_SEARCH_PROVIDERS = {
   },
   granola: {
     transport: 'managed_mcp',
+    noModifiedDate: true,
     guide: {
       syntax:
         'Natural-language questions retrieve matching meetings; cited meetings are fetched for source notes. Semantic search is bounded and nonexhaustive. Empty queries list the last 30 days when only preset ranges are advertised; date filters narrow that window. Use a focused question for older meetings.',
@@ -449,6 +466,16 @@ export function filtersByPerson(
   if (involving === 'me') return true
   if ('involvingMeOnly' in adapter) return false
   return !adapter.involvingByEmailScope || scopes.includes(adapter.involvingByEmailScope)
+}
+
+/** True when the provider's items carry a modification time that an updated-date filter can match. */
+export function hasModifiedDate(provider: LiveSearchProviderId): boolean {
+  return !('noModifiedDate' in LIVE_SEARCH_PROVIDERS[provider])
+}
+
+/** True when the provider can search without terms, as a date-only search or a listing does. */
+export function searchesWithoutTerms(provider: LiveSearchProviderId): boolean {
+  return !('requiresTerms' in LIVE_SEARCH_PROVIDERS[provider])
 }
 
 /** True when the provider's plain-text search matches only items containing every query word. */

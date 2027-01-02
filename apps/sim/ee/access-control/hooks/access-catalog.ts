@@ -126,7 +126,11 @@ export function useAccessItemCatalog() {
   const catalog = useMemo(
     () =>
       createAccessRequestCatalog({
-        integrations: allBlocks.map((block) => ({ id: block.type, label: block.name })),
+        integrations: allBlocks.map((block) => ({
+          id: block.type,
+          label: block.name,
+          isTrigger: block.category === 'triggers',
+        })),
         providers: [
           ...allProviderIds.map((id) => ({ id, label: PROVIDER_DEFINITIONS[id]?.name ?? id })),
           ...modelVendors.map(({ id, name }) => ({ id, label: name })),

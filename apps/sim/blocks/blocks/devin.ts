@@ -111,20 +111,6 @@ export const DevinBlock: BlockConfig = {
       placeholder: 'Describe the task for Devin...',
       required: { field: 'operation', value: 'create_session' },
       condition: { field: 'operation', value: 'create_session' },
-      wandConfig: {
-        enabled: true,
-        prompt: `You are an expert at writing clear, actionable prompts for Devin, an autonomous AI software engineer. Generate or refine a task prompt based on the user's request.
-
-Current prompt: {context}
-
-RULES:
-1. Be specific about the expected outcome and deliverables
-2. Include relevant technical context (languages, frameworks, repos)
-3. Specify any constraints (don't modify certain files, follow certain patterns)
-4. Break complex tasks into clear steps when helpful
-5. Return ONLY the prompt text, no markdown formatting or explanations`,
-        placeholder: 'Describe what you want Devin to do...',
-      },
     },
     {
       id: 'playbookId',

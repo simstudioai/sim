@@ -13,6 +13,9 @@ import { faviconSrc } from '@/lib/favicon/url'
  */
 const knownMisses = new LRUCache<string, true>({ max: 500, ttl: 5 * 60 * 1000 })
 
+/** Hosts whose icon loaded, so a remounted icon shows it at once instead of the fallback first. */
+const knownHits = new LRUCache<string, true>({ max: 500, ttl: 5 * 60 * 1000 })
+
 interface FaviconProps {
   /** The site's hostname; without one the fallback renders. */
   host: string | null | undefined
@@ -25,22 +28,35 @@ interface FaviconProps {
 /**
  * A site's icon, served by Sim's favicon route: the browser never contacts a third party, a
  * private tenant shows its platform's icon, and a site with none renders `fallback` instead
- * of a provider's placeholder.
+ * of a provider's placeholder. The fallback also stands in while the icon loads, so the slot is
+ * never empty.
  */
 export function Favicon({ host, fallback, className }: FaviconProps) {
-  const [, rerender] = useReducer((failures: number) => failures + 1, 0)
+  const [, rerender] = useReducer((settled: number) => settled + 1, 0)
   if (!host || knownMisses.has(host)) return fallback
+  const loaded = knownHits.has(host)
+  const settle = (cache: typeof knownHits) => {
+    cache.set(host, true)
+    rerender()
+  }
   return (
-    <img
-      src={faviconSrc(host)}
-      alt=''
-      loading='lazy'
-      decoding='async'
-      className={cn('rounded-sm', className)}
-      onError={() => {
-        knownMisses.set(host, true)
-        rerender()
-      }}
-    />
+    <>
+      {!loaded && fallback}
+      <img
+        ref={
+          loaded
+            ? undefined
+            : (image) => {
+                if (image?.complete && image.naturalWidth > 0) settle(knownHits)
+              }
+        }
+        src={faviconSrc(host)}
+        alt=''
+        decoding='async'
+        className={cn('rounded-sm', className, !loaded && 'hidden')}
+        onLoad={loaded ? undefined : () => settle(knownHits)}
+        onError={() => settle(knownMisses)}
+      />
+    </>
   )
 }

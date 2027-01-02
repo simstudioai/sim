@@ -8,6 +8,7 @@ import {
 } from '@/tools/brex/utils'
 import { BREX_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const brexListCashStatementsTool: ToolConfig<
   BrexListCashStatementsParams,
@@ -52,7 +53,7 @@ export const brexListCashStatementsTool: ToolConfig<
       const query = new URLSearchParams()
       appendBrexPagination(query, params)
       const queryString = query.toString()
-      const base = `${BREX_API_BASE}/v2/accounts/cash/${encodeURIComponent(params.accountId.trim())}/statements`
+      const base = `${BREX_API_BASE}/v2/accounts/cash/${safeUrlPathSegment(params.accountId, 'accountId')}/statements`
       return queryString ? `${base}?${queryString}` : base
     },
     method: 'GET',

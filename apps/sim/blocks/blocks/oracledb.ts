@@ -4,39 +4,6 @@ import { OracleIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 
-const ORACLE_SQL_WAND_PROMPT = `You are an expert Oracle Database developer. Write Oracle SQL for the selected operation based on the user's request.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY one SQL statement. Do not include explanations, markdown, comments, hints, a trailing semicolon, or a forward slash.
-
-### ORACLE SQL GUIDELINES
-1. For Query, return one read-only SELECT or ordinary SELECT CTE.
-2. For Execute, use only SELECT, INSERT, UPDATE, DELETE, MERGE, CREATE, ALTER, DROP, or EXPLAIN PLAN.
-3. Use Oracle syntax such as FETCH FIRST n ROWS ONLY, SYSDATE, SYSTIMESTAMP, NVL, and quoted identifiers only when needed.
-4. Use named IN binds such as :customer_id for data values. Do not bind table or column names.
-5. Do not generate PL/SQL, transaction-control statements, OUT binds, RETURNING INTO, database links, comments, hints, or stacked statements.
-6. Keep SELECT results bounded and deterministic with ORDER BY where ordering matters.
-
-### EXAMPLES
-"Get the 25 newest active customers"
-SELECT customer_id, name, email, created_at
-FROM customers
-WHERE status = :status
-ORDER BY created_at DESC
-FETCH FIRST 25 ROWS ONLY
-
-"Upsert a customer by ID"
-MERGE INTO customers target
-USING (SELECT :customer_id AS customer_id, :name AS name FROM dual) source
-ON (target.customer_id = source.customer_id)
-WHEN MATCHED THEN UPDATE SET target.name = source.name
-WHEN NOT MATCHED THEN INSERT (customer_id, name) VALUES (source.customer_id, source.name)
-
-Return ONLY the Oracle SQL statement - no explanations, no extra text.`
-
 const DATA_OPERATIONS = ['insert', 'update']
 const TABLE_OPERATIONS = ['insert', 'update', 'delete']
 const WHERE_OPERATIONS = ['update', 'delete']
@@ -160,13 +127,6 @@ export const OracleDatabaseBlock: BlockConfig = {
       placeholder: 'SELECT customer_id, name FROM customers FETCH FIRST 100 ROWS ONLY',
       condition: { field: 'operation', value: SQL_OPERATIONS },
       required: { field: 'operation', value: SQL_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: ORACLE_SQL_WAND_PROMPT,
-        placeholder: 'Describe the Oracle SQL statement you need...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'binds',
@@ -175,12 +135,6 @@ export const OracleDatabaseBlock: BlockConfig = {
       mode: 'advanced',
       placeholder: '{\n  "customer_id": 42,\n  "status": "ACTIVE"\n}',
       condition: { field: 'operation', value: SQL_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of named Oracle IN bind values. Keys must omit the colon prefix and values must be strings, finite numbers, or null. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'schema',
@@ -207,12 +161,6 @@ export const OracleDatabaseBlock: BlockConfig = {
       placeholder: '{\n  "CUSTOMER_ID": 42,\n  "NAME": "Ada"\n}',
       condition: { field: 'operation', value: DATA_OPERATIONS },
       required: { field: 'operation', value: DATA_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate one JSON object whose keys are Oracle column names and whose values should be inserted or updated. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'where',

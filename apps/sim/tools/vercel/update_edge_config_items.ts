@@ -1,3 +1,4 @@
+import { parseJsonParam } from '@/tools/shared/json-param'
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -58,17 +59,18 @@ export const vercelUpdateEdgeConfigItemsTool: ToolConfig<
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
-    body: (params: VercelUpdateEdgeConfigItemsParams) => {
-      const parsedItems = typeof params.items === 'string' ? JSON.parse(params.items) : params.items
-      return { items: parsedItems }
-    },
+    body: (params: VercelUpdateEdgeConfigItemsParams) => ({
+      items: parseJsonParam(params.items, 'items'),
+    }),
   },
 
-  transformResponse: async () => {
+  transformResponse: async (response: Response) => {
+    const data = await response.json()
     return {
       success: true,
       output: {
-        status: 'ok',
+        status: data.status ?? 'ok',
+        digest: data.digest ?? null,
       },
     }
   },
@@ -77,6 +79,11 @@ export const vercelUpdateEdgeConfigItemsTool: ToolConfig<
     status: {
       type: 'string',
       description: 'Operation status',
+    },
+    digest: {
+      type: 'string',
+      description: 'New digest of the Edge Config after the update',
+      optional: true,
     },
   },
 }

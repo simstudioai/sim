@@ -3,11 +3,12 @@
 import { forwardRef, useContext, useState } from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { MENU_STYLES } from '#menu-styles'
-import { ChevronDown } from '../../icons'
+import { OverlayPresence } from '../../hooks/use-overlay-presence'
 import { cn } from '../../lib/cn'
 import { Calendar, formatDateLabel, formatDateRangeLabel } from '../calendar/calendar'
+import { ChipChevronDown } from '../chip/chevron'
 import { chipVariants, TRIGGER_BORDER_CLASS } from '../chip/chip'
-import { chipContentLabelClass, chipIconSlotClass } from '../chip/chrome'
+import { chipContentLabelClass } from '../chip/chrome'
 import { InsideModalContext } from '../modal/modal'
 import { OverflowText } from '../overflow-text/overflow-text'
 import { POPOVER_ANIMATION_CLASSES } from '../popover/animation'
@@ -32,8 +33,21 @@ interface ChipDatePickerBaseProps {
   disabled?: boolean
   /** Stretch the trigger to fill its container (mirrors `Chip`'s `fullWidth`). */
   fullWidth?: boolean
+  /**
+   * A `ghost` trigger that leads or ends its row: its label sits on the content edge and its hover
+   * pill reaches past (see `Chip`). A filled trigger keeps its box on the line.
+   */
+  edge?: 'start' | 'end'
   /** Forwarded class for the trigger button. */
   className?: string
+  /** Controls the calendar popover, such as to open it when a filter's "Custom range" is chosen. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /**
+   * Today's calendar day (`YYYY-MM-DD`) in the caller's effective timezone;
+   * defaults to the runtime's local day (mirrors `Calendar`'s `today`).
+   */
+  today?: string
 }
 
 interface ChipDatePickerSingleProps extends ChipDatePickerBaseProps {
@@ -42,11 +56,6 @@ interface ChipDatePickerSingleProps extends ChipDatePickerBaseProps {
   value?: string
   /** Called with the picked date in `YYYY-MM-DD` format. */
   onChange?: (value: string) => void
-  /**
-   * Today's calendar day (`YYYY-MM-DD`) in the caller's effective timezone;
-   * defaults to the runtime's local day (mirrors `Calendar`'s `today`).
-   */
-  today?: string
   /** Adds a time-of-day field, emitting `YYYY-MM-DDTHH:mm`; the popover stays open while it is set. */
   showTime?: boolean
   /** Label beside the time field when `showTime` is set. Defaults to `Time`. */
@@ -95,6 +104,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
       align = 'start',
       disabled,
       fullWidth,
+      edge,
       className,
     } = props
 
@@ -104,7 +114,20 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
      * and cannot be clicked. Outside dialogs it stays non-modal.
      */
     const insideModal = useContext(InsideModalContext)
-    const [open, setOpen] = useState(false)
+    const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
+    const open = props.open ?? uncontrolledOpen
+    const setOpen = (next: boolean) => {
+      setUncontrolledOpen(next)
+      props.onOpenChange?.(next)
+    }
+
+    /**
+     * A filter menu that opens this calendar under control ("Custom range") returns focus to its
+     * own trigger as it closes, after the calendar has opened; that focus move must not dismiss it.
+     * A click outside or Escape still does. An uncontrolled picker closes when focus leaves.
+     */
+    const keepOpenOnFocusReturn =
+      props.open === undefined ? undefined : (event: Event) => event.preventDefault()
 
     const triggerText =
       label ??
@@ -121,7 +144,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
             disabled={disabled}
             className={cn(
               variant === 'ghost'
-                ? chipVariants({ fullWidth })
+                ? chipVariants({ fullWidth, edge })
                 : cn(chipVariants({ variant: 'filled', fullWidth }), TRIGGER_BORDER_CLASS),
               className
             )}
@@ -135,11 +158,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
               )}
               focusTarget='nearest-interactive'
             />
-            {variant === 'filled' && (
-              <span aria-hidden className={cn(chipIconSlotClass, 'text-[var(--text-icon)]')}>
-                <ChevronDown className='size-[14px]' />
-              </span>
-            )}
+            {variant === 'filled' && <ChipChevronDown />}
           </button>
         </PopoverPrimitive.Trigger>
         <PopoverPrimitive.Portal>
@@ -147,18 +166,21 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
             align={align}
             sideOffset={6}
             collisionPadding={8}
+            onFocusOutside={keepOpenOnFocusReturn}
             data-native-surface-overlay=''
             className={cn(
               POPOVER_ANIMATION_CLASSES,
               MENU_STYLES.surface,
-              'z-[var(--z-popover)] origin-[--radix-popover-content-transform-origin]'
+              'z-[var(--z-popover)] origin-[var(--radix-popover-content-transform-origin)]'
             )}
           >
+            <OverlayPresence />
             {props.mode === 'range' ? (
               <Calendar
                 mode='range'
                 startDate={props.startDate}
                 endDate={props.endDate}
+                today={props.today}
                 showTime={props.showTime}
                 onRangeChange={(start, end) => {
                   props.onRangeChange(start, end)

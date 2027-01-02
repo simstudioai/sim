@@ -33,7 +33,10 @@ import {
   createCopilotResourceAdmission,
 } from '@/lib/mothership/auth/application-delegation'
 import { admitChatTurn } from '@/lib/mothership/chat/application/admit-turn'
-import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
+import {
+  ChatSendSupersededError,
+  SteerAlreadyAppliedError,
+} from '@/lib/mothership/chat/application/send-superseded'
 import {
   type AssistantImageContent,
   prepareOrganizationChatAttachments,
@@ -911,7 +914,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           authenticatedUserId,
           branch.workspaceId,
           chatCapability,
-          { grants: true }
+          { grants: true, attempt: chatOperations.send.id }
         ))
       ) {
         activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 403)
@@ -1480,6 +1483,14 @@ export async function handleUnifiedChatPost(req: NextRequest) {
     if (applicationError instanceof ChatSendSupersededError) {
       return NextResponse.json(
         { error: 'This message was already sent.', activeStreamId: userMessageId },
+        { status: 409 }
+      )
+    }
+    /* The message is a steer a run already applied: answered with the worker's own code, so the
+       client treats it as sent whichever of the two refused it. */
+    if (applicationError instanceof SteerAlreadyAppliedError) {
+      return NextResponse.json(
+        { error: applicationError.message, code: 'input_applied' },
         { status: 409 }
       )
     }

@@ -1,5 +1,6 @@
 import type { MailchimpLandingPage } from '@/tools/mailchimp/types'
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import { buildMailchimpUrl, MAILCHIMP_ERROR_EXTRACTOR } from '@/tools/mailchimp/types'
+import { parseIntegerParam } from '@/tools/shared/integer-param'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -7,6 +8,10 @@ export interface MailchimpCreateLandingPageParams {
   apiKey: string
   landingPageType: string
   landingPageTitle?: string
+  landingPageName?: string
+  landingPageDescription?: string
+  listId?: string
+  landingPageTemplateId?: number | string
 }
 
 export interface MailchimpCreateLandingPageResponse {
@@ -28,6 +33,7 @@ export const mailchimpCreateLandingPageTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -49,6 +55,30 @@ export const mailchimpCreateLandingPageTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The title of the landing page (e.g., "Join Our Newsletter")',
     },
+    landingPageName: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Internal name of the landing page',
+    },
+    landingPageDescription: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Description of the landing page',
+    },
+    listId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'ID of the audience that signups on the page join (e.g., "abc123def4")',
+    },
+    landingPageTemplateId: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'ID of the landing page template to start from',
+    },
   },
 
   request: {
@@ -64,17 +94,17 @@ export const mailchimpCreateLandingPageTool: ToolConfig<
       }
 
       if (params.landingPageTitle) body.title = params.landingPageTitle
+      if (params.landingPageName) body.name = params.landingPageName
+      if (params.landingPageDescription) body.description = params.landingPageDescription
+      if (params.listId) body.list_id = params.listId
+      const templateId = parseIntegerParam(params.landingPageTemplateId, 'Landing page template ID')
+      if (templateId !== undefined) body.template_id = templateId
 
       return body
     },
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'create_landing_page')
-    }
-
     const data = await response.json()
 
     return {

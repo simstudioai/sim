@@ -25,12 +25,12 @@ import { createReferenceCapture, PAGE_ATTACHMENT_PENDING_MESSAGE } from '@/refer
 import { PageAccessButton, SiteAccessDialog } from '@/site-access'
 import '@/shell.css'
 
-const PAGE_ATTACHMENT_EXPIRED_MESSAGE = 'The page attachment expired. Attach it again.'
+const PAGE_ATTACHMENT_EXPIRED_MESSAGE = 'The page attachment expired. Attach it again'
 const BLOCKED_SELECTION =
-  'Select readable text again, attach the page explicitly, or turn off Reference current page.'
+  'Select readable text, attach the page, or turn off Reference current page'
 const KEYBOARD_FOCUS_HINT = navigator.platform.startsWith('Mac')
-  ? 'Click the message field, or press ⌘⌥↑ to move focus.'
-  : 'Click the message field, or press F6 to move focus.'
+  ? 'Click the message field, or press ⌘⌥↑ to move focus'
+  : 'Click the message field, or press F6 to move focus'
 
 interface SidePanelProps {
   origin: string
@@ -113,7 +113,7 @@ function SidePanel({ origin }: SidePanelProps) {
     setStatus((status) => (typeof status === 'string' ? status : ''))
     intentCutoffRef.current = Date.now()
     setAccessOpen(false)
-    if (pendingRef.current || busyRef.current) setStatus('The chat changed. Attach the page again.')
+    if (pendingRef.current || busyRef.current) setStatus('The chat changed. Attach the page again')
     captureGenerationRef.current++
     pendingRef.current = null
     deliveredRef.current = null
@@ -143,14 +143,14 @@ function SidePanel({ origin }: SidePanelProps) {
     }
     busyRef.current = true
     const generation = ++captureGenerationRef.current
-    setStatus('Reading the page…')
+    setStatus('Reading page…')
     try {
       const snapshot = await captureActivePage(kind, expected)
       if (generation !== captureGenerationRef.current) return
       focusRequested.current = expected?.focusComposer === true
       unreadableSelection.current = null
       pendingRef.current = snapshot
-      setStatus('Attaching the page…')
+      setStatus('Attaching page…')
       deliver()
     } catch (error) {
       if (generation !== captureGenerationRef.current) return
@@ -254,7 +254,7 @@ function SidePanel({ origin }: SidePanelProps) {
         for (const key of keys) manualIntents.delete(key)
         const intent = intents[0]
         if (intent && intent.createdAt <= intentCutoffRef.current) {
-          if (!disposed) setStatus('The chat changed. Attach the page again.')
+          if (!disposed) setStatus('The chat changed. Attach the page again')
           return
         }
         if (disposed || !intent) return
@@ -270,7 +270,7 @@ function SidePanel({ origin }: SidePanelProps) {
           }
         } else await capture(intent.kind, intent)
       } catch {
-        if (!disposed) setStatus('Could not attach the page. Try again.')
+        if (!disposed) setStatus("Couldn't attach page")
       } finally {
         processingManual = false
         consumingIntent = false
@@ -339,6 +339,8 @@ function SidePanel({ origin }: SidePanelProps) {
         applyTheme()
       } else if (parsed.data.type === 'signed-in') {
         void chrome.runtime.sendMessage(VISIT_SHORT_HOSTS_MESSAGE).catch(() => undefined)
+      } else if (!('sessionId' in parsed.data)) {
+        return
       } else if (parsed.data.type === 'ready') {
         void connect(parsed.data.sessionId)
       } else if (parsed.data.sessionId !== sessionRef.current) {
@@ -360,7 +362,10 @@ function SidePanel({ origin }: SidePanelProps) {
         else if (parsed.data.action === 'microphone-settings')
           void chrome.tabs.create({ url: 'chrome://settings/content/microphone' })
         else void capture(parsed.data.action === 'capture-page' ? 'page' : 'selection')
-      } else if (pendingRef.current?.id === parsed.data.snapshotId) {
+      } else if (
+        parsed.data.type === 'context-received' &&
+        pendingRef.current?.id === parsed.data.snapshotId
+      ) {
         pendingRef.current = null
         setStatus('')
         deliverFocus()
@@ -405,9 +410,7 @@ function SidePanel({ origin }: SidePanelProps) {
   return (
     <main className='flex h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]'>
       <div
-        className={
-          status ? 'shrink-0 px-3 py-2 text-caption text-[var(--text-secondary)]' : 'sr-only'
-        }
+        className={status ? 'shrink-0 px-3 py-2 text-caption text-[var(--text-muted)]' : 'sr-only'}
         role='status'
       >
         {status instanceof SiteAccessRequiredError ? (

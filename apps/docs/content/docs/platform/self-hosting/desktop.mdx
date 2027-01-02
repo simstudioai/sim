@@ -6,7 +6,7 @@ description: Connect the macOS desktop app to a Sim deployment you operate
 import { Callout } from '@/components/ui/callout'
 import { Step, Steps } from '@/components/ui/steps'
 
-The official Sim desktop app connects to any deployment; changing servers needs no custom build. The app is macOS-only; use the web app on other platforms. See [Sim Desktop](/desktop) for general installation and use.
+The official Sim desktop app connects to any deployment without a custom build. It is macOS-only. Use the web app on other platforms. See [Sim Desktop](/desktop) for general installation and use.
 
 ## Server prerequisites [#requirements-for-the-server-url]
 
@@ -70,7 +70,10 @@ Window size, zoom, theme, notification preferences, tray, and launch-at-login se
 
 ## Recover a wrong server URL [#recovering-from-a-wrong-server-url]
 
-The **Can't connect** page reports a DNS, timeout, or TLS failure. Select **Change server** to correct the URL. A certificate macOS does not trust shows **Connection isn't secure** instead; see [Server prerequisites](#requirements-for-the-server-url).
+When the app can't reach the server, it shows an error page such as **Can't find the server** or **The server isn't responding**. Select **Change server** to correct the URL.
+
+- **Connection isn't secure**: macOS doesn't trust the certificate. See [Server prerequisites](#requirements-for-the-server-url).
+- **Can't reach the server**: for a server on a local or private network, turn on Sim under **System Settings → Privacy & Security → Local Network**.
 
 ## Installer and update endpoints [#your-deployment-already-serves-the-installer]
 

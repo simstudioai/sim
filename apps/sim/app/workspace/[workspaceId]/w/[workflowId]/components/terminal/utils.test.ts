@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/blocks', () => ({
@@ -19,7 +22,12 @@ vi.mock('@/stores/constants', () => ({
 }))
 
 import type { ConsoleEntry } from '@/stores/terminal'
-import { buildEntryTree, type EntryNode, groupEntriesByExecution } from './utils'
+import {
+  buildEntryTree,
+  type EntryNode,
+  groupEntriesByExecution,
+  isEventFromKeyHandlingElement,
+} from './utils'
 
 let entryCounter = 0
 
@@ -328,5 +336,33 @@ describe('duration computation', () => {
     const wallClock = branchDurationMs + (branches - 1) * 5
     expect(iteration.entry.durationMs).toBe(wallClock)
     expect(iteration.entry.durationMs).toBeLessThan(branches * branchDurationMs)
+  })
+})
+
+describe('isEventFromKeyHandlingElement', () => {
+  /** The event as the terminal's window listener receives it. */
+  const keyFrom = (target: HTMLElement) => {
+    let received: KeyboardEvent | undefined
+    window.addEventListener('keydown', (e) => (received = e), { once: true })
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    if (!received) throw new Error('keydown did not reach window')
+    return received
+  }
+
+  it('leaves arrow keys on the Input/Output switch to the switch, not entry navigation', () => {
+    const group = document.createElement('div')
+    group.setAttribute('role', 'radiogroup')
+    const radio = document.createElement('button')
+    radio.setAttribute('role', 'radio')
+    group.append(radio)
+    document.body.append(group)
+    expect(isEventFromKeyHandlingElement(keyFrom(radio))).toBe(true)
+  })
+
+  it('keeps arrow keys for entry navigation when the terminal itself has focus', () => {
+    const row = document.createElement('div')
+    row.tabIndex = 0
+    document.body.append(row)
+    expect(isEventFromKeyHandlingElement(keyFrom(row))).toBe(false)
   })
 })

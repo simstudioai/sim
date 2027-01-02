@@ -6,7 +6,7 @@ import { and, eq, isNull, ne } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { getEffectiveDecryptedEnv } from '@/lib/environment/utils'
-import { resolveBackgroundWebhookEnv } from '@/lib/webhooks/env-resolver'
+import { resolveBackgroundWebhookEnv, webhookOwnerOf } from '@/lib/webhooks/env-resolver'
 import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'
 import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
 import type {
@@ -301,7 +301,10 @@ function workspaceIdOf(workflowRecord: Record<string, unknown>): string | undefi
 async function backgroundEnvFor(workflowRecord: Record<string, unknown>) {
   const ownerUserId = workflowRecord.userId
   return typeof ownerUserId === 'string'
-    ? resolveBackgroundWebhookEnv(ownerUserId, workspaceIdOf(workflowRecord))
+    ? resolveBackgroundWebhookEnv(
+        webhookOwnerOf(ownerUserId, workflowRecord),
+        workspaceIdOf(workflowRecord)
+      )
     : {}
 }
 

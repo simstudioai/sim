@@ -18,10 +18,9 @@ import {
 } from '@/components/emails'
 import { hasBillingBlockFor } from '@/lib/billing/core/access'
 import { isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
-import { addCredits, getCreditBalanceForEntity } from '@/lib/billing/credits/balance'
-import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
+import { getCreditBalanceForEntity } from '@/lib/billing/credits/balance'
+import { addPrepaidCredit, setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { blockOrgMembers, unblockOrgMembers } from '@/lib/billing/organizations/membership'
-import { addSponsoredTeamCredit } from '@/lib/billing/sponsorships/team-limit'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { getCustomerId } from '@/lib/billing/stripe-payment-method'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
@@ -455,23 +454,17 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
     })
     return
   }
+  const invoiceId = invoice.id
 
-  // Idempotent apply: duplicate Stripe deliveries collapse to a single
-  // execution. On exception the key is released (retryFailures: true)
-  // so the next Stripe retry runs from scratch. On success, subsequent
-  // deliveries short-circuit with the cached result.
-  //
-  // CRITICAL: everything after `addCredits` must be either idempotent or
-  // wrapped in try/catch that does not rethrow. Otherwise a failure
-  // after credits commit would release the key and the retry would
-  // double-credit. `setUsageLimitForCredits` and the email are both
-  // best-effort and wrapped; the subscription lookup before them is a
-  // read, safe to rerun.
-  await stripeWebhookIdempotency.executeWithIdempotency('credit-purchase', invoice.id, async () => {
-    // A sponsored Team's credit, its pending period's settlement and its limit change together.
-    const sponsoredTeam =
-      entityType === 'organization' && (await addSponsoredTeamCredit(entityId, amount))
-    if (!sponsoredTeam) await addCredits(entityType, entityId, amount)
+  // The idempotency claim collapses concurrent deliveries into one run; `addPrepaidCredit` records
+  // the invoice in the grant's own transaction, so a retry after the claim was released (a throw
+  // below) or expired (a crash) adds nothing. Everything after the grant is best-effort and never
+  // rethrows; a replay that finds the grant already recorded only resyncs the limit.
+  await stripeWebhookIdempotency.executeWithIdempotency('credit-purchase', invoiceId, async () => {
+    const outcome = await addPrepaidCredit(entityType, entityId, amount, {
+      stripeInvoiceId: invoiceId,
+    })
+    const sponsoredTeam = outcome === 'added-sponsored'
 
     try {
       const subscription = sponsoredTeam
@@ -499,18 +492,24 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
     } catch (limitError) {
       // Limit bump is best-effort. Customer already got credits; if the
       // cap doesn't auto-raise they can edit it themselves or another
-      // credit purchase will rebase it. Do NOT rethrow — that would
-      // release the idempotency claim and double-credit on retry.
+      // credit purchase will rebase it.
       logger.error('Failed to update usage limit after credit purchase', {
-        invoiceId: invoice.id,
+        invoiceId,
         entityType,
         entityId,
         error: limitError,
       })
     }
 
+    if (outcome === 'already-added') {
+      // The first delivery may have died before raising the limit; its audit and email are not
+      // repeated.
+      logger.info('Credit purchase already fulfilled, limit resynced', { invoiceId })
+      return { ok: true }
+    }
+
     logger.info('Credit purchase completed via webhook', {
-      invoiceId: invoice.id,
+      invoiceId,
       entityType,
       entityId,
       amount,
@@ -523,7 +522,7 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
       actorId,
       action: AuditAction.CREDIT_PURCHASED,
       resourceType: AuditResourceType.BILLING,
-      resourceId: invoice.id,
+      resourceId: invoiceId,
       description: `Credit purchase of $${amount.toFixed(2)} fulfilled for ${entityType} ${entityId}`,
       metadata: {
         entityType,
@@ -532,7 +531,7 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
         amount,
         currency: 'usd',
         purchasedBy: purchasedBy ?? null,
-        invoiceId: invoice.id,
+        invoiceId,
       },
     })
     captureServerEvent(actorId, 'credits_purchased', {
@@ -588,7 +587,7 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
 
         logger.info('Sent credit purchase confirmation email', {
           email: recipient.email,
-          invoiceId: invoice.id,
+          invoiceId,
         })
       }
     } catch (emailError) {
@@ -596,7 +595,7 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
       // claim (otherwise Stripe retries would re-credit the user).
       logger.error('Failed to send credit purchase emails', {
         emailError,
-        invoiceId: invoice.id,
+        invoiceId,
       })
     }
 

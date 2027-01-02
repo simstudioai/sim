@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
-import { ChipModal, ChipModalHeader, cn, toast } from '@sim/emcn'
+import { type ReactNode, useCallback, useRef, useState } from 'react'
+import { ChipModal, ChipModalHeader, cn, FieldError, toast } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
 import { useQueryClient } from '@tanstack/react-query'
 import { useQueryState, useQueryStates } from 'nuqs'
+import { EmptyChatHeading } from '@/components/home'
 import type { WorkspaceResourceRef } from '@/lib/mothership/resources/types'
 import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
 import { ExtensionHeader } from '@/app/extension/[workspaceId]/header'
@@ -17,6 +18,7 @@ import { useExtensionIdentity } from '@/app/extension/providers'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat'
 import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
 import { useChat } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import { fetchWorkspaceResourceRef } from '@/app/workspace/[workspaceId]/home/resolve-resource-ref'
 import type { FileAttachmentForApi } from '@/app/workspace/[workspaceId]/home/types'
 import { useMothershipChats } from '@/hooks/queries/mothership-chats'
@@ -26,9 +28,11 @@ import type { ChatContext } from '@/stores/panel'
 interface ExtensionChatProps {
   workspaceId: string
   workspaceName: string
+  /** The workspace's failed background read, shown under the header. */
+  loadError?: ReactNode
 }
 
-export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps) {
+export function ExtensionChat({ workspaceId, workspaceName, loadError }: ExtensionChatProps) {
   const { userId } = useExtensionIdentity()
   const history = useMothershipChats(workspaceId)
   const queryClient = useQueryClient()
@@ -54,6 +58,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
       void setSelectedChatId(chatId)
     },
   })
+  useChatErrorToast({ error: chat.error })
   const appHref = `/workspace/${encodeURIComponent(workspaceId)}/${chat.resolvedChatId ? `chat/${encodeURIComponent(chat.resolvedChatId)}` : 'home'}`
   const sourceMessage = chat.messages.find(
     (message) =>
@@ -67,7 +72,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
   async function openResource(reference: WorkspaceResourceRef) {
     const destination = window.open('about:blank', '_blank')
     if (!destination) {
-      toast.error('Allow pop-ups to open this resource in Sim.')
+      toast.error("Couldn't open resource", { description: 'Allow pop-ups for Sim' })
       return
     }
     destination.opener = null
@@ -77,7 +82,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
       })
       if (!resource) {
         destination.close()
-        toast.error(`"${reference.title}" was not found in this workspace`)
+        toast.error(`Couldn't find "${reference.title}" in this workspace`)
         return
       }
       const kind =
@@ -93,7 +98,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
       )
     } catch {
       destination.close()
-      toast.error('Failed to open this resource. Try again.')
+      toast.error("Couldn't open resource")
     }
   }
 
@@ -123,7 +128,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
     <VoiceInputPermissionContext value={composer.openMicrophoneSettings}>
       <main
         ref={fileDropTarget}
-        className='ph-no-capture flex h-dvh min-w-0 flex-col overflow-hidden bg-[var(--bg)] text-[var(--text-body)]'
+        className='ph-no-capture flex h-dvh min-w-0 flex-col overflow-hidden bg-[var(--bg)] text-[var(--text-primary)]'
       >
         <ExtensionHeader
           workspaceId={workspaceId}
@@ -133,21 +138,11 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
           onSelectChat={selectChat}
           appHref={appHref}
         />
-        {chat.error && (
-          <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
-            {chat.error}
-          </p>
-        )}
+        {loadError && <div className='px-3 pt-2'>{loadError}</div>}
         {composer.captureError && (
-          <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
-            {composer.captureError}
-          </p>
+          <FieldError className='px-3 py-2'>{composer.captureError}</FieldError>
         )}
-        {!selectedChatId && chat.messages.length === 0 && (
-          <div className='flex flex-1 items-center justify-center px-5'>
-            <h1 className='text-lg'>How can I help?</h1>
-          </div>
-        )}
+        {!selectedChatId && chat.messages.length === 0 && <EmptyChatHeading />}
         <MothershipChat
           onNavigateToChat={selectChat}
           workspaceId={workspaceId}
@@ -159,6 +154,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
             Boolean(selectedChatId) && chat.messages.length === 0 && chat.isChatHistoryPending
           }
           onRetryLoad={chat.retryChatHistory}
+          isRetryingLoad={chat.isRetryingChatHistory}
           onSubmit={(message, files, contexts) => submit(message, files, contexts, false)}
           onComposerSubmit={submit}
           onStopGeneration={stop}

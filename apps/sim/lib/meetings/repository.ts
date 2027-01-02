@@ -8,7 +8,7 @@ import {
   organization,
   user,
 } from '@sim/db/schema'
-import { and, asc, eq, gt, gte, isNotNull, isNull } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, isNotNull, isNull, or } from 'drizzle-orm'
 import {
   type CursorKey,
   type KeysetKey,
@@ -18,6 +18,7 @@ import {
   preciseTimestampKey,
   preciseTimestampText,
   resumeKeyset,
+  searchFilter,
   textKey,
 } from '@/lib/api/list-query'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -52,6 +53,7 @@ const listColumns = {
   startedAtCursor: preciseTimestampText(meeting.startedAt),
   endedAt: meeting.endedAt,
   deletedAt: meeting.deletedAt,
+  deletedAtCursor: preciseTimestampText(meeting.deletedAt),
   gist: meetingSummary.gist,
   ownerId: user.id,
   ownerName: user.name,
@@ -60,10 +62,17 @@ const listColumns = {
 interface MeetingListRow {
   id: string
   startedAtCursor: string
+  deletedAtCursor: string | null
 }
 
 const listKeys = [
   preciseTimestampKey(meeting.startedAt, (row) => row.startedAtCursor),
+  textKey(meeting.id, (row) => row.id),
+] as const satisfies readonly KeysetKey<MeetingListRow>[]
+
+/** Recently deleted reads newest deletion first, so its default sort holds across pages. */
+const deletedKeys = [
+  preciseTimestampKey(meeting.deletedAt, (row) => row.deletedAtCursor ?? ''),
   textKey(meeting.id, (row) => row.id),
 ] as const satisfies readonly KeysetKey<MeetingListRow>[]
 
@@ -99,30 +108,42 @@ async function viewCondition(actor: MeetingActor, view: MeetingView) {
   }
 }
 
-/** One page of a person's meetings, newest first unless asked otherwise. */
+/**
+ * One page of a person's meetings, newest first unless asked otherwise (Recently deleted by when each
+ * was deleted); with a `search`, only those
+ * whose title or summary holds it.
+ */
 export async function listMeetings(
   actor: MeetingActor,
   {
     view,
+    search,
     sortOrder = 'desc',
     limit = MEETING_LIST_PAGE_SIZE,
     cursorKeys,
   }: {
     view: MeetingView
+    search?: string
     sortOrder?: ListSortOrder
     limit?: number
     cursorKeys?: CursorKey[]
   }
 ) {
+  const matches = search
+    ? or(searchFilter(meeting.title, search), searchFilter(meetingSummary.gist, search))
+    : undefined
+  const keys = view === 'deleted' ? deletedKeys : listKeys
   const rows = await db
     .select(listColumns)
     .from(meeting)
     .innerJoin(user, eq(user.id, meeting.ownerUserId))
     .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
-    .where(and(await viewCondition(actor, view), resumeKeyset(listKeys, cursorKeys, sortOrder)))
-    .orderBy(...keysetOrderBy(listKeys, sortOrder))
+    .where(
+      and(await viewCondition(actor, view), matches, resumeKeyset(keys, cursorKeys, sortOrder))
+    )
+    .orderBy(...keysetOrderBy(keys, sortOrder))
     .limit(limit + 1)
-  return keysetPage(listKeys, rows, limit)
+  return keysetPage(keys, rows, limit)
 }
 
 /**
@@ -153,6 +174,8 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
         editedByOwnerAt: meetingSummary.editedByOwnerAt,
         importSource: meeting.importSource,
         calendarEvent: meeting.calendarEvent,
+        callNoticePostedAt: meeting.callNoticePostedAt,
+        callNoticePostedIn: meeting.callNoticePostedIn,
         notes: meetingNote.content,
       })
       .from(meeting)
@@ -167,11 +190,15 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
     selectSpeakerNames(meetingId),
   ])
   if (!row) throw new MeetingNotFoundError()
-  const { calendarEvent: event, ...rest } = row
+  const { calendarEvent: event, callNoticePostedAt, callNoticePostedIn, ...rest } = row
   const isOwner = row.ownerUserId === reader.userId
   return {
     ...rest,
     isOwner,
+    callNotice:
+      isOwner && callNoticePostedAt && callNoticePostedIn
+        ? { postedIn: callNoticePostedIn, postedAt: callNoticePostedAt }
+        : null,
     attendees,
     /** Names come from what was said, so they go where the transcript goes. */
     speakers: row.transcriptUnavailable === null ? speakers : [],

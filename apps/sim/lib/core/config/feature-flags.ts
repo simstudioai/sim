@@ -78,6 +78,12 @@ const FEATURE_FLAGS = {
       'Supports organization rollout; disabled by default.',
     fallback: 'MEETINGS',
   },
+  'meeting-call-notice': {
+    description:
+      'Let organizations choose to have Sim Desktop post the recording notice in the call chat ' +
+      '(Zoom, Teams, Google Meet). Supports organization rollout; disabled by default.',
+    fallback: 'MEETING_CALL_NOTICE',
+  },
   'meetings-included': {
     description:
       'Include meeting notes in an organization’s plan: its usage is recorded at no cost and never ' +
@@ -88,6 +94,12 @@ const FEATURE_FLAGS = {
     description:
       'Capture durable Workflow Agent tool history and continue existing retries. Supports workspace rollout targeting; version-aware memory storage remains active when capture is disabled.',
     fallback: 'AGENT_MEMORY_HISTORY',
+  },
+  'assistant-document-memory': {
+    description:
+      "Bind the assistant's crawler to members' connected accounts, unless they opt out: crawling, " +
+      'reader access tokens and document refreshes. Organization targeting only; disabled by default.',
+    fallback: 'ASSISTANT_DOCUMENT_MEMORY',
   },
   'zoom-search': {
     description:

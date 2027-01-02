@@ -22,7 +22,7 @@ const CONTAINER_NAME_RE = /^[a-z0-9]([a-z0-9]|-(?!-))+[a-z0-9]$/
 /** Azure storage account keys are 64 raw bytes => exactly 88 base64 chars (0-2 trailing `=`). */
 const ACCOUNT_KEY_RE = /^[A-Za-z0-9+/]+={0,2}$/
 
-/** Public cloud default; sovereign clouds (Gov/China/legacy DE) are validated via allowlist. */
+/** Public cloud default; sovereign clouds (Gov/China) are validated via allowlist. */
 const DEFAULT_ENDPOINT_SUFFIX = 'blob.core.windows.net'
 
 /**
@@ -34,7 +34,6 @@ const ALLOWED_ENDPOINT_SUFFIXES = [
   'blob.core.windows.net',
   'blob.core.usgovcloudapi.net',
   'blob.core.chinacloudapi.cn',
-  'blob.core.cloudapi.de',
 ] as const
 
 const azureBlobConfigSchema = z.object({
@@ -53,7 +52,7 @@ const azureBlobConfigSchema = z.object({
     }),
   /** Optional prefix; trailing slash is added automatically when assembling blob names. */
   prefix: z.string().max(512).optional(),
-  /** Storage endpoint suffix. Must be one of the known Azure Storage suffixes (public/Gov/China/DE). */
+  /** Storage endpoint suffix. Must be one of the known Azure Storage suffixes (public/Gov/China). */
   endpointSuffix: z
     .string()
     .refine((v) => (ALLOWED_ENDPOINT_SUFFIXES as readonly string[]).includes(v), {
@@ -146,6 +145,7 @@ export const azureBlobDestination: DrainDestination<
   displayName: 'Azure Blob Storage',
   configSchema: azureBlobConfigSchema,
   credentialsSchema: azureBlobCredentialsSchema,
+  credentialDestination: () => 'fixed',
 
   async test({ config, credentials, signal }) {
     const { containerClient } = await buildClients(config, credentials)

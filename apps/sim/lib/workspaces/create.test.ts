@@ -43,6 +43,7 @@ const {
 } = workspacesPolicyMockFns
 
 const params = {
+  grants: true,
   userId: 'creator-1',
   observedOrganizationId: 'org-1',
   name: 'Test Workspace',
@@ -137,6 +138,7 @@ describe('createDefaultPersonalWorkspaceInTransaction', () => {
     expect(mockResolveGoverningPermissionGroupOrganization).not.toHaveBeenCalled()
     expect(mockLockWorkspaceCreationContext).toHaveBeenCalledWith(tx, {
       userId: 'user-1',
+      grants: true,
       organizationId: null,
       observedOrganizationId: null,
       governingPermissionGroupOrganizationId: null,

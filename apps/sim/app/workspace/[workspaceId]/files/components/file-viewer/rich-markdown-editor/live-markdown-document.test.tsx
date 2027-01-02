@@ -2,6 +2,7 @@
 
 import { act } from 'react'
 import { FILE_DOC_SEED, FILE_DOC_TIMEOUTS } from '@sim/realtime-protocol/file-doc'
+import { idbKeyvalMock } from '@sim/testing/mocks/idb-keyval.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import type { Socket } from 'socket.io-client'
@@ -14,7 +15,7 @@ import {
 
 const connection = vi.hoisted(() => ({ socket: null as Socket | null }))
 vi.mock('@/app/workspace/providers/socket-provider', () => ({ useSocket: () => connection }))
-vi.mock('idb-keyval', () => ({ get: async () => undefined, update: async () => {} }))
+vi.mock('idb-keyval', () => idbKeyvalMock)
 
 import { LiveMarkdownDocument } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/live-markdown-document'
 
@@ -73,7 +74,7 @@ describe('a live document whose connection drops', () => {
     await settled(true)
     await act(async () => page.disconnect())
     expect(canWrite()).toBe(true)
-    expect(notice()).toContain('Your changes are kept and will be saved.')
+    expect(notice()).toContain('Reconnecting. Your changes will be saved')
     await act(async () => page.reconnect())
     await vi.waitFor(async () => {
       await act(async () => {})
@@ -88,7 +89,7 @@ describe('a live document whose connection drops', () => {
       relay.isSyncing = false
       await draw()
       await act(() => vi.advanceTimersByTimeAsync(FILE_DOC_TIMEOUTS.readinessDeadlineMs + 100))
-      expect(notice()).toBe('Reconnecting...')
+      expect(notice()).toBe('Reconnecting…')
       expect(canWrite()).toBe(false)
     } finally {
       vi.useRealTimers()

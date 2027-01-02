@@ -24,19 +24,25 @@ import { vercelGetDeploymentEventsTool } from '@/tools/vercel/get_deployment_eve
 import { vercelGetDomainTool } from '@/tools/vercel/get_domain'
 import { vercelGetDomainConfigTool } from '@/tools/vercel/get_domain_config'
 import { vercelGetEdgeConfigTool } from '@/tools/vercel/get_edge_config'
+import { vercelGetEdgeConfigItemTool } from '@/tools/vercel/get_edge_config_item'
 import { vercelGetEdgeConfigItemsTool } from '@/tools/vercel/get_edge_config_items'
+import { vercelGetEnvVarTool } from '@/tools/vercel/get_env_var'
 import { vercelGetEnvVarsTool } from '@/tools/vercel/get_env_vars'
 import { vercelGetProjectTool } from '@/tools/vercel/get_project'
+import { vercelGetProjectDomainTool } from '@/tools/vercel/get_project_domain'
 import { vercelGetTeamTool } from '@/tools/vercel/get_team'
 import { vercelGetUserTool } from '@/tools/vercel/get_user'
 import { vercelGetWebhookTool } from '@/tools/vercel/get_webhook'
+import { vercelInviteTeamMemberTool } from '@/tools/vercel/invite_team_member'
 import { vercelListAliasesTool } from '@/tools/vercel/list_aliases'
 import { vercelListChecksTool } from '@/tools/vercel/list_checks'
+import { vercelListDeploymentAliasesTool } from '@/tools/vercel/list_deployment_aliases'
 import { vercelListDeploymentFilesTool } from '@/tools/vercel/list_deployment_files'
 import { vercelListDeploymentsTool } from '@/tools/vercel/list_deployments'
 import { vercelListDnsRecordsTool } from '@/tools/vercel/list_dns_records'
 import { vercelListDomainsTool } from '@/tools/vercel/list_domains'
 import { vercelListEdgeConfigsTool } from '@/tools/vercel/list_edge_configs'
+import { vercelListEventsTool } from '@/tools/vercel/list_events'
 import { vercelListProjectDomainsTool } from '@/tools/vercel/list_project_domains'
 import { vercelListProjectsTool } from '@/tools/vercel/list_projects'
 import { vercelListTeamMembersTool } from '@/tools/vercel/list_team_members'
@@ -45,7 +51,9 @@ import { vercelListWebhooksTool } from '@/tools/vercel/list_webhooks'
 import { vercelPauseProjectTool } from '@/tools/vercel/pause_project'
 import { vercelPromoteDeploymentTool } from '@/tools/vercel/promote_deployment'
 import { vercelRemoveProjectDomainTool } from '@/tools/vercel/remove_project_domain'
+import { vercelRemoveTeamMemberTool } from '@/tools/vercel/remove_team_member'
 import { vercelRerequestCheckTool } from '@/tools/vercel/rerequest_check'
+import { vercelRollbackDeploymentTool } from '@/tools/vercel/rollback_deployment'
 import { vercelUnpauseProjectTool } from '@/tools/vercel/unpause_project'
 import { vercelUpdateCheckTool } from '@/tools/vercel/update_check'
 import { vercelUpdateDnsRecordTool } from '@/tools/vercel/update_dns_record'
@@ -53,6 +61,7 @@ import { vercelUpdateEdgeConfigItemsTool } from '@/tools/vercel/update_edge_conf
 import { vercelUpdateEnvVarTool } from '@/tools/vercel/update_env_var'
 import { vercelUpdateProjectTool } from '@/tools/vercel/update_project'
 import { vercelUpdateProjectDomainTool } from '@/tools/vercel/update_project_domain'
+import { vercelUpdateTeamMemberTool } from '@/tools/vercel/update_team_member'
 import { vercelVerifyProjectDomainTool } from '@/tools/vercel/verify_project_domain'
 
 export {
@@ -112,6 +121,15 @@ export {
   vercelListChecksTool,
   vercelUpdateCheckTool,
   vercelRerequestCheckTool,
+  vercelRollbackDeploymentTool,
+  vercelListDeploymentAliasesTool,
+  vercelGetProjectDomainTool,
+  vercelGetEnvVarTool,
+  vercelGetEdgeConfigItemTool,
+  vercelInviteTeamMemberTool,
+  vercelUpdateTeamMemberTool,
+  vercelRemoveTeamMemberTool,
+  vercelListEventsTool,
 }
 
 export * from './types'

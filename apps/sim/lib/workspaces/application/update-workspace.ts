@@ -53,7 +53,7 @@ function projectUpdateAudit(
 }
 
 /**
- * The full workspace settings update: name, logo and personal-key policy.
+ * The full workspace settings update: name, logo, and re-allowing personal API keys.
  * An inactive or unreachable workspace is refused the same way as a
  * non-admin, so the caller cannot tell the two apart.
  */

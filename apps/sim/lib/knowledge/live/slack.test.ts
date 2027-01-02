@@ -6,6 +6,7 @@ import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { readSlack, searchSlack } from '@/lib/knowledge/live/slack'
+import type { NativeClient } from '@/lib/knowledge/live/types'
 
 const FILE_URL = 'https://files.slack.com/files-pri/T1-F123/plan'
 
@@ -233,6 +234,8 @@ describe('Slack file hits', () => {
     ['xlsm', 'XLSM', UNREADABLE],
     ['yaml', 'YAML', UNSURE],
     ['kotlin', 'KOTLIN', UNSURE],
+    ['xml', 'XML', UNSURE],
+    ['go', 'GO', READABLE],
     ['application/octet-stream', 'File', UNSURE],
     ['binary', 'File', UNSURE],
     ['auto', 'File', UNSURE],
@@ -364,6 +367,70 @@ const REPLY_2_THREAD = [
   '[Requested message] Ann: reply 2',
   'Bob: reply 3',
 ]
+
+describe('Slack search rate limits', () => {
+  /** Searches Slack once through an API that refuses with `error`. */
+  async function refusedWith(error: NativeSearchError) {
+    const api = fileClient({})
+    api.json.mockRejectedValue(error)
+    return searchSlack(api, { query: 'plan', limit: 10, scopes: ['search:read.public'] }).catch(
+      (refusal: unknown) => refusal
+    )
+  }
+  const slackLimit = (retryAfterSeconds?: number) =>
+    new NativeSearchError(
+      'rate_limited',
+      'Provider rate limit reached. Try again later.',
+      retryAfterSeconds,
+      429,
+      'provider_rate_limited'
+    )
+
+  it('tells the caller Slack’s per-member search limit and to wait about a minute', async () => {
+    expect(await refusedWith(slackLimit())).toMatchObject({
+      status: 'rate_limited',
+      httpStatus: 429,
+      diagnosticCode: 'provider_rate_limited',
+      message: expect.stringMatching(/10 searches a minute.*about a minute/),
+    })
+  })
+
+  it('paces a rate limit Slack reports in the response body the same way', async () => {
+    const api: NativeClient = {
+      json: async () => ({ ok: false, error: 'ratelimited' }),
+      text: async () => '',
+      bytes: async () => Buffer.alloc(0),
+    }
+    const refusal = await searchSlack(api, {
+      query: 'plan',
+      limit: 10,
+      scopes: ['search:read.public'],
+    }).catch((error: unknown) => error)
+    expect(refusal).toMatchObject({
+      status: 'rate_limited',
+      diagnosticCode: 'provider_rate_limited',
+      message: expect.stringContaining('about a minute'),
+    })
+  })
+
+  it('says when to search again when Slack names the wait', async () => {
+    expect(await refusedWith(slackLimit(45))).toMatchObject({
+      retryAfterSeconds: 45,
+      message: expect.stringContaining('again in 45 seconds'),
+    })
+  })
+
+  it('leaves Sim’s own request admission limit as it is', async () => {
+    const admission = new NativeSearchError(
+      'rate_limited',
+      'Too many requests to this provider.',
+      2,
+      undefined,
+      'outbound_admission'
+    )
+    expect(await refusedWith(admission)).toBe(admission)
+  })
+})
 
 describe('Slack thread reads', () => {
   it('reads the whole thread from its first message when the reference names a reply', async () => {

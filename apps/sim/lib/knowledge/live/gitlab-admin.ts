@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { describeError } from '@sim/utils/errors'
 import { canonicalJson, omit } from '@sim/utils/object'
-import { compareStrings } from '@sim/utils/string'
+import { compareStrings, stripSurroundingSlashes } from '@sim/utils/string'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { z } from 'zod'
@@ -25,8 +25,9 @@ import {
 } from '@/lib/knowledge/connectors/permission-store'
 import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/knowledge/live/dates'
 import {
-  GITLAB_AUTHORED_KINDS,
+  coversGitLabKind,
   GITLAB_OPT_IN_KINDS,
+  GITLAB_UNDATED_KINDS,
   type GitLabCodeScope,
   gitLabDocumentUrl,
   type GitLabPerson,
@@ -35,6 +36,7 @@ import {
   readGitLab,
   resolveGitLabPerson,
   searchGitLab,
+  undatedKindsNote,
 } from '@/lib/knowledge/live/gitlab'
 import { gitLabActivity } from '@/lib/knowledge/live/gitlab-activity'
 import {
@@ -419,20 +421,37 @@ export async function resolveAdminGitLabAccount(owner: ResourceOwner, account: L
 type Reference = Pick<NativeDocument, 'id' | 'container' | 'kind' | 'revision'>
 type AdminSource = { id: string; config: Record<string, unknown> }
 
+type KindSearch = Pick<NativeSearchInput, 'native' | 'involving' | 'filters'>
+
 /**
  * The source's kinds a search covers: the one it names, or all but the opt-in kinds, and for a
- * person filter only the kinds whose items have an author.
+ * person filter only the kinds whose items have an author, for a date filter only dated ones.
  */
-function defaultKinds(
-  kinds: GitLabSearchKind[],
-  search: Pick<NativeSearchInput, 'native' | 'involving'>
-): GitLabSearchKind[] {
+function defaultKinds(kinds: GitLabSearchKind[], search: KindSearch): GitLabSearchKind[] {
   const requested = search.native?.kind
   if (requested) return kinds.filter((kind) => kind === requested)
   return kinds.filter(
     (kind) =>
-      !GITLAB_OPT_IN_KINDS.includes(kind) && (!search.involving || GITLAB_AUTHORED_KINDS.has(kind))
+      !GITLAB_OPT_IN_KINDS.includes(kind) &&
+      coversGitLabKind(kind, search.involving, search.filters)
   )
+}
+
+/** Why a search naming no kind left out the undated kinds the source serves, when dates did. */
+function sourceUndatedNote(kinds: GitLabSearchKind[], search: KindSearch): string | undefined {
+  return kinds.some((kind) => GITLAB_UNDATED_KINDS.has(kind))
+    ? undatedKindsNote(search, search.involving)
+    : undefined
+}
+
+/** The page with a note added to its message. */
+const withNote = (page: NativePage, note: string | undefined): NativePage =>
+  note ? { ...page, message: joinMessages([page.message, note]) } : page
+
+/** The answer to a search that covers none of the source's kinds. */
+function noKindsSearched(search: KindSearch, undatedNote: string | undefined): NativePage {
+  if (search.native?.kind) return kindNotServed(search.native.kind)
+  return undatedNote ? { documents: [], outOfScope: true, message: undatedNote } : { documents: [] }
 }
 
 /**
@@ -522,7 +541,7 @@ function namedProjectPath(named: string, host: string): string {
     )
       path = url.pathname.split('/-/')[0] ?? ''
   } catch {}
-  return path.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '')
+  return stripSurroundingSlashes(path).replace(/\.git$/i, '')
 }
 
 /**
@@ -714,7 +733,7 @@ async function createProjectSession(
       path.split('/').some((part) => !part || part === '..' || part === '.')
     )
       return false
-    const prefix = string(config.pathPrefix).replace(/^\/+|\/+$/g, '')
+    const prefix = stripSurroundingSlashes(string(config.pathPrefix))
     if (prefix && !path.startsWith(`${prefix}/`)) return false
     const extensions = string(config.fileExtensions)
       .split(',')
@@ -733,8 +752,11 @@ async function createProjectSession(
     : null
   /** Commits a ref-scoped search returned, or a merge-base check placed, in the source's ref. */
   const onRef = new Set<string>()
+  /** Whether an ID or path names this project; GitLab routes project paths in any case. */
+  const namesProject = (named: string) =>
+    named === project || named.toLowerCase() === projectPath.toLowerCase()
   const permittedReference = (reference: Reference) => {
-    if (![project, projectPath].includes(reference.container ?? '')) return false
+    if (!namesProject(reference.container ?? '')) return false
     if (reference.kind === 'commits') return isCommitSha(reference.id)
     if (reference.kind !== 'code') return true
     if (!permittedPath(reference.id)) return false
@@ -812,16 +834,14 @@ async function createProjectSession(
     async search(search: NativeSearchInput): Promise<NativePage> {
       const named = search.native?.project
       if (named !== undefined) {
-        const path = namedProjectPath(named, normalizeGitLabHost(config.host))
-        // GitLab project paths are case-insensitive.
-        if (path !== project && path.toLowerCase() !== projectPath.toLowerCase())
+        if (!namesProject(namedProjectPath(named, normalizeGitLabHost(config.host))))
           return projectNotSearched()
         if (named !== project && named !== projectPath)
           recordSearchProviderSignal('gitlab.project_normalized')
       }
       const selected = defaultKinds(kinds, search)
-      if (!selected.length)
-        return search.native?.kind ? kindNotServed(search.native.kind) : { documents: [] }
+      const undatedNote = sourceUndatedNote(kinds, search)
+      if (!selected.length) return noKindsSearched(search, undatedNote)
       const person = await gitLabPerson(client, own, search.involving)
       const request = (kind: GitLabSearchKind) =>
         searchGitLab(
@@ -845,13 +865,13 @@ async function createProjectSession(
               selected.map(request),
               'Searched administrator-configured GitLab sources with source ACLs.'
             )
-      return page
+      return withNote(page, undatedNote)
     },
     async read(reference: Reference) {
       if (!(await verify(reference)))
         throw new NativeRefusal(
           'document_not_permitted',
-          'This document is no longer available to your account.'
+          'This document is unavailable to your account.'
         )
       const document = await readGitLab(
         client,
@@ -864,7 +884,7 @@ async function createProjectSession(
       if (!(await verify(document, document.accessMetadata)))
         throw new NativeRefusal(
           'document_not_permitted',
-          'This document is no longer available to your account.'
+          'This document is unavailable to your account.'
         )
       return document
     },
@@ -1117,6 +1137,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   const revision = combined ? combinedRevision(members) : first.revision
   const projectsById = groupBy(catalog, (project) => String(project.id))
   const projectsByPath = groupBy(catalog, (project) => project.path)
+  /** The catalog's paths by their lowercase form, since GitLab routes project paths in any case. */
+  const pathsByLowercase = groupBy([...projectsByPath.keys()], (path) => path.toLowerCase())
   /**
    * The candidates the viewer is granted, each through its own source. A project several sources'
    * catalogs hold is kept under every one that grants it, in member order.
@@ -1972,21 +1994,19 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     return withAnyTermMatches(page, search, answered, gaps)
   }
   /**
-   * The catalog's key for the project a search filter names: its ID or path as given, else the
-   * path its URL on the source's host names or its path in another case, when exactly one catalog
-   * path matches; otherwise the filter as given.
+   * The catalog's key for the project a search filter or a reference's container names: its ID or
+   * path as given, else the path its URL on the source's host names or its path in another case,
+   * when exactly one catalog path matches; otherwise the name as given.
    */
   const catalogKey = (named: string) => {
     if (projectsById.has(named) || projectsByPath.has(named)) return named
-    const path = namedProjectPath(named, host).toLowerCase()
-    const matches = [...projectsByPath.keys()].filter((key) => key.toLowerCase() === path)
+    const matches = pathsByLowercase.get(namedProjectPath(named, host).toLowerCase()) ?? []
     return matches.length === 1 ? (matches[0] ?? named) : named
   }
-  /** The sources that grant the project a reference names, in member order. */
+  /** The sources that grant the project a reference or filter names, in member order. */
   const referencedOwners = async (container?: string) => {
-    const owners = container
-      ? (projectsById.get(container) ?? projectsByPath.get(container))
-      : undefined
+    const key = container && catalogKey(container)
+    const owners = key ? (projectsById.get(key) ?? projectsByPath.get(key)) : undefined
     return owners ? permittedProjects(owners) : []
   }
   return {
@@ -2040,11 +2060,13 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         })
       }
       return alongsideGroupCheck(async () => {
-        const kinds = defaultKinds(gitLabSourceKinds(source.config), search)
-        if (!kinds.length)
-          return search.native?.kind ? kindNotServed(search.native.kind) : { documents: [] }
+        const sourceKinds = gitLabSourceKinds(source.config)
+        const kinds = defaultKinds(sourceKinds, search)
+        const undatedNote = sourceUndatedNote(sourceKinds, search)
+        if (!kinds.length) return noKindsSearched(search, undatedNote)
         const raw = search.native?.cursor
-        if (csv && (!raw || raw.startsWith('g1.'))) return searchGroup(search, kinds, raw)
+        if (csv && (!raw || raw.startsWith('g1.')))
+          return withNote(await searchGroup(search, kinds, raw), undatedNote)
         const projects = await fallbackProjects()
         const legacyCursor = raw ?? `${revision}:${search.limit}:0:0:1`
         const parts = legacyCursor.split(':')
@@ -2138,6 +2160,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           message: joinMessages([
             'Searched configured GitLab group projects with per-project permissions. Continue with the cursor for remaining projects and results.',
             ...failures,
+            undatedNote,
           ]),
         }
       })

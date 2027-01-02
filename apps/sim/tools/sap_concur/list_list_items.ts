@@ -2,66 +2,33 @@ import type { ListListItemsParams, SapConcurResponse } from '@/tools/sap_concur/
 import {
   baseSapConcurInput,
   buildListQuery,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listListItemsTool: InternalToolConfig<ListListItemsParams, SapConcurResponse> = {
   id: 'sap_concur_list_list_items',
   name: 'SAP Concur List List Items',
   description:
-    'List the top-level items (children) for a custom list (GET /list/v4/lists/{listId}/children).',
+    'List the first-level items of a list (GET /list/v4/lists/{listId}/children), or the direct children of one item in that list when parentItemId is set (GET /list/v4/lists/{listId}/items/{itemId}/children).',
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     listId: {
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
       description: 'List ID',
+    },
+    parentItemId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Optional list item UUID. When set, returns the direct children of this item within the list instead of the first-level items.',
     },
     page: {
       type: 'number',
@@ -115,10 +82,13 @@ export const listListItemsTool: InternalToolConfig<ListListItemsParams, SapConcu
   },
   operation: {
     input: (params) => {
-      const listId = trimRequired(params.listId, 'listId')
+      const listSegment = safeUrlPathSegment(params.listId, 'listId')
+      const parentItemId = params.parentItemId?.trim()
       return {
         ...baseSapConcurInput(params),
-        path: `/list/v4/lists/${encodeURIComponent(listId)}/children`,
+        path: parentItemId
+          ? `/list/v4/lists/${listSegment}/items/${safeUrlPathSegment(parentItemId, 'parentItemId')}/children`
+          : `/list/v4/lists/${listSegment}/children`,
         method: 'GET',
         query: buildListQuery({
           page: params.page,

@@ -6,79 +6,57 @@ argument-hint: <service-name>
 
 # Adding Hosted Key Support to a Tool
 
-When a tool has hosted key support, Sim provides its own API key if the user hasn't configured one (via BYOK or env var). Usage is metered and billed to the workspace.
-
-## Overview
+With hosted key support, Sim supplies its own API key when the workspace has none (BYOK or env
+var), and meters the usage to the workspace.
 
 | Step | What | Where |
 |------|------|-------|
-| 1 | Register BYOK provider ID | `tools/types.ts`, `lib/api/contracts/byok-keys.ts` |
-| 2 | Research the API's pricing and rate limits | API docs / pricing page (before writing any code) |
-| 3 | Add `hosting` config to the tool | `tools/{service}/{action}.ts` |
-| 4 | Hide API key field when hosted | `blocks/blocks/{service}.ts` |
-| 5 | Add to BYOK settings UI | BYOK settings component (`byok.tsx`) |
-| 6 | Summarize pricing and throttling comparison | Output to user (after all code changes) |
+| 1 | Register the BYOK provider ID | `tools/types.ts`, `lib/api/contracts/byok-keys.ts` |
+| 2 | Research pricing and rate limits | API docs / pricing page, before any code |
+| 3 | Add the `hosting` config | `tools/{service}/{action}.ts` |
+| 4 | Hide the API key field when hosted | `blocks/blocks/{service}.ts` |
+| 5 | Add to the BYOK settings UI | `byok.tsx` |
+| 6 | Summarize pricing and throttling | Output to the user, after all code changes |
+
+The provider id must reach four places (Steps 1 and 5); only the first is compiler-checked, and a
+provider missing from `PROVIDER_SECTIONS` is silently dropped from the settings page.
+`bun run check:byok-providers` audits all four.
 
 ## Step 1: Register the BYOK Provider ID
 
-Add the new provider to the `BYOKProviderId` union in `tools/types.ts`:
+Add the id to the `BYOKProviderId` union in `tools/types.ts`, and the same id to the
+`byokProviderIdSchema` enum in `lib/api/contracts/byok-keys.ts` (what the byok-keys route validates
+against).
 
-```typescript
-export type BYOKProviderId =
-  | 'openai'
-  | 'anthropic'
-  // ...existing providers
-  | 'your_service'
-```
+## Step 2: Research Pricing and Rate Limits
 
-Then add the same provider id to the `byokProviderIdSchema` enum in `lib/api/contracts/byok-keys.ts` (this is what the byok-keys route validates against):
+Before writing `getCost` or `rateLimit`, read the service's official pricing and rate-limit docs
+(WebSearch/WebFetch) and establish:
 
-```typescript
-export const byokProviderIdSchema = z.enum([
-  'openai',
-  'anthropic',
-  // ...existing providers
-  'your_service',
-])
-```
+- **Pricing**: the billing unit (request, credit, token, step, minute); whether the response reports
+  cost (`creditsUsed`, `costDollars`, `tokensUsed`, or a header); whether cost varies by endpoint or
+  option (Firecrawl: 1 credit/page, +4 for JSON format, +4 for enhanced mode); the dollar rate per unit
+  on our plan.
+- **Rate limits**: the limits (RPM, TPM, concurrency) and every independent dimension; how they vary
+  by plan tier; whether they are per key or per account (per-account limits mean more hosted keys
+  add no throughput); what a rate-limited response looks like (429, `Retry-After`, body).
 
-## Step 2: Research the API's Pricing Model and Rate Limits
+### Choosing our rate limits
 
-**Before writing any `getCost` or `rateLimit` code**, look up the service's official documentation for both pricing and rate limits. You need to understand:
+The limiter (`lib/core/rate-limiter/hosted-key/`) is a token bucket applied per billing actor
+(workspace), enforced before key selection, in one of two modes:
 
-### Pricing
+- **`per_request`**: `requestsPerMinute` only. For flat per-request pricing.
+- **`custom`**: `requestsPerMinute` plus `dimensions` (e.g. `tokens`, `search_units`), each with its
+  own `limitPerMinute` and an `extractUsage` that reads actual usage from the response. For variable
+  metrics you also want to cap.
 
-1. **How the API charges** — per request, per credit, per token, per step, per minute, etc.
-2. **Whether the API reports cost in its response** — look for fields like `creditsUsed`, `costDollars`, `tokensUsed`, or similar in the response body or headers
-3. **Whether cost varies by endpoint/options** — some APIs charge more for certain features (e.g., Firecrawl charges 1 credit/page base but +4 for JSON format, +4 for enhanced mode)
-4. **The dollar-per-unit rate** — what each credit/token/unit costs in dollars on our plan
+Hosted keys are shared by every workspace and round-robined, so the API sees `(total requests) / N`
+per key. Set the per-workspace limit well below the per-key ceiling (60 RPM per key × 3 keys ≈ 180
+RPM global, so 20–60 RPM per workspace). Start conservative: raising a limit later is easy; lowering
+one users depend on is not.
 
-### Rate Limits
-
-1. **What rate limits the API enforces** — requests per minute/second, tokens per minute, concurrent requests, etc.
-2. **Whether limits vary by plan tier** — free vs paid vs enterprise often have different ceilings
-3. **Whether limits are per-key or per-account** — determines whether adding more hosted keys actually increases total throughput
-4. **What the API returns when rate limited** — HTTP 429, `Retry-After` header, error body format, etc.
-5. **Whether there are multiple dimensions** — some APIs limit both requests/min AND tokens/min independently
-
-Search the API's docs/pricing page (use WebSearch/WebFetch). Capture the pricing model as a comment in `getCost` so future maintainers know the source of truth.
-
-### Setting Our Rate Limits
-
-Our rate limiter (`lib/core/rate-limiter/hosted-key/`) uses a token-bucket algorithm applied **per billing actor** (workspace). It supports two modes:
-
-- **`per_request`** — simple; just `requestsPerMinute`. Good when the API charges flat per-request or cost doesn't vary much.
-- **`custom`** — `requestsPerMinute` plus additional `dimensions` (e.g., `tokens`, `search_units`). Each dimension has its own `limitPerMinute` and an `extractUsage` function that reads actual usage from the response. Use when the API charges on a variable metric (tokens, credits) and you want to cap that metric too.
-
-When choosing values for `requestsPerMinute` and any dimension limits:
-
-- **Stay well below the API's per-key limit** — our keys are shared across all workspaces. If the API allows 60 RPM per key and we have 3 keys, the global ceiling is ~180 RPM. Set the per-workspace limit low enough (e.g., 20-60 RPM) that many workspaces can coexist without collectively hitting the API's ceiling.
-- **Account for key pooling** — our round-robin distributes requests across `N` hosted keys, so the effective API-side rate per key is `(total requests) / N`. But per-workspace limits are enforced *before* key selection, so they apply regardless of key count.
-- **Prefer conservative defaults** — it's easy to raise limits later but hard to claw back after users depend on high throughput.
-
-## Step 3: Add `hosting` Config to the Tool
-
-Add a `hosting` object to the tool's `ToolConfig`. This tells the execution layer how to acquire hosted keys, calculate cost, and rate-limit.
+## Step 3: Add the `hosting` Config to the Tool
 
 ```typescript
 hosting: {
@@ -91,9 +69,9 @@ hosting: {
       if (output.creditsUsed == null) {
         throw new Error('Response missing creditsUsed field')
       }
-      const creditsUsed = output.creditsUsed as number
-      const cost = creditsUsed * 0.001 // dollars per credit
-      return { cost, metadata: { creditsUsed } }
+      // $0.001 per credit — from https://example.com/pricing
+      const cost = (output.creditsUsed as number) * 0.001
+      return { cost, metadata: { creditsUsed: output.creditsUsed } }
     },
   },
   rateLimit: {
@@ -103,46 +81,21 @@ hosting: {
 },
 ```
 
-### Hosted Key Env Var Convention
+Keys come from `{envKeyPrefix}_COUNT` and `{envKeyPrefix}_1..N` (e.g. `YOUR_SERVICE_API_KEY_COUNT=3`,
+`YOUR_SERVICE_API_KEY_1=sk-...`); adding a key needs only a bumped count and a new var. State these
+env vars for the deployment in your summary.
 
-Keys use a numbered naming pattern driven by a count env var:
+Hosted keys are held to paid plans: a free payer is refused with a message to upgrade or add their
+own key under Settings > BYOK, unless it holds prepaid credits. A Pro trial counts as paid; set
+`refuseTrials: true` for a service too costly to give away before the first charge (Fal.ai).
 
-```
-YOUR_SERVICE_API_KEY_COUNT=3
-YOUR_SERVICE_API_KEY_1=sk-...
-YOUR_SERVICE_API_KEY_2=sk-...
-YOUR_SERVICE_API_KEY_3=sk-...
-```
+### Pricing
 
-The `envKeyPrefix` value (`YOUR_SERVICE_API_KEY`) determines which env vars are read at runtime. Adding more keys only requires bumping the count and adding the new env var.
+- **Prefer API-reported cost** (as above): it accounts for tiers, modifiers, and plan discounts.
+- **When the API reports none**, compute it from params/output per the pricing docs, still
+  validating what you depend on:
 
-Sim's hosted key is held to paid plans: a free payer is refused with a message to upgrade or add their own key under Settings > BYOK, unless it holds prepaid credits (which an admin grants to customers billed outside a subscription). A Pro trial counts as paid. For a service whose calls cost too much to give away before the first charge (Fal.ai), set `refuseTrials: true` so a trial is refused too.
-
-### Pricing: Prefer API-Reported Cost
-
-Always prefer using cost data returned by the API (e.g., `creditsUsed`, `costDollars`). This is the most accurate because it accounts for variable pricing tiers, feature modifiers, and plan-level discounts.
-
-**When the API reports cost** — use it directly and throw if missing:
-
-```typescript
-pricing: {
-  type: 'custom',
-  getCost: (params, output) => {
-    if (output.creditsUsed == null) {
-      throw new Error('Response missing creditsUsed field')
-    }
-    // $0.001 per credit — from https://example.com/pricing
-    const cost = (output.creditsUsed as number) * 0.001
-    return { cost, metadata: { creditsUsed: output.creditsUsed } }
-  },
-},
-```
-
-**When the API does NOT report cost** — compute it from params/output based on the pricing docs, but still validate the data you depend on:
-
-```typescript
-pricing: {
-  type: 'custom',
+  ```typescript
   getCost: (params, output) => {
     if (!Array.isArray(output.searchResults)) {
       throw new Error('Response missing searchResults, cannot determine cost')
@@ -151,141 +104,60 @@ pricing: {
     const credits = Number(params.num) > 10 ? 2 : 1
     return { cost: credits * 0.001, metadata: { credits } }
   },
-},
-```
+  ```
 
-**`getCost` must always throw** if it cannot determine cost. Never silently fall back to a default — this would hide billing inaccuracies.
+- **Flat price per call**: `pricing: { type: 'per_request', cost: 0.04 }` (as
+  `tools/brandfetch/get_brand.ts` does).
 
-**When the provider charges a flat price per call** — use `per_request` instead of `getCost` (as `tools/brandfetch/get_brand.ts` does):
+`getCost` must throw when it cannot determine cost; a silent default hides billing errors. Cite the
+pricing source in a comment in `getCost`.
 
-```typescript
-pricing: {
-  type: 'per_request',
-  // $0.04 per call — from https://example.com/pricing
-  cost: 0.04,
-},
-```
+Pass the cost fields through in `transformResponse` (`creditsUsed: data.creditsUsed` alongside the
+results) so `getCost` can read them from the output; for async/polling tools, set them in
+`postProcess` when the job completes.
 
-### Hosted Keys for Some Parameter Combinations
+### Hosted keys for only some parameter combinations
 
-When only some calls can use the hosted key (for example, one provider of several), gate the config with `enabled: hostedKeyEnabledWhen<Params>({ field: 'provider', operator: 'equals', value: 'falai' })` from `@/tools/hosting` (`operator: 'one_of'` takes `values`); `tools/image/generate.ts` is the reference.
-
-### Capturing Cost Data from the API
-
-If the API returns cost info, capture it in `transformResponse` so `getCost` can read it from the output:
-
-```typescript
-transformResponse: async (response: Response) => {
-  const data = await response.json()
-  return {
-    success: true,
-    output: {
-      results: data.results,
-      creditsUsed: data.creditsUsed,  // pass through for getCost
-    },
-  }
-},
-```
-
-For async/polling tools, capture it in `postProcess` when the job completes:
-
-```typescript
-if (jobData.status === 'completed') {
-  result.output = {
-    data: jobData.data,
-    creditsUsed: jobData.creditsUsed,
-  }
-}
-```
+Gate the config with `enabled: hostedKeyEnabledWhen<Params>({ field: 'provider', operator: 'equals',
+value: 'falai' })` from `@/tools/hosting` (`operator: 'one_of'` takes `values`); `tools/image/generate.ts`
+is the reference.
 
 ## Step 4: Hide the API Key Field When Hosted
 
-In the block config (`blocks/blocks/{service}.ts`), add `hideWhenHosted: true` to the API key subblock. This hides the field on hosted Sim since the platform provides the key:
+Add `hideWhenHosted: true` to the block's `apiKey` subblock (`password: true`, `required: true`,
+`placeholder: 'Enter your API key'`). `isSubBlockHidden()` in `lib/workflows/subblocks/visibility.ts`
+applies it.
 
-```typescript
-{
-  id: 'apiKey',
-  title: 'API Key',
-  type: 'short-input',
-  placeholder: 'Enter your API key',
-  password: true,
-  required: true,
-  hideWhenHosted: true,
-},
-```
+### Excluding operations from hosted key support
 
-The visibility is controlled by `isSubBlockHidden()` in `lib/workflows/subblocks/visibility.ts`, which checks both `getDeploymentShape().hosted` (`hideWhenHosted`) and provider credentials the deployment supplies (`hideWhenDeploymentSupplies`).
+When some operations must not use a hosted key (deprecated, unsupported, or too costly):
 
-### Excluding Specific Operations from Hosted Key Support
+1. Remove the `hosting` config from that operation's tool entirely.
+2. Declare the `apiKey` subblock twice with the same `id` and opposing conditions: one with
+   `hideWhenHosted: true` and `condition: { field: 'operation', value: 'unsupported_op', not: true }`,
+   one without `hideWhenHosted` and `condition: { field: 'operation', value: 'unsupported_op' }`
+   (an array value excludes several operations). The same value reaches the tool; users must always
+   supply their own key for the excluded operation. This is the one sanctioned cross-condition
+   duplicate `id`.
 
-When a block has multiple operations but some operations should **not** use a hosted key (e.g., the underlying API is deprecated, unsupported, or too expensive), use the **duplicate apiKey subblock** pattern:
-
-1. **Remove the `hosting` config** from the tool definition for that operation — it must not have a `hosting` object at all.
-2. **Duplicate the `apiKey` subblock** in the block config with opposing conditions:
-
-```typescript
-// API Key — hidden when hosted for operations with hosted key support
-{
-  id: 'apiKey',
-  title: 'API Key',
-  type: 'short-input',
-  placeholder: 'Enter your API key',
-  password: true,
-  required: true,
-  hideWhenHosted: true,
-  condition: { field: 'operation', value: 'unsupported_op', not: true },
-},
-// API Key — always visible for unsupported_op (no hosted key support)
-{
-  id: 'apiKey',
-  title: 'API Key',
-  type: 'short-input',
-  placeholder: 'Enter your API key',
-  password: true,
-  required: true,
-  condition: { field: 'operation', value: 'unsupported_op' },
-},
-```
-
-Both subblocks share the same `id: 'apiKey'`, so the same value flows to the tool. The conditions ensure only one is visible at a time. The first has `hideWhenHosted: true` and shows for all hosted operations; the second has no `hideWhenHosted` and shows only for the excluded operation — meaning users must always provide their own key for that operation.
-
-To exclude multiple operations, use an array: `{ field: 'operation', value: ['op_a', 'op_b'] }`.
-
-**Reference implementation:** `blocks/blocks/google_maps.ts` — `speed_limits` (deprecated Roads API) is excluded from hosting with the duplicate `apiKey` pair.
+Reference: `blocks/blocks/google_maps.ts` (`speed_limits`, the deprecated Roads API).
 
 ## Step 5: Add to the BYOK Settings UI
 
-Add an entry to the `PROVIDERS` array in the BYOK settings component so users can bring their own key. You need the service icon from `components/icons.tsx`:
+In `app/workspace/[workspaceId]/settings/components/byok/byok.tsx`, add
+`{ id: 'your_service', name: 'Your Service', icon: YourServiceIcon }` (icon from
+`components/icons.tsx`) to `PROVIDERS`. Add `description` only when it states a non-obvious use of
+the key (`LLM calls and knowledge base OCR`), and `placeholder` only for a key-prefix example
+(`sk-…`); copy rules: `.claude/rules/sim-ui-copy.md`. Add the id to exactly one section's `ids` in
+`PROVIDER_SECTIONS` (same file), then run `bun run check:byok-providers`.
 
-```typescript
-{
-  id: 'your_service',
-  name: 'Your Service',
-  icon: YourServiceIcon,
-  description: 'What this service does',
-  placeholder: 'Enter your API key',
-},
-```
+## Step 6: Summarize Pricing and Throttling
 
-Then add the id to exactly one section's `ids` in `PROVIDER_SECTIONS` (same file), and run
-`bun run check:byok-providers`.
-
-## Step 6: Summarize Pricing and Throttling Comparison
-
-After all code changes are complete, output a detailed summary to the user covering:
-
-### What to include
-
-1. **API's pricing model** — how the service charges (per token, per credit, per request, etc.), the specific rates found in docs, and whether the API reports cost in responses.
-2. **Our `getCost` approach** — how we calculate cost, what fields we depend on, and any assumptions or estimates (especially when the API doesn't report exact dollar cost).
-3. **API's rate limits** — the documented limits (RPM, TPM, concurrent, etc.), which plan tier they apply to, and whether they're per-key or per-account.
-4. **Our `rateLimit` config** — what we set for `requestsPerMinute` (and dimensions if custom mode), why we chose those values, and how they compare to the API's limits.
-5. **Key pooling impact** — how many hosted keys we expect, and how round-robin distribution affects the effective per-key rate at the API.
-6. **Gaps or risks** — anything the API charges for that we don't meter, rate limit dimensions we chose not to enforce, or pricing that may be inaccurate due to variable model/tier costs.
-
-### Format
-
-Present this as a structured summary with clear headings. Example:
+After all code changes, give the user a structured summary covering: the API's pricing model and
+rates (and whether responses report cost); our `getCost` approach and its assumptions; the API's
+rate limits (tier, per key or per account); our `rateLimit` values and why; key pooling (expected
+key count, effective per-key rate); and gaps or risks (unmetered charges, unenforced dimensions,
+estimates that may be off). Example:
 
 ```
 ### Pricing
@@ -301,20 +173,3 @@ Present this as a structured summary with clear headings. Example:
 - **With N keys**: Effective per-key rate is (total RPM across workspaces) / N
 - **Headroom**: Comfortable — even 10 active workspaces at full rate = 600 RPM / 3 keys = 200 RPM per key, under the 300 RPM API limit
 ```
-
-This summary helps reviewers verify that the pricing and rate limiting are well-calibrated and surfaces any risks that need monitoring.
-
-## Checklist
-
-- [ ] Provider added to `BYOKProviderId` in `tools/types.ts`
-- [ ] Provider added to `byokProviderIdSchema` enum in `lib/api/contracts/byok-keys.ts`
-- [ ] API pricing docs researched — understand per-unit cost and whether the API reports cost in responses
-- [ ] API rate limits researched — understand RPM/TPM limits, per-key vs per-account, and plan tiers
-- [ ] `hosting` config added to the tool with `envKeyPrefix`, `apiKeyParam`, `byokProviderId`, `pricing`, and `rateLimit`
-- [ ] `getCost` throws if required cost data is missing from the response
-- [ ] Cost data captured in `transformResponse` or `postProcess` if API provides it
-- [ ] `hideWhenHosted: true` added to the API key subblock in the block config
-- [ ] Provider entry added to the BYOK settings UI with icon and description
-- [ ] Provider id listed in exactly one `PROVIDER_SECTIONS` section's `ids`; `bun run check:byok-providers` passes
-- [ ] Env vars documented: `{PREFIX}_COUNT` and `{PREFIX}_1..N`
-- [ ] Pricing and throttling summary provided to reviewer

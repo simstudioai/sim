@@ -1,5 +1,6 @@
 import {
   chat,
+  credential,
   folder,
   knowledgeBase,
   member,
@@ -9,11 +10,12 @@ import {
   workflow,
   workflowMcpServer,
   workspace,
+  workspaceEnvironment,
   workspaceFile,
   workspaceFiles,
 } from '@sim/db/schema'
 import { ORG_ADMIN_ROLES } from '@sim/platform-authz/workspace'
-import { and, asc, type Column, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
+import { and, asc, type Column, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { textArrayLiteral } from '@/lib/db/arrays'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
@@ -26,6 +28,27 @@ import {
   findWorkspaceBillingReplacement,
   reassignWorkflowOwnershipForWorkspaceMemberRemovalTx,
 } from '@/lib/workspaces/utils'
+
+/**
+ * Workspace credentials the workspace shares rather than a person holds: its secrets and its
+ * service accounts. A workspace OAuth credential is its account's tokens, which go with that
+ * account. `created_by` is these rows' author, never their access, so handing it to a successor
+ * keeps them from cascading with their creator.
+ *
+ * A secret name reserved with no value yet stays with its reserver: while it is empty,
+ * `created_by` tells the first saver's hand-over (`giveReservedWorkspaceEnvCredentialsToSaver`)
+ * whether the saver chose the record's admins. Moved to a successor, their first save would keep
+ * the admins and visibility the reserver set up. With no value, it has nothing to lose.
+ */
+const SHARED_WORKSPACE_CREDENTIAL = or(
+  eq(credential.type, 'service_account'),
+  and(
+    eq(credential.type, 'env_workspace'),
+    sql`EXISTS (SELECT 1 FROM ${workspaceEnvironment} AS stored
+      WHERE stored.workspace_id = ${credential}.workspace_id
+        AND stored.variables -> ${credential}.env_key IS NOT NULL)`
+  )
+)
 
 /**
  * Finds surviving containers from ownership references, including departures predating handoff.
@@ -52,6 +75,8 @@ export async function listSharedResourceWorkspaceIdsForUser(
       UNION ALL SELECT ${workflowMcpServer.workspaceId} FROM ${workflowMcpServer}
         WHERE ${workflowMcpServer.createdBy} = ${userId} AND NOT ${workflowMcpServer.isPublic}${within(workflowMcpServer.workspaceId)}
       UNION ALL SELECT ${workflow.workspaceId} FROM ${chat} JOIN ${workflow} ON ${workflow.id} = ${chat.workflowId} WHERE ${chat.userId} = ${userId}${within(workflow.workspaceId)}
+      UNION ALL SELECT ${credential.workspaceId} FROM ${credential}
+        WHERE ${credential.createdBy} = ${userId} AND ${SHARED_WORKSPACE_CREDENTIAL}${within(credential.workspaceId)}
     ) owned WHERE "workspaceId" IS NOT NULL
     ORDER BY "workspaceId"
   `)
@@ -241,6 +266,16 @@ export async function reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx
           eq(workflowMcpServer.workspaceId, row.id),
           eq(workflowMcpServer.createdBy, departingUserId),
           eq(workflowMcpServer.isPublic, false)
+        )
+      )
+    await tx
+      .update(credential)
+      .set({ createdBy: userId, updatedAt })
+      .where(
+        and(
+          eq(credential.workspaceId, row.id),
+          eq(credential.createdBy, departingUserId),
+          SHARED_WORKSPACE_CREDENTIAL
         )
       )
   }

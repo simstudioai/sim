@@ -96,13 +96,6 @@ export const NewRelicBlock: BlockConfig = {
       placeholder: 'SELECT count(*) FROM Transaction SINCE 1 hour ago',
       condition: { field: 'operation', value: 'new_relic_nrql_query' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a New Relic NRQL query based on the user's request.
-
-Return ONLY the NRQL query - no explanations, no extra text.`,
-        placeholder: 'Describe the New Relic data you want to query...',
-      },
     },
     {
       id: 'timeout',
@@ -119,18 +112,6 @@ Return ONLY the NRQL query - no explanations, no extra text.`,
       placeholder: 'name like "api" and domainType = "APM-APPLICATION"',
       condition: { field: 'operation', value: 'new_relic_search_entities' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a New Relic entity search query based on the user's request.
-
-Examples:
-name like "api"
-domainType = "APM-APPLICATION"
-reporting is false and lastReportingChangeAt > 1651708800000
-
-Return ONLY the entity search query - no explanations, no extra text.`,
-        placeholder: 'Describe the entities you want to find...',
-      },
     },
     {
       id: 'cursor',
@@ -170,13 +151,6 @@ Return ONLY the entity search query - no explanations, no extra text.`,
       type: 'short-input',
       placeholder: 'Deploy version 1.2.3',
       condition: { field: 'operation', value: 'new_relic_create_deployment_event' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a concise New Relic deployment change description based on the user's request.
-
-Return ONLY the description text - no explanations, no extra text.`,
-        placeholder: 'Describe the deployment...',
-      },
     },
     {
       id: 'description',
@@ -234,15 +208,6 @@ Return ONLY the description text - no explanations, no extra text.`,
       placeholder: '{"isProduction": true, "region": "us-east-1", "instances": 2}',
       condition: { field: 'operation', value: 'new_relic_create_deployment_event' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of New Relic change tracking custom attributes based on the user's request.
-Use only string, number, and boolean values.
-
-Return ONLY the JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the custom metadata to attach...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'deploymentType',
@@ -266,14 +231,6 @@ Return ONLY the JSON object - no explanations, no extra text.`,
       placeholder: '1767225600000',
       condition: { field: 'operation', value: 'new_relic_create_deployment_event' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an epoch millisecond timestamp based on the user's request.
-
-Return ONLY the numeric timestamp - no explanations, no extra text.`,
-        placeholder: 'Describe the deployment time...',
-        generationType: 'timestamp',
-      },
     },
   ],
   tools: {

@@ -1,10 +1,10 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { CHART_PADDING, type ChartPadding } from '@sim/emcn'
+import { CHART_PADDING, type ChartPadding } from './geometry'
 
 const CHART_TOOLTIP_CLASSES =
-  'pointer-events-none absolute rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-1.5 text-xs shadow-overlay'
+  'pointer-events-none absolute rounded-xl border border-[var(--border-control)] bg-[var(--surface-popup)] px-2 py-1.5 text-xs shadow-medium'
 
 interface PositionChartTooltipArgs {
   anchorX: number
@@ -91,7 +91,7 @@ export function ChartTooltipRow({ color, label, value }: ChartTooltipRowProps) {
     <div className='flex items-center gap-2'>
       <span
         aria-hidden='true'
-        className='inline-block size-[6px] rounded-xs'
+        className='inline-block size-1.5 rounded-xs'
         style={{ backgroundColor: color }}
       />
       {label && <span className='text-[var(--text-secondary)]'>{label}</span>}

@@ -22,6 +22,7 @@ vi.mock('@/hooks/queries/github-search-setup', () => ({
     error instanceof ApiClientError && error.status === 403,
   useStartGitHubSearchSetup: () => ({ mutateAsync: mocks.start, isPending: false }),
   useCancelGitHubSearchSetup: () => ({ mutateAsync: mocks.cancel }),
+  useConnectDesktopGitHubSetup: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useGitHubSearchSetup: () => ({
     data: mocks.status,
     error: mocks.error,
@@ -154,7 +155,7 @@ describe('GitHub installation setup handoff', () => {
     mocks.error = new ApiClientError({
       status: 403,
       message: 'Organization access denied',
-      body: null,
+      body: { error: 'Organization access denied' },
     })
     act(() => root.render(<Probe />))
     expect(current.pending).toBe(false)

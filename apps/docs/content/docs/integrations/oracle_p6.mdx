@@ -19,7 +19,7 @@ With the Oracle Primavera P6 block, you can:
 - **Record progress and changes**: Create, update, and delete P6 objects, such as setting actual dates and percent complete on activities.
 - **Reschedule**: Run the P6 scheduler on a project, optionally with a new data date.
 
-Select **Add account** in the credential field and enter your P6 web services URL (usually ending in `/p6ws`), the P6 database name, and a P6 username and password. Sim signs in once to check them and saves a reusable credential. The P6 web services must be reachable from Sim over HTTPS, and the user needs web services access and the project security your workflows require.
+Select **Add P6 user** in the credential field and enter your P6 web services URL (usually ending in `/p6ws`), the P6 database name, and a P6 username and password. Sim signs in once to check them and saves a reusable credential. The P6 web services must be reachable from Sim over HTTPS, and the user needs web services access and the project security your workflows require.
 
 Filters use P6's own syntax, for example `Status :eq: 'In Progress' :and: TotalFloat :lt: 0`. P6 returns every matching row at once, so reads stop at the limit (500 by default) and report `truncated` when more rows matched; narrow the filter to read the rest. Field names in **Query Objects**, **Create Objects**, and **Update Objects** are P6's own, such as `ObjectId`, `WBSObjectId`, and `ActualStartDate`.
 {/* MANUAL-CONTENT-END */}

@@ -68,7 +68,7 @@ export function publicSlackAnswer(
 function publicSlackText(value: string, integrationsUrl?: string): string {
   if (!integrationsUrl) return stripSlackLinks(value)
   const path = new URL(integrationsUrl).pathname
-  const link = sourceLink({ url: integrationsUrl, title: 'Integrations' })
+  const link = sourceLink({ url: integrationsUrl, title: 'Connect' })
   let text = ''
   let offset = 0
   for (const match of value.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {

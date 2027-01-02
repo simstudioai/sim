@@ -224,19 +224,6 @@ export const GrafanaBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Filter dashboards by title',
       condition: { field: 'operation', value: 'grafana_list_dashboards' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Grafana dashboard search query based on the user's description.
-The query should be a simple text string to filter dashboards by title.
-
-Examples:
-- "production dashboards" -> production
-- "kubernetes monitoring" -> kubernetes
-- "api performance" -> api performance
-
-Return ONLY the search query - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the dashboards you want to find...',
-      },
     },
     {
       id: 'tag',
@@ -302,22 +289,6 @@ Return ONLY the search query - no explanations, no quotes, no extra text.`,
         field: 'operation',
         value: ['grafana_create_dashboard', 'grafana_update_dashboard'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a professional Grafana dashboard title based on the user's description.
-The title should be:
-- Clear and descriptive
-- Indicate the purpose or scope of monitoring
-- Concise (typically 2-5 words)
-
-Examples:
-- "api monitoring" -> API Performance Dashboard
-- "kubernetes cluster" -> Kubernetes Cluster Overview
-- "database metrics" -> Database Health & Metrics
-
-Return ONLY the title - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the dashboard...',
-      },
     },
     {
       id: 'folderUid',
@@ -353,39 +324,6 @@ Return ONLY the title - no explanations, no quotes, no extra text.`,
       condition: {
         field: 'operation',
         value: ['grafana_create_dashboard', 'grafana_update_dashboard'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Grafana panel configurations as a JSON array based on the user's description.
-
-Basic panel structure:
-[
-  {
-    "title": "Panel Title",
-    "type": "graph|stat|gauge|table|text|heatmap|bargauge",
-    "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
-    "targets": [
-      {
-        "expr": "prometheus_query_here",
-        "refId": "A"
-      }
-    ]
-  }
-]
-
-Common panel types:
-- "graph" / "timeseries": Line charts for time-series data
-- "stat": Single value display
-- "gauge": Gauge visualization
-- "table": Tabular data
-- "bargauge": Bar gauge
-
-Examples:
-- "CPU usage panel" -> [{"title":"CPU Usage","type":"timeseries","gridPos":{"x":0,"y":0,"w":12,"h":8},"targets":[{"expr":"100 - (avg(irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)","refId":"A"}]}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the panels you want to create...',
-        generationType: 'json-object',
       },
     },
     {
@@ -430,22 +368,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         field: 'operation',
         value: ['grafana_create_alert_rule', 'grafana_update_alert_rule'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a professional Grafana alert rule name based on the user's description.
-The name should be:
-- Clear and descriptive
-- Indicate what is being monitored and the condition
-- Follow naming conventions (PascalCase or with spaces)
-
-Examples:
-- "high cpu alert" -> High CPU Usage Alert
-- "disk space warning" -> Low Disk Space Warning
-- "api error rate" -> API Error Rate Threshold
-
-Return ONLY the alert title - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the alert...',
-      },
     },
     {
       id: 'ruleGroup',
@@ -477,48 +399,6 @@ Return ONLY the alert title - no explanations, no quotes, no extra text.`,
       condition: {
         field: 'operation',
         value: ['grafana_create_alert_rule', 'grafana_update_alert_rule'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Grafana alert query data as a JSON array based on the user's description.
-
-Structure for alert queries:
-[
-  {
-    "refId": "A",
-    "datasourceUid": "datasource_uid",
-    "model": {
-      "expr": "prometheus_query",
-      "refId": "A"
-    }
-  },
-  {
-    "refId": "B",
-    "datasourceUid": "-100",
-    "model": {
-      "type": "reduce",
-      "expression": "A",
-      "reducer": "last"
-    }
-  },
-  {
-    "refId": "C",
-    "datasourceUid": "-100",
-    "model": {
-      "type": "threshold",
-      "expression": "B",
-      "conditions": [{"evaluator": {"type": "gt", "params": [80]}}]
-    }
-  }
-]
-
-Examples:
-- "alert when CPU > 80%" -> Query for CPU metrics with threshold condition
-- "memory usage warning" -> Query for memory with reduce and threshold
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the alert query conditions...',
-        generationType: 'json-object',
       },
     },
     {
@@ -679,22 +559,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         field: 'operation',
         value: ['grafana_create_annotation', 'grafana_update_annotation'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate annotation text for Grafana based on the user's description.
-The annotation should:
-- Clearly describe the event or observation
-- Be concise but informative
-- Include relevant details (what happened, impact, etc.)
-
-Examples:
-- "deployment started" -> Deployment v2.3.1 started - API service
-- "high traffic period" -> High traffic period began - 3x normal load
-- "config change" -> Configuration update: increased connection pool size to 50
-
-Return ONLY the annotation text - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the annotation...',
-      },
     },
     {
       id: 'annotationTags',
@@ -776,19 +640,6 @@ Return ONLY the annotation text - no explanations, no quotes, no extra text.`,
         field: 'operation',
         value: ['grafana_create_annotation', 'grafana_update_annotation'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an epoch timestamp in milliseconds based on the user's description.
-The timestamp should be a Unix epoch time in milliseconds (13 digits).
-Examples:
-- "now" -> Current timestamp in milliseconds
-- "yesterday" -> Yesterday at 00:00:00 in milliseconds
-- "1 hour ago" -> Subtract 3600000 from current time
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the time (e.g., "now", "1 hour ago", "yesterday at noon")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'timeEnd',
@@ -798,19 +649,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       condition: {
         field: 'operation',
         value: ['grafana_create_annotation', 'grafana_update_annotation'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an epoch timestamp in milliseconds based on the user's description.
-The timestamp should be a Unix epoch time in milliseconds (13 digits).
-Examples:
-- "now" -> Current timestamp in milliseconds
-- "in 1 hour" -> Add 3600000 to current time
-- "end of today" -> Today at 23:59:59 in milliseconds
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "in 1 hour", "end of today")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -830,19 +668,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       type: 'short-input',
       placeholder: 'Filter from time',
       condition: { field: 'operation', value: 'grafana_list_annotations' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an epoch timestamp in milliseconds based on the user's description.
-The timestamp should be a Unix epoch time in milliseconds (13 digits).
-Examples:
-- "last week" -> 7 days ago at 00:00:00 in milliseconds
-- "beginning of this month" -> First day of current month at 00:00:00
-- "24 hours ago" -> Subtract 86400000 from current time
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "last week", "beginning of this month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'to',
@@ -850,19 +675,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       type: 'short-input',
       placeholder: 'Filter to time',
       condition: { field: 'operation', value: 'grafana_list_annotations' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an epoch timestamp in milliseconds based on the user's description.
-The timestamp should be a Unix epoch time in milliseconds (13 digits).
-Examples:
-- "now" -> Current timestamp in milliseconds
-- "end of today" -> Today at 23:59:59 in milliseconds
-- "end of last week" -> Last Sunday at 23:59:59 in milliseconds
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "now", "end of today")...',
-        generationType: 'timestamp',
-      },
     },
 
     {
@@ -872,22 +684,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       placeholder: 'Enter folder title',
       required: true,
       condition: { field: 'operation', value: 'grafana_create_folder' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Grafana folder title based on the user's description.
-The title should be:
-- Clear and descriptive
-- Indicate the category or scope of dashboards it will contain
-- Concise (typically 1-3 words)
-
-Examples:
-- "production monitoring" -> Production
-- "kubernetes dashboards" -> Kubernetes
-- "team alpha metrics" -> Team Alpha
-
-Return ONLY the folder title - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the folder...',
-      },
     },
     {
       id: 'folderUidNew',
@@ -952,24 +748,6 @@ Return ONLY the folder title - no explanations, no quotes, no extra text.`,
       placeholder: '[{"refId":"A","datasource":{"uid":"P123"},"expr":"up","format":"time_series"}]',
       required: { field: 'operation', value: 'grafana_query_data_source' },
       condition: { field: 'operation', value: 'grafana_query_data_source' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Grafana /api/ds/query queries array based on the user's request.
-
-Rules:
-- Always a JSON array with at least one query object
-- Every query needs a refId (e.g. "A") and datasource.uid
-- Add the fields that data source expects: expr for Prometheus/Loki, rawSql for SQL sources
-- format is "time_series" or "table"
-
-Examples:
-- [{"refId":"A","datasource":{"uid":"PROM_UID"},"expr":"rate(http_requests_total[5m])","format":"time_series"}]
-- [{"refId":"A","datasource":{"uid":"PG_UID"},"rawSql":"SELECT now() AS time, count(*) AS c FROM orders","format":"table"}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the metric or query you want...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'queryFrom',
@@ -1069,20 +847,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       condition: {
         field: 'operation',
         value: ['grafana_create_contact_point', 'grafana_update_contact_point'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Grafana contact point settings JSON object based on the user's description and receiver type.
-
-Examples by type:
-- slack -> {"recipient":"#alerts","url":"https://hooks.slack.com/services/XXX"}
-- email -> {"addresses":"oncall@example.com;sre@example.com"}
-- pagerduty -> {"integrationKey":"YOUR_INTEGRATION_KEY","severity":"critical"}
-- webhook -> {"url":"https://example.com/hook","httpMethod":"POST"}
-
-Return ONLY the JSON object - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the notification target...',
-        generationType: 'json-object',
       },
     },
     {

@@ -1,4 +1,5 @@
 import { Text } from '@react-email/components'
+import { formatCount } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
@@ -12,7 +13,7 @@ interface CreditPurchaseEmailProps {
 }
 
 export function CreditPurchaseEmail({ userName, amount, newBalance }: CreditPurchaseEmailProps) {
-  const credits = dollarsToCredits(amount).toLocaleString()
+  const credits = formatCount(dollarsToCredits(amount))
 
   return (
     <EmailLayout
@@ -22,10 +23,10 @@ export function CreditPurchaseEmail({ userName, amount, newBalance }: CreditPurc
     >
       <Text style={baseStyles.paragraph}>
         We added {credits} credits to your account. Your new balance is{' '}
-        {dollarsToCredits(newBalance).toLocaleString()} credits.
+        {formatCount(dollarsToCredits(newBalance))} credits.
       </Text>
       <Text style={baseStyles.paragraph}>
-        Credits apply automatically to your workflow runs. You can see your balance in Settings →
+        Credits apply automatically to your workflow runs. Your balance is in Settings →
         Subscription.
       </Text>
       <EmailButton href={`${getBaseUrl()}${APP_ENTRY_PATH}`}>Open Sim</EmailButton>

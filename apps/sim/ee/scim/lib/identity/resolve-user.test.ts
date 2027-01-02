@@ -68,7 +68,7 @@ describe('resolveProvisionedIdentity', () => {
 
   it('relinks through a tombstone left by this connection before looking at email', async () => {
     queueTableRows(ssoDomain, [{ domain: 'ACME.com' }])
-    queueTableRows(scimUserTombstone, [{ userId: 'user-old' }])
+    queueTableRows(scimUserTombstone, [{ userId: 'user-old', email: 'ada@acme.com' }])
     queueTableRows(user, [{ id: 'user-other' }])
     await expect(
       resolveProvisionedIdentity(db, { ...params, attributes: attributes({ externalId: 'ext-1' }) })

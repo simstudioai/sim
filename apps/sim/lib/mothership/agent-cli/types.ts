@@ -58,6 +58,15 @@ export type AgentCliFlags = Readonly<Record<string, string | true>>
 export interface AgentCliEngine {
   /** Singular-resource engines may open their authorized reads; collection discovery never does. */
   openReadResources?: boolean
+  /**
+   * Present when the engine reads nothing of a workspace, so an organization chat may run
+   * it without naming one.
+   */
+  withoutWorkspace?(
+    positionals: string[],
+    flags: AgentCliFlags,
+    caller: { userId: string }
+  ): Promise<AgentCliResult>
   execute(
     positionals: string[],
     runtime: AgentCliRuntime,

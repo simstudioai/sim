@@ -495,7 +495,7 @@ try {
 
   await check('Capture stays local until the trusted hosted frame is ready', async () => {
     await capture()
-    await panel.getByRole('status').filter({ hasText: 'Attaching the page…' }).waitFor()
+    await panel.getByRole('status').filter({ hasText: 'Attaching page…' }).waitFor()
     assert((await snapshots()).length === 0, 'Capture crossed before readiness')
     await panel.evaluate(
       (sessionId) =>
@@ -576,7 +576,7 @@ try {
         await chrome.storage.session.set({ [`captureIntent:${pending.windowId}:expired`]: pending })
       }, intent)
       await expect(panel.getByRole('status')).toHaveText(
-        'The page attachment expired. Attach it again.'
+        'The page attachment expired. Attach it again'
       )
       assert((await snapshots()).length === before, 'Expired toolbar intent delivered content')
     }
@@ -654,7 +654,7 @@ try {
       'Fixture did not retain frame focus'
     )
     await capture('Selection')
-    await panel.getByRole('status').filter({ hasText: 'could not be read' }).waitFor()
+    await panel.getByRole('status').filter({ hasText: "Couldn't read" }).waitFor()
     assert((await snapshots()).length === 2, 'A child-frame gesture captured the parent selection')
     await page.locator('iframe').evaluate((frame) => frame.remove())
   })
@@ -670,7 +670,7 @@ try {
     await capture('Selection')
     await panel
       .getByRole('status')
-      .filter({ hasText: /editable|could not be read/i })
+      .filter({ hasText: /editable|couldn't read/i })
       .waitFor()
     assert((await snapshots()).length === 2, 'Editable content was transmitted')
   })
@@ -793,7 +793,7 @@ try {
       document.body.dataset.ignoreCaptures = 'true'
     })
     await capture()
-    await panel.getByRole('status').filter({ hasText: 'Attaching the page…' }).waitFor()
+    await panel.getByRole('status').filter({ hasText: 'Attaching page…' }).waitFor()
     const queuedIntent = await pendingIntent()
     await worker.evaluate(async (intent) => {
       await chrome.storage.session.set({ [`captureIntent:${intent.windowId}:queued`]: intent })
@@ -803,7 +803,7 @@ try {
       delete document.body.dataset.ignoreCaptures
     })
     await ready()
-    await expect(panel.getByRole('status')).toHaveText('The chat changed. Attach the page again.')
+    await expect(panel.getByRole('status')).toHaveText('The chat changed. Attach the page again')
     await expect
       .poll(() =>
         worker.evaluate(
@@ -848,7 +848,7 @@ try {
     await capture()
     await panel
       .getByRole('status')
-      .filter({ hasText: 'Wait for the page attachment, then try again.' })
+      .filter({ hasText: 'Wait for the page attachment, then try again' })
       .waitFor()
     assert((await snapshots()).length === 5, 'A stale receipt released the pending capture')
     await receipt(receiverSessionId)
@@ -892,7 +892,7 @@ try {
       })
     })
     await capture('Selection')
-    await panel.getByRole('status').filter({ hasText: 'could not be read' }).waitFor()
+    await panel.getByRole('status').filter({ hasText: "Couldn't read" }).waitFor()
     assert((await snapshots()).length === 5, 'Unvalidated selection ancestors were traversed')
     await page.reload()
   })
@@ -1060,7 +1060,7 @@ try {
       await page.goto(`${origin}${path}`)
       await page.bringToFront()
       await capture()
-      await panel.getByRole('status').filter({ hasText: 'This page cannot be attached.' }).waitFor()
+      await panel.getByRole('status').filter({ hasText: "This page can't be attached" }).waitFor()
       assert((await snapshots()).length === before, 'An excluded Sim path was captured')
     }
   })
@@ -1083,7 +1083,7 @@ try {
           window.getSelection()?.addRange(range)
         })
       await capture('Selection')
-      await expect(panel.getByRole('status')).toContainText('could not be read')
+      await expect(panel.getByRole('status')).toContainText("Couldn't read")
       assert((await snapshots()).length === before + 1, 'A revealed credential was attached')
       await page.locator('#secret-reveal').evaluate((element) => {
         const range = document.createRange()
@@ -1212,7 +1212,7 @@ try {
     await ready()
     await expect(app.locator('body')).toHaveAttribute('data-connected', receiverSessionId)
     await expect(app.locator('body')).toHaveAttribute('data-preference-at-connect', 'false')
-    await expect(panel.getByRole('status')).toContainText('Attach the page manually')
+    await expect(panel.getByRole('status')).toContainText('Attach it manually')
     const before = (await snapshots()).length
     await page.goto(`${origin}/workspace/example`)
     await page.bringToFront()
@@ -1480,7 +1480,7 @@ try {
         )
         const dialog = panel.getByRole('dialog', { name: 'Page access' })
         const toggle = dialog.getByRole('switch', {
-          name: 'Name Meet speakers in Sim meeting notes',
+          name: 'Show Meet speaker names in meeting notes',
         })
         await expect(toggle).toBeEnabled()
         await expect(toggle).toHaveAttribute('aria-checked', String(!on))

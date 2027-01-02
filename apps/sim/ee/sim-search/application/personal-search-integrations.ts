@@ -28,6 +28,7 @@ import {
 } from '@/lib/knowledge/live/source-catalog'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
 export interface ListPersonalSearchIntegrationsInput {
   organizationId: string
@@ -54,7 +55,11 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
     const [group, approvals, assistant, providerCatalog] = await Promise.all([
       getOrganizationAccountsGroup(context.organizationId),
       listOrganizationSearchApprovals(context.organizationId),
-      loadAssistantIntegrationTools({ organizationId: context.organizationId, userId }),
+      loadAssistantIntegrationTools({
+        organizationId: context.organizationId,
+        userId,
+        grants: principalHoldsGrants(principal, userId),
+      }),
       listCredentialProviderCatalog(principal, context),
     ])
     const accounts = group
@@ -224,7 +229,7 @@ export const resolvePersonalSearchConnection = defineAuthorizedKnowledgeUseCase(
     if (!selected)
       throw new OrchestrationError(
         'validation',
-        'This connection is no longer available. Refresh your integrations and try again.'
+        'This connection is unavailable. Refresh your integrations and try again'
       )
     return selected
   },

@@ -237,7 +237,7 @@ networkPolicy:
           port: 3000
 ```
 
-3. Under **Settings → Organization → Data retention**, enable the **Logs** PII-redaction stage in the organization default or a workspace override, with the entities and language to mask. See [Data retention](/platform/enterprise/data-retention).
+3. Under **Settings → Data retention**, enable the **Logs** PII-redaction stage in the organization default or a workspace override, with the entities and language to mask. See [Data retention](/platform/enterprise/data-retention).
 4. Run a workflow with a sample sensitive value and confirm the field is masked in its stored log. `[REDACTION_FAILED]` means masking failed.
 
 The service bundles about 2.2 GB of spaCy models. The chart requests 4 GiB and limits it to 8 GiB; each PII worker loads its own models, so allow for a slow cold start.

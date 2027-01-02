@@ -1,9 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { createLogger } from '@sim/logger'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StreamingExecution } from '@/executor/types'
 import { executeAnthropicProviderRequest } from '@/providers/anthropic/core'
 import { buildThinkingConfig } from '@/providers/anthropic/thinking'
+import { runWithProviderRuntimeContext } from '@/providers/runtime-context'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 import type { ProviderRequest, ProviderResponse } from '@/providers/types'
 import { describeModelLevel } from '@/providers/utils'
@@ -242,6 +244,70 @@ describe('executeAnthropicProviderRequest forced tool use', () => {
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('rejects forced tool_choice'))
     }
   )
+})
+
+describe('executeAnthropicProviderRequest failed schema enforcement', () => {
+  const message = {
+    content: [{ type: 'text', text: '{"val' }],
+    stop_reason: 'schema_enforcement_failed',
+    usage: { input_tokens: 2_000, output_tokens: 2_000 },
+  }
+  async function* events() {
+    yield { type: 'message_start', message }
+    yield {
+      type: 'message_delta',
+      delta: { stop_reason: message.stop_reason },
+      usage: message.usage,
+    }
+  }
+  const lookup = {
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Lookup',
+    params: {},
+    parameters: { type: 'object', properties: {}, required: [] },
+  }
+
+  it.each([
+    { label: 'a plain request', stream: false, tools: undefined },
+    { label: 'a stream', stream: true, tools: undefined },
+    { label: 'a stream with tools', stream: true, tools: [lookup] },
+  ])('reports the cut-short answer of $label and counts its usage', async ({ stream, tools }) => {
+    const messages = {
+      create: vi.fn().mockResolvedValue(stream ? events() : message),
+      stream: vi.fn(() => ({
+        [Symbol.asyncIterator]: events,
+        finalMessage: async () => message,
+        abort: vi.fn(),
+      })),
+    }
+    const settledCost = { input: 0, output: 0, total: 0 }
+
+    const run = () =>
+      runWithProviderRuntimeContext({ settledCost }, async () => {
+        const result = await executeAnthropicProviderRequest(
+          {
+            model: 'claude-opus-5-6',
+            apiKey: 'test-key',
+            maxTokens: 1024,
+            stream,
+            tools,
+            messages: [{ role: 'user', content: 'Extract' }],
+            responseFormat: { name: 'extract', schema: { type: 'object', properties: {} } },
+          },
+          {
+            providerId: 'anthropic',
+            providerLabel: 'Anthropic',
+            createClient: () => ({ messages }) as never,
+            logger: createLogger('AnthropicTest'),
+          }
+        )
+        if ('stream' in result) await result.stream.getReader().read()
+      })
+
+    await expect(run()).rejects.toThrow('did not match the requested response format')
+    expect(settledCost.total).toBeGreaterThan(0)
+  })
 })
 
 describe('executeAnthropicProviderRequest native structured outputs', () => {
@@ -970,5 +1036,36 @@ describe('executeAnthropicProviderRequest failure log severity', () => {
     const { settled, failureLevels } = runRequest(failingFetch, new AbortController().signal)
     await settled
     expect(failureLevels()).toEqual(['warn'])
+  })
+})
+
+describe('executeAnthropicProviderRequest credentials', () => {
+  it('calls with the key the provider resolved when the request carries none', async () => {
+    const usedKeys: string[] = []
+
+    await executeAnthropicProviderRequest(
+      {
+        model: 'azure-anthropic/claude-sonnet-4-5',
+        apiKey: '',
+        maxTokens: 16,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
+      {
+        providerId: 'azure-anthropic',
+        providerLabel: 'Azure Anthropic',
+        apiKey: 'deployment-key',
+        createClient: (apiKey) => {
+          usedKeys.push(apiKey)
+          return new Anthropic({
+            apiKey,
+            maxRetries: 0,
+            fetch: async () => new Response('{}', { status: 500 }),
+          })
+        },
+        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as never,
+      }
+    ).catch(() => undefined)
+
+    expect(usedKeys).toEqual(['deployment-key'])
   })
 })

@@ -12,6 +12,9 @@ import {
 } from '@sim/emcn'
 import { SlackIcon } from '@/components/icons'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { isDesktopApp } from '@/lib/desktop'
 import {
   useConnectCustomSlackSearch,
@@ -58,6 +61,7 @@ export function SlackSearchSetupWizard({
   const [signingSecret, setSigningSecret] = useState('')
   const [botToken, setBotToken] = useState('')
   const error = prepare.error ?? oauth.error ?? connect.error
+  const errorMessage = error ? getUserFacingErrorMessage(error, "Couldn't connect Slack") : null
   const busy = oauth.isPending || connect.isPending
   const configuredAppId = appId ?? prepare.data?.existingApp?.appId
 
@@ -127,28 +131,12 @@ export function SlackSearchSetupWizard({
         </ChipModalHeader>
         <ChipModalBody>
           {prepare.error ? (
-            <ChipModalError>{prepare.error.message}</ChipModalError>
+            <QueryLoadError query={prepare} fallback="Couldn't load Slack setup" />
           ) : (
-            <p role='status' className='px-2 text-sm text-[var(--text-secondary)]'>
-              Loading Slack setup...
-            </p>
+            <LoadingStatus>Loading Slack setup…</LoadingStatus>
           )}
         </ChipModalBody>
-        <ChipModalFooter
-          onCancel={close}
-          defaultAction='dismiss'
-          secondaryActions={
-            prepare.error
-              ? [
-                  {
-                    label: 'Retry',
-                    onClick: () => void prepare.refetch(),
-                    disabled: prepare.isFetching,
-                  },
-                ]
-              : undefined
-          }
-        />
+        <ChipModalFooter onCancel={close} defaultAction='dismiss' />
       </ChipModal>
     )
 
@@ -167,14 +155,10 @@ export function SlackSearchSetupWizard({
           Install the Sim Search app
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-sm text-[var(--text-secondary)]'>
-            Add Sim Search to your Slack workspace to ask questions and get answers from your
-            connected sources.
-          </p>
           <ChipModalError>
-            {error?.message ??
+            {errorMessage ??
               (!prepare.data.sharedAppId
-                ? 'Sim Search installation is unavailable. Try again.'
+                ? 'Sim Search installation is unavailable. Try again'
                 : null)}
           </ChipModalError>
         </ChipModalBody>
@@ -184,7 +168,7 @@ export function SlackSearchSetupWizard({
             prepare.error || !prepare.data.sharedAppId
               ? [
                   {
-                    label: 'Retry',
+                    label: 'Try again',
                     onClick: () => void prepare.refetch(),
                     disabled: prepare.isFetching,
                   },
@@ -192,7 +176,7 @@ export function SlackSearchSetupWizard({
               : undefined
           }
           primaryAction={{
-            label: busy ? 'Connecting...' : 'Continue with Slack',
+            label: busy ? 'Connecting…' : 'Continue with Slack',
             disabled: busy || !prepare.data.sharedAppId || Boolean(prepare.error),
             onClick: installShared,
           }}
@@ -230,10 +214,10 @@ export function SlackSearchSetupWizard({
               createAppUrl={configuredAppId ? undefined : prepare.data.createAppUrl}
               disabled={Boolean(prepare.error)}
             />
-            <p className='text-sm text-[var(--text-secondary)]'>
+            <p className='text-sm text-[var(--text-muted)]'>
               {configuredAppId
-                ? 'In your Slack app, open App Manifest, replace the JSON, and save changes.'
-                : 'In Slack, select your workspace, review the configuration, and click Create.'}
+                ? 'In your Slack app, open App Manifest, replace the JSON, and save changes'
+                : 'In Slack, select your workspace, review the configuration, and click Create'}
             </p>
             {configuredAppId && (
               <ChipLink
@@ -249,20 +233,16 @@ export function SlackSearchSetupWizard({
         )}
         {step === 'credentials' && (
           <>
-            <p className='px-2 text-sm text-[var(--text-secondary)]'>
+            <p className='px-2 text-sm text-[var(--text-muted)]'>
               Open Basic Information → App Credentials in the same Slack app. Copy these values,
-              then connect the app to Sim.
+              then connect the app to Sim
             </p>
             <ChipModalField
               type='input'
               title='Client ID'
               value={clientId}
               onChange={setClientId}
-              placeholder={
-                installationId
-                  ? 'Leave blank to keep the saved value'
-                  : 'Paste your Slack app’s client ID'
-              }
+              placeholder={installationId ? 'Leave blank to keep the saved value' : undefined}
               required={!installationId}
             />
             <ChipModalField
@@ -271,11 +251,7 @@ export function SlackSearchSetupWizard({
               value={clientSecret}
               onChange={setClientSecret}
               inputType='password'
-              placeholder={
-                installationId
-                  ? 'Leave blank to keep the saved value'
-                  : 'Paste your Slack app’s client secret'
-              }
+              placeholder={installationId ? 'Leave blank to keep the saved value' : undefined}
               required={!installationId}
             />
             <ChipModalField
@@ -284,20 +260,16 @@ export function SlackSearchSetupWizard({
               value={signingSecret}
               onChange={setSigningSecret}
               inputType='password'
-              placeholder={
-                installationId
-                  ? 'Leave blank to keep the saved value'
-                  : 'Paste your Slack app’s signing secret'
-              }
+              placeholder={installationId ? 'Leave blank to keep the saved value' : undefined}
               required={!installationId}
             />
           </>
         )}
         {step === 'token' && (
           <>
-            <p className='px-2 text-sm text-[var(--text-secondary)]'>
+            <p className='px-2 text-sm text-[var(--text-muted)]'>
               Open OAuth &amp; Permissions in Slack, choose Install to Workspace (or Reinstall to
-              Workspace), and approve access. Then copy the Bot User OAuth Token below.
+              Workspace), and approve access. Then copy the Bot User OAuth Token below
             </p>
             <ChipModalField
               type='input'
@@ -305,12 +277,12 @@ export function SlackSearchSetupWizard({
               value={botToken}
               onChange={setBotToken}
               inputType='password'
-              placeholder='xoxb-...'
+              placeholder='xoxb-…'
               required
             />
           </>
         )}
-        <ChipModalError>{error?.message}</ChipModalError>
+        <ChipModalError>{errorMessage}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={close}
@@ -318,7 +290,7 @@ export function SlackSearchSetupWizard({
           prepare.error
             ? [
                 {
-                  label: 'Retry',
+                  label: 'Try again',
                   onClick: () => void prepare.refetch(),
                   disabled: prepare.isFetching,
                 },
@@ -339,7 +311,7 @@ export function SlackSearchSetupWizard({
               }
         }
         primaryAction={{
-          label: busy ? 'Connecting...' : step === 'credentials' ? 'Connect app' : 'Continue',
+          label: busy ? 'Connecting…' : step === 'credentials' ? 'Connect app' : 'Continue',
           onClick: advance,
           disabled:
             busy ||

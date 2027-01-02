@@ -19,6 +19,10 @@ import {
   billingAttributionMockFns,
 } from '@sim/testing/mocks/billing-attribution.mock'
 import {
+  billingThresholdMock,
+  billingThresholdMockFns,
+} from '@sim/testing/mocks/billing-threshold.mock'
+import {
   billingUsageLogMock,
   billingUsageLogMockFns,
 } from '@sim/testing/mocks/billing-usage-log.mock'
@@ -33,15 +37,9 @@ import {
 } from '@sim/testing/mocks/workspace-context.mock'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
-const hoisted = vi.hoisted(() => ({
-  billOverage: vi.fn(),
-}))
-
 vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
-vi.mock('@/lib/billing/threshold-billing', () => ({
-  checkAndBillPayerOverageThreshold: hoisted.billOverage,
-}))
+vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
@@ -52,7 +50,7 @@ import { POST } from '@/app/api/speech/token/route'
 
 const mocks = {
   recordUsage: billingUsageLogMockFns.mockRecordUsage,
-  ...hoisted,
+  billOverage: billingThresholdMockFns.mockCheckAndBillPayerOverageThreshold,
   resolveBilling: billingAttributionMockFns.mockResolveBillingAttribution,
   resolveOrganizationBilling: billingAttributionMockFns.mockResolveOrganizationBillingAttribution,
   checkUsage: billingAttributionMockFns.mockCheckAttributedUsageLimits,

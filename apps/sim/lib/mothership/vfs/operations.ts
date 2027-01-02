@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import micromatch from 'micromatch'
 import {
   compileLinearRegex,
@@ -157,7 +157,7 @@ export function pathWithinGrepScope(filePath: string, scope: string): boolean {
       micromatch.isMatch(decodedPath, decodedScope, VFS_GLOB_OPTIONS)
     )
   }
-  const base = decodedScope.replace(/\/+$/, '')
+  const base = stripTrailingSlashes(decodedScope)
   if (base === '') {
     return true
   }

@@ -2,6 +2,7 @@ import { isIP } from 'node:net'
 import type {
   BrowserKnownSession,
   BrowserKnownSessionsState,
+  BrowserRecentSitesState,
   BrowserSessionEvidence,
 } from '@sim/browser-protocol'
 import { isSameOrSubdomain } from '@/main/browser-import/site-scope'
@@ -9,6 +10,7 @@ import type { BrowserKnownSiteSetting, ConfigStore, DesktopSettings } from '@/ma
 
 const MAX_STORED_SITES = 100
 const MAX_EXPOSED_SESSIONS = 20
+const MAX_RECENT_SITES = 8
 const SITE_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000
 const VISIT_WRITE_INTERVAL_MS = 60 * 60 * 1000
 
@@ -45,14 +47,36 @@ function normalizePublicHostname(value: unknown): string | null {
   }
 }
 
-function hostnameFromUrl(rawUrl: string): string | null {
+/** A stored port, or null when it's missing (the scheme's default) or not a valid port. */
+function normalizePort(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 65_535
+    ? value
+    : null
+}
+
+interface VisitedSite {
+  hostname: string
+  insecure: boolean
+  /** Null on the scheme's default port, which `URL` reports as an empty string. */
+  port: number | null
+}
+
+function siteFromUrl(rawUrl: string): VisitedSite | null {
   try {
     const url = new URL(rawUrl)
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
-    return normalizePublicHostname(url.hostname)
+    const hostname = normalizePublicHostname(url.hostname)
+    return hostname
+      ? { hostname, insecure: url.protocol === 'http:', port: normalizePort(Number(url.port)) }
+      : null
   } catch {
     return null
   }
+}
+
+/** The optional fields a record keeps about how the site was last reached. */
+function siteAddress({ insecure, port }: Pick<VisitedSite, 'insecure' | 'port'>) {
+  return { ...(insecure ? { insecure: true as const } : {}), ...(port !== null ? { port } : {}) }
 }
 
 function sanitizeRecords(
@@ -83,6 +107,10 @@ function sanitizeRecords(
       signInCompletedAtMs <= now
         ? { signInCompletedAt: new Date(signInCompletedAtMs).toISOString() }
         : {}),
+      ...siteAddress({
+        insecure: candidate.insecure === true,
+        port: normalizePort(candidate.port),
+      }),
     }
     const existing = byHostname.get(hostname)
     if (!existing || Date.parse(existing.lastVisitedAt) < lastVisitedAtMs) {
@@ -122,18 +150,26 @@ export class BrowserKnownSessionRegistry {
   ) {}
 
   noteTopLevelNavigation(rawUrl: string): void {
-    const hostname = hostnameFromUrl(rawUrl)
-    if (!hostname) return
+    const site = siteFromUrl(rawUrl)
+    if (!site) return
+    const { hostname } = site
     const now = this.now()
     const records = sanitizeRecords(this.config.get('browserKnownSites'), now)
     const existing = records.find((record) => record.hostname === hostname)
-    if (existing && now - Date.parse(existing.lastVisitedAt) < VISIT_WRITE_INTERVAL_MS) {
+    if (
+      existing &&
+      records[0]?.hostname === hostname &&
+      Boolean(existing.insecure) === site.insecure &&
+      (existing.port ?? null) === site.port &&
+      now - Date.parse(existing.lastVisitedAt) < VISIT_WRITE_INTERVAL_MS
+    ) {
       return
     }
     const updated: BrowserKnownSiteSetting = {
       hostname,
       lastVisitedAt: new Date(now).toISOString(),
       ...(existing?.signInCompletedAt ? { signInCompletedAt: existing.signInCompletedAt } : {}),
+      ...siteAddress(site),
     }
     this.config.set(
       'browserKnownSites',
@@ -145,8 +181,9 @@ export class BrowserKnownSessionRegistry {
   }
 
   noteSignInCompleted(rawUrl: string): void {
-    const hostname = hostnameFromUrl(rawUrl)
-    if (!hostname) return
+    const site = siteFromUrl(rawUrl)
+    if (!site) return
+    const { hostname } = site
     const now = this.now()
     const observedAt = new Date(now).toISOString()
     const records = sanitizeRecords(this.config.get('browserKnownSites'), now)
@@ -154,6 +191,7 @@ export class BrowserKnownSessionRegistry {
       hostname,
       lastVisitedAt: observedAt,
       signInCompletedAt: observedAt,
+      ...siteAddress(site),
     }
     this.config.set(
       'browserKnownSites',
@@ -179,13 +217,31 @@ export class BrowserKnownSessionRegistry {
     return this.config.flush()
   }
 
-  list(cookieSignals: BrowserCookieSignal[]): BrowserKnownSessionsState {
-    const now = this.now()
+  /** Reads the stored trail, rewriting it when sanitizing dropped or normalized entries. */
+  private readRecords(): BrowserKnownSiteSetting[] {
     const stored = this.config.get('browserKnownSites')
-    const records = sanitizeRecords(stored, now)
+    const records = sanitizeRecords(stored, this.now())
     if (!recordsEqual(stored, records)) {
       this.config.set('browserKnownSites', records)
     }
+    return records
+  }
+
+  /** Recently visited hostnames, newest first, without any session evidence. */
+  recentSites(): BrowserRecentSitesState {
+    return {
+      sites: this.readRecords()
+        .slice(0, MAX_RECENT_SITES)
+        .map(({ hostname, lastVisitedAt, insecure, port }) => ({
+          hostname,
+          lastVisitedAt,
+          ...siteAddress({ insecure: insecure === true, port: port ?? null }),
+        })),
+    }
+  }
+
+  list(cookieSignals: BrowserCookieSignal[]): BrowserKnownSessionsState {
+    const records = this.readRecords()
 
     const sessions: BrowserKnownSession[] = []
     for (const record of records) {

@@ -304,6 +304,8 @@ export async function executeResumeWorkflow({
           includeToolCalls: persistedSnapshot.metadata.includeToolCalls === true,
         },
         executionId: enqueueResult.resumeExecutionId,
+        /** The resumed run keeps its original id, which is the one its values are stored under. */
+        largeValueExecutionIds: [executionId],
         workspaceId,
         workflowId,
         userId: enqueueResult.userId,

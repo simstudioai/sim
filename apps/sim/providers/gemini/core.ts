@@ -20,7 +20,7 @@ import {
   recordProviderConversationToolError,
 } from '@/providers/conversation-history'
 import { isCurrentDateLine } from '@/providers/current-date'
-import { applyGeminiResponseFormat } from '@/providers/gemini/config'
+import { applyGeminiResponseFormat, disableUnusedCacheWrites } from '@/providers/gemini/config'
 import { createGeminiStreamingToolLoopStream } from '@/providers/gemini/streaming-tool-loop'
 import { priceGeminiTokens, splitGeminiUsage } from '@/providers/gemini/usage'
 import {
@@ -114,11 +114,7 @@ async function executeToolCallsBatch(
   forcedTools: string[],
   logger: ReturnType<typeof createLogger>,
   assistantContent: Content
-): Promise<{ success: boolean; state: ExecutionState }> {
-  if (functionCallParts.length === 0) {
-    return { success: false, state }
-  }
-
+): Promise<ExecutionState> {
   const executionPromises = functionCallParts.map(async (part) => {
     const toolCallStartTime = Date.now()
     const functionCall = part.functionCall!
@@ -227,12 +223,6 @@ async function executeToolCallsBatch(
 
   const results = await Promise.all(executionPromises)
 
-  // Check if at least one tool was found (not all failed due to missing tools)
-  const hasValidResults = results.some((r) => r.result !== undefined)
-  if (!hasValidResults && results.every((r) => !r.success)) {
-    return { success: false, state }
-  }
-
   // Build batched messages per Gemini spec:
   // ONE model message with ALL function call parts
   // ONE user message with ALL function responses
@@ -292,17 +282,14 @@ async function executeToolCallsBatch(
   )
 
   return {
-    success: true,
-    state: {
-      ...state,
-      contents: updatedContents,
-      toolCalls: [...state.toolCalls, ...newToolCalls],
-      toolResults: [...state.toolResults, ...newToolResults],
-      toolsTime: state.toolsTime + totalToolsTime,
-      timeSegments: [...state.timeSegments, ...newTimeSegments],
-      usedForcedTools: forcedToolCheck?.usedForcedTools ?? state.usedForcedTools,
-      currentToolConfig: forcedToolCheck?.nextToolConfig ?? state.currentToolConfig,
-    },
+    ...state,
+    contents: updatedContents,
+    toolCalls: [...state.toolCalls, ...newToolCalls],
+    toolResults: [...state.toolResults, ...newToolResults],
+    toolsTime: state.toolsTime + totalToolsTime,
+    timeSegments: [...state.timeSegments, ...newTimeSegments],
+    usedForcedTools: forcedToolCheck?.usedForcedTools ?? state.usedForcedTools,
+    currentToolConfig: forcedToolCheck?.nextToolConfig ?? state.currentToolConfig,
   }
 }
 
@@ -355,23 +342,12 @@ function updateStateWithResponse(
 function buildNextConfig(
   baseConfig: GenerateContentConfig,
   state: ExecutionState,
-  forcedTools: string[],
   request: ProviderRequest,
-  logger: ReturnType<typeof createLogger>,
   model: string
 ): GenerateContentConfig {
   const nextConfig = { ...baseConfig }
-  const allForcedToolsUsed =
-    forcedTools.length > 0 && state.usedForcedTools.length === forcedTools.length
-
-  if (allForcedToolsUsed && request.responseFormat) {
-    nextConfig.tools = undefined
-    nextConfig.toolConfig = undefined
-    logger.info('Using structured output for final response after tool execution')
-  } else if (state.currentToolConfig) {
-    nextConfig.toolConfig = state.currentToolConfig
-  } else {
-    nextConfig.toolConfig = { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } }
+  nextConfig.toolConfig = state.currentToolConfig ?? {
+    functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO },
   }
 
   applyGeminiResponseFormat(nextConfig, request.responseFormat, model)
@@ -589,6 +565,13 @@ export async function executeGeminiRequest(
     }
 
     applyGeminiResponseFormat(geminiConfig, request.responseFormat, model)
+    disableUnusedCacheWrites(
+      geminiConfig,
+      contents,
+      converted.systemInstruction?.parts?.[0]?.text ?? '',
+      request,
+      providerType
+    )
 
     const initialCallTime = Date.now()
     /**
@@ -761,12 +744,12 @@ export async function executeGeminiRequest(
 
     let currentResponse = response
     let content = ''
+    let needsFinalPass = responseFormatNeedsFinalPass
     const generateFinalSynthesis = async (
-      currentState: ExecutionState,
-      baseConfig: GenerateContentConfig
+      currentState: ExecutionState
     ): Promise<{ state: ExecutionState; response: GenerateContentResponse }> => {
       const finalConfig: GenerateContentConfig = {
-        ...baseConfig,
+        ...geminiConfig,
         tools: undefined,
         toolConfig: undefined,
       }
@@ -845,22 +828,7 @@ export async function executeGeminiRequest(
 
         if (state.iterationCount >= MAX_TOOL_ITERATIONS) {
           logger.info('Gemini tool-batch cap reached; generating a tool-disabled final response')
-          const finalConfig = buildNextConfig(
-            geminiConfig,
-            state,
-            forcedTools,
-            request,
-            logger,
-            model
-          )
-          const finalSynthesis = await generateFinalSynthesis(state, finalConfig)
-          state = finalSynthesis.state
-          currentResponse = finalSynthesis.response
-          content = extractTextContent(finalSynthesis.response.candidates?.[0])
-
-          if (request.stream) {
-            return createSettledStreamingResult(state, content)
-          }
+          needsFinalPass = true
           break
         }
 
@@ -876,7 +844,7 @@ export async function executeGeminiRequest(
           splitGeminiUsage(convertUsageMetadata(currentResponse.usageMetadata))
         )
         // Execute ALL function calls in this batch
-        const { success, state: updatedState } = await executeToolCallsBatch(
+        const updatedState = await executeToolCallsBatch(
           functionCallParts,
           request,
           state,
@@ -884,13 +852,8 @@ export async function executeGeminiRequest(
           logger,
           currentResponse.candidates?.[0]?.content ?? { role: 'model', parts: functionCallParts }
         )
-        if (!success) {
-          content = extractTextContent(currentResponse.candidates?.[0])
-          break
-        }
-
         state = { ...updatedState, iterationCount: updatedState.iterationCount + 1 }
-        const nextConfig = buildNextConfig(geminiConfig, state, forcedTools, request, logger, model)
+        const nextConfig = buildNextConfig(geminiConfig, state, request, model)
 
         /** Resolve the final turn, then project its settled answer when streaming was requested. */
         const nextModelStartTime = Date.now()
@@ -922,30 +885,19 @@ export async function executeGeminiRequest(
           model: request.model,
         })
         currentResponse = nextResponse
-
-        if (
-          request.stream &&
-          extractAllFunctionCallParts(nextResponse.candidates?.[0]).length === 0
-        ) {
-          let settledResponse = nextResponse
-          if (responseFormatNeedsFinalPass) {
-            logger.info('Generating final schema-configured Gemini response')
-            const finalSynthesis = await generateFinalSynthesis(state, nextConfig)
-            state = finalSynthesis.state
-            settledResponse = finalSynthesis.response
-          }
-
-          const settledAnswer = extractTextContent(settledResponse.candidates?.[0])
-          return createSettledStreamingResult(state, settledAnswer)
-        }
-      }
-
-      if (!content) {
-        content = extractTextContent(currentResponse.candidates?.[0])
       }
     } else {
       content = extractTextContent(candidate)
     }
+
+    if (needsFinalPass) {
+      logger.info('Generating final tool-free Gemini response')
+      const finalSynthesis = await generateFinalSynthesis(state)
+      state = finalSynthesis.state
+      content = extractTextContent(finalSynthesis.response.candidates?.[0])
+    }
+
+    if (request.stream) return createSettledStreamingResult(state, content)
 
     const providerEndTime = Date.now()
 

@@ -328,7 +328,9 @@ async function assertDisplayNameAvailableInTx(
  * because its case-insensitive display-name comparisons are read-before-write
  * and hold only against a snapshot no competing writer can move under them —
  * see {@link assertDisplayNameAvailableInTx}. Per-definition failures still land
- * in `errors` and still commit the definitions that succeeded.
+ * in `errors` and still commit the definitions that succeeded: each write runs in
+ * its own savepoint, because a failed statement aborts the whole transaction and
+ * every definition after it would otherwise be reported saved and then rolled back.
  */
 export async function createOrUpdateTagDefinitionsBulk(
   knowledgeBaseId: string,
@@ -439,14 +441,16 @@ export async function createOrUpdateTagDefinitionsBulk(
           }
 
           const now = new Date()
-          await tx
-            .update(knowledgeBaseTagDefinitions)
-            .set({
-              displayName,
-              fieldType,
-              updatedAt: now,
-            })
-            .where(eq(knowledgeBaseTagDefinitions.id, target.id))
+          await tx.transaction((savepoint) =>
+            savepoint
+              .update(knowledgeBaseTagDefinitions)
+              .set({
+                displayName,
+                fieldType,
+                updatedAt: now,
+              })
+              .where(eq(knowledgeBaseTagDefinitions.id, target.id))
+          )
 
           const renamed: DocumentTagDefinition = {
             id: target.id,
@@ -489,7 +493,9 @@ export async function createOrUpdateTagDefinitionsBulk(
           updatedAt: new Date(),
         }
 
-        await tx.insert(knowledgeBaseTagDefinitions).values(newDefinition)
+        await tx.transaction((savepoint) =>
+          savepoint.insert(knowledgeBaseTagDefinitions).values(newDefinition)
+        )
 
         existingBySlot.set(finalTagSlot, newDefinition)
         existingByDisplayName.set(normalizedDisplayName, newDefinition)

@@ -768,7 +768,7 @@ const BlockRootTagItem: React.FC<{
 const TagDropdownBackButton: React.FC<{ setSelectedIndex: (index: number) => void }> = ({
   setSelectedIndex,
 }) => {
-  const { isInFolder, closeFolder, size, isKeyboardNav, setKeyboardNav } = usePopoverContext()
+  const { isInFolder, closeFolder, isKeyboardNav, setKeyboardNav } = usePopoverContext()
   const nestedNav = useNestedNavigation()
 
   if (!isInFolder) return null
@@ -796,7 +796,7 @@ const TagDropdownBackButton: React.FC<{ setSelectedIndex: (index: number) => voi
       }}
       onMouseEnter={handleMouseEnter}
     >
-      <ChevronLeft className={cn('shrink-0', size === 'sm' ? 'size-3' : 'size-3.5')} />
+      <ChevronLeft className='size-4 shrink-0' />
       <span className='shrink-0'>Back</span>
     </PopoverItem>
   )
@@ -1510,7 +1510,7 @@ export const TagDropdown: React.FC<TagDropdownProps> = ({
         />
         <PopoverContent
           maxHeight={240}
-          className='min-w-[280px]'
+          className='min-w-70'
           side={side}
           align='start'
           collisionPadding={6}
@@ -1521,7 +1521,7 @@ export const TagDropdown: React.FC<TagDropdownProps> = ({
             <TagDropdownBackButton setSelectedIndex={setSelectedIndex} />
             {flatTagList.length === 0 ? (
               <div className='px-1.5 py-2 text-caption text-[color-mix(in_srgb,var(--white)_60%,transparent)]'>
-                No tags found
+                {searchTerm ? 'No matching tags' : 'No tags'}
               </div>
             ) : (
               <>

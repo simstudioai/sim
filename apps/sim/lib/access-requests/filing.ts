@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { permissionAccessRequest, user } from '@sim/db/schema'
 import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { chunkArray } from '@sim/utils/helpers'
@@ -143,7 +144,7 @@ export function isAccessRequestExpired(
   return row.expiresAt !== null && row.expiresAt <= now
 }
 
-interface AccessRequestOutcome {
+export interface AccessRequestOutcome {
   status: Exclude<StoredAccessRequest['status'], 'pending'>
   decisionReason?: string
   /** What fulfilling the request applied. */
@@ -260,20 +261,48 @@ async function decideAccessRequestsTx(
   return ids
 }
 
-/** {@link decideAccessRequestsTx} for one request, which must exist, read back as decided. */
+/**
+ * Decides one request if it is still pending, and reads it back. Undefined when the expiry sweep
+ * or another caller ended it since it was read: a request is never decided, announced or audited
+ * twice. For a caller that read the request without locking it.
+ */
+export async function decidePendingAccessRequest(
+  executor: DbTransaction,
+  requestId: string,
+  outcome: AccessRequestOutcome,
+  now: Date = new Date()
+): Promise<StoredAccessRequest | undefined> {
+  const byId = eq(permissionAccessRequest.id, requestId)
+  const [decidedId] = await decideAccessRequestsTx(
+    executor,
+    and(byId, eq(permissionAccessRequest.status, 'pending')) as SQL,
+    outcome,
+    now
+  )
+  if (!decidedId) return undefined
+  const [row] = await executor.select().from(permissionAccessRequest).where(byId).limit(1)
+  return row
+}
+
+/**
+ * {@link decidePendingAccessRequest} for a request the caller holds locked and saw pending, so it
+ * is decided; one that is no longer pending is returned as it was left.
+ */
 export async function decideAccessRequest(
   executor: DbTransaction,
   requestId: string,
   outcome: AccessRequestOutcome,
   now: Date = new Date()
 ): Promise<StoredAccessRequest> {
-  const where = eq(permissionAccessRequest.id, requestId)
-  const [decidedId] = await decideAccessRequestsTx(executor, where, outcome, now)
-  const [decided] = decidedId
-    ? await executor.select().from(permissionAccessRequest).where(where).limit(1)
-    : []
-  if (!decided) throw new OrchestrationError('not_found', 'Access request not found')
-  return decided
+  const decided = await decidePendingAccessRequest(executor, requestId, outcome, now)
+  if (decided) return decided
+  const [row] = await executor
+    .select()
+    .from(permissionAccessRequest)
+    .where(eq(permissionAccessRequest.id, requestId))
+    .limit(1)
+  if (!row) throw new OrchestrationError('not_found', 'Access request not found')
+  return row
 }
 
 /**
@@ -361,7 +390,13 @@ export async function closeExpiredAccessRequestsTx(
   now: Date = new Date()
 ): Promise<number> {
   const expired = await executor
-    .select({ id: permissionAccessRequest.id })
+    .select({
+      id: permissionAccessRequest.id,
+      organizationId: permissionAccessRequest.organizationId,
+      workspaceId: permissionAccessRequest.workspaceId,
+      requesterId: permissionAccessRequest.requesterId,
+      target: permissionAccessRequest.target,
+    })
     .from(permissionAccessRequest)
     .where(
       and(
@@ -383,6 +418,26 @@ export async function closeExpiredAccessRequestsTx(
     { status: 'closed', decisionReason: reason },
     now
   )
+  for (const row of expired)
+    await recordAuditOnce(
+      `access-request-expired:${row.id}`,
+      {
+        workspaceId: row.workspaceId,
+        actorId: null,
+        actorName: 'System',
+        action: AuditAction.PERMISSION_ACCESS_REQUEST_CLOSED,
+        resourceType: AuditResourceType.PERMISSION_ACCESS_REQUEST,
+        resourceId: row.id,
+        description: reason,
+        metadata: {
+          organizationId: row.organizationId,
+          requesterId: row.requesterId,
+          target: row.target,
+        },
+        detached: true,
+      },
+      executor
+    )
   return closed.length
 }
 
@@ -405,13 +460,15 @@ function webhookFiler(row: StoredAccessRequest) {
 }
 
 /**
- * Inserts a request within the requester's caps and notifies the organization's reviewers.
- * `filedFor` words a refusal for whoever the request is for: the caller, or someone else.
+ * Inserts a request within the requester's caps and notifies the organization's reviewers, who
+ * were already told of an entry it `joins`. `filedFor` words a refusal for whoever the request is
+ * for: the caller, or someone else.
  */
 export async function insertAccessRequest(
   executor: DbTransaction,
   values: NewAccessRequest,
-  filedFor: 'self' | 'other'
+  filedFor: 'self' | 'other',
+  joins = false
 ): Promise<StoredAccessRequest> {
   const subject = filedFor === 'self' ? 'You have' : 'The member has'
   const requesterRequests = and(
@@ -454,9 +511,10 @@ export async function insertAccessRequest(
     .insert(permissionAccessRequest)
     .values({ id: generateId(), ...values })
     .returning()
-  await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_CREATED_EVENT, {
-    requestId: row.id,
-  })
+  if (!joins)
+    await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_CREATED_EVENT, {
+      requestId: row.id,
+    })
   await emitOrganizationWebhookEventTx(executor, {
     organizationId: row.organizationId,
     type: 'access_request.created',
@@ -465,6 +523,7 @@ export async function insertAccessRequest(
         id: row.id,
         requesterId: row.requesterId,
         workspaceId: row.workspaceId,
+        requestedFor: row.requestedFor,
         target: storedAccessRequestTargetSchema.parse(row.target),
         status: 'pending',
         filedBy: webhookFiler(row),

@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import {
+  activityListClass,
+  ActivityRow,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
@@ -14,13 +16,24 @@ import {
   ChipModalHeader,
   ChipSwitch,
   ChipTextarea,
+  EmptyLine,
+  SearchField,
+  Switch,
   toast,
 } from '@sim/emcn'
-import { ArrowLeft, Plus, Search } from '@sim/emcn/icons'
+import { Calendar, Plus, Users } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { EndDateField } from '@/components/access-grants/end-date-field'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsField } from '@/components/settings/settings-field'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
   ACCESS_GRANT_NAME_MAX_LENGTH,
@@ -28,20 +41,18 @@ import {
   MAX_ACCESS_GRANT_MEMBERS_PER_CALL,
 } from '@/lib/access-grants/constants'
 import { describeEnd, hasEnded } from '@/lib/access-grants/end-date'
+import type { PermissionGroupAccessState } from '@/lib/access-requests/targets'
+import { toastError } from '@/lib/api/client/error-toast'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  isNotFoundRead,
+  readableData,
+} from '@/lib/api/client/errors'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
 import { useAccessItemCatalog } from '@/ee/access-control/hooks/access-catalog'
@@ -54,9 +65,13 @@ import {
   type OrganizationMemberOption,
 } from '@/ee/access-grants/components/add-members-modal'
 import { GrantItemPicker } from '@/ee/access-grants/components/grant-item-picker'
-import { formatPeople, plural } from '@/ee/access-grants/lib/counts'
-import { describeGrantItem, planGrantItems } from '@/ee/access-grants/lib/items'
-import { SettingRow } from '@/ee/components/setting-row'
+import {
+  describeGrantItem,
+  governingConfigs,
+  itemStateAcross,
+  NO_AUTOMATED_RUNS_NOTE,
+  planGrantItems,
+} from '@/ee/access-grants/lib/items'
 import { useScimGroupMappings } from '@/ee/scim/hooks/scim'
 import {
   type AccessGrantDetail,
@@ -75,12 +90,21 @@ import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const logger = createLogger('AccessGrantEditor')
 
-const WHERE_OPTIONS = [
-  { value: 'everywhere', label: 'Everywhere' },
-  { value: 'workspaces', label: 'Chosen workspaces' },
+const AUDIENCE_OPTIONS = [
+  { value: 'people', label: 'People' },
+  { value: 'workspaces', label: 'Workspaces' },
 ] as const
 
+/** What a workspace grant's item would do there, when that is not simply giving it. */
+const STATE_NOTES = {
+  allowed: 'Already allowed',
+  unavailable: 'Unavailable in these workspaces',
+  requestable: null,
+} as const
+
 interface GrantDraft {
+  /** Whom the grant is for; fixed once it is created. */
+  audience: AccessGrantDetail['audience']
   name: string
   reason: string
   endsAt: string | null
@@ -103,6 +127,7 @@ interface StagedPerson {
 const NO_FEATURES: readonly string[] = []
 
 const NEW_GRANT_DRAFT: GrantDraft = {
+  audience: 'people',
   name: '',
   reason: '',
   endsAt: null,
@@ -114,6 +139,7 @@ const NEW_GRANT_DRAFT: GrantDraft = {
 
 function draftOf(grant: AccessGrantDetail, workspaces: PermissionGroupWorkspaceRef[]): GrantDraft {
   return {
+    audience: grant.audience,
     name: grant.name,
     reason: grant.reason,
     endsAt: grant.endsAt,
@@ -136,7 +162,8 @@ interface GrantEditorProps {
   onBack: () => void
   onCreated: (grantId: string) => void
   onViewMember: (userId: string) => void
-  onViewItem: (itemKey: string) => void
+  /** Opens who has an item, in a workspace the grant is for, or outside workspaces when null. */
+  onViewItem: (itemKey: string, workspaceId: string | null) => void
 }
 
 /** Loads a grant and the names of its workspaces, then opens it for editing. */
@@ -144,36 +171,43 @@ export function GrantEditor({ organizationId, grantId, ...props }: GrantEditorPr
   const grant = useAccessGrant(organizationId, grantId)
   const workspaceIds = grant.data?.grant.workspaceIds ?? []
   const workspaces = useOrganizationWorkspacesByIds(organizationId, workspaceIds)
-  const back = { text: 'Grants', icon: ArrowLeft, onSelect: props.onBack }
+  const back = { onSelect: props.onBack }
 
   if (!grantId) return <GrantForm organizationId={organizationId} grant={null} {...props} />
-  if (grant.isError || workspaces.isError) {
-    const error = grant.error ?? workspaces.error
+  if (isNotFoundRead(grant)) {
     return (
       <SettingsPanel back={back} title='Grant'>
-        <SettingsQueryErrorState
-          error={error}
-          fallback='Failed to load grant'
-          isRetrying={grant.isFetching || workspaces.isFetching}
-          onRetry={() => void (grant.isError ? grant.refetch() : workspaces.refetch())}
-        />
+        <EmptyLine>Grant not found</EmptyLine>
+      </SettingsPanel>
+    )
+  }
+  const loadError = (grant.isError || workspaces.isError) && (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(grant.error ?? workspaces.error, "Couldn't load grant")}
+      isRetrying={grant.isFetching || workspaces.isFetching}
+      onRetry={() => void (grant.isError ? grant.refetch() : workspaces.refetch())}
+    />
+  )
+  if (isBlockingQueryError(grant) || isBlockingQueryError(workspaces)) {
+    return (
+      <SettingsPanel back={back} title='Grant'>
+        {loadError}
       </SettingsPanel>
     )
   }
   if (!grant.data || (workspaceIds.length > 0 && !workspaces.data)) {
-    return (
-      <SettingsPanel back={back} title='Grant'>
-        <SettingsEmptyState variant='inline'>Loading grant...</SettingsEmptyState>
-      </SettingsPanel>
-    )
+    return <SettingsPanel back={back} title='Grant' />
   }
   return (
-    <GrantForm
-      organizationId={organizationId}
-      grant={grant.data.grant}
-      initialWorkspaces={workspaces.data ?? []}
-      {...props}
-    />
+    <>
+      {loadError}
+      <GrantForm
+        organizationId={organizationId}
+        grant={grant.data.grant}
+        initialWorkspaces={workspaces.data ?? []}
+        {...props}
+      />
+    </>
   )
 }
 
@@ -205,7 +239,11 @@ function GrantForm({
   const removeMember = useRemoveAccessGrantMember()
   const [peopleSearch, setPeopleSearch] = useSettingsSearch()
   const peopleTerm = useSearchFilterValue(peopleSearch, SEARCH_DEBOUNCE_MS).trim()
-  const grantMembers = useAccessGrantMembers(organizationId, grant?.id ?? '', peopleTerm)
+  const grantMembers = useAccessGrantMembers(
+    organizationId,
+    grant?.audience === 'people' ? grant.id : '',
+    peopleTerm
+  )
 
   const [baseline, setBaseline] = useState<GrantDraft>(() =>
     grant ? draftOf(grant, initialWorkspaces) : NEW_GRANT_DRAFT
@@ -220,6 +258,7 @@ function GrantForm({
     null
   )
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [removingPerson, setRemovingPerson] = useState<StagedPerson | null>(null)
 
   const update = (changes: Partial<GrantDraft>) =>
     setDraft((previous) => ({ ...previous, ...changes }))
@@ -233,14 +272,65 @@ function GrantForm({
     [planned, access.catalog]
   )
   const describe = (key: string) => descriptions.get(key) ?? describeGrantItem(key, access.catalog)
-  const everywhereOnly = draft.everywhere
-    ? []
-    : draft.items.filter((key) => describe(key).organizationOnly)
+  const forWorkspaces = draft.audience === 'workspaces'
+  const everywhere = !forWorkspaces && draft.everywhere
 
   const name = draft.name.trim()
   const reason = draft.reason.trim()
   const workspaceIds = draft.workspaces.map((workspace) => workspace.id)
+  /**
+   * What the groups governing these workspaces make of an item; requestable until workspaces and
+   * groups are known. Each answer is kept: the picker asks about thousands of items per render.
+   */
+  const stateOf = useMemo(() => {
+    const governing =
+      forWorkspaces && groups.data
+        ? governingConfigs(
+            groups.data.groups,
+            draft.workspaces.map((workspace) => workspace.id)
+          )
+        : []
+    const states = new Map<string, PermissionGroupAccessState>()
+    return (key: string) => {
+      if (governing.length === 0) return 'requestable'
+      const known = states.get(key)
+      if (known) return known
+      const state = itemStateAcross(key, governing, access.catalog)
+      states.set(key, state)
+      return state
+    }
+  }, [forWorkspaces, groups.data, draft.workspaces, access.catalog])
+  /**
+   * Why this grant cannot hold an item, as the server refuses it; null when it can. A people grant
+   * saved before workspace grants existed may keep an item meant for automated runs.
+   */
+  const misplacedReason = (key: string) => {
+    const description = describe(key)
+    if (description.organizationOnly && forWorkspaces) return 'Needs a people grant'
+    if (description.organizationOnly && !everywhere) return 'Needs Everywhere'
+    if (description.automatedRunsOnly && !forWorkspaces && !baseline.items.includes(key))
+      return 'Needs a workspace grant'
+    return null
+  }
+  /**
+   * Why Save refuses an item. An item the grant already holds stays when its workspaces come to
+   * withhold it, so the grant can still be renamed or ended.
+   */
+  const refusedReason = (key: string) =>
+    misplacedReason(key) ??
+    (stateOf(key) === 'unavailable' && !baseline.items.includes(key)
+      ? STATE_NOTES.unavailable
+      : null)
+  const refusedReasons = [
+    ...new Set(draft.items.map(refusedReason).filter((reason) => reason !== null)),
+  ]
+  /** Why choosing an item for this grant would give nothing; null when it gives it. */
+  const blockedReason = (key: string) => misplacedReason(key) ?? STATE_NOTES[stateOf(key)]
+  const itemNote = (key: string) =>
+    blockedReason(key) ??
+    (!forWorkspaces && describe(key).automatedRunsOnly ? NO_AUTOMATED_RUNS_NOTE : null)
   const changed = {
+    audience: draft.audience !== baseline.audience,
     name: name !== baseline.name.trim(),
     reason: reason !== baseline.reason.trim(),
     endsAt: draft.endsAt !== baseline.endsAt,
@@ -257,16 +347,20 @@ function GrantForm({
   const dirty = Object.values(changed).some(Boolean) || staged.length > 0
   const endsAtPast = changed.endsAt && draft.endsAt !== null && hasEnded(draft.endsAt)
   const blockers: [boolean, string][] = [
-    [!name, 'Add a name.'],
-    [!reason, 'Add a reason.'],
-    [draft.items.length === 0, 'Choose at least one item.'],
+    [!name, 'Add a name'],
+    [!reason, 'Add a reason'],
+    [draft.items.length === 0, 'Choose at least one item'],
     [
       planned.length > MAX_ACCESS_GRANT_ITEMS,
-      `A grant holds at most ${MAX_ACCESS_GRANT_ITEMS} items, prerequisites included.`,
+      `A grant holds at most ${MAX_ACCESS_GRANT_ITEMS} items, prerequisites included`,
     ],
-    [!draft.everywhere && draft.workspaces.length === 0, 'Choose at least one workspace.'],
-    [everywhereOnly.length > 0, 'Some items need Everywhere.'],
-    [endsAtPast, 'Pick today or a later date.'],
+    [!everywhere && draft.workspaces.length === 0, 'Choose at least one workspace'],
+    [
+      forWorkspaces && !groups.data && draft.items.some((key) => !baseline.items.includes(key)),
+      "Permission groups haven't loaded yet",
+    ],
+    [refusedReasons.length > 0, `Some items can't be on this grant: ${refusedReasons.join(', ')}`],
+    [endsAtPast, 'Pick today or a later date'],
   ]
   const blocker = blockers.find(([blocked]) => blocked)?.[1] ?? null
   const saving = createGrant.isPending || updateGrant.isPending
@@ -298,13 +392,24 @@ function GrantForm({
   const directoryGroup =
     directoryGroups.find((group) => group.id === draft.directoryGroupId) ?? null
   const namedCount = grant ? grant.memberCount : staged.length
-  const reach = [
-    directoryGroup
-      ? `${formatPeople(namedCount)} + ${directoryGroup.displayName}`
-      : formatPeople(namedCount),
-    plural(planned.length, 'item'),
-    draft.everywhere ? 'everywhere' : plural(draft.workspaces.length, 'workspace'),
-  ].join(' × ')
+  const reachedPeople = directoryGroup
+    ? `${countLabel(namedCount, 'person', 'people')} + ${directoryGroup.displayName}`
+    : countLabel(namedCount, 'person', 'people')
+  const reachedPlaces = everywhere ? 'everywhere' : countLabel(draft.workspaces.length, 'workspace')
+  const reachedItems = countLabel(planned.length, 'item')
+  const reach = (
+    forWorkspaces ? [reachedPlaces, reachedItems] : [reachedPeople, reachedItems, reachedPlaces]
+  ).join(' × ')
+
+  const workspaceSelect = (
+    <WorkspaceSelect
+      aria-label='Workspaces'
+      organizationId={organizationId}
+      selected={draft.workspaces}
+      onChange={(workspaces) => update({ workspaces })}
+      allowAllWorkspaces={false}
+    />
+  )
 
   const handleSave = async () => {
     if (blocker) return
@@ -315,13 +420,16 @@ function GrantForm({
           body: {
             name,
             reason,
+            ...(forWorkspaces ? { audience: draft.audience } : {}),
             items: draft.items,
-            ...(draft.everywhere ? { appliesEverywhere: true } : { workspaceIds }),
+            ...(everywhere ? { appliesEverywhere: true } : { workspaceIds }),
             ...(draft.endsAt ? { endsAt: draft.endsAt } : {}),
-            ...(staged.length
+            ...(!forWorkspaces && staged.length
               ? { members: staged.map(({ userId, endsAt }) => ({ userId, endsAt })) }
               : {}),
-            ...(draft.directoryGroupId ? { directoryGroupId: draft.directoryGroupId } : {}),
+            ...(!forWorkspaces && draft.directoryGroupId
+              ? { directoryGroupId: draft.directoryGroupId }
+              : {}),
           },
         })
         onCreated(result.grant.id)
@@ -351,15 +459,13 @@ function GrantForm({
       setDraft(saved)
     } catch (error) {
       logger.error('Failed to save access grant', error)
-      toast.error("Couldn't save grant", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
-      })
+      toastError("Couldn't save grant", error)
     }
   }
 
   const handleAddPeople = async (members: OrganizationMemberOption[]) => {
     if (addPeopleEndsAt && hasEnded(addPeopleEndsAt)) {
-      setAddPeopleError('Pick today or a later date.')
+      setAddPeopleError('Pick today or a later date')
       return
     }
     const total = grant
@@ -367,7 +473,7 @@ function GrantForm({
       : new Set([...staged.map((person) => person.userId), ...members.map((m) => m.userId)]).size
     if (total > MAX_ACCESS_GRANT_MEMBERS_PER_CALL) {
       setAddPeopleError(
-        `Add at most ${MAX_ACCESS_GRANT_MEMBERS_PER_CALL.toLocaleString()} people at a time.`
+        `Add at most ${formatCount(MAX_ACCESS_GRANT_MEMBERS_PER_CALL)} people at a time`
       )
       return
     }
@@ -391,72 +497,58 @@ function GrantForm({
       if (kept > 0)
         toast.info(
           kept === 1
-            ? '1 person was already on this grant and kept their end date.'
-            : `${kept} people were already on this grant and kept their end dates.`
+            ? '1 person was already on this grant and kept their end date'
+            : `${kept} people were already on this grant and kept their end dates`
         )
     } catch (error) {
       logger.error('Failed to add people to access grant', error)
-      setAddPeopleError(getErrorMessage(error, 'Failed to add people'))
+      setAddPeopleError(getUserFacingErrorMessage(error, "Couldn't add people"))
     }
   }
 
-  const handleChangeEndDate = async () => {
+  /** A saved grant's change returns its promise, so the dialog owns pending, close and error. */
+  const handleChangeEndDate = () => {
     if (!endDateFor) return
-    if (!grant) {
-      setStaged((previous) =>
-        previous.map((person) =>
-          person.userId === endDateFor.userId ? { ...person, endsAt: endDateFor.endsAt } : person
-        )
+    if (grant) return updateMember.mutateAsync({ organizationId, grantId: grant.id, ...endDateFor })
+    setStaged((previous) =>
+      previous.map((person) =>
+        person.userId === endDateFor.userId ? { ...person, endsAt: endDateFor.endsAt } : person
       )
-      setEndDateFor(null)
-      return
-    }
-    try {
-      await updateMember.mutateAsync({ organizationId, grantId: grant.id, ...endDateFor })
-      setEndDateFor(null)
-    } catch (error) {
-      logger.error('Failed to change access grant end date', error)
-    }
+    )
+    setEndDateFor(null)
   }
 
-  const handleRemovePerson = async (userId: string) => {
-    if (!grant) {
-      setStaged((previous) => previous.filter((person) => person.userId !== userId))
-      return
-    }
-    try {
-      await removeMember.mutateAsync({ organizationId, grantId: grant.id, userId })
-    } catch (error) {
-      logger.error('Failed to remove person from access grant', error)
-      toast.error("Couldn't remove person", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
-      })
-    }
+  /** Unsaved people leave at once; a saved grant's person is removed after a confirm. */
+  const handleRemovePerson = (person: StagedPerson) => {
+    if (grant) setRemovingPerson(person)
+    else setStaged((previous) => previous.filter((entry) => entry.userId !== person.userId))
+  }
+
+  const confirmRemovePerson = async () => {
+    if (!grant || !removingPerson) return
+    await removeMember.mutateAsync({
+      organizationId,
+      grantId: grant.id,
+      userId: removingPerson.userId,
+    })
   }
 
   const handleDelete = async () => {
     if (!grant) return
-    try {
-      await deleteGrant.mutateAsync({ organizationId, grantId: grant.id })
-      setConfirmDelete(false)
-      onBack()
-    } catch (error) {
-      logger.error('Failed to delete access grant', error)
-      toast.error("Couldn't delete grant", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
-      })
-    }
+    await deleteGrant.mutateAsync({ organizationId, grantId: grant.id })
+    onBack()
   }
 
-  const people: StagedPerson[] = grant ? (grantMembers.data?.members ?? []) : staged
+  const grantMembersBlocked = isBlockingQueryError(grantMembers)
+  const people: StagedPerson[] = grant ? (readableData(grantMembers)?.members ?? []) : staged
   const endDateInvalid = endDateFor?.endsAt ? hasEnded(endDateFor.endsAt) : false
 
   return (
     <>
       <SettingsPanel
-        back={{ text: 'Grants', icon: ArrowLeft, onSelect: () => guard.guardBack(onBack) }}
+        back={{ onSelect: () => guard.guardBack(onBack) }}
         title={grant?.name ?? 'New grant'}
-        description={reach}
+        meta={reach}
         actions={[
           ...saveDiscardActions({
             dirty,
@@ -465,260 +557,271 @@ function GrantForm({
             onSave: () => void handleSave(),
             onDiscard: discard,
             saveDisabled: blocker !== null,
-            saveTooltip: blocker ?? undefined,
+            saveDisabledReason: blocker ?? undefined,
           }),
-          ...(grant
-            ? [
-                {
-                  id: 'delete',
-                  text: deleteGrant.isPending ? 'Deleting...' : 'Delete',
-                  onSelect: () => setConfirmDelete(true),
-                  disabled: deleteGrant.isPending,
-                },
-              ]
-            : []),
+          ...(grant ? [deleteAction(() => setConfirmDelete(true))] : []),
         ]}
       >
+        {(creating || forWorkspaces) && (
+          <SettingsSection
+            label={creating ? 'For' : 'Workspaces'}
+            actions={
+              creating ? (
+                <ChipSwitch
+                  aria-label='Whom the grant is for'
+                  options={AUDIENCE_OPTIONS}
+                  value={draft.audience}
+                  onChange={(audience) => update({ audience })}
+                />
+              ) : undefined
+            }
+          >
+            <p className='text-caption text-[var(--text-muted)]'>
+              {forWorkspaces
+                ? 'Everyone working in the workspaces you choose, and their automated runs'
+                : 'The people you add, when acting themselves. Never automated runs'}
+              {creating && ". You can't change this after creating the grant"}
+            </p>
+            {forWorkspaces && workspaceSelect}
+          </SettingsSection>
+        )}
+
         <SettingsSection label='Details'>
-          <div className='flex flex-col gap-4'>
-            <SettingRow
-              label='Name'
-              error={draft.name !== '' && !name ? 'Name is required.' : undefined}
-            >
-              <ChipInput
-                value={draft.name}
-                onChange={(event) => update({ name: event.target.value })}
-                placeholder='e.g., Finance analysts'
-                maxLength={ACCESS_GRANT_NAME_MAX_LENGTH}
-              />
-            </SettingRow>
-            <SettingRow label='Reason'>
-              <ChipTextarea
-                value={draft.reason}
-                onChange={(event) => update({ reason: event.target.value })}
-                placeholder='e.g., Quarter-end reporting needs the Snowflake block'
-                maxLength={1000}
-                rows={2}
-              />
-            </SettingRow>
-            <SettingRow label='Ends' optional>
-              <EndDateField value={draft.endsAt} onChange={(endsAt) => update({ endsAt })} />
-            </SettingRow>
-          </div>
+          <SettingsField
+            label='Name'
+            htmlFor='grant-name'
+            error={draft.name !== '' && !name ? 'Name is required' : undefined}
+          >
+            <ChipInput
+              id='grant-name'
+              value={draft.name}
+              onChange={(event) => update({ name: event.target.value })}
+              maxLength={ACCESS_GRANT_NAME_MAX_LENGTH}
+            />
+          </SettingsField>
+          <SettingsField label='Reason' htmlFor='grant-reason'>
+            <ChipTextarea
+              id='grant-reason'
+              value={draft.reason}
+              onChange={(event) => update({ reason: event.target.value })}
+              maxLength={1000}
+              rows={2}
+            />
+          </SettingsField>
+          <SettingsField label='Ends'>
+            <EndDateField value={draft.endsAt} onChange={(endsAt) => update({ endsAt })} />
+          </SettingsField>
+          {grant && grant.requestedBy.length > 0 && (
+            <SettingsField label='Requested by'>
+              <p className='text-sm break-words text-[var(--text-primary)]'>
+                {grant.requestedBy
+                  .map(({ name, email, left }) => `${name || email}${left ? ' (left)' : ''}`)
+                  .join(', ')}
+              </p>
+            </SettingsField>
+          )}
         </SettingsSection>
 
-        <SettingsSection
-          label={`Items (${planned.length})`}
-          action={
-            <Chip variant='primary' leftIcon={Plus} onClick={() => setPickerOpen(true)}>
-              Add
-            </Chip>
-          }
-        >
-          <div className='flex flex-col gap-3'>
-            <p className='text-small text-[var(--text-muted)]'>
-              Grants unlock only items a permission group marks Can request.
-            </p>
-            {access.blacklistedProviders.isPending && planned.length > 0 ? (
-              <SettingsEmptyState variant='inline'>Loading items...</SettingsEmptyState>
-            ) : planned.length === 0 ? (
-              <SettingsEmptyState variant='inline'>No items yet</SettingsEmptyState>
-            ) : (
-              <div className={RESOURCE_LIST_STACK}>
-                {planned.map((item) => {
+        <div className='flex flex-col gap-2'>
+          <SettingsList
+            title='Items'
+            empty={
+              access.blacklistedProviders.isPending && planned.length > 0
+                ? undefined
+                : 'No items yet'
+            }
+            actions={
+              <Chip
+                leftIcon={Plus}
+                edge='end'
+                disabled={forWorkspaces && !groups.data}
+                disabledReason="Permission groups haven't loaded yet"
+                onClick={() => setPickerOpen(true)}
+              >
+                Add
+              </Chip>
+            }
+          >
+            {access.blacklistedProviders.isPending
+              ? null
+              : planned.map((item) => {
                   const description = describe(item.key)
                   const parent = item.includedForKey && describe(item.includedForKey).label
-                  const actions = [
-                    ...(grant
-                      ? [
-                          {
-                            label: 'Who has this',
-                            onSelect: () => guard.guardBack(() => onViewItem(item.key)),
-                          },
-                        ]
-                      : []),
-                    ...(parent
-                      ? []
-                      : [
-                          {
-                            label: 'Remove',
-                            destructive: true,
-                            onSelect: () =>
-                              update({ items: draft.items.filter((key) => key !== item.key) }),
-                          },
-                        ]),
-                  ]
+                  const note = parent ? null : itemNote(item.key)
+                  const viewable =
+                    grant && (grant.appliesEverywhere || grant.workspaceIds.length > 0)
                   return (
-                    <SettingsResourceRow
+                    <ActivityRow
+                      density='regular'
                       key={item.key}
-                      density='compact'
+                      readOnly
                       title={description.label}
-                      description={
+                      detail={
                         parent
                           ? `${description.kind} · Included for ${parent}`
-                          : everywhereOnly.includes(item.key)
-                            ? `${description.kind} · Needs Everywhere`
+                          : note
+                            ? `${description.kind} · ${note}`
                             : description.kind
                       }
-                      trailing={
-                        actions.length > 0 ? (
-                          <RowActionsMenu
-                            label={`${description.label} actions`}
-                            actions={actions}
+                      actions={
+                        viewable || !parent ? (
+                          <SettingsRowActions
+                            subject={description.label}
+                            actions={[
+                              ...(parent
+                                ? []
+                                : [
+                                    deleteAction(
+                                      () =>
+                                        update({
+                                          items: draft.items.filter((key) => key !== item.key),
+                                        }),
+                                      { label: 'Remove' }
+                                    ),
+                                  ]),
+                              ...(grant && viewable
+                                ? [
+                                    {
+                                      label: 'People with access',
+                                      icon: Users,
+                                      primary: true,
+                                      onSelect: () =>
+                                        guard.guardBack(() =>
+                                          onViewItem(
+                                            item.key,
+                                            grant.appliesEverywhere ? null : grant.workspaceIds[0]
+                                          )
+                                        ),
+                                    },
+                                  ]
+                                : []),
+                            ]}
                           />
                         ) : undefined
                       }
                     />
                   )
                 })}
-              </div>
-            )}
-          </div>
-        </SettingsSection>
-
-        <SettingsSection
-          label='Where'
-          action={
-            <ChipSwitch
-              aria-label='Where the grant applies'
-              size='compact'
-              options={WHERE_OPTIONS}
-              value={draft.everywhere ? 'everywhere' : 'workspaces'}
-              onChange={(value) => update({ everywhere: value === 'everywhere' })}
+          </SettingsList>
+          {forWorkspaces && groups.isError && !groups.data && (
+            <QueryLoadError
+              query={groups}
+              fallback="Couldn't load what these workspaces already allow"
             />
-          }
-        >
-          {draft.everywhere ? (
-            <p className='text-small text-[var(--text-muted)]'>
-              Every workspace, and outside workspaces.
-            </p>
-          ) : (
-            <div className='flex flex-col gap-2'>
-              <WorkspaceSelect
-                aria-label='Workspaces'
-                organizationId={organizationId}
-                selected={draft.workspaces}
-                onChange={(workspaces) => update({ workspaces })}
-                allowAllWorkspaces={false}
-              />
-              {everywhereOnly.length > 0 && (
-                <p role='alert' className='text-caption text-[var(--text-error)]'>
-                  {everywhereOnly.map((key) => describe(key).label).join(', ')}{' '}
-                  {everywhereOnly.length === 1 ? 'needs' : 'need'} Everywhere.
-                </p>
-              )}
-            </div>
           )}
-        </SettingsSection>
+          <p className='text-caption text-[var(--text-muted)]'>
+            Grants unlock only items a permission group marks Can request
+          </p>
+        </div>
 
-        <SettingsSection
-          label={`People (${namedCount})`}
-          action={
-            grant?.personalUserId ? undefined : (
-              <Chip
-                variant='primary'
-                leftIcon={Plus}
-                onClick={() => {
-                  setAddPeopleEndsAt(null)
-                  setAddPeopleError(null)
-                  setAddingPeople(true)
-                }}
+        {!forWorkspaces && (
+          <>
+            <SettingsSection label='Where'>
+              <SettingsRow
+                label='Everywhere'
+                htmlFor='grant-everywhere'
+                description={
+                  draft.everywhere
+                    ? 'Every workspace, and outside workspaces'
+                    : 'Only in the workspaces chosen below'
+                }
               >
-                Add
-              </Chip>
-            )
-          }
-        >
-          <div className='flex flex-col gap-3'>
-            {!grant?.personalUserId &&
-              (directory.isSuccess || savedDirectoryGroup) &&
-              directoryGroups.length > 0 && (
-                <div className='flex items-center justify-between gap-3'>
-                  <span className='text-sm text-[var(--text-body)]'>Directory group</span>
-                  <ChipDropdown
-                    aria-label='Directory group'
-                    value={draft.directoryGroupId ?? ''}
-                    onChange={(value) => update({ directoryGroupId: value || null })}
-                    options={[
-                      { value: '', label: 'None' },
-                      ...directoryGroups.map((group) => ({
-                        value: group.id,
-                        label: `${group.displayName} (${group.memberCount})`,
-                      })),
-                    ]}
-                    matchTriggerWidth={false}
-                  />
-                </div>
-              )}
-            {grant && (grant.memberCount > 0 || peopleSearch) && (
-              <ChipInput
-                icon={Search}
-                aria-label='Search people'
-                placeholder='Search people...'
-                value={peopleSearch}
-                onChange={(event) => setPeopleSearch(event.target.value)}
-              />
-            )}
-            {grantMembers.isError && !grantMembers.isFetchNextPageError ? (
-              <SettingsQueryErrorState
-                error={grantMembers.error}
-                fallback='Could not load people'
-                isRetrying={grantMembers.isFetching}
-                onRetry={() => void grantMembers.refetch()}
-                variant='inline'
-              />
-            ) : grant && grantMembers.isPending ? (
-              <SettingsEmptyState variant='inline'>Loading people...</SettingsEmptyState>
-            ) : people.length === 0 ? (
-              <SettingsEmptyState variant='inline'>
-                {peopleSearch ? `No people matching "${peopleSearch}"` : 'No people yet'}
-              </SettingsEmptyState>
-            ) : (
-              <div className='-mx-2 flex flex-col gap-y-0.5'>
-                {people.map((person) => (
-                  <MemberRow
-                    key={person.userId}
-                    name={person.name || person.email}
-                    email={person.email}
-                    image={person.image ?? null}
-                    status={describeEnd(person.endsAt)}
-                    menu={
-                      <RowActionsMenu
-                        label='Person actions'
-                        actions={[
-                          ...(grant
-                            ? [
-                                {
-                                  label: 'View access',
-                                  onSelect: () =>
-                                    guard.guardBack(() => onViewMember(person.userId)),
-                                },
-                              ]
-                            : []),
-                          {
-                            label: 'Change end date',
-                            onSelect: () => {
-                              updateMember.reset()
-                              setEndDateFor({ userId: person.userId, endsAt: person.endsAt })
-                            },
-                          },
-                          {
-                            label: 'Remove',
-                            destructive: true,
-                            onSelect: () => void handleRemovePerson(person.userId),
-                          },
+                <Switch
+                  id='grant-everywhere'
+                  checked={draft.everywhere}
+                  onCheckedChange={(everywhere) => update({ everywhere })}
+                />
+              </SettingsRow>
+              {!draft.everywhere && workspaceSelect}
+            </SettingsSection>
+
+            <SettingsSection
+              label='People'
+              actions={
+                grant?.personalUserId ? undefined : (
+                  <Chip
+                    leftIcon={Plus}
+                    edge='end'
+                    onClick={() => {
+                      setAddPeopleEndsAt(null)
+                      setAddPeopleError(null)
+                      setAddingPeople(true)
+                    }}
+                  >
+                    Add
+                  </Chip>
+                )
+              }
+            >
+              {!grant?.personalUserId &&
+                (directory.isSuccess || savedDirectoryGroup) &&
+                directoryGroups.length > 0 && (
+                  <SettingsRow label='Directory group'>
+                    <div className='w-45'>
+                      <ChipDropdown
+                        aria-label='Directory group'
+                        value={draft.directoryGroupId ?? ''}
+                        onChange={(value) => update({ directoryGroupId: value || null })}
+                        options={[
+                          { value: '', label: 'None' },
+                          ...directoryGroups.map((group) => ({
+                            value: group.id,
+                            label: `${group.displayName} (${group.memberCount})`,
+                          })),
                         ]}
+                        fullWidth
+                        matchTriggerWidth={false}
                       />
-                    }
-                  />
-                ))}
-              </div>
-            )}
-            {grant && (
-              <SettingsListPagination {...grantMembers} fallback='Could not load more people' />
-            )}
-          </div>
-        </SettingsSection>
+                    </div>
+                  </SettingsRow>
+                )}
+              {grant && (grant.memberCount > 0 || peopleSearch) && (
+                <SearchField
+                  placeholder='Search people…'
+                  value={peopleSearch}
+                  onChange={setPeopleSearch}
+                />
+              )}
+              {grantMembers.isError &&
+                (grantMembersBlocked || !grantMembers.isFetchNextPageError) && (
+                  <QueryLoadError query={grantMembers} fallback="Couldn't load people" />
+                )}
+              {grantMembersBlocked ? null : grant &&
+                grantMembers.isPending ? null : people.length === 0 ? (
+                <EmptyLine>{peopleSearch ? 'No matching people' : 'No people yet'}</EmptyLine>
+              ) : (
+                <ul className={activityListClass}>
+                  {people.map((person) => (
+                    <MemberRow
+                      key={person.userId}
+                      name={person.name}
+                      email={person.email}
+                      image={person.image}
+                      status={describeEnd(person.endsAt) || undefined}
+                      actions={[
+                        deleteAction(() => handleRemovePerson(person), { label: 'Remove' }),
+                        {
+                          label: 'Change end date',
+                          icon: Calendar,
+                          onSelect: () => {
+                            updateMember.reset()
+                            setEndDateFor({ userId: person.userId, endsAt: person.endsAt })
+                          },
+                        },
+                      ]}
+                      onOpen={
+                        grant ? () => guard.guardBack(() => onViewMember(person.userId)) : undefined
+                      }
+                    />
+                  ))}
+                </ul>
+              )}
+              {grant && !grantMembersBlocked && (
+                <SettingsListPagination {...grantMembers} fallback="Couldn't load more people" />
+              )}
+            </SettingsSection>
+          </>
+        )}
       </SettingsPanel>
 
       {pickerOpen && (
@@ -729,7 +832,8 @@ function GrantForm({
           unavailableFeatures={groups.data?.unavailableFeatures ?? NO_FEATURES}
           selected={new Set(draft.items)}
           onChange={(selected) => update({ items: [...selected] })}
-          appliesEverywhere={draft.everywhere}
+          blockedReason={blockedReason}
+          isAlreadyAllowed={(key) => misplacedReason(key) === null && stateOf(key) === 'allowed'}
         />
       )}
 
@@ -738,12 +842,12 @@ function GrantForm({
         onOpenChange={setAddingPeople}
         organizationId={organizationId}
         existingMemberUserIds={new Set(people.map((person) => person.userId))}
-        everyoneAddedLabel='Everyone in the organization is already on this grant.'
+        everyoneAddedLabel='Everyone in the organization is already on this grant'
         onAdd={(members) => void handleAddPeople(members)}
         isAdding={addMembers.isPending}
         errorMessage={addPeopleError}
       >
-        <ChipModalField type='custom' title='Access ends'>
+        <ChipModalField type='custom' title='Ends'>
           <EndDateField value={addPeopleEndsAt} onChange={setAddPeopleEndsAt} />
         </ChipModalField>
       </AddMembersModal>
@@ -756,43 +860,50 @@ function GrantForm({
       >
         <ChipModalHeader onClose={() => setEndDateFor(null)}>Change end date</ChipModalHeader>
         <ChipModalBody>
-          <ChipModalField type='custom' title='Access ends'>
+          <ChipModalField type='custom' title='Ends'>
             <EndDateField
               value={endDateFor?.endsAt ?? null}
               onChange={(endsAt) => setEndDateFor((current) => current && { ...current, endsAt })}
             />
           </ChipModalField>
-          <ChipModalError>
-            {endDateInvalid ? 'Pick today or a later date.' : updateMember.error?.message}
-          </ChipModalError>
+          {endDateInvalid && <ChipModalError>Pick today or a later date</ChipModalError>}
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => setEndDateFor(null)}
           primaryAction={{
-            label: updateMember.isPending ? 'Saving...' : 'Save',
-            onClick: () => void handleChangeEndDate(),
-            disabled: updateMember.isPending || endDateInvalid,
+            label: 'Save',
+            pendingLabel: 'Saving…',
+            onClick: handleChangeEndDate,
+            disabled: endDateInvalid,
           }}
         />
       </ChipModal>
 
       <ChipConfirmModal
+        open={removingPerson !== null}
+        onOpenChange={(open) => !open && setRemovingPerson(null)}
+        title={`Remove ${removingPerson?.email ?? 'person'}`}
+        text={`They lose what ${grant?.name ?? 'this grant'} gives`}
+        confirm={{
+          label: 'Remove',
+          onClick: confirmRemovePerson,
+          pendingLabel: 'Removing…',
+        }}
+      />
+
+      <ChipConfirmModal
         open={confirmDelete}
         onOpenChange={() => setConfirmDelete(false)}
-        srTitle='Delete grant'
-        title='Delete grant'
-        text={[
-          'Delete ',
-          { text: grant?.name ?? '', bold: true },
-          '? ',
-          { text: 'Everyone on it loses what it gives.', error: true },
-          ' This cannot be undone.',
-        ]}
+        title={`Delete ${grant?.name ?? 'grant'}`}
+        text={
+          forWorkspaces
+            ? 'Its workspaces, and automated runs there, lose what it gives. This cannot be undone'
+            : 'Everyone on it loses what it gives. This cannot be undone'
+        }
         confirm={{
           label: 'Delete',
-          onClick: () => void handleDelete(),
-          pending: deleteGrant.isPending,
-          pendingLabel: 'Deleting...',
+          onClick: handleDelete,
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

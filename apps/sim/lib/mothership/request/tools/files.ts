@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { RunFunction } from '@/lib/mothership/generated/tool-catalog-v1'
@@ -119,7 +120,7 @@ export function extractTabularData(output: unknown): Record<string, unknown>[] |
 }
 
 export function normalizeOutputWorkspaceFileName(outputPath: string): string {
-  const segments = decodeVfsPathSegments(outputPath.trim().replace(/^\/+|\/+$/g, ''))
+  const segments = decodeVfsPathSegments(stripSurroundingSlashes(outputPath.trim()))
   const fileName = segments.at(-1)
   if (!fileName) {
     throw new Error('Output path must include a file name')

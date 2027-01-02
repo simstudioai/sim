@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { SkillCreate } from '@/app/workspace/[workspaceId]/skills/new/skill-create'
 
 export const metadata: Metadata = {
-  title: 'New Skill',
+  title: 'New skill',
 }
 
 export default async function SkillCreatePage({

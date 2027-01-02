@@ -1,37 +1,26 @@
 'use client'
 
-import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Badge,
   Button,
-  ChevronDown,
-  ChipInput,
+  Chip,
+  chipActiveSurfaceClass,
   cn,
-  Code,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Duplicate,
-  Search as SearchIcon,
+  CopyButton,
+  DetailsCard,
+  DisclosureChevron,
+  EmptyLine,
+  PanelResizer,
+  SearchField,
+  stepPanelSize,
   Tooltip,
-  useCopyToClipboard,
 } from '@sim/emcn'
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  Clipboard,
-  Search,
-  X,
-} from '@sim/emcn/icons'
+import { ChevronsDownUp, ChevronsUpDown } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
-import { createPortal } from 'react-dom'
+import { countLabel } from '@/lib/core/utils/count-label'
+import { formatPreciseTime } from '@/lib/core/utils/date-display'
 import type { TraceSpan } from '@/lib/logs/types'
+import { SearchableCodeViewer } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/searchable-code-viewer'
 import {
   adjustBgForContrast,
   formatCostAmount,
@@ -45,9 +34,14 @@ import {
   isIterationType,
   parseTime,
 } from '@/app/workspace/[workspaceId]/logs/components/log-details/utils'
+import {
+  LIST_KEYS_OWNER_SELECTOR,
+  type LogStatus,
+  RunStatusText,
+} from '@/app/workspace/[workspaceId]/logs/utils'
 import { BlockTile } from '@/blocks/block-tile'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
-import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
+import { getBlockDisplay } from '@/blocks/display'
 
 /**
  * Why a custom block's steps are not shown under it. `granted` is deliberately absent —
@@ -63,11 +57,13 @@ const DEFAULT_TREE_PANE_WIDTH = 240
 const MIN_TREE_PANE_WIDTH = 200
 const MAX_TREE_PANE_WIDTH = 600
 const INDENT_PX = 12
-const ROW_BASE_PADDING_LEFT = 14
+const ROW_BASE_PADDING_LEFT = 8
 const MIN_BAR_PCT = 0.5
 
 interface TraceViewProps {
   traceSpans: TraceSpan[]
+  /** The run's display status, so the Trace tab names it as the Overview does (Cancelled, too). */
+  status: LogStatus
   /**
    * Authoritative, multiplier-inclusive run cost (dollars) from the persisted
    * execution log. When provided it drives the header credit chip so the Trace
@@ -159,6 +155,15 @@ function flattenVisible(spans: TraceSpan[], expanded: Set<string>): FlatSpanEntr
 }
 
 /**
+ * Ids of the run's root spans: the top-level workflow spans, whatever id they were stored with.
+ */
+function collectRootIds(spans: TraceSpan[]): Set<string> {
+  return new Set(
+    spans.filter((span) => span.type?.toLowerCase() === 'workflow').map((span) => getSpanId(span))
+  )
+}
+
+/**
  * Returns every descendant span id in the tree.
  */
 function collectAllIds(spans: TraceSpan[]): string[] {
@@ -180,7 +185,7 @@ function collectAllIds(spans: TraceSpan[]): string[] {
  * span has errored children, we recurse into those children first; we only
  * return the current span if none of its descendants are also errored.
  */
-function findLeafErrorSpan(spans: TraceSpan[]): TraceSpan | null {
+export function findLeafErrorSpan(spans: TraceSpan[]): TraceSpan | null {
   for (const span of spans) {
     if (span.status === 'error') {
       const children = getDisplayChildren(span)
@@ -215,9 +220,9 @@ function findSpan(spans: TraceSpan[], id: string | null): TraceSpan | null {
 /**
  * Case-insensitive name match.
  */
-function spanMatchesQuery(span: TraceSpan, query: string): boolean {
+function spanMatchesQuery(span: TraceSpan, isRoot: boolean, query: string): boolean {
   if (!query) return true
-  return getDisplayName(span).toLowerCase().includes(query.toLowerCase())
+  return getDisplayName(span, isRoot).toLowerCase().includes(query.toLowerCase())
 }
 
 /**
@@ -225,7 +230,7 @@ function spanMatchesQuery(span: TraceSpan, query: string): boolean {
  * a matching descendant. Used to show only relevant branches while preserving
  * their parents.
  */
-function collectMatchingIds(spans: TraceSpan[], query: string): Set<string> {
+function collectMatchingIds(spans: TraceSpan[], rootIds: Set<string>, query: string): Set<string> {
   const matches = new Set<string>()
   const walk = (list: TraceSpan[]): boolean => {
     let anyMatch = false
@@ -233,7 +238,7 @@ function collectMatchingIds(spans: TraceSpan[], query: string): Set<string> {
       const id = getSpanId(span)
       const children = getDisplayChildren(span)
       const childMatch = children.length > 0 ? walk(children) : false
-      const selfMatch = spanMatchesQuery(span, query)
+      const selfMatch = spanMatchesQuery(span, rootIds.has(id), query)
       if (selfMatch || childMatch) {
         matches.add(id)
         anyMatch = true
@@ -253,6 +258,7 @@ function collectMatchingIds(spans: TraceSpan[], query: string): Set<string> {
  */
 const TraceTreeRow = memo(function TraceTreeRow({
   entry,
+  isRoot,
   isSelected,
   isExpanded,
   canExpand,
@@ -263,6 +269,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
   runTotalMs,
 }: {
   entry: FlatSpanEntry
+  isRoot: boolean
   isSelected: boolean
   isExpanded: boolean
   canExpand: boolean
@@ -277,15 +284,15 @@ const TraceTreeRow = memo(function TraceTreeRow({
   const startMs = parseTime(span.startTime)
   const endMs = parseTime(span.endTime)
   const duration = span.duration || endMs - startMs
-  const isRootWorkflow = depth === 0 && span.type?.toLowerCase() === 'workflow'
-  const hasError = isRootWorkflow ? hasUnhandledErrorInTree(span) : hasErrorInTree(span)
+  const hasError = isRoot ? hasUnhandledErrorInTree(span) : hasErrorInTree(span)
+  const displayName = getDisplayName(span, isRoot)
   const { icon: BlockIcon, bgColor: rawBgColor } = getBlockIconAndColor(
     span.type,
     span.name,
     span.provider
   )
   const bgColor = adjustBgForContrast(rawBgColor)
-  const nameMatches = !!matchQuery && spanMatchesQuery(span, matchQuery)
+  const nameMatches = !!matchQuery && spanMatchesQuery(span, isRoot, matchQuery)
 
   const offsetMs = runStartMs > 0 ? Math.max(0, startMs - runStartMs) : 0
   const offsetPct = runTotalMs > 0 ? Math.min(100 - MIN_BAR_PCT, (offsetMs / runTotalMs) * 100) : 0
@@ -299,7 +306,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
     <div
       className={cn(
         'group relative flex min-w-0 cursor-pointer flex-col transition-colors',
-        isSelected ? 'bg-[var(--surface-3)]' : 'hover-hover:bg-[var(--surface-2)]'
+        isSelected ? chipActiveSurfaceClass : 'hover-hover:bg-[var(--surface-hover)]'
       )}
       onClick={() => onSelect(id)}
       onKeyDown={(e) => {
@@ -316,29 +323,25 @@ const TraceTreeRow = memo(function TraceTreeRow({
       data-span-id={id}
     >
       <div
-        className='flex min-w-0 items-center gap-1.5 pt-1 pr-3.5'
+        className='flex min-w-0 items-center gap-1.5 pt-1 pr-3'
         style={{ paddingLeft: ROW_BASE_PADDING_LEFT + depth * INDENT_PX }}
       >
         {canExpand ? (
           <Button
-            type='button'
-            variant='ghost'
-            className='size-[14px] shrink-0 p-0 text-[var(--text-tertiary)] hover-hover:bg-[var(--surface-4)]'
+            variant='quiet'
+            size='icon-sm'
+            className='-my-1'
             onClick={(e) => {
               e.stopPropagation()
               onToggleExpand(id)
             }}
             aria-label={isExpanded ? 'Collapse' : 'Expand'}
+            aria-expanded={isExpanded}
           >
-            <ChevronDown
-              className={cn(
-                'size-[10px] transition-transform duration-100',
-                !isExpanded && '-rotate-90'
-              )}
-            />
+            <DisclosureChevron expanded={isExpanded} />
           </Button>
         ) : (
-          <div className='size-[14px] shrink-0' />
+          <div className='w-6 shrink-0' />
         )}
         {!isIterationType(span.type) && (
           <BlockTile
@@ -353,22 +356,22 @@ const TraceTreeRow = memo(function TraceTreeRow({
             <span
               className={cn(
                 'min-w-0 flex-1 truncate text-caption',
-                hasError ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]',
+                hasError ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]',
                 nameMatches && 'text-[var(--text-primary)]'
               )}
             >
-              {getDisplayName(span)}
+              {displayName}
             </span>
           </Tooltip.Trigger>
-          <Tooltip.Content side='right' className='max-w-[320px]'>
+          <Tooltip.Content className='max-w-80'>
             <div className='flex flex-col gap-0.5'>
-              <span>{getDisplayName(span)}</span>
-              <span className='text-caption text-[var(--text-tertiary)]'>
+              <span>{displayName}</span>
+              <span className='text-caption opacity-70'>
                 {formatDuration(duration, { precision: 2 }) || '—'}
                 {offsetMs > 0 && ` · +${formatDuration(offsetMs, { precision: 2 })}`}
               </span>
               {pctOfTotal !== null && pctOfTotal >= 0.1 && (
-                <span className='text-caption text-[var(--text-tertiary)]'>
+                <span className='text-caption opacity-70'>
                   {pctOfTotal.toFixed(pctOfTotal >= 10 ? 0 : 1)}% of total
                   {pctOfParent !== null &&
                     pctOfParent >= 0.1 &&
@@ -378,12 +381,12 @@ const TraceTreeRow = memo(function TraceTreeRow({
             </div>
           </Tooltip.Content>
         </Tooltip.Root>
-        <span className='shrink-0 text-caption text-[var(--text-tertiary)] tabular-nums'>
+        <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
           {formatDuration(duration, { precision: 2 })}
         </span>
       </div>
-      <div className='pt-[3px] pr-3.5 pb-[5px] pl-[14px]'>
-        <div className='relative h-[3px] w-full overflow-hidden rounded-full bg-[var(--border)]'>
+      <div className='px-3 pt-0.75 pb-1.25'>
+        <div className='relative h-0.75 w-full overflow-hidden rounded-full bg-[var(--border)]'>
           <div
             className='absolute h-full rounded-full'
             style={{
@@ -414,47 +417,12 @@ function DetailCodeSection({
   defaultOpen?: boolean
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen)
-  const [isContextMenuOpen, setIsContextMenuOpen] = useState(false)
-  const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
-  const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })
-  const contentRef = useRef<HTMLDivElement>(null)
-
-  const {
-    isSearchActive,
-    searchQuery,
-    setSearchQuery,
-    matchCount,
-    currentMatchIndex,
-    activateSearch,
-    closeSearch,
-    goToNextMatch,
-    goToPreviousMatch,
-    handleMatchCountChange,
-    searchInputRef,
-  } = useCodeViewerFeatures({ contentRef })
 
   const jsonString = useMemo(() => {
     if (data == null) return ''
     if (typeof data === 'string') return data
     return JSON.stringify(data, null, 2)
   }, [data])
-
-  function handleContextMenu(e: React.MouseEvent) {
-    e.preventDefault()
-    e.stopPropagation()
-    setContextMenuPosition({ x: e.clientX, y: e.clientY })
-    setIsContextMenuOpen(true)
-  }
-
-  function handleCopy() {
-    copy(jsonString)
-    setIsContextMenuOpen(false)
-  }
-
-  function handleSearch() {
-    activateSearch()
-    setIsContextMenuOpen(false)
-  }
 
   return (
     <div className='relative flex min-w-0 flex-col gap-1.5'>
@@ -476,165 +444,14 @@ function DetailCodeSection({
             'text-caption transition-colors',
             isError
               ? 'text-[var(--text-error)]'
-              : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]'
+              : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
           )}
         >
           {label}
         </span>
-        <ChevronDown
-          className={cn(
-            'size-[8px] text-[var(--text-tertiary)] transition-colors transition-transform duration-100 group-hover:text-[var(--text-primary)]',
-            !isOpen && '-rotate-90'
-          )}
-        />
+        <DisclosureChevron expanded={isOpen} />
       </div>
-      {isOpen && (
-        <>
-          <div ref={contentRef} onContextMenu={handleContextMenu} className='relative'>
-            <Code.Viewer
-              code={jsonString}
-              language='json'
-              className='max-w-full rounded-md border-0 bg-[var(--surface-4)]! [word-break:break-all] dark:bg-[var(--surface-3)]!'
-              wrapText
-              searchQuery={isSearchActive ? searchQuery : undefined}
-              currentMatchIndex={currentMatchIndex}
-              onMatchCountChange={handleMatchCountChange}
-            />
-            {!isSearchActive && (
-              <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      aria-label={copied ? 'Copied' : 'Copy'}
-                      type='button'
-                      variant='default'
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleCopy()
-                      }}
-                      className='size-[20px] cursor-pointer border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-3)]'
-                    >
-                      {copied ? (
-                        <Check className='size-[10px] text-[var(--text-success)]' />
-                      ) : (
-                        <Clipboard className='size-[10px]' />
-                      )}
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='top'>{copied ? 'Copied' : 'Copy'}</Tooltip.Content>
-                </Tooltip.Root>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      aria-label='Search'
-                      type='button'
-                      variant='default'
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        activateSearch()
-                      }}
-                      className='size-[20px] cursor-pointer border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-3)]'
-                    >
-                      <Search className='size-[10px]' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='top'>Search</Tooltip.Content>
-                </Tooltip.Root>
-              </div>
-            )}
-          </div>
-          {isSearchActive && (
-            <div
-              role='presentation'
-              className='absolute top-0 right-0 z-30 flex h-[34px] items-center gap-1.5 rounded-sm border border-[var(--border)] bg-[var(--surface-1)] px-1.5 shadow-xs'
-              onClick={(e) => e.stopPropagation()}
-            >
-              <ChipInput
-                ref={searchInputRef}
-                type='text'
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder='Search...'
-                className='mr-0.5 w-[94px]'
-              />
-              <span
-                className={cn(
-                  'min-w-[45px] text-center text-xs',
-                  matchCount > 0 ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
-                )}
-              >
-                {matchCount > 0 ? `${currentMatchIndex + 1}/${matchCount}` : '0/0'}
-              </span>
-              <Button
-                variant='ghost'
-                iconPadding='sm'
-                onClick={goToPreviousMatch}
-                disabled={matchCount === 0}
-                aria-label='Previous match'
-              >
-                <ArrowUp className='size-[12px]' />
-              </Button>
-              <Button
-                variant='ghost'
-                iconPadding='sm'
-                onClick={goToNextMatch}
-                disabled={matchCount === 0}
-                aria-label='Next match'
-              >
-                <ArrowDown className='size-[12px]' />
-              </Button>
-              <Button
-                variant='ghost'
-                iconPadding='sm'
-                onClick={closeSearch}
-                aria-label='Close search'
-              >
-                <X className='size-[12px]' />
-              </Button>
-            </div>
-          )}
-          {typeof document !== 'undefined' &&
-            createPortal(
-              <DropdownMenu
-                open={isContextMenuOpen}
-                onOpenChange={() => setIsContextMenuOpen(false)}
-                modal={false}
-              >
-                <DropdownMenuTrigger asChild>
-                  <div
-                    style={{
-                      position: 'fixed',
-                      left: `${contextMenuPosition.x}px`,
-                      top: `${contextMenuPosition.y}px`,
-                      width: '1px',
-                      height: '1px',
-                      pointerEvents: 'none',
-                    }}
-                    tabIndex={-1}
-                    aria-hidden
-                  />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align='start'
-                  side='bottom'
-                  sideOffset={4}
-                  onCloseAutoFocus={(e) => e.preventDefault()}
-                >
-                  <DropdownMenuItem onSelect={handleCopy}>
-                    <Duplicate />
-                    Copy
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={handleSearch}>
-                    <SearchIcon />
-                    Search
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>,
-              document.body
-            )}
-        </>
-      )}
+      {isOpen && <SearchableCodeViewer code={jsonString} />}
     </div>
   )
 }
@@ -645,8 +462,8 @@ function DetailCodeSection({
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (
     <div className='flex items-center justify-between gap-2 text-caption'>
-      <span className='shrink-0 text-[var(--text-tertiary)]'>{label}</span>
-      <span className='min-w-0 truncate text-right text-[var(--text-secondary)]'>{value}</span>
+      <span className='shrink-0 text-[var(--text-muted)]'>{label}</span>
+      <span className='min-w-0 truncate text-right text-[var(--text-muted)]'>{value}</span>
     </div>
   )
 }
@@ -655,13 +472,15 @@ function MetaRow({ label, value }: { label: string; value: string }) {
  * Right-side pane. Renders a header and the available content sections for
  * the selected span: metadata, input, output, thinking, tool calls, error.
  */
-const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpan | null }) {
+const TraceDetailPane = memo(function TraceDetailPane({
+  span,
+  isRoot,
+}: {
+  span: TraceSpan | null
+  isRoot: boolean
+}) {
   if (!span) {
-    return (
-      <div className='flex h-full items-center justify-center p-6 text-caption text-[var(--text-tertiary)]'>
-        Select a step to see details.
-      </div>
-    )
+    return <EmptyLine className='px-3'>No step selected</EmptyLine>
   }
 
   const duration = span.duration || parseTime(span.endTime) - parseTime(span.startTime)
@@ -671,18 +490,18 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
     span.provider
   )
   const bgColor = adjustBgForContrast(rawBgColor)
-  const isRootWorkflow = span.type?.toLowerCase() === 'workflow'
-  const hasError = isRootWorkflow ? hasUnhandledErrorInTree(span) : hasErrorInTree(span)
+  const hasError = isRoot ? hasUnhandledErrorInTree(span) : hasErrorInTree(span)
   const isDirectError = span.status === 'error'
   const isModelSpan = span.type?.toLowerCase() === 'model'
 
   const startedAt = parseTime(span.startTime)
-  const endedAt = parseTime(span.endTime)
 
   const metaEntries: { label: string; value: string }[] = []
   metaEntries.push({
     label: 'Type',
-    value: isCustomBlockType(span.type) ? 'custom block' : span.type,
+    value: isCustomBlockType(span.type)
+      ? 'Custom block'
+      : (getBlockDisplay(span.type)?.name ?? span.type),
   })
   // A custom block runs in another workspace, and its steps are joined in only when its
   // publisher opted that block into consumer traces. Say why they are absent — otherwise a
@@ -692,7 +511,6 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
   const childRunState = span.childTraceAccess ?? (span.childTraceDisabled ? 'disabled' : undefined)
   const childRunLabel = childRunState ? CHILD_TRACE_ACCESS_LABEL[childRunState] : undefined
   if (childRunLabel) metaEntries.push({ label: 'Child run', value: childRunLabel })
-  metaEntries.push({ label: 'Duration', value: formatDuration(duration, { precision: 2 }) || '—' })
   if (span.tries !== undefined) metaEntries.push({ label: 'Tries', value: String(span.tries) })
   if (span.provider) metaEntries.push({ label: 'Provider', value: span.provider })
   if (span.model) metaEntries.push({ label: 'Model', value: span.model })
@@ -724,8 +542,6 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
   if (span.iterationIndex !== undefined)
     metaEntries.push({ label: 'Iteration', value: String(span.iterationIndex + 1) })
 
-  const statusLabel = hasError ? 'Error' : 'Success'
-
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3.5 pt-3 pb-4'>
       <div className='flex items-start gap-2'>
@@ -735,7 +551,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
             icon={BlockIcon ?? undefined}
             bgColor={bgColor}
             size='lg'
-            className='mt-[2px]'
+            className='mt-0.5'
           />
         )}
         <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
@@ -745,20 +561,16 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
               hasError ? 'text-[var(--text-error)]' : 'text-[var(--text-primary)]'
             )}
           >
-            {getDisplayName(span)}
+            {getDisplayName(span, isRoot)}
           </h3>
-          <div className='flex items-center gap-1.5 text-caption text-[var(--text-tertiary)]'>
-            <Badge variant={hasError ? 'red' : 'green'} size='sm'>
-              {statusLabel}
-            </Badge>
+          <div className='flex items-center gap-1.5 text-caption text-[var(--text-muted)]'>
+            <RunStatusText status={hasError ? 'error' : 'info'} />
             <span>·</span>
             <span>{formatDuration(duration, { precision: 2 }) || '—'}</span>
             {Number.isFinite(startedAt) && startedAt > 0 && (
               <>
                 <span>·</span>
-                <span title={new Date(startedAt).toISOString()} suppressHydrationWarning>
-                  {new Date(startedAt).toLocaleTimeString()}
-                </span>
+                <PreciseTime ms={startedAt} />
               </>
             )}
           </div>
@@ -766,11 +578,11 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
       </div>
 
       {metaEntries.length > 0 && (
-        <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
+        <DetailsCard layout='block'>
           {metaEntries.map((m) => (
             <MetaRow key={m.label} label={m.label} value={m.value} />
           ))}
-        </div>
+        </DetailsCard>
       )}
 
       {/* Keys by label: without them, React reused a single DetailCodeSection
@@ -800,20 +612,25 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
           isError
         />
       )}
-
-      {Number.isFinite(startedAt) && Number.isFinite(endedAt) && startedAt > 0 && endedAt > 0 && (
-        <div className='flex items-center justify-between text-caption text-[var(--text-tertiary)]'>
-          <span title={new Date(startedAt).toISOString()} suppressHydrationWarning>
-            Started {new Date(startedAt).toLocaleTimeString()}
-          </span>
-          <span title={new Date(endedAt).toISOString()} suppressHydrationWarning>
-            Ended {new Date(endedAt).toLocaleTimeString()}
-          </span>
-        </div>
-      )}
     </div>
   )
 })
+
+interface PreciseTimeProps {
+  ms: number
+}
+
+/** A span's clock time to the millisecond, with its ISO timestamp on hover. */
+function PreciseTime({ ms }: PreciseTimeProps) {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <span suppressHydrationWarning>{formatPreciseTime(ms)}</span>
+      </Tooltip.Trigger>
+      <Tooltip.Content>{new Date(ms).toISOString()}</Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
 
 /**
  * Rich two-pane trace view: hierarchical span tree on the left with
@@ -821,36 +638,39 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
  * in a way that mirrors the executor's internal structure so investigators can
  * follow block-by-block and segment-by-segment what happened and why.
  */
-export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }: TraceViewProps) {
+export const TraceView = memo(function TraceView({
+  traceSpans,
+  status,
+  runCostDollars,
+}: TraceViewProps) {
   const treeRef = useRef<HTMLDivElement>(null)
-  const { copied: traceCopied, copy: copyTrace } = useCopyToClipboard()
   const [searchQuery, setSearchQuery] = useState('')
   const [treePaneWidth, setTreePaneWidth] = useState(DEFAULT_TREE_PANE_WIDTH)
-  const treePaneWidthRef = useRef(DEFAULT_TREE_PANE_WIDTH)
-  treePaneWidthRef.current = treePaneWidth
   const isResizingRef = useRef(false)
   const startXRef = useRef(0)
   const startWidthRef = useRef(0)
 
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       if (!isResizingRef.current) return
       const delta = e.clientX - startXRef.current
       setTreePaneWidth(
         Math.max(MIN_TREE_PANE_WIDTH, Math.min(MAX_TREE_PANE_WIDTH, startWidthRef.current + delta))
       )
     }
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
       if (!isResizingRef.current) return
       isResizingRef.current = false
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
     }
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
+    document.addEventListener('pointermove', handlePointerMove)
+    document.addEventListener('pointerup', handlePointerUp)
+    document.addEventListener('pointercancel', handlePointerUp)
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
+      document.removeEventListener('pointermove', handlePointerMove)
+      document.removeEventListener('pointerup', handlePointerUp)
+      document.removeEventListener('pointercancel', handlePointerUp)
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
     }
@@ -858,6 +678,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
 
   const {
     normalizedSpans,
+    rootIds,
     allIds,
     totalDuration,
     runStartMs,
@@ -879,17 +700,18 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
     }
     walkTimeBounds(sorted)
     const ids = collectAllIds(sorted)
-    const count = ids.length
+    const roots = collectRootIds(sorted)
     const runStart = earliest !== Number.POSITIVE_INFINITY ? earliest : 0
     const firstError = findLeafErrorSpan(sorted)
     return {
       normalizedSpans: sorted,
+      rootIds: roots,
       allIds: ids,
       totalDuration: latest > runStart ? latest - runStart : 0,
       runStartMs: runStart,
       firstRootId: sorted.length > 0 ? getSpanId(sorted[0]) : null,
       firstErrorId: firstError ? getSpanId(firstError) : null,
-      blockCount: count,
+      blockCount: ids.filter((id) => !roots.has(id)).length,
     }
   }, [traceSpans])
 
@@ -903,8 +725,8 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
   }
 
   const matchingIds = useMemo(
-    () => (searchQuery ? collectMatchingIds(normalizedSpans, searchQuery) : null),
-    [normalizedSpans, searchQuery]
+    () => (searchQuery ? collectMatchingIds(normalizedSpans, rootIds, searchQuery) : null),
+    [normalizedSpans, rootIds, searchQuery]
   )
 
   const flatList = useMemo(() => {
@@ -917,17 +739,6 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
     () => findSpan(normalizedSpans, selectedId),
     [normalizedSpans, selectedId]
   )
-
-  const runStatus =
-    normalizedSpans.length === 0
-      ? ('empty' as const)
-      : normalizedSpans.some((span) =>
-            span.type?.toLowerCase() === 'workflow'
-              ? hasUnhandledErrorInTree(span)
-              : hasErrorInTree(span)
-          )
-        ? ('error' as const)
-        : ('success' as const)
 
   const handleSelect = useCallback((id: string) => setSelectedId(id), [])
 
@@ -942,12 +753,12 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // Ignore while typing in inputs / contentEditable (filter box, etc.).
-      const target = e.target as HTMLElement | null
-      if (target) {
-        const tag = target.tagName
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable) return
-      }
+      // An open menu, listbox or dialog owns its arrows; so does a field being typed in.
+      if (e.defaultPrevented) return
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (target?.closest(LIST_KEYS_OWNER_SELECTOR)) return
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return
       if (!selectedId) return
       const currentIndex = flatList.findIndex((entry) => getSpanId(entry.span) === selectedId)
       if (currentIndex === -1) return
@@ -996,101 +807,57 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
   }, [selectedId])
 
   if (!traceSpans || traceSpans.length === 0) {
-    return (
-      <div className='flex h-full items-center justify-center text-caption text-[var(--text-tertiary)]'>
-        No trace for this run
-      </div>
-    )
+    return <EmptyLine className='px-3'>No trace for this run</EmptyLine>
   }
 
   return (
-    <div className='-mx-3.5 flex h-full min-h-0 flex-col'>
+    <div className='-mx-3 flex h-full min-h-0 flex-col'>
       {/* Header strip */}
-      <div className='flex items-center gap-2 border-b border-[var(--border)] px-3.5 pb-2'>
-        <Badge variant={runStatus === 'error' ? 'red' : 'green'} size='sm' className='shrink-0'>
-          {runStatus === 'error' ? 'Error' : 'Success'}
-        </Badge>
+      <div className='flex items-center gap-2 border-b border-[var(--border)] px-3 pb-2'>
+        <RunStatusText status={status} className='shrink-0 text-caption' />
         {firstErrorId && (
-          <Button
-            type='button'
-            variant='ghost'
-            size='sm'
-            onClick={() => setSelectedId(firstErrorId)}
-          >
+          <Chip size='sm' onClick={() => setSelectedId(firstErrorId)}>
             Jump to error
-          </Button>
+          </Chip>
         )}
-        <span className='shrink-0 text-caption text-[var(--text-secondary)] tabular-nums'>
+        <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
           {formatDuration(totalDuration, { precision: 2 }) || '—'}
         </span>
-        <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
-          {blockCount} {blockCount === 1 ? 'span' : 'spans'}
+        <span className='shrink-0 text-caption text-[var(--text-muted)]'>
+          {countLabel(blockCount, 'step')}
         </span>
         {(() => {
           const rootCost = formatCostAmount(runCostDollars ?? normalizedSpans[0]?.cost?.total)
           return rootCost ? (
-            <span className='shrink-0 text-caption text-[var(--text-tertiary)] tabular-nums'>
+            <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
               {rootCost}
             </span>
           ) : null
         })()}
         <div className='ml-auto flex items-center gap-1'>
-          <ChipInput
-            icon={Search}
-            type='text'
+          <SearchField
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder='Filter steps'
-            className='w-[140px]'
+            onChange={setSearchQuery}
+            placeholder='Search steps…'
+            className='w-35'
           />
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                iconPadding='sm'
-                onClick={() => copyTrace(JSON.stringify(traceSpans, null, 2))}
-                aria-label='Copy raw trace'
-              >
-                {traceCopied ? (
-                  <Check className='size-[12px] text-[var(--text-success)]' />
-                ) : (
-                  <Clipboard className='size-[12px]' />
-                )}
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              {traceCopied ? 'Copied' : 'Copy raw trace'}
-            </Tooltip.Content>
-          </Tooltip.Root>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                iconPadding='sm'
-                onClick={() => setExpandedNodes(new Set(allIds))}
-                aria-label='Expand all'
-              >
-                <ChevronsUpDown className='size-[12px]' />
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>Expand all</Tooltip.Content>
-          </Tooltip.Root>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                iconPadding='sm'
-                onClick={() => setExpandedNodes(new Set())}
-                aria-label='Collapse all'
-              >
-                <ChevronsDownUp className='size-[12px]' />
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>Collapse all</Tooltip.Content>
-          </Tooltip.Root>
+          <CopyButton value={() => JSON.stringify(traceSpans, null, 2)} label='Copy raw trace' />
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            onClick={() => setExpandedNodes(new Set(allIds))}
+            aria-label='Expand all'
+          >
+            <ChevronsUpDown className='size-3.5' />
+          </Button>
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            onClick={() => setExpandedNodes(new Set())}
+            aria-label='Collapse all'
+          >
+            <ChevronsDownUp className='size-3.5' />
+          </Button>
         </div>
       </div>
 
@@ -1102,9 +869,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
           style={{ width: treePaneWidth }}
           role='tree'
         >
-          {flatList.length === 0 && (
-            <div className='p-3 text-caption text-[var(--text-tertiary)]'>No steps found</div>
-          )}
+          {flatList.length === 0 && <EmptyLine className='px-3'>No matching steps</EmptyLine>}
           {flatList.map((entry) => {
             const id = getSpanId(entry.span)
             const canExpand = getDisplayChildren(entry.span).length > 0
@@ -1112,6 +877,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
               <TraceTreeRow
                 key={id}
                 entry={entry}
+                isRoot={rootIds.has(id)}
                 isSelected={id === selectedId}
                 isExpanded={expandedNodes.has(id)}
                 canExpand={canExpand}
@@ -1124,23 +890,34 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
             )
           })}
         </div>
-        {/* Resize handle */}
-        <div
-          role='separator'
-          aria-orientation='vertical'
-          className='relative w-px shrink-0 cursor-ew-resize bg-[var(--border)] transition-colors hover-hover:bg-[var(--border-1)]'
-          onMouseDown={(e) => {
+        <PanelResizer
+          aria-label='Resize span tree'
+          value={treePaneWidth}
+          aria-valuemin={MIN_TREE_PANE_WIDTH}
+          aria-valuemax={MAX_TREE_PANE_WIDTH}
+          onStep={(key) =>
+            setTreePaneWidth((width) =>
+              stepPanelSize(key, width, {
+                min: MIN_TREE_PANE_WIDTH,
+                max: MAX_TREE_PANE_WIDTH,
+                grows: 'right',
+              })
+            )
+          }
+          className='relative w-px shrink-0 bg-[var(--border)] transition-colors hover-hover:bg-[var(--border-control)]'
+          onPointerDown={(e) => {
+            if (e.button !== 0) return
             isResizingRef.current = true
             startXRef.current = e.clientX
-            startWidthRef.current = treePaneWidthRef.current
+            startWidthRef.current = treePaneWidth
             document.body.style.cursor = 'ew-resize'
             document.body.style.userSelect = 'none'
           }}
         >
           <div className='absolute inset-y-0 -right-1 -left-1' />
-        </div>
+        </PanelResizer>
         <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-          <TraceDetailPane span={selectedSpan} />
+          <TraceDetailPane span={selectedSpan} isRoot={!!selectedId && rootIds.has(selectedId)} />
         </div>
       </div>
     </div>

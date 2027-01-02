@@ -2,6 +2,7 @@ import type { RampListVendorsParams, RampListVendorsResponse } from '@/tools/ram
 import { RAMP_VENDOR_PROPERTIES } from '@/tools/ramp/types'
 import {
   appendRampPagination,
+  appendRampQuery,
   buildRampHeaders,
   getRampPagination,
   parseRampResponse,
@@ -42,6 +43,42 @@ export const rampListVendorsTool: ToolConfig<RampListVendorsParams, RampListVend
       visibility: 'user-or-llm',
       description: 'Unique identifier of the user which owns this vendor.',
     },
+    merchant_id: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Filter by the card merchant associated with the vendor',
+    },
+    is_active: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only active (true) or inactive (false) vendors',
+    },
+    from_created_at: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only vendors created after this ISO 8601 date',
+    },
+    to_created_at: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only vendors created on or before this ISO 8601 date',
+    },
+    from_updated_at: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only vendors updated after this ISO 8601 date',
+    },
+    to_updated_at: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only vendors updated on or before this ISO 8601 date',
+    },
     start: {
       type: 'string',
       required: false,
@@ -59,10 +96,17 @@ export const rampListVendorsTool: ToolConfig<RampListVendorsParams, RampListVend
     url: (params) => {
       const query = new URLSearchParams()
       appendRampPagination(query, params)
-      if (params.name) query.set('name', params.name.trim())
-      if (params.external_vendor_id)
-        query.set('external_vendor_id', params.external_vendor_id.trim())
-      if (params.vendor_owner_id) query.set('vendor_owner_id', params.vendor_owner_id.trim())
+      appendRampQuery(query, {
+        name: params.name,
+        external_vendor_id: params.external_vendor_id,
+        vendor_owner_id: params.vendor_owner_id,
+        merchant_id: params.merchant_id,
+        is_active: params.is_active,
+        from_created_at: params.from_created_at,
+        to_created_at: params.to_created_at,
+        from_updated_at: params.from_updated_at,
+        to_updated_at: params.to_updated_at,
+      })
       return `https://api.ramp.com/developer/v1/vendors?${query}`
     },
     method: 'GET',

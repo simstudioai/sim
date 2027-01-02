@@ -12,25 +12,29 @@ description: Look up workspace and workflow builder actions.
 | Create a workspace | Open the workspace dropdown → **New workspace**. |
 | Switch workspaces | Open the workspace dropdown and select a workspace. |
 | Invite teammates | Workspace dropdown → **Invite teammates**. Workspace Admin permission is required. Internal invites join the organization; external members receive workspace access only. See [Permissions](/platform/permissions). |
-| Rename a workspace | In the workspace dropdown, right-click the workspace → **Rename**. |
-| Delete a workspace | In the workspace dropdown, right-click the workspace → **Delete**, then review the confirmation. |
+| Pin a workspace | In the workspace dropdown, right-click the workspace → **Pin**. Pinned workspaces stay at the top. |
+| Rename a workspace or change its logo | **Settings → General**. Workspace Admin permission is required. |
+| Leave a workspace | **Settings → General** → **Leave workspace**. The workspace owner and organization Admins can't leave. |
+| Delete a workspace | **Settings → General** → **Delete workspace**, then type the workspace name to confirm. |
 
 ## Workflows and folders
 
 | Task | How |
 | --- | --- |
-| Create a workflow | Click **+** beside **Workflows**. |
+| Create a workflow | **+** beside **Workflows** → **New workflow**, or `Mod` + `Shift` + `P`. |
 | Reorder or move workflows | Drag a workflow within the list or onto a folder. |
-| Import a workflow | **Workflows → More actions → Import workflow**, then select the exported file. |
-| Select multiple workflows | `Mod` + click toggles selection; `Shift` + click selects a range. |
-| Open a workflow in a new tab | Right-click the workflow → **Open in new tab**. |
+| Import a workflow | **+** beside **Workflows** → **Import workflow**, then select the exported file. |
+| Select multiple workflows | `Shift` + click selects a range; `Escape` clears it. |
+| Open a workflow in a new tab | `Mod` + click it, or right-click it → **Open in new tab**. |
 | Rename a workflow | Right-click the workflow → **Rename**. |
+| Move a workflow | Right-click the workflow → **Move to**, then choose a folder, or drag it into the folder. |
 | Duplicate a workflow | Right-click the workflow → **Duplicate**. |
 | Export a workflow | Right-click the workflow → **Export**. Inspect literal values and configuration before sharing the export. |
 | Delete a workflow | Right-click the workflow → **Delete**, then review the confirmation. Its deployments become unavailable. |
 | Rename a folder | Right-click the folder → **Rename**. |
-| Create a workflow in a folder | Right-click the folder → **Create workflow**. |
-| Create a folder inside a folder | Right-click the folder → **Create folder**. |
+| Move a folder | Right-click the folder → **Move to**, then choose a folder, or drag it. |
+| Create a workflow in a folder | Right-click the folder → **New workflow**. |
+| Create a folder inside a folder | Right-click the folder → **New folder**. |
 | Duplicate a folder | Right-click the folder → **Duplicate**. |
 | Export a folder | Right-click the folder → **Export**. Inspect the included workflows before sharing. |
 | Delete a folder | Right-click the folder → **Delete**, then review the confirmation. |
@@ -39,8 +43,8 @@ description: Look up workspace and workflow builder actions.
 
 | Task | How |
 | --- | --- |
-| Add a block | Drag it from **Toolbar** into the builder, or right-click empty space → **Add Block**. |
-| Select multiple blocks | Drag over empty space in Select mode, or `Shift` + drag in Hand mode. `Mod` or `Shift` + click adds blocks to the selection. |
+| Add a block | Drag it from **Toolbar** into the builder, or right-click empty space → **Add block**. |
+| Select multiple blocks | Drag over empty space in **Pointer** mode, or `Shift` + drag in **Mover** mode. `Mod` or `Shift` + click adds blocks to the selection. |
 | Copy blocks | Select the blocks → `Mod` + `C`. |
 | Paste blocks | `Mod` + `V`. Singleton blocks such as Start and Response cannot be duplicated into the same workflow. |
 | Duplicate blocks | Right-click the selection → **Duplicate**. The action is unavailable for singleton blocks. |
@@ -55,7 +59,7 @@ description: Look up workspace and workflow builder actions.
 | Task | How |
 | --- | --- |
 | Create a connection | Drag from the upstream block's output handle to the downstream block's input handle. |
-| Delete a connection | Select the edge → `Delete` or `Backspace`, or click **Delete connection** on the selected edge. |
+| Delete a connection | Select the edge → `Delete` or `Backspace`. |
 | Use an output in another block | In the downstream block's **Editor → Connections**, drag the upstream output field into the input. You can also insert its [reference](/workflows/connections). |
 
 ## Panels and views
@@ -65,26 +69,26 @@ description: Look up workspace and workflow builder actions.
 | Search Toolbar | `Mod` + `Alt` + `F` opens **Toolbar** and focuses its search. |
 | Search workspace resources and commands | `Mod` + `K` opens search. |
 | Enter a manual selector ID | Where offered, choose **Switch to manual ID**. Choose **Switch to selector** to return to the option list. |
-| Collapse or expand the sidebar | Click **Toggle sidebar**, or press `Mod` + `B` outside an editable field. |
+| Collapse or expand the sidebar | Click **Collapse sidebar** or **Expand sidebar**, or press `Mod` + `B` outside an editable field. |
 
 ## Run and inspect
 
-Workflow test chat runs the current workflow. The panel's **Chat** tab is where you ask Sim to help build it.
+The test chat runs the current workflow. The panel's **Chat** tab is for asking Sim to help build it.
 
 | Task | How |
 | --- | --- |
 | Run a workflow | Click **Run**, or `Mod` + `Enter` outside an editable field. |
 | Stop a running workflow | Click **Stop**, or `Mod` + `Enter` while it runs. |
-| Test with chat | Click **Open chat** beside the workflow's More actions menu to open the test chat. |
-| Select outputs to display | In workflow test chat, open **Outputs** and choose the block and output fields. |
-| Clear test chat history | Workflow test chat → **Chat actions** (three dots) → **Clear**. |
+| Test with chat | Click **Open test chat** in the workflow panel header. |
+| Select outputs to display | In the test chat, open **Outputs** and choose the block and output fields. |
+| Clear test chat history | Test chat → **Chat actions** → **Clear chat**. |
 | Run from a block | Hover and click its run control, or right-click → **Run from block**. Run upstream blocks first to supply required outputs. Unavailable for notes and blocks inside subflows. |
 | Run until a block | Right-click → **Run until block**. Unavailable for triggers, notes, and blocks inside subflows. |
 | View execution logs | Expand **Logs** at the bottom, then select a block row to inspect its input and output. `Mod` + `L` opens the full Logs page. |
-| Filter logs | Use the workflow Logs filters, or right-click a row → **Filter by Block** or **Filter by Status**. |
+| Filter logs | Use the filters on the **Logs** page (`Mod` + `L`). |
 | Search a block's output | Select its log row → **Search in output**, or right-click inside the output → **Search**. |
-| Copy a block's output | Select its log row → **Copy output**, or right-click inside the output → **Copy Selection** or **Copy All**. |
-| Clear the workflow console | Click **Clear console**, or `Mod` + `D` outside an editable field. This clears the builder's console, not persisted run logs. |
+| Copy a block's output | Select its log row → **Copy output**, or right-click inside the output → **Copy selection** or **Copy all**. |
+| Clear the editor's logs | Click **Clear logs**, or `Mod` + `D` outside an editable field. This clears the **Logs** panel at the bottom of the editor, not persisted run logs. |
 
 ## Deployment
 
@@ -95,15 +99,15 @@ Deploying and changing the live version require workspace Admin permission. Draf
 | Deploy a workflow | Click **Deploy** at the top of the workflow panel. |
 | Update a deployment | Click **Update** after changing the draft and deploy the new version. |
 | View deployment status | The top chip reads **Deploy**, **Update**, or **Live**. Open it for deployment details. |
-| Restore an earlier live version | Deployment → **General → Versions → Version actions → Promote to live**, then confirm. **Load deployment** instead loads that version into the draft. |
-| Add a version description | **General → Versions → Add description** or **Edit description**. Enter text or choose **Generate**. |
+| Restore an earlier live version | Deployment → **General → Versions →** the version's **⋯** menu **→ Promote to live**, then confirm. **Load deployment** instead loads that version into the draft. |
+| Add a version description | **General → Versions →** the version's **⋯** menu **→ Add description** or **Edit description**, then enter text. |
 | Copy an API request example | Deployment → **API** → choose **cURL**, then copy the request sample. |
 
 ## Variables and secrets
 
 | Task | How |
 | --- | --- |
-| Add, edit, or delete a workflow variable | Workflow More actions menu → **Variables**. Click **+** to add, edit **Name**, **Type**, and **Value**, or use the variable's delete control. |
+| Add, edit, or delete a workflow variable | Click **Open variables** beside **Open test chat** in the workflow panel. Click **+** to add, edit **Name**, **Type**, and **Value**, or use the variable's delete control. |
 | Add a secret | **Settings → Secrets**. Enter a name and value in a workspace or personal row, then **Save**. See [Variables](/workflows/variables) for scope and overrides. |
 | Reference a workflow variable | Use `<variable.name>` in a block input. |
 | Reference a secret | Use `{{KEY}}` in a block input. |

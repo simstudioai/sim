@@ -4,8 +4,10 @@ import { useState } from 'react'
 import { Chip, ChipConfirmModal, ChipModalField, toast, useCopyToClipboard } from '@sim/emcn'
 import { Check, Link } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
+import { QueryLoadError } from '@/components/resource-states'
 import { ShareDialog, ShareDialogAccess } from '@/components/share-dialog'
-import { GeneratedPasswordInput } from '@/components/ui'
+import { GeneratedPasswordInput } from '@/components/ui/generated-password-input'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ShareAuthType, ShareRecord } from '@/lib/api/contracts/public-shares'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { validateAllowlistEntry } from '@/lib/messaging/email/validation'
@@ -31,9 +33,9 @@ const ACCESS_LABELS: Record<ShareAuthType, string> = {
 }
 
 const PRIMARY_ACTION_LABELS = {
-  share: { idle: 'Share', pending: 'Sharing...' },
-  update: { idle: 'Update', pending: 'Updating...' },
-  unshare: { idle: 'Unshare', pending: 'Unsharing...' },
+  share: { idle: 'Share', pending: 'Sharing…' },
+  update: { idle: 'Update', pending: 'Updating…' },
+  unshare: { idle: 'Unshare', pending: 'Unsharing…' },
 } as const
 
 const PRIMARY_ACTION_SUCCESS_MESSAGES = {
@@ -57,14 +59,11 @@ export function ShareModal({
   fileName,
   initialShare,
 }: ShareModalProps) {
-  const {
-    data: share,
-    isError: isShareError,
-    isFetchedAfterMount,
-  } = useFileShare(workspaceId, fileId, { enabled: open })
+  const shareQuery = useFileShare(workspaceId, fileId, { enabled: open })
+  const { data: share, isError: isShareError, isFetchedAfterMount } = shareQuery
   const { isCapabilityAllowed } = usePermissionConfig()
   const upsertShare = useUpsertFileShare()
-  const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })
+  const { copied, copy } = useCopyToClipboard()
   const { features } = useDeploymentShape()
 
   const shareReadReady = isFetchedAfterMount && !isShareError
@@ -129,9 +128,8 @@ export function ShareModal({
     if (!shareReadReady || upsertShare.isPending) return
 
     const base = { workspaceId, fileId, token: saved ? undefined : generateShortId() }
-    const vars = isUnshareAction
-      ? { ...base, isActive: false as const }
-      : effectiveMode === 'password'
+    const vars =
+      effectiveMode === 'password'
         ? {
             ...base,
             isActive: true as const,
@@ -150,10 +148,16 @@ export function ShareModal({
     upsertShare.mutate(vars, {
       onSuccess: () => {
         toast.success(PRIMARY_ACTION_SUCCESS_MESSAGES[primaryAction])
-        setUnshareConfirmOpen(false)
         resetDraft()
       },
+      onError: (error) => toastError("Couldn't update sharing", error),
     })
+  }
+
+  const unshare = async () => {
+    await upsertShare.mutateAsync({ workspaceId, fileId, isActive: false })
+    toast.success(PRIMARY_ACTION_SUCCESS_MESSAGES.unshare)
+    resetDraft()
   }
 
   const handlePrimaryAction = () => {
@@ -165,18 +169,16 @@ export function ShareModal({
   }
 
   const accessHint = (() => {
-    if (isShareError) return 'Failed to load sharing settings. Close and try again.'
-    if (modeDisallowed) return 'This sharing method is disabled by an admin.'
-    if (enableBlockedByPolicy) return 'Public sharing is disabled for this workspace by an admin.'
+    if (modeDisallowed) return 'An admin disabled this sharing method'
+    if (enableBlockedByPolicy) return 'An admin disabled public sharing for this workspace'
     if (effectiveMode === 'password')
-      return 'Anyone with the link and the password can view and download this file.'
+      return 'Anyone with the link and the password can view and download this file'
     if (effectiveMode === 'email')
-      return 'Only allowed emails can access this file after a one-time code.'
-    if (effectiveMode === 'sso')
-      return 'Only allowed emails signed in via SSO can access this file.'
+      return 'Only allowed emails can access this file after a one-time code'
+    if (effectiveMode === 'sso') return 'Only allowed emails signed in via SSO can access this file'
     return saved?.isActive && !isDirty
-      ? 'Anyone with the link can view and download this file.'
-      : `${saved?.isActive ? 'Update' : 'Share'} to make this file accessible to anyone with the link.`
+      ? 'Anyone with the link can view and download this file'
+      : `${saved?.isActive ? 'Update' : 'Share'} to make this file accessible to anyone with the link`
   })()
 
   return (
@@ -193,7 +195,15 @@ export function ShareModal({
             ? [
                 {
                   custom: (
-                    <Chip leftIcon={copied ? Check : Link} onClick={() => copy(saved.url)}>
+                    <Chip
+                      edge='start'
+                      leftIcon={copied ? Check : Link}
+                      onClick={() =>
+                        void copy(saved.url).then((ok) => {
+                          if (!ok) toast.error("Couldn't copy link")
+                        })
+                      }
+                    >
                       {copied ? 'Copied' : 'Copy link'}
                     </Chip>
                   ),
@@ -214,6 +224,9 @@ export function ShareModal({
             (!isUnshareAction && (passwordMissing || emailsMissing || enableBlockedByPolicy)),
         }}
       >
+        {isShareError && (
+          <QueryLoadError query={shareQuery} fallback="Couldn't load sharing settings" />
+        )}
         <ShareDialogAccess
           value={effectiveMode}
           options={accessModes.map((mode) => ({ value: mode, label: ACCESS_LABELS[mode] }))}
@@ -225,18 +238,17 @@ export function ShareModal({
           <ChipModalField
             type='custom'
             title='Password'
-            hint={
-              saved?.hasPassword
-                ? 'Leave blank to keep the current password.'
-                : 'Anyone with the link must enter this password.'
-            }
+            hint={saved?.hasPassword ? 'Leave blank to keep the current password' : undefined}
           >
-            <GeneratedPasswordInput
-              value={draftPassword}
-              onChange={setDraftPassword}
-              placeholder={saved?.hasPassword ? '••••••••' : 'Enter a password'}
-              disabled={upsertShare.isPending}
-            />
+            {(aria) => (
+              <GeneratedPasswordInput
+                {...aria}
+                value={draftPassword}
+                onChange={setDraftPassword}
+                placeholder={saved?.hasPassword ? '••••••••' : undefined}
+                disabled={upsertShare.isPending}
+              />
+            )}
           </ChipModalField>
         ) : null}
         {effectiveMode === 'email' || effectiveMode === 'sso' ? (
@@ -247,7 +259,7 @@ export function ShareModal({
             onChange={setDraftEmails}
             validate={validateAllowlistEntry}
             allowDomains
-            placeholder='Enter emails or domains'
+            placeholder='name@company.com or company.com'
             placeholderWithTags='Add email or domain'
             disabled={upsertShare.isPending}
           />
@@ -256,13 +268,12 @@ export function ShareModal({
       <ChipConfirmModal
         open={open && unshareConfirmOpen}
         onOpenChange={setUnshareConfirmOpen}
-        title='Unshare file?'
-        text='Anyone with the link will lose access.'
+        title='Unshare file'
+        text='Anyone with the link loses access'
         confirm={{
           label: 'Unshare',
-          onClick: submitPrimaryAction,
-          pending: upsertShare.isPending,
-          pendingLabel: 'Unsharing...',
+          onClick: unshare,
+          pendingLabel: 'Unsharing…',
         }}
       />
     </>

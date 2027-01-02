@@ -185,12 +185,6 @@ export const SESBlock: BlockConfig = {
         field: 'operation',
         value: ['send_email', 'send_templated_email'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of recipient email addresses. Return ONLY the comma-separated addresses - no explanations, no extra text.',
-        placeholder: 'e.g. alice@example.com, bob@example.com',
-      },
     },
     {
       id: 'subject',
@@ -357,12 +351,6 @@ export const SESBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Amazon SES message tag list as a JSON array of objects, each with a "name" and a "value". Names and values may contain only letters, digits, underscores, and hyphens, up to 256 characters. Return ONLY the JSON array.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'defaultTemplateData',
@@ -469,12 +457,6 @@ export const SESBlock: BlockConfig = {
       condition: { field: 'operation', value: 'list_suppressed_destinations' },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp based on the user description. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -484,12 +466,6 @@ export const SESBlock: BlockConfig = {
       condition: { field: 'operation', value: 'list_suppressed_destinations' },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp based on the user description. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'emailIdentity',

@@ -20,13 +20,13 @@ Register a provider app for each OAuth integration your team uses. API-key integ
 3. Store the client ID and secret through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) or `.env`, and recreate the app.
 4. Connect an account from the integration, confirm it returns to Sim, and run an operation with it.
 
-Each integration page lists the scopes Sim requests under **OAuth scopes**. After you change a client or its scopes, an organization **Admin** re-applies it under **Settings → Credential Groups → Integrations → Integration actions → Re-apply app configuration**, and affected members reconnect.
+Each integration page lists the scopes Sim requests under **OAuth scopes**. After you change a client or its scopes, an organization **Admin** refreshes it under **Settings → Credential groups → Integrations → Refresh OAuth settings**, and affected members reconnect.
 
 ## Provider reference
 
 ### Google
 
-Use one web OAuth client for the enabled Google services. The same client variables can also provide **Sign in with Google**; register `/api/auth/callback/google` separately if you use it.
+Use one web OAuth client for the enabled Google services. The same client variables also provide Google sign-in. Register `/api/auth/callback/google` too if you use it.
 
 | Environment variables | Provider IDs |
 | --- | --- |
@@ -57,7 +57,7 @@ Each integration page lists its delegated permissions, for example [Outlook](/in
 
 #### Single-tenant apps [#microsoft-single-tenant]
 
-By default members sign in through the multi-tenant `/common` endpoint (`/organizations` for Intune and Power BI), which a single-tenant app registration refuses with `AADSTS50194`. For an app registered for **Accounts in this organizational directory only**, set `MICROSOFT_TENANT_ID` to the tenant's ID (a GUID) or a verified domain such as `contoso.onmicrosoft.com`, and register the connector callbacks on that tenant's app. Every Microsoft connection, token refresh, and **Sign in with Microsoft** then uses `https://<login host>/<tenant>/`, so only accounts in that tenant can connect or sign in.
+By default members sign in through the multi-tenant `/common` endpoint (`/organizations` for Intune and Power BI), which a single-tenant app registration refuses with `AADSTS50194`. For an app registered for **Accounts in this organizational directory only**, set `MICROSOFT_TENANT_ID` to the tenant's ID (a GUID) or a verified domain such as `contoso.onmicrosoft.com`, and register the connector callbacks on that tenant's app. Every Microsoft connection, token refresh, and Microsoft sign-in then uses `https://<login host>/<tenant>/`, so only accounts in that tenant can connect or sign in.
 
 #### GCC High, DoD, and China [#microsoft-national-clouds]
 
@@ -74,7 +74,7 @@ A tenant in a Microsoft national cloud needs an app registered in that cloud and
 2. Set `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_CLOUD`, and usually `MICROSOFT_TENANT_ID`, then recreate the app.
 3. Allow outbound HTTPS from Sim to the cloud's sign-in and Graph hosts.
 
-Connections and token refresh use the cloud's hosts. **Sign in with Microsoft** is not available in a national cloud, so Sim turns it off; members sign in with [SSO](/platform/enterprise/sso) or another method. Power BI, Dataverse, and Dynamics 365 call APIs outside Microsoft Graph that Sim reaches only in the global cloud, so a national-cloud deployment does not offer them for member connections, and a connect attempt is refused with a message saying so. [Microsoft app credentials](/integrations/microsoft-app-credentials#national-clouds) for Azure AD, SharePoint, and Intune must be registered in the same cloud. Switching `MICROSOFT_CLOUD` on a deployment that already has Microsoft connections requires members to reconnect them.
+Connections and token refresh use the cloud's hosts. Microsoft sign-in is not available in a national cloud, so Sim turns it off. Members sign in with [SSO](/platform/enterprise/sso) or another method. Power BI, Dataverse, and Dynamics 365 call APIs outside Microsoft Graph that Sim reaches only in the global cloud, so a national-cloud deployment does not offer them for member connections, and a connect attempt is refused with a message saying so. [Microsoft app credentials](/integrations/microsoft-app-credentials#national-clouds) for Azure AD, SharePoint, and Intune must be registered in the same cloud. Switching `MICROSOFT_CLOUD` on a deployment that already has Microsoft connections requires members to reconnect them.
 
 #### Check the setup [#microsoft-verify]
 
@@ -359,7 +359,7 @@ Skip this if the people who will use Search are already in an organization. Othe
 <Step>
 #### Add sources and connect accounts
 
-An organization **Admin** adds each source under **Settings → Sources → Add source**. Each person, including Admins, then connects their own account under **Integrations**. GitLab needs no personal connection. See [Add your first source](/search#add-your-first-source).
+An organization **Admin** adds each source under **Settings → Search sources → Add source**. Each person, including Admins, then connects their own account under **Connect**. GitLab needs no personal connection. See [Add your first source](/search#add-your-first-source).
 </Step>
 </Steps>
 
@@ -367,7 +367,7 @@ An organization **Admin** adds each source under **Settings → Sources → Add 
 
 Finding and reading documents works without Chat. To use these features, [turn on Chat](/platform/self-hosting/chat):
 
-- **Search → Assistant**, which answers questions with citations
+- **Home → Assistant**, which answers questions with citations
 - **Summarize** on a search result
 - The `chat` tool in [Search MCP](/search/mcp)
 - [Sim Search in Slack](/search/slack#use-sim-search-in-slack), which also needs Slack to reach your Sim URL over public HTTPS
@@ -376,16 +376,17 @@ Finding and reading documents works without Chat. To use these features, [turn o
 
 ### Verify Search [#verify]
 
-1. Open the organization and select **Search** in the sidebar.
+1. Open the organization's **Home** and choose **Search**.
 2. Search for a distinctive phrase from a document your connected account can open, then open the result.
 3. If you turned on Chat, ask about that document in **Assistant** and check the citation.
 
 | Symptom | Check |
 | --- | --- |
-| **Search** or **Settings → Sources** is missing | Confirm `KNOWLEDGE_MEMBER_ACCESS` and `CREDENTIAL_GROUPS` are `true` in the running app, and that you opened the organization, not a workspace. Only organization owners and **Admins** see **Sources**. |
+| **Search** in **Home**, or **Settings → Search sources**, is missing | Confirm `KNOWLEDGE_MEMBER_ACCESS` and `CREDENTIAL_GROUPS` are `true` in the running app, and that you opened the organization, not a workspace. Only organization owners and **Admins** see **Search sources**. |
 | **Add source** shows **Unavailable in this deployment**, or adding the source reports that sign-in or authorization is not configured | Set the provider's credentials and recreate the app. |
 | Zoom is missing from **Add source** | Set `ZOOM_SEARCH=true` and recreate the app. |
-| **Integrations** shows **Not configured** | For Slack, an **Admin** finishes the app setup in **Settings → Sources**. For other providers, check that the credentials are still set. |
+| **Connect** shows **Not set up by your organization** | For Slack, an **Admin** finishes the app setup in **Settings → Search sources**. For other providers, check that the credentials are still set. |
+| **Connect** shows **Unavailable** | The provider's OAuth credentials are not set on this deployment, or its source is not offered to the organization. Set the provider's credentials and recreate the app. |
 | Adding a source fails with an error that names `ALLOWED_MCP_DOMAINS` or `ALLOWED_MODEL_PROVIDERS` | Your allowlist blocks it. Add the domain in the error to `ALLOWED_MCP_DOMAINS`, or set `KB_EMBEDDING_MODEL` to a model from an allowed provider. Search does not embed anything, but setting up some sources checks it. |
 | GitLab or Jama Connect on your private network can't be reached | [Allow the host](/platform/self-hosting/security#the-ssrf-boundary) with `EGRESS_ALLOWED_HOSTS`. |
 | Connecting an account, or searching GitLab, asks for a verified email or identity | See [Before you start](#before-you-start). For Jama Connect and Flow Engineering, the provider account must also use the same email as the Sim account. |

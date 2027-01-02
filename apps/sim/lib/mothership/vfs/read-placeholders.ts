@@ -53,15 +53,9 @@ export const readPlaceholder = {
   /**
    * Not `oversized` even when the reason is a size: it also covers an undecodable or
    * unsupported image, which is an answer rather than a refusal.
-   *
-   * Formats here rather than at the call site — without `includeBytes` every sub-1KB
-   * file, which is every decompression bomb, prints as "0 Bytes".
    */
   imageUnavailable: (name: string, bytes: number, reason: string) =>
-    placeholder(
-      'unreadable',
-      `[Image unavailable: ${name} (${formatFileSize(bytes, { includeBytes: true })}). ${reason}]`
-    ),
+    placeholder('unreadable', `[Image unavailable: ${name} (${formatFileSize(bytes)}). ${reason}]`),
   couldNotParse: (name: string, type: string, bytes: number) =>
     placeholder('unreadable', `[Could not parse ${name} (${type}, ${bytes} bytes)]`),
   binaryFile: (name: string, type: string, bytes: number) =>

@@ -2,35 +2,37 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Avatar,
-  Button,
-  Chip,
-  ChipCombobox,
   ChipConfirmModal,
-  Columns2,
-  type ComboboxOption,
-  Eye,
+  ChipDropdown,
+  ChipSwitch,
   Folder,
   FolderPlus,
-  Loader,
-  Pencil,
   Plus,
+  PositionedMenu,
   toast,
-  Trash,
   Upload,
-  useCopyToClipboard,
 } from '@sim/emcn'
-import { Check, Download, Link, Send } from '@sim/emcn/icons'
+import { Download, RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
+import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
+import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
+import { toastError } from '@/lib/api/client/error-toast'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  isNotFoundRead,
+  readableData,
+} from '@/lib/api/client/errors'
 import { useLimitUpgradeToast } from '@/lib/billing/client'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import { captureEvent } from '@/lib/posthog/client'
 import {
   type FileDownloadSource,
@@ -45,13 +47,14 @@ import {
   isArchiveFileName,
 } from '@/lib/uploads/utils/file'
 import {
+  type FileBrowserSize,
   fileBrowserTypeLabel,
   isFileBrowserSize,
   isFileBrowserType,
 } from '@/lib/workspace-files/browser'
-import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
-import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar/find-bar'
-import { useFindShortcut } from '@/app/workspace/[workspaceId]/components/find-bar/use-find-shortcut'
+import { MAX_WORKSPACE_FILE_BULK_REQUEST_IDS } from '@/lib/workspace-files/limits'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
+import { FindBar, useFindShortcut } from '@/app/workspace/[workspaceId]/components/find-bar'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import {
   breadcrumbFolderChain,
@@ -71,15 +74,15 @@ import {
   splitFolderedRowIds,
   useFolderRowDragDrop,
 } from '@/app/workspace/[workspaceId]/components/folders'
-import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import {
-  FilesEmptyState,
-  ResourceNoResults,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
-import type {
-  BreadcrumbItem,
-  ResourceAction,
+  OwnerFilterSection,
+  useWorkspaceOwners,
+} from '@/app/workspace/[workspaceId]/components/resource/components/owner-filter'
+import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
@@ -87,39 +90,51 @@ import type {
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import {
+  filterTagLabel,
   ResourceFilterPanel,
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
-import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/is-resource-list-empty'
 import type {
   ResourceColumn,
   ResourceRow,
   ResourceTableHandle,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import {
-  EMPTY_CELL_PLACEHOLDER,
-  Resource,
-} from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
+import {
+  copyRecordId,
+  copyWithToast,
+  deleteAction,
+  type PageAction,
+  renameAction,
+  shareAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { DeleteConfirmModal } from '@/app/workspace/[workspaceId]/files/components/delete-confirm-modal'
 import { FileRowContextMenu } from '@/app/workspace/[workspaceId]/files/components/file-row-context-menu'
 import {
-  isCsvStreamOnly,
-  isMarkdownFile,
   isPreviewable,
-  isTextEditable,
   type PreviewMode,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
+import {
+  FileControlsProvider,
+  FileControlsSlot,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
+import { fileViewModeOptions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-mode-options'
 import { FileDocAvatars } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-avatars'
 import { FileDocRoomProvider } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-room-context'
-import { FilesListContextMenu } from '@/app/workspace/[workspaceId]/files/components/files-list-context-menu'
+import { PENDING_DOWNLOAD_CHIP } from '@/app/workspace/[workspaceId]/files/components/pending-download-chip/pending-download-chip'
 import {
   canOpenFileShare,
   ShareModal,
   useCanOpenFileShare,
 } from '@/app/workspace/[workspaceId]/files/components/share-modal'
+import {
+  FILE_COLUMNS,
+  FILES_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/files/file-columns'
 import { useWorkspaceFilesRoom } from '@/app/workspace/[workspaceId]/files/hooks/use-workspace-files-room'
 import { mergeFileListEntries } from '@/app/workspace/[workspaceId]/files/list-entries'
 import FilesLoading from '@/app/workspace/[workspaceId]/files/loading'
@@ -140,10 +155,9 @@ import {
   uniqueMarkdownName,
 } from '@/app/workspace/[workspaceId]/files/untitled-title'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/hooks/queries/pinned-items'
 import { usePinnedWorkspaceFiles } from '@/hooks/queries/pinned-workspace-files'
-import { useWorkspaceMembersQuery, type WorkspaceMember } from '@/hooks/queries/workspace'
 import {
   useBulkArchiveWorkspaceFileItems,
   useCreateWorkspaceFileFolder,
@@ -207,7 +221,7 @@ const FILE_ROW_DRAG_MIME = 'application/x-sim-workspace-file-rows'
 
 const FILES_HEADER = FOLDERED_RESOURCE_HEADERS.file
 
-const FOLDER_ICON = <Folder className='size-[14px]' />
+const FOLDER_ICON = <Folder className='size-3.5' />
 
 /** Folders' value in the `type` column — also their sort key when that column is active. */
 const FOLDER_TYPE_LABEL = 'Folder' as const
@@ -218,24 +232,31 @@ const FOLDER_TYPE_LABEL = 'Folder' as const
  */
 const FILES_SEARCH_DEBOUNCE_MS = 200 as const
 
+const FILE_TYPE_OPTIONS = [
+  { value: 'document', label: 'Documents' },
+  { value: 'image', label: 'Images' },
+  { value: 'audio', label: 'Audio' },
+  { value: 'video', label: 'Video' },
+]
+
+/** The Size filter's trigger and tag name a pick without its range. */
+const SIZE_SHORT_LABELS: Record<FileBrowserSize, string> = {
+  small: 'Small',
+  medium: 'Medium',
+  large: 'Large',
+}
+
 /** Failed uploads a batch's error toast names before summing up the rest. */
 const MAX_LISTED_UPLOAD_FAILURES = 3
 
-const COLUMNS: ResourceColumn[] = [
-  { id: 'name', header: 'Name', widthMultiplier: 1.15 },
-  { id: 'size', header: 'Size', widthMultiplier: 0.85 },
-  { id: 'type', header: 'Type', widthMultiplier: 1.0 },
-  { id: 'created', header: 'Created' },
-  { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last updated' },
-]
+const UPLOADING_REASON = 'Wait for the upload to finish'
 
 /**
  * Deliberately absent from {@link filesSortParams}, so the location column is not offered in
  * the sort menu — those columns are a URL contract, and ordering by path is not worth
  * persisting in a shared link before anyone asks for it.
  */
-const SEARCH_COLUMNS: ResourceColumn[] = [...COLUMNS, FOLDER_LOCATION_COLUMN]
+const SEARCH_COLUMNS: ResourceColumn[] = [...FILE_COLUMNS, FOLDER_LOCATION_COLUMN]
 
 const EMPTY_WORKSPACE_FILES: WorkspaceFileRecord[] = []
 
@@ -269,8 +290,8 @@ function getDroppedFiles(dataTransfer: DataTransfer): File[] {
     if (item.kind !== 'file') continue
     const entry = item.webkitGetAsEntry?.()
     if (entry?.isDirectory) {
-      toast.error(`Cannot upload the folder "${entry.name}"`, {
-        description: 'Create a folder in Files, then upload the files inside it.',
+      toast.error(`Couldn't upload folder "${entry.name}"`, {
+        description: 'Create a folder in Files, then upload the files inside it',
       })
       continue
     }
@@ -298,8 +319,10 @@ function FilesContent() {
   const params = useParams()
   const router = useRouter()
   const queryClient = useQueryClient()
-  const [{ folderId: currentFolderId, new: isNewFile, shareFileId }, setFilesParams] =
-    useQueryStates(filesParsers, filesUrlKeys)
+  const [{ folderId: currentFolderId, new: isNewFile }, setFilesParams] = useQueryStates(
+    filesParsers,
+    filesUrlKeys
+  )
   const workspaceId = params?.workspaceId as string
 
   const posthog = usePostHog()
@@ -308,35 +331,33 @@ function FilesContent() {
 
   const fileIdFromRoute =
     typeof params?.fileId === 'string' && params.fileId.length > 0 ? params.fileId : null
-  const userPermissions = useUserPermissionsContext()
-  const canEdit = userPermissions.canEdit === true
+  const { hasEditRole } = useUserPermissionsContext()
   const { isCapabilityAllowed } = usePermissionConfig()
   const canDownloadArchive = isCapabilityAllowed('files.bulk_download')
-  const { copied: copiedFileLink, copy: copyFileLink } = useCopyToClipboard({ resetMs: 1500 })
 
   // Joined for the live file tree: a `workspace-files-changed` broadcast invalidates the
   // browser. "Who's in this file" comes from the file-doc room (see FileDocRoomProvider),
   // not from who's browsing the Files section.
   useWorkspaceFilesRoom(workspaceId)
 
+  const foldersQuery = useWorkspaceFileFolders(workspaceId)
   const {
     data: folders = EMPTY_WORKSPACE_FILE_FOLDERS,
     isSuccess: foldersLoaded,
     isPlaceholderData: foldersArePlaceholder,
-  } = useWorkspaceFileFolders(workspaceId)
+    isError: foldersFailed,
+  } = foldersQuery
   /** Matches `FolderNavigation.foldersResolved`, which the other resource pages read. */
   const foldersResolved = foldersLoaded && !foldersArePlaceholder
-  const { data: members } = useWorkspaceMembersQuery(workspaceId)
+  /** Matches `FolderNavigation.foldersSettled`: a trail waiting on folders lets go on failure too. */
+  const foldersSettled = foldersResolved || foldersFailed
+  const owners = useWorkspaceOwners(workspaceId)
+  const { membersById } = owners
   const pinnedFileIds = usePinnedIds(workspaceId, 'file')
   // Folders pin under their own resource type, so their pinned set is a separate query.
   const pinnedFolderIds = usePinnedIds(workspaceId, 'folder')
   const pinItem = usePinItem()
   const unpinItem = useUnpinItem()
-  const membersById = useMemo(() => {
-    const map = new Map<string, WorkspaceMember>()
-    for (const member of members ?? []) map.set(member.userId, member)
-    return map
-  }, [members])
   const uploadFileBatch = useUploadWorkspaceFileBatch()
   const createWorkspaceFile = useCreateWorkspaceFile()
   const notifyLimit = useLimitUpgradeToast()
@@ -494,9 +515,12 @@ function FilesContent() {
   const selectedFileRecord = useWorkspaceFileRecord(workspaceId, fileIdFromRoute ?? '', {
     enabled: fileIdFromRoute !== null,
   })
-  const selectedFile = fileIdFromRoute ? selectedFileRecord.data : null
+  const selectedFileData = readableData(selectedFileRecord)
+  const selectedFile = fileIdFromRoute ? selectedFileData : null
   const canShareSelected = useCanOpenFileShare(workspaceId, selectedFile?.id)
-  const routedFile = fileIdFromRoute ? workspaceFileRecordState(selectedFileRecord) : 'none'
+  const routedFile = fileIdFromRoute
+    ? workspaceFileRecordState({ data: selectedFileData, isError: selectedFileRecord.isError })
+    : 'none'
   /** A route naming no live file falls back to the list, which is then what is shown. */
   const isRoutedFileMissing = routedFile === 'missing'
   /** A remembered sort or filter is applied before the list is read, so it is read once. */
@@ -523,7 +547,9 @@ function FilesContent() {
   if (error) {
     logger.error('Failed to load files:', error)
   }
-  const pagedFiles = fileList.data?.files ?? EMPTY_WORKSPACE_FILES
+  const fileListBlocked = isBlockingQueryError(fileList)
+  const fileListData = readableData(fileList)
+  const pagedFiles = fileListData?.files ?? EMPTY_WORKSPACE_FILES
 
   /**
    * A folder's pinned files lead it whether or not a page has reached them, so they are looked
@@ -559,13 +585,17 @@ function FilesContent() {
   })
   const [showUnsavedChangesAlert, setShowUnsavedChangesAlert] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [showExtractConfirm, setShowExtractConfirm] = useState(false)
+  /** Kept after the confirm closes so its title holds through the exit; every open sets it. */
   const [extractTargetId, setExtractTargetId] = useState<string | null>(null)
   const extractTarget = extractTargetId ? (fileById.get(extractTargetId) ?? null) : null
   const contextMenuItemRef = useRef<FileResourceItem | null>(null)
+  /** Kept after the confirm closes so its title holds through the exit; every open sets it. */
   const [deleteTarget, setDeleteTarget] = useState<{
     fileIds: string[]
     folderIds: string[]
-    name: string
+    /** The single item's name; the dialog counts a larger selection instead. */
+    name?: string
   } | null>(null)
 
   const listRename = useInlineRename({
@@ -635,7 +665,8 @@ function FilesContent() {
     [queryClient, workspaceId]
   )
 
-  /** Opens for a deep link too, once the id resolves to a live file. */
+  const [shareFileId, setShareFileId] = useState<string | null>(null)
+  /** Read fresh, so the dialog starts from the file's current share settings. */
   const { data: shareFile } = useWorkspaceFileRecord(workspaceId, shareFileId ?? '', {
     enabled: Boolean(shareFileId),
   })
@@ -643,9 +674,7 @@ function FilesContent() {
     shareFileId && shareFile ? (
       <ShareModal
         open
-        onOpenChange={(open) =>
-          !open && setFilesParams({ shareFileId: null }, { history: 'replace' })
-        }
+        onOpenChange={(open) => !open && setShareFileId(null)}
         workspaceId={workspaceId}
         fileId={shareFile.id}
         fileName={shareFile.name}
@@ -756,15 +785,9 @@ function FilesContent() {
                 pinned,
               },
               size: {
-                label:
-                  totalSize > 0
-                    ? formatFileSize(totalSize, { includeBytes: true })
-                    : EMPTY_CELL_PLACEHOLDER,
+                label: totalSize > 0 ? formatFileSize(totalSize) : null,
               },
-              type: {
-                icon: FOLDER_ICON,
-                label: FOLDER_TYPE_LABEL,
-              },
+              type: { label: FOLDER_TYPE_LABEL },
               created: timeCell(folder.createdAt),
               owner: ownerCell(folder.userId, membersById),
               updated: timeCell(folder.updatedAt),
@@ -790,17 +813,14 @@ function FilesContent() {
           id: file.id,
           cells: {
             name: {
-              icon: <Icon className='size-[14px]' />,
+              icon: <Icon className='size-3.5' />,
               label: file.name,
               pinned,
             },
             size: {
-              label: formatFileSize(file.size, { includeBytes: true }),
+              label: formatFileSize(file.size),
             },
-            type: {
-              icon: <Icon className='size-[14px]' />,
-              label: typeLabelOf(file),
-            },
+            type: { label: typeLabelOf(file) },
             created: timeCell(file.uploadedAt),
             owner: ownerCell(file.uploadedBy, membersById),
             updated: timeCell(file.updatedAt),
@@ -830,7 +850,7 @@ function FilesContent() {
               onChange: listRename.setEditValue,
               onSubmit: listRename.submitRename,
               onCancel: listRename.cancelRename,
-              disabled: listRename.isSaving,
+              saving: listRename.isSaving,
             },
           },
         },
@@ -922,7 +942,7 @@ function FilesContent() {
   } = useResourceRowSelection({
     visibleRowIds,
     isKeyboardBlocked: () => Boolean(fileIdFromRoute) || listRename.editingId !== null,
-    onDeleteSelected: () => handleBulkDelete(),
+    onDeleteSelected: hasEditRole ? () => handleBulkDelete() : undefined,
   })
 
   const { folderIds: selectedFolderIds, resourceIds: selectedFileIds } = useMemo(
@@ -934,7 +954,7 @@ function FilesContent() {
 
   const uploadFiles = (filesToUpload: File[], targetFolderId = currentFolderId) => {
     const uploadBatch = async () => {
-      if (!workspaceId || filesToUpload.length === 0 || !canEdit) return
+      if (!workspaceId || filesToUpload.length === 0 || !hasEditRole) return
 
       /**
        * Uploads land in a folder, but a live query is showing results from across the
@@ -955,8 +975,9 @@ function FilesContent() {
       if (oversized.length > 0) {
         toast.error(
           oversized.length === 1
-            ? `${oversized[0]} exceeds the 5 GiB upload limit`
-            : `${oversized.length} files exceed the 5 GiB upload limit`
+            ? `Couldn't upload "${oversized[0]}"`
+            : `Couldn't upload ${oversized.length} files`,
+          { description: 'Max file size is 5 GiB' }
         )
       }
 
@@ -986,12 +1007,13 @@ function FilesContent() {
         for (const [index, result] of results.entries()) {
           if (result.status === 'fulfilled') continue
           const { name } = allowedFiles[index]
-          const message = getErrorMessage(result.reason)
-          logger.error('Error uploading file', { fileName: name, error: message })
+          const message = getUserFacingErrorMessage(result.reason, 'Try again')
+          logger.error('Error uploading file', { fileName: name, error: result.reason })
           if (/storage limit/i.test(message)) storageLimitMessage ??= message
           else failures.push({ name, message })
         }
-        if (storageLimitMessage) notifyLimit('storage', storageLimitMessage)
+        if (storageLimitMessage)
+          notifyLimit('storage', "Couldn't upload files", storageLimitMessage)
         const uploadedCount = results.filter((result) => result.status === 'fulfilled').length
         if (failures.length > 0) {
           const listed = failures
@@ -1000,24 +1022,23 @@ function FilesContent() {
             .join('; ')
           const unlisted = failures.length - MAX_LISTED_UPLOAD_FAILURES
           const description = unlisted > 0 ? `${listed}; and ${unlisted} more` : listed
-          const title =
-            uploadedCount > 0
-              ? `Uploaded ${uploadedCount} of ${results.length} files`
-              : failures.length === 1
-                ? `Failed to upload "${failures[0].name}"`
-                : `Failed to upload ${failures.length} files`
-          toast.error(title, {
-            description:
-              uploadedCount === 0 && failures.length === 1 ? failures[0].message : description,
-          })
+          if (uploadedCount > 0) {
+            toast.warning(`${uploadedCount} of ${results.length} files uploaded`, { description })
+          } else if (failures.length === 1) {
+            toast.error(`Couldn't upload "${failures[0].name}"`, {
+              description: failures[0].message,
+            })
+          } else {
+            toast.error(`Couldn't upload ${failures.length} files`, { description })
+          }
         } else if (uploadedCount === results.length) {
           toast.success(
             uploadedCount === 1
-              ? `Uploaded "${allowedFiles[0].name}"`
-              : `Uploaded ${uploadedCount} files`
+              ? `"${allowedFiles[0].name}" uploaded`
+              : `${uploadedCount} files uploaded`
           )
         } else if (uploadedCount > 0) {
-          toast.success(`Uploaded ${uploadedCount} of ${results.length} files`)
+          toast.warning(`${uploadedCount} of ${results.length} files uploaded`)
         }
       } finally {
         setUploadProgress({ completed: 0, total: 0, currentPercent: 0 })
@@ -1029,7 +1050,7 @@ function FilesContent() {
       .then(uploadBatch)
       .catch((error) => {
         logger.error('Error uploading files:', error)
-        toast.error(getErrorMessage(error, 'Failed to upload files'))
+        toastError("Couldn't upload files", error)
       })
       .finally(releaseUpload)
     return uploadQueueRef.current
@@ -1037,7 +1058,7 @@ function FilesContent() {
 
   const rowDragDropConfig = useFolderRowDragDrop({
     dragMime: FILE_ROW_DRAG_MIME,
-    canEdit,
+    canEdit: hasEditRole,
     editingRowId: listRename.editingId,
     descendantsByFolderId: descendantFolderIdsByFolderId,
     getFolderParentId: (folderId) => folderByIdRef.current.get(folderId)?.parentId ?? null,
@@ -1136,7 +1157,7 @@ function FilesContent() {
         })
       } catch (err) {
         logger.error('Failed to download file:', err)
-        toast.error(getErrorMessage(err, `Failed to download "${file.name}"`))
+        toastError(`Couldn't download "${file.name}"`, err)
       }
     },
     [workspaceId]
@@ -1151,35 +1172,29 @@ function FilesContent() {
     const target = deleteTargetRef.current
     if (!target) return
 
-    try {
-      if (target.folderIds.length > 0 || target.fileIds.length > 1) {
-        await bulkArchiveItems.mutateAsync({
-          workspaceId,
-          fileIds: target.fileIds,
-          folderIds: target.folderIds,
-        })
-      } else if (target.fileIds.length === 1) {
-        await deleteFile.mutateAsync({
-          workspaceId,
-          fileId: target.fileIds[0],
-        })
-      } else {
-        setShowDeleteConfirm(false)
-        setDeleteTarget(null)
-        return
-      }
-      setShowDeleteConfirm(false)
-      setDeleteTarget(null)
-      clearSelection()
-      if (target.fileIds.includes(fileIdFromRouteRef.current ?? '')) {
-        setIsDirty(false)
-        setSaveStatus('idle')
-        router.push(folderedResourceListHref('file', workspaceId, currentFolderId))
-      }
-    } catch (err) {
-      logger.error('Failed to delete file:', err)
+    if (target.folderIds.length > 0 || target.fileIds.length > 1) {
+      await bulkArchiveItems.mutateAsync({
+        workspaceId,
+        fileIds: target.fileIds,
+        folderIds: target.folderIds,
+      })
+    } else if (target.fileIds.length === 1) {
+      await deleteFile.mutateAsync({ workspaceId, fileId: target.fileIds[0] })
+    } else {
+      return
     }
-  }, [workspaceId, router, currentFolderId])
+    clearSelection()
+    if (target.fileIds.includes(fileIdFromRouteRef.current ?? '')) {
+      setIsDirty(false)
+      setSaveStatus('idle')
+      router.push(folderedResourceListHref('file', workspaceId, currentFolderId))
+    } else if (currentFolderId && target.folderIds.includes(currentFolderId)) {
+      setFilesParams(
+        { folderId: folderById.get(currentFolderId)?.parentId ?? null },
+        { history: 'replace' }
+      )
+    }
+  }, [workspaceId, router, currentFolderId, folderById, setFilesParams])
 
   const isDirtyRef = useRef(isDirty)
   isDirtyRef.current = isDirty
@@ -1194,9 +1209,9 @@ function FilesContent() {
 
   const handleSaveStatusChange = useCallback((status: SaveStatus, retry?: () => Promise<void>) => {
     setSaveStatus(status)
-    if (status === 'error') {
-      toast.error(`Failed to save "${selectedFileRef.current?.name ?? 'file'}"`, {
-        action: { label: 'Retry', onClick: () => void retry?.() },
+    if (status === 'error' && retry) {
+      toast.error(`Couldn't save "${selectedFileRef.current?.name ?? 'file'}"`, {
+        action: { label: 'Try again', icon: RefreshCw, onClick: () => void retry() },
       })
     }
   }, [])
@@ -1235,18 +1250,21 @@ function FilesContent() {
 
   const handleShareSelected = useCallback(() => {
     const file = selectedFileRef.current
-    if (file) setFilesParams({ shareFileId: file.id }, { history: 'replace' })
-  }, [setFilesParams])
+    if (file) setShareFileId(file.id)
+  }, [])
 
   const handleBulkDelete = useCallback(() => {
     if (selectedFileIds.length === 0 && selectedFolderIds.length === 0) return
+    if (selectedFileIds.length + selectedFolderIds.length > MAX_WORKSPACE_FILE_BULK_REQUEST_IDS) {
+      toast.error("Couldn't delete items", {
+        description: `Select ${formatCount(MAX_WORKSPACE_FILE_BULK_REQUEST_IDS)} or fewer at once`,
+      })
+      return
+    }
     setDeleteTarget({
       fileIds: selectedFileIds,
       folderIds: selectedFolderIds,
-      name: selectionLabel(
-        selectedFileIds.length + selectedFolderIds.length,
-        fileById.get(selectedFileIds[0])?.name ?? folderById.get(selectedFolderIds[0])?.name
-      ),
+      name: fileById.get(selectedFileIds[0])?.name ?? folderById.get(selectedFolderIds[0])?.name,
     })
     setShowDeleteConfirm(true)
   }, [selectedFileIds, selectedFolderIds, fileById, folderById])
@@ -1265,7 +1283,7 @@ function FilesContent() {
         await triggerArchiveDownload({ workspaceId, ...selection })
       } catch (err) {
         logger.error('Failed to download selection:', err)
-        toast.error(getErrorMessage(err, 'Failed to download the selected files'))
+        toastError("Couldn't download selected files", err)
       } finally {
         archiveDownloadInFlightRef.current = false
         setIsDownloadingArchive(false)
@@ -1298,51 +1316,60 @@ function FilesContent() {
 
     return folderBreadcrumbItems({
       rootLabel: FILES_HEADER.rootLabel,
-      rootIcon: FILES_HEADER.rootIcon,
       breadcrumbs: breadcrumbFolderChain(selectedFile.folderId, folderById),
       onNavigate: (folderId) =>
         handleNavigateFromFileDetail(folderedResourceListHref('file', workspaceId, folderId)),
+      /** A file in a folder waits for the folder chain, so the trail lands in one piece. */
       trailing: [
-        {
-          label: selectedFile.name,
-          editing: headerRename.editingId
-            ? {
-                isEditing: true,
-                value: headerRename.editValue,
-                onChange: headerRename.setEditValue,
-                onSubmit: headerRename.submitRename,
-                onCancel: headerRename.cancelRename,
-              }
-            : undefined,
-          dropdownItems: [
-            { label: 'Download', icon: Download, onClick: handleDownloadSelected },
-            ...(canEdit
-              ? [
-                  { label: 'Rename', icon: Pencil, onClick: handleStartHeaderRename },
-                  ...(canShareSelected
-                    ? [{ label: 'Share', icon: Send, onClick: handleShareSelected }]
-                    : []),
-                  { label: 'Delete', icon: Trash, onClick: handleDeleteSelected },
-                ]
-              : []),
-          ],
-        },
+        selectedFile.folderId && !foldersSettled
+          ? { label: PENDING_CRUMB_LABEL }
+          : {
+              label: selectedFile.name,
+              editing: headerRename.editingId
+                ? {
+                    isEditing: true,
+                    value: headerRename.editValue,
+                    onChange: headerRename.setEditValue,
+                    onSubmit: headerRename.submitRename,
+                    onCancel: headerRename.cancelRename,
+                    saving: headerRename.isSaving,
+                  }
+                : undefined,
+            },
       ],
     })
   }, [
     selectedFile,
     folderById,
+    foldersSettled,
     handleNavigateFromFileDetail,
     workspaceId,
-    canEdit,
     headerRename.editingId,
     headerRename.editValue,
-    handleStartHeaderRename,
-    handleDownloadSelected,
-    handleShareSelected,
-    canShareSelected,
-    handleDeleteSelected,
+    headerRename.setEditValue,
+    headerRename.submitRename,
+    headerRename.cancelRename,
+    headerRename.isSaving,
   ])
+
+  /** The open file's own commands, after its crumb. Download sits on the control bar. */
+  const fileTrailActions = useMemo(
+    (): SettingsAction[] =>
+      hasEditRole
+        ? [
+            renameAction(handleStartHeaderRename),
+            ...(canShareSelected ? [shareAction(handleShareSelected)] : []),
+            deleteAction(handleDeleteSelected),
+          ]
+        : [],
+    [
+      hasEditRole,
+      canShareSelected,
+      handleShareSelected,
+      handleStartHeaderRename,
+      handleDeleteSelected,
+    ]
+  )
 
   const handleDiscardChanges = () => {
     discardRef.current?.()
@@ -1417,7 +1444,7 @@ function FilesContent() {
       listRename.startRename(folderRowId(folder.id), folder.name)
     } catch (error) {
       logger.error('Failed to create folder:', error)
-      toast.error(toError(error).message)
+      toastError("Couldn't create folder", error)
     }
   }, [workspaceId, folders, currentFolderId, listRename.startRename, setSearchTerm])
 
@@ -1441,21 +1468,22 @@ function FilesContent() {
     [folders, openContextMenu, selectedRowIds]
   )
 
-  const handleContextMenuOpen = useCallback(() => {
+  const handleContextMenuOpenInNewTab = useCallback(() => {
     const item = contextMenuItemRef.current
     if (!item) return
-    if (item.kind === 'folder') {
-      navigateToFolder(item.folder.id)
-      closeContextMenu()
-      return
-    }
-    router.push(
-      item.file.folderId
-        ? `/workspace/${workspaceId}/files/${item.file.id}?folderId=${item.file.folderId}`
-        : `/workspace/${workspaceId}/files/${item.file.id}`
-    )
-    closeContextMenu()
-  }, [closeContextMenu, router, workspaceId, navigateToFolder])
+    const href =
+      item.kind === 'folder'
+        ? folderedResourceListHref('file', workspaceId, item.folder.id)
+        : item.file.folderId
+          ? `/workspace/${workspaceId}/files/${item.file.id}?folderId=${item.file.folderId}`
+          : `/workspace/${workspaceId}/files/${item.file.id}`
+    window.open(href, '_blank')
+  }, [workspaceId])
+
+  const handleContextMenuCopyId = useCallback(() => {
+    const item = contextMenuItemRef.current
+    if (item) copyRecordId(item.id)
+  }, [])
 
   const handleContextMenuDownload = useCallback(() => {
     const item = contextMenuItemRef.current
@@ -1463,45 +1491,36 @@ function FilesContent() {
     const rowId = item.kind === 'file' ? item.file.id : folderRowId(item.folder.id)
     if (selectedRowIds.has(rowId) && selectedRowIds.size > 1) {
       void handleBulkDownload()
-      closeContextMenu()
       return
     }
     if (item.kind === 'folder') {
-      const folderId = item.folder.id
-      closeContextMenu()
-      void downloadArchive({ folderIds: [folderId] })
+      void downloadArchive({ folderIds: [item.folder.id] })
       return
     }
     handleDownload(item.file)
-    closeContextMenu()
-  }, [selectedRowIds, handleBulkDownload, closeContextMenu, downloadArchive, handleDownload])
+  }, [selectedRowIds, handleBulkDownload, downloadArchive, handleDownload])
 
   const handleContextMenuCopyLink = useCallback(() => {
     const item = contextMenuItemRef.current
     if (item?.kind === 'file') {
-      void copyFileLink(
-        `${window.location.origin}/workspace/${workspaceId}/files/${item.file.id}`
-      ).then((copied) => {
-        if (copied) toast.success('Copied link to clipboard')
-        else toast.error('Failed to copy link')
-      })
+      void copyWithToast(
+        `${window.location.origin}/workspace/${workspaceId}/files/${item.file.id}`,
+        'link'
+      )
     }
-    closeContextMenu()
-  }, [closeContextMenu, copyFileLink, workspaceId])
+  }, [workspaceId])
 
   const handleContextMenuRename = useCallback(() => {
     const item = contextMenuItemRef.current
     if (item?.kind === 'file') listRename.startRename(item.file.id, item.file.name)
     if (item?.kind === 'folder')
       listRename.startRename(folderRowId(item.folder.id), item.folder.name)
-    closeContextMenu()
-  }, [listRename.startRename, closeContextMenu])
+  }, [listRename.startRename])
 
   const handleContextMenuShare = useCallback(() => {
     const item = contextMenuItemRef.current
-    if (item?.kind === 'file') setFilesParams({ shareFileId: item.file.id }, { history: 'replace' })
-    closeContextMenu()
-  }, [closeContextMenu, setFilesParams])
+    if (item?.kind === 'file') setShareFileId(item.file.id)
+  }, [])
 
   const handleContextMenuDelete = useCallback(() => {
     const item = contextMenuItemRef.current
@@ -1509,7 +1528,6 @@ function FilesContent() {
     const rowId = item.kind === 'file' ? item.file.id : folderRowId(item.folder.id)
     if (selectedRowIds.has(rowId) && selectedRowIds.size > 1) {
       handleBulkDelete()
-      closeContextMenu()
       return
     }
     setDeleteTarget(
@@ -1518,8 +1536,7 @@ function FilesContent() {
         : { fileIds: [], folderIds: [item.folder.id], name: item.folder.name }
     )
     setShowDeleteConfirm(true)
-    closeContextMenu()
-  }, [selectedRowIds, handleBulkDelete, closeContextMenu])
+  }, [selectedRowIds, handleBulkDelete])
 
   const handleContextMenuTogglePin = useCallback(() => {
     const item = contextMenuItemRef.current
@@ -1529,8 +1546,7 @@ function FilesContent() {
       item.kind === 'folder' ? pinnedFolderIds.has(item.id) : pinnedFileIds.has(item.id)
     const mutation = pinned ? unpinItem : pinItem
     mutation.mutate({ workspaceId, resourceType, resourceId: item.id })
-    closeContextMenu()
-  }, [workspaceId, pinnedFolderIds, pinnedFileIds, closeContextMenu])
+  }, [workspaceId, pinnedFolderIds, pinnedFileIds])
 
   const handleContextMenuMove = useCallback(
     async (optionValue: string) => {
@@ -1555,6 +1571,7 @@ function FilesContent() {
     (e: React.MouseEvent) => {
       const target = e.target as HTMLElement
       if (
+        !hasEditRole ||
         target.closest('[data-resource-row]') ||
         target.closest('button, input, a, [role="button"]')
       ) {
@@ -1562,14 +1579,8 @@ function FilesContent() {
       }
       handleListContextMenu(e)
     },
-    [handleListContextMenu]
+    [hasEditRole, handleListContextMenu]
   )
-
-  const handleListUploadFile = useCallback(() => {
-    if (!canEdit || uploading) return
-    fileInputRef.current?.click()
-    closeListContextMenu()
-  }, [canEdit, uploading, closeListContextMenu])
 
   /**
    * Tracks the route target whose preview mode has been applied. Starts at
@@ -1607,7 +1618,7 @@ function FilesContent() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!fileIdFromRouteRef.current) return
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+      if (matchesShortcut(e, 's')) {
         e.preventDefault()
         handleSave()
       }
@@ -1615,49 +1626,6 @@ function FilesContent() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleSave])
-
-  const selectedRowIdsRef = useRef(selectedRowIds)
-  selectedRowIdsRef.current = selectedRowIds
-  const visibleRowIdsRef = useRef(visibleRowIds)
-  visibleRowIdsRef.current = visibleRowIds
-  const listRenameActiveRef = useRef(listRename.editingId)
-  listRenameActiveRef.current = listRename.editingId
-  const handleBulkDeleteRef = useRef(handleBulkDelete)
-  handleBulkDeleteRef.current = handleBulkDelete
-
-  useEffect(() => {
-    const handleListKeyDown = (e: KeyboardEvent) => {
-      if (fileIdFromRouteRef.current) return
-      const active = document.activeElement
-      if (
-        active &&
-        (active.tagName === 'INPUT' ||
-          active.tagName === 'TEXTAREA' ||
-          (active as HTMLElement).isContentEditable)
-      )
-        return
-      if (listRenameActiveRef.current) return
-
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRowIdsRef.current.size > 0) {
-        e.preventDefault()
-        handleBulkDeleteRef.current()
-        return
-      }
-
-      if (e.key === 'Escape' && selectedRowIdsRef.current.size > 0) {
-        e.preventDefault()
-        clearSelection()
-        return
-      }
-
-      if ((e.metaKey || e.ctrlKey) && e.key === 'a' && visibleRowIdsRef.current.length > 0) {
-        e.preventDefault()
-        replaceSelection(visibleRowIdsRef.current)
-      }
-    }
-    window.addEventListener('keydown', handleListKeyDown)
-    return () => window.removeEventListener('keydown', handleListKeyDown)
-  }, [])
 
   /**
    * Overrides the browser's Cmd/Ctrl+F with the in-list find while the list is
@@ -1670,96 +1638,10 @@ function FilesContent() {
     onOpen: handleFindOpen,
   })
 
-  const handleCyclePreviewMode = useCallback(() => {
-    setPreviewMode((prev) => {
-      if (prev === 'editor') return 'split'
-      if (prev === 'split') return 'preview'
-      return 'editor'
-    })
-  }, [])
-
-  const handleTogglePreview = useCallback(() => {
-    setPreviewMode((prev) => (prev === 'preview' ? 'editor' : 'preview'))
-  }, [])
-
-  const fileActions = useMemo<ResourceAction[]>(() => {
-    if (!selectedFile) return []
-    // A large CSV renders as a read-only streamed preview (no editor), so it gets neither the
-    // edit/split/preview toggle nor autosave — just like a non-editable file.
-    const streamOnly = isCsvStreamOnly(selectedFile)
-    const canEditText = isTextEditable(selectedFile) && !streamOnly
-    const canPreview = isPreviewable(selectedFile) && !streamOnly
-    // Markdown renders in the single-surface inline editor, which has no raw/split/preview modes.
-    const isInlineMarkdown = isMarkdownFile(selectedFile)
-    // A Sim page is locked to its rendered view — no code view to toggle to.
-    const isSimPage = selectedFile.type === SIM_PAGE_CONTENT_TYPE
-    const hasSplitView = canEditText && canPreview && !isInlineMarkdown && !isSimPage
-    const showPreviewToggle = canPreview && !isInlineMarkdown && !isSimPage
-    const nextModeLabel =
-      previewMode === 'editor' ? 'Split' : previewMode === 'split' ? 'Preview' : 'Edit'
-    const nextModeIcon =
-      previewMode === 'editor' ? Columns2 : previewMode === 'split' ? Eye : Pencil
-
-    return [
-      ...(hasSplitView
-        ? [
-            {
-              text: nextModeLabel,
-              icon: nextModeIcon,
-              onSelect: handleCyclePreviewMode,
-            },
-          ]
-        : showPreviewToggle
-          ? [
-              {
-                text: previewMode === 'preview' ? 'Edit' : 'Preview',
-                icon: previewMode === 'preview' ? Pencil : Eye,
-                onSelect: handleTogglePreview,
-              },
-            ]
-          : []),
-      {
-        id: 'copy-link',
-        text: copiedFileLink ? 'Copied' : 'Copy link',
-        icon: copiedFileLink ? Check : Link,
-        onSelect: () =>
-          void copyFileLink(
-            `${window.location.origin}/workspace/${workspaceId}/files/${selectedFile.id}`
-          ),
-      },
-      {
-        text: 'Download',
-        icon: Download,
-        onSelect: handleDownloadSelected,
-      },
-      ...(canEdit
-        ? [
-            ...(canShareSelected
-              ? [{ text: 'Share', icon: Send, onSelect: handleShareSelected }]
-              : []),
-            {
-              id: 'delete',
-              text: 'Delete',
-              icon: Trash,
-              onSelect: handleDeleteSelected,
-            },
-          ]
-        : []),
-    ]
-  }, [
-    selectedFile,
-    canEdit,
-    previewMode,
-    handleCyclePreviewMode,
-    handleTogglePreview,
-    handleDownloadSelected,
-    copiedFileLink,
-    copyFileLink,
-    workspaceId,
-    handleShareSelected,
-    canShareSelected,
-    handleDeleteSelected,
-  ])
+  const viewModeOptions = useMemo(
+    () => (selectedFile ? fileViewModeOptions(selectedFile, { canEdit: hasEditRole }) : null),
+    [selectedFile, hasEditRole]
+  )
 
   const listRenameRef = useRef(listRename)
   listRenameRef.current = listRename
@@ -1781,6 +1663,7 @@ function FilesContent() {
         const file = fileByIdRef.current.get(parsed.id)
         if (file && isArchiveFileName(file.name)) {
           setExtractTargetId(file.id)
+          setShowExtractConfirm(true)
           return
         }
         /**
@@ -1800,24 +1683,18 @@ function FilesContent() {
   )
 
   const handleExtract = async () => {
-    if (!extractTarget || !canEdit) return
-    try {
-      await extractFile.mutateAsync({
-        workspaceId,
-        fileId: extractTarget.id,
-        fileName: extractTarget.name,
-      })
-    } catch (error) {
-      logger.error('Failed to unzip archive:', error)
-    } finally {
-      setExtractTargetId(null)
-    }
+    if (!extractTarget || !hasEditRole) return
+    await extractFile.mutateAsync({
+      workspaceId,
+      fileId: extractTarget.id,
+      fileName: extractTarget.name,
+    })
   }
 
   const handleUploadClick = useCallback(() => {
-    if (!canEdit || uploading) return
+    if (!hasEditRole || uploading) return
     fileInputRef.current?.click()
-  }, [canEdit, uploading])
+  }, [hasEditRole, uploading])
 
   useRegisterGlobalCommands(() => [
     { id: 'files-upload', handler: () => handleUploadClick() },
@@ -1833,8 +1710,7 @@ function FilesContent() {
     () => ({
       value: urlSearchTerm,
       onChange: setSearchTerm,
-      onClearAll: () => setSearchTerm(''),
-      placeholder: 'Search files...',
+      placeholder: FILES_SEARCH_PLACEHOLDER,
     }),
     [urlSearchTerm, setSearchTerm]
   )
@@ -1845,36 +1721,41 @@ function FilesContent() {
       : `${uploadProgress.completed}/${uploadProgress.total}`
     : 'Upload'
 
-  const headerActionsConfig = useMemo<ResourceAction[]>(
-    () => [
-      {
-        text: uploadButtonLabel,
-        icon: Upload,
-        onSelect: handleUploadClick,
-        disabled: uploading || !canEdit,
-      },
-      {
-        text: 'New folder',
-        icon: FolderPlus,
-        onSelect: handleCreateFolder,
-        disabled: createFolder.isPending || !canEdit,
-      },
-      {
-        text: 'New file',
-        icon: Plus,
-        onSelect: handleCreateFile,
-        onPrefetch: prefetchFileViewer,
-        disabled: uploading || creatingFile || !canEdit,
-        variant: 'primary',
-      },
-    ],
+  const pageActions = useMemo<PageAction[]>(
+    () =>
+      hasEditRole
+        ? [
+            {
+              label: uploadButtonLabel,
+              icon: Upload,
+              onSelect: handleUploadClick,
+              disabled: uploading,
+              disabledReason: UPLOADING_REASON,
+            },
+            {
+              label: 'New folder',
+              icon: FolderPlus,
+              onSelect: handleCreateFolder,
+              disabled: createFolder.isPending,
+              disabledReason: 'Creating folder',
+            },
+            {
+              label: 'New file',
+              icon: Plus,
+              onSelect: handleCreateFile,
+              onPrefetch: prefetchFileViewer,
+              disabled: uploading || creatingFile,
+              disabledReason: uploading ? UPLOADING_REASON : 'Creating file',
+            },
+          ]
+        : [],
     [
       uploadButtonLabel,
       handleUploadClick,
       handleCreateFolder,
       handleCreateFile,
       createFolder.isPending,
-      canEdit,
+      hasEditRole,
       uploading,
       creatingFile,
     ]
@@ -1897,11 +1778,10 @@ function FilesContent() {
     (): BreadcrumbItem[] =>
       folderBreadcrumbItems({
         rootLabel: FILES_HEADER.rootLabel,
-        rootIcon: FILES_HEADER.rootIcon,
         breadcrumbs: listFolderChain,
         onNavigate: (folderId) =>
           handleNavigateFromFileDetail(folderedResourceListHref('file', workspaceId, folderId)),
-        trailing: [{ label: '…', terminal: true }],
+        trailing: [{ label: PENDING_CRUMB_LABEL }],
       }),
     [listFolderChain, handleNavigateFromFileDetail, workspaceId]
   )
@@ -1912,9 +1792,9 @@ function FilesContent() {
     (): BreadcrumbItem[] =>
       folderBreadcrumbItems({
         rootLabel: FILES_HEADER.rootLabel,
-        rootIcon: FILES_HEADER.rootIcon,
         breadcrumbs: listFolderChain,
         onNavigate: navigateToFolder,
+        pending: currentFolderId != null && !foldersSettled,
         currentFolderEditing:
           openListFolder && breadcrumbRename.editingId === openListFolder.id
             ? {
@@ -1923,42 +1803,43 @@ function FilesContent() {
                 onChange: breadcrumbRename.setEditValue,
                 onSubmit: breadcrumbRename.submitRename,
                 onCancel: breadcrumbRename.cancelRename,
+                saving: breadcrumbRename.isSaving,
               }
-            : undefined,
-        currentFolderActions:
-          openListFolder && canEdit
-            ? [
-                {
-                  label: 'Rename',
-                  icon: Pencil,
-                  onClick: () =>
-                    breadcrumbRename.startRename(openListFolder.id, openListFolder.name),
-                },
-              ]
             : undefined,
       }),
     [
       listFolderChain,
+      currentFolderId,
+      foldersSettled,
       openListFolder,
       navigateToFolder,
-      canEdit,
       breadcrumbRename.editingId,
       breadcrumbRename.editValue,
       breadcrumbRename.setEditValue,
       breadcrumbRename.submitRename,
       breadcrumbRename.cancelRename,
-      breadcrumbRename.startRename,
+      breadcrumbRename.isSaving,
     ]
   )
 
-  const memberOptions: ComboboxOption[] = useMemo(
-    () =>
-      (members ?? []).map((m) => ({
-        value: m.userId,
-        label: m.name,
-        iconElement: <Avatar size='xs' name={m.name} src={m.image} aria-hidden />,
-      })),
-    [members]
+  const listFolderActions = useMemo(
+    (): SettingsAction[] | undefined =>
+      openListFolder && hasEditRole
+        ? [
+            renameAction(() =>
+              breadcrumbRename.startRename(openListFolder.id, openListFolder.name)
+            ),
+            deleteAction(() => {
+              setDeleteTarget({
+                fileIds: [],
+                folderIds: [openListFolder.id],
+                name: openListFolder.name,
+              })
+              setShowDeleteConfirm(true)
+            }),
+          ]
+        : undefined,
+    [openListFolder, hasEditRole, breadcrumbRename.startRename]
   )
 
   const contextMenuMoveOptions = useMemo<MoveOptionNode[]>(
@@ -1970,6 +1851,35 @@ function FilesContent() {
         descendantsByFolderId: descendantFolderIdsByFolderId,
       }),
     [folders, selectedFolderIds, descendantFolderIdsByFolderId]
+  )
+
+  const canDownloadSelection =
+    canDownloadArchive || (selectedFileIds.length === 1 && selectedFolderIds.length === 0)
+  /** Memoized element, not inline JSX, so the memoized `Resource.Options` can bail. */
+  const selectionActions = useMemo(
+    () => (
+      <ResourceSelectionActions
+        selectedCount={selectedRowIds.size}
+        onDownload={canDownloadSelection ? handleBulkDownload : undefined}
+        onMove={hasEditRole ? handleContextMenuMove : undefined}
+        moveOptions={hasEditRole ? contextMenuMoveOptions : undefined}
+        onDelete={hasEditRole ? handleBulkDelete : undefined}
+        isLoading={bulkArchiveItems.isPending || moveItems.isPending || isDownloadingArchive}
+        maxSelectable={MAX_WORKSPACE_FILE_BULK_REQUEST_IDS}
+      />
+    ),
+    [
+      selectedRowIds.size,
+      canDownloadSelection,
+      handleBulkDownload,
+      hasEditRole,
+      handleContextMenuMove,
+      contextMenuMoveOptions,
+      handleBulkDelete,
+      bulkArchiveItems.isPending,
+      moveItems.isPending,
+      isDownloadingArchive,
+    ]
   )
 
   const sortConfig: SortConfig = useMemo(
@@ -1989,114 +1899,55 @@ function FilesContent() {
     [activeSort, setListSort, clearListSort]
   )
 
-  const filterContent = useMemo(() => {
-    const typeDisplayLabel =
-      typeFilter.length === 0
-        ? 'All'
-        : typeFilter.length === 1
-          ? ((
-              {
-                document: 'Documents',
-                image: 'Images',
-                audio: 'Audio',
-                video: 'Video',
-              } as Record<string, string>
-            )[typeFilter[0]] ?? typeFilter[0])
-          : `${typeFilter.length} selected`
-
-    const sizeDisplayLabel =
-      sizeFilter.length === 0
-        ? 'All'
-        : sizeFilter.length === 1
-          ? (({ small: 'Small', medium: 'Medium', large: 'Large' } as Record<string, string>)[
-              sizeFilter[0]
-            ] ?? sizeFilter[0])
-          : `${sizeFilter.length} selected`
-
-    const uploadedByDisplayLabel =
-      uploadedByFilter.length === 0
-        ? 'All'
-        : uploadedByFilter.length === 1
-          ? (membersById.get(uploadedByFilter[0])?.name ?? '1 member')
-          : `${uploadedByFilter.length} members`
-
-    return (
-      <ResourceFilterPanel>
+  const filterContent = useMemo(
+    () => (
+      <ResourceFilterPanel onClear={isFilteringFiles ? clearFileFilters : undefined}>
         <ResourceFilterSection label='File type'>
-          <ChipCombobox
-            options={[
-              { value: 'document', label: 'Documents' },
-              { value: 'image', label: 'Images' },
-              { value: 'audio', label: 'Audio' },
-              { value: 'video', label: 'Video' },
-            ]}
-            multiSelect
-            multiSelectValues={typeFilter}
-            onMultiSelectChange={setTypeFilter}
-            overlayLabel={typeDisplayLabel}
-            overlayContent={typeDisplayLabel}
-            showAllOption
-            allOptionLabel='All'
-            className='w-full'
+          <ChipDropdown
+            aria-label='File type'
+            align='start'
+            options={FILE_TYPE_OPTIONS}
+            multiple
+            value={typeFilter}
+            onChange={setTypeFilter}
+            fullWidth
           />
         </ResourceFilterSection>
         <ResourceFilterSection label='Size'>
-          <ChipCombobox
+          <ChipDropdown
+            aria-label='Size'
+            align='start'
             options={[
               { value: 'small', label: 'Small (< 1 MB)' },
               { value: 'medium', label: 'Medium (1–10 MB)' },
               { value: 'large', label: 'Large (> 10 MB)' },
             ]}
-            multiSelect
-            multiSelectValues={sizeFilter}
-            onMultiSelectChange={setSizeFilter}
-            overlayLabel={sizeDisplayLabel}
-            overlayContent={sizeDisplayLabel}
-            showAllOption
-            allOptionLabel='All'
-            className='w-full'
+            multiple
+            value={sizeFilter}
+            onChange={setSizeFilter}
+            displayLabel={sizeFilter.length === 1 ? SIZE_SHORT_LABELS[sizeFilter[0]] : undefined}
+            fullWidth
           />
         </ResourceFilterSection>
-        {memberOptions.length > 0 && (
-          <ResourceFilterSection label='Uploaded by'>
-            <ChipCombobox
-              options={memberOptions}
-              multiSelect
-              multiSelectValues={uploadedByFilter}
-              onMultiSelectChange={setUploadedByFilter}
-              overlayLabel={uploadedByDisplayLabel}
-              overlayContent={uploadedByDisplayLabel}
-              searchable
-              searchPlaceholder='Search members...'
-              showAllOption
-              allOptionLabel='All'
-              className='w-full'
-            />
-          </ResourceFilterSection>
-        )}
-        {isFilteringFiles && (
-          <Button
-            variant='ghost'
-            onClick={clearFileFilters}
-            className='h-[32px] w-full text-caption hover-hover:bg-[var(--surface-active)]'
-          >
-            Clear all filters
-          </Button>
-        )}
+        <OwnerFilterSection
+          owners={owners}
+          value={uploadedByFilter}
+          onChange={setUploadedByFilter}
+        />
       </ResourceFilterPanel>
-    )
-  }, [
-    typeFilter,
-    sizeFilter,
-    uploadedByFilter,
-    memberOptions,
-    membersById,
-    isFilteringFiles,
-    setTypeFilter,
-    setSizeFilter,
-    setUploadedByFilter,
-    clearFileFilters,
-  ])
+    ),
+    [
+      typeFilter,
+      sizeFilter,
+      uploadedByFilter,
+      owners,
+      isFilteringFiles,
+      setTypeFilter,
+      setSizeFilter,
+      setUploadedByFilter,
+      clearFileFilters,
+    ]
+  )
 
   /** Stable identity so the memoized `Resource.Options` can bail; an inline object cannot. */
   const filterConfig = useMemo(() => ({ content: filterContent }), [filterContent])
@@ -2104,36 +1955,22 @@ function FilesContent() {
   const filterTags: FilterTag[] = useMemo(() => {
     const tags: FilterTag[] = []
     if (typeFilter.length > 0) {
-      const typeLabels: Record<string, string> = {
-        document: 'Documents',
-        image: 'Images',
-        audio: 'Audio',
-        video: 'Video',
-      }
-      const label =
-        typeFilter.length === 1
-          ? `Type: ${typeLabels[typeFilter[0]]}`
-          : `Type: ${typeFilter.length} selected`
-      tags.push({ label, onRemove: () => setTypeFilter([]) })
+      tags.push({
+        label: filterTagLabel('File type', typeFilter, FILE_TYPE_OPTIONS),
+        onRemove: () => setTypeFilter([]),
+      })
     }
     if (sizeFilter.length > 0) {
-      const sizeLabels: Record<string, string> = {
-        small: 'Small',
-        medium: 'Medium',
-        large: 'Large',
-      }
-      const label =
-        sizeFilter.length === 1
-          ? `Size: ${sizeLabels[sizeFilter[0]]}`
-          : `Size: ${sizeFilter.length} selected`
-      tags.push({ label, onRemove: () => setSizeFilter([]) })
+      tags.push({
+        label: filterTagLabel('Size', sizeFilter, (size) => SIZE_SHORT_LABELS[size]),
+        onRemove: () => setSizeFilter([]),
+      })
     }
     if (uploadedByFilter.length > 0) {
-      const label =
-        uploadedByFilter.length === 1
-          ? `Uploaded by: ${membersById.get(uploadedByFilter[0])?.name ?? '1 member'}`
-          : `Uploaded by: ${uploadedByFilter.length} members`
-      tags.push({ label, onRemove: () => setUploadedByFilter([]) })
+      tags.push({
+        label: filterTagLabel('Owner', uploadedByFilter, (id) => membersById.get(id)?.name),
+        onRemove: () => setUploadedByFilter([]),
+      })
     }
     return tags
   }, [
@@ -2153,9 +1990,12 @@ function FilesContent() {
     error,
     search: debouncedSearchTerm,
     filterCount: filterTags.length,
-    folderId: currentFolderId,
     foldersResolved,
   })
+
+  const fileListLoadError = error && (fileListBlocked || !fileList.isFetchNextPageError) && (
+    <QueryLoadError query={fileList} fallback="Couldn't load files" />
+  )
 
   const clearSearchAndFilters = () => {
     setSearchTerm('')
@@ -2166,30 +2006,25 @@ function FilesContent() {
 
   if (fileIdFromRoute && !selectedFile && selectedFileRecord.isPending) {
     return (
-      <Resource>
-        <Resource.Header icon={FILES_HEADER.rootIcon} breadcrumbs={loadingBreadcrumbs} />
-        <div className='flex flex-1 items-center justify-center bg-[var(--bg)]'>
-          <Loader className='size-[20px] text-[var(--text-secondary)]' animate />
-        </div>
-      </Resource>
+      <ResourceChromeFallback
+        breadcrumbs={loadingBreadcrumbs}
+        loadingLabel='Loading file…'
+        optionsTrailing={PENDING_DOWNLOAD_CHIP}
+      />
     )
   }
 
+  const fileLoadError = selectedFileRecord.error && (
+    <QueryLoadError query={selectedFileRecord} fallback="Couldn't load file" />
+  )
+
   if (routedFile === 'failed') {
+    if (isNotFoundRead(selectedFileRecord)) return <ErrorShell title='File not found' />
     return (
       <Resource>
-        <Resource.Header icon={FILES_HEADER.rootIcon} breadcrumbs={loadingBreadcrumbs} />
-        <div className='flex flex-1 items-center justify-center bg-[var(--bg)]'>
-          <EmptyState
-            title='Failed to load file'
-            description={getErrorMessage(selectedFileRecord.error, 'Try again in a moment.')}
-            action={
-              <Chip variant='border' onClick={() => void selectedFileRecord.refetch()}>
-                Try again
-              </Chip>
-            }
-          />
-        </div>
+        <Resource.Header breadcrumbs={loadingBreadcrumbs} />
+        <Resource.Options inert trailing={PENDING_DOWNLOAD_CHIP} />
+        {fileLoadError}
       </Resource>
     )
   }
@@ -2199,42 +2034,65 @@ function FilesContent() {
       <>
         {/* The room provider scopes "who's in this file" presence to the open document: the
             editor (inside FileViewer) publishes the server-authenticated roster and the
-            header's FileDocAvatars reads it — both must be descendants. */}
+            control bar's FileDocAvatars reads it — both must be descendants. */}
         <FileDocRoomProvider>
-          <Resource>
-            <Resource.Header
-              icon={FILES_HEADER.rootIcon}
-              breadcrumbs={fileDetailBreadcrumbs}
-              actions={fileActions}
-              aside={<FileDocAvatars />}
-            />
-            <FileViewer
-              key={selectedFile.id}
-              file={selectedFile}
-              workspaceId={workspaceId}
-              canEdit={canEdit}
-              previewMode={previewMode}
-              autoFocus={isNewFile || justCreatedFileIdRef.current === selectedFile.id}
-              onDirtyChange={setIsDirty}
-              onSaveStatusChange={handleSaveStatusChange}
-              saveRef={saveRef}
-              downloadSourceRef={downloadSourceRef}
-              discardRef={discardRef}
-              collaborative
-              onDeriveTitleFromHeading={handleDeriveTitleFromHeading}
-              enableFind
-            />
+          <FileControlsProvider leadsBar={!viewModeOptions}>
+            <Resource>
+              <Resource.Header
+                breadcrumbs={fileDetailBreadcrumbs}
+                trailActions={fileTrailActions}
+              />
+              <Resource.Options
+                aside={
+                  viewModeOptions ? (
+                    <ChipSwitch
+                      aria-label='View mode'
+                      options={viewModeOptions}
+                      value={previewMode}
+                      onChange={setPreviewMode}
+                    />
+                  ) : undefined
+                }
+                asideEnd={<FileControlsSlot />}
+                trailing={
+                  <>
+                    <FileDocAvatars />
+                    <SettingsActionChip
+                      action={{
+                        label: 'Download',
+                        icon: Download,
+                        onSelect: handleDownloadSelected,
+                      }}
+                      mobileIconOnly
+                    />
+                  </>
+                }
+              />
+              {fileLoadError}
+              <FileViewer
+                key={selectedFile.id}
+                file={selectedFile}
+                workspaceId={workspaceId}
+                canEdit={hasEditRole}
+                previewMode={previewMode}
+                autoFocus={isNewFile || justCreatedFileIdRef.current === selectedFile.id}
+                onDirtyChange={setIsDirty}
+                onSaveStatusChange={handleSaveStatusChange}
+                saveRef={saveRef}
+                downloadSourceRef={downloadSourceRef}
+                discardRef={discardRef}
+                collaborative
+                onDeriveTitleFromHeading={handleDeriveTitleFromHeading}
+                enableFind
+              />
 
-            <ChipConfirmModal
-              open={showUnsavedChangesAlert}
-              onOpenChange={setShowUnsavedChangesAlert}
-              srTitle='Unsaved changes'
-              title='Unsaved changes'
-              text='Discard your unsaved changes?'
-              dismissLabel='Keep editing'
-              confirm={{ label: 'Discard changes', onClick: handleDiscardChanges }}
-            />
-          </Resource>
+              <UnsavedChangesModal
+                open={showUnsavedChangesAlert}
+                onOpenChange={setShowUnsavedChangesAlert}
+                onDiscard={handleDiscardChanges}
+              />
+            </Resource>
+          </FileControlsProvider>
         </FileDocRoomProvider>
 
         <DeleteConfirmModal
@@ -2244,7 +2102,6 @@ function FilesContent() {
           fileCount={deleteTarget?.fileIds.length ?? 0}
           folderCount={deleteTarget?.folderIds.length ?? 0}
           onDelete={handleDelete}
-          isPending={deleteFile.isPending || bulkArchiveItems.isPending}
         />
 
         {shareModal}
@@ -2258,7 +2115,6 @@ function FilesContent() {
    * this re-reads on the render that shows it.
    */
   const contextMenuItem = contextMenuItemRef.current
-  const isSingleFileSelected = selectedFileIds.length === 1 && selectedFolderIds.length === 0
   const isContextMenuItemPinned = contextMenuItem
     ? (contextMenuItem.kind === 'folder' ? pinnedFolderIds : pinnedFileIds).has(contextMenuItem.id)
     : false
@@ -2266,43 +2122,46 @@ function FilesContent() {
   return (
     <div
       className='relative flex h-full flex-col overflow-hidden'
-      onDragEnter={canEdit ? handleDragEnter : undefined}
-      onDragLeave={canEdit ? handleDragLeave : undefined}
-      onDragOver={canEdit ? handleDragOver : undefined}
-      onDrop={canEdit ? handleDrop : undefined}
+      onDragEnter={hasEditRole ? handleDragEnter : undefined}
+      onDragLeave={hasEditRole ? handleDragLeave : undefined}
+      onDragOver={hasEditRole ? handleDragOver : undefined}
+      onDrop={hasEditRole ? handleDrop : undefined}
     >
       <Resource onContextMenu={handleContentContextMenu}>
         <Resource.Header
-          icon={FILES_HEADER.rootIcon}
           title={FILES_HEADER.rootLabel}
           breadcrumbs={listBreadcrumbs}
+          trailActions={listFolderActions}
           breadcrumbDrop={rowDragDropConfig.breadcrumb}
-          actions={headerActionsConfig}
         />
         <Resource.Options
           search={searchConfig}
           sort={sortConfig}
           filterTags={filterTags}
           filter={filterConfig}
+          selection={selectionActions}
+          actions={pageActions}
         />
+        {fileListLoadError}
+        {foldersQuery.error ? (
+          <QueryLoadError query={foldersQuery} fallback="Couldn't load folders" />
+        ) : null}
         <Resource.Table
-          columns={isSearching ? SEARCH_COLUMNS : COLUMNS}
+          columns={isSearching ? SEARCH_COLUMNS : FILE_COLUMNS}
           rows={displayRows}
           apiRef={tableApiRef}
           virtualized
           onLoadMore={fileList.loadMore}
-          hasMore={fileList.hasNextPage}
+          hasMore={Boolean(fileListData) && fileList.hasNextPage}
           isLoadingMore={fileList.isFetchingNextPage}
           isFetching={fileList.isFetching}
           loadMoreFailed={fileList.isFetchNextPageError}
           emptyState={
             listState === 'empty' ? (
-              <FilesEmptyState
-                onUpload={handleUploadClick}
-                uploadDisabled={uploading || !canEdit}
-              />
+              'No files yet'
             ) : listState === 'no-results' ? (
               <ResourceNoResults
+                noun='files'
                 search={debouncedSearchTerm}
                 filterCount={filterTags.length}
                 onClear={clearSearchAndFilters}
@@ -2327,26 +2186,13 @@ function FilesContent() {
                   count={findMatchIds.length}
                   currentIndex={Math.min(findIndex, Math.max(0, findMatchIds.length - 1))}
                   truncated={false}
-                  isLoading={false}
                   inputRef={findInputRef}
                 />
               )}
-              <ResourceActionBar
-                selectedCount={selectedRowIds.size}
-                onDownload={
-                  canDownloadArchive || isSingleFileSelected ? handleBulkDownload : undefined
-                }
-                onMove={canEdit ? handleContextMenuMove : undefined}
-                moveOptions={canEdit ? contextMenuMoveOptions : undefined}
-                onDelete={canEdit ? handleBulkDelete : undefined}
-                isLoading={
-                  bulkArchiveItems.isPending || moveItems.isPending || isDownloadingArchive
-                }
-              />
               {isDraggingOver ? (
-                <div className='pointer-events-none absolute inset-0 z-[var(--z-dropdown)] flex flex-col items-center justify-center gap-2 border border-dashed border-[var(--brand-secondary)] bg-[var(--white)] transition-colors dark:bg-[var(--surface-4)]'>
-                  <Upload className='size-5 text-[var(--brand-secondary)]' />
-                  <p className='text-sm text-[var(--brand-secondary)]'>Drop to upload</p>
+                <div className='pointer-events-none absolute inset-0 z-[var(--z-dropdown)] flex flex-col items-center justify-center gap-2 border border-dashed border-[var(--brand-blue)] bg-[var(--surface-popup)] transition-colors'>
+                  <Upload className='size-5 text-[var(--brand-blue)]' />
+                  <p className='text-sm text-[var(--brand-blue)]'>Drop to upload</p>
                 </div>
               ) : null}
             </>
@@ -2354,23 +2200,19 @@ function FilesContent() {
         />
       </Resource>
 
-      <FilesListContextMenu
-        isOpen={isListContextMenuOpen}
+      <PositionedMenu
+        open={isListContextMenuOpen}
         position={listContextMenuPosition}
         onClose={closeListContextMenu}
-        onCreateFile={handleCreateFile}
-        onCreateFolder={handleCreateFolder}
-        onUploadFile={handleListUploadFile}
-        disableCreate={uploading || creatingFile || !canEdit}
-        disableCreateFolder={createFolder.isPending || !canEdit}
-        disableUpload={uploading || !canEdit}
+        actions={pageActions}
       />
 
       <FileRowContextMenu
         isOpen={isContextMenuOpen}
         position={contextMenuPosition}
         onClose={closeContextMenu}
-        onOpen={handleContextMenuOpen}
+        onOpenInNewTab={handleContextMenuOpenInNewTab}
+        onCopyId={handleContextMenuCopyId}
         onCopyLink={contextMenuItem?.kind === 'file' ? handleContextMenuCopyLink : undefined}
         onDownload={
           canDownloadArchive || (selectedRowIds.size <= 1 && contextMenuItem?.kind === 'file')
@@ -2381,7 +2223,7 @@ function FilesContent() {
         onDelete={handleContextMenuDelete}
         onMove={handleContextMenuMove}
         onShare={
-          canEdit &&
+          hasEditRole &&
           contextMenuItem?.kind === 'file' &&
           canOpenFileShare(contextMenuItem.file, isCapabilityAllowed)
             ? handleContextMenuShare
@@ -2390,7 +2232,7 @@ function FilesContent() {
         onTogglePin={handleContextMenuTogglePin}
         pinned={isContextMenuItemPinned}
         moveOptions={contextMenuMoveOptions}
-        canEdit={canEdit}
+        canEdit={hasEditRole}
         selectedCount={selectedRowIds.size}
       />
 
@@ -2401,26 +2243,20 @@ function FilesContent() {
         fileCount={deleteTarget?.fileIds.length ?? 0}
         folderCount={deleteTarget?.folderIds.length ?? 0}
         onDelete={handleDelete}
-        isPending={deleteFile.isPending || bulkArchiveItems.isPending}
       />
 
       <ChipConfirmModal
-        open={Boolean(extractTarget)}
-        onOpenChange={(open) => !open && setExtractTargetId(null)}
-        title='Unzip archive?'
+        open={showExtractConfirm}
+        onOpenChange={setShowExtractConfirm}
+        title={`Unzip ${extractTarget?.name ?? 'archive'}`}
         defaultAction='confirm'
-        text={[
-          'Unzip ',
-          { text: extractTarget?.name ?? 'this archive', bold: true },
-          ' into a new folder next to it.',
-        ]}
+        text='Its contents are unzipped into a new folder next to it'
         confirm={{
           label: 'Unzip',
-          onClick: () => void handleExtract(),
+          onClick: handleExtract,
           variant: 'primary',
-          pending: extractFile.isPending,
-          pendingLabel: 'Unzipping...',
-          disabled: !canEdit,
+          pendingLabel: 'Unzipping…',
+          disabled: !hasEditRole,
         }}
       />
 
@@ -2431,7 +2267,7 @@ function FilesContent() {
         type='file'
         className='hidden'
         onChange={handleFileChange}
-        disabled={uploading || !canEdit}
+        disabled={uploading || !hasEditRole}
         multiple
       />
     </div>

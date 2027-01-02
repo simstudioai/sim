@@ -28,8 +28,8 @@ const NO_LOG_FIELD_PROJECTION: LogFieldProjection = {
 /**
  * Who a log projection is decided about, or `null` when no group applies. Deliberately not the
  * attribution id a use case carries: an executor delegation names the run's actor but carries
- * none of their capabilities, and an API key is held to its workspace's group with no one's
- * grants — `workspaceCapabilitySubject` in `@/lib/core/application`, the rule the funnel applies.
+ * none of their capabilities, and an API key is held to its workspace's group and grants, with
+ * no person's own — `workspaceCapabilitySubject` in `@/lib/core/application`, the rule the funnel applies.
  * Every log surface holding a `Principal` derives its subject here.
  */
 export function logProjectionViewer(principal: Principal): LogProjectionViewer | null {
@@ -37,8 +37,8 @@ export function logProjectionViewer(principal: Principal): LogProjectionViewer |
 }
 
 /**
- * The person a log projection is decided about, `null` for an API key (the workspace's group
- * alone), and whether their access grants count.
+ * The person a log projection is decided about, `null` for an API key, and whether that person's
+ * own access grants count. The workspace's group and its workspace grants apply either way.
  */
 export interface LogProjectionViewer {
   userId: string | null
@@ -48,8 +48,8 @@ export interface LogProjectionViewer {
 /**
  * The projection the workspace's permission group imposes on its logs. `viewerUserId` is the
  * person viewing, whose grants count when `options.grants` says so, or `null` for a caller with no
- * person, such as an API key, held to the group alone. A caller no group governs does not call
- * this; see {@link resolveViewerLogFieldProjection}.
+ * person, such as an API key, held to the workspace's group and grants. A caller no group governs
+ * does not call this; see {@link resolveViewerLogFieldProjection}.
  *
  * The one place the two capabilities are read, so the internal/v2 detail path
  * and the v1 public API cannot drift: two copies of a redaction rule is how one

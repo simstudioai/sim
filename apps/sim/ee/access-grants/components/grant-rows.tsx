@@ -1,51 +1,45 @@
 'use client'
 
+import { ActivityRow, Badge } from '@sim/emcn'
 import { describeEnd } from '@/lib/access-grants/end-date'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { formatPeople, formatPlaces, plural } from '@/ee/access-grants/lib/counts'
+import { countLabel } from '@/lib/core/utils/count-label'
+import { formatPlaces } from '@/ee/access-grants/lib/counts'
 import type { AccessGrant } from '@/hooks/queries/access-grants'
 
-/** People, items, where and until when, for a grant's list row. */
+/** Who or which workspaces, items, where and until when, for a grant's list row. */
 function summarizeGrant(grant: AccessGrant): string {
-  return [
-    grant.directoryGroup
-      ? `${formatPeople(grant.memberCount)} + ${grant.directoryGroup.displayName}`
-      : formatPeople(grant.memberCount),
-    plural(grant.items.length, 'item'),
-    formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length),
-    describeEnd(grant.endsAt, ''),
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const places = formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)
+  const items = countLabel(grant.items.length, 'item')
+  const people = countLabel(grant.memberCount, 'person', 'people')
+  const reach =
+    grant.audience === 'workspaces'
+      ? [places, items]
+      : [
+          grant.directoryGroup ? `${people} + ${grant.directoryGroup.displayName}` : people,
+          items,
+          places,
+        ]
+  return [...reach, describeEnd(grant.endsAt, '')].filter(Boolean).join(' · ')
 }
 
-interface GrantRowsProps {
-  grants: AccessGrant[]
+interface GrantRowProps {
+  grant: AccessGrant
   onOpen: (grantId: string) => void
 }
 
-/** Grants as list rows: name, reason, and who, what, where and until when. */
-export function GrantRows({ grants, onOpen }: GrantRowsProps) {
+/** One grant as a selectable list row that opens the grant. */
+export function GrantRow({ grant, onOpen }: GrantRowProps) {
   return (
-    <div className={RESOURCE_LIST_STACK}>
-      {grants.map((grant) => (
-        <SettingsResourceRow
-          key={grant.id}
-          title={grant.name}
-          description={grant.reason}
-          badge={
-            <span className='text-caption whitespace-nowrap text-[var(--text-muted)] tabular-nums'>
-              {summarizeGrant(grant)}
-            </span>
-          }
-          onClick={() => onOpen(grant.id)}
-          clickLabel={`Open ${grant.name}`}
-          navigable
-        />
-      ))}
-    </div>
+    <ActivityRow
+      title={grant.name}
+      detail={grant.reason || undefined}
+      textMetadata={
+        <span className='flex items-center gap-2'>
+          {grant.audience === 'workspaces' && <Badge>Workspace</Badge>}
+          <span className='tabular-nums'>{summarizeGrant(grant)}</span>
+        </span>
+      }
+      onOpen={() => onOpen(grant.id)}
+    />
   )
 }

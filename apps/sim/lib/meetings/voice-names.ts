@@ -294,9 +294,44 @@ function firstEndingAfter(spans: readonly Span[], atMs: number): number {
   return low
 }
 
-/** A name as two apps or accounts might spell it alike. */
-function comparable(name: string): string {
-  return name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US')
+/**
+ * A name as two apps, accounts or voices might spell it alike, whatever its case or Latin accents.
+ * Only accents on Latin letters go: other scripts' marks, like Japanese voicing or Cyrillic ё,
+ * tell names apart.
+ */
+export function comparable(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1')
+    .normalize('NFKC')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('en-US')
+}
+
+/** A run of letters, marks and digits: "O'Connor" and "Jean-Luc" are two words each. */
+export const NAME_WORD = /[\p{L}\p{M}\p{N}]+/gu
+
+/** The words of a name, as {@link comparable} spells them. */
+export function nameWords(name: string): string[] {
+  return (name.match(NAME_WORD) ?? []).map(comparable)
+}
+
+/** A name as two spellings of it share: its {@link nameWords}, "O’Connor" and "O'Connor" alike. */
+export function nameKey(name: string): string {
+  return nameWords(name).join(' ')
+}
+
+/**
+ * Every name a person goes by, as {@link nameKey} spells it: each run of words in their name, so
+ * "Jean-Luc Picard" goes by "Jean-Luc", "Luc Picard" and "Picard" as well as the whole of it.
+ */
+export function namesGoneBy(name: string): Set<string> {
+  const words = nameWords(name)
+  const names = new Set<string>()
+  for (let from = 0; from < words.length; from++)
+    for (let to = from + 1; to <= words.length; to++) names.add(words.slice(from, to).join(' '))
+  return names
 }
 
 function overlap(a: Span, b: Span): number {

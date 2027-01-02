@@ -1,3 +1,4 @@
+import { smoothScrollBehavior } from '@sim/emcn'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { EditorView } from '@tiptap/pm/view'
 import GithubSlugger from 'github-slugger'
@@ -27,6 +28,6 @@ export function scrollToHeading(view: EditorView, fragment: string): boolean {
   if (pos < 0) return false
   const target = slug ? view.nodeDOM(pos) : view.dom
   if (!(target instanceof HTMLElement)) return false
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  target.scrollIntoView({ behavior: smoothScrollBehavior(), block: 'start' })
   return true
 }

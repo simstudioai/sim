@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Chip, ChipLink, cn } from '@sim/emcn'
+import { useMemo, useState } from 'react'
+import { ChipLink, EmptyLine, textLinkClass } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { ActivityStatus } from '@/components/ui/activity-status'
+import { readableData } from '@/lib/api/client/errors'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { useSession } from '@/lib/auth/client'
-import { type ResourceScope, resourceScopeKey } from '@/lib/core/resource-scope'
+import { resourceScopeKey } from '@/lib/core/resource-scope'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SearchFilters } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results/search-filters'
 import {
@@ -32,18 +34,14 @@ const UNSEARCHED_STATUSES: ReadonlySet<string> = new Set([
   'reconnect',
 ])
 
-type KnowledgeSearchResultsProps = (
-  { workspaceId: string; scope?: never } | { scope: ResourceScope; workspaceId?: never }
-) &
-  Omit<SearchResultsProps, 'scope' | 'suppliedFilters'> & {
-    /** A tool-owned search keeps its exact scope instead of inheriting page filters. */
-    filters?: WorkspaceSearchFilters
-  }
+type KnowledgeSearchResultsProps = Omit<SearchResultsProps, 'suppliedFilters'> & {
+  /** A tool-owned search keeps its exact scope instead of inheriting page filters. */
+  filters?: WorkspaceSearchFilters
+}
 
 /** A new query or access scope starts a fresh search and rolling-date anchor. */
 export function KnowledgeSearchResults({
-  workspaceId,
-  scope: suppliedScope,
+  scope,
   query,
   filters: suppliedFilters,
   topK,
@@ -51,14 +49,12 @@ export function KnowledgeSearchResults({
   reuseFreshResult,
   onSummarize,
   onAskAssistant,
-  onSearchChange,
+  onClearSearch,
 }: KnowledgeSearchResultsProps) {
-  const scope: ResourceScope = suppliedScope ?? { kind: 'workspace', workspaceId: workspaceId! }
   const { data: session } = useSession()
   const trimmed = query.trim()
-  const Results = LiveSearchResults
   return (
-    <Results
+    <LiveSearchResults
       key={JSON.stringify([resourceScopeKey(scope), session?.user?.id, trimmed])}
       scope={scope}
       query={trimmed}
@@ -68,7 +64,7 @@ export function KnowledgeSearchResults({
       reuseFreshResult={reuseFreshResult}
       onSummarize={onSummarize}
       onAskAssistant={onAskAssistant}
-      onSearchChange={onSearchChange}
+      onClearSearch={onClearSearch}
     />
   )
 }
@@ -83,41 +79,29 @@ function LiveSearchResults({
   reuseFreshResult,
   onSummarize,
   onAskAssistant,
-  onSearchChange,
+  onClearSearch,
 }: SearchResultsProps) {
   const [hasShownFilters, setHasShownFilters] = useState(false)
   const [searchedAt] = useState(() => Date.now())
-  const [params] = useQueryStates(searchFilterParsers, resourceUrlKeys)
+  const [params, setParams] = useQueryStates(searchFilterParsers, resourceUrlKeys)
   const filters = useMemo(
     () => suppliedFilters ?? searchFiltersFromParams(params, searchedAt),
     [suppliedFilters, params.source, params.updated, params.from, params.to, searchedAt]
   )
   const awaitingRange =
     !suppliedFilters && params.updated === 'custom' && !(params.from && params.to)
-  const { data, isPending, isFetching, isError, refetch } = useWorkspaceKnowledgeSearch(
+  const search = useWorkspaceKnowledgeSearch(
     scope,
     awaitingRange ? '' : query,
     filters,
     topK ?? 20,
-    { nativeQueries, reuseFreshResult }
+    {
+      nativeQueries,
+      reuseFreshResult,
+    }
   )
-  useEffect(() => {
-    onSearchChange?.({
-      scope,
-      query,
-      filters,
-      ...(topK ? { topK } : {}),
-      ...(nativeQueries ? { nativeQueries } : {}),
-    })
-  }, [
-    scope.kind,
-    scope.kind === 'organization' ? scope.organizationId : scope.workspaceId,
-    query,
-    filters,
-    topK,
-    nativeQueries,
-    onSearchChange,
-  ])
+  const { isPending, isFetching, isError } = search
+  const data = readableData(search)
   const showFilters = hasShownFilters || data !== undefined || awaitingRange || isError
   if (showFilters && !hasShownFilters) setHasShownFilters(true)
   const documents = groupResultsByDocument(data?.results ?? [])
@@ -129,7 +113,7 @@ function LiveSearchResults({
       <button
         type='button'
         onClick={() => onAskAssistant(query, filters)}
-        className='text-[var(--text-body)] underline underline-offset-2 transition-colors hover-hover:text-[var(--text-primary)]'
+        className={textLinkClass}
       >
         {label}
       </button>
@@ -145,56 +129,52 @@ function LiveSearchResults({
       ...(filters.source ? [filters.source] : []),
     ]),
   ]
+  const filterCount = suppliedFilters
+    ? 0
+    : Number(Boolean(params.source)) + Number(params.updated !== 'any')
+  /** Pending covers the wait for the session too, so the view never sits blank under the field. */
+  const searching = !awaitingRange && !isError && (isFetching || isPending)
   return (
-    <div aria-busy={!awaitingRange && isFetching} className='flex flex-col'>
-      {!awaitingRange && isFetching && (
-        <div className='px-2 py-2'>
+    <div aria-busy={searching} className='flex flex-col'>
+      {searching && (
+        <div className='py-2'>
           <ActivityStatus label={isPending ? 'Searching' : 'Updating results'} isActive />
         </div>
       )}
-      {(awaitingRange || isError) && (
-        <div className='flex items-center gap-2 px-2 py-2'>
-          {awaitingRange ? (
-            <p className='text-caption'>Choose the days to search.</p>
+      {awaitingRange && <EmptyLine>Select date range</EmptyLine>}
+      {isError && <QueryLoadError query={search} fallback="Couldn't run search" />}
+      {!suppliedFilters && showFilters && <SearchFilters sourceTypes={sources} />}
+      {foundNothing && (
+        <div role='status' className='py-2 text-sm text-[var(--text-muted)]'>
+          {onClearSearch ? (
+            <ResourceNoResults
+              noun='results'
+              search={query}
+              filterCount={filterCount}
+              onClear={() => {
+                if (filterCount > 0) void setParams(null)
+                onClearSearch()
+              }}
+            />
           ) : (
-            <p role='status' className='text-caption text-[var(--text-muted)]'>
-              Search couldn’t run.
-            </p>
+            'No matching results'
           )}
-          {isError && (
-            <Chip variant='border' onClick={() => void refetch()}>
-              Try again
-            </Chip>
+          {!complete && <p>Some apps weren't fully searched</p>}
+          {onAskAssistant && (
+            <p>
+              {questionLike ? (
+                <>Try fewer keywords, or {askAssistant('ask Assistant')}</>
+              ) : (
+                <>Or {askAssistant('ask Assistant')}</>
+              )}
+            </p>
           )}
         </div>
       )}
-      {!suppliedFilters && showFilters && <SearchFilters sourceTypes={sources} />}
-      {foundNothing && (
-        <p
-          role='status'
-          className={cn(
-            'px-2 py-2 text-caption text-[var(--text-muted)]',
-            onAskAssistant && 'text-center'
-          )}
-        >
-          {complete
-            ? 'Search found no results.'
-            : 'Search found no results, but some apps weren’t fully searched.'}
-          {onAskAssistant &&
-            (questionLike ? (
-              <> Search matches keywords, so try fewer words or {askAssistant('ask Assistant')}.</>
-            ) : (
-              <> You can {askAssistant('ask Assistant')} instead.</>
-            ))}
-        </p>
-      )}
       {!isFetching && data?.live && accounts.length === 0 && (
-        <div className='flex items-center gap-2 px-2 py-2'>
-          <p role='status' className='text-caption text-[var(--text-muted)]'>
-            No connected apps are available for this search.
-          </p>
+        <div className='flex flex-wrap items-center gap-2 py-2 text-sm text-[var(--text-muted)]'>
+          <span role='status'>No connected apps for this search</span>
           <ChipLink
-            variant='border'
             href={
               scope.kind === 'organization'
                 ? organizationRoutes(scope.organizationId).integrations
@@ -206,22 +186,22 @@ function LiveSearchResults({
         </div>
       )}
       {someUnsearched && (documents.length > 0 || noneSearched) && (
-        <p role='status' className='px-2 py-1 text-caption text-[var(--text-muted)]'>
+        <p role='status' className='py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
           {noneSearched
-            ? 'Your apps couldn’t be searched.'
-            : 'Some apps couldn’t be searched. Showing available results.'}
+            ? "Couldn't search apps"
+            : "Some apps couldn't be searched. Results are partial"}
         </p>
       )}
       {!data?.live && data?.retrieval.status === 'partial' && (
-        <p className='px-2 py-1 text-caption text-[var(--text-muted)]'>
-          Results are incomplete. Try a narrower search.
+        <p className='py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
+          Results are incomplete. Try a narrower search
         </p>
       )}
       <div
         role='region'
         aria-label='Search results'
         aria-busy={isFetching}
-        className='flex flex-col'
+        className='-mx-2 flex flex-col'
         onKeyDown={handleResultsKeyDown}
       >
         {documents.map((result) => (
@@ -241,9 +221,9 @@ function LiveSearchResults({
           />
         ))}
       </div>
-      {settled && documents.length > 0 && questionLike && onAskAssistant && (
-        <p className='px-2 pt-3 pb-2 text-center text-caption text-[var(--text-muted)]'>
-          Search matches keywords. For a direct answer, {askAssistant('ask Assistant')}.
+      {settled && onAskAssistant && documents.length > 0 && questionLike && (
+        <p className='pt-3 pb-2 text-caption leading-4.5 text-[var(--text-muted)]'>
+          For a direct answer, {askAssistant('ask Assistant')}
         </p>
       )}
     </div>

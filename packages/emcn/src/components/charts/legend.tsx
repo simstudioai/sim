@@ -1,14 +1,7 @@
 'use client'
 
-import { Chip, cn } from '@sim/emcn'
-import { cva, type VariantProps } from 'class-variance-authority'
-
-const chartLegendVariants = cva('flex min-w-0 flex-1 gap-0.5', {
-  variants: {
-    layout: { column: 'flex-col', row: 'flex-wrap items-center' },
-  },
-  defaultVariants: { layout: 'column' },
-})
+import { cn } from '../../lib/cn'
+import { Chip } from '../chip/chip'
 
 export interface ChartLegendItem {
   id: string
@@ -17,7 +10,7 @@ export interface ChartLegendItem {
   value?: string
 }
 
-interface ChartLegendProps extends VariantProps<typeof chartLegendVariants> {
+interface ChartLegendProps {
   items: ChartLegendItem[]
   selectedId: string | null
   highlightedId: string | null
@@ -32,10 +25,9 @@ export function ChartLegend({
   highlightedId,
   onHighlight,
   onSelect,
-  layout,
 }: ChartLegendProps) {
   return (
-    <ul className={chartLegendVariants({ layout })}>
+    <ul className='flex min-w-0 flex-1 flex-wrap items-center gap-0.5'>
       {items.map((item) => (
         <li
           key={item.id}

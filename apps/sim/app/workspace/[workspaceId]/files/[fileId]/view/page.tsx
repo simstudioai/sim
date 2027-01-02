@@ -1,9 +1,14 @@
-import type { Metadata } from 'next'
-import { FileViewer } from './file-viewer'
+import { redirect } from 'next/navigation'
 
-export const metadata: Metadata = {
-  title: 'File',
-  robots: { index: false },
+interface FileViewRedirectProps {
+  params: Promise<{ workspaceId: string; fileId: string }>
 }
 
-export default FileViewer
+/**
+ * Old file links pointed here. The file page has the real viewer and the not-found state, and the
+ * workspace layout above both routes applies the same sign-in and membership checks.
+ */
+export default async function FileViewRedirect({ params }: FileViewRedirectProps) {
+  const { workspaceId, fileId } = await params
+  redirect(`/workspace/${encodeURIComponent(workspaceId)}/files/${encodeURIComponent(fileId)}`)
+}

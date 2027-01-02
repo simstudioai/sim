@@ -14,11 +14,11 @@ import {
   useRef,
   useState,
 } from 'react'
-import { cn, toast, writeTextToClipboard } from '@sim/emcn'
+import { cn, PanelResizer, type PanelResizerKey, toast, writeTextToClipboard } from '@sim/emcn'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { CodeEditor, type CodeEditorHandle } from '@/components/code-editor/code-editor'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import { formatShortcut } from '@/lib/core/utils/platform'
-import { readSeparatorKey } from '@/lib/core/utils/separator-keys'
 import {
   buildFileSelectionLabel,
   truncateSelectionText,
@@ -34,14 +34,18 @@ import {
   resolvePreviewType,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
-import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
+import {
+  FindButton,
+  useCodeFind,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 import { PreviewPanel } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-panel'
 import {
   FILE_LOAD_FAILED,
   PreviewError,
   PreviewLoadingFrame,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
-import { languageOverride } from '@/app/workspace/[workspaceId]/files/components/file-viewer/source-language'
+import { SaveConflictNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/save-conflict-notice'
+import { sourceLanguage } from '@/app/workspace/[workspaceId]/files/components/file-viewer/source-language'
 import { assessTextEditorPaste } from '@/app/workspace/[workspaceId]/files/components/file-viewer/text-editor-paste'
 import { useEditableFileContent } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-content'
 import { useSelectionCopyBridge } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-selection-copy-bridge'
@@ -53,10 +57,6 @@ const SPLIT_MIN_PCT = 20
 const SPLIT_MAX_PCT = 80
 const SPLIT_DEFAULT_PCT = 50
 const SPLIT_KEYBOARD_STEP_PCT = 5
-
-function isSaveShortcut(event: ReactKeyboardEvent): boolean {
-  return (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's'
-}
 
 interface TextEditorProps {
   file: WorkspaceFileRecord
@@ -79,6 +79,8 @@ interface TextEditorProps {
   isAgentEditing?: boolean
   disableStreamingAutoScroll: boolean
   previewContextKey?: string
+  /** Whether the open source claims Cmd/Ctrl+F. */
+  enableFind?: boolean
 }
 
 export const TextEditor = memo(function TextEditor({
@@ -99,6 +101,7 @@ export const TextEditor = memo(function TextEditor({
   isAgentEditing,
   disableStreamingAutoScroll,
   previewContextKey,
+  enableFind = false,
 }: TextEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<CodeEditorHandle>(null)
@@ -144,7 +147,6 @@ export const TextEditor = memo(function TextEditor({
     contentError,
     saveImmediately,
     hasConflict,
-    isReloading,
     reloadLatestContent,
     downloadDraft,
     encoding,
@@ -184,7 +186,7 @@ export const TextEditor = memo(function TextEditor({
   useEffect(() => {
     if (!isResizing) return
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       const container = containerRef.current
       if (!container) return
       const rect = container.getBoundingClientRect()
@@ -195,26 +197,24 @@ export const TextEditor = memo(function TextEditor({
       setSplitPct(Math.min(SPLIT_MAX_PCT, Math.max(SPLIT_MIN_PCT, pct)))
     }
 
-    const handleMouseUp = () => setIsResizing(false)
+    const handlePointerUp = () => setIsResizing(false)
 
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
+    document.addEventListener('pointermove', handlePointerMove)
+    document.addEventListener('pointerup', handlePointerUp)
+    document.addEventListener('pointercancel', handlePointerUp)
     document.body.style.cursor = 'ew-resize'
     document.body.style.userSelect = 'none'
 
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
+      document.removeEventListener('pointermove', handlePointerMove)
+      document.removeEventListener('pointerup', handlePointerUp)
+      document.removeEventListener('pointercancel', handlePointerUp)
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
     }
   }, [isResizing, sourceSide])
 
-  const handleSplitKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const key = readSeparatorKey(event)
-    if (!key) return
-    event.preventDefault()
-    event.stopPropagation()
+  const handleSplitStep = (key: PanelResizerKey) => {
     if (key === 'min' || key === 'max') {
       setSplitPct(key === 'min' ? SPLIT_MIN_PCT : SPLIT_MAX_PCT)
       return
@@ -235,7 +235,7 @@ export const TextEditor = memo(function TextEditor({
   )
 
   const handleSourceKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!isSaveShortcut(event)) return
+    if (!matchesShortcut(event, 's') && !matchesShortcut(event, 's', { shift: true })) return
     event.preventDefault()
     saveImmediately()
   }
@@ -259,8 +259,8 @@ export const TextEditor = memo(function TextEditor({
       multiCursorPaste: 'full',
     })
     if (admission.accepted) return true
-    toast.warning('Paste would make this file too large to edit', {
-      description: `You can edit files up to ${formatPasteLimit(PASTE_LIMITS.TEXT_EDITOR_BYTES)}. For larger content, import or replace the file.`,
+    toast.warning('Paste is too large', {
+      description: `Keep this under ${formatPasteLimit(PASTE_LIMITS.TEXT_EDITOR_BYTES)}`,
     })
     return false
   }
@@ -272,14 +272,14 @@ export const TextEditor = memo(function TextEditor({
    */
   const runClipboardCommand = (command: 'cut' | 'copy') => {
     editorRef.current?.focus()
-    if (!document.execCommand(command)) toast.error(`Failed to ${command}`)
+    if (!document.execCommand(command)) toast.error(`Couldn't ${command} text`)
   }
 
   const copyAll = async () => {
     try {
       await writeTextToClipboard(editorRef.current?.getText() ?? '')
     } catch {
-      toast.error('Failed to copy')
+      toast.error("Couldn't copy text")
     }
   }
 
@@ -289,7 +289,7 @@ export const TextEditor = memo(function TextEditor({
       text = await navigator.clipboard.readText()
     } catch {
       editorRef.current?.focus()
-      toast.error(`Failed to paste. Press ${formatShortcut('V')} to paste.`)
+      toast.error("Couldn't paste", { description: `Press ${formatShortcut('V')} to paste` })
       return
     }
     if (!text || !admitsPaste(text)) return
@@ -339,6 +339,8 @@ export const TextEditor = memo(function TextEditor({
       : previewMode
   const showEditor = effectiveMode !== 'preview'
   const showPreviewPane = effectiveMode !== 'editor'
+  const language = sourceLanguage(file)
+  const openFind = useCodeFind(enableFind && showEditor, editorRef, containerRef)
 
   if (isContentLoading) return <PreviewLoadingFrame className='flex flex-1 flex-col' />
 
@@ -352,12 +354,14 @@ export const TextEditor = memo(function TextEditor({
     <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
       {canEdit && isUnsupportedEncoding && <FileEncodingNotice />}
       {hasConflict && (
-        <FileSaveConflict
-          isReloading={isReloading}
+        <SaveConflictNotice
+          fileId={file.id}
+          fileName={file.name}
           reloadLatestContent={reloadLatestContent}
           downloadDraft={downloadDraft}
         />
       )}
+      {enableFind && showEditor && <FindButton onOpen={openFind} />}
       <div
         ref={containerRef}
         className={cn(
@@ -381,15 +385,16 @@ export const TextEditor = memo(function TextEditor({
             )}
           >
             <CodeEditor
-              key={file.id}
+              key={`${file.id}:${language}`}
               ref={editorRef}
               value={content}
               fileName={file.name}
-              language={languageOverride(file)}
+              language={language}
               readOnly={isEditorReadOnly}
               onChange={handleEditorChange}
               autoFocus={autoFocus}
               followOutput={isStreaming && !disableStreamingAutoScroll}
+              pageGutter
             />
           </div>
         )}
@@ -398,22 +403,21 @@ export const TextEditor = memo(function TextEditor({
             {showEditor && (
               <div className='relative shrink-0'>
                 <div className='h-full w-px bg-[var(--border)]' />
-                <div
-                  className='absolute top-0 -left-[3px] z-10 h-full w-[6px] cursor-col-resize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
-                  onMouseDown={() => setIsResizing(true)}
-                  onKeyDown={handleSplitKeyDown}
-                  tabIndex={0}
-                  role='separator'
-                  aria-orientation='vertical'
+                <PanelResizer
+                  className='absolute top-0 -left-0.75 z-10 h-full w-1.5'
+                  onPointerDown={(e) => {
+                    if (e.button === 0) setIsResizing(true)
+                  }}
+                  onStep={handleSplitStep}
                   aria-label='Resize split'
                   aria-controls={sourcePaneId}
                   aria-valuemin={SPLIT_MIN_PCT}
                   aria-valuemax={SPLIT_MAX_PCT}
-                  aria-valuenow={splitPct}
+                  value={splitPct}
                   aria-valuetext={`${Math.round(splitPct)}% source, ${Math.round(100 - splitPct)}% preview`}
                 />
                 {isResizing && (
-                  <div className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[0.5px] bg-[var(--selection)]' />
+                  <div className='pointer-events-none absolute top-0 z-20 h-full w-0.5 -translate-x-[0.5px] bg-[var(--selection)]' />
                 )}
               </div>
             )}

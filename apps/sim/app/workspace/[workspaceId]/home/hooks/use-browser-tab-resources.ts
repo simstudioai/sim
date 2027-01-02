@@ -22,6 +22,8 @@ function switchBrowserTab(tabId: string, scopeId: string): void {
 interface BrowserTabResourceOptions extends DesktopTabResourceOptions {
   /** Selects a tab the user asked for and opens the panel on it. */
   showResource: (resourceId: string) => void
+  /** Whether links clicked in the app open here: only the conversation on screen takes them. */
+  receivesLinks: boolean
 }
 
 /**
@@ -29,7 +31,7 @@ interface BrowserTabResourceOptions extends DesktopTabResourceOptions {
  * one per page. See {@link useDesktopTabResources} for the shared model.
  */
 export function useBrowserTabResources(options: BrowserTabResourceOptions): void {
-  const { scopeId, showResource } = options
+  const { scopeId, showResource, receivesLinks } = options
   const hasSession = useBrowserSessionStore((state) => state.sessions[scopeId] !== undefined)
   const browserTabs = useBrowserSessionStore(
     (state) => state.sessions[scopeId]?.tabs ?? EMPTY_BROWSER_TABS
@@ -67,6 +69,7 @@ export function useBrowserTabResources(options: BrowserTabResourceOptions): void
   // asked to see it, so it opens as their own choice rather than being offered
   // through the agent-activity policy.
   useEffect(() => {
+    if (!receivesLinks) return
     return onOpenInBrowserPanel((url) => {
       void openUrlInNewBrowserTab(url, scopeIdRef.current)
         .then((tabId) => {
@@ -78,5 +81,5 @@ export function useBrowserTabResources(options: BrowserTabResourceOptions): void
           })
         })
     })
-  }, [])
+  }, [receivesLinks])
 }

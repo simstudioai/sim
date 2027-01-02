@@ -95,7 +95,7 @@ When an environment variable is the complete JavaScript or Python expression, pr
 const apiKey = {{API_KEY}};
 ```
 
-Existing quoted and embedded forms are also supported, including `"{{API_KEY}}"`, `"Bearer {{API_KEY}}"`, and placeholders in template literals. Function and Custom Tool code use the same compiler at the execution boundary. It binds the secret separately from the source instead of pasting plaintext into your code, so quotes, backslashes, newlines, and string values such as `"123"` and `"true"` retain their exact contents and do not become JavaScript or Python literals of another type.
+Existing quoted and embedded forms are also supported, including `"{{API_KEY}}"`, `"Bearer {{API_KEY}}"`, and placeholders in template literals. Function and Custom Tool code bind the secret separately from the source instead of pasting it into your code, so quotes, backslashes, newlines, and string values such as `"123"` and `"true"` retain their exact contents and do not become JavaScript or Python literals of another type.
 
 ### Placeholders are always strings
 
@@ -133,7 +133,7 @@ Home remains literal: $HOME
 REQUEST
 ```
 
-Sim supplies the rendered heredoc privately while preserving the quoted delimiter's literal `$VAR`, backtick, and command-substitution behavior.
+The quoted delimiter still keeps `$VAR`, backticks, and command substitution literal.
 
 ## Outputs
 
@@ -220,23 +220,20 @@ pandoc
 graphviz
 ```
 
-Then choose the sandbox under the block's advanced **Sandbox** field. JavaScript without imports or file paths runs inside Sim and ignores the selection; all other code gets the sandbox's dependencies, system packages, and managed CLI tools, or only the Function base when none is selected. If a successful lookup confirms the selected sandbox was deleted, the block clears the selection; a failed lookup leaves it unchanged.
+Then choose the sandbox in the block's **Sandbox** field, under **Additional fields**. JavaScript without imports or file paths runs inside Sim and ignores the selection; all other code gets the sandbox's dependencies, system packages, and managed CLI tools, or only the Function base when none is selected. If a successful lookup confirms the selected sandbox was deleted, the block clears the selection; a failed lookup leaves it unchanged.
 
-Two sandboxes with the same language, dependency list, system packages, and managed
-CLI tools share one build, so duplicating a set costs nothing. Editing any part of
-that install specification starts a new build. Runs already in flight keep using
-the old one. Deleting a sandbox frees its build once nothing else uses it.
+Editing the language, dependencies, system packages, or managed CLI tools starts a
+new build. Runs already in flight keep using the old one.
 
 ### Build status
 
-Each sandbox specification is prebuilt into a reusable image, so runs pay no
-install cost. The status row in Settings shows **Queued**, **Building**,
+Each sandbox is prebuilt, so runs pay no install cost. The status row in Settings shows **Queued**, **Building**,
 **Ready**, or **Failed**. A failed build reports what went wrong — a package that
 does not exist, a version that has no match, a resolver conflict — with the
 installer log behind a disclosure.
 
 Running a block before its sandbox is **Ready** stops the run and shows the
-status. A failed build is retried periodically; **Retry build** on the failed
+status. A failed build is retried periodically; **Try again** on the failed
 status row retries it now, after you save or discard unsaved sandbox edits.
 
 On a self-hosted deployment using Daytona, dependencies, system packages, and
@@ -252,7 +249,6 @@ when the sandbox is built or prepared.
 
 The **Managed CLI tools** selector covers CLIs that need more than a normal APT
 installation, such as a pinned vendor archive, PATH setup, or command verification.
-Service and vendor CLIs are intentionally not part of the universal Function base.
 For example, after adding **Google Cloud CLI** to a sandbox, a Shell Function can
 run `bq` directly:
 
@@ -379,9 +375,7 @@ if __name__ == "__main__":
 
 ## Large inputs
 
-Sim hands a Function block its code, parameters, and resolved references in one request, so very large values are kept by reference rather than inlined.
-
-Prefer a narrow reference over a whole large value: use `<api.data.id>` instead of `<api.data>`. If a JavaScript function without imports does reference a whole large value, Sim rewrites it to a lazy server-side read automatically.
+Prefer a narrow reference over a whole large value: use `<api.data.id>` instead of `<api.data>`. If a JavaScript function without imports references a whole large value, Sim reads it on demand.
 
 This covers Loop and Parallel `results` over 8 MiB: the reference loads every iteration, up to 32 MiB in total. Assign it once at the top level of your code, then use it like any array:
 

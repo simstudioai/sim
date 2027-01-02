@@ -41,13 +41,19 @@ function ShellDialog({ configuration }: ShellDialogProps) {
     >
       <ChipModalHeader
         onClose={close}
-        className='[-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]'
+        className={cn(
+          !text && 'pb-6',
+          '[-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]'
+        )}
       >
         <span id='dialog-title'>{configuration.title}</span>
       </ChipModalHeader>
-      <ChipModalBody>
-        {text ? <ChipModalDescription id='dialog-message'>{text}</ChipModalDescription> : null}
-      </ChipModalBody>
+      {/* The body, not the header, so a message taller than the window's cap scrolls. */}
+      {text ? (
+        <ChipModalBody className='pt-1.5'>
+          <ChipModalDescription id='dialog-message'>{text}</ChipModalDescription>
+        </ChipModalBody>
+      ) : null}
       <ChipModalFooter
         defaultAction={defaultId === primaryId ? 'primary' : 'dismiss'}
         {...(buttons.length > 1
@@ -80,9 +86,8 @@ function ShellDialog({ configuration }: ShellDialogProps) {
 
 const container = document.getElementById('root')
 if (!container || !shellWindow) throw new Error('Dialog host is unavailable')
-void Promise.all([initializeShellPage(), shellWindow.getDialogConfiguration()]).then(
-  ([, configuration]) => {
-    document.title = configuration.title
-    createRoot(container).render(<ShellDialog configuration={configuration} />)
-  }
-)
+initializeShellPage()
+void shellWindow.getDialogConfiguration().then((configuration) => {
+  document.title = configuration.title
+  createRoot(container).render(<ShellDialog configuration={configuration} />)
+})

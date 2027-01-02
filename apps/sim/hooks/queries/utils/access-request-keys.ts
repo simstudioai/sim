@@ -1,4 +1,7 @@
-import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
+import type {
+  AccessRequestApplyOutcome,
+  AccessRequestGrantPlace,
+} from '@/lib/access-requests/schemas'
 import type {
   AccessRequestScope,
   AccessRequestStatus,
@@ -7,28 +10,45 @@ import type {
 
 export const ACCESS_REQUESTS_STALE_TIME = 15_000
 
+/** A discovery query without its offset, which the pages supply. */
+export type DiscoveryPagesQuery = DiscoverAccessRequestsQuery extends infer Query
+  ? Query extends unknown
+    ? Omit<Query, 'offset'>
+    : never
+  : never
+
 export const accessRequestKeys = {
   all: ['accessRequests'] as const,
   lists: () => [...accessRequestKeys.all, 'list'] as const,
-  mine: (scope: AccessRequestScope, offset: number, requestId?: string) =>
-    [...accessRequestKeys.lists(), 'mine', scope, offset, requestId ?? ''] as const,
-  organization: (
+  mine: (scope: AccessRequestScope, requestId: string) =>
+    [...accessRequestKeys.lists(), 'mine', scope, requestId] as const,
+  /** The viewer's requests a page at a time, for the settings list. */
+  minePages: (scope: AccessRequestScope) =>
+    [...accessRequestKeys.lists(), 'mine-pages', scope] as const,
+  /** An organization's requests a page at a time, for the review list. */
+  organizationPages: (
     organizationId: string,
-    offset: number,
     status: AccessRequestStatus | 'all',
-    search = ''
+    search: string
   ) =>
-    [...accessRequestKeys.lists(), 'organization', organizationId, offset, status, search] as const,
+    [...accessRequestKeys.lists(), 'organization-pages', organizationId, status, search] as const,
   discoveries: () => [...accessRequestKeys.all, 'discovery'] as const,
   discovery: (query: DiscoverAccessRequestsQuery) =>
     [...accessRequestKeys.discoveries(), query] as const,
+  /** The requestable catalog a page at a time; the query carries no offset. */
+  discoveryPages: (query: DiscoveryPagesQuery) =>
+    [...accessRequestKeys.discoveries(), 'pages', query] as const,
   details: () => [...accessRequestKeys.all, 'detail'] as const,
   organizationDetails: (organizationId: string) =>
     [...accessRequestKeys.details(), organizationId] as const,
   preview: (organizationId: string, requestId: string) =>
     [...accessRequestKeys.organizationDetails(organizationId), requestId] as const,
-  previewFor: (organizationId: string, requestId: string, outcome: AccessRequestApplyOutcome) =>
-    [...accessRequestKeys.preview(organizationId, requestId), outcome] as const,
+  previewFor: (
+    organizationId: string,
+    requestId: string,
+    outcome: AccessRequestApplyOutcome,
+    appliesIn?: AccessRequestGrantPlace
+  ) => [...accessRequestKeys.preview(organizationId, requestId), outcome, appliesIn ?? ''] as const,
   settings: (organizationId: string) =>
     [...accessRequestKeys.all, 'settings', organizationId] as const,
 }

@@ -26,7 +26,7 @@ const COPY: Record<TwoFactorChange, { preview: string; body: string }> = {
   },
   reset: {
     preview: 'An administrator reset two-factor authentication on your Sim account',
-    body: 'An administrator reset two-factor authentication on your Sim account and signed you out everywhere. If your organization requires two-factor authentication, you’ll set it up again the next time you sign in.',
+    body: "An administrator reset two-factor authentication on your Sim account and signed you out everywhere. If your organization requires two-factor authentication, you'll set it up again the next time you sign in.",
   },
 }
 

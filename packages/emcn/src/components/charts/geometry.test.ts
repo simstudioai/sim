@@ -1,24 +1,24 @@
+import { describe, expect, it } from 'vitest'
 import {
   formatTimeTick,
-  resolveBarTickValues,
+  resolveScaleTicks,
   resolveSpanMs,
   resolveTimeTickIndices,
-} from '@sim/emcn'
-import { describe, expect, it } from 'vitest'
+} from './geometry'
 
-describe('resolveBarTickValues', () => {
+describe('resolveScaleTicks', () => {
   it.each([
     [620_000, [0, 200_000, 400_000, 600_000, 800_000]],
     [1, [0, 1, 2]],
     [0.6, [0, 0.2, 0.4, 0.6, 0.8]],
   ])('keeps readable ticks and headroom above a peak of %s', (peak, expected) => {
-    expect(resolveBarTickValues(peak)).toEqual(expected)
+    expect(resolveScaleTicks(peak)).toEqual(expected)
   })
 
   it.each([Number.MIN_VALUE, 1e-323, 2e-323, 1.5e308, Number.MAX_VALUE])(
     'keeps a finite, increasing scale covering an extreme finite peak of %s',
     (peak) => {
-      const ticks = resolveBarTickValues(peak)
+      const ticks = resolveScaleTicks(peak)
       expect(ticks.length).toBeGreaterThanOrEqual(2)
       expect(ticks.length).toBeLessThanOrEqual(6)
       expect(ticks[0]).toBe(0)
@@ -31,7 +31,7 @@ describe('resolveBarTickValues', () => {
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
     'provides a finite, nonzero scale for an empty or invalid peak of %s',
     (peak) => {
-      const ticks = resolveBarTickValues(peak)
+      const ticks = resolveScaleTicks(peak)
       expect(ticks[0]).toBe(0)
       expect(ticks[ticks.length - 1]).toBeGreaterThan(0)
       expect(ticks.every(Number.isFinite)).toBe(true)
@@ -40,11 +40,18 @@ describe('resolveBarTickValues', () => {
 })
 
 describe('resolveTimeTickIndices', () => {
-  it('dedupes the collisions rounding produces on a short series', () => {
-    /** 2 points across a wide chart wants 8 ticks but only has indices 0 and 1. */
-    const indices = resolveTimeTickIndices(2, 4000)
-    expect(indices).toEqual([...new Set(indices)])
-    expect(indices.every((index) => index >= 0 && index < 2)).toBe(true)
+  /** 24 hourly points at 8 ticks step by 4 from 0 and stop at 20: the latest hour went unlabelled. */
+  it.each([
+    [24, 512],
+    [23, 512],
+    [31, 512],
+    [2, 4000],
+  ])('labels the first and the latest of %i points without crowding them', (count, width) => {
+    const indices = resolveTimeTickIndices(count, width)
+    expect(indices[0]).toBe(0)
+    expect(indices[indices.length - 1]).toBe(count - 1)
+    const gaps = indices.slice(1).map((index, at) => index - indices[at])
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(Math.max(...gaps) / 2)
   })
 })
 

@@ -7,12 +7,18 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { formatQuotedNameList, normalizeEmail } from '@sim/utils/string'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { LoadingStatus } from '@/components/ui'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { acceptInvitationContract, type MyInvitation } from '@/lib/api/contracts/invitations'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { describeInvitationAcceptance } from '@/lib/invitations/acceptance-notice'
+import {
+  getPublicInvitationErrorMessage,
+  type InvitationErrorCode,
+  isInvitationErrorCode,
+} from '@/lib/invitations/error-messages'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildAuthCrossLink, buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure, InviteLayout, InviteStatusCard } from '@/app/invite/components'
@@ -83,7 +89,7 @@ function signedOutPrompt({
 
   if (isNewUser) {
     return {
-      description: 'Create an account to accept this invitation',
+      description: 'Create an account to accept this invitation.',
       actions: [
         {
           label: 'Create an account',
@@ -95,7 +101,7 @@ function signedOutPrompt({
   }
 
   return {
-    description: 'Sign in to accept this invitation',
+    description: 'Sign in to accept this invitation.',
     actions: [
       signIn,
       {
@@ -117,167 +123,60 @@ function runBestEffortCacheRefresh(cache: string, refresh: () => Promise<unknown
     })
 }
 
-type InviteErrorCode =
-  | 'missing-token'
-  | 'invalid-token'
-  | 'expired'
-  | 'already-processed'
-  | 'already-accepted'
-  | 'declined'
-  | 'cancelled'
-  | 'email-mismatch'
-  | 'email-not-verified'
-  | 'workspace-not-found'
-  | 'disclosure-outdated'
-  | 'user-not-found'
-  | 'already-member'
-  | 'already-in-organization'
-  | 'search-only-member'
-  | 'no-seats-available'
-  | 'upgrade-required'
-  | 'external-requires-paid-plan'
-  | 'invalid-invitation'
-  | 'missing-invitation-id'
-  | 'server-error'
-  | 'unauthorized'
-  | 'forbidden'
-  | 'network-error'
-  | 'unknown'
+type InviteErrorCode = InvitationErrorCode | 'unknown'
 
-interface InviteError {
-  code: InviteErrorCode
-  message: string
+interface InviteErrorBehaviour {
   requiresAuth?: boolean
   canRetry?: boolean
   canOpenApp?: boolean
 }
 
-function getInviteError(code: string): InviteError {
-  const errorMap: Record<string, InviteError> = {
-    'missing-token': {
-      code: 'missing-token',
-      message: 'This invitation link is invalid.',
-    },
-    'invalid-token': {
-      code: 'invalid-token',
-      message: 'This invitation link is invalid or has already been used.',
-    },
-    expired: {
-      code: 'expired',
-      message: 'This invitation has expired. Ask for a new one.',
-    },
-    'already-processed': {
-      code: 'already-processed',
-      message: 'This invitation has already been accepted or declined.',
-    },
-    'already-accepted': {
-      code: 'already-accepted',
-      message: 'You have already accepted this invitation.',
-      canOpenApp: true,
-    },
-    declined: {
-      code: 'declined',
-      message: 'You declined this invitation. Ask for a new one to join.',
-    },
-    cancelled: {
-      code: 'cancelled',
-      message: 'This invitation was cancelled. Ask for a new one to join.',
-    },
-    'email-mismatch': {
-      code: 'email-mismatch',
-      message: 'This invitation was sent to a different email address.',
-      requiresAuth: true,
-    },
-    'email-not-verified': {
-      code: 'email-not-verified',
-      message: 'Verify your email address to accept this invitation.',
-    },
-    'workspace-not-found': {
-      code: 'workspace-not-found',
-      message: 'The workspace for this invitation could not be found.',
-    },
-    'disclosure-outdated': {
-      code: 'disclosure-outdated',
-      message:
-        'Your workspaces changed since this page loaded. Review the updated notice and accept again.',
-      canRetry: true,
-    },
-    'user-not-found': {
-      code: 'user-not-found',
-      message: 'Your account could not be found. Sign out and sign back in.',
-      requiresAuth: true,
-    },
-    'already-member': {
-      code: 'already-member',
-      message: 'You are already a member of this organization or workspace.',
-    },
-    'already-in-organization': {
-      code: 'already-in-organization',
-      message: 'You already belong to an organization. Leave it before accepting a new invitation.',
-    },
-    'search-only-member': {
-      code: 'search-only-member',
-      message:
-        'You have Search-only access in this organization, so you can’t join its workspaces. Ask an organization admin for Platform access, then accept again.',
-      canRetry: true,
-      canOpenApp: true,
-    },
-    'no-seats-available': {
-      code: 'no-seats-available',
-      message:
-        'This organization has reached its seat limit. Ask an admin to contact support to add seats, then try again.',
-      canRetry: true,
-    },
-    'upgrade-required': {
-      code: 'upgrade-required',
-      message:
-        'The workspace owner needs an active paid plan with billing set up before you can join. Ask them to update their plan, then try again.',
-      canRetry: true,
-    },
-    'external-requires-paid-plan': {
-      code: 'external-requires-paid-plan',
-      message:
-        'External collaborators need their own paid Sim plan. Upgrade your plan, or ask the organization to invite you as a member, which uses one of their seats.',
-      canRetry: true,
-    },
-    'invalid-invitation': {
-      code: 'invalid-invitation',
-      message: 'This invitation is invalid or no longer exists.',
-    },
-    'not-found': {
-      code: 'invalid-invitation',
-      message: 'This invitation is invalid or no longer exists.',
-    },
-    'server-error': {
-      code: 'server-error',
-      message: 'Failed to process your invitation. Try again later.',
-      canRetry: true,
-    },
-    unauthorized: {
-      code: 'unauthorized',
-      message: 'You need to sign in to accept this invitation.',
-      requiresAuth: true,
-    },
-    forbidden: {
-      code: 'forbidden',
-      message:
-        'You do not have permission to accept this invitation. Check that you are signed in with the correct account.',
-      requiresAuth: true,
-    },
-    'network-error': {
-      code: 'network-error',
-      message: 'Failed to connect to the server. Check your internet connection and try again.',
-      canRetry: true,
-    },
-  }
+interface InviteError extends InviteErrorBehaviour {
+  code: InviteErrorCode
+  message: string
+}
 
-  return (
-    errorMap[code] || {
+/** What this page offers for each failure; the wording is the shared invitation copy. */
+const INVITE_ERROR_BEHAVIOUR: Record<InvitationErrorCode, InviteErrorBehaviour> = {
+  'missing-token': {},
+  'invalid-token': {},
+  'invalid-invitation': {},
+  'not-found': {},
+  expired: {},
+  'already-processed': {},
+  'already-accepted': { canOpenApp: true },
+  declined: {},
+  cancelled: {},
+  'email-mismatch': { requiresAuth: true },
+  'email-not-verified': {},
+  'user-not-found': { requiresAuth: true },
+  'already-member': {},
+  'already-in-organization': {},
+  'search-only-member': { canRetry: true, canOpenApp: true },
+  'no-seats-available': { canRetry: true },
+  'upgrade-required': { canRetry: true },
+  'external-requires-paid-plan': { canRetry: true },
+  'disclosure-outdated': { canRetry: true },
+  'workspace-not-found': {},
+  'server-error': { canRetry: true },
+  unauthorized: { requiresAuth: true },
+  forbidden: { requiresAuth: true },
+  'network-error': { canRetry: true },
+}
+
+function getInviteError(code: string): InviteError {
+  if (!isInvitationErrorCode(code)) {
+    return {
       code: 'unknown',
-      message: 'Failed to process your invitation. Try again or contact support.',
+      message: "Couldn't process your invitation. Try again or contact support.",
       canRetry: true,
     }
-  )
+  }
+  return {
+    code,
+    message: getPublicInvitationErrorMessage(code),
+    ...INVITE_ERROR_BEHAVIOUR[code],
+  }
 }
 
 const CLOSED_INVITATION_CODES: Record<string, InviteErrorCode> = {
@@ -306,11 +205,11 @@ function codeFromStatus(status: number): InviteErrorCode {
 }
 
 function codeFromApiClientError(error: ApiClientError): string {
-  if (error.code && getInviteError(error.code).code !== 'unknown') return error.code
+  if (error.code && isInvitationErrorCode(error.code)) return error.code
 
   if (error.body && typeof error.body === 'object') {
     const code = (error.body as { error?: unknown }).error
-    if (typeof code === 'string' && getInviteError(code).code !== 'unknown') return code
+    if (typeof code === 'string' && isInvitationErrorCode(code)) return code
   }
 
   return codeFromStatus(error.status)
@@ -368,6 +267,8 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     normalizeEmail(session.user.email || '') !== normalizeEmail(invitation.email)
   )
   const isDisclosureMissing = invitation?.membershipIntent === 'internal' && !joinPreview
+  /** The preview already shows why acceptance would fail, so Accept isn't offered. */
+  const isBlocked = joinPreview?.outcome === 'blocked'
   const isLoading = Boolean(session?.user) && (!isTokenResolved || invitationQuery.isPending)
 
   const fetchError = invitationQuery.error
@@ -474,11 +375,9 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='login'
           title="You've been invited"
           description={prompt.description}
-          icon='userPlus'
-          actions={[...prompt.actions, { label: 'Return home', onClick: returnHome }]}
+          actions={[...prompt.actions, { label: 'Back to Sim', onClick: returnHome }]}
         />
       </InviteLayout>
     )
@@ -487,7 +386,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
   if (isLoading || isPending) {
     return (
       <InviteLayout>
-        <InviteStatusCard type='loading' title='' description='Loading invitation...' />
+        <LoadingStatus>Loading invitation…</LoadingStatus>
       </InviteLayout>
     )
   }
@@ -499,17 +398,15 @@ export default function Invite({ registrationDisabled }: InviteProps) {
       return (
         <InviteLayout>
           <InviteStatusCard
-            type='warning'
             title='Wrong account'
             description={error.message}
-            icon='userPlus'
             actions={[
               {
                 label: 'Sign in with a different account',
                 onClick: () =>
                   signOutAndRedirect(router.push, inviteAuthLink('/login', callbackUrl)),
               },
-              { label: 'Return home', onClick: returnHome },
+              { label: 'Back to Sim', onClick: returnHome },
             ]}
           />
         </InviteLayout>
@@ -520,16 +417,14 @@ export default function Invite({ registrationDisabled }: InviteProps) {
       return (
         <InviteLayout>
           <InviteStatusCard
-            type='warning'
             title='Verify your email'
             description={error.message}
-            icon='mail'
             actions={[
               {
                 label: 'Verify email',
                 onClick: () => router.push(buildVerifyEmailPath(callbackUrl)),
               },
-              { label: 'Return home', onClick: returnHome },
+              { label: 'Back to Sim', onClick: returnHome },
             ]}
           />
         </InviteLayout>
@@ -540,14 +435,9 @@ export default function Invite({ registrationDisabled }: InviteProps) {
       return (
         <InviteLayout>
           <InviteStatusCard
-            type='warning'
             title='Already in an organization'
             description={error.message}
-            icon='users'
-            actions={[
-              { label: 'Open Sim', onClick: () => router.push(APP_ENTRY_PATH) },
-              { label: 'Return home', onClick: returnHome },
-            ]}
+            actions={[{ label: 'Open Sim', onClick: () => router.push(APP_ENTRY_PATH) }]}
           />
         </InviteLayout>
       )
@@ -557,10 +447,8 @@ export default function Invite({ registrationDisabled }: InviteProps) {
       return (
         <InviteLayout>
           <InviteStatusCard
-            type='warning'
             title='Sign-in required'
             description={error.message}
-            icon='userPlus'
             actions={[
               {
                 label: 'Sign in to continue',
@@ -574,7 +462,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
                       onClick: () => router.push(inviteAuthLink('/signup', callbackUrl)),
                     },
                   ]),
-              { label: 'Return home', onClick: returnHome },
+              { label: 'Back to Sim', onClick: returnHome },
             ]}
           />
         </InviteLayout>
@@ -588,15 +476,13 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     if (error.canOpenApp) {
       actions.push({ label: 'Open Sim', onClick: () => router.push(APP_ENTRY_PATH) })
     }
-    actions.push({ label: 'Return home', onClick: returnHome })
+    actions.push({ label: 'Back to Sim', onClick: returnHome })
 
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='error'
           title='Invitation unavailable'
           description={error.message}
-          icon='error'
           actions={actions}
         />
       </InviteLayout>
@@ -622,11 +508,9 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='success'
           title='Welcome'
-          description={`${acceptanceSummary ?? `You joined ${displayName}.`} Redirecting...`}
-          icon='success'
-          actions={[{ label: 'Return home', onClick: returnHome }]}
+          description={`${acceptanceSummary ?? `You joined ${displayName}.`} Redirecting…`}
+          actions={[{ label: 'Back to Sim', onClick: returnHome }]}
         />
       </InviteLayout>
     )
@@ -637,7 +521,6 @@ export default function Invite({ registrationDisabled }: InviteProps) {
   return (
     <InviteLayout>
       <InviteStatusCard
-        type='invitation'
         title={isOrg ? 'Organization invitation' : 'Workspace invitation'}
         description={`You've been invited to join ${displayName}.`}
         details={
@@ -654,25 +537,29 @@ export default function Invite({ registrationDisabled }: InviteProps) {
             )}
           </AuthStack>
         }
-        icon={isOrg ? 'users' : 'mail'}
-        actions={[
-          {
-            label: 'Accept invitation',
-            onClick: handleAcceptInvitation,
-            disabled: isAccepting || isDisclosureMissing,
-            loading: isAccepting,
-          },
-          ...(isDisclosureMissing
-            ? [
+        actions={
+          isBlocked
+            ? [{ label: 'Back to Sim', onClick: returnHome }]
+            : [
                 {
-                  label: 'Refresh invitation',
-                  onClick: () => void invitationQuery.refetch(),
-                  disabled: invitationQuery.isFetching,
+                  label: 'Accept invitation',
+                  onClick: handleAcceptInvitation,
+                  disabled: isAccepting || isDisclosureMissing,
+                  loading: isAccepting,
+                  loadingLabel: 'Accepting…',
                 },
+                ...(isDisclosureMissing
+                  ? [
+                      {
+                        label: 'Refresh invitation',
+                        onClick: () => void invitationQuery.refetch(),
+                        disabled: invitationQuery.isFetching,
+                      },
+                    ]
+                  : []),
+                { label: 'Back to Sim', onClick: returnHome },
               ]
-            : []),
-          { label: 'Return home', onClick: returnHome },
-        ]}
+        }
       />
     </InviteLayout>
   )

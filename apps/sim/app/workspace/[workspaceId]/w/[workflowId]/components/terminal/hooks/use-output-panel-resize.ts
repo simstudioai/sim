@@ -1,7 +1,13 @@
 import { useCallback, useRef } from 'react'
+import { type PanelResizerKey, stepPanelSize } from '@sim/emcn'
 import { useDragResize } from '@/hooks/use-drag-resize'
 import { OUTPUT_PANEL_WIDTH, TERMINAL_BLOCK_COLUMN_WIDTH } from '@/stores/constants'
 import { useTerminalStore } from '@/stores/terminal'
+
+/** Widest the output panel may be: the terminal less the logs column it overlays. */
+function getMaxOutputPanelWidth(terminalWidth: number): number {
+  return Math.max(OUTPUT_PANEL_WIDTH.MIN, terminalWidth - TERMINAL_BLOCK_COLUMN_WIDTH)
+}
 
 /**
  * Handles the terminal output panel drag-resize with zero React renders
@@ -13,9 +19,10 @@ import { useTerminalStore } from '@/stores/terminal'
  * is committed to the store (one re-render + one localStorage write) when the
  * drag ends.
  *
- * @returns Pointer-down handler for the resize handle
+ * @returns The handle's pointer-down and arrow-key handlers and its width
  */
 export function useOutputPanelResize() {
+  const outputPanelWidth = useTerminalStore((s) => s.outputPanelWidth)
   const setOutputPanelWidth = useTerminalStore((s) => s.setOutputPanelWidth)
   const terminalElRef = useRef<HTMLElement | null>(null)
 
@@ -33,11 +40,35 @@ export function useOutputPanelResize() {
     return Math.max(OUTPUT_PANEL_WIDTH.MIN, Math.min(newWidth, maxWidth))
   }, [])
 
-  return useDragResize({
+  /** Null before the terminal mounts. */
+  const getMaxWidth = (): number | null => {
+    const terminalEl = getTerminalElement()
+    return terminalEl ? getMaxOutputPanelWidth(terminalEl.getBoundingClientRect().width) : null
+  }
+
+  const { handlePointerDown } = useDragResize({
     cursor: 'ew-resize',
     cssVar: '--output-panel-width',
     getTarget: getTerminalElement,
     compute: computeOutputPanelWidth,
     commit: setOutputPanelWidth,
   })
+
+  /** The handle sits on the panel's left edge, so moving it left widens the panel. */
+  const handleStep = (key: PanelResizerKey) => {
+    const max = getMaxWidth()
+    if (max === null) return
+    const current = useTerminalStore.getState().outputPanelWidth
+    setOutputPanelWidth(
+      stepPanelSize(key, current, { min: OUTPUT_PANEL_WIDTH.MIN, max, grows: 'left' })
+    )
+  }
+
+  return {
+    handlePointerDown,
+    handleStep,
+    width: outputPanelWidth,
+    minWidth: OUTPUT_PANEL_WIDTH.MIN,
+    getMaxWidth,
+  }
 }

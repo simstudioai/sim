@@ -31,10 +31,13 @@ const BASE64_ALPHABET_PATTERN = /^[A-Za-z0-9+/]{24,}={0,2}$/
  * A string literal (kept, so a `//` inside `'https://…'` survives), a regex
  * literal (kept, so the `//` ending `/https?:\/\//` survives; recognized only
  * where an expression can start, so division is not mistaken for one), or a
- * comment (dropped, so commented-out records never read as page data).
+ * comment (dropped, so commented-out records never read as page data). A string,
+ * comment or regex character class that never closes is taken as far as it can run,
+ * so a run of unclosed openers is never rescanned for a closer. An unclosed comment
+ * is kept: it is usually a `/*` inside a string this pattern lost track of.
  */
 const STRING_OR_COMMENT_PATTERN =
-  /("(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|`(?:[^`\\]|\\.)*`|\/(?<=(?:^|[=(,:;!&|?{}[\]+\-*%~^<>]|\breturn)\s*\/)(?![*/])(?:[^/\\\r\n[]|\\.|\[(?:[^\]\\\r\n]|\\.)*\])+\/[a-z]*)|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g
+  /("(?:[^"\\\r\n]|\\.)*"?|'(?:[^'\\\r\n]|\\.)*'?|`(?:[^`\\]|\\[\s\S])*`?|\/(?<=(?:^|[=(,:;!&|?{}[\]+\-*%~^<>]|\breturn)\s*\/)(?![*/])(?:[^/\\\r\n[]|\\.|\[(?:[^\]\\\r\n]|\\.)*\])*(?:\/[a-z]*|\[(?:[^\]\\\r\n]|\\.)*))|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(\/\*[\s\S]*)/g
 
 /**
  * Whether a rendered `view` body may hold an Optics HTML macro, whose text only
@@ -132,7 +135,10 @@ function markupToText(markup: string): string {
 /** Object-literal properties as `key: value` lines, one line per object. */
 function readScriptData(script: string): string {
   const records: string[][] = [[]]
-  const code = script.replace(STRING_OR_COMMENT_PATTERN, (_, literal?: string) => literal ?? ' ')
+  const code = script.replace(
+    STRING_OR_COMMENT_PATTERN,
+    (_, literal?: string, unclosedComment?: string) => literal ?? unclosedComment ?? ' '
+  )
   for (const match of code.matchAll(OBJECT_PROPERTY_PATTERN)) {
     const [, opener, bareKey, doubleKey, singleKey, doubleValue, singleValue, numberValue] = match
     const key = bareKey ?? unescapeJsString(doubleKey ?? singleKey ?? '')

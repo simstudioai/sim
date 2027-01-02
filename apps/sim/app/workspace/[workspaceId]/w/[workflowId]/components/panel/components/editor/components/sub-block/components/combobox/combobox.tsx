@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { cn, Combobox, type ComboboxOption, OptionDetail } from '@sim/emcn'
+import { cn, Combobox, type ComboboxOption, OptionDetail, prefersReducedMotion } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useReactFlow } from '@xyflow/react'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -18,8 +18,8 @@ import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/c
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import type { SubBlockConfig } from '@/blocks/types'
-import { useDebounce } from '@/hooks/use-debounce'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { clusterOpenModelHosts } from '@/providers/open-models'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
@@ -37,7 +37,7 @@ const ZOOM_DURATION = 0
 const EMPTY_OPTIONS: ComboBoxOption[] = []
 
 const CREATE_ACTION_LABEL: Record<NonNullable<SubBlockConfig['createAction']>, string> = {
-  sandbox: 'Create Sandbox',
+  sandbox: 'New sandbox',
 }
 
 /**
@@ -111,7 +111,7 @@ export const ComboBox = memo(function ComboBox({
   isPreview = false,
   previewValue,
   disabled,
-  placeholder = 'Type or select an option...',
+  placeholder = 'Type or select option',
   config,
   selectorKey,
   selectorExcludeSelf,
@@ -165,8 +165,7 @@ export const ComboBox = memo(function ComboBox({
   }, [options, blockValues, subBlockId, isModelUsable, deploymentShape, config.mediaModelOptions])
 
   const [selectorSearch, setSelectorSearch] = useState('')
-  const debouncedSelectorSearch = useDebounce(selectorSearch.trim(), SEARCH_DEBOUNCE_MS)
-  const activeSelectorSearch = selectorSearch.trim() === '' ? '' : debouncedSelectorSearch
+  const activeSelectorSearch = useSearchFilterValue(selectorSearch.trim(), SEARCH_DEBOUNCE_MS)
 
   const {
     fetchedOptions,
@@ -467,7 +466,7 @@ export const ComboBox = memo(function ComboBox({
 
         reactFlowInstance.setViewport(
           { x: newViewportX, y: newViewportY, zoom: newZoom },
-          { duration: ZOOM_DURATION }
+          { duration: prefersReducedMotion() ? 0 : ZOOM_DURATION }
         )
 
         return false
@@ -515,7 +514,7 @@ export const ComboBox = memo(function ComboBox({
     })
     return (
       <div className='flex w-full [scrollbar-width:none] items-center truncate'>
-        {SelectedIcon && <SelectedIcon className='mr-2 size-3 shrink-0' />}
+        {SelectedIcon && <SelectedIcon className='mr-2 size-4 shrink-0' />}
         <div className='truncate'>
           {formatDisplayText(displayLabel, {
             accessiblePrefixes,
@@ -640,7 +639,7 @@ export const ComboBox = memo(function ComboBox({
               isLoadingAll={isLoadingAll}
               hasMore={hasMore}
               truncated={truncated}
-              searchActive={Boolean(debouncedSelectorSearch)}
+              searchActive={Boolean(activeSelectorSearch)}
               onLoadMore={loadMore}
               onLoadAll={loadAll}
               error={fetchError}

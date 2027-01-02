@@ -28,6 +28,7 @@ import { createOpenAICompatStreamingToolLoopStream } from '@/providers/openai-co
 import { createChatCompletionUsageMeter } from '@/providers/openai-compat/usage-meter'
 import { buildJsonSchemaResponseFormat } from '@/providers/response-format'
 import { executeProviderTool } from '@/providers/runtime-context'
+import { createSettledAgentEventStream } from '@/providers/stream-events'
 import { createStreamingExecution } from '@/providers/streaming-execution'
 import {
   isAbortError,
@@ -48,6 +49,7 @@ import {
   isFunctionToolCall,
   prepareToolExecution,
   prepareToolsWithUsageControl,
+  sumToolCosts,
   trackForcedToolUsage,
 } from '@/providers/utils'
 
@@ -131,11 +133,6 @@ export const groqProvider: ProviderConfig = {
       payload.reasoning_effort = 'none'
     }
 
-    if (request.responseFormat) {
-      payload.response_format = buildJsonSchemaResponseFormat(request.responseFormat)
-    }
-
-    let originalToolChoice: any
     let forcedTools: string[] = []
     let hasFilteredTools = false
 
@@ -145,7 +142,6 @@ export const groqProvider: ProviderConfig = {
       if (preparedTools.tools?.length) {
         payload.tools = preparedTools.tools
         payload.tool_choice = preparedTools.toolChoice || 'auto'
-        originalToolChoice = preparedTools.toolChoice
         forcedTools = preparedTools.forcedTools || []
         hasFilteredTools = preparedTools.hasFilteredTools
 
@@ -159,7 +155,17 @@ export const groqProvider: ProviderConfig = {
       }
     }
 
-    if (request.stream && payload.tools?.length) {
+    /**
+     * Groq rejects a schema on a request that streams or carries tools, so structured output runs
+     * unstreamed: the tool loop first, then one schema-only request.
+     */
+    const responseFormat = request.responseFormat
+      ? buildJsonSchemaResponseFormat(request.responseFormat)
+      : undefined
+    const hasActiveTools = Boolean(payload.tools?.length)
+    const canStream = request.stream && !responseFormat
+
+    if (canStream && hasActiveTools) {
       logger.info('Using streaming tool loop for Groq request')
 
       const providerStartTime = Date.now()
@@ -220,7 +226,7 @@ export const groqProvider: ProviderConfig = {
       })
     }
 
-    if (request.stream && !payload.tools?.length) {
+    if (canStream && !hasActiveTools) {
       logger.info('Using streaming response for Groq request (no tools)')
 
       const providerStartTime = Date.now()
@@ -277,6 +283,9 @@ export const groqProvider: ProviderConfig = {
 
     try {
       const initialCallTime = Date.now()
+      let toolChoice = payload.tool_choice
+      let usedForcedTools: string[] = []
+      if (responseFormat && !hasActiveTools) payload.response_format = responseFormat
 
       let currentResponse = await groq.chat.completions.create(
         await prepareConversationGeneration(request, 'chat-completions', payload),
@@ -501,29 +510,23 @@ export const groqProvider: ProviderConfig = {
           const thisToolsTime = Date.now() - toolsStartTime
           toolsTime += thisToolsTime
 
-          let usedForcedTools: string[] = []
-          if (typeof originalToolChoice === 'object' && forcedTools.length > 0) {
+          if (typeof toolChoice === 'object' && forcedTools.length > 0) {
             const toolTracking = trackForcedToolUsage(
-              currentResponse.choices[0]?.message?.tool_calls?.filter(isFunctionToolCall),
-              originalToolChoice,
+              toolCallsInResponse,
+              toolChoice,
               logger,
               'openai',
               forcedTools,
               usedForcedTools
             )
             usedForcedTools = toolTracking.usedForcedTools
-            const nextToolChoice = toolTracking.nextToolChoice
-
-            if (nextToolChoice && typeof nextToolChoice === 'object') {
-              payload.tool_choice = nextToolChoice
-            } else if (nextToolChoice === 'auto' || !nextToolChoice) {
-              payload.tool_choice = 'auto'
-            }
+            toolChoice = toolTracking.nextToolChoice ?? 'auto'
           }
 
           const nextPayload = {
             ...payload,
             messages: currentMessages,
+            tool_choice: toolChoice,
           }
 
           const nextModelStartTime = Date.now()
@@ -576,11 +579,76 @@ export const groqProvider: ProviderConfig = {
             { model: request.model, provider: 'groq' }
           )
         }
+
+        if (responseFormat && hasActiveTools) {
+          const {
+            tools: _tools,
+            tool_choice: _toolChoice,
+            ...schemaPayload
+          } = { ...payload, messages: currentMessages, response_format: responseFormat }
+          const finalStartTime = Date.now()
+          currentResponse = await groq.chat.completions.create(
+            await prepareConversationGeneration(request, 'chat-completions', schemaPayload),
+            request.abortSignal ? { signal: request.abortSignal } : undefined
+          )
+          await captureProviderConversationStep(
+            request,
+            'chat-completions',
+            currentResponse.choices[0]?.message,
+            getChatCompletionConversationUsage(currentResponse.usage)
+          )
+          const finalEndTime = Date.now()
+          timeSegments.push({
+            type: 'model',
+            name: 'Final structured response',
+            startTime: finalStartTime,
+            endTime: finalEndTime,
+            duration: finalEndTime - finalStartTime,
+          })
+          modelTime += finalEndTime - finalStartTime
+          content = currentResponse.choices[0]?.message?.content || content
+          usageMeter.record(currentResponse.usage)
+          enrichLastModelSegmentFromChatCompletions(timeSegments, currentResponse, undefined, {
+            model: request.model,
+            provider: 'groq',
+          })
+        }
       } catch (error) {
         logger[providerFailureLogLevel(error, request.abortSignal)]('Error in Groq request:', {
           error,
         })
         throw error
+      }
+
+      const iterations = timeSegments.filter((segment) => segment.type === 'model').length
+
+      if (request.stream) {
+        const settledCost = usageMeter.cost(sumToolCosts(toolResults))
+
+        return createStreamingExecution({
+          model: request.model,
+          providerStartTime,
+          providerStartTimeISO,
+          timing: {
+            kind: 'accumulated',
+            modelTime,
+            toolsTime,
+            firstResponseTime,
+            iterations,
+            timeSegments,
+          },
+          initialTokens: { ...usageMeter.tokens },
+          initialCost: settledCost,
+          toolCalls:
+            toolCalls.length > 0 ? { list: toolCalls, count: toolCalls.length } : undefined,
+          isStreaming: true,
+          streamFormat: 'agent-events-v1',
+          createStream: ({ output, finalizeTiming }) => {
+            output.content = content
+            finalizeTiming()
+            return createSettledAgentEventStream(content)
+          },
+        })
       }
 
       const providerEndTime = Date.now()
@@ -601,7 +669,7 @@ export const groqProvider: ProviderConfig = {
           modelTime: modelTime,
           toolsTime: toolsTime,
           firstResponseTime: firstResponseTime,
-          iterations: iterationCount + 1,
+          iterations,
           timeSegments: timeSegments,
         },
       }

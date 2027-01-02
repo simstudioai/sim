@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   Calendar,
   cn,
@@ -8,6 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  isImeKeyEvent,
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -15,10 +16,11 @@ import {
 } from '@sim/emcn'
 import { Check } from '@sim/emcn/icons'
 import { isCalendarDateString } from '@sim/table-cells/dates'
+import { LoadingStatus } from '@/components/ui'
 import type { ColumnDefinition } from '@/lib/table'
 import { columnTypeOf } from '@/lib/table/column-types'
 import { todayAtTtlOffset, ttlValueFromPicker, ttlValueToPickerParts } from '@/lib/table/ttl-picker'
-import { getTimezoneEditBlockedMessage } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
+import { toastTimezoneEditBlocked } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
 import { useTimezoneState } from '@/hooks/queries/general-settings'
 import type { SaveReason } from '../../../types'
 import {
@@ -76,22 +78,21 @@ function InlineDateEditor(props: InlineEditorProps) {
   const { onCancel } = props
   const timezoneState = useTimezoneState()
   const timezoneUnavailable = timezoneState.status !== 'ready'
-  const timezoneBlockedMessage = getTimezoneEditBlockedMessage(timezoneState)
+  const cancelBlockedEdit = useEffectEvent(() => {
+    toastTimezoneEditBlocked(timezoneState)
+    onCancel()
+  })
 
   useEffect(() => {
-    if (timezoneState.status !== 'error' && timezoneState.status !== 'invalid') return
-    if (timezoneBlockedMessage) toast.error(timezoneBlockedMessage)
-    onCancel()
-  }, [onCancel, timezoneBlockedMessage, timezoneState.status])
+    if (timezoneState.status === 'error' || timezoneState.status === 'invalid') cancelBlockedEdit()
+  }, [timezoneState.status])
 
   if (timezoneUnavailable) {
-    return (
-      <span role='status' className='w-full min-w-0 truncate text-small text-[var(--text-muted)]'>
-        {timezoneState.status === 'loading'
-          ? 'Loading timezone...'
-          : timezoneState.status === 'invalid'
-            ? 'Invalid timezone'
-            : 'Timezone unavailable'}
+    return timezoneState.status === 'loading' ? (
+      <LoadingStatus inline>Loading timezone…</LoadingStatus>
+    ) : (
+      <span role='status' className='w-full min-w-0 truncate text-control text-[var(--text-muted)]'>
+        {timezoneState.status === 'invalid' ? 'Invalid timezone' : 'Timezone unavailable'}
       </span>
     )
   }
@@ -197,6 +198,7 @@ function ReadyInlineDateEditor({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (isImeKeyEvent(e)) return
       if (e.key === 'Enter') {
         e.preventDefault()
         doSave('enter')
@@ -280,7 +282,7 @@ function ReadyInlineDateEditor({
         readOnly={readOnly}
         placeholder={isOffsetDate ? 'YYYY-MM-DDTHH:mm:ss±HH:mm' : 'mm/dd/yyyy'}
         className={cn(
-          'w-full min-w-0 border-none bg-transparent p-0 text-small text-[var(--text-primary)] outline-hidden select-text',
+          'w-full min-w-0 border-none bg-transparent p-0 text-control text-[var(--text-primary)] outline-hidden select-text',
           invalid && 'text-[var(--text-error)]'
         )}
       />
@@ -375,6 +377,7 @@ function InlineTextEditor({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Enter') {
       e.preventDefault()
       doSave('enter')
@@ -405,7 +408,7 @@ function InlineTextEditor({
       onBlur={() => doSave('blur')}
       readOnly={readOnly}
       className={cn(
-        'w-full min-w-0 border-none bg-transparent p-0 text-small text-[var(--text-primary)] outline-hidden select-text',
+        'w-full min-w-0 border-none bg-transparent p-0 text-control text-[var(--text-primary)] outline-hidden select-text',
         invalid && 'text-[var(--text-error)]'
       )}
     />
@@ -483,7 +486,7 @@ function InlineSelectEditor({ value, column, readOnly, onSave, onCancel }: Inlin
           className='absolute inset-0 cursor-pointer opacity-0'
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' sideOffset={2} className='min-w-[180px]'>
+      <DropdownMenuContent align='start' sideOffset={2} width='menu'>
         {!isMulti && !column.required && (
           <DropdownMenuItem disabled={readOnly} onSelect={() => setDraftAnd([])}>
             <span className='text-[var(--text-muted)]'>None</span>

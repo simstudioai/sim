@@ -8,39 +8,31 @@ interface DeleteChunkModalProps {
   chunk: ChunkData | null
   knowledgeBaseId: string
   documentId: string
-  isOpen: boolean
-  onClose: () => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }
 
 export function DeleteChunkModal({
   chunk,
   knowledgeBaseId,
   documentId,
-  isOpen,
-  onClose,
+  open,
+  onOpenChange,
 }: DeleteChunkModalProps) {
-  const { mutate: deleteChunk, isPending: isDeleting } = useDeleteChunk()
-
-  const handleDeleteChunk = () => {
-    if (!chunk || isDeleting) return
-
-    deleteChunk({ knowledgeBaseId, documentId, chunkId: chunk.id }, { onSuccess: onClose })
-  }
+  const deleteChunk = useDeleteChunk()
 
   if (!chunk) return null
 
   return (
     <ChipConfirmModal
-      open={isOpen}
-      onOpenChange={onClose}
-      srTitle='Delete chunk'
-      title='Delete chunk'
-      text='Delete this chunk? This cannot be undone.'
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Delete chunk #${chunk.chunkIndex}`}
+      text='This cannot be undone'
       confirm={{
         label: 'Delete',
-        onClick: handleDeleteChunk,
-        pending: isDeleting,
-        pendingLabel: 'Deleting...',
+        onClick: () => deleteChunk.mutateAsync({ knowledgeBaseId, documentId, chunkId: chunk.id }),
+        pendingLabel: 'Deleting…',
       }}
     />
   )

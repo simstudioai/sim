@@ -504,6 +504,19 @@ describe('provider large-file capability', () => {
     ])
   })
 
+  it('references large images by signed URL on a provider without a Files API', () => {
+    const content = buildOpenAIMessageContent(
+      'Analyze',
+      [{ ...imageFile, base64: undefined, remoteUrl: 'https://signed/img.png' }],
+      'xai'
+    )
+    expect(content).toContainEqual({
+      type: 'input_image',
+      image_url: 'https://signed/img.png',
+      detail: 'auto',
+    })
+  })
+
   it('references large Anthropic files via url content-block sources', () => {
     const content = buildAnthropicMessageContent(
       'Analyze',

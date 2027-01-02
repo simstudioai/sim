@@ -27,7 +27,6 @@ import {
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/markdown-fidelity'
 import { parseMarkdownToDoc } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/markdown-parse'
 import { isPlainTextPaste } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/markdown-paste'
-import { MarkdownStreamingContext } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/markdown-streaming-context'
 import { useEditorMentions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/mention'
 import { EditorBubbleMenu } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/menus/bubble-menu'
 import { LinkHoverCard } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/menus/link-hover-card'
@@ -35,7 +34,7 @@ import { normalizeMarkdownContent } from '@/app/workspace/[workspaceId]/files/co
 import { assessRawMarkdownPaste } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/paste-admission'
 import { isRoundTripSafe } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/round-trip-safety'
 import '@sim/emcn/components/code/code.css'
-import '@/app/workspace/[workspaceId]/files/components/file-viewer/document-table.css'
+import '@/app/_styles/prose.css'
 import '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-editor.css'
 
 /**
@@ -51,20 +50,18 @@ const BODY_PORTAL: React.RefObject<HTMLDivElement | null> = { current: null }
 
 function warnRichMarkdownPasteLimit() {
   toast.warning('Paste is too large', {
-    description: `Keep this document under ${formatPasteLimit(PASTE_LIMITS.RICH_MARKDOWN_BYTES)}, or import it as a file.`,
+    description: `Keep this under ${formatPasteLimit(PASTE_LIMITS.RICH_MARKDOWN_BYTES)}`,
   })
 }
 
 interface RichMarkdownFieldProps {
-  /** Current markdown value. Seeds the editor once on mount; external changes only apply while {@link isStreaming}. */
+  /** Current markdown value. Seeds the editor once on mount. */
   value: string
   /** Fires with the serialized markdown on every local edit. */
   onChange: (markdown: string) => void
   placeholder?: string
   /** Renders the editor read-only (e.g. while saving). */
   disabled?: boolean
-  /** True while `value` is being pushed in externally (AI generation) — the editor turns read-only and mirrors each update. */
-  isStreaming?: boolean
   autoFocus?: boolean
   /**
    * Viewport point to place the caret at on mount, instead of the document end.
@@ -137,9 +134,8 @@ interface RichMarkdownFieldProps {
 function LoadedRichMarkdownField({
   value,
   onChange,
-  placeholder = "Write something, or press '/' for commands...",
+  placeholder = "Write something, or press '/' for commands…",
   disabled = false,
-  isStreaming = false,
   autoFocus = false,
   autoFocusAt = null,
   minHeight,
@@ -164,14 +160,13 @@ function LoadedRichMarkdownField({
    */
   const [initialSplit] = useState(() => splitFrontmatter(value))
   const frontmatterRef = useRef(initialSplit.frontmatter)
-  /** The body last reflected into the editor — updated on local edits and on each streamed sync. */
+  /** The body last reflected into the editor — updated on each local edit. */
   const lastSyncedBodyRef = useRef(initialSplit.body)
   const onChangeRef = useRef(onChange)
   const onPasteTextRef = useRef(onPasteText)
   const uploadImageRef = useRef(uploadImage)
   const autoFocusAtRef = useRef(autoFocusAt)
   const editorInstanceRef = useRef<ReturnType<typeof useEditor>>(null)
-  const uploadGenerationRef = useRef(0)
 
   /**
    * The `/Image` slash command opens this hidden picker; `pendingImagePosRef` holds the caret
@@ -182,23 +177,18 @@ function LoadedRichMarkdownField({
 
   /**
    * Reuse the file editor's mapped anchors without adding upload chrome to embedded fields.
-   * A streamed replacement invalidates the batch even if editing resumes before upload completes.
    */
   async function insertImages(images: File[], range: Range, fallback?: ImageFileFallback | null) {
     const upload = uploadImageRef.current
     const owner = editorInstanceRef.current
     if (!upload || !owner || owner.isDestroyed || !owner.isEditable) return
-    const generation = uploadGenerationRef.current
     const anchors = beginImageUploads(
       owner,
       range,
       images.map(() => '')
     )
     const canInsert = () =>
-      editorInstanceRef.current === owner &&
-      !owner.isDestroyed &&
-      owner.isEditable &&
-      uploadGenerationRef.current === generation
+      editorInstanceRef.current === owner && !owner.isDestroyed && owner.isEditable
     try {
       for (const [index, image] of images.entries()) {
         if (!canInsert()) break
@@ -245,7 +235,7 @@ function LoadedRichMarkdownField({
 
   const editor = useEditor({
     extensions,
-    editable: !disabled && !isStreaming,
+    editable: !disabled,
     enablePasteRules: false,
     autofocus: autoFocusAt ? false : autoFocus ? 'end' : false,
     immediatelyRender: false,
@@ -255,17 +245,13 @@ function LoadedRichMarkdownField({
       attributes: {
         /*
          * `rich-markdown-nodes` carries the editor's node chrome and is not the
-         * host's to own, so both surfaces take it. The prose classes pin the
-         * field's ink and type ramp — `--text-primary` at 15px/25px, then
-         * 14px/22px from the field layer — which a bare host supplies itself
-         * (the Note card matches its rendered view via `proseClassName`), so on
-         * that surface they would recolor the text and shift its metrics the
-         * moment editing opens.
+         * host's to own, so both surfaces take it. `sim-prose` at its chat density
+         * (14/22, as the chip fields beside it) pins the field's ink and type ramp,
+         * which a bare host supplies itself (the Note card matches its rendered
+         * view via `proseClassName`), so on that surface it would recolor the text
+         * and shift its metrics the moment editing opens.
          */
-        class: cn(
-          'rich-markdown-nodes',
-          isBare ? editorClassName : 'rich-markdown-prose rich-markdown-field-prose'
-        ),
+        class: cn('rich-markdown-nodes', isBare ? editorClassName : 'sim-prose'),
         // Claim ⌘K so the bubble-menu link editor wins over the global search palette.
         'data-owned-shortcuts': 'Mod+K',
         'data-paste-max-bytes': String(PASTE_LIMITS.RICH_MARKDOWN_BYTES),
@@ -340,41 +326,12 @@ function LoadedRichMarkdownField({
     }
   }, [editor])
 
-  /** Mirrors an externally-driven value (AI generation) into the editor, then settles to editable. */
-  const wasStreamingRef = useRef(isStreaming)
+  /** Keeps the frontmatter `onChange` re-attaches in step with `value`, and editability with `disabled`. */
   useEffect(() => {
     if (!editor) return
-    const { frontmatter, body } = splitFrontmatter(value)
-    frontmatterRef.current = frontmatter
-
-    if (isStreaming) {
-      if (!wasStreamingRef.current) uploadGenerationRef.current++
-      wasStreamingRef.current = true
-      if (editor.isEditable) editor.setEditable(false, false)
-      if (body === lastSyncedBodyRef.current) return
-      lastSyncedBodyRef.current = body
-      const el = containerRef.current
-      const pinnedToBottom = el ? el.scrollHeight - el.scrollTop - el.clientHeight < 60 : false
-      editor.commands.setContent(parseMarkdownToDoc(body), {
-        contentType: 'json',
-        emitUpdate: false,
-      })
-      if (el && pinnedToBottom) el.scrollTop = el.scrollHeight
-      return
-    }
-
-    if (wasStreamingRef.current) {
-      wasStreamingRef.current = false
-      if (body !== lastSyncedBodyRef.current) {
-        lastSyncedBodyRef.current = body
-        editor.commands.setContent(parseMarkdownToDoc(body), {
-          contentType: 'json',
-          emitUpdate: false,
-        })
-      }
-    }
+    frontmatterRef.current = splitFrontmatter(value).frontmatter
     if (editor.isEditable !== !disabled) editor.setEditable(!disabled, false)
-  }, [editor, value, isStreaming, disabled])
+  }, [editor, value, disabled])
 
   /**
    * Wires the `/Image` slash command to the hidden picker, but only for a host that gave us an
@@ -409,10 +366,10 @@ function LoadedRichMarkdownField({
           'px-3 py-2',
           chipFieldSurfaceClass,
           error && 'border-[var(--text-error)]',
-          !disabled && !isStreaming && 'cursor-text',
+          !disabled && 'cursor-text',
           // Match the chip fields' disabled chrome (dimmed, not copyable) while
-          // keeping the container scrollable; streaming stays full-strength.
-          disabled && !isStreaming && 'opacity-50 select-none',
+          // keeping the container scrollable.
+          disabled && 'opacity-40 select-none',
         ],
         isBare && 'min-h-full w-full'
       )}
@@ -445,17 +402,10 @@ function LoadedRichMarkdownField({
           }}
         />
       )}
-      <MarkdownStreamingContext value={isStreaming}>
-        <EditorContent
-          editor={editor}
-          className={cn(
-            'flex flex-1 flex-col',
-            isBare
-              ? proseClassName
-              : 'selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] dark:selection:bg-[var(--selection-dark)] dark:selection:text-white'
-          )}
-        />
-      </MarkdownStreamingContext>
+      <EditorContent
+        editor={editor}
+        className={cn('flex flex-1 flex-col', isBare && proseClassName)}
+      />
     </div>
   )
 }
@@ -471,7 +421,6 @@ function RawMarkdownField({
   onChange,
   placeholder,
   disabled = false,
-  isStreaming = false,
   minHeight,
   maxHeight,
   error = false,
@@ -479,9 +428,8 @@ function RawMarkdownField({
   surface = 'field',
   proseClassName,
 }: RichMarkdownFieldProps) {
-  // Disabled-look without the `disabled` attribute — a disabled textarea is
-  // inert to wheel/scrollbar, but locked content must stay scrollable.
-  const lockedView = disabled && !isStreaming
+  // `disabled` gets a disabled look without the `disabled` attribute: a disabled
+  // textarea is inert to wheel/scrollbar, but locked content must stay scrollable.
   const isBare = surface === 'bare'
   const boxMinHeight = minHeight ?? (isBare ? undefined : 140)
 
@@ -544,12 +492,12 @@ function RawMarkdownField({
         onPaste={handlePaste}
         data-paste-max-bytes={PASTE_LIMITS.RICH_MARKDOWN_BYTES}
         placeholder={placeholder}
-        readOnly={isStreaming || lockedView}
-        tabIndex={lockedView ? -1 : undefined}
+        readOnly={disabled}
+        tabIndex={disabled ? -1 : undefined}
         className={cn(
           'w-full resize-none border-none bg-transparent p-0 text-current caret-current outline-hidden focus-visible:outline-hidden',
           'scrollbar-none placeholder:text-current placeholder:opacity-55',
-          lockedView && 'opacity-50 select-none',
+          disabled && 'opacity-40 select-none',
           autoGrow && 'overflow-hidden',
           proseClassName
         )}
@@ -567,10 +515,9 @@ function RawMarkdownField({
       data-paste-max-bytes={PASTE_LIMITS.RICH_MARKDOWN_BYTES}
       placeholder={placeholder}
       error={error}
-      viewOnly={lockedView}
-      readOnly={isStreaming}
-      tabIndex={lockedView ? -1 : undefined}
-      className={cn(lockedView && 'opacity-50 select-none', autoGrow && 'overflow-hidden')}
+      viewOnly={disabled}
+      tabIndex={disabled ? -1 : undefined}
+      className={cn(disabled && 'opacity-40 select-none', autoGrow && 'overflow-hidden')}
       style={{ minHeight: boxMinHeight, maxHeight }}
     />
   )

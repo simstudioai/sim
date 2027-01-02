@@ -1,8 +1,15 @@
 'use client'
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
-import { Button, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import {
+  Button,
+  chipActiveSurfaceClass,
+  cn,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  Spinner,
+  useScrollEdges,
+} from '@sim/emcn'
 import { formatElapsed } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { TranscriptLine } from '@/lib/api/contracts/meetings'
@@ -14,6 +21,9 @@ import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search
 import { JumpToLatest } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 
+/** The timestamp column, which a line still being spoken also leaves blank at the same width. */
+export const TIMESTAMP_COLUMN = 'w-14 shrink-0'
+
 const ROW_HEIGHT_ESTIMATE = 64
 const ROW_OVERSCAN = 8
 
@@ -24,7 +34,7 @@ function dividerText(row: Exclude<TranscriptRow, { kind: 'speech' }>): string {
     case 'gap':
       return `Not transcribed, ${formatElapsed(row.line.startMs)} to ${formatElapsed(row.line.endMs)}`
     case 'full':
-      return `Transcript full, not kept after ${formatElapsed(row.atMs)}`
+      return `Transcript limit reached at ${formatElapsed(row.atMs)}`
   }
 }
 
@@ -37,6 +47,7 @@ interface TranscriptRowContentProps {
   selected: boolean
   onSelect: (seq: number) => void
   renderSpeaker?: RenderSpeaker
+  gutterClass: string
 }
 
 function TranscriptRowContent({
@@ -45,10 +56,16 @@ function TranscriptRowContent({
   selected,
   onSelect,
   renderSpeaker,
+  gutterClass,
 }: TranscriptRowContentProps) {
   if (row.kind !== 'speech')
     return (
-      <div className='flex items-center gap-3 px-4 py-3 text-caption text-[var(--text-muted)]'>
+      <div
+        className={cn(
+          'flex items-center gap-3 py-3 text-caption text-[var(--text-muted)]',
+          gutterClass
+        )}
+      >
         <span aria-hidden className='flex-1 border-t border-[var(--border)]' />
         {dividerText(row)}
         <span aria-hidden className='flex-1 border-t border-[var(--border)]' />
@@ -59,14 +76,18 @@ function TranscriptRowContent({
   return (
     <div
       className={cn(
-        'flex gap-3 px-4 pb-1',
+        'flex gap-3 pb-1',
+        gutterClass,
         speaker ? 'pt-2' : 'pt-0',
-        selected && 'bg-[var(--surface-active)]'
+        selected && chipActiveSurfaceClass
       )}
     >
       <Button
-        variant='ghost-secondary'
-        className='w-12 shrink-0 justify-start self-start p-0 text-caption leading-5 tabular-nums focus-visible:underline'
+        variant='ghost'
+        className={cn(
+          TIMESTAMP_COLUMN,
+          'h-5 justify-start self-start p-0 text-caption leading-5 whitespace-nowrap tabular-nums focus-visible:underline'
+        )}
         aria-label={`Go to ${time}`}
         onClick={() => onSelect(line.seq)}
       >
@@ -75,10 +96,11 @@ function TranscriptRowContent({
       <div className='min-w-0 flex-1'>
         {speaker && (
           <div className='flex text-caption leading-5 text-[var(--text-muted)]'>
-            {renderSpeaker?.(speaker, line) ?? speaker}
+            {renderSpeaker?.(speaker, line) ??
+              (search ? <SearchHighlight text={speaker} searchQuery={search} /> : speaker)}
           </div>
         )}
-        <p className='text-sm leading-5 break-words text-[var(--text-body)]'>
+        <p className='text-sm leading-5 break-words text-[var(--text-primary)]'>
           {search ? <SearchHighlight text={line.text} searchQuery={search} /> : line.text}
         </p>
       </div>
@@ -94,9 +116,13 @@ interface TranscriptListProps {
   onLineSelect: (seq: number) => void
   loadMoreRef: (sentinel: HTMLDivElement | null) => void
   isLoadingMore: boolean
+  /** Whether every row is here; until then screen readers are told the total is unknown. */
+  complete: boolean
   /** Keeps to the latest line, until the reader scrolls up to read another. */
   follow?: boolean
   renderSpeaker?: RenderSpeaker
+  /** The inline padding that puts each row's text on the surface's content line. */
+  gutterClass: string
   /** What is being said after the last line. */
   children?: ReactNode
 }
@@ -108,8 +134,10 @@ export function TranscriptList({
   onLineSelect,
   loadMoreRef,
   isLoadingMore,
+  complete,
   follow = false,
   renderSpeaker,
+  gutterClass,
   children,
 }: TranscriptListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -202,6 +230,8 @@ export function TranscriptList({
                 ref={virtualizer.measureElement}
                 data-index={item.index}
                 role='listitem'
+                aria-setsize={complete ? rows.length : -1}
+                aria-posinset={item.index + 1}
                 aria-current={item.index === selectedIndex || undefined}
                 className='absolute inset-x-0 top-0'
                 style={{ transform: `translateY(${item.start}px)` }}
@@ -212,13 +242,14 @@ export function TranscriptList({
                   selected={item.index === selectedIndex}
                   onSelect={selectLine}
                   renderSpeaker={renderSpeaker}
+                  gutterClass={gutterClass}
                 />
               </div>
             ))}
           </div>
           {children}
           <div ref={loadMoreRef} className='flex min-h-px items-center justify-center'>
-            {isLoadingMore && <Loader className='my-3 size-[16px]' animate />}
+            {isLoadingMore && <Spinner className='my-3' />}
           </div>
         </div>
       </div>

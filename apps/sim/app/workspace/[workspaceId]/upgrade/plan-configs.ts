@@ -1,3 +1,4 @@
+import { formatCount } from '@sim/utils/formatting'
 import { DEFAULT_BILLING_CONCURRENCY_LIMITS } from '@/lib/billing/concurrency-defaults'
 
 /**
@@ -29,7 +30,7 @@ export const ENTERPRISE_PLAN_CREDITS: PlanCredits = {
 export const PRO_PLAN_FEATURES: readonly string[] = [
   'Chat with Sim',
   'Sim-hosted models & tools',
-  `${DEFAULT_BILLING_CONCURRENCY_LIMITS.pro.toLocaleString('en-US')} concurrent executions`,
+  `${formatCount(DEFAULT_BILLING_CONCURRENCY_LIMITS.pro)} concurrent executions`,
   'Invite teammates',
   'Higher rate limits',
   'Extended run timeouts',
@@ -39,7 +40,7 @@ export const PRO_PLAN_FEATURES: readonly string[] = [
 export const MAX_PLAN_FEATURES: readonly string[] = [
   'Chat with Sim',
   'Sim-hosted models & tools',
-  `${DEFAULT_BILLING_CONCURRENCY_LIMITS.team.toLocaleString('en-US')} concurrent executions`,
+  `${formatCount(DEFAULT_BILLING_CONCURRENCY_LIMITS.team)} concurrent executions`,
   'Invite teammates',
   'Sim Mailer, KB Live Sync & Sandboxes',
   'Highest rate limits',
@@ -47,7 +48,7 @@ export const MAX_PLAN_FEATURES: readonly string[] = [
 ]
 
 export const ENTERPRISE_PLAN_FEATURES: readonly string[] = [
-  `${DEFAULT_BILLING_CONCURRENCY_LIMITS.enterprise.toLocaleString('en-US')} concurrent executions, customizable`,
+  `${formatCount(DEFAULT_BILLING_CONCURRENCY_LIMITS.enterprise)} concurrent executions, customizable`,
   'Custom limits & infrastructure',
   'SSO & SOC2 compliance',
   'Access control & self-hosting',

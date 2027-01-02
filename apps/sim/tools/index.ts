@@ -1,11 +1,12 @@
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { isLoopbackIp, unwrapIpv6Brackets } from '@sim/security/ssrf'
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { describeError, getErrorMessage, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
-import { isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
+import { filterUndefined, isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { getBYOKKey } from '@/lib/api-key/byok'
 import type { FunctionExecuteBody } from '@/lib/api/contracts'
@@ -101,6 +102,11 @@ import {
   type InternalToolOperationContext,
 } from '@/lib/internal/tool-operations/types'
 import { DEFAULT_VISION_MODEL } from '@/lib/internal/vision/schema'
+import {
+  getRetryAfterMs,
+  type HeaderReader,
+  resolveRetryDelayMs,
+} from '@/lib/knowledge/documents/utils'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
 import {
   assistantConnectedAccountTokenParam,
@@ -115,8 +121,13 @@ import {
   filterSecretNamesByMountPolicy,
   type SecretMountPolicy,
 } from '@/lib/mothership/secret-mount-policy'
+import { SOURCE_READ_TOOLS } from '@/lib/mothership/sources/read-tools'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
+import {
+  type ExemptionUse,
+  withExemptionListener,
+} from '@/lib/permission-groups/exemption-use.server'
 import {
   governedSubjectHoldsGrants,
   governedSubjectUserId,
@@ -137,6 +148,7 @@ import { resolveEnvVarReferences } from '@/executor/utils/reference-validation'
 import { projectResolvedSecretDiagnosticContent } from '@/executor/utils/resolved-secret-content-projection'
 import {
   isResolvedSecretTraceProvenanceV1,
+  type ResolvedSecretTraceProvenanceV1,
   type ResolvedSecretTraceRegistry,
 } from '@/executor/utils/resolved-secret-trace-registry'
 import type { ErrorInfo } from '@/tools/error-extractors'
@@ -620,6 +632,39 @@ function enforceCopilotCredentialSelection(
   )
 }
 
+/**
+ * One ciphertext per account secret for the life of a run, keyed by the run's registry lineage
+ * and the secret's digest so no plaintext is held. Encryption is randomized and a registry keys
+ * entries by ciphertext, so re-encrypting a token in every block or tool call's fork would add an
+ * entry per call until a long run hit its provenance capacity. Held weakly, the ciphertexts go
+ * with the run.
+ */
+const credentialSecretCiphertexts = new WeakMap<object, Map<string, Promise<string>>>()
+
+/** Encrypts account secrets into a provenance envelope a registry can import. */
+async function credentialSecretProvenance(
+  tokens: readonly (string | undefined)[],
+  registry: ResolvedSecretTraceRegistry
+): Promise<ResolvedSecretTraceProvenanceV1> {
+  const { encryptSecret } = await import('@/lib/core/security/encryption')
+  const ciphertexts = credentialSecretCiphertexts.get(registry.lineage) ?? new Map()
+  credentialSecretCiphertexts.set(registry.lineage, ciphertexts)
+  const secrets = [...new Set(tokens.filter((token): token is string => Boolean(token)))]
+  const entries = await Promise.all(
+    secrets.map(async (token) => {
+      const digest = sha256Hex(token)
+      let ciphertext = ciphertexts.get(digest)
+      if (!ciphertext) {
+        ciphertext = encryptSecret(token).then(({ encrypted }) => encrypted)
+        ciphertexts.set(digest, ciphertext)
+        ciphertext.catch(() => ciphertexts.delete(digest))
+      }
+      return { encryptedValue: await ciphertext }
+    })
+  )
+  return { version: 1, complete: true, entries }
+}
+
 /** Protects only the account secrets resolved for this Assistant call, including provider reflections. */
 async function registerAssistantCredentialSecrets(
   registry: ResolvedSecretTraceRegistry | undefined,
@@ -628,17 +673,43 @@ async function registerAssistantCredentialSecrets(
   if (typeof window !== 'undefined' || !registry) {
     throw new Error('Assistant credential use requires a trusted secret projection registry')
   }
-  const { encryptSecret } = await import('@/lib/core/security/encryption')
-  const secrets = [...new Set(tokens.filter((token): token is string => Boolean(token)))]
-  const entries = await Promise.all(
-    secrets.map(async (token) => ({ encryptedValue: (await encryptSecret(token)).encrypted }))
-  )
-  const imported = await registry.importProvenance(
-    { version: 1, complete: true, entries },
-    { trusted: true, anonymous: true, origin: 'tools.assistantCredentials' }
-  )
+  const provenance = await credentialSecretProvenance(tokens, registry)
+  const imported = await registry.importProvenance(provenance, {
+    trusted: true,
+    anonymous: true,
+    origin: 'tools.assistantCredentials',
+  })
   if (!imported || !registry.isComplete()) {
     throw new Error('Assistant account secrets could not be protected before execution')
+  }
+}
+
+/**
+ * Protects the account secrets a workflow run's tool call resolved, so a provider that echoes
+ * them back is masked in model input, logs and outputs like the run's other secrets.
+ *
+ * Unlike the Assistant's, a failure does not fail the tool call: it latches the registry, which
+ * makes every later model call refuse, so an untracked token still never reaches a model. A
+ * registry already latched is refusing for the same reason and is left as it is.
+ */
+async function registerRunCredentialSecrets(
+  registry: ResolvedSecretTraceRegistry | undefined,
+  tokens: readonly (string | undefined)[]
+): Promise<void> {
+  if (!registry || registry.isPermanentlyIncomplete()) return
+  let imported = false
+  try {
+    const provenance = await credentialSecretProvenance(tokens, registry)
+    imported = await registry.tryImportProvenance([provenance], {
+      trusted: true,
+      anonymous: true,
+      origin: 'tools.runCredentials',
+    })
+  } catch {}
+  if (!imported) {
+    registry.markIncomplete('credential-secret-registration-failed', {
+      origin: 'tools.runCredentials',
+    })
   }
 }
 
@@ -1424,6 +1495,24 @@ function createTransformedErrorFromErrorInfo(errorInfo?: ErrorInfo, extractorId?
 }
 
 /**
+ * Keeps what a rate-limited provider said, the wait it asked for and the limit it named, which
+ * {@link ToolResponse} then carries.
+ */
+function withRateLimit(failure: Error, headers: HeaderReader): Error {
+  return Object.assign(
+    failure,
+    filterUndefined({
+      retryAfterMs: resolveRetryDelayMs(headers),
+      rateLimitReason: headers.get('ratelimit-reason') || undefined,
+    })
+  )
+}
+
+/** The limit a rate-limited provider named, where {@link withRateLimit} kept one. */
+const rateLimitReasonOf = (error: unknown) =>
+  toStringOrNull(toRecord(error).rateLimitReason) ?? undefined
+
+/**
  * Store declared file outputs using the trusted workflow or Copilot context.
  * Uses dynamic imports to avoid client-side bundling issues
  */
@@ -1845,16 +1934,21 @@ async function auditSentWrite(write: SentToolWrite, succeeded: boolean): Promise
 }
 
 /**
- * Checks a call against its caller's permission group, auditing a refusal. The recorder is loaded
- * on use, as {@link auditSentWrite} loads its own.
+ * Checks a call against its caller's permission group, auditing a refusal, and each restriction only
+ * an admin's exemption let it past. The recorders are loaded on use, as {@link auditSentWrite} loads
+ * its own.
  */
 async function assertToolCallPermitted(
   permissions: Parameters<typeof assertPermissionsAllowed>[0],
   toolId: string,
   auditContext: InternalToolOperationContext | undefined
 ): Promise<void> {
+  const exemptionUses: ExemptionUse[] = []
   try {
-    await assertPermissionsAllowed(permissions)
+    await withExemptionListener(
+      (use) => exemptionUses.push(use),
+      () => assertPermissionsAllowed(permissions)
+    )
   } catch (error) {
     permissions.signal?.throwIfAborted()
     if (auditContext) {
@@ -1866,6 +1960,13 @@ async function assertToolCallPermitted(
       }
     }
     throw error
+  }
+  if (!auditContext || exemptionUses.length === 0) return
+  try {
+    const { recordToolExemptionUse } = await import('@/lib/tool-execution/exemption-audit')
+    for (const use of exemptionUses) recordToolExemptionUse(use, { toolId, context: auditContext })
+  } catch (failure) {
+    logger.error('Failed to load the tool exemption audit', { error: getErrorMessage(failure) })
   }
 }
 
@@ -1880,7 +1981,9 @@ async function runToolCall(
     options.operationContext?.resolvedSecretTraceRegistry
   const privateMetadataPolicy = getPrivateToolMetadataPolicy(toolId)
   if (!parentRegistry || !privateMetadataPolicy) {
-    return executeToolImplementation(toolId, params, options)
+    const result = await executeToolImplementation(toolId, params, options)
+    if (result.success) noteSourceRead(toolId, params, result.output)
+    return result
   }
   if (privateMetadataPolicy.incomplete === 'propagate') {
     return executeToolImplementation(toolId, params, options)
@@ -1924,6 +2027,33 @@ async function runToolCall(
 
   parentRegistry.mergeToolCallRegistry(toolRegistry)
   return result
+}
+
+/** Reads noted at once at most; one past that is let go, since the next listing finds it anyway. */
+const MAX_SOURCE_READS_NOTED = 8
+let sourceReadsNoted = 0
+
+/**
+ * Lets the assistant's sources know what a successful read showed, after the caller has its answer.
+ * Only reads through a crawling-bound connection count, and nothing is kept of any other.
+ */
+function noteSourceRead(
+  toolId: string,
+  params: Record<string, unknown>,
+  output: Record<string, unknown>
+): void {
+  if (typeof window !== 'undefined' || !Object.hasOwn(SOURCE_READ_TOOLS, toolId)) return
+  const credentialId = params.oauthCredential || params.credential || params.credentialId
+  if (typeof credentialId !== 'string' || sourceReadsNoted >= MAX_SOURCE_READS_NOTED) return
+  sourceReadsNoted++
+  void import('@/lib/mothership/sources/read-hook')
+    .then(({ recordSourceRead }) => recordSourceRead({ toolId, credentialId, params, output }))
+    .catch((error) =>
+      logger.warn('A source read could not be recorded', { toolId, error: describeError(error) })
+    )
+    .finally(() => {
+      sourceReadsNoted--
+    })
 }
 
 /** Executes a tool through its declared in-process or external boundary. */
@@ -2061,7 +2191,8 @@ async function executeToolImplementation(
 
     // Runs for ALL tools (not just kinded ones) so the per-tool `deniedTools`
     // denylist is enforced alongside the existing mcp/custom/skill gates. A call with no person,
-    // such as an enrichment cell a workspace API key started, is held to the group alone.
+    // such as an enrichment cell a workspace API key started, is held to the workspace's group and
+    // grants.
     const refusalContext =
       operationContext ?? (auditRun && createInternalToolOperationContext(auditRun))
     if (scope.workspaceId || governingOrganizationId) {
@@ -2326,12 +2457,11 @@ async function executeToolImplementation(
             }
           }
 
+          const credentialSecrets = [data.accessToken, data.idToken, data.applicationKey]
           if (operationContext?.requestMode === 'assistant') {
-            await registerAssistantCredentialSecrets(resolvedSecretTraceRegistry, [
-              data.accessToken,
-              data.idToken,
-              data.applicationKey,
-            ])
+            await registerAssistantCredentialSecrets(resolvedSecretTraceRegistry, credentialSecrets)
+          } else {
+            await registerRunCredentialSecrets(resolvedSecretTraceRegistry, credentialSecrets)
           }
           authorizedServiceAccountCredential =
             data.credentialType === 'service_account' && credentialTool.oauth
@@ -2526,6 +2656,8 @@ async function executeToolImplementation(
           piiBlockOutputRedaction: executionContext?.piiBlockOutputRedaction,
           // The child runs under this run's side-effect policy, so its own writes are decided.
           sideEffects: executionContext?.sideEffects,
+          largeValueExecutionIds: [...(executionContext?.largeValueExecutionIds ?? [])],
+          fileKeys: executionContext?.fileKeys,
         }
       )
       const endTime = new Date()
@@ -2950,6 +3082,10 @@ async function executeToolImplementation(
       }),
       error: errorMessage,
       ...(responseData?.retryable === false ? { retryable: false } : {}),
+      ...filterUndefined({
+        retryAfterMs: getRetryAfterMs(error),
+        rateLimitReason: rateLimitReasonOf(error),
+      }),
       // Sim's own status (hosted-key 429/503) survives the flattening from a
       // thrown error into a result object; an upstream provider's status stays
       // on `output` where it cannot be mistaken for ours.
@@ -3181,9 +3317,18 @@ async function executeDeclaredInternalOperation({
     !context.workspaceId &&
     !context.workflowId &&
     Boolean(tool.assistant && tool.oauth?.required)
+  const organizationSourceRead =
+    context?.organizationSourceRead === true &&
+    Boolean(context.organizationId && context.userId) &&
+    !context.workspaceId &&
+    !context.workflowId &&
+    tool.effect === 'read'
   if (
     !context ||
-    (!context.workspaceId && !organizationScratch && !organizationAssistantIntegration) ||
+    (!context.workspaceId &&
+      !organizationScratch &&
+      !organizationAssistantIntegration &&
+      !organizationSourceRead) ||
     (!context.executorDelegationOrigin && !context.userId && !context.copilotToolExecution)
   ) {
     throw new Error('Internal tool execution requires trusted execution scope')
@@ -3382,9 +3527,12 @@ async function executeDeclaredInternalOperation({
     } catch {
       errorData = errorText
     }
-    throw createInternalOperationFailure(
-      { status: response.status, statusText: response.statusText, data: errorData },
-      tool.errorExtractor
+    throw withRateLimit(
+      createInternalOperationFailure(
+        { status: response.status, statusText: response.statusText, data: errorData },
+        tool.errorExtractor
+      ),
+      response.headers
     )
   }
 
@@ -3738,7 +3886,10 @@ async function executeToolRequest(
         data: errorData,
       }
 
-      const errorToTransform = createExternalHttpFailure(errorInfo, tool.errorExtractor)
+      const errorToTransform = withRateLimit(
+        createExternalHttpFailure(errorInfo, tool.errorExtractor),
+        response.headers
+      )
       const hasStructuredErrorPayload =
         isRecordLike(errorData) && ('error' in errorData || 'message' in errorData)
 

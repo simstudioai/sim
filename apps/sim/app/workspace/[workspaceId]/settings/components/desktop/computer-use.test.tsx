@@ -140,7 +140,9 @@ it('withholds the device controls until the availability read succeeds', async (
 })
 
 function appRow(bundleId: string) {
-  return container.querySelector<HTMLElement>(`[title="${bundleId}"]`)?.parentElement
+  return Array.from(container.querySelectorAll<HTMLElement>('li')).find((row) =>
+    row.textContent?.includes(bundleId)
+  )
 }
 
 it('lists approved apps only while first use of an app needs approval', async () => {
@@ -156,9 +158,7 @@ it('lists approved apps only while first use of an app needs approval', async ()
   })
   native.getStatus.mockResolvedValue(status(false))
   await renderSettings()
-  await eventually(() =>
-    expect(container.querySelector('[aria-label="Ask before using a new app"]')).not.toBeNull()
-  )
+  await eventually(() => expect(container.querySelector('#computer-use-ask-first')).not.toBeNull())
   expect(appRow('com.example.First')).toBeUndefined()
   native.getStatus.mockResolvedValue(status(true))
   await act(async () => window.dispatchEvent(new Event('focus')))
@@ -173,9 +173,21 @@ it('does not restore a revoked app when an earlier activity refresh settles late
     activity = { toolCallId: 'in-flight', scopeId: 'chat', action: 'click', startedAt: Date.now() }
     for (const listener of listeners) listener(activity)
   })
-  const revoke = appRow('com.example.First')?.querySelector<HTMLButtonElement>('button')
+  const menu = appRow('com.example.First')?.querySelector<HTMLButtonElement>('button')
+  expect(menu).toBeTruthy()
+  await act(async () => {
+    menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
+  const revoke = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (item) => item.textContent === 'Revoke'
+  )
   expect(revoke).toBeTruthy()
   await act(async () => revoke?.click())
+  const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+    (button) => button.textContent === 'Revoke'
+  )
+  expect(confirm).toBeTruthy()
+  await act(async () => confirm?.click())
   expect(appRow('com.example.First')).toBeUndefined()
   expect(appRow('com.example.Second')).toBeDefined()
   await act(async () => stale.resolve(initialPermissions))

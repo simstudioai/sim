@@ -48,23 +48,9 @@ vi.mock(
 )
 
 vi.mock(
-  '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value',
-  () => ({
-    useSubBlockValue: () => [SECRET, () => {}],
-  })
-)
-
-vi.mock(
   '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider',
   () => ({
     useActiveSearchTarget: () => searchTargetRef.current,
-  })
-)
-
-vi.mock(
-  '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-prompt-bar',
-  () => ({
-    WandPromptBar: () => null,
   })
 )
 
@@ -74,20 +60,6 @@ vi.mock(
     useAccessibleReferencePrefixes: () => undefined,
   })
 )
-
-vi.mock('@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand', () => ({
-  useWand: () => ({
-    isStreaming: false,
-    isLoading: false,
-    isPromptVisible: false,
-    promptInputValue: '',
-    generateStream: () => {},
-    cancelGeneration: () => {},
-    hidePromptInline: () => {},
-    showPromptInline: () => {},
-    updatePromptValue: () => {},
-  }),
-}))
 
 import { WorkflowScopeProvider } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { LongInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/long-input'

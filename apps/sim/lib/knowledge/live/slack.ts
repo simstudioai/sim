@@ -55,18 +55,44 @@ function slackResult(value: unknown) {
   const data = object(value)
   if (data.ok !== true) {
     const code = string(data.error)
+    const rateLimited = code === 'ratelimited' || code === 'rate_limited'
     throw new NativeSearchError(
-      code === 'ratelimited' || code === 'rate_limited'
+      rateLimited
         ? 'rate_limited'
         : code === 'missing_scope' || code === 'invalid_auth' || code === 'token_revoked'
           ? 'reconnect'
           : 'unavailable',
       code === 'missing_scope'
         ? 'Reconnect Slack with RTS search scopes. The Slack app must be internal or directory-approved for RTS.'
-        : `Slack search is unavailable (${code || 'invalid response'}).`
+        : `Slack search is unavailable (${code || 'invalid response'}).`,
+      undefined,
+      undefined,
+      rateLimited ? 'provider_rate_limited' : undefined
     )
   }
   return data
+}
+
+/**
+ * Slack's rate limit on a search, told in Slack's terms so the caller paces its next search. Any
+ * other failure, Sim's own request admission included, passes through unchanged.
+ */
+function slackSearchRefusal(error: unknown): never {
+  if (!(error instanceof NativeSearchError) || error.diagnosticCode !== 'provider_rate_limited')
+    throw error
+  throw new NativeSearchError(
+    error.status,
+    `Slack rate limit reached: Slack allows each member about 10 searches a minute, and each page of results counts as one. ${
+      error.retryAfterSeconds
+        ? `Search Slack again in ${error.retryAfterSeconds} seconds.`
+        : 'Wait about a minute before searching Slack again.'
+    }`,
+    error.retryAfterSeconds,
+    error.httpStatus,
+    error.diagnosticCode,
+    error.providerMessages,
+    error.refusedQuery
+  )
 }
 
 /** Channels a search names in its status, so the client can filter on one with `in:<#ID>`. */
@@ -522,8 +548,9 @@ async function searchSlackPage(
    * person's messages are never a channel.
    */
   const listChannels = Boolean(nativeText(input)) && !cursor && !person
-  const data = slackResult(
-    await client.json('/api/assistant.search.context', {
+  const direction = dateSortDirection(input.filters)
+  const data = await client
+    .json('/api/assistant.search.context', {
       body: {
         query: [nativeText(input) || dateModifiers, input.native?.modifiers, person]
           .filter(Boolean)
@@ -539,9 +566,7 @@ async function searchSlackPage(
         limit: Math.min(limit, SLACK_PAGE_SIZE),
         ...(dates.start ? { after: Math.floor(Date.parse(dates.start) / 1000) - 1 } : {}),
         ...(dates.end ? { before: Math.ceil(Date.parse(dates.end) / 1000) } : {}),
-        ...(dateSortDirection(input.filters)
-          ? { sort: 'timestamp', sort_dir: dateSortDirection(input.filters) }
-          : {}),
+        ...(direction ? { sort: 'timestamp', sort_dir: direction } : {}),
         ...(cursor ? { cursor } : {}),
         ...(input.native?.termClauses ? { term_clauses: input.native.termClauses } : {}),
         ...(modifiers ? { modifiers } : {}),
@@ -550,7 +575,8 @@ async function searchSlackPage(
           : {}),
       },
     })
-  )
+    .then(slackResult)
+    .catch(slackSearchRefusal)
   const messages = array(object(data.results).messages)
   const users = new Map<string, string>()
   for (const message of messages) {
@@ -773,9 +799,7 @@ function slackFileHitContent(file: Record<string, unknown>, users: Map<string, s
   const type = slackHitType(file)
   const summary = [
     type.label,
-    typeof file.size === 'number' && file.size >= 0
-      ? formatFileSize(file.size, { includeBytes: true })
-      : '',
+    typeof file.size === 'number' && file.size >= 0 ? formatFileSize(file.size) : '',
   ]
     .filter(Boolean)
     .join(', ')

@@ -8,14 +8,16 @@ import {
   type ChipDropdownOption,
   ChipInput,
   ChipModalField,
+  Spinner,
+  textLinkClass,
   Wizard,
 } from '@sim/emcn'
-import { Loader, Plus, Trash } from '@sim/emcn/icons'
+import { Plus, RefreshCw, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { SlackIcon } from '@/components/icons'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import {
@@ -34,6 +36,7 @@ import {
   getSlackManagedUserAuthorizationManifestConfig,
   SLACK_CAPABILITIES,
   SLACK_MANAGED_USER_AUTHORIZATION_CAPABILITY,
+  SLACK_MAX_SLASH_COMMANDS,
   type SlackSlashCommand,
 } from '@/triggers/slack/capabilities'
 
@@ -64,7 +67,7 @@ interface SlackSlashCommandDraft extends SlackSlashCommand {
 
 function getSlashCommandsError(commands: readonly SlackSlashCommandDraft[]): string | null {
   if (commands.some((entry) => !entry.command.trim() || !entry.description.trim())) {
-    return 'Every slash command needs a command and description.'
+    return 'Every slash command needs a command and description'
   }
   if (
     commands.some((entry) => {
@@ -72,20 +75,20 @@ function getSlashCommandsError(commands: readonly SlackSlashCommandDraft[]): str
       return !command.startsWith('/') || command.length === 1 || /\s/.test(command)
     })
   ) {
-    return 'Slash commands must be one word beginning with /.'
+    return 'Slash commands must be one word beginning with /'
   }
   if (commands.some((entry) => entry.command.trim().length > 32)) {
-    return 'Slash commands must be 32 characters or fewer.'
+    return 'Slash commands must be 32 characters or fewer'
   }
   const normalizedCommands = commands.map((entry) => entry.command.trim())
   if (new Set(normalizedCommands).size !== normalizedCommands.length) {
-    return 'Each slash command must be unique.'
+    return 'Each slash command must be unique'
   }
   return null
 }
 
 function getAgentDescriptionError(description: string): string | null {
-  return description.trim().length > 300 ? 'Descriptions must be 300 characters or fewer.' : null
+  return description.trim().length > 300 ? 'Descriptions must be 300 characters or fewer' : null
 }
 
 interface ConnectSlackBotModalProps {
@@ -210,7 +213,7 @@ export function ConnectSlackBotModal({
   const createAppUrl = buildSlackAppCreationUrl(manifestJson)
   const creationUrlError =
     createAppUrl.length > SLACK_APP_CREATION_URL_MAX_LENGTH
-      ? 'This app configuration is too large to open in Slack. Shorten or remove slash commands.'
+      ? 'This app configuration is too large to open in Slack. Shorten or remove slash commands'
       : null
 
   const capabilityIds = [...selected]
@@ -247,7 +250,7 @@ export function ConnectSlackBotModal({
       setCreated(true)
       onCreated?.(credentialId)
     } catch (err: unknown) {
-      setCreateError(getErrorMessage(err, 'Failed to connect the Slack bot. Try again.'))
+      setCreateError(getUserFacingErrorMessage(err, "Couldn't connect Slack bot"))
       logger.error('Failed to add custom Slack bot credential', err)
     }
   }
@@ -272,7 +275,6 @@ export function ConnectSlackBotModal({
             ? 'Reconnect a custom Slack bot'
             : 'Create a custom Slack bot'
       }
-      doneLabel='Done'
     >
       {/* Bot name is required so the credential name, the manifest app name, and
           uniqueness all use the user's choice — never the shared Slack team name
@@ -342,12 +344,10 @@ interface SubStepProps {
 function SubStep({ n, children }: SubStepProps) {
   return (
     <li className='flex gap-2.5'>
-      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-xs text-[var(--text-secondary)] tabular-nums'>
+      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-tint)] text-caption text-[var(--text-muted)] tabular-nums'>
         {n}
       </span>
-      <div className='min-w-0 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]'>
-        {children}
-      </div>
+      <div className='min-w-0 flex-1 text-sm leading-body text-[var(--text-muted)]'>{children}</div>
     </li>
   )
 }
@@ -389,6 +389,7 @@ function StepConfigure({
     <>
       <ChipModalField
         type='input'
+        required
         title={searchOnly ? 'App name' : 'Bot name'}
         value={appName}
         onChange={onAppNameChange}
@@ -400,9 +401,7 @@ function StepConfigure({
         title='Description'
         value={appDescription}
         onChange={onAppDescriptionChange}
-        placeholder={
-          reconnect ? 'Optional description' : "Optional, shown on the bot's Slack profile"
-        }
+        hint={reconnect ? undefined : "Shown on the bot's Slack profile"}
         maxLength={140}
         error={descriptionError}
       />
@@ -412,7 +411,7 @@ function StepConfigure({
           title='Additional permissions'
           hint={
             allSelected
-              ? 'The bot can read messages, react, access files and users, and people can authorize it through Connected accounts.'
+              ? 'The bot can read messages, react, and access files and users. People authorize it from Connect'
               : undefined
           }
         >
@@ -445,6 +444,7 @@ interface SlashCommandsEditorProps {
 }
 
 function SlashCommandsEditor({ commands, onChange, error }: SlashCommandsEditorProps) {
+  const atLimit = commands.length >= SLACK_MAX_SLASH_COMMANDS
   const addCommand = () => {
     onChange([...commands, { id: generateId(), command: '', description: '', usageHint: '' }])
   }
@@ -460,8 +460,15 @@ function SlashCommandsEditor({ commands, onChange, error }: SlashCommandsEditorP
   }
 
   return (
-    <ChipModalField type='custom' title='Slash commands (optional)' error={error}>
-      <Chip className='w-fit' leftIcon={Plus} onClick={addCommand} disabled={commands.length >= 50}>
+    <ChipModalField type='custom' title='Slash commands' error={error}>
+      <Chip
+        className='w-fit'
+        edge='start'
+        leftIcon={Plus}
+        onClick={addCommand}
+        disabled={atLimit}
+        disabledReason={atLimit ? `Max ${SLACK_MAX_SLASH_COMMANDS} slash commands` : undefined}
+      >
         Add
       </Chip>
       {commands.length > 0 && (
@@ -483,25 +490,25 @@ function SlashCommandsEditor({ commands, onChange, error }: SlashCommandsEditorP
                 <ChipInput
                   value={entry.description}
                   onChange={(event) => updateCommand(entry.id, 'description', event.target.value)}
-                  placeholder='Short description shown in Slack'
+                  placeholder='Ask Sim a question'
                   maxLength={2000}
                   aria-label={`Slash command ${index + 1} description`}
                 />
                 <ChipInput
                   value={entry.usageHint ?? ''}
                   onChange={(event) => updateCommand(entry.id, 'usageHint', event.target.value)}
-                  placeholder='Usage hint (optional), e.g. question or task'
+                  placeholder='question or task'
                   maxLength={1000}
                   aria-label={`Slash command ${index + 1} usage hint`}
                 />
               </div>
               <Button
                 variant='quiet'
-                size='icon'
+                size='icon-sm'
                 aria-label={`Remove slash command ${index + 1}`}
                 onClick={() => removeCommand(entry.id)}
               >
-                <Trash className='size-[14px]' />
+                <Trash className='size-3.5' />
               </Button>
             </div>
           ))}
@@ -526,13 +533,12 @@ function StepCreate({ manifestJson, createAppUrl, reconnect }: StepCreateProps) 
             href='https://api.slack.com/apps'
             target='_blank'
             rel='noopener noreferrer'
-            className='text-[var(--brand-secondary)] underline underline-offset-2'
+            className={textLinkClass}
           >
             Slack Apps page
           </a>
-          .
         </SubStep>
-        <SubStep n={2}>Leave its app manifest and permissions unchanged.</SubStep>
+        <SubStep n={2}>Leave its app manifest and permissions unchanged</SubStep>
       </SubStepList>
     )
   }
@@ -547,7 +553,7 @@ function StepCreate({ manifestJson, createAppUrl, reconnect }: StepCreateProps) 
           </div>
         </SubStep>
         <SubStep n={2}>
-          Select your workspace, review the configuration, then click <strong>Create</strong>.
+          Select your workspace, review the configuration, then click <strong>Create</strong>
         </SubStep>
       </SubStepList>
     </div>
@@ -563,19 +569,14 @@ function StepSecret({ value, onChange }: SecretStepProps) {
     <div className='space-y-4'>
       <SubStepList>
         <SubStep n={1}>
-          In your Slack app, open <strong>Basic Information</strong>.
+          In your Slack app, open <strong>Basic Information</strong>
         </SubStep>
         <SubStep n={2}>
-          Find <strong>Signing Secret</strong> and click <strong>Show</strong>, then copy it.
+          Find <strong>Signing Secret</strong> and click <strong>Show</strong>, then copy it
         </SubStep>
-        <SubStep n={3}>Paste it into the field below.</SubStep>
+        <SubStep n={3}>Paste it into the field below</SubStep>
       </SubStepList>
-      <SecretField
-        label='Signing secret'
-        value={value}
-        onChange={onChange}
-        placeholder='Paste your signing secret'
-      />
+      <SecretField label='Signing secret' value={value} onChange={onChange} />
     </div>
   )
 }
@@ -588,21 +589,21 @@ function StepToken({ value, onChange, reconnect }: SecretStepProps & { reconnect
           {reconnect ? (
             <>
               Open <strong>OAuth &amp; Permissions</strong> in your existing Slack app. Reinstall
-              only if Slack requests it.
+              only if Slack requests it
             </>
           ) : (
             <>
               In Slack, open <strong>OAuth &amp; Permissions</strong> →{' '}
-              <strong>Install to Workspace</strong> and approve access.
+              <strong>Install to Workspace</strong> and approve access
             </>
           )}
         </SubStep>
         <SubStep n={2}>
-          Copy the <strong>Bot User OAuth Token</strong> (starts with <code>xoxb-</code>).
+          Copy the <strong>Bot User OAuth Token</strong> (starts with <code>xoxb-</code>)
         </SubStep>
-        <SubStep n={3}>Paste it into the field below, then click Next.</SubStep>
+        <SubStep n={3}>Paste it into the field below, then click Next</SubStep>
       </SubStepList>
-      <SecretField label='Bot token' value={value} onChange={onChange} placeholder='xoxb-...' />
+      <SecretField label='Bot token' value={value} onChange={onChange} placeholder='xoxb-…' />
     </div>
   )
 }
@@ -618,6 +619,7 @@ function SecretField({ label, value, onChange, placeholder }: SecretFieldProps) 
     <ChipModalField
       type='input'
       inputType='password'
+      required
       title={label}
       value={value}
       onChange={onChange}
@@ -638,16 +640,18 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
   if (pending) {
     return (
       <div className='flex flex-col items-center gap-3 py-10 text-center'>
-        <Loader className='size-6 animate-spin text-[var(--text-muted)]' />
-        <p className='text-sm text-[var(--text-secondary)]'>Connecting your bot...</p>
+        <Spinner />
+        <p className='text-sm text-[var(--text-muted)]'>Connecting your bot…</p>
       </div>
     )
   }
   if (error) {
     return (
       <div className='flex flex-col items-center gap-3 py-10 text-center'>
-        <p className='max-w-sm text-sm leading-relaxed text-[var(--text-error)]'>{error}</p>
-        <Chip onClick={onRetry}>Try again</Chip>
+        <p className='max-w-sm text-sm leading-body text-[var(--text-error)]'>{error}</p>
+        <Chip leftIcon={RefreshCw} onClick={onRetry}>
+          Try again
+        </Chip>
       </div>
     )
   }
@@ -655,14 +659,14 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
     return (
       <div className='flex flex-col items-center gap-4 py-10 text-center'>
         <div className='space-y-1'>
-          <p className='text-base text-[var(--text-primary)]'>
+          <p className='text-sm text-[var(--text-primary)]'>
             {searchOnly ? 'Slack app connected' : 'Bot connected'}
           </p>
-          <p className='max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]'>
-            {searchOnly
-              ? 'Click Done to verify member access.'
-              : 'You can now use it in Slack triggers and actions in this workspace.'}
-          </p>
+          {searchOnly && (
+            <p className='max-w-sm text-sm leading-body text-[var(--text-muted)]'>
+              Click Done to verify member access
+            </p>
+          )}
         </div>
       </div>
     )

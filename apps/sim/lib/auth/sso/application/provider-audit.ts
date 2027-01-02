@@ -8,6 +8,7 @@ interface AuditableSsoProvider {
   domain: string
   jitProvisioningEnabled: boolean
   jitSeatClass: MemberSeatClass
+  ownerApprovedAt: Date | null
   oidcConfig: string | null
   samlConfig: string | null
 }
@@ -60,6 +61,7 @@ export function auditedSsoProvider(provider: AuditableSsoProvider): Record<strin
     domain: provider.domain,
     jitProvisioningEnabled: provider.jitProvisioningEnabled,
     jitSeatClass: provider.jitSeatClass,
+    ownerApproved: provider.ownerApprovedAt !== null,
   }
   if (provider.oidcConfig) {
     const config = parseConfig(provider.oidcConfig)

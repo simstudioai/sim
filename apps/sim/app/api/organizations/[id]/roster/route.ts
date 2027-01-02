@@ -13,6 +13,9 @@ import {
 } from '@/lib/organizations/application/member-roster'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
+/** The cursor's sort label: the roster is ordered by name, then email. */
+const ROSTER_CURSOR_SORT = 'name'
+
 /** A cursor resumes only the roster, search and workspace it was minted for. */
 function cursorScope(
   organizationId: string,
@@ -58,7 +61,7 @@ export const GET = defineInternalJsonRoute({
           ? undefined
           : readSortedCursor(
               query.cursor,
-              'email',
+              ROSTER_CURSOR_SORT,
               'asc',
               cursorScope(params.id, search, query.workspaceId)
             ),
@@ -73,7 +76,7 @@ export const GET = defineInternalJsonRoute({
       : {
           nextCursor: writeSortedCursor(
             nextCursorKeys,
-            'email',
+            ROSTER_CURSOR_SORT,
             'asc',
             cursorScope(input.organizationId, input.search, input.workspaceId)
           ),

@@ -18,7 +18,6 @@ export {
   getCodeEditorProps,
 } from './components/code/code'
 export {
-  SCROLL_FADE_BAND_PX,
   scrollFadeAttributes,
   scrollFadeClass,
   scrollFadeXClass,
@@ -28,7 +27,7 @@ export {
  * (glyph). This explicit re-export resolves the ambiguity to the COMPONENT —
  * always import the icon from `@sim/emcn/icons`. Rendering the
  * component as an icon paints an empty `w-full` table that squeezes its
- * siblings (shipped as the tables-header "T…" flicker).
+ * siblings.
  */
 export {
   Table,
@@ -43,9 +42,13 @@ export {
   useCopyToClipboard,
   writeTextToClipboard,
 } from './hooks/use-copy-to-clipboard'
+export { isOverlayOpen, useOverlayPresence } from './hooks/use-overlay-presence'
 export { usePrefersReducedMotion } from './hooks/use-prefers-reduced-motion'
 export { useScrollEdges } from './hooks/use-scroll-edges'
 export * from './icons'
 export { cn } from './lib/cn'
-export { handleKeyboardActivation } from './lib/keyboard'
+export { bindHorizontalWheelScroll } from './lib/horizontal-wheel'
+export { handleKeyboardActivation, isImeKeyEvent } from './lib/keyboard'
+export { EASE_OUT, prefersReducedMotion, smoothScrollBehavior } from './lib/motion'
 export { bindPreviewHorizontalWheel, bindPreviewWheelZoom } from './lib/preview-wheel-zoom'
+export { assignRef } from './lib/ref'

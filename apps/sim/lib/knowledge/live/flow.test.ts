@@ -107,7 +107,7 @@ describe('Flow live entity boundary', () => {
           reference,
           ORIGIN
         )
-      ).rejects.toThrow('no longer available')
+      ).rejects.toThrow('This Flow item is unavailable')
     }
   )
 
@@ -122,7 +122,7 @@ describe('Flow live entity boundary', () => {
         reference,
         ORIGIN
       )
-    ).rejects.toThrow('no longer available')
+    ).rejects.toThrow('This Flow item is unavailable')
   })
 
   it('marks current access omissions as partial instead of returning the indexed hit', async () => {

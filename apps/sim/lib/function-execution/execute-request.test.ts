@@ -27,6 +27,7 @@ import {
   workspaceFileReferenceMock,
   workspaceFileReferenceMockFns,
 } from '@sim/testing/mocks/workspace-file-reference.mock'
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { functionExecuteBodySchema } from '@/lib/api/contracts'
@@ -90,7 +91,7 @@ vi.mock('@/lib/mothership/request/tools/files', () => ({
     html: 'text/html',
   },
   normalizeOutputWorkspaceFileName: vi.fn((p: string) => {
-    const normalized = p.trim().replace(/^\/+|\/+$/g, '')
+    const normalized = stripSurroundingSlashes(p.trim())
     if (!normalized) throw new Error('Output path must include a file name')
     return normalized.replace(/^files\//, '')
   }),

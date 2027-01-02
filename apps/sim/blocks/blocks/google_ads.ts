@@ -122,29 +122,6 @@ export const GoogleAdsBlock: BlockConfig = {
         "SELECT campaign.id, campaign.name, metrics.impressions FROM campaign WHERE campaign.status = 'ENABLED'",
       condition: { field: 'operation', value: 'search' },
       required: { field: 'operation', value: 'search' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Google Ads Query Language (GAQL) query based on the user's description.
-The query should:
-- Use valid GAQL syntax
-- Include relevant metrics when asking about performance
-- Filter segments.date to the requested date range for performance reports; SELECT segments.date only when a daily breakdown is wanted
-- Campaign lifecycle fields are campaign.start_date_time and campaign.end_date_time
-- Use compatible fields for the FROM resource and a positive integer LIMIT where appropriate
-- Queries are read-only; use customer_client on a manager account to discover linked customers
-- Be efficient and well-formatted
-
-Common resources: campaign, ad_group, ad_group_ad, keyword_view, search_term_view
-Common metrics: metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.ctr, metrics.conversions
-Date ranges: LAST_7_DAYS, LAST_30_DAYS, THIS_MONTH, YESTERDAY
-
-Examples:
-- "active campaigns" -> SELECT campaign.id, campaign.name, campaign.status FROM campaign WHERE campaign.status = 'ENABLED'
-- "campaign spend last week" -> SELECT campaign.name, metrics.cost_micros, segments.date FROM campaign WHERE segments.date DURING LAST_7_DAYS AND campaign.status != 'REMOVED'
-
-Return ONLY the GAQL query - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the query you want to run...',
-      },
     },
 
     {
@@ -214,12 +191,6 @@ Return ONLY the GAQL query - no explanations, no quotes, no extra text.`,
         value: 'CUSTOM',
         and: { field: 'operation', value: ['campaign_performance', 'ad_performance'] },
       },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the report date...',
-      },
     },
 
     {
@@ -236,12 +207,6 @@ Return ONLY the GAQL query - no explanations, no quotes, no extra text.`,
         field: 'dateRange',
         value: 'CUSTOM',
         and: { field: 'operation', value: ['campaign_performance', 'ad_performance'] },
-      },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the report date...',
       },
     },
 

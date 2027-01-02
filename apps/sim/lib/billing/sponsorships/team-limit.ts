@@ -237,28 +237,40 @@ export async function addSponsoredTeamCreditTx(
   return 'applied'
 }
 
-/**
- * {@link addSponsoredTeamCreditTx} in its own transaction, measuring again when the period rolled
- * while it measured. Returns false, adding nothing, when no sponsored Team governs.
- */
-export async function addSponsoredTeamCredit(
-  organizationId: string,
-  amountDollars: number
-): Promise<boolean> {
-  for (let attempt = 1; attempt <= SPONSORED_TEAM_MEASURE_ATTEMPTS; attempt++) {
-    const measured = await measureSponsoredTeamOwed(organizationId)
-    const outcome = await db.transaction((tx) =>
-      addSponsoredTeamCreditTx(tx, organizationId, amountDollars, measured, {
-        holdIfUnmeasured: attempt === SPONSORED_TEAM_MEASURE_ATTEMPTS,
-      })
-    )
-    if (outcome !== 'unmeasured') return outcome === 'applied'
-  }
-  return false
-}
-
 /** Measurements a limit sync takes before holding all credit until a later sync settles it. */
 const SPONSORED_TEAM_MEASURE_ATTEMPTS = 3
+
+/** Thrown to roll an attempt back when the pending close it was given a measurement for rolled. */
+class SponsoredTeamRemeasure extends Error {}
+
+/**
+ * Runs `run` in a transaction with a fresh {@link measureSponsoredTeamOwed} of the organization,
+ * rolling the attempt back and measuring again when it reports `unmeasured`. `isLastAttempt` is
+ * true on the final attempt, where `run` must not report `unmeasured` (pass it as
+ * `holdIfUnmeasured`).
+ */
+export async function withSponsoredTeamMeasurement<T>(
+  organizationId: string,
+  run: (
+    tx: DbTransaction,
+    measured: SponsoredTeamOwed | null,
+    isLastAttempt: boolean
+  ) => Promise<T | 'unmeasured'>
+): Promise<T> {
+  for (let attempt = 1; attempt <= SPONSORED_TEAM_MEASURE_ATTEMPTS; attempt++) {
+    const measured = await measureSponsoredTeamOwed(organizationId)
+    try {
+      return await db.transaction(async (tx) => {
+        const result = await run(tx, measured, attempt === SPONSORED_TEAM_MEASURE_ATTEMPTS)
+        if (result === 'unmeasured') throw new SponsoredTeamRemeasure()
+        return result
+      })
+    } catch (error) {
+      if (!(error instanceof SponsoredTeamRemeasure)) throw error
+    }
+  }
+  throw new Error('Sponsored Team measurement did not settle on its last attempt')
+}
 
 /**
  * Settles and sets the limit of the sponsored Team governing the organization, as

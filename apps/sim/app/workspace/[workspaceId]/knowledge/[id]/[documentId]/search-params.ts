@@ -4,6 +4,8 @@ import { createSortParams } from '@/lib/url-state'
 /** Chunk `enabled` filter buckets, matching the status filter dropdown. */
 const ENABLED_FILTERS = ['all', 'enabled', 'disabled'] as const
 
+export type EnabledFilter = (typeof ENABLED_FILTERS)[number]
+
 /** Sortable chunk columns, matching the `Resource.Options` sort menu ids. */
 const CHUNK_SORT_COLUMNS = ['index', 'tokens', 'status'] as const
 

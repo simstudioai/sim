@@ -4,7 +4,7 @@ import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   blockFieldOrToolArg,
   mapperOperation,
-  normalizeFileInput,
+  normalizeFileInputOrReference,
   parseOptionalBooleanInput,
 } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
@@ -18,6 +18,10 @@ const BOOLEAN_FIELDS = [
   'includeAgents',
   'active',
   'billable',
+  'occasional',
+  'canSeeDepartmentTickets',
+  'vipUser',
+  'timerRunning',
 ] as const
 
 /** Block fields that share a tool param's name with another operation, under the tool's name. */
@@ -29,6 +33,8 @@ function operationFields(
   const pick = (blockField: string, toolParam: string) =>
     blockFieldOrToolArg(context, params[blockField], params[toolParam])
   switch (operation) {
+    case 'delete_task':
+      return { recordType: pick('taskRecordType', 'recordType') }
     case 'create_task':
     case 'list_tasks':
     case 'update_task':
@@ -46,7 +52,10 @@ function operationFields(
     case 'list_approvals':
       return { status: pick('approvalStatus', 'status') }
     case 'move_ticket':
-      return { workspaceId: pick('targetWorkspaceId', 'workspaceId') }
+      return {
+        workspaceId: pick('targetWorkspaceId', 'workspaceId'),
+        requesterId: pick('moveRequesterId', 'requesterId'),
+      }
     case 'create_problem':
     case 'update_problem':
       return {
@@ -60,24 +69,67 @@ function operationFields(
     case 'create_release':
     case 'update_release':
       return { status: pick('releaseStatus', 'status') }
-    case 'list_changes':
-      return { query: pick('changeQuery', 'query') }
     case 'list_record_fields':
     case 'add_record_note':
     case 'list_record_notes':
       return { recordType: pick('recordKind', 'recordType') }
+    case 'delete_record':
+    case 'restore_record':
+      return { recordType: pick('trashRecordKind', 'recordType') }
+    case 'list_problems':
+      return {
+        email: pick('recordEmailFilter', 'email'),
+        requesterId: pick('recordRequesterId', 'requesterId'),
+        updatedSince: pick('problemUpdatedSince', 'updatedSince'),
+        filterName: pick('problemFilter', 'filterName'),
+      }
+    case 'list_changes':
+      return {
+        query: pick('changeQuery', 'query'),
+        email: pick('recordEmailFilter', 'email'),
+        requesterId: pick('recordRequesterId', 'requesterId'),
+        filterName: pick('changeFilter', 'filterName'),
+      }
+    case 'list_conversations':
+      return {
+        orderBy: pick('conversationOrderBy', 'orderBy'),
+        orderType: pick('sortDirection', 'orderType'),
+      }
+    case 'create_service_request':
+      return { subject: pick('requestSubject', 'subject') }
+    case 'add_requested_item':
+      return { quantity: pick('addedItemQuantity', 'quantity') }
+    case 'update_requested_item':
+      return { locationId: pick('loanLocationId', 'locationId') }
+    case 'list_requested_items':
+    case 'list_service_categories':
+      return { page: pick('listPage', 'page'), perPage: pick('listPerPage', 'perPage') }
+    case 'search_tickets':
+      return { perPage: pick('listPerPage', 'perPage') }
+    case 'list_releases':
+      return { filterName: pick('releaseFilter', 'filterName') }
     case 'list_assets':
       return { search: pick('assetSearch', 'search'), filter: pick('assetFilter', 'filter') }
     case 'create_asset':
     case 'update_asset':
-      return { impact: pick('assetImpact', 'impact'), userId: pick('assetUserId', 'userId') }
+      return {
+        impact: pick('assetImpact', 'impact'),
+        userId: pick('assetUserId', 'userId'),
+        userEmail: pick('assetUserEmail', 'userEmail'),
+      }
     case 'list_itam_records':
     case 'get_itam_record':
       return { recordType: pick('itamRecordType', 'recordType') }
     case 'list_tickets':
       return { email: pick('emailFilter', 'email') }
     case 'list_requesters':
-      return { query: pick('peopleQuery', 'query'), email: pick('emailFilter', 'email') }
+      return {
+        query: pick('peopleQuery', 'query'),
+        email: pick('emailFilter', 'email'),
+        active: pick('requesterActive', 'active'),
+        orderBy: pick('requesterOrderBy', 'orderBy'),
+        orderType: pick('sortDirection', 'orderType'),
+      }
     case 'list_agents':
       return {
         query: pick('peopleQuery', 'query'),
@@ -92,6 +144,13 @@ function operationFields(
     case 'add_requester_to_group':
     case 'remove_requester_from_group':
       return { requesterId: pick('personId', 'requesterId') }
+    case 'create_agent':
+      return { email: pick('agentEmailAddress', 'email') }
+    case 'update_agent':
+      return {
+        agentId: pick('agentUserId', 'agentId'),
+        email: pick('agentEmailAddress', 'email'),
+      }
     case 'get_agent':
     case 'deactivate_agent':
     case 'reactivate_agent':
@@ -108,20 +167,13 @@ function operationFields(
       return { title: pick('articleTitle', 'title'), status: pick('articleStatus', 'status') }
     case 'create_lifecycle_request':
       return { fields: pick('lifecycleFields', 'fields') }
+    case 'list_canned_responses':
+      return { folderId: pick('cannedResponseFolderId', 'folderId') }
+    case 'list_custom_object_records':
+      return { query: pick('customObjectQuery', 'query') }
     default:
       return {}
   }
-}
-
-/**
- * Picked files. Text that is not a list of files goes through for the executor to resolve as a
- * file ID or refuse, so a reply is never sent without the file someone named.
- */
-function attachments(value: unknown): unknown {
-  const files = normalizeFileInput(value)
-  if (files || typeof value !== 'string') return files
-  const text = value.trim()
-  return text && text !== '[]' ? text : undefined
 }
 
 export const FreshserviceBlock: BlockConfig = {
@@ -129,7 +181,7 @@ export const FreshserviceBlock: BlockConfig = {
   name: 'Freshservice',
   description: 'Manage tickets, assets, changes and requests in Freshservice',
   longDescription:
-    'Create, find and update Freshservice tickets, reply to requesters, add notes and tasks, attach and download files, order from the service catalog, ask for approval, manage problems, changes and releases, keep assets and their relationships current, look after requesters and agents, write knowledge articles, and raise onboarding and offboarding requests. Approvals are decided by the approvers in Freshservice. A Freshservice workflow can also start a Sim workflow. What you can reach depends on your Freshservice plan and the role of the agent whose API key you connect.',
+    'Create, find and update Freshservice tickets, reply to requesters, add notes and tasks, attach and download files, order from the service catalog, ask for approval, manage problems, changes and releases, keep assets and their relationships current, add and look after requesters and agents, reuse canned responses, read satisfaction survey responses, write knowledge articles, keep custom object records current, and raise onboarding and offboarding requests. Approvals are decided by the approvers in Freshservice. A Freshservice workflow can also start a Sim workflow. What you can reach depends on your Freshservice plan and the role of the agent whose API key you connect.',
   docsLink: 'https://docs.sim.ai/integrations/freshservice',
   category: 'tools',
   integrationType: IntegrationType.Support,
@@ -177,6 +229,14 @@ export const FreshserviceBlock: BlockConfig = {
           { text: 'on', field: 'ticketId', core: true },
         ],
         update_conversation: [{ text: 'Edit', field: 'conversationId', core: true }],
+        delete_conversation: [{ text: 'Delete', field: 'conversationId', core: true }],
+        get_csat_response: [{ text: 'Read the survey response on', field: 'ticketId', core: true }],
+        list_canned_response_folders: ['List canned response folders'],
+        list_canned_responses: [
+          'List canned responses',
+          { text: ', in folder', field: 'cannedResponseFolderId' },
+        ],
+        get_canned_response: [{ text: 'Read', field: 'cannedResponseId', core: true }],
         create_task: [
           { text: 'Add', field: 'title', core: true },
           { text: 'to', field: 'recordId', core: true },
@@ -185,6 +245,10 @@ export const FreshserviceBlock: BlockConfig = {
         update_task: [
           { text: 'Update', field: 'taskId', core: true },
           { text: 'on', field: 'recordId', core: true },
+        ],
+        delete_task: [
+          { text: 'Delete', field: 'taskId', core: true },
+          { text: 'from', field: 'recordId', core: true },
         ],
         list_time_entries: [{ text: 'List time logged on', field: 'ticketId', core: true }],
         create_time_entry: [
@@ -246,6 +310,14 @@ export const FreshserviceBlock: BlockConfig = {
         list_releases: ['List releases'],
         update_release: [{ text: 'Update', field: 'releaseId', core: true }],
         list_record_fields: [{ text: 'List fields of', field: 'recordKind', core: true }],
+        delete_record: [
+          { text: 'Delete', field: 'recordId', core: true },
+          { text: 'of type', field: 'trashRecordKind' },
+        ],
+        restore_record: [
+          { text: 'Restore', field: 'recordId', core: true },
+          { text: 'of type', field: 'trashRecordKind' },
+        ],
         add_record_note: [
           { text: 'Note', field: 'body', core: true },
           { text: 'on', field: 'recordId', core: true },
@@ -278,6 +350,8 @@ export const FreshserviceBlock: BlockConfig = {
         forget_requester: [{ text: 'Permanently delete', field: 'personId', core: true }],
         list_agents: ['List agents', { text: ', matching', field: 'peopleQuery' }],
         get_agent: [{ text: 'Read', field: 'agentUserId', core: true }],
+        create_agent: ['Add an agent', { text: 'named', field: 'firstName' }],
+        update_agent: [{ text: 'Update', field: 'agentUserId', core: true }],
         deactivate_agent: [{ text: 'Deactivate', field: 'agentUserId', core: true }],
         reactivate_agent: [{ text: 'Reactivate', field: 'agentUserId', core: true }],
         convert_agent_to_requester: [
@@ -285,6 +359,7 @@ export const FreshserviceBlock: BlockConfig = {
         ],
         forget_agent: [{ text: 'Permanently delete', field: 'agentUserId', core: true }],
         list_agent_groups: ['List agent groups'],
+        list_roles: ['List roles'],
         list_requester_groups: ['List requester groups'],
         list_requester_group_members: [
           { text: 'List members of', field: 'requesterGroupId', core: true },
@@ -312,6 +387,22 @@ export const FreshserviceBlock: BlockConfig = {
         get_lifecycle_request: [{ text: 'Read', field: 'requestId', core: true }],
         list_lifecycle_requests: [{ text: 'List', field: 'requestType', core: true }],
         list_lifecycle_tickets: [{ text: 'List tickets of', field: 'requestId', core: true }],
+        list_custom_objects: ['List custom objects'],
+        get_custom_object: [{ text: 'Read', field: 'customObjectId', core: true }],
+        list_custom_object_records: [
+          { text: 'List records of', field: 'customObjectId', core: true },
+        ],
+        create_custom_object_record: [
+          { text: 'Add a record to', field: 'customObjectId', core: true },
+        ],
+        update_custom_object_record: [
+          { text: 'Update', field: 'customObjectRecordId', core: true },
+          { text: 'in', field: 'customObjectId', core: true },
+        ],
+        delete_custom_object_record: [
+          { text: 'Delete', field: 'customObjectRecordId', core: true },
+          { text: 'from', field: 'customObjectId', core: true },
+        ],
       },
     },
   },
@@ -336,9 +427,15 @@ export const FreshserviceBlock: BlockConfig = {
         { label: 'Reply to Ticket', id: 'reply_to_ticket' },
         { label: 'Add Ticket Note', id: 'add_ticket_note' },
         { label: 'Update Conversation', id: 'update_conversation' },
+        { label: 'Delete Conversation', id: 'delete_conversation' },
+        { label: 'Get CSAT Response', id: 'get_csat_response' },
+        { label: 'List Canned Response Folders', id: 'list_canned_response_folders' },
+        { label: 'List Canned Responses', id: 'list_canned_responses' },
+        { label: 'Get Canned Response', id: 'get_canned_response' },
         { label: 'Create Task', id: 'create_task' },
         { label: 'List Tasks', id: 'list_tasks' },
         { label: 'Update Task', id: 'update_task' },
+        { label: 'Delete Task', id: 'delete_task' },
         { label: 'List Time Entries', id: 'list_time_entries' },
         { label: 'Create Time Entry', id: 'create_time_entry' },
         { label: 'Get Time Entry', id: 'get_time_entry' },
@@ -370,6 +467,8 @@ export const FreshserviceBlock: BlockConfig = {
         { label: 'Get Release', id: 'get_release' },
         { label: 'List Releases', id: 'list_releases' },
         { label: 'Update Release', id: 'update_release' },
+        { label: 'Delete Problem, Change or Release', id: 'delete_record' },
+        { label: 'Restore Problem, Change or Release', id: 'restore_record' },
         { label: 'List Record Fields', id: 'list_record_fields' },
         { label: 'Add Record Note', id: 'add_record_note' },
         { label: 'List Record Notes', id: 'list_record_notes' },
@@ -398,11 +497,14 @@ export const FreshserviceBlock: BlockConfig = {
         { label: 'Forget Requester', id: 'forget_requester' },
         { label: 'List Agents', id: 'list_agents' },
         { label: 'Get Agent', id: 'get_agent' },
+        { label: 'Create Agent', id: 'create_agent' },
+        { label: 'Update Agent', id: 'update_agent' },
         { label: 'Deactivate Agent', id: 'deactivate_agent' },
         { label: 'Reactivate Agent', id: 'reactivate_agent' },
         { label: 'Convert Agent to Requester', id: 'convert_agent_to_requester' },
         { label: 'Forget Agent', id: 'forget_agent' },
         { label: 'List Agent Groups', id: 'list_agent_groups' },
+        { label: 'List Roles', id: 'list_roles' },
         { label: 'List Requester Groups', id: 'list_requester_groups' },
         { label: 'List Requester Group Members', id: 'list_requester_group_members' },
         { label: 'Add Requester to Group', id: 'add_requester_to_group' },
@@ -422,6 +524,12 @@ export const FreshserviceBlock: BlockConfig = {
         { label: 'Get Lifecycle Request', id: 'get_lifecycle_request' },
         { label: 'List Lifecycle Requests', id: 'list_lifecycle_requests' },
         { label: 'List Lifecycle Tickets', id: 'list_lifecycle_tickets' },
+        { label: 'List Custom Objects', id: 'list_custom_objects' },
+        { label: 'Get Custom Object', id: 'get_custom_object' },
+        { label: 'List Custom Object Records', id: 'list_custom_object_records' },
+        { label: 'Create Custom Object Record', id: 'create_custom_object_record' },
+        { label: 'Update Custom Object Record', id: 'update_custom_object_record' },
+        { label: 'Delete Custom Object Record', id: 'delete_custom_object_record' },
       ],
       value: () => 'list_tickets',
     },
@@ -472,6 +580,7 @@ export const FreshserviceBlock: BlockConfig = {
           'get_time_entry',
           'update_time_entry',
           'delete_time_entry',
+          'get_csat_response',
         ],
       },
       required: {
@@ -495,6 +604,7 @@ export const FreshserviceBlock: BlockConfig = {
           'get_time_entry',
           'update_time_entry',
           'delete_time_entry',
+          'get_csat_response',
         ],
       },
     },
@@ -509,7 +619,10 @@ export const FreshserviceBlock: BlockConfig = {
         { label: 'Release', id: 'release' },
       ],
       value: () => '',
-      condition: { field: 'operation', value: ['create_task', 'list_tasks', 'update_task'] },
+      condition: {
+        field: 'operation',
+        value: ['create_task', 'list_tasks', 'update_task', 'delete_task'],
+      },
     },
     {
       id: 'approvalRecordType',
@@ -551,6 +664,9 @@ export const FreshserviceBlock: BlockConfig = {
           'add_record_note',
           'list_record_notes',
           'get_itam_record',
+          'delete_task',
+          'delete_record',
+          'restore_record',
         ],
       },
       required: {
@@ -567,6 +683,9 @@ export const FreshserviceBlock: BlockConfig = {
           'add_record_note',
           'list_record_notes',
           'get_itam_record',
+          'delete_task',
+          'delete_record',
+          'restore_record',
         ],
       },
     },
@@ -578,15 +697,6 @@ export const FreshserviceBlock: BlockConfig = {
       canvasNoun: 'a query',
       condition: { field: 'operation', value: ['search_tickets'] },
       required: { field: 'operation', value: ['search_tickets'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Write a Freshservice ticket filter query of at most 512 characters.
-Fields: status (2 open, 3 pending, 4 resolved, 5 closed), priority (1 low, 2 medium, 3 high, 4 urgent), agent_id, group_id, requester_id, email, tag, due_by, created_at, updated_at.
-Join conditions with AND, OR and parentheses. Text and dates go in single quotes, numbers do not. Use :> for at least and :< for at most, with dates and numbers only.
-Example: "urgent open tickets since January 2026" -> priority:4 AND status:2 AND created_at:>'2026-01-01'
-Return ONLY the query.`,
-        placeholder: 'Describe the tickets to find',
-      },
     },
     {
       id: 'subject',
@@ -920,13 +1030,6 @@ Return ONLY the query.`,
         value: ['create_ticket', 'update_ticket', 'create_child_ticket'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'firstResponseDueBy',
@@ -938,13 +1041,6 @@ Return ONLY the query.`,
         value: ['create_ticket', 'update_ticket', 'create_child_ticket'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'tags',
@@ -1044,10 +1140,10 @@ Return ONLY the query.`,
       id: 'conversationId',
       title: 'Note ID',
       type: 'short-input',
-      placeholder: 'Enter note ID',
+      placeholder: 'Enter reply or note ID, from List Conversations',
       canvasNoun: 'a note',
-      condition: { field: 'operation', value: ['update_conversation'] },
-      required: { field: 'operation', value: ['update_conversation'] },
+      condition: { field: 'operation', value: ['update_conversation', 'delete_conversation'] },
+      required: { field: 'operation', value: ['update_conversation', 'delete_conversation'] },
     },
     {
       id: 'targetWorkspaceId',
@@ -1066,9 +1162,9 @@ Return ONLY the query.`,
       canvasNoun: 'a task',
       condition: {
         field: 'operation',
-        value: ['update_task', 'create_time_entry', 'update_time_entry'],
+        value: ['update_task', 'create_time_entry', 'update_time_entry', 'delete_task'],
       },
-      required: { field: 'operation', value: ['update_task'] },
+      required: { field: 'operation', value: ['update_task', 'delete_task'] },
     },
     {
       id: 'title',
@@ -1095,6 +1191,7 @@ Return ONLY the query.`,
         { label: 'Open', id: '1' },
         { label: 'In Progress', id: '2' },
         { label: 'Completed', id: '3' },
+        { label: 'Blocked', id: '4' },
       ],
       value: () => '',
       condition: { field: 'operation', value: ['create_task', 'update_task'] },
@@ -1150,7 +1247,6 @@ Return ONLY the query.`,
       placeholder: '01:30',
       canvasNoun: 'time',
       condition: { field: 'operation', value: ['create_time_entry', 'update_time_entry'] },
-      required: { field: 'operation', value: ['create_time_entry'] },
     },
     {
       id: 'note',
@@ -1186,13 +1282,6 @@ Return ONLY the query.`,
       type: 'short-input',
       placeholder: '2026-01-31T17:00:00Z',
       condition: { field: 'operation', value: ['create_task', 'update_task'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'notifyBefore',
@@ -1297,10 +1386,10 @@ Return ONLY the query.`,
       options: [
         { label: 'No change', id: '' },
         { label: 'Requested', id: '1' },
-        { label: 'Delivered', id: '2' },
-        { label: 'Cancelled', id: '3' },
-        { label: 'Fulfilled', id: '4' },
-        { label: 'Partially Fulfilled', id: '5' },
+        { label: 'Delivered (loaner: Reserved)', id: '2' },
+        { label: 'Cancelled (loaner: Delivered)', id: '3' },
+        { label: 'Fulfilled (loaner: Cancelled)', id: '4' },
+        { label: 'Partially Fulfilled (loaner: Returned)', id: '5' },
       ],
       value: () => '',
       condition: { field: 'operation', value: ['update_requested_item'] },
@@ -1327,6 +1416,8 @@ Return ONLY the query.`,
           'update_release',
           'create_requester',
           'update_requester',
+          'create_agent',
+          'update_agent',
         ],
       },
       language: 'json',
@@ -1381,7 +1472,6 @@ Return ONLY the query.`,
       ],
       value: () => '',
       condition: { field: 'operation', value: ['list_approvals'] },
-      mode: 'advanced',
     },
     {
       id: 'approverId',
@@ -1474,6 +1564,7 @@ Return ONLY the query.`,
         { label: 'Watching', id: 'watching' },
         { label: 'Spam', id: 'spam' },
         { label: 'Deleted', id: 'deleted' },
+        { label: 'Archived', id: 'archived' },
       ],
       value: () => '',
       condition: { field: 'operation', value: ['list_tickets'] },
@@ -1485,13 +1576,6 @@ Return ONLY the query.`,
       type: 'short-input',
       placeholder: '2026-01-31T00:00:00Z',
       condition: { field: 'operation', value: ['list_tickets', 'list_changes'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
       mode: 'advanced',
     },
     {
@@ -1512,7 +1596,7 @@ Return ONLY the query.`,
       title: 'Order',
       type: 'dropdown',
       options: [
-        { label: 'Default (newest first)', id: '' },
+        { label: 'Default', id: '' },
         { label: 'Newest First', id: 'desc' },
         { label: 'Oldest First', id: 'asc' },
       ],
@@ -1565,6 +1649,9 @@ Return ONLY the query.`,
           'list_agent_groups',
           'list_departments',
           'list_solution_categories',
+          'list_canned_response_folders',
+          'list_canned_responses',
+          'list_custom_objects',
         ],
       },
       mode: 'advanced',
@@ -1626,14 +1713,13 @@ Return ONLY the query.`,
         { label: 'Not set', id: '' },
         { label: 'Open', id: '1' },
         { label: 'Planning', id: '2' },
-        { label: 'Approval', id: '3' },
+        { label: 'Awaiting Approval', id: '3' },
         { label: 'Pending Release', id: '4' },
         { label: 'Pending Review', id: '5' },
         { label: 'Closed', id: '6' },
       ],
       value: () => '',
       condition: { field: 'operation', value: ['create_change', 'update_change'] },
-      required: { field: 'operation', value: ['create_change'] },
     },
     {
       id: 'releaseStatus',
@@ -1717,14 +1803,6 @@ Return ONLY the query.`,
       type: 'short-input',
       placeholder: '2026-01-31T17:00:00Z',
       condition: { field: 'operation', value: ['create_problem', 'update_problem'] },
-      required: { field: 'operation', value: ['create_problem'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'knownError',
@@ -1747,13 +1825,6 @@ Return ONLY the query.`,
       condition: { field: 'operation', value: ['create_problem', 'update_problem'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write Freshservice problem analysis fields as {"problem_cause": {"description": "..."}, "problem_symptom": {"description": "..."}, "problem_impact": {"description": "..."}}. Return ONLY the JSON.',
-        placeholder: 'Describe the values',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'plannedStartDate',
@@ -1763,13 +1834,6 @@ Return ONLY the query.`,
       condition: {
         field: 'operation',
         value: ['create_change', 'update_change', 'create_release', 'update_release'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
       },
     },
     {
@@ -1781,13 +1845,6 @@ Return ONLY the query.`,
         field: 'operation',
         value: ['create_change', 'update_change', 'create_release', 'update_release'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'workStartDate',
@@ -1796,13 +1853,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T09:00:00Z',
       condition: { field: 'operation', value: ['create_release', 'update_release'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'workEndDate',
@@ -1811,13 +1861,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T09:00:00Z',
       condition: { field: 'operation', value: ['create_release', 'update_release'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'changeQuery',
@@ -1842,6 +1885,20 @@ Return ONLY the query.`,
       placeholder: 'created_at',
       condition: { field: 'operation', value: ['list_changes', 'list_assets'] },
       mode: 'advanced',
+    },
+    {
+      id: 'trashRecordKind',
+      title: 'Record Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Select a record type', id: '' },
+        { label: 'Problem', id: 'problem' },
+        { label: 'Change', id: 'change' },
+        { label: 'Release', id: 'release' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['delete_record', 'restore_record'] },
+      required: { field: 'operation', value: ['delete_record', 'restore_record'] },
     },
     {
       id: 'recordKind',
@@ -1988,7 +2045,14 @@ Return ONLY the query.`,
       placeholder: 'Enter location ID',
       condition: {
         field: 'operation',
-        value: ['create_asset', 'update_asset', 'create_requester', 'update_requester'],
+        value: [
+          'create_asset',
+          'update_asset',
+          'create_requester',
+          'update_requester',
+          'create_agent',
+          'update_agent',
+        ],
       },
       mode: 'advanced',
     },
@@ -1999,13 +2063,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T09:00:00Z',
       condition: { field: 'operation', value: ['create_asset', 'update_asset'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'typeFields',
@@ -2015,13 +2072,6 @@ Return ONLY the query.`,
       condition: { field: 'operation', value: ['create_asset', 'update_asset'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON object of Freshservice asset type fields, keyed by field name such as serial_number_25. Return ONLY the JSON.',
-        placeholder: 'Describe the values',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'relationships',
@@ -2117,6 +2167,7 @@ Return ONLY the query.`,
           'reactivate_agent',
           'convert_agent_to_requester',
           'forget_agent',
+          'update_agent',
         ],
       },
       required: {
@@ -2127,6 +2178,7 @@ Return ONLY the query.`,
           'reactivate_agent',
           'convert_agent_to_requester',
           'forget_agent',
+          'update_agent',
         ],
       },
     },
@@ -2185,22 +2237,31 @@ Return ONLY the query.`,
       type: 'short-input',
       placeholder: 'Ann',
       canvasNoun: 'a requester',
-      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
-      required: { field: 'operation', value: ['create_requester'] },
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
+      required: { field: 'operation', value: ['create_requester', 'create_agent'] },
     },
     {
       id: 'lastName',
       title: 'Last Name',
       type: 'short-input',
       placeholder: 'Lee',
-      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
     },
     {
       id: 'jobTitle',
       title: 'Job Title',
       type: 'short-input',
       placeholder: 'Engineer',
-      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
     },
     {
       id: 'primaryEmail',
@@ -2214,14 +2275,20 @@ Return ONLY the query.`,
       title: 'Work Phone',
       type: 'short-input',
       placeholder: 'Enter work phone',
-      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
     },
     {
       id: 'mobilePhone',
       title: 'Mobile Phone',
       type: 'short-input',
       placeholder: 'Enter mobile phone',
-      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
     },
     {
       id: 'secondaryEmails',
@@ -2236,7 +2303,10 @@ Return ONLY the query.`,
       title: 'Department IDs',
       type: 'short-input',
       placeholder: '1, 2',
-      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
       mode: 'advanced',
     },
     {
@@ -2244,7 +2314,10 @@ Return ONLY the query.`,
       title: 'Manager ID',
       type: 'short-input',
       placeholder: 'Enter user ID of their manager',
-      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
       mode: 'advanced',
     },
     {
@@ -2252,7 +2325,10 @@ Return ONLY the query.`,
       title: 'Time Zone',
       type: 'short-input',
       placeholder: 'Eastern Time (US & Canada)',
-      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
       mode: 'advanced',
     },
     {
@@ -2260,7 +2336,10 @@ Return ONLY the query.`,
       title: 'Language',
       type: 'short-input',
       placeholder: 'en',
-      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
       mode: 'advanced',
     },
     {
@@ -2268,7 +2347,10 @@ Return ONLY the query.`,
       title: 'Address',
       type: 'short-input',
       placeholder: 'Enter address',
-      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
       mode: 'advanced',
     },
     {
@@ -2419,13 +2501,6 @@ Return ONLY the query.`,
       condition: { field: 'operation', value: ['create_lifecycle_request'] },
       required: { field: 'operation', value: ['create_lifecycle_request'] },
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON object of Freshservice onboarding or offboarding form values keyed by field name, such as {"cf_employee_name": "Ann Lee"}. Return ONLY the JSON.',
-        placeholder: 'Describe the values',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'initiatorId',
@@ -2443,6 +2518,468 @@ Return ONLY the query.`,
       canvasNoun: 'a request',
       condition: { field: 'operation', value: ['get_lifecycle_request', 'list_lifecycle_tickets'] },
       required: { field: 'operation', value: ['get_lifecycle_request', 'list_lifecycle_tickets'] },
+    },
+    {
+      id: 'remarks',
+      title: 'Cancellation Reason',
+      type: 'short-input',
+      placeholder: 'Required when cancelling; up to 255 characters',
+      condition: { field: 'operation', value: ['update_requested_item'] },
+    },
+    {
+      id: 'fromDate',
+      title: 'Loan Start',
+      type: 'short-input',
+      placeholder: '2027-01-10T09:00:00Z (loaner items only)',
+      condition: { field: 'operation', value: ['create_service_request', 'update_requested_item'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'toDate',
+      title: 'Loan End',
+      type: 'short-input',
+      placeholder: '2027-01-17T17:00:00Z (loaner items only)',
+      condition: { field: 'operation', value: ['create_service_request', 'update_requested_item'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'timerRunning',
+      title: 'Timer',
+      type: 'dropdown',
+      options: [
+        { label: 'Not set', id: '' },
+        { label: 'Start timer', id: 'true' },
+        { label: 'Stop timer', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['create_time_entry', 'update_time_entry'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'problemFilter',
+      title: 'Filter',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'All', id: 'all' },
+        { label: 'My Open', id: 'my_open' },
+        { label: 'Unassigned', id: 'unassigned' },
+        { label: 'Closed', id: 'closed' },
+        { label: 'Change Requested', id: 'change_requested' },
+        { label: 'Known Error', id: 'known_error' },
+        { label: 'Deleted', id: 'deleted' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['list_problems'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'changeFilter',
+      title: 'Filter',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'All', id: 'all' },
+        { label: 'My Open', id: 'my_open' },
+        { label: 'Unassigned', id: 'unassigned' },
+        { label: 'Closed', id: 'closed' },
+        { label: 'Release Requested', id: 'release_requested' },
+        { label: 'Deleted', id: 'deleted' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['list_changes'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'releaseFilter',
+      title: 'Filter',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'All', id: 'all' },
+        { label: 'My Open', id: 'my_open' },
+        { label: 'Unassigned', id: 'unassigned' },
+        { label: 'Completed', id: 'completed' },
+        { label: 'Incomplete', id: 'incompleted' },
+        { label: 'Deleted', id: 'deleted' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['list_releases'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'assetUserEmail',
+      title: 'Used By (Email)',
+      type: 'short-input',
+      placeholder: 'Email of an existing user, instead of a user ID',
+      condition: { field: 'operation', value: ['create_asset', 'update_asset'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'endOfLife',
+      title: 'End of Life',
+      type: 'short-input',
+      placeholder: '2030-01-31',
+      condition: { field: 'operation', value: ['create_asset', 'update_asset'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'agentEmailAddress',
+      title: 'Email',
+      type: 'short-input',
+      placeholder: 'ann@acme.com',
+      condition: { field: 'operation', value: ['create_agent', 'update_agent'] },
+      required: { field: 'operation', value: ['create_agent'] },
+    },
+    {
+      id: 'occasional',
+      title: 'Occasional Agent',
+      type: 'dropdown',
+      options: [
+        { label: 'Not set', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['create_agent', 'update_agent'] },
+    },
+    {
+      id: 'memberOf',
+      title: 'Member of Groups',
+      type: 'short-input',
+      placeholder: 'Group IDs, such as 4, 5; replaces the current list',
+      condition: { field: 'operation', value: ['create_agent', 'update_agent'] },
+    },
+    {
+      id: 'observerOf',
+      title: 'Observer of Groups',
+      type: 'short-input',
+      placeholder: 'Group IDs, such as 7; replaces the current list',
+      condition: { field: 'operation', value: ['create_agent', 'update_agent'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'roles',
+      title: 'Roles',
+      type: 'code',
+      placeholder: '[{ "role_id": 7, "assignment_scope": "entire_helpdesk" }]',
+      condition: { field: 'operation', value: ['create_agent', 'update_agent'] },
+      language: 'json',
+    },
+    {
+      id: 'workspaceIds',
+      title: 'Workspace IDs',
+      type: 'short-input',
+      placeholder: 'Workspaces to add the agent to, such as 2, 3',
+      condition: { field: 'operation', value: ['create_agent', 'update_agent'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'timeFormat',
+      title: 'Time Format',
+      type: 'dropdown',
+      options: [
+        { label: 'Not set', id: '' },
+        { label: '12-hour', id: '12h' },
+        { label: '24-hour', id: '24h' },
+      ],
+      value: () => '',
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'canSeeDepartmentTickets',
+      title: 'Sees Department Tickets',
+      type: 'dropdown',
+      options: [
+        { label: 'Not set', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'backgroundInformation',
+      title: 'Background Information',
+      type: 'long-input',
+      placeholder: 'Enter background information',
+      condition: {
+        field: 'operation',
+        value: ['create_requester', 'update_requester', 'create_agent', 'update_agent'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'signature',
+      title: 'Signature',
+      type: 'long-input',
+      placeholder: 'Email signature (HTML allowed)',
+      condition: { field: 'operation', value: ['create_agent', 'update_agent'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'vipUser',
+      title: 'VIP',
+      type: 'dropdown',
+      options: [
+        { label: 'Not set', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['create_requester', 'update_requester'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'externalId',
+      title: 'External ID',
+      type: 'short-input',
+      placeholder: 'ID in your identity provider or HR system',
+      condition: {
+        field: 'operation',
+        value: [
+          'create_requester',
+          'update_requester',
+          'list_requesters',
+          'create_agent',
+          'update_agent',
+          'list_agents',
+        ],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'cannedResponseFolderId',
+      title: 'Folder ID',
+      type: 'short-input',
+      placeholder: 'Only responses in this folder',
+      condition: { field: 'operation', value: ['list_canned_responses'] },
+    },
+    {
+      id: 'cannedResponseId',
+      title: 'Canned Response ID',
+      type: 'short-input',
+      placeholder: 'Enter canned response ID',
+      canvasNoun: 'a canned response',
+      condition: { field: 'operation', value: ['get_canned_response'] },
+      required: { field: 'operation', value: ['get_canned_response'] },
+    },
+    {
+      id: 'customObjectId',
+      title: 'Custom Object ID',
+      type: 'short-input',
+      placeholder: 'Enter custom object ID, from List Custom Objects',
+      canvasNoun: 'a custom object',
+      condition: {
+        field: 'operation',
+        value: [
+          'get_custom_object',
+          'list_custom_object_records',
+          'create_custom_object_record',
+          'update_custom_object_record',
+          'delete_custom_object_record',
+        ],
+      },
+      required: {
+        field: 'operation',
+        value: [
+          'get_custom_object',
+          'list_custom_object_records',
+          'create_custom_object_record',
+          'update_custom_object_record',
+          'delete_custom_object_record',
+        ],
+      },
+    },
+    {
+      id: 'customObjectRecordId',
+      title: 'Record ID',
+      type: 'short-input',
+      placeholder: 'bo_display_id of the record',
+      canvasNoun: 'a record',
+      condition: {
+        field: 'operation',
+        value: ['update_custom_object_record', 'delete_custom_object_record'],
+      },
+      required: {
+        field: 'operation',
+        value: ['update_custom_object_record', 'delete_custom_object_record'],
+      },
+    },
+    {
+      id: 'recordData',
+      title: 'Record Fields',
+      type: 'code',
+      placeholder: '{ "field_name": "value" }',
+      condition: {
+        field: 'operation',
+        value: ['create_custom_object_record', 'update_custom_object_record'],
+      },
+      required: {
+        field: 'operation',
+        value: ['create_custom_object_record', 'update_custom_object_record'],
+      },
+      language: 'json',
+    },
+    {
+      id: 'customObjectQuery',
+      title: 'Query',
+      type: 'short-input',
+      placeholder: "category_dd1 : 'Hardware'",
+      condition: { field: 'operation', value: ['list_custom_object_records'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'requestSubject',
+      title: 'Subject',
+      type: 'short-input',
+      placeholder: "The item's subject template when empty",
+      condition: { field: 'operation', value: ['create_service_request'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'addedItemQuantity',
+      title: 'Quantity',
+      type: 'short-input',
+      placeholder: '1',
+      condition: { field: 'operation', value: ['add_requested_item'] },
+    },
+    {
+      id: 'loanLocationId',
+      title: 'Location ID',
+      type: 'short-input',
+      placeholder: 'Loaner items only',
+      condition: { field: 'operation', value: ['update_requested_item'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'recordEmailFilter',
+      title: 'Requester Email',
+      type: 'short-input',
+      placeholder: 'person@acme.com',
+      condition: { field: 'operation', value: ['list_problems', 'list_changes'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'recordRequesterId',
+      title: 'Requester ID',
+      type: 'short-input',
+      placeholder: 'Only records requested by this user ID',
+      condition: { field: 'operation', value: ['list_problems', 'list_changes'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'problemUpdatedSince',
+      title: 'Updated Since',
+      type: 'short-input',
+      placeholder: '2026-01-31T00:00:00Z',
+      condition: { field: 'operation', value: ['list_problems'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'moveRequesterId',
+      title: 'Requester ID',
+      type: 'short-input',
+      placeholder: 'Freshservice for MSPs: contact in the new client',
+      condition: { field: 'operation', value: ['move_ticket'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'conversationOrderBy',
+      title: 'Sort By',
+      type: 'dropdown',
+      options: [
+        { label: 'Default (created)', id: '' },
+        { label: 'Created', id: 'created_at' },
+        { label: 'Updated', id: 'updated_at' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['list_conversations'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'requesterOrderBy',
+      title: 'Sort By',
+      type: 'dropdown',
+      options: [
+        { label: 'Default (name)', id: '' },
+        { label: 'Name', id: 'name' },
+        { label: 'Email', id: 'email' },
+        { label: 'Phone', id: 'phone' },
+        { label: 'Location', id: 'location_name' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['list_requesters'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'sortDirection',
+      title: 'Sort Direction',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'Descending', id: 'desc' },
+        { label: 'Ascending', id: 'asc' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['list_conversations', 'list_requesters'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'requesterActive',
+      title: 'Active',
+      type: 'dropdown',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Active', id: 'true' },
+        { label: 'Deactivated', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['list_requesters'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'listPage',
+      title: 'Page',
+      type: 'short-input',
+      placeholder: '1',
+      condition: { field: 'operation', value: ['list_requested_items', 'list_service_categories'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'listPerPage',
+      title: 'Per Page',
+      type: 'short-input',
+      placeholder: '30',
+      condition: {
+        field: 'operation',
+        value: ['list_requested_items', 'list_service_categories', 'search_tickets'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'pageSize',
+      title: 'Page Size',
+      type: 'short-input',
+      placeholder: 'Number of records to return',
+      condition: { field: 'operation', value: ['list_custom_object_records'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'nextPageLink',
+      title: 'Next Page Link',
+      type: 'short-input',
+      placeholder: 'nextPageLink from the previous call',
+      condition: { field: 'operation', value: ['list_custom_object_records'] },
+      mode: 'advanced',
     },
     {
       id: 'page',
@@ -2482,6 +3019,10 @@ Return ONLY the query.`,
           'list_asset_requests',
           'list_solution_categories',
           'list_relationship_types',
+          'list_roles',
+          'list_canned_response_folders',
+          'list_canned_responses',
+          'list_custom_objects',
         ],
       },
       mode: 'advanced',
@@ -2522,6 +3063,10 @@ Return ONLY the query.`,
           'list_asset_requests',
           'list_solution_categories',
           'list_relationship_types',
+          'list_roles',
+          'list_canned_response_folders',
+          'list_canned_responses',
+          'list_custom_objects',
         ],
       },
       mode: 'advanced',
@@ -2545,9 +3090,15 @@ Return ONLY the query.`,
       'freshservice_reply_to_ticket',
       'freshservice_add_ticket_note',
       'freshservice_update_conversation',
+      'freshservice_delete_conversation',
+      'freshservice_get_csat_response',
+      'freshservice_list_canned_response_folders',
+      'freshservice_list_canned_responses',
+      'freshservice_get_canned_response',
       'freshservice_create_task',
       'freshservice_list_tasks',
       'freshservice_update_task',
+      'freshservice_delete_task',
       'freshservice_list_time_entries',
       'freshservice_create_time_entry',
       'freshservice_get_time_entry',
@@ -2579,6 +3130,8 @@ Return ONLY the query.`,
       'freshservice_get_release',
       'freshservice_list_releases',
       'freshservice_update_release',
+      'freshservice_delete_record',
+      'freshservice_restore_record',
       'freshservice_list_record_fields',
       'freshservice_add_record_note',
       'freshservice_list_record_notes',
@@ -2607,11 +3160,14 @@ Return ONLY the query.`,
       'freshservice_forget_requester',
       'freshservice_list_agents',
       'freshservice_get_agent',
+      'freshservice_create_agent',
+      'freshservice_update_agent',
       'freshservice_deactivate_agent',
       'freshservice_reactivate_agent',
       'freshservice_convert_agent_to_requester',
       'freshservice_forget_agent',
       'freshservice_list_agent_groups',
+      'freshservice_list_roles',
       'freshservice_list_requester_groups',
       'freshservice_list_requester_group_members',
       'freshservice_add_requester_to_group',
@@ -2631,6 +3187,12 @@ Return ONLY the query.`,
       'freshservice_get_lifecycle_request',
       'freshservice_list_lifecycle_requests',
       'freshservice_list_lifecycle_tickets',
+      'freshservice_list_custom_objects',
+      'freshservice_get_custom_object',
+      'freshservice_list_custom_object_records',
+      'freshservice_create_custom_object_record',
+      'freshservice_update_custom_object_record',
+      'freshservice_delete_custom_object_record',
     ],
     config: {
       tool: (params) => `freshservice_${params.operation || 'list_tickets'}`,
@@ -2638,9 +3200,9 @@ Return ONLY the query.`,
         const fields: Record<string, unknown> = {
           ...params,
           ...operationFields(mapperOperation(params, context), params, context),
-          files: attachments(params.files),
+          files: normalizeFileInputOrReference(params.files),
         }
-        for (const name of BOOLEAN_FIELDS) fields[name] = parseOptionalBooleanInput(params[name])
+        for (const name of BOOLEAN_FIELDS) fields[name] = parseOptionalBooleanInput(fields[name])
         return fields
       },
     },
@@ -2713,12 +3275,15 @@ Return ONLY the query.`,
     },
     notifyEmails: { type: 'string', description: 'Comma-separated email addresses to notify' },
     userId: { type: 'number', description: 'User ID of the agent replying' },
-    conversationId: { type: 'string', description: 'ID of the note' },
+    conversationId: { type: 'string', description: 'ID of the reply or note' },
     targetWorkspaceId: { type: 'number', description: 'Workspace to move the ticket to' },
     taskId: { type: 'string', description: 'Task ID' },
     title: { type: 'string', description: 'Task title' },
     taskDescription: { type: 'string', description: 'Task description' },
-    taskStatus: { type: 'number', description: 'Task status: 1 open, 2 in progress, 3 completed' },
+    taskStatus: {
+      type: 'number',
+      description: 'Task status: 1 open, 2 in progress, 3 completed, 4 blocked',
+    },
     agentId: { type: 'number', description: 'User ID of the agent to assign' },
     timeEntryId: { type: 'string', description: 'Time entry ID, from List Time Entries' },
     timeEntryAgentId: {
@@ -2835,6 +3400,10 @@ Return ONLY the query.`,
     },
     orderBy: { type: 'string', description: 'Field to sort by, such as created_at' },
     recordKind: { type: 'string', description: 'Record type: problem, change or release' },
+    trashRecordKind: {
+      type: 'string',
+      description: 'Type of record to delete or restore: problem, change or release',
+    },
     assetId: { type: 'string', description: 'Asset display ID, such as 12' },
     assetSearch: { type: 'string', description: 'Asset search' },
     assetFilter: { type: 'string', description: 'Asset filter' },
@@ -2911,6 +3480,63 @@ Return ONLY the query.`,
       description: 'User ID to raise it for; the API key must belong to an admin',
     },
     requestId: { type: 'string', description: 'Request ID' },
+    remarks: { type: 'string', description: 'Why the requested item is cancelled' },
+    fromDate: { type: 'string', description: 'Start of a loan (ISO 8601), for loaner items' },
+    toDate: { type: 'string', description: 'End of a loan (ISO 8601), for loaner items' },
+    timerRunning: { type: 'boolean', description: 'True to start a timer, false to stop it' },
+    problemFilter: { type: 'string', description: 'Ready-made problem filter, such as my_open' },
+    changeFilter: { type: 'string', description: 'Ready-made change filter, such as my_open' },
+    releaseFilter: { type: 'string', description: 'Ready-made release filter, such as my_open' },
+    assetUserEmail: { type: 'string', description: 'Email of the person using the asset' },
+    endOfLife: { type: 'string', description: 'End-of-life date (YYYY-MM-DD)' },
+    agentEmailAddress: { type: 'string', description: 'Email address of the agent' },
+    occasional: { type: 'boolean', description: 'Whether the agent is occasional' },
+    memberOf: { type: 'string', description: 'Comma-separated IDs of groups the agent is in' },
+    observerOf: { type: 'string', description: 'Comma-separated IDs of groups the agent observes' },
+    roles: { type: 'json', description: 'Agent roles (role_id, assignment_scope, groups)' },
+    workspaceIds: { type: 'string', description: 'Comma-separated workspace IDs for the agent' },
+    timeFormat: { type: 'string', description: '12h or 24h' },
+    canSeeDepartmentTickets: {
+      type: 'boolean',
+      description: 'Whether they see tickets raised by others in their departments',
+    },
+    backgroundInformation: { type: 'string', description: 'Background information' },
+    signature: { type: 'string', description: 'Agent email signature as HTML' },
+    vipUser: { type: 'boolean', description: 'Whether the requester is a VIP' },
+    externalId: { type: 'string', description: 'ID in an identity provider or HR system' },
+    cannedResponseFolderId: { type: 'string', description: 'Canned response folder ID' },
+    cannedResponseId: { type: 'string', description: 'Canned response ID' },
+    customObjectId: { type: 'string', description: 'Custom object ID' },
+    customObjectRecordId: { type: 'string', description: 'Custom object record ID' },
+    recordData: { type: 'json', description: 'Custom object record values by field name' },
+    customObjectQuery: { type: 'string', description: 'Custom object record query' },
+    pageSize: { type: 'number', description: 'Number of custom object records to return' },
+    nextPageLink: { type: 'string', description: 'Custom object records page to continue from' },
+    requestSubject: { type: 'string', description: 'Subject of the service request' },
+    addedItemQuantity: { type: 'number', description: 'How many of the added item' },
+    loanLocationId: { type: 'number', description: 'Location ID of a loaner item' },
+    recordEmailFilter: {
+      type: 'string',
+      description: 'Only problems or changes requested by this email address',
+    },
+    recordRequesterId: {
+      type: 'number',
+      description: 'Only problems or changes requested by this user ID',
+    },
+    problemUpdatedSince: {
+      type: 'string',
+      description: 'Only problems changed after this time (ISO 8601)',
+    },
+    moveRequesterId: {
+      type: 'number',
+      description: 'Freshservice for MSPs: requester in the new client',
+    },
+    conversationOrderBy: { type: 'string', description: 'created_at or updated_at' },
+    requesterOrderBy: { type: 'string', description: 'name, email, phone or location_name' },
+    sortDirection: { type: 'string', description: 'asc or desc' },
+    requesterActive: { type: 'boolean', description: 'Only active or deactivated requesters' },
+    listPage: { type: 'number', description: 'Page number, starting at 1' },
+    listPerPage: { type: 'number', description: 'Results per page, up to 100' },
   },
   outputs: {
     ticket: {
@@ -3100,6 +3726,12 @@ Return ONLY the query.`,
           'list_solution_folders',
           'list_articles',
           'list_lifecycle_requests',
+          'list_requested_items',
+          'list_service_categories',
+          'list_roles',
+          'list_canned_response_folders',
+          'list_canned_responses',
+          'list_custom_objects',
         ],
       },
     },
@@ -3209,17 +3841,20 @@ Return ONLY the query.`,
     relationshipIds: {
       type: 'string',
       description: 'IDs of the deleted relationships',
-      condition: { field: 'operation', value: 'delete_relationships' },
+      condition: { field: 'operation', value: ['delete_relationships'] },
     },
     records: {
       type: 'json',
-      description: 'IT Asset Management records',
-      condition: { field: 'operation', value: 'list_itam_records' },
+      description: 'IT Asset Management records, or custom object records by field name',
+      condition: { field: 'operation', value: ['list_itam_records', 'list_custom_object_records'] },
     },
     record: {
       type: 'json',
-      description: 'IT Asset Management record',
-      condition: { field: 'operation', value: 'get_itam_record' },
+      description: 'IT Asset Management record, or custom object record by field name',
+      condition: {
+        field: 'operation',
+        value: ['get_itam_record', 'create_custom_object_record', 'update_custom_object_record'],
+      },
     },
     requesters: {
       type: 'json',
@@ -3250,7 +3885,14 @@ Return ONLY the query.`,
       description: 'The agent (id, firstName, lastName, email, active, memberOf, roles)',
       condition: {
         field: 'operation',
-        value: ['convert_requester_to_agent', 'get_agent', 'deactivate_agent', 'reactivate_agent'],
+        value: [
+          'convert_requester_to_agent',
+          'get_agent',
+          'deactivate_agent',
+          'reactivate_agent',
+          'create_agent',
+          'update_agent',
+        ],
       },
     },
     groups: {
@@ -3320,6 +3962,77 @@ Return ONLY the query.`,
       type: 'json',
       description: 'Solution folders',
       condition: { field: 'operation', value: 'list_solution_folders' },
+    },
+    failed: {
+      type: 'json',
+      description: 'Relationships that could not be deleted, when only some were',
+      condition: { field: 'operation', value: 'delete_relationships' },
+    },
+    roles: {
+      type: 'json',
+      description: 'Roles (id, name, description, default)',
+      condition: { field: 'operation', value: 'list_roles' },
+    },
+    taskId: {
+      type: 'string',
+      description: 'ID of the deleted task',
+      condition: { field: 'operation', value: 'delete_task' },
+    },
+    conversationId: {
+      type: 'string',
+      description: 'ID of the deleted reply or note',
+      condition: { field: 'operation', value: 'delete_conversation' },
+    },
+    recordType: {
+      type: 'string',
+      description: 'problem, change or release',
+      condition: { field: 'operation', value: ['delete_record', 'restore_record'] },
+    },
+    csatResponse: {
+      type: 'json',
+      description:
+        'Survey response (id, overallRating, overallRatingText, primaryQuestion, questionnaireResponses)',
+      condition: { field: 'operation', value: 'get_csat_response' },
+    },
+    cannedResponseFolders: {
+      type: 'json',
+      description: 'Canned response folders (id, name, type, responsesCount)',
+      condition: { field: 'operation', value: 'list_canned_response_folders' },
+    },
+    cannedResponses: {
+      type: 'json',
+      description: 'Canned responses (id, title, folderId, content, contentHtml)',
+      condition: { field: 'operation', value: 'list_canned_responses' },
+    },
+    cannedResponse: {
+      type: 'json',
+      description: 'The canned response (id, title, content, contentHtml, attachments)',
+      condition: { field: 'operation', value: 'get_canned_response' },
+    },
+    customObjects: {
+      type: 'json',
+      description: 'Custom objects (id, title, description)',
+      condition: { field: 'operation', value: 'list_custom_objects' },
+    },
+    customObject: {
+      type: 'json',
+      description: 'The custom object (id, name, title, fields)',
+      condition: { field: 'operation', value: 'get_custom_object' },
+    },
+    totalRecords: {
+      type: 'number',
+      description: 'Number of matching custom object records',
+      condition: { field: 'operation', value: 'list_custom_object_records' },
+    },
+    nextPageLink: {
+      type: 'string',
+      description: 'Pass as Next Page Link to get the next page of custom object records',
+      condition: { field: 'operation', value: 'list_custom_object_records' },
+    },
+    customObjectRecordId: {
+      type: 'string',
+      description: 'ID of the deleted custom object record',
+      condition: { field: 'operation', value: 'delete_custom_object_record' },
     },
     request: {
       type: 'json',
@@ -3424,6 +4137,24 @@ export const FreshserviceBlockMeta = {
       description: 'Find stalled Freshservice approvals and remind the approvers.',
       content:
         '# Chase Approvals\n\nMove stalled approvals forward in Freshservice.\n\n## Steps\n1. Run List Approvals filtered to requested status.\n2. For each approval waiting too long, run Send Approval Reminder.\n3. Only run Cancel Approval when the request is no longer needed.\n\n## Output\nA list of approvals with how long each has waited and the action taken.',
+    },
+    {
+      name: 'reply-with-canned-response',
+      description: 'Answer a Freshservice ticket with the best-matching canned response.',
+      content:
+        '# Reply with Canned Response\n\nAnswer a common request with an approved canned response.\n\n## Steps\n1. Run Get Ticket to read the subject and description.\n2. Run List Canned Responses, in a folder when one is known, and pick the response that fits.\n3. Run Get Canned Response for its HTML content.\n4. Run Reply to Ticket with that content, filling in names or details from the ticket.\n\n## Output\nThe canned response used and the reply sent.',
+    },
+    {
+      name: 'onboard-service-desk-agent',
+      description: 'Add a new Freshservice agent with the right roles and groups.',
+      content:
+        '# Onboard Service Desk Agent\n\nGive a new IT team member agent access in Freshservice.\n\n## Steps\n1. Run List Agents with their email to make sure they are not an agent already; if they are a requester, use Convert Requester to Agent instead.\n2. Run List Roles and List Agent Groups to find the role and group IDs.\n3. Run Create Agent with their name, email, roles and groups, as occasional when they only sign in now and then.\n\n## Output\nThe new agent ID with the roles and groups given.',
+    },
+    {
+      name: 'sync-custom-object-records',
+      description: 'Keep a Freshservice custom object in step with a list from another system.',
+      content:
+        '# Sync Custom Object Records\n\nMirror reference data, such as vendors or approvers, into a Freshservice custom object.\n\n## Steps\n1. Run List Custom Objects to find the object, then Get Custom Object for its field names.\n2. Run List Custom Object Records with a query to find existing records.\n3. Run Create Custom Object Record for new entries and Update Custom Object Record for changed ones, using bo_display_id as the record ID.\n4. Run Delete Custom Object Record only for entries removed at the source.\n\n## Output\nCounts of records created, updated and deleted.',
     },
   ],
 } as const satisfies BlockMeta

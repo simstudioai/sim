@@ -71,7 +71,7 @@ describe('assertNoWithheldBlockType', () => {
         { workspaceId: 'workspace-1', subjectUserId: null, subjectHoldsGrants: false },
         [{ type: 'gmail' }]
       )
-    ).rejects.toMatchObject({ code: 'forbidden' })
+    ).rejects.toMatchObject({ code: 'forbidden', detailCode: 'INTEGRATION_NOT_ALLOWED' })
     expect(mockGetUserPermissionConfig).toHaveBeenCalledWith(null, 'workspace-1', {
       grants: false,
     })

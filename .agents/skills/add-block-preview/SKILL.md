@@ -1,12 +1,12 @@
 ---
 name: add-block-preview
-description: Gate a block's visibility — ship an unreleased block as a preview (hidden until revealed via AppConfig/env), reveal it to admins/orgs, GA it, or kill-switch a shipped block
+description: Gate a block's visibility in Sim. Use to ship an unreleased block as a preview (hidden until revealed via AppConfig/env), reveal it to admins or orgs, GA it, or kill-switch a shipped block.
 argument-hint: <block-type>
 ---
 
-# Add Block Preview Skill
+# Add Block Preview
 
-You manage **block visibility gating** in Sim — hiding blocks from every discovery surface (toolbar, cmd+K search, copilot @-mentions, agent tool picker, mothership VFS/metadata/tools, Access Control list, public docs/catalog) while **never** gating execution of already-placed instances.
+Visibility gating hides a block from every discovery surface (toolbar, cmd+K search, copilot @-mentions, agent tool picker, mothership VFS/metadata/tools, Access Control list, public docs/catalog) and **never** gates execution of already-placed instances.
 
 ## The model
 
@@ -40,7 +40,7 @@ A revealed block that is not globally GA (`enabled !== true`, or env-revealed) r
    - Design-partner org: `{ "enabled": false, "orgIds": ["org_123"] }`
    - GA via config (code cleanup pending): `{ "enabled": true }` — suffix disappears everywhere within ~30s (AppConfig TTL) + client refetch.
 
-   Same runbook as `feature-flags`: edit the hosted document, `aws appconfig start-deployment` with the `sim-<env>-fast` strategy (see the infra README).
+   Same runbook as the `add-feature-flag` skill: edit the hosted document, then `aws appconfig start-deployment` with the `sim-<env>-fast` strategy (AppConfig runbook in the infra README).
 5. **GA cleanup:** delete `preview: true` from the block (now visible to self-hosters on their next upgrade), add its `BlockMeta` + regen docs, and drop the AppConfig entry. For a v2 upgrade, this is also when v1 gets `hideFromToolbar: true` **and** `sunset: { status: 'legacy', replacedBy: '<v2-type>' }` (the superseded-version paradigm). Both edits must land in the **same commit** as the `preview: true` removal — `check-block-registry` fails a sunset block whose `replacedBy` is still `preview`, so splitting them breaks the build in between. Also move the block's `BLOCK_DISPLAY_WORKFLOWS` entry (`apps/docs/components/workflow-preview/block-display-workflows.ts`) to the new type, or `BlockPreview` silently renders nothing on the docs page.
 
 ## Kill switch (shipped blocks)

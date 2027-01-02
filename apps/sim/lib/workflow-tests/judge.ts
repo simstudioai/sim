@@ -8,7 +8,7 @@ import {
 } from '@/lib/billing/core/attribution'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
-import { validateModelProvider } from '@/lib/permission-groups/permission-check'
+import { assertPermissionsAllowed } from '@/lib/permission-groups/permission-check'
 import { executeProviderRequest } from '@/providers'
 import { resolveProxiedModelCost } from '@/providers/cost-policy'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
@@ -28,12 +28,14 @@ export type JudgeVerdict = z.infer<typeof verdictSchema>
 export interface JudgeRubricInput {
   workspaceId: string
   actorUserId: string
+  /** Whether the actor is the person acting, so their access grants or admin exemption count. */
+  grants: boolean
   value: string
   rubric: string
   abortSignal: AbortSignal
 }
 
-/** One pass/fail model call for `toMatchRubric`, billed to the workspace like a wand call. */
+/** One pass/fail model call for `toMatchRubric`, billed to the workspace. */
 export async function judgeRubric(input: JudgeRubricInput): Promise<JudgeVerdict> {
   const billingAttribution = await resolveBillingAttribution({
     actorUserId: input.actorUserId,
@@ -42,7 +44,12 @@ export async function judgeRubric(input: JudgeRubricInput): Promise<JudgeVerdict
   const usage = await checkAttributedUsageLimits(billingAttribution)
   if (usage.isExceeded) throw new Error(usage.message || 'Usage limit exceeded')
   const model = resolveDeploymentDefaultModel()
-  await validateModelProvider(input.actorUserId, input.workspaceId, model)
+  await assertPermissionsAllowed({
+    userId: input.actorUserId,
+    workspaceId: input.workspaceId,
+    model,
+    grants: input.grants,
+  })
 
   const response = await executeProviderRequest(getProviderFromModel(model), {
     model,

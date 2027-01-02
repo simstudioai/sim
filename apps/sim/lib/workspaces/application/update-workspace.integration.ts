@@ -1,8 +1,9 @@
 /**
  * Workspace updates against real Postgres: the session route keeps its legacy
  * refusals, and Chat's settings tool renames a workspace only as an admin.
- * Neither can change the billed account, and Chat never reaches the
- * personal-key policy.
+ * Neither can change the billed account. The session route can only re-allow
+ * personal keys, never refuse them (permission groups restrict them), and Chat
+ * never reaches that policy.
  */
 import { db } from '@sim/db'
 import { auditLog, permissions, user, userStats, workspace } from '@sim/db/schema'
@@ -240,19 +241,34 @@ describe('workspace update operations', () => {
 
     it('updates as an admin and answers with the workspace and the admin role', async () => {
       signIn(adminId)
-      const response = await patchWorkspace(workspaceId, { allowPersonalApiKeys: false })
+      const response = await patchWorkspace(workspaceId, { name: 'Renamed by an admin' })
       expect(response.status).toBe(200)
       const body = await response.json()
       expect(body.workspace).toMatchObject({
         id: workspaceId,
-        allowPersonalApiKeys: false,
+        name: 'Renamed by an admin',
         permissions: 'admin',
       })
-      expect((await readWorkspace(workspaceId)).allowPersonalApiKeys).toBe(false)
+      expect((await readWorkspace(workspaceId)).name).toBe('Renamed by an admin')
+      await db.update(workspace).set({ name: ORIGINAL_NAME }).where(eq(workspace.id, workspaceId))
+    })
+
+    it('refuses to newly refuse personal keys, which permission groups restrict', async () => {
+      signIn(adminId)
+      const response = await patchWorkspace(workspaceId, { allowPersonalApiKeys: false })
+      expect(response.status).toBe(400)
+      expect((await readWorkspace(workspaceId)).allowPersonalApiKeys).toBe(true)
+    })
+
+    it('re-allows personal keys on a workspace whose stored policy refuses them', async () => {
       await db
         .update(workspace)
-        .set({ allowPersonalApiKeys: true })
+        .set({ allowPersonalApiKeys: false })
         .where(eq(workspace.id, workspaceId))
+      signIn(adminId)
+      const response = await patchWorkspace(workspaceId, { allowPersonalApiKeys: true })
+      expect(response.status).toBe(200)
+      expect((await readWorkspace(workspaceId)).allowPersonalApiKeys).toBe(true)
     })
   })
 
@@ -305,7 +321,7 @@ describe('workspace update operations', () => {
       await expect(
         updateWorkspace.execute({
           principal,
-          input: { workspaceId, patch: { allowPersonalApiKeys: false } },
+          input: { workspaceId, patch: { name: 'Renamed by a delegate' } },
         })
       ).rejects.toThrow('cannot perform operation workspaces.update')
     })

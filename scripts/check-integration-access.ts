@@ -48,8 +48,6 @@ const EXEMPT: Readonly<Record<string, string>> = {
     'resolves the route slug to one integration; IntegrationBlockDetail gates it',
   'app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/integration-search-items.ts':
     'builder whose required `isUsable` the sidebar supplies from useIntegrationAccess',
-  'ee/credential-groups/components/credential-group-provider-tile.tsx':
-    'looks up one integration by type for its tile',
 }
 
 interface SourceFile {

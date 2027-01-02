@@ -1,3 +1,4 @@
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import { vi } from 'vitest'
 
 const WORKSPACE_KEY_PATTERN = /^workspace\/([a-f0-9-]{36})\/(\d+)-([a-z0-9]+)-(.+)$/
@@ -61,7 +62,7 @@ function withCopySuffix(fileName: string, n: number): string {
 }
 
 function decodeSegments(path: string): string[] {
-  const trimmed = path.trim().replace(/^\/+|\/+$/g, '')
+  const trimmed = stripSurroundingSlashes(path.trim())
   return trimmed ? trimmed.split('/').map((segment) => decodeURIComponent(segment)) : []
 }
 

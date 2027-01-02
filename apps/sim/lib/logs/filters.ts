@@ -1,4 +1,5 @@
 import { folder, workflow, workflowExecutionLogs } from '@sim/db/schema'
+import { escapeLikePattern } from '@sim/utils/string'
 import { and, eq, gt, gte, inArray, lt, lte, ne, type SQL, sql } from 'drizzle-orm'
 import type { TimeRange } from '@/stores/logs/filters/types'
 
@@ -170,13 +171,16 @@ function buildSearchConditions(params: {
 }): SQL[] {
   const conditions: SQL[] = []
 
+  /** The plain-text search: a run ID or the run's workflow name, as the list shows them. */
   if (params.search) {
-    const searchTerm = `%${params.search}%`
-    conditions.push(sql`${workflowExecutionLogs.executionId} ILIKE ${searchTerm}`)
+    const searchTerm = `%${escapeLikePattern(params.search)}%`
+    conditions.push(
+      sql`(${workflowExecutionLogs.executionId} ILIKE ${searchTerm} OR ${workflow.name} ILIKE ${searchTerm})`
+    )
   }
 
   if (params.workflowName) {
-    const nameTerm = `%${params.workflowName}%`
+    const nameTerm = `%${escapeLikePattern(params.workflowName)}%`
     conditions.push(sql`${workflow.name} ILIKE ${nameTerm}`)
   }
 
@@ -191,7 +195,7 @@ function buildSearchConditions(params: {
    * caller of this builder would have to make.
    */
   if (params.folderName) {
-    const folderTerm = `%${params.folderName}%`
+    const folderTerm = `%${escapeLikePattern(params.folderName)}%`
     conditions.push(
       // Scoped to the workspace and to workflow folders: `folder` holds every
       // resource kind for every tenant, so an unscoped subquery is a full-table
@@ -247,48 +251,13 @@ function buildDurationCondition(operator: ComparisonOperator, value: number): SQ
 }
 
 /**
- * Builds SQL conditions for simple level filtering (used by export API).
- * Does not handle complex running/pending states.
- */
-function buildSimpleLevelCondition(level: string): SQL | undefined {
-  if (!level || level === 'all') return undefined
-
-  const levels = level.split(',').filter(Boolean)
-  if (levels.length === 1) {
-    return eq(workflowExecutionLogs.level, levels[0])
-  }
-  if (levels.length > 1) {
-    return inArray(workflowExecutionLogs.level, levels)
-  }
-  return undefined
-}
-
-export interface BuildFilterConditionsOptions {
-  /**
-   * Whether to use simple level filtering (just matches level string).
-   * Set to false to skip level filtering (caller will handle it separately).
-   */
-  useSimpleLevelFilter?: boolean
-}
-
-/**
- * Builds combined SQL conditions from log filter parameters.
- * Returns a single SQL condition that can be used in a WHERE clause.
+ * Builds combined SQL conditions from log filter parameters, for a single WHERE clause. The
+ * caller filters by `level` itself, since run status needs more than the stored level.
  * @param params - The filter parameters from the request
- * @param options - Configuration options for filter building
  * @returns Combined SQL condition or undefined if no filters
  */
-export function buildFilterConditions(
-  params: LogFilterParams,
-  options: BuildFilterConditionsOptions = {}
-): SQL | undefined {
-  const { useSimpleLevelFilter = true } = options
+export function buildFilterConditions(params: LogFilterParams): SQL | undefined {
   const conditions: SQL[] = []
-
-  if (useSimpleLevelFilter && params.level) {
-    const levelCondition = buildSimpleLevelCondition(params.level)
-    if (levelCondition) conditions.push(levelCondition)
-  }
 
   if (params.workflowIds) {
     const condition = buildWorkflowIdsCondition(params.workflowIds)

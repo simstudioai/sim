@@ -33,23 +33,14 @@ interface InfoCardProps extends React.HTMLAttributes<HTMLDivElement> {}
 const InfoCard = React.forwardRef<HTMLDivElement, InfoCardProps>(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn(
-      'rounded-lg border border-[var(--border-1)] bg-[var(--surface-5)] dark:bg-[var(--surface-4)]',
-      className
-    )}
+    className={cn('rounded-lg border border-[var(--border)] bg-[var(--surface-tint)]', className)}
     {...props}
   />
 ))
 
 InfoCard.displayName = 'InfoCard'
 
-interface InfoCardListProps extends React.HTMLAttributes<HTMLUListElement> {
-  /**
-   * Tailwind class controlling the scrollable region's max height.
-   * @default 'max-h-[200px]'
-   */
-  maxHeightClassName?: string
-}
+type InfoCardListProps = React.HTMLAttributes<HTMLUListElement>
 
 /**
  * Scrollable list container. Children should be `<InfoCardItem>`s.
@@ -58,10 +49,10 @@ interface InfoCardListProps extends React.HTMLAttributes<HTMLUListElement> {
  * vertically to mirror sidebar-item rhythm.
  */
 const InfoCardList = React.forwardRef<HTMLUListElement, InfoCardListProps>(
-  ({ className, maxHeightClassName = 'max-h-[200px]', ...props }, ref) => (
+  ({ className, ...props }, ref) => (
     <ul
       ref={ref}
-      className={cn('flex flex-col gap-2 overflow-y-auto p-2', maxHeightClassName, className)}
+      className={cn('flex max-h-50 flex-col gap-2 overflow-y-auto p-2', className)}
       {...props}
     />
   )
@@ -85,7 +76,7 @@ interface InfoCardItemProps extends React.LiHTMLAttributes<HTMLLIElement> {
 const InfoCardItem = React.forwardRef<HTMLLIElement, InfoCardItemProps>(
   ({ className, children, icon: Icon = Check, ...props }, ref) => (
     <li ref={ref} className={cn('flex items-center gap-2', className)} {...props}>
-      {Icon ? <Icon className='size-[12px] shrink-0 text-[var(--text-icon)]' /> : null}
+      {Icon ? <Icon className='size-3 shrink-0 text-[var(--text-icon)]' /> : null}
       <span className='text-sm text-[var(--text-body)]'>{children}</span>
     </li>
   )

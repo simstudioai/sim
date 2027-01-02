@@ -1,4 +1,5 @@
 import { toArray, toRecord } from '@sim/utils/object'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import {
   normalizeHttpBaseUrl,
   refuseUnsafeTypedUrl,
@@ -27,11 +28,20 @@ import { getDashboardHost } from '@/tools/amplitude/utils'
 import { ashbyAuthHeaders } from '@/tools/ashby/utils'
 import { bambooHRHeaders, bambooHRUrl } from '@/tools/bamboohr/utils'
 import { BITBUCKET_API_BASE, bitbucketHeaders } from '@/tools/bitbucket/utils'
+import { brevoHeaders, brevoUrl } from '@/tools/brevo/utils'
 import { CBINSIGHTS_API_BASE } from '@/tools/cbinsights/utils'
 import { checkrHeaders } from '@/tools/checkr/utils'
 import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
 import { buildDynatraceUrl, dynatraceHeaders } from '@/tools/dynatrace/utils'
 import { normalizeEmailBisonBaseUrl } from '@/tools/emailbison/utils'
+import { EXPENSIFY_API_URL, expensifyFormBody } from '@/tools/expensify/utils'
+import { figmaHeaders, figmaUrl } from '@/tools/figma/utils'
+import { freshdeskUrl, normalizeFreshdeskDomain } from '@/tools/freshdesk/utils'
+import {
+  freshsalesHeaders,
+  freshsalesUrl,
+  normalizeFreshsalesDomain,
+} from '@/tools/freshsales/utils'
 import { isFreshserviceAccessError } from '@/tools/freshservice/errors'
 import {
   freshserviceHeaders,
@@ -50,6 +60,7 @@ import {
   normalizeJumpCloudOrgId,
 } from '@/tools/jumpcloud/utils'
 import { buildKalshiAuthHeaders, buildKalshiUrl } from '@/tools/kalshi/types'
+import { klaviyoHeaders, klaviyoUrl } from '@/tools/klaviyo/utils'
 import { LANGSMITH_REGIONS } from '@/tools/langsmith/utils'
 import { LAUNCHDARKLY_INSTANCES } from '@/tools/launchdarkly/utils'
 import {
@@ -59,7 +70,9 @@ import {
 } from '@/tools/logfire/utils'
 import type { MailgunRegion } from '@/tools/mailgun/types'
 import { getMailgunApiBaseUrl } from '@/tools/mailgun/utils'
+import { miroHeaders, miroUrl } from '@/tools/miro/utils'
 import { MONACO_API_BASE, monacoHeaders } from '@/tools/monaco/utils'
+import { netlifyHeaders, netlifyUrl } from '@/tools/netlify/utils'
 import { getNerdGraphEndpoint, NEW_RELIC_REGIONS, newRelicHeaders } from '@/tools/new_relic/utils'
 import { oktaHeaders } from '@/tools/okta/utils'
 import { planeApiUrl, planeHeaders } from '@/tools/plane/utils'
@@ -73,10 +86,12 @@ import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENTRY_REGIONS } from '@/tools/sentry/utils'
 import { SERVICENOW_BEARER_AUTH_STYLE, serviceNowAuthorization } from '@/tools/servicenow/utils'
 import type { CredentialRegions } from '@/tools/shared/credential-regions'
+import { freshworksBasicHeaders } from '@/tools/shared/freshworks'
 import { buildSplunkHeaders, buildSplunkUrl } from '@/tools/splunk/utils'
 import { SQUARE_ENVIRONMENTS } from '@/tools/square/types'
 import { supabaseBaseUrl } from '@/tools/supabase/utils'
 import { getThriveBaseUrl, getThriveHeaders, THRIVE_HOSTS } from '@/tools/thrive/utils'
+import { todoistHeaders, todoistUrl } from '@/tools/todoist/utils'
 import { isTwilioApiKeyPair, twilioAuthorization } from '@/tools/twilio/utils'
 import { WHATSAPP_GRAPH_VERSION } from '@/tools/whatsapp/utils'
 
@@ -315,6 +330,18 @@ export const validateAzureDevOpsServiceAccount = tokenCheckValidator({
       !(typeof user.descriptor === 'string' && user.descriptor.startsWith('System:PublicAccess'))
     )
   },
+})
+
+/**
+ * Brevo's account endpoint is the read its docs name for checking a key: 200 for a valid key,
+ * 401 otherwise. https://developers.brevo.com/docs/api-key-authentication
+ */
+export const validateBrevoServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Brevo',
+  request: ({ apiToken }) => ({
+    url: brevoUrl('/account'),
+    headers: brevoHeaders({ accessToken: apiToken }),
+  }),
 })
 
 /**
@@ -625,6 +652,46 @@ export const validateEnrichServiceAccount = tokenCheckValidator({
   }),
 })
 
+/** A partner user ID is printable ASCII without spaces, such as `aa_api_example_com`. */
+const EXPENSIFY_PARTNER_USER_ID = /^[\x21-\x7e]{1,256}$/
+
+/**
+ * Expensify's policy list getter is the cheapest read every partner credential can make: it lists
+ * the account's own policies. The Integration Server answers HTTP 200 whatever happens and puts
+ * the outcome in the body, `responseCode` 401 ("Authentication error") for a wrong ID or secret,
+ * so only a 200 reply carrying a policy list proves the pair.
+ * https://integrations.expensify.com/Integration-Server/doc/#policy-list-getter
+ */
+export const validateExpensifyServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Expensify',
+  workspaceId: ({ providerWorkspaceId }) => {
+    const partnerUserId = (providerWorkspaceId ?? '').trim()
+    if (!EXPENSIFY_PARTNER_USER_ID.test(partnerUserId)) throw new Error('invalid partner user ID')
+    return partnerUserId
+  },
+  request: ({ apiToken, providerWorkspaceId = '' }) => ({
+    url: EXPENSIFY_API_URL,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    },
+    body: expensifyFormBody(
+      { accessToken: apiToken, providerWorkspaceId },
+      { type: 'get', inputSettings: { type: 'policyList' } }
+    ),
+  }),
+  acceptsBody: (body) => {
+    const reply = toRecord(body)
+    if (reply.responseCode === 200 && Array.isArray(reply.policyList)) return true
+    if (reply.responseCode === 401) return false
+    throw new TokenServiceAccountValidationError('provider_unavailable', 502, {
+      step: 'verify',
+      reason: 'Expensify returned an unexpected policy list reply',
+    })
+  },
+})
+
 /** Extend's file list, on the API version the parser uses, answers 200 for a valid key and 401 otherwise. */
 export const validateExtendServiceAccount = tokenCheckValidator({
   serviceLabel: 'Extend',
@@ -736,6 +803,54 @@ export const validateBambooHRServiceAccount = tokenCheckValidator({
   request: ({ apiToken, domain = '' }) => ({
     url: bambooHRUrl({ domain }, '/api/v1/company_information'),
     headers: bambooHRHeaders({ accessToken: apiToken, credentialType: 'service_account' }),
+  }),
+})
+
+/**
+ * Figma documents a 403 both for a token that is "invalid or expired"
+ * (https://developers.figma.com/docs/rest-api/webhooks-endpoints/) and for a caller without the
+ * needed permissions (https://developers.figma.com/docs/rest-api/errors/), and a 401 for a missing
+ * or incorrect token. So a 401, or a 403 whose `err` names the token, is a rejection; any other
+ * JSON 403 from `/v1/me`, such as the documented `Invalid scope`
+ * (https://developers.figma.com/docs/rest-api/variables-endpoints/), is a personal access token
+ * without the current_user:read scope, which still proves it signed in.
+ */
+export const validateFigmaServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Figma',
+  forbiddenMeansScoped: true,
+  rejectsKey: (errorBody) => {
+    const { err, message } = toRecord(errorBody)
+    return /invalid token|expired/i.test(String(err ?? message ?? ''))
+  },
+  request: ({ apiToken }) => ({
+    url: figmaUrl('/v1/me'),
+    headers: figmaHeaders({ accessToken: apiToken }),
+  }),
+})
+
+/**
+ * Listing the contact views is open to every user, so it answers 200 for a valid key and 401
+ * for a bad one. https://developers.freshworks.com/crm/api/#list_all_contacts
+ */
+export const validateFreshsalesServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Freshsales',
+  domain: ({ domain }) => normalizeFreshsalesDomain(domain ?? ''),
+  request: ({ apiToken, domain = '' }) => ({
+    url: freshsalesUrl(domain, '/contacts/filters'),
+    headers: freshsalesHeaders({ accessToken: apiToken }),
+  }),
+})
+
+/**
+ * Reading the agent the key belongs to needs no admin role, so it answers 200 for any valid key
+ * and 401 otherwise. https://developers.freshdesk.com/api/#me
+ */
+export const validateFreshdeskServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Freshdesk',
+  domain: ({ domain }) => normalizeFreshdeskDomain(domain ?? ''),
+  request: ({ apiToken, domain = '' }) => ({
+    url: freshdeskUrl(domain, '/agents/me'),
+    headers: freshworksBasicHeaders({ accessToken: apiToken }),
   }),
 })
 
@@ -1321,6 +1436,29 @@ export const validateMailchimpServiceAccount = tokenCheckValidator({
   },
 })
 
+/**
+ * Klaviyo's Get Accounts answers 200 with the key's account for a private key with the
+ * `accounts:read` scope. Klaviyo answers 401 for a missing or invalid key and its JSON:API 403
+ * only for a valid key without the scope, so a Custom key without Accounts access still connects.
+ * https://developers.klaviyo.com/en/reference/get_accounts
+ * https://developers.klaviyo.com/en/docs/rate_limits_and_error_handling
+ */
+export const validateKlaviyoServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Klaviyo',
+  forbiddenMeansScoped: true,
+  request: ({ apiToken }) => ({
+    url: klaviyoUrl('/accounts'),
+    headers: klaviyoHeaders(apiToken),
+  }),
+  acceptsBody: (body) => {
+    const attributes = toRecord(toRecord(toArray(toRecord(body).data)[0]).attributes)
+    const organization = toRecord(attributes.contact_information).organization_name
+    return typeof organization === 'string' && organization.trim()
+      ? { displayName: `Klaviyo (${organization.trim()})` }
+      : true
+  },
+})
+
 /** A Kalshi API key ID travels as a header value, so only printable ASCII without spaces. */
 const KALSHI_KEY_ID = /^[\x21-\x7e]{1,128}$/
 const KALSHI_BALANCE_PATH = '/portfolio/balance'
@@ -1430,6 +1568,18 @@ export const validateMem0ServiceAccount = tokenCheckValidator({
 })
 
 /**
+ * Miro's token-info endpoint, on the tools' host with their bearer header, answers 200 with the
+ * token's team and scopes for a live access token and 401 for an unknown, revoked, or expired one.
+ */
+export const validateMiroServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Miro',
+  request: ({ apiToken }) => ({
+    url: miroUrl('/v1/oauth-token'),
+    headers: miroHeaders({ accessToken: apiToken }),
+  }),
+})
+
+/**
  * Monaco's get-authenticated-user endpoint answers 200 with the key's organization for a valid
  * `mks_` key, 401 for a malformed bearer token, and 403 for an unknown or deactivated key.
  */
@@ -1457,6 +1607,16 @@ const NERDGRAPH_RETRYABLE_ERROR_CLASSES: ReadonlySet<unknown> = new Set([
   'INTERNAL_SERVER_ERROR',
   'SERVER_ERROR',
 ])
+
+/**
+ * Netlify's current-user endpoint answers 200 for a valid personal access token and 401
+ * `{"code":401,"message":"Access Denied"}` for any token it does not accept. Sent with the
+ * Netlify tools' own URL builder and headers. https://open-api.netlify.com/#tag/user/operation/getCurrentUser
+ */
+export const validateNetlifyServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Netlify',
+  request: ({ apiToken }) => ({ url: netlifyUrl('/user'), headers: netlifyHeaders(apiToken) }),
+})
 
 /**
  * A New Relic User API key is bound to its data center, so it is checked against the
@@ -1885,7 +2045,7 @@ export const validateStripeServiceAccount = tokenCheckValidator({
  */
 function normalizeSupabaseProjectRef(raw: string | undefined): string {
   const typed = (raw ?? '').trim().toLowerCase()
-  const host = /^https?:\/\//.test(typed) ? new URL(typed).hostname : typed.replace(/\/+$/, '')
+  const host = /^https?:\/\//.test(typed) ? new URL(typed).hostname : stripTrailingSlashes(typed)
   const ref = host.endsWith('.supabase.co') ? host.slice(0, -'.supabase.co'.length) : host
   const result = validateSupabaseProjectId(ref)
   if (!result.isValid || !result.sanitized) throw new Error('invalid project ref')
@@ -1974,6 +2134,16 @@ export const validateTinybirdServiceAccount = tokenCheckValidator({
     url: `${domain}/v0/sql?q=${encodeURIComponent('SELECT 1 FORMAT JSON')}`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
+})
+
+/**
+ * Todoist's user endpoint answers 200 for a valid personal API token and 401 for any other. Sent
+ * with the Todoist tools' own URL builder and headers.
+ * https://developer.todoist.com/api/v1/#tag/User/operation/user_info_api_v1_user_get
+ */
+export const validateTodoistServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Todoist',
+  request: ({ apiToken }) => ({ url: todoistUrl('/user'), headers: todoistHeaders(apiToken) }),
 })
 
 /** Listing one run needs a valid environment secret key; Trigger.dev answers 401 for any other. */

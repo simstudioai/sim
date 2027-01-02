@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   booleanQueryFlagSchema,
   folderIdSchema,
+  jsonQueryValue,
   MAX_ID_LENGTH,
   privateSecretProvenanceBundleSchema,
   requiredFieldSchema,
@@ -160,7 +161,7 @@ export const tableNameSchema = z
   )
   .regex(
     NAME_PATTERN,
-    'Name must start with a letter or underscore and contain only alphanumeric characters and underscores'
+    'Use only letters, numbers and underscores, starting with a letter or underscore'
   )
 
 export const columnNameSchema = z
@@ -172,7 +173,7 @@ export const columnNameSchema = z
   )
   .regex(
     NAME_PATTERN,
-    'Column name must start with a letter or underscore and contain only alphanumeric characters and underscores'
+    'Use only letters, numbers and underscores in a column name, starting with a letter or underscore'
   )
 
 const descriptionSchema = z
@@ -788,23 +789,6 @@ export const deleteTableRowsBodySchema = z
   .refine((data) => Boolean(data.filter) !== Boolean(data.rowIds), {
     message: 'Provide either filter or rowIds, but not both',
   })
-
-/**
- * Query-param transport for a structured value: `requestJson` serializes
- * objects/arrays into a single JSON-string param, and this decodes it before
- * the real schema runs. Non-JSON strings pass through untouched so the inner
- * schema produces the real error; already-parsed values (POST bodies reusing a
- * schema) are untouched too.
- */
-const jsonQueryValue = <S extends z.ZodType>(schema: S) =>
-  z.preprocess((value) => {
-    if (typeof value !== 'string' || value === '') return value
-    try {
-      return JSON.parse(value)
-    } catch {
-      return value
-    }
-  }, schema)
 
 /** Columns to keep in each returned row's data, by stable id or name; omitted or empty means all. */
 const rowColumnSelectionSchema = z

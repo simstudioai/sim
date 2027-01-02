@@ -62,7 +62,7 @@ const adapters: FileOwnerAdapters<PublicFileOwnerAdapter> = {
       if (artifact.kind !== 'artifact')
         throw new OrchestrationError(
           'conflict',
-          'This document is still being prepared. Please try again shortly.'
+          'This document is still processing. Try again shortly.'
         )
       return artifact
     },
@@ -98,7 +98,7 @@ const adapters: FileOwnerAdapters<PublicFileOwnerAdapter> = {
       if (!buffer)
         throw new OrchestrationError(
           'conflict',
-          'This document is still being prepared. Please try again shortly.'
+          'This document is still processing. Try again shortly.'
         )
       return { buffer, contentType: format.contentType }
     },

@@ -1,10 +1,5 @@
-'use client'
-
-import { OverflowText, SimWordmark } from '@sim/emcn'
 import Image from 'next/image'
-import Link from 'next/link'
-import { GithubIcon } from '@/components/icons'
-import { SITE_URL } from '@/lib/core/utils/urls'
+import { PublicPageHeader, PublicPageLogo, PublicPageTitle } from '@/components/public-page'
 
 interface ChatHeaderProps {
   chatConfig: {
@@ -13,23 +8,24 @@ interface ChatHeaderProps {
       headerText?: string
       logoUrl?: string
       imageUrl?: string
-      primaryColor?: string
     }
   } | null
-  starCount: string
 }
 
-export function ChatHeader({ chatConfig, starCount }: ChatHeaderProps) {
+/**
+ * The chat is its owner's page: their logo and the chat's name lead, and the Sim mark trails at
+ * the end, muted.
+ */
+export function ChatHeader({ chatConfig }: ChatHeaderProps) {
   const customImage = chatConfig?.customizations?.imageUrl || chatConfig?.customizations?.logoUrl
+  const title = chatConfig?.customizations?.headerText || chatConfig?.title || 'Chat'
 
   return (
-    <nav
-      aria-label='Chat navigation'
-      className='flex w-full shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-[21px] sm:px-8 sm:pt-[8.5px] md:px-[44px] md:pt-4'
-    >
-      <div className='min-w-0 flex-1'>
-        <div className='flex min-w-0 items-center gap-3'>
-          {customImage && (
+    <PublicPageHeader actions={<PublicPageLogo tone='brand-muted' />}>
+      <PublicPageTitle
+        title={title}
+        image={
+          customImage ? (
             <Image
               src={customImage}
               alt={`${chatConfig?.title || 'Chat'} logo`}
@@ -38,36 +34,9 @@ export function ChatHeader({ chatConfig, starCount }: ChatHeaderProps) {
               unoptimized
               className='size-6 shrink-0 rounded-md object-cover'
             />
-          )}
-          <h2 className='min-w-0 text-lg text-[var(--text-primary)]'>
-            <OverflowText
-              label={chatConfig?.customizations?.headerText || chatConfig?.title || 'Chat'}
-            />
-          </h2>
-        </div>
-      </div>
-
-      <div className='flex shrink-0 items-center gap-4'>
-        <a
-          href='https://github.com/simstudioai/sim'
-          target='_blank'
-          rel='noopener noreferrer'
-          className='hidden items-center gap-2 text-[var(--text-muted)] transition-colors md:flex hover-hover:text-[var(--text-primary)]'
-          aria-label={`GitHub repository - ${starCount} stars`}
-        >
-          <GithubIcon className='size-[16px]' aria-hidden='true' />
-          <span aria-live='polite'>{starCount}</span>
-        </a>
-        <Link
-          href={SITE_URL}
-          target='_blank'
-          rel='noopener noreferrer'
-          aria-label='Sim home'
-          className='flex items-center'
-        >
-          <SimWordmark />
-        </Link>
-      </div>
-    </nav>
+          ) : null
+        }
+      />
+    </PublicPageHeader>
   )
 }

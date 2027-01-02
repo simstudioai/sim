@@ -442,6 +442,7 @@ export const startPublicCredentialGroupMcpOAuth = defineAuthorizedCredentialGrou
 interface CompletePublicCredentialGroupMcpOAuthInput {
   attempt: CredentialGroupMcpOAuthAttempt
   code: string
+  iss?: string
 }
 
 export const completePublicCredentialGroupMcpOAuth =
@@ -470,7 +471,7 @@ export const completePublicCredentialGroupMcpOAuth =
       const completion = await completeCredentialGroupMcpOAuth(
         context.oauth,
         input.attempt.codeVerifier,
-        input.code,
+        { code: input.code, state: input.attempt.state, iss: input.iss },
         input.attempt.invitationToken,
         input.attempt.configurationFingerprint,
         input.attempt.connectionIntent

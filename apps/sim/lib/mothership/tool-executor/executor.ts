@@ -9,7 +9,7 @@ import { isNonIntegrationTool } from '@/lib/integrations/tool-catalog'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { ASSISTANT_TOOLS, isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
-import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
+import { runHasNoCaller, runHoldsGrants, runMayUseTool } from '@/lib/mothership/auth/run-authority'
 import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/policy'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
@@ -64,6 +64,13 @@ export async function executeTool(
   if (!(await isToolAllowed(toolId, context))) {
     recordRefusedChatTool(toolId, 'CHAT_TOOL_NOT_ALLOWED', context)
     return { success: false, error: TOOL_NOT_ALLOWED_MESSAGE }
+  }
+  if (!runMayUseTool(context, toolId)) {
+    recordRefusedChatTool(toolId, 'INSUFFICIENT_WORKSPACE_ROLE', context)
+    return {
+      success: false,
+      error: `Permission denied: ${toolId} is available only when a workspace member asks.`,
+    }
   }
   if (toolId === 'open_resource') {
     const parsed = openResourceInputSchema.safeParse(params)
@@ -142,7 +149,7 @@ export async function executeTool(
               ...(chatOrganizationId
                 ? {
                     chatOrganizationId,
-                    secretActorUserId: context.userId,
+                    secretActorUserId: runHasNoCaller(context) ? null : context.userId,
                     secretMountPolicy: undefined,
                     // Only an organization chat takes the target's role: a workspace chat targets
                     // its own workspace, and its context permission may be a deliberate cap.

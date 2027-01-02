@@ -11,7 +11,7 @@ import {
 } from '@/capture'
 import { REFERENCE_PAGE_KEY } from '@/config'
 
-export const PAGE_ATTACHMENT_PENDING_MESSAGE = 'Wait for the page attachment, then try again.'
+export const PAGE_ATTACHMENT_PENDING_MESSAGE = 'Wait for the page attachment, then try again'
 
 interface ReferenceOptions {
   session: () => string | null
@@ -64,7 +64,7 @@ export function createReferenceCapture({
 
   function publishPreference(next: boolean) {
     enabled = next
-    if (!next) cancel('Reference current page was turned off. Send again to continue.')
+    if (!next) cancel('Reference current page was turned off. Send again to continue')
     const sessionId = session()
     if (sessionId) post({ ...envelope, type: 'reference-preference', sessionId, enabled })
   }
@@ -83,9 +83,7 @@ export function createReferenceCapture({
         if (session() !== sessionId) return false
         if (current !== revision || preferenceWrite) continue
         publishPreference(false)
-        showStatus(
-          'Page reference is unavailable. Attach the page manually or reopen Sim to try again.'
-        )
+        showStatus("Couldn't reference page. Attach it manually or reopen Sim")
         return true
       }
     }
@@ -104,7 +102,7 @@ export function createReferenceCapture({
       publishPreference(false)
     }
     const write = chrome.storage.local.set({ [REFERENCE_PAGE_KEY]: next }).catch(() => {
-      showStatus('Could not save the page reference setting.')
+      showStatus("Couldn't save page reference setting")
     })
     preferenceWrite = write
     await write
@@ -117,8 +115,12 @@ export function createReferenceCapture({
   async function capture(sessionId: string, requestId: string) {
     if (requests.has(requestId)) return
     requests.set(requestId, true)
-    if (!navigator.userActivation.isActive || !enabled) {
-      replyError(sessionId, requestId, 'Send again with Reference current page enabled.')
+    if (!enabled) {
+      replyError(sessionId, requestId, 'Turn on Reference current page and send again')
+      return
+    }
+    if (!navigator.userActivation.isActive) {
+      replyError(sessionId, requestId, "Couldn't attach page. Send again")
       return
     }
     const manualError = manualCaptureError()
@@ -134,7 +136,7 @@ export function createReferenceCapture({
     const request = { sessionId, requestId, controller: new AbortController() }
     pending = request
     const started = performance.now()
-    const expired = 'The page reference expired. Send again to continue.'
+    const expired = 'The page reference expired. Send again to continue'
     const timeout = window.setTimeout(() => {
       if (pending === request) cancel(expired)
     }, PAGE_REFERENCE_TIMEOUT_MS)
@@ -170,7 +172,7 @@ export function createReferenceCapture({
     refreshPreference,
     setPreference,
     busy: () => pending !== null,
-    manualRequested: () => cancel('Wait for the page attachment, then send again.'),
+    manualRequested: () => cancel('Wait for the page attachment, then send again'),
     preferenceChanged(value: unknown) {
       if (preferenceWrite) return
       revision++

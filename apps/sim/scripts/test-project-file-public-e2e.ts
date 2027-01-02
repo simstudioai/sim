@@ -317,7 +317,7 @@ try {
         const unavailable = await request(contentPath)
         assert.equal(
           json(unavailable, 409).error,
-          'This document is still being prepared. Please try again shortly.'
+          'This document is still processing. Try again shortly.'
         )
         const format = await getE2BDocFormat('output.pptx')
         assert.ok(format)
@@ -374,7 +374,9 @@ try {
           false,
           'Protected page disclosed filename'
         )
-        assert.equal(json(await request(path), 401).error, 'auth_required_password')
+        const denied = json(await request(path), 401)
+        assert.equal(denied.code, 'auth_required_password')
+        assert.equal(denied.error, 'Enter the password to view this file.')
         assert.equal(
           json(await request(path, { method: 'POST', body: { password: 'wrong' } }), 401).error,
           'Invalid password'
@@ -471,7 +473,7 @@ try {
         ).eligible,
         false
       )
-      assert.equal(json(await request(path), 401).error, 'auth_required_sso')
+      assert.equal(json(await request(path), 401).code, 'auth_required_sso')
       assert.equal((await request(path, { cookie: sessionCookie })).status, 200)
     })
     await sql`UPDATE public_share SET auth_type='public', password=NULL, allowed_emails='[]'::json WHERE id=${share.id}`

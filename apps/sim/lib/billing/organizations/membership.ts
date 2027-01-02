@@ -1048,8 +1048,7 @@ export async function ensureUserInOrganizationTx(
       alreadyMember: false,
       existingOrgId: existingMemberships[0].organizationId,
       failureCode: 'already-in-other-organization',
-      error:
-        'User is already a member of another organization. Users can only belong to one organization at a time.',
+      error: 'User is already a member of another organization',
       billingActions: emptyBillingActions,
     }
   }
@@ -2500,8 +2499,7 @@ export async function ensureUserInOrganization(
       alreadyMember: false,
       existingOrgId: existingMembership.organizationId,
       failureCode: 'already-in-other-organization',
-      error:
-        'User is already a member of another organization. Users can only belong to one organization at a time.',
+      error: 'User is already a member of another organization',
       billingActions: {
         proUsageSnapshotted: false,
         proCancelledAtPeriodEnd: false,
@@ -2585,8 +2583,7 @@ async function addUserToOrganization(params: AddMemberParams): Promise<AddMember
 
         return {
           success: false,
-          error:
-            'User is already a member of another organization. Users can only belong to one organization at a time.',
+          error: 'User is already a member of another organization',
           failureCode: 'already-in-other-organization',
           billingActions,
         }
@@ -2681,8 +2678,7 @@ async function validateMembershipAddition(
 
     return {
       canAdd: false,
-      reason:
-        'User is already a member of another organization. Users can only belong to one organization at a time.',
+      reason: 'User is already a member of another organization',
       failureCode: 'already-in-other-organization',
       existingOrgId: existingMemberships[0].organizationId,
     }

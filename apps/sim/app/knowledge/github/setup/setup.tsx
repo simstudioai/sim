@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { AuthButton as Chip, AuthSelect as ChipCombobox } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
+import { AuthButton, AuthSelect } from '@sim/auth-ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type {
   GitHubSearchSetupScope,
   SelectGitHubSearchSetupBody,
@@ -32,12 +32,14 @@ export function GitHubSetup({ scope }: GitHubSetupProps) {
       const response = await select({ ...scope, action })
       window.location.replace(resolveGitHubSetupUrl(response.url, window.location.origin))
     } catch (failure) {
-      setError(getErrorMessage(failure, 'Failed to connect GitHub. Try again.'))
+      setError(getUserFacingErrorMessage(failure, "Couldn't connect GitHub. Try again."))
     }
   }
 
   const failure =
-    (isGitHubSetupTerminalError(query.error) ? query.error?.message : null) ??
+    (isGitHubSetupTerminalError(query.error)
+      ? getUserFacingErrorMessage(query.error, "Couldn't connect GitHub. Try again.")
+      : null) ??
     (result?.status === 'failed'
       ? result.error
       : result?.status === 'expired'
@@ -60,26 +62,26 @@ export function GitHubSetup({ scope }: GitHubSetupProps) {
     )
   }
   if (result?.status !== 'choosing') {
-    return <AuthHeader title='Connecting GitHub...' />
+    return <AuthHeader title='Connecting GitHub…' />
   }
 
   return (
     <>
       <AuthHeader title='Choose GitHub account' />
       <div className='au:mt-6 au:flex au:flex-col au:gap-3'>
-        <ChipCombobox
+        <AuthSelect
           aria-label='GitHub account'
           options={result.installations.map((installation) => ({
             value: installation.installationId,
             label: installation.accountLogin,
           }))}
-          placeholder={isPending ? 'Connecting GitHub...' : 'Select an account'}
+          placeholder={isPending ? 'Connecting GitHub…' : 'Select account'}
           disabled={isPending}
           onChange={(installationId) => void choose({ kind: 'select', installationId })}
         />
-        <Chip disabled={isPending} onClick={() => void choose({ kind: 'install' })}>
+        <AuthButton disabled={isPending} onClick={() => void choose({ kind: 'install' })}>
           Connect another organization
-        </Chip>
+        </AuthButton>
         {error && (
           <p role='alert' className='au:text-[var(--auth-error)] au:text-body'>
             {error}

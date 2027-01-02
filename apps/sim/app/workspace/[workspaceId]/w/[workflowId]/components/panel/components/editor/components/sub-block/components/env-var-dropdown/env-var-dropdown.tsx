@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   cn,
+  isImeKeyEvent,
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -33,7 +34,7 @@ interface EnvVarDropdownProps {
   /** Callback when the dropdown should close */
   onClose?: () => void
   /** Custom styles for positioning */
-  style?: Pick<React.CSSProperties, 'top' | 'left' | 'zIndex'>
+  style?: Pick<React.CSSProperties, 'top' | 'left'>
   /** Workspace ID for loading workspace-specific environment variables */
   workspaceId?: string
   /** Maximum height for the dropdown */
@@ -210,7 +211,7 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
   useEffect(() => {
     if (visible) {
       const handleKeyboardEvent = (e: KeyboardEvent) => {
-        if (!filteredEnvVars.length) return
+        if (!filteredEnvVars.length || isImeKeyEvent(e)) return
 
         switch (e.key) {
           case 'ArrowDown':
@@ -221,7 +222,7 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
               setTimeout(() => {
                 const selectedElement = document.querySelector(`[data-env-var-index="${newIndex}"]`)
                 if (selectedElement) {
-                  selectedElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+                  selectedElement.scrollIntoView({ block: 'nearest' })
                 }
               }, 0)
               return newIndex
@@ -235,7 +236,7 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
               setTimeout(() => {
                 const selectedElement = document.querySelector(`[data-env-var-index="${newIndex}"]`)
                 if (selectedElement) {
-                  selectedElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+                  selectedElement.scrollIntoView({ block: 'nearest' })
                 }
               }, 0)
               return newIndex
@@ -286,7 +287,6 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
         <div
           className={cn('pointer-events-none', className)}
           style={{
-            zIndex: style?.zIndex,
             position: inputElement ? 'fixed' : 'absolute',
             top: inputElement ? `${caretViewport.top}px` : style?.top,
             left: inputElement ? `${caretViewport.left}px` : style?.left,
@@ -297,11 +297,10 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
       </PopoverAnchor>
       <PopoverContent
         maxHeight={maxHeight !== 'none' ? 192 : 400}
-        className='min-w-[280px]'
+        className='min-w-70'
         side={side}
         align='start'
         collisionPadding={6}
-        style={{ zIndex: 100000000 }}
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
@@ -313,8 +312,8 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
                 openEnvironmentSettings()
               }}
             >
-              <Plus className='size-3' />
-              <span>Create Secret</span>
+              <Plus className='size-4' />
+              <span>New secret</span>
             </PopoverItem>
           </PopoverScrollArea>
         ) : (

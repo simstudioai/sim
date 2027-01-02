@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 /** Keeps the credential's HTTPS instance and optional deployment context path together. */
 export function normalizeJamaInstanceUrl(value: string): string {
   const url = URL.parse(value.trim())
@@ -13,5 +14,5 @@ export function normalizeJamaInstanceUrl(value: string): string {
   ) {
     throw new Error('Enter your Jama HTTPS instance URL, without an API path')
   }
-  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`
+  return `${url.origin}${stripTrailingSlashes(url.pathname)}`
 }

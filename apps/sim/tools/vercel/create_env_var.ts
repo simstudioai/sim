@@ -1,3 +1,4 @@
+import { splitList } from '@/tools/shared/list'
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -63,6 +64,12 @@ export const vercelCreateEnvVarTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Comment to add context to the variable (max 500 characters)',
     },
+    upsert: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'If the variable already exists, update its value instead of failing',
+    },
     teamId: {
       type: 'string',
       required: false,
@@ -80,6 +87,7 @@ export const vercelCreateEnvVarTool: ToolConfig<
   request: {
     url: (params: VercelCreateEnvVarParams) => {
       const query = new URLSearchParams()
+      if (params.upsert) query.set('upsert', 'true')
       if (params.teamId) query.set('teamId', params.teamId.trim())
       if (params.slug) query.set('slug', params.slug.trim())
       const qs = query.toString()
@@ -94,7 +102,7 @@ export const vercelCreateEnvVarTool: ToolConfig<
       const body: Record<string, unknown> = {
         key: params.key,
         value: params.value,
-        target: params.target.split(',').map((t) => t.trim()),
+        target: splitList(params.target),
         type: params.type || 'plain',
       }
       if (params.gitBranch) body.gitBranch = params.gitBranch
@@ -105,7 +113,14 @@ export const vercelCreateEnvVarTool: ToolConfig<
 
   transformResponse: async (response: Response) => {
     const data = await response.json()
-    const env = data.created ?? data
+    const env = Array.isArray(data.created) ? data.created[0] : data.created
+    if (!env) {
+      // Vercel answers 201 even when the variable was rejected, listing the reason in `failed`.
+      const failure = Array.isArray(data.failed) ? data.failed[0]?.error : undefined
+      throw new Error(
+        failure?.message ?? 'Vercel did not create the environment variable and gave no reason'
+      )
+    }
     return {
       success: true,
       output: {

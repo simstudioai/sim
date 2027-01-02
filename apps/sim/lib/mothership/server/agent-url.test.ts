@@ -39,9 +39,6 @@ describe('getMothershipBaseURL', () => {
 
   it('uses the default URL when there is no user context', async () => {
     await expect(getMothershipBaseURL()).resolves.toBe('https://default.mothership.test')
-    await expect(getMothershipBaseURL({ environment: 'dev' })).resolves.toBe(
-      'https://default.mothership.test'
-    )
   })
 
   it('caches the negative gate: a non-superuser skips the DB on repeat turns until invalidated', async () => {
@@ -65,22 +62,22 @@ describe('getMothershipBaseURL', () => {
     )
   })
 
-  it('ignores stored and explicit environments for non-admin users', async () => {
+  it('ignores the stored environment for non-admin users', async () => {
     queueTableRows(user, [
       { role: 'user', superUserModeEnabled: true, mothershipEnvironment: 'dev' },
     ])
 
-    await expect(getMothershipBaseURL({ userId: 'user-1', environment: 'staging' })).resolves.toBe(
+    await expect(getMothershipBaseURL({ userId: 'user-1' })).resolves.toBe(
       'https://default.mothership.test'
     )
   })
 
-  it('ignores stored and explicit environments when super user mode is off', async () => {
+  it('ignores the stored environment when super user mode is off', async () => {
     queueTableRows(user, [
       { role: 'admin', superUserModeEnabled: false, mothershipEnvironment: 'dev' },
     ])
 
-    await expect(getMothershipBaseURL({ userId: 'admin-1', environment: 'prod' })).resolves.toBe(
+    await expect(getMothershipBaseURL({ userId: 'admin-1' })).resolves.toBe(
       'https://default.mothership.test'
     )
   })
@@ -96,18 +93,11 @@ describe('getMothershipBaseURL', () => {
   })
 
   it('allows effective super admins to use a selected environment', async () => {
-    const superAdminRow = {
-      role: 'admin',
-      superUserModeEnabled: true,
-      mothershipEnvironment: 'dev',
-    }
-    queueTableRows(user, [superAdminRow])
-    queueTableRows(user, [superAdminRow])
+    queueTableRows(user, [
+      { role: 'admin', superUserModeEnabled: true, mothershipEnvironment: 'staging' },
+    ])
 
     await expect(getMothershipBaseURL({ userId: 'admin-1' })).resolves.toBe(
-      'https://dev.mothership.test'
-    )
-    await expect(getMothershipBaseURL({ userId: 'admin-1', environment: 'staging' })).resolves.toBe(
       'https://staging.mothership.test'
     )
   })

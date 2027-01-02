@@ -2,10 +2,12 @@ import type { SVGProps } from 'react'
 import {
   AudioIcon,
   ChartFileIcon,
+  Code,
   CsvIcon,
   DefaultFileIcon,
   DocxIcon,
   HtmlIcon,
+  ImageUp,
   JsonIcon,
   MarkdownIcon,
   PdfIcon,
@@ -19,8 +21,10 @@ import {
   SUPPORTED_ARCHIVE_EXTENSIONS,
   SUPPORTED_ARCHIVE_MIME_TYPES,
   SUPPORTED_AUDIO_EXTENSIONS,
+  SUPPORTED_IMAGE_EXTENSIONS,
   SUPPORTED_VIDEO_EXTENSIONS,
 } from '@/lib/uploads/utils/validation'
+import { fileBrowserMimeType, readsAsCode } from '@/lib/workspace-files/browser'
 
 export function getDocumentIcon(
   rawMimeType: string,
@@ -28,6 +32,8 @@ export function getDocumentIcon(
 ): (props: SVGProps<SVGSVGElement>) => React.JSX.Element {
   const mimeType = rawMimeType.split(';')[0].trim().toLowerCase()
   const extension = filename.split('.').pop()?.toLowerCase()
+  // The rule the Files list's Type column reads too, so a file's mark and its label agree.
+  const isCode = readsAsCode(fileBrowserMimeType(mimeType, filename), filename)
 
   if (
     mimeType.startsWith('audio/') ||
@@ -38,11 +44,19 @@ export function getDocumentIcon(
   }
 
   if (
-    mimeType.startsWith('video/') ||
+    (mimeType.startsWith('video/') && !isCode) ||
     (extension &&
       SUPPORTED_VIDEO_EXTENSIONS.includes(extension as (typeof SUPPORTED_VIDEO_EXTENSIONS)[number]))
   ) {
     return VideoIcon
+  }
+
+  if (
+    mimeType.startsWith('image/') ||
+    (extension &&
+      SUPPORTED_IMAGE_EXTENSIONS.includes(extension as (typeof SUPPORTED_IMAGE_EXTENSIONS)[number]))
+  ) {
+    return ImageUp
   }
 
   if (mimeType === 'application/pdf' || extension === 'pdf') {
@@ -71,7 +85,7 @@ export function getDocumentIcon(
     return CsvIcon
   }
 
-  if (mimeType === 'text/plain' || extension === 'txt') {
+  if ((mimeType === 'text/plain' && !isCode) || extension === 'txt') {
     return TxtIcon
   }
 
@@ -114,6 +128,10 @@ export function getDocumentIcon(
 
   if (mimeType === 'text/markdown' || extension === 'md' || extension === 'mdx') {
     return MarkdownIcon
+  }
+
+  if (isCode) {
+    return Code
   }
 
   return DefaultFileIcon

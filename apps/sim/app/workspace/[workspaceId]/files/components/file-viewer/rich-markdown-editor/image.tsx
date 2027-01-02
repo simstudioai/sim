@@ -248,7 +248,7 @@ export function ResizableImageView({ node, selected, editor, getPos }: ReactNode
         'block h-auto max-w-full rounded-lg border border-[var(--border)]',
         editable && 'cursor-grab',
         failed &&
-          'min-h-[72px] min-w-[140px] bg-[var(--surface-5)] p-3 text-caption text-[var(--text-muted)]'
+          'min-h-18 min-w-35 bg-[var(--surface-5)] p-3 text-caption text-[var(--text-muted)]'
       )}
     />
   )
@@ -281,12 +281,12 @@ export function ResizableImageView({ node, selected, editor, getPos }: ReactNode
         <Button
           type='button'
           variant='ghost'
-          size='icon'
+          size='icon-sm'
           aria-label='Resize image'
           onPointerDown={startResize}
-          className='absolute right-0 bottom-0 flex size-10 cursor-nwse-resize touch-none items-end justify-end p-1 sm:size-8'
+          className='absolute right-0 bottom-0 flex cursor-nwse-resize touch-none items-end justify-end p-1 max-md:pointer-coarse:size-11'
         >
-          <span className='size-3 rounded-[3px] border border-[var(--bg)] bg-[var(--brand-secondary)]' />
+          <span className='size-3 rounded-xs border border-[var(--bg)] bg-[var(--brand-blue)]' />
         </Button>
       )}
     </NodeViewWrapper>

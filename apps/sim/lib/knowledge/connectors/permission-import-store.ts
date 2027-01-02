@@ -116,7 +116,7 @@ export async function appendPermissionImportPart(
       } else if (typeof record.metadata.projectPath === 'string') {
         projectGroups.set(record.metadata.projectPath, 'project')
       } else {
-        throw new OrchestrationError('internal', 'Could not read the stored source scope.')
+        throw new OrchestrationError('internal', "Couldn't read stored source scope")
       }
     }
     if (input.field === 'userMapping') {

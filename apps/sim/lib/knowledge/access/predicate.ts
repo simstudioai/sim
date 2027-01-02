@@ -238,11 +238,25 @@ function documentHasWorkspaceAcl(): SQL {
   return sql`${document.acl} = ARRAY['ws']::text[]`
 }
 
+/**
+ * A document whose readability every predicate here decides from its knowledge base and
+ * connector alone: its ACL is exactly the workspace token and it has no requirement clauses.
+ * The columns that differ between such documents (`acl_verified_at`, the document's own
+ * observations) are read only behind `documentHasMirroredAcl`, which it never passes. Counts
+ * rely on this to check one document per connector; a clause that reads another per-document
+ * column for these documents must narrow this condition, and the partial index in
+ * `packages/db/schema.ts` that mirrors it.
+ */
+export function documentAccessFollowsConnector(): SQL {
+  return sql`(${documentHasWorkspaceAcl()} AND ${document.aclRequirements} = '[]'::jsonb)`
+}
+
 /** A document carrying mirrored source permissions rather than the workspace token. */
 function documentHasMirroredAcl(): SQL {
   return sql`${document.acl} <> ARRAY['ws']::text[]`
 }
 
+/** Keep {@link documentAccessFollowsConnector} true of every clause added here. */
 function storedKnowledgeAccessCondition(
   scope: KnowledgeAccessScope | SystemAccessScope,
   liveSourceAccess: SQL

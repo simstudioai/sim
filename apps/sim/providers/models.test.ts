@@ -341,7 +341,6 @@ describe('retired model successors', () => {
   it('names a callable successor from the same provider for every retired model', () => {
     const problems: string[] = []
     for (const [providerId, provider] of Object.entries(PROVIDER_DEFINITIONS)) {
-      if (DYNAMIC_PROVIDERS.has(providerId)) continue
       const models = new Map(provider.models.map((model) => [model.id.toLowerCase(), model]))
       for (const model of provider.models) {
         if (model.sunset?.status !== 'deprecated') continue

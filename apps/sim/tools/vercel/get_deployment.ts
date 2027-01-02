@@ -95,6 +95,9 @@ export const vercelGetDeploymentTool: ToolConfig<
           : null,
         meta: data.meta ?? {},
         gitSource: data.gitSource ?? null,
+        readySubstate: data.readySubstate ?? null,
+        checksState: data.checksState ?? null,
+        checksConclusion: data.checksConclusion ?? null,
         errorCode: data.errorCode ?? null,
         errorMessage: data.errorMessage ?? null,
         aliasAssigned: data.aliasAssigned ?? null,
@@ -108,7 +111,23 @@ export const vercelGetDeploymentTool: ToolConfig<
     url: { type: 'string', description: 'Unique deployment URL' },
     readyState: {
       type: 'string',
-      description: 'Deployment ready state: QUEUED, BUILDING, ERROR, INITIALIZING, READY, CANCELED',
+      description:
+        'Deployment ready state: QUEUED, BUILDING, ERROR, INITIALIZING, READY, CANCELED, BLOCKED',
+    },
+    readySubstate: {
+      type: 'string',
+      description: 'Substate when READY: STAGED, ROLLING, or PROMOTED',
+      optional: true,
+    },
+    checksState: {
+      type: 'string',
+      description: 'State of all registered checks: registered, running, completed',
+      optional: true,
+    },
+    checksConclusion: {
+      type: 'string',
+      description: 'Conclusion of checks: succeeded, failed, skipped, canceled',
+      optional: true,
     },
     status: {
       type: 'string',
@@ -120,7 +139,8 @@ export const vercelGetDeploymentTool: ToolConfig<
     ready: { type: 'number', description: 'Ready timestamp', optional: true },
     source: {
       type: 'string',
-      description: 'Deployment source: cli, git, redeploy, import, v0-web, etc.',
+      description:
+        'Deployment source: api-trigger-git-deploy, cli, clone/repo, drop, git, git-deploy-hook, import, import/repo, redeploy, v0-web',
     },
     alias: {
       type: 'array',

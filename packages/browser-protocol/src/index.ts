@@ -239,10 +239,11 @@ export interface BrowserPanelAnchor {
   viewportWidth: number
   viewportHeight: number
   /**
-   * How much the panel's width changes per pixel of viewport width: 0.5 while a
-   * half-width class governs it, 0 once a divider drag pins a fixed width.
+   * How much the panel's width changes per pixel of viewport width: 0.5 while
+   * the panel takes half the chat area, 1 while it takes all of it (expanded, or
+   * on a phone).
    *
-   * A rate, deliberately, not a share of the viewport — the panel is half of a
+   * A rate, deliberately, not a share of the viewport — the panel is part of a
    * parent box that excludes the sidebar, so its width is not 0.5 * viewport.
    * The rate is what holds regardless, because that sidebar is a constant across
    * a window resize, and the residual the shell derives absorbs the difference.
@@ -617,6 +618,16 @@ export interface BrowserKnownSession {
 
 export interface BrowserKnownSessionsState {
   sessions: BrowserKnownSession[]
+}
+
+/**
+ * Recently visited websites, newest first: hostname, visit time, whether the last visit was over
+ * plain HTTP (`insecure`, set only when true), and its port when it wasn't the scheme's default
+ * (absent from shells that predate it). Paths, titles, and session evidence never cross the
+ * desktop bridge.
+ */
+export interface BrowserRecentSitesState {
+  sites: Array<{ hostname: string; lastVisitedAt: string; insecure?: boolean; port?: number }>
 }
 
 /** Longest query sent to search; Google ignores anything past its own limit anyway. */

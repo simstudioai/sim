@@ -1,8 +1,11 @@
 import { BrexIcon } from '@/components/icons'
-import type { BlockConfig, BlockMeta } from '@/blocks/types'
+import type { BlockConfig, BlockMeta, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  blockFieldOrToolArg,
   mapperOperation,
+  NO_CHANGE_OPTION,
+  noChangeOptionsUnless,
   normalizeFileInput,
   toolCallArg,
   withSavedCredential,
@@ -37,6 +40,39 @@ function toOptionalBoolean(value: unknown): boolean | undefined {
   return String(value).toLowerCase() === 'true'
 }
 
+/** Card spend-control fields shared by Create Card (CARD limit) and Update Card, coerced for the tool. */
+function cardSpendControls(params: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {}
+  const spendLimitAmount = toOptionalFiniteNumber(params.spendLimitAmount, 'Spend limit amount')
+  if (spendLimitAmount !== undefined) result.spendLimitAmount = spendLimitAmount
+  for (const field of [
+    'currency',
+    'spendDuration',
+    'lockAfterDate',
+    'allowedMerchants',
+    'blockedMerchants',
+  ] as const) {
+    if (params[field]) result[field] = params[field]
+  }
+  return result
+}
+
+/**
+ * Create Card spend-control params. The executor passes every serialized field to the tool, so on
+ * the canvas a value left in one of these advanced fields is cleared unless the card is
+ * CARD-limited; a model's args are kept so the tool can reject them.
+ */
+const CREATE_CARD_SPEND_CONTROL_FIELDS = [
+  'spendLimitAmount',
+  'currency',
+  'spendDuration',
+  'lockAfterDate',
+  'allowedMerchants',
+  'blockedMerchants',
+  'parentBudgetId',
+  'policyId',
+] as const
+
 const PAGINATED_OPERATIONS = new Set([
   'list_expenses',
   'list_card_transactions',
@@ -53,7 +89,31 @@ const PAGINATED_OPERATIONS = new Set([
   'list_spend_limits',
   'list_vendors',
   'list_transfers',
+  'list_cost_centers',
+  'list_legal_entities',
+  'list_trips',
 ])
+
+/**
+ * Card spend controls: every Update Card field, and on Create Card only for a
+ * CARD-limited (vendor) card, since Brex rejects spend controls on a USER-limited card.
+ */
+const CARD_SPEND_CONTROL_CONDITION: SubBlockConfig['condition'] = (
+  values?: Record<string, unknown>
+) =>
+  values?.operation === 'update_card'
+    ? { field: 'operation', value: 'update_card' }
+    : { field: 'cardLimitType', value: 'CARD', and: { field: 'operation', value: 'create_card' } }
+
+const CARD_CHANGE_REASON_OPTIONS = [
+  { label: 'Other', id: 'OTHER' },
+  { label: 'Card lost', id: 'CARD_LOST' },
+  { label: 'Card damaged', id: 'CARD_DAMAGED' },
+  { label: 'Card not received', id: 'CARD_NOT_RECEIVED' },
+  { label: 'Fraud', id: 'FRAUD' },
+  { label: 'Physical card not needed', id: 'DO_NOT_NEED_PHYSICAL_CARD' },
+  { label: 'Virtual card not needed', id: 'DO_NOT_NEED_VIRTUAL_CARD' },
+]
 
 /**
  * Canonical basic/advanced pair for the receipt file, shared by the two receipt
@@ -67,14 +127,14 @@ export const BrexBlock: BlockConfig = {
   hideFromToolbar: true,
   sunset: { status: 'legacy', replacedBy: 'brex_v2' },
   name: 'Brex',
-  description: 'Manage expenses, receipts, transactions, and team data in Brex',
+  description: 'Manage expenses, cards, receipts, transactions, budgets, and team data in Brex',
   authMode: AuthMode.ApiKey,
   longDescription:
-    'List and update expenses, upload and match receipts, view card and cash transactions, accounts, budgets, spend limits, vendors, transfers, and team data.',
+    'List and update expenses, upload and match receipts, view card and cash transactions, accounts, and statements, issue, update, lock, and terminate cards, invite and update users, create and update budgets and spend limits, manage vendors and transfers, and look up team data and travel trips.',
   docsLink: 'https://docs.sim.ai/integrations/brex',
   category: 'tools',
   integrationType: IntegrationType.Commerce,
-  bgColor: '#171717',
+  bgColor: '#15191E',
   icon: BrexIcon,
   canvasPresentation: {
     defaultTitle: 'Brex',
@@ -137,6 +197,8 @@ export const BrexBlock: BlockConfig = {
         list_users: [
           'List users',
           { text: ', with email', field: 'email' },
+          { text: ', matching', field: 'userName' },
+          { text: ', with status', field: 'userStatuses' },
           { text: ', up to', field: 'limit', after: 'results' },
         ],
         get_user: [{ text: 'Fetch user', field: 'userId', core: true }],
@@ -203,6 +265,58 @@ export const BrexBlock: BlockConfig = {
           { text: 'from cash account', field: 'accountId' },
           { text: 'to vendor instrument', field: 'vendorPaymentInstrumentId', core: true },
         ],
+        delete_vendor: [{ text: 'Delete vendor', field: 'vendorId', core: true }],
+        update_budget: [
+          { text: 'Update budget', field: 'budgetId', core: true },
+          { text: ', capped at', field: 'amount' },
+        ],
+        update_spend_limit: [
+          { text: 'Update spend limit', field: 'spendLimitId', core: true },
+          { text: ', capped at', field: 'baseLimitAmount' },
+        ],
+        archive_spend_limit: [{ text: 'Archive spend limit', field: 'spendLimitId', core: true }],
+        get_card: [{ text: 'Fetch card', field: 'cardId', core: true }],
+        create_card: [
+          { text: 'Issue card', field: 'cardName', core: true },
+          { text: 'to user', field: 'userId', core: true },
+          { text: ', limited to', field: 'spendLimitAmount' },
+        ],
+        update_card: [
+          { text: 'Update card', field: 'cardId', core: true },
+          { text: ', limited to', field: 'spendLimitAmount' },
+        ],
+        lock_card: [
+          { text: 'Lock card', field: 'cardId', core: true },
+          { text: ', because', field: 'cardChangeReason' },
+        ],
+        unlock_card: [{ text: 'Unlock card', field: 'cardId', core: true }],
+        terminate_card: [
+          { text: 'Terminate card', field: 'cardId', core: true },
+          { text: ', because', field: 'cardChangeReason' },
+        ],
+        invite_user: [
+          { text: 'Invite', field: 'inviteEmail', core: true },
+          { text: 'as', field: 'roleName' },
+        ],
+        update_user: [
+          { text: 'Update user', field: 'userId', core: true },
+          { text: ', setting status to', field: 'userStatus' },
+        ],
+        list_cost_centers: [
+          'List cost centers',
+          { text: ', named', field: 'name' },
+          { text: ', up to', field: 'limit', after: 'results' },
+        ],
+        list_legal_entities: [
+          'List legal entities',
+          { text: ', up to', field: 'limit', after: 'results' },
+        ],
+        list_trips: [
+          'List trips',
+          { text: ', updated after', field: 'lastUpdatedAfter' },
+          { text: ', up to', field: 'limit', after: 'results' },
+        ],
+        get_trip: [{ text: 'Fetch trip', field: 'tripId', core: true }],
       },
     },
   },
@@ -230,27 +344,45 @@ export const BrexBlock: BlockConfig = {
         { label: 'List Users', id: 'list_users' },
         { label: 'Get User', id: 'get_user' },
         { label: 'Get Current User', id: 'get_current_user' },
+        { label: 'Invite User', id: 'invite_user' },
+        { label: 'Update User', id: 'update_user' },
         { label: 'List Departments', id: 'list_departments' },
         { label: 'List Locations', id: 'list_locations' },
         { label: 'List Titles', id: 'list_titles' },
-        { label: 'List Cards', id: 'list_cards' },
+        { label: 'List Cost Centers', id: 'list_cost_centers' },
+        { label: 'List Legal Entities', id: 'list_legal_entities' },
         { label: 'Get Company', id: 'get_company' },
+        // Cards
+        { label: 'List Cards', id: 'list_cards' },
+        { label: 'Get Card', id: 'get_card' },
+        { label: 'Create Card', id: 'create_card' },
+        { label: 'Update Card', id: 'update_card' },
+        { label: 'Lock Card', id: 'lock_card' },
+        { label: 'Unlock Card', id: 'unlock_card' },
+        { label: 'Terminate Card', id: 'terminate_card' },
         // Budgets
         { label: 'List Budgets', id: 'list_budgets' },
         { label: 'Get Budget', id: 'get_budget' },
         { label: 'Create Budget', id: 'create_budget' },
+        { label: 'Update Budget', id: 'update_budget' },
         { label: 'Archive Budget', id: 'archive_budget' },
         { label: 'List Spend Limits', id: 'list_spend_limits' },
         { label: 'Get Spend Limit', id: 'get_spend_limit' },
         { label: 'Create Spend Limit', id: 'create_spend_limit' },
+        { label: 'Update Spend Limit', id: 'update_spend_limit' },
+        { label: 'Archive Spend Limit', id: 'archive_spend_limit' },
         // Payments
         { label: 'List Vendors', id: 'list_vendors' },
         { label: 'Get Vendor', id: 'get_vendor' },
         { label: 'Create Vendor', id: 'create_vendor' },
         { label: 'Update Vendor', id: 'update_vendor' },
+        { label: 'Delete Vendor', id: 'delete_vendor' },
         { label: 'List Transfers', id: 'list_transfers' },
         { label: 'Get Transfer', id: 'get_transfer' },
         { label: 'Create Transfer', id: 'create_transfer' },
+        // Travel
+        { label: 'List Trips', id: 'list_trips' },
+        { label: 'Get Trip', id: 'get_trip' },
       ],
       value: () => 'list_expenses',
     },
@@ -336,33 +468,56 @@ export const BrexBlock: BlockConfig = {
       id: 'userId',
       title: 'User ID',
       type: 'short-input',
-      placeholder: 'ID of the user (optional filter for List Cards)',
-      condition: { field: 'operation', value: ['get_user', 'list_cards'] },
-      required: { field: 'operation', value: 'get_user' },
+      placeholder: 'ID of the user (card owner for Create Card, optional filter for List Cards)',
+      condition: {
+        field: 'operation',
+        value: ['get_user', 'update_user', 'list_cards', 'create_card'],
+      },
+      required: { field: 'operation', value: ['get_user', 'update_user', 'create_card'] },
+    },
+    {
+      id: 'cardId',
+      title: 'Card ID',
+      type: 'short-input',
+      placeholder: 'ID of the card',
+      condition: {
+        field: 'operation',
+        value: ['get_card', 'update_card', 'lock_card', 'unlock_card', 'terminate_card'],
+      },
+      required: {
+        field: 'operation',
+        value: ['get_card', 'update_card', 'lock_card', 'unlock_card', 'terminate_card'],
+      },
     },
     {
       id: 'budgetId',
       title: 'Budget ID',
       type: 'short-input',
       placeholder: 'ID of the budget',
-      condition: { field: 'operation', value: ['get_budget', 'archive_budget'] },
-      required: { field: 'operation', value: ['get_budget', 'archive_budget'] },
+      condition: { field: 'operation', value: ['get_budget', 'update_budget', 'archive_budget'] },
+      required: { field: 'operation', value: ['get_budget', 'update_budget', 'archive_budget'] },
     },
     {
       id: 'spendLimitId',
       title: 'Spend Limit ID',
       type: 'short-input',
       placeholder: 'ID of the spend limit',
-      condition: { field: 'operation', value: 'get_spend_limit' },
-      required: { field: 'operation', value: 'get_spend_limit' },
+      condition: {
+        field: 'operation',
+        value: ['get_spend_limit', 'update_spend_limit', 'archive_spend_limit'],
+      },
+      required: {
+        field: 'operation',
+        value: ['get_spend_limit', 'update_spend_limit', 'archive_spend_limit'],
+      },
     },
     {
       id: 'vendorId',
       title: 'Vendor ID',
       type: 'short-input',
       placeholder: 'ID of the vendor',
-      condition: { field: 'operation', value: ['get_vendor', 'update_vendor'] },
-      required: { field: 'operation', value: ['get_vendor', 'update_vendor'] },
+      condition: { field: 'operation', value: ['get_vendor', 'update_vendor', 'delete_vendor'] },
+      required: { field: 'operation', value: ['get_vendor', 'update_vendor', 'delete_vendor'] },
     },
     {
       id: 'transferId',
@@ -371,6 +526,248 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'ID of the transfer',
       condition: { field: 'operation', value: 'get_transfer' },
       required: { field: 'operation', value: 'get_transfer' },
+    },
+    {
+      id: 'tripId',
+      title: 'Trip ID',
+      type: 'short-input',
+      placeholder: 'ID of the trip',
+      condition: { field: 'operation', value: 'get_trip' },
+      required: { field: 'operation', value: 'get_trip' },
+    },
+    {
+      id: 'cardName',
+      title: 'Card Name',
+      type: 'short-input',
+      placeholder: 'Name for the card (e.g., AWS)',
+      condition: { field: 'operation', value: 'create_card' },
+      required: { field: 'operation', value: 'create_card' },
+    },
+    {
+      id: 'cardType',
+      title: 'Card Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Virtual', id: 'VIRTUAL' },
+        { label: 'Physical', id: 'PHYSICAL' },
+      ],
+      condition: { field: 'operation', value: 'create_card' },
+      required: { field: 'operation', value: 'create_card' },
+    },
+    {
+      id: 'cardLimitType',
+      title: 'Limit Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Card limit (vendor card, virtual only)', id: 'CARD' },
+        { label: "User limit (shares the owner's limit)", id: 'USER' },
+      ],
+      condition: { field: 'operation', value: 'create_card' },
+      required: { field: 'operation', value: 'create_card' },
+    },
+    {
+      id: 'spendLimitAmount',
+      title: 'Spend Limit Amount',
+      type: 'short-input',
+      placeholder: 'Card spend limit in the smallest unit of the currency (e.g., cents for USD)',
+      condition: CARD_SPEND_CONTROL_CONDITION,
+      required: {
+        field: 'operation',
+        value: 'create_card',
+        and: { field: 'cardLimitType', value: 'CARD' },
+      },
+    },
+    {
+      id: 'spendDuration',
+      title: 'Spend Limit Resets',
+      type: 'dropdown',
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_card'],
+        [
+          { label: 'Monthly', id: 'MONTHLY' },
+          { label: 'Quarterly', id: 'QUARTERLY' },
+          { label: 'Yearly', id: 'YEARLY' },
+          { label: 'One-time', id: 'ONE_TIME' },
+        ]
+      ),
+      condition: CARD_SPEND_CONTROL_CONDITION,
+      required: {
+        field: 'operation',
+        value: 'create_card',
+        and: { field: 'cardLimitType', value: 'CARD' },
+      },
+    },
+    {
+      id: 'lockAfterDate',
+      title: 'Lock After Date',
+      type: 'short-input',
+      placeholder: 'Date after which the card locks (YYYY-MM-DD, UTC)',
+      mode: 'advanced',
+      condition: CARD_SPEND_CONTROL_CONDITION,
+    },
+    {
+      id: 'allowedMerchants',
+      title: 'Allowed Merchants',
+      type: 'short-input',
+      placeholder: 'Comma-separated merchant names the card may be used at (e.g., Github, AWS)',
+      mode: 'advanced',
+      condition: CARD_SPEND_CONTROL_CONDITION,
+    },
+    {
+      id: 'blockedMerchants',
+      title: 'Blocked Merchants',
+      type: 'short-input',
+      placeholder: 'Comma-separated merchant names the card is blocked at',
+      mode: 'advanced',
+      condition: CARD_SPEND_CONTROL_CONDITION,
+    },
+    {
+      id: 'policyId',
+      title: 'Expense Policy ID',
+      type: 'short-input',
+      placeholder: 'ID of the expense policy for the card',
+      mode: 'advanced',
+      condition: {
+        field: 'cardLimitType',
+        value: 'CARD',
+        and: { field: 'operation', value: 'create_card' },
+      },
+    },
+    {
+      id: 'mailingAddress',
+      title: 'Mailing Address',
+      type: 'long-input',
+      placeholder:
+        '{"line1": "123 Main St", "city": "San Francisco", "state": "CA", "country": "US", "postal_code": "94105"}',
+      condition: {
+        field: 'cardType',
+        value: 'PHYSICAL',
+        and: { field: 'operation', value: 'create_card' },
+      },
+      required: {
+        field: 'cardType',
+        value: 'PHYSICAL',
+        and: { field: 'operation', value: 'create_card' },
+      },
+    },
+    {
+      id: 'cardChangeReason',
+      title: 'Reason',
+      type: 'dropdown',
+      options: CARD_CHANGE_REASON_OPTIONS,
+      condition: { field: 'operation', value: ['lock_card', 'terminate_card'] },
+      required: { field: 'operation', value: ['lock_card', 'terminate_card'] },
+    },
+    {
+      id: 'firstName',
+      title: 'First Name',
+      type: 'short-input',
+      placeholder: 'First name of the user',
+      condition: { field: 'operation', value: 'invite_user' },
+      required: { field: 'operation', value: 'invite_user' },
+    },
+    {
+      id: 'lastName',
+      title: 'Last Name',
+      type: 'short-input',
+      placeholder: 'Last name of the user',
+      condition: { field: 'operation', value: 'invite_user' },
+      required: { field: 'operation', value: 'invite_user' },
+    },
+    {
+      id: 'inviteEmail',
+      title: 'Email',
+      type: 'short-input',
+      placeholder: 'Email address to send the invitation to',
+      condition: { field: 'operation', value: 'invite_user' },
+      required: { field: 'operation', value: 'invite_user' },
+    },
+    {
+      id: 'userStatus',
+      title: 'Status',
+      type: 'dropdown',
+      options: [
+        NO_CHANGE_OPTION,
+        { label: 'Active (unsuspend)', id: 'ACTIVE' },
+        { label: 'Disabled (suspend)', id: 'DISABLED' },
+        { label: 'Archived', id: 'ARCHIVED' },
+        { label: 'Inactive (restore from archive)', id: 'INACTIVE' },
+        { label: 'Deleted', id: 'DELETED' },
+      ],
+      condition: { field: 'operation', value: 'update_user' },
+    },
+    {
+      id: 'roleName',
+      title: 'Role',
+      type: 'short-input',
+      placeholder: 'Role as shown in Brex (e.g., Employee, Bookkeeper, Card admin)',
+      condition: { field: 'operation', value: ['invite_user', 'update_user'] },
+    },
+    {
+      id: 'managerId',
+      title: 'Manager ID',
+      type: 'short-input',
+      placeholder: "User ID of the user's manager",
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['invite_user', 'update_user'] },
+    },
+    {
+      id: 'departmentId',
+      title: 'Department ID',
+      type: 'short-input',
+      placeholder: 'ID of the department',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['invite_user', 'update_user', 'create_spend_limit', 'update_spend_limit'],
+      },
+    },
+    {
+      id: 'locationId',
+      title: 'Location ID',
+      type: 'short-input',
+      placeholder: 'ID of the location',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['invite_user', 'update_user'] },
+    },
+    {
+      id: 'titleId',
+      title: 'Title ID',
+      type: 'short-input',
+      placeholder: 'ID of the job title',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['invite_user', 'update_user'] },
+    },
+    {
+      id: 'costCenterId',
+      title: 'Cost Center ID',
+      type: 'short-input',
+      placeholder: 'ID of the cost center',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['invite_user', 'update_user'] },
+    },
+    {
+      id: 'legalEntityId',
+      title: 'Legal Entity ID',
+      type: 'short-input',
+      placeholder: 'ID of the legal entity (defaults to the account default)',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['invite_user', 'update_user', 'create_spend_limit', 'update_spend_limit'],
+      },
+    },
+    {
+      id: 'metadata',
+      title: 'Metadata',
+      type: 'long-input',
+      placeholder: '{"team": "platform"}',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['create_card', 'update_card', 'invite_user', 'update_user'],
+      },
     },
     {
       id: 'companyName',
@@ -395,6 +792,23 @@ export const BrexBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_vendor', 'update_vendor'] },
     },
     {
+      id: 'beneficiaryName',
+      title: 'Beneficiary Name',
+      type: 'short-input',
+      placeholder: 'Beneficiary name for the vendor',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'update_vendor' },
+    },
+    {
+      id: 'vendorPaymentAccounts',
+      title: 'Payment Accounts',
+      type: 'long-input',
+      placeholder:
+        '[{"details": {"type": "ACH", "routing_number": "...", "account_number": "...", "account_type": "CHECKING", "account_class": "BUSINESS"}}]',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['create_vendor', 'update_vendor'] },
+    },
+    {
       id: 'vendorPaymentInstrumentId',
       title: 'Vendor Payment Instrument ID',
       type: 'short-input',
@@ -408,7 +822,10 @@ export const BrexBlock: BlockConfig = {
       title: 'Amount',
       type: 'short-input',
       placeholder: 'Amount in the smallest unit of the currency (e.g., cents for USD)',
-      condition: { field: 'operation', value: ['create_transfer', 'create_budget'] },
+      condition: {
+        field: 'operation',
+        value: ['create_transfer', 'create_budget', 'update_budget'],
+      },
       required: { field: 'operation', value: ['create_transfer', 'create_budget'] },
     },
     {
@@ -419,17 +836,33 @@ export const BrexBlock: BlockConfig = {
       mode: 'advanced',
       condition: {
         field: 'operation',
-        value: ['create_transfer', 'create_budget', 'create_spend_limit'],
+        value: [
+          'create_transfer',
+          'create_budget',
+          'update_budget',
+          'create_spend_limit',
+          'update_spend_limit',
+          'create_card',
+          'update_card',
+        ],
       },
     },
     {
       id: 'description',
       title: 'Description',
       type: 'long-input',
-      placeholder: 'Description of the transfer, budget, or spend limit',
+      placeholder: 'Description of the transfer, budget, spend limit, or card change',
       condition: {
         field: 'operation',
-        value: ['create_transfer', 'create_budget', 'create_spend_limit'],
+        value: [
+          'create_transfer',
+          'create_budget',
+          'update_budget',
+          'create_spend_limit',
+          'update_spend_limit',
+          'lock_card',
+          'terminate_card',
+        ],
       },
       required: { field: 'operation', value: ['create_transfer', 'create_budget'] },
     },
@@ -462,7 +895,10 @@ export const BrexBlock: BlockConfig = {
       title: 'Name',
       type: 'short-input',
       placeholder: 'Name for the budget or spend limit',
-      condition: { field: 'operation', value: ['create_budget', 'create_spend_limit'] },
+      condition: {
+        field: 'operation',
+        value: ['create_budget', 'update_budget', 'create_spend_limit', 'update_spend_limit'],
+      },
       required: { field: 'operation', value: ['create_budget', 'create_spend_limit'] },
     },
     {
@@ -470,21 +906,35 @@ export const BrexBlock: BlockConfig = {
       title: 'Parent Budget ID',
       type: 'short-input',
       placeholder: 'ID of the parent budget',
-      condition: { field: 'operation', value: ['create_budget', 'create_spend_limit'] },
+      condition: (values?: Record<string, unknown>) =>
+        values?.operation === 'create_card'
+          ? {
+              field: 'cardLimitType',
+              value: 'CARD',
+              and: { field: 'operation', value: 'create_card' },
+            }
+          : {
+              field: 'operation',
+              value: ['create_budget', 'update_budget', 'create_spend_limit'],
+            },
       required: { field: 'operation', value: 'create_budget' },
     },
     {
       id: 'periodRecurrenceType',
       title: 'Period Recurrence',
       type: 'dropdown',
-      options: [
-        { label: 'Weekly', id: 'WEEKLY' },
-        { label: 'Monthly', id: 'MONTHLY' },
-        { label: 'Quarterly', id: 'QUARTERLY' },
-        { label: 'Yearly', id: 'YEARLY' },
-        { label: 'One-time', id: 'ONE_TIME' },
-      ],
-      condition: { field: 'operation', value: 'create_budget' },
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_budget'],
+        [
+          { label: 'Weekly', id: 'WEEKLY' },
+          { label: 'Monthly', id: 'MONTHLY' },
+          { label: 'Quarterly', id: 'QUARTERLY' },
+          { label: 'Yearly', id: 'YEARLY' },
+          { label: 'One-time', id: 'ONE_TIME' },
+        ]
+      ),
+      condition: { field: 'operation', value: ['create_budget', 'update_budget'] },
       required: { field: 'operation', value: 'create_budget' },
     },
     {
@@ -493,7 +943,10 @@ export const BrexBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Date the budget/spend limit should start counting (YYYY-MM-DD)',
       mode: 'advanced',
-      condition: { field: 'operation', value: ['create_budget', 'create_spend_limit'] },
+      condition: {
+        field: 'operation',
+        value: ['create_budget', 'update_budget', 'create_spend_limit', 'update_spend_limit'],
+      },
     },
     {
       id: 'endDate',
@@ -501,7 +954,10 @@ export const BrexBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Date the budget/spend limit should stop counting (YYYY-MM-DD)',
       mode: 'advanced',
-      condition: { field: 'operation', value: ['create_budget', 'create_spend_limit'] },
+      condition: {
+        field: 'operation',
+        value: ['create_budget', 'update_budget', 'create_spend_limit', 'update_spend_limit'],
+      },
     },
     {
       id: 'ownerUserIds',
@@ -509,95 +965,120 @@ export const BrexBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Comma-separated user IDs of the budget/spend limit owners',
       mode: 'advanced',
-      condition: { field: 'operation', value: ['create_budget', 'create_spend_limit'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex user IDs to set as owners based on the description.\n\nReturn ONLY the comma-separated user IDs - no explanations, no extra text.',
-        placeholder: 'Describe which users should own this budget/spend limit...',
+      condition: {
+        field: 'operation',
+        value: ['create_budget', 'update_budget', 'create_spend_limit', 'update_spend_limit'],
       },
     },
     {
       id: 'spendLimitPeriodRecurrenceType',
       title: 'Period Recurrence',
       type: 'dropdown',
-      options: [
-        { label: 'Per week', id: 'PER_WEEK' },
-        { label: 'Per month', id: 'PER_MONTH' },
-        { label: 'Per quarter', id: 'PER_QUARTER' },
-        { label: 'Per year', id: 'PER_YEAR' },
-        { label: 'One-time', id: 'ONE_TIME' },
-      ],
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_spend_limit'],
+        [
+          { label: 'Per week', id: 'PER_WEEK' },
+          { label: 'Per month', id: 'PER_MONTH' },
+          { label: 'Per quarter', id: 'PER_QUARTER' },
+          { label: 'Per year', id: 'PER_YEAR' },
+          { label: 'One-time', id: 'ONE_TIME' },
+        ]
+      ),
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
       id: 'spendType',
       title: 'Spend Type',
       type: 'dropdown',
-      options: [
-        { label: 'Budget-provisioned cards only', id: 'BUDGET_PROVISIONED_CARDS_ONLY' },
-        {
-          label: 'Non-budget-provisioned cards allowed',
-          id: 'NON_BUDGET_PROVISIONED_CARDS_ALLOWED',
-        },
-      ],
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_spend_limit'],
+        [
+          { label: 'Budget-provisioned cards only', id: 'BUDGET_PROVISIONED_CARDS_ONLY' },
+          {
+            label: 'Non-budget-provisioned cards allowed',
+            id: 'NON_BUDGET_PROVISIONED_CARDS_ALLOWED',
+          },
+        ]
+      ),
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
       id: 'expenseVisibility',
       title: 'Expense Visibility',
       type: 'dropdown',
-      options: [
-        { label: 'Shared with all members', id: 'SHARED' },
-        { label: 'Private', id: 'PRIVATE' },
-      ],
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_spend_limit'],
+        [
+          { label: 'Shared with all members', id: 'SHARED' },
+          { label: 'Private', id: 'PRIVATE' },
+        ]
+      ),
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
       id: 'authorizationVisibility',
       title: 'Authorization Visibility',
       type: 'dropdown',
-      options: [
-        { label: 'Public to all members', id: 'PUBLIC' },
-        { label: 'Private to controllers/owners', id: 'PRIVATE' },
-      ],
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_spend_limit'],
+        [
+          { label: 'Public to all members', id: 'PUBLIC' },
+          { label: 'Private to controllers/owners', id: 'PRIVATE' },
+        ]
+      ),
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
       id: 'limitIncreaseSetting',
       title: 'Limit Increase Requests',
       type: 'dropdown',
-      options: [
-        { label: 'Enabled', id: 'ENABLED' },
-        { label: 'Disabled', id: 'DISABLED' },
-      ],
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_spend_limit'],
+        [
+          { label: 'Enabled', id: 'ENABLED' },
+          { label: 'Disabled', id: 'DISABLED' },
+        ]
+      ),
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
       id: 'autoTransferCardsSetting',
       title: 'Auto Transfer Cards',
       type: 'dropdown',
-      options: [
-        { label: 'Disabled', id: 'DISABLED' },
-        { label: 'Enabled', id: 'ENABLED' },
-      ],
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_spend_limit'],
+        [
+          { label: 'Disabled', id: 'DISABLED' },
+          { label: 'Enabled', id: 'ENABLED' },
+        ]
+      ),
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
       id: 'autoCreateLimitCardsSetting',
       title: 'Auto Create Limit Cards',
       type: 'dropdown',
-      options: [
-        { label: 'Disabled', id: 'DISABLED' },
-        { label: 'All members', id: 'ALL_MEMBERS' },
-      ],
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_spend_limit'],
+        [
+          { label: 'Disabled', id: 'DISABLED' },
+          { label: 'All members', id: 'ALL_MEMBERS' },
+        ]
+      ),
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
@@ -605,7 +1086,7 @@ export const BrexBlock: BlockConfig = {
       title: 'Expense Policy ID',
       type: 'short-input',
       placeholder: 'ID of the expense policy for this spend limit',
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
@@ -613,32 +1094,40 @@ export const BrexBlock: BlockConfig = {
       title: 'Base Limit Amount',
       type: 'short-input',
       placeholder: 'Base limit amount in the smallest unit of the currency (e.g., cents for USD)',
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
       id: 'authorizationType',
       title: 'Authorization Type',
       type: 'dropdown',
-      options: [
-        { label: 'Hard (declines over available balance)', id: 'HARD' },
-        { label: 'Soft', id: 'SOFT' },
-      ],
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_spend_limit'],
+        [
+          { label: 'Hard (declines over available balance)', id: 'HARD' },
+          { label: 'Soft', id: 'SOFT' },
+        ]
+      ),
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
       id: 'rolloverRefreshRate',
       title: 'Rollover Refresh Rate',
       type: 'dropdown',
-      options: [
-        { label: 'Off', id: 'OFF' },
-        { label: 'Never', id: 'NEVER' },
-        { label: 'Per month', id: 'PER_MONTH' },
-        { label: 'Per quarter', id: 'PER_QUARTER' },
-        { label: 'Per year', id: 'PER_YEAR' },
-      ],
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_spend_limit'],
+        [
+          { label: 'Off', id: 'OFF' },
+          { label: 'Never', id: 'NEVER' },
+          { label: 'Per month', id: 'PER_MONTH' },
+          { label: 'Per quarter', id: 'PER_QUARTER' },
+          { label: 'Per year', id: 'PER_YEAR' },
+        ]
+      ),
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
       required: { field: 'operation', value: 'create_spend_limit' },
     },
     {
@@ -647,7 +1136,7 @@ export const BrexBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Flexible buffer on the limit as a whole-number percentage from 0 to 100',
       mode: 'advanced',
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
     },
     {
       id: 'transactionLimitAmount',
@@ -655,7 +1144,7 @@ export const BrexBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Per-transaction limit in the smallest unit of the currency',
       mode: 'advanced',
-      condition: { field: 'operation', value: 'create_spend_limit' },
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
     },
     {
       id: 'spendLimitMemberUserIds',
@@ -663,19 +1152,21 @@ export const BrexBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Comma-separated user IDs of the spend limit members',
       mode: 'advanced',
-      condition: { field: 'operation', value: 'create_spend_limit' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex user IDs to set as spend limit members based on the description.\n\nReturn ONLY the comma-separated user IDs - no explanations, no extra text.',
-        placeholder: 'Describe which users should be members of this spend limit...',
-      },
+      condition: { field: 'operation', value: ['create_spend_limit', 'update_spend_limit'] },
     },
     {
       id: 'email',
       title: 'Email',
       type: 'short-input',
-      placeholder: 'Filter users by exact email address',
+      placeholder: 'Look up one user by exact email (cannot be combined with other filters)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_users' },
+    },
+    {
+      id: 'userName',
+      title: 'Name Filter',
+      type: 'short-input',
+      placeholder: 'Filter users by name',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_users' },
     },
@@ -687,8 +1178,46 @@ export const BrexBlock: BlockConfig = {
       mode: 'advanced',
       condition: {
         field: 'operation',
-        value: ['list_departments', 'list_locations', 'list_titles', 'list_vendors'],
+        value: [
+          'list_departments',
+          'list_locations',
+          'list_titles',
+          'list_cost_centers',
+          'list_vendors',
+        ],
       },
+    },
+    {
+      id: 'userStatuses',
+      title: 'User Statuses',
+      type: 'short-input',
+      placeholder: 'e.g., ACTIVE, INVITED (comma-separated)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_users' },
+    },
+    {
+      id: 'departmentIds',
+      title: 'Department IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated department IDs to filter by',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_users' },
+    },
+    {
+      id: 'locationIds',
+      title: 'Location IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated location IDs to filter by',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_users' },
+    },
+    {
+      id: 'managerIds',
+      title: 'Manager IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated manager user IDs to filter by',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_users' },
     },
     {
       id: 'userIds',
@@ -697,12 +1226,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'Comma-separated user IDs to filter by',
       mode: 'advanced',
       condition: { field: 'operation', value: ['list_expenses', 'list_card_transactions'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex user IDs to filter by based on the description.\n\nReturn ONLY the comma-separated user IDs - no explanations, no extra text.',
-        placeholder: 'Describe which users to include...',
-      },
     },
     {
       id: 'statuses',
@@ -711,12 +1234,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'e.g., APPROVED, SETTLED (comma-separated)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_expenses' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex expense statuses to filter by.\n\nValid statuses: DRAFT, SUBMITTED, APPROVED, OUT_OF_POLICY, VOID, CANCELED, SPLIT, SETTLED\n\nExamples:\n- "only settled expenses" -> SETTLED\n- "approved or settled" -> APPROVED,SETTLED\n- "expenses awaiting review" -> DRAFT,SUBMITTED\n\nReturn ONLY the comma-separated status values - no explanations, no extra text.',
-        placeholder: 'Describe which expense statuses to include...',
-      },
     },
     {
       id: 'paymentStatuses',
@@ -725,12 +1242,30 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'e.g., CLEARED, REFUNDED (comma-separated)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_expenses' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex expense payment statuses to filter by.\n\nValid statuses: NOT_STARTED, PROCESSING, CANCELED, DECLINED, CLEARED, REFUNDING, REFUNDED, CASH_ADVANCE, CREDITED, AWAITING_PAYMENT, SCHEDULED, HELD\n\nExamples:\n- "only cleared payments" -> CLEARED\n- "refunded or refunding" -> REFUNDED,REFUNDING\n\nReturn ONLY the comma-separated status values - no explanations, no extra text.',
-        placeholder: 'Describe which payment statuses to include...',
-      },
+    },
+    {
+      id: 'budgetIds',
+      title: 'Budget IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated budget IDs to filter by',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_expenses' },
+    },
+    {
+      id: 'expenseTypes',
+      title: 'Expense Types',
+      type: 'short-input',
+      placeholder: 'e.g., CARD, REIMBURSEMENT (comma-separated)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_expenses' },
+    },
+    {
+      id: 'complianceStatuses',
+      title: 'Compliance Statuses',
+      type: 'short-input',
+      placeholder: 'e.g., DUE, OVERDUE (comma-separated)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_expenses' },
     },
     {
       id: 'purchasedAtStart',
@@ -739,12 +1274,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp (e.g., 2026-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_expenses' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        placeholder: 'Describe the start date (e.g., "beginning of last month")...',
-      },
     },
     {
       id: 'purchasedAtEnd',
@@ -753,12 +1282,22 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp (e.g., 2026-02-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_expenses' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        placeholder: 'Describe the end date (e.g., "end of last month")...',
-      },
+    },
+    {
+      id: 'updatedAtStart',
+      title: 'Updated After',
+      type: 'short-input',
+      placeholder: 'ISO 8601 timestamp (e.g., 2026-01-01T00:00:00Z)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_expenses' },
+    },
+    {
+      id: 'updatedAtEnd',
+      title: 'Updated Before',
+      type: 'short-input',
+      placeholder: 'ISO 8601 timestamp (e.g., 2026-02-01T00:00:00Z)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_expenses' },
     },
     {
       id: 'postedAtStart',
@@ -770,12 +1309,14 @@ export const BrexBlock: BlockConfig = {
         field: 'operation',
         value: ['list_card_transactions', 'list_cash_transactions'],
       },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        placeholder: 'Describe the start date (e.g., "last Monday")...',
-      },
+    },
+    {
+      id: 'lastUpdatedAfter',
+      title: 'Updated After',
+      type: 'short-input',
+      placeholder: 'ISO 8601 timestamp (e.g., 2026-01-01T00:00:00Z)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_trips' },
     },
     {
       id: 'memberUserIds',
@@ -784,12 +1325,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'Comma-separated user IDs to filter spend limits by member',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_spend_limits' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex user IDs to filter spend limits by member based on the description.\n\nReturn ONLY the comma-separated user IDs - no explanations, no extra text.',
-        placeholder: 'Describe which spend limit members to include...',
-      },
     },
     {
       id: 'cursor',
@@ -815,6 +1350,9 @@ export const BrexBlock: BlockConfig = {
           'list_spend_limits',
           'list_vendors',
           'list_transfers',
+          'list_cost_centers',
+          'list_legal_entities',
+          'list_trips',
         ],
       },
     },
@@ -842,6 +1380,9 @@ export const BrexBlock: BlockConfig = {
           'list_spend_limits',
           'list_vendors',
           'list_transfers',
+          'list_cost_centers',
+          'list_legal_entities',
+          'list_trips',
         ],
       },
     },
@@ -882,6 +1423,22 @@ export const BrexBlock: BlockConfig = {
       'brex_list_transfers',
       'brex_get_transfer',
       'brex_create_transfer',
+      'brex_archive_spend_limit',
+      'brex_create_card',
+      'brex_delete_vendor',
+      'brex_get_card',
+      'brex_get_trip',
+      'brex_invite_user',
+      'brex_list_cost_centers',
+      'brex_list_legal_entities',
+      'brex_list_trips',
+      'brex_lock_card',
+      'brex_terminate_card',
+      'brex_unlock_card',
+      'brex_update_budget',
+      'brex_update_card',
+      'brex_update_spend_limit',
+      'brex_update_user',
     ],
     config: {
       tool: (params) => `brex_${params.operation}`,
@@ -891,143 +1448,126 @@ export const BrexBlock: BlockConfig = {
         const result: Record<string, unknown> = { apiKey }
 
         switch (operation) {
-          case 'list_expenses':
-            if (params.userIds) result.userIds = params.userIds
-            if (params.statuses) result.statuses = params.statuses
-            if (params.paymentStatuses) result.paymentStatuses = params.paymentStatuses
-            if (params.purchasedAtStart) result.purchasedAtStart = params.purchasedAtStart
-            if (params.purchasedAtEnd) result.purchasedAtEnd = params.purchasedAtEnd
-            break
-          case 'get_expense':
-            result.expenseId = params.expenseId
-            break
-          case 'update_expense':
-            result.expenseId = params.expenseId
-            result.memo = params.memo
-            break
           case 'upload_receipt':
           case 'match_receipt': {
             const file = normalizeFileInput(params.file, { single: true })
             if (file) result.file = file
-            if (operation === 'upload_receipt') result.expenseId = params.expenseId
-            if (params.receiptName) result.receiptName = params.receiptName
             break
           }
-          case 'list_card_transactions':
-            if (params.userIds) result.userIds = params.userIds
-            if (params.postedAtStart) result.postedAtStart = params.postedAtStart
+          case 'list_users': {
+            result.name = blockFieldOrToolArg(context, params.userName, params.name) || undefined
+            result.statuses =
+              blockFieldOrToolArg(context, params.userStatuses, params.statuses) || undefined
             break
-          case 'list_cash_transactions':
-            result.accountId = params.accountId
-            if (params.postedAtStart) result.postedAtStart = params.postedAtStart
+          }
+          case 'invite_user':
+            result.email = blockFieldOrToolArg(context, params.inviteEmail, params.email)
             break
-          case 'list_cash_statements':
-            result.accountId = params.accountId
+          case 'update_user': {
+            const status = blockFieldOrToolArg(context, params.userStatus, params.status)
+            if (status) result.status = status
             break
-          case 'get_cash_account':
-            if (params.accountId) result.accountId = params.accountId
+          }
+          case 'lock_card':
+          case 'terminate_card':
+            result.reason = blockFieldOrToolArg(context, params.cardChangeReason, params.reason)
             break
-          case 'list_users':
-            if (params.email) result.email = params.email
+          case 'create_card': {
+            const limitType = blockFieldOrToolArg(context, params.cardLimitType, params.limitType)
+            result.limitType = limitType
+            for (const field of CREATE_CARD_SPEND_CONTROL_FIELDS) {
+              result[field] = toolCallArg(context, params[field])
+            }
+            if (limitType === 'CARD') {
+              Object.assign(result, cardSpendControls(params))
+              if (params.parentBudgetId) result.parentBudgetId = params.parentBudgetId
+              if (params.policyId) result.policyId = params.policyId
+            }
             break
-          case 'get_user':
-            result.userId = params.userId
-            break
-          case 'list_cards':
-            if (params.userId) result.userId = params.userId
-            break
-          case 'list_departments':
-          case 'list_locations':
-          case 'list_titles':
-          case 'list_vendors':
-            if (params.name) result.name = params.name
-            break
-          case 'list_spend_limits':
-            if (params.memberUserIds) result.memberUserIds = params.memberUserIds
-            break
-          case 'get_budget':
-            result.budgetId = params.budgetId
+          }
+          case 'update_card':
+            Object.assign(result, cardSpendControls(params))
             break
           case 'create_budget': {
             result.name = params.resourceName || toolCallArg(context, params.name)
-            result.description = params.description
-            result.parentBudgetId = params.parentBudgetId
-            result.periodRecurrenceType = params.periodRecurrenceType
             result.amount = toRequiredAmount(params.amount, 'Amount')
-            if (params.currency) result.currency = params.currency
-            if (params.ownerUserIds) result.ownerUserIds = params.ownerUserIds
-            if (params.startDate) result.startDate = params.startDate
-            if (params.endDate) result.endDate = params.endDate
             break
           }
-          case 'archive_budget':
-            result.budgetId = params.budgetId
+          case 'update_budget': {
+            result.name =
+              blockFieldOrToolArg(context, params.resourceName, params.name) || undefined
+            const amount = toOptionalFiniteNumber(params.amount, 'Amount')
+            if (amount !== undefined) result.amount = amount
             break
-          case 'get_spend_limit':
-            result.spendLimitId = params.spendLimitId
-            break
+          }
           case 'create_spend_limit': {
             result.name = params.resourceName || toolCallArg(context, params.name)
             result.periodRecurrenceType =
               params.spendLimitPeriodRecurrenceType ||
               toolCallArg(context, params.periodRecurrenceType)
-            result.spendType = params.spendType
-            result.expenseVisibility = params.expenseVisibility
-            result.authorizationVisibility = params.authorizationVisibility
-            result.limitIncreaseSetting = params.limitIncreaseSetting
-            result.autoTransferCardsSetting = params.autoTransferCardsSetting
-            result.autoCreateLimitCardsSetting = params.autoCreateLimitCardsSetting
-            result.expensePolicyId = params.expensePolicyId
             result.baseLimitAmount = toRequiredAmount(params.baseLimitAmount, 'Base limit amount')
-            if (params.currency) result.currency = params.currency
-            result.authorizationType = params.authorizationType
-            result.rolloverRefreshRate = params.rolloverRefreshRate
             const limitBufferPercentage = toOptionalFiniteNumber(
               params.limitBufferPercentage,
               'Limit buffer percentage'
             )
             if (limitBufferPercentage !== undefined)
               result.limitBufferPercentage = limitBufferPercentage
-            if (params.description) result.description = params.description
-            if (params.parentBudgetId) result.parentBudgetId = params.parentBudgetId
-            if (params.startDate) result.startDate = params.startDate
-            if (params.endDate) result.endDate = params.endDate
             const transactionLimitAmount = toOptionalFiniteNumber(
               params.transactionLimitAmount,
               'Transaction limit amount'
             )
             if (transactionLimitAmount !== undefined)
               result.transactionLimitAmount = transactionLimitAmount
-            if (params.ownerUserIds) result.ownerUserIds = params.ownerUserIds
             result.memberUserIds =
               params.spendLimitMemberUserIds || toolCallArg(context, params.memberUserIds)
             break
           }
-          case 'get_vendor':
-            result.vendorId = params.vendorId
+          case 'update_spend_limit': {
+            result.name =
+              blockFieldOrToolArg(context, params.resourceName, params.name) || undefined
+            result.periodRecurrenceType =
+              blockFieldOrToolArg(
+                context,
+                params.spendLimitPeriodRecurrenceType,
+                params.periodRecurrenceType
+              ) || undefined
+            const baseLimitAmount = toOptionalFiniteNumber(
+              params.baseLimitAmount,
+              'Base limit amount'
+            )
+            if (baseLimitAmount !== undefined) result.baseLimitAmount = baseLimitAmount
+            const limitBufferPercentage = toOptionalFiniteNumber(
+              params.limitBufferPercentage,
+              'Limit buffer percentage'
+            )
+            if (limitBufferPercentage !== undefined)
+              result.limitBufferPercentage = limitBufferPercentage
+            const transactionLimitAmount = toOptionalFiniteNumber(
+              params.transactionLimitAmount,
+              'Transaction limit amount'
+            )
+            if (transactionLimitAmount !== undefined)
+              result.transactionLimitAmount = transactionLimitAmount
+            result.memberUserIds =
+              blockFieldOrToolArg(context, params.spendLimitMemberUserIds, params.memberUserIds) ||
+              undefined
             break
+          }
           case 'create_vendor':
-            result.companyName = params.companyName
+          case 'update_vendor': {
             result.email = params.vendorEmail || toolCallArg(context, params.email)
             result.phone = params.vendorPhone || toolCallArg(context, params.phone)
+            const paymentAccounts = blockFieldOrToolArg(
+              context,
+              params.vendorPaymentAccounts,
+              params.paymentAccounts
+            )
+            if (paymentAccounts) result.paymentAccounts = paymentAccounts
             break
-          case 'update_vendor':
-            result.vendorId = params.vendorId
-            if (params.companyName) result.companyName = params.companyName
-            result.email = params.vendorEmail || toolCallArg(context, params.email)
-            result.phone = params.vendorPhone || toolCallArg(context, params.phone)
-            break
-          case 'get_transfer':
-            result.transferId = params.transferId
-            break
+          }
           case 'create_transfer': {
             result.cashAccountId = params.accountId || toolCallArg(context, params.cashAccountId)
-            result.vendorPaymentInstrumentId = params.vendorPaymentInstrumentId
             result.amount = toRequiredAmount(params.amount, 'Amount')
-            if (params.currency) result.currency = params.currency
-            result.description = params.description
-            result.externalMemo = params.externalMemo
-            if (params.approvalType) result.approvalType = params.approvalType
             const pproEnabled = toOptionalBoolean(params.isPproEnabled)
             if (pproEnabled !== undefined) result.isPproEnabled = pproEnabled
             break
@@ -1059,7 +1599,11 @@ export const BrexBlock: BlockConfig = {
     vendorId: { type: 'string', description: 'Vendor ID' },
     transferId: { type: 'string', description: 'Transfer ID' },
     email: { type: 'string', description: 'Email filter for listing users' },
-    name: { type: 'string', description: 'Name filter for departments, locations, or vendors' },
+    name: {
+      type: 'string',
+      description: 'Name filter for departments, locations, titles, cost centers, or vendors',
+    },
+    userName: { type: 'string', description: 'Name filter for listing users' },
     userIds: { type: 'string', description: 'Comma-separated user IDs filter' },
     statuses: { type: 'string', description: 'Comma-separated expense statuses filter' },
     paymentStatuses: { type: 'string', description: 'Comma-separated payment statuses filter' },
@@ -1140,7 +1684,62 @@ export const BrexBlock: BlockConfig = {
     transactionLimitAmount: { type: 'string', description: 'Per-transaction limit amount' },
     spendLimitMemberUserIds: {
       type: 'string',
-      description: 'Comma-separated member user IDs for a new spend limit',
+      description: 'Comma-separated member user IDs for a new or updated spend limit',
+    },
+    cardId: { type: 'string', description: 'Card ID' },
+    tripId: { type: 'string', description: 'Trip ID' },
+    cardName: { type: 'string', description: 'Name for a new card' },
+    cardType: { type: 'string', description: 'Card type (VIRTUAL, PHYSICAL)' },
+    cardLimitType: { type: 'string', description: 'Card limit type (CARD, USER)' },
+    spendLimitAmount: {
+      type: 'string',
+      description: 'Card spend limit in the smallest unit of the currency',
+    },
+    spendDuration: {
+      type: 'string',
+      description: 'Card spend limit reset period (MONTHLY, QUARTERLY, YEARLY, ONE_TIME)',
+    },
+    lockAfterDate: { type: 'string', description: 'Date after which the card locks (YYYY-MM-DD)' },
+    allowedMerchants: { type: 'string', description: 'Comma-separated allowed merchant names' },
+    blockedMerchants: { type: 'string', description: 'Comma-separated blocked merchant names' },
+    policyId: { type: 'string', description: 'Expense policy ID for a new card' },
+    mailingAddress: { type: 'json', description: 'Shipping address for a physical card' },
+    cardChangeReason: { type: 'string', description: 'Reason for locking or terminating a card' },
+    firstName: { type: 'string', description: 'First name of the invited user' },
+    lastName: { type: 'string', description: 'Last name of the invited user' },
+    inviteEmail: { type: 'string', description: 'Email address of the invited user' },
+    userStatus: {
+      type: 'string',
+      description: 'New user status (ACTIVE, DISABLED, ARCHIVED, INACTIVE, DELETED)',
+    },
+    roleName: { type: 'string', description: 'Role name as shown in the Brex dashboard' },
+    managerId: { type: 'string', description: "User ID of the user's manager" },
+    departmentId: { type: 'string', description: 'Department ID' },
+    locationId: { type: 'string', description: 'Location ID' },
+    titleId: { type: 'string', description: 'Title ID' },
+    costCenterId: { type: 'string', description: 'Cost center ID' },
+    legalEntityId: { type: 'string', description: 'Legal entity ID' },
+    metadata: { type: 'json', description: 'Key-value metadata for a card or user' },
+    beneficiaryName: { type: 'string', description: 'Vendor beneficiary name' },
+    vendorPaymentAccounts: {
+      type: 'json',
+      description: 'Vendor payment accounts (array of {details: {type, ...}})',
+    },
+    userStatuses: { type: 'string', description: 'Comma-separated user statuses filter' },
+    departmentIds: { type: 'string', description: 'Comma-separated department IDs filter' },
+    locationIds: { type: 'string', description: 'Comma-separated location IDs filter' },
+    managerIds: { type: 'string', description: 'Comma-separated manager user IDs filter' },
+    budgetIds: { type: 'string', description: 'Comma-separated budget IDs filter for expenses' },
+    expenseTypes: { type: 'string', description: 'Comma-separated expense types filter' },
+    complianceStatuses: {
+      type: 'string',
+      description: 'Comma-separated documentation compliance statuses filter',
+    },
+    updatedAtStart: { type: 'string', description: 'Updated-after ISO 8601 timestamp filter' },
+    updatedAtEnd: { type: 'string', description: 'Updated-before ISO 8601 timestamp filter' },
+    lastUpdatedAfter: {
+      type: 'string',
+      description: 'Trips updated-after ISO 8601 timestamp filter',
     },
   },
   outputs: {
@@ -1149,7 +1748,10 @@ export const BrexBlock: BlockConfig = {
     accounts: { type: 'json', description: 'Card accounts returned by List Card Accounts' },
     id: { type: 'string', description: 'ID of the fetched or updated resource' },
     memo: { type: 'string', description: 'Memo on the expense' },
-    status: { type: 'string', description: 'Status of the expense or user' },
+    status: {
+      type: 'string',
+      description: 'Status of the expense, user, card, spend limit, transfer, or trip',
+    },
     paymentStatus: { type: 'string', description: 'Payment status of the expense' },
     expenseType: { type: 'string', description: 'Type of the expense' },
     category: { type: 'string', description: 'Merchant category of the expense' },
@@ -1181,9 +1783,15 @@ export const BrexBlock: BlockConfig = {
     managerId: { type: 'string', description: 'Manager ID of the user' },
     titleId: { type: 'string', description: 'Title ID of the user' },
     legalName: { type: 'string', description: 'Legal name of the company' },
-    mailingAddress: { type: 'json', description: 'Mailing address of the company' },
-    accountType: { type: 'string', description: 'Brex account type of the company' },
-    name: { type: 'string', description: 'Name of the account, budget, or spend limit' },
+    mailingAddress: {
+      type: 'json',
+      description: 'Mailing address of the company or physical card',
+    },
+    accountType: {
+      type: 'string',
+      description: 'Brex account type of the company, or type of the cash account',
+    },
+    name: { type: 'string', description: 'Name of the account, budget, spend limit, or trip' },
     currentBalance: { type: 'json', description: 'Current balance of the cash account' },
     availableBalance: { type: 'json', description: 'Available balance of the cash account' },
     accountNumber: { type: 'string', description: 'Bank account number of the cash account' },
@@ -1203,7 +1811,10 @@ export const BrexBlock: BlockConfig = {
     endDate: { type: 'string', description: 'End date of the budget or spend limit' },
     amount: { type: 'json', description: 'Amount of the budget or transfer' },
     spendBudgetStatus: { type: 'string', description: 'Status of the budget' },
-    limitType: { type: 'string', description: 'Limit type of the budget' },
+    limitType: {
+      type: 'string',
+      description: 'Limit type of the budget (HARD, SOFT) or card (CARD, USER)',
+    },
     currentPeriodBalance: {
       type: 'json',
       description: 'Current period balance of the spend limit',
@@ -1225,13 +1836,96 @@ export const BrexBlock: BlockConfig = {
       description: 'Estimated delivery date of the transfer',
     },
     creatorUserId: { type: 'string', description: 'ID of the user who created the transfer' },
-    createdAt: { type: 'string', description: 'Creation timestamp of the transfer' },
+    createdAt: { type: 'string', description: 'Creation timestamp of the transfer, card, or trip' },
     displayName: { type: 'string', description: 'Display name of the transfer' },
     externalMemo: { type: 'string', description: 'External memo of the transfer' },
     isPproEnabled: {
       type: 'boolean',
       description: 'Whether Principal Protection (PPRO) is enabled for the transfer',
     },
+    imad: { type: 'string', description: 'IMAD of a wire transfer' },
+    omad: { type: 'string', description: 'OMAD of a wire transfer' },
+    budgetAmount: { type: 'json', description: 'Amount of the expense counted against the budget' },
+    costCenterId: { type: 'string', description: 'Cost center ID of the expense or user' },
+    costCenter: { type: 'json', description: 'Cost center of the expense (id, name)' },
+    approvedAt: { type: 'string', description: 'Approval timestamp of the expense' },
+    submittedAt: { type: 'string', description: 'Submission timestamp of the expense' },
+    completionDate: { type: 'string', description: 'Payment completion date of the expense' },
+    exportedAt: { type: 'string', description: 'Accounting export timestamp of the expense' },
+    derivedComplianceStatus: {
+      type: 'string',
+      description: 'Compliance status of the expense (COMPLETED, DOCUMENTATION_DUE, REVIEW_DUE)',
+    },
+    tripId: { type: 'string', description: 'Trip ID of a trip expense' },
+    bookingId: { type: 'string', description: 'Booking ID of a trip expense' },
+    cardTransactionReferenceId: {
+      type: 'string',
+      description: 'Reference ID of the card transaction behind the expense',
+    },
+    legalEntityId: { type: 'string', description: 'Legal entity ID of the user or spend limit' },
+    roleName: { type: 'string', description: 'Role of the user as shown in the Brex dashboard' },
+    remoteDisplayId: {
+      type: 'string',
+      description: 'Identifier of the user in the connected IDP or HR system',
+    },
+    metadata: { type: 'json', description: 'Key-value metadata on the user or card' },
+    owner: { type: 'json', description: 'Owner of the card (type, user_id)' },
+    lastFour: { type: 'string', description: 'Last four digits of the card number' },
+    cardName: { type: 'string', description: 'Name of the card' },
+    cardType: { type: 'string', description: 'Type of the card (VIRTUAL, PHYSICAL)' },
+    spendControls: {
+      type: 'json',
+      description:
+        'Spend controls of the card (spend_limit, spend_available, spend_duration, lock_after_date, allowed/blocked merchants)',
+    },
+    billingAddress: { type: 'json', description: 'Billing address of the card' },
+    expirationDate: { type: 'json', description: 'Expiration of the card (month, year)' },
+    hasBeenTransferred: { type: 'boolean', description: 'Whether the card has been transferred' },
+    partner: { type: 'string', description: 'Partner that manages the card' },
+    startTimeUtc: { type: 'string', description: 'Start time of the spend limit in UTC' },
+    endTimeUtc: { type: 'string', description: 'Expiry time of the spend limit in UTC' },
+    expenseVisibility: { type: 'string', description: 'Expense visibility of the spend limit' },
+    authorizationVisibility: {
+      type: 'string',
+      description: 'Authorization visibility of the spend limit',
+    },
+    merchantCategoryControls: {
+      type: 'json',
+      description: 'Allowed and blocked merchant categories of the spend limit',
+    },
+    transactionLimit: { type: 'json', description: 'Per-transaction limit of the spend limit' },
+    limitIncreaseSetting: {
+      type: 'string',
+      description: 'Whether members can request limit increases on the spend limit',
+    },
+    autoTransferCardsSetting: {
+      type: 'string',
+      description: 'Auto transfer cards setting of the spend limit',
+    },
+    autoCreateLimitCardsSetting: {
+      type: 'string',
+      description: 'Auto create limit cards setting of the spend limit',
+    },
+    expensePolicyId: { type: 'string', description: 'Expense policy ID of the spend limit' },
+    limitIncreaseRequestPolicyId: {
+      type: 'string',
+      description: 'Limit increase request policy ID of the spend limit',
+    },
+    limitApprovalPolicyId: {
+      type: 'string',
+      description: 'Limit increase approval policy ID of the spend limit',
+    },
+    deleted: { type: 'boolean', description: 'Whether the vendor was deleted' },
+    bookerUserId: { type: 'string', description: 'ID of the user who booked the trip' },
+    traveler: {
+      type: 'json',
+      description: 'Traveler of the trip (type, name, user_id, guest_email)',
+    },
+    version: { type: 'number', description: 'Current version of the trip' },
+    billableAt: { type: 'string', description: 'When the trip became billable' },
+    startsAt: { type: 'string', description: 'Start of the first booking in the trip' },
+    endsAt: { type: 'string', description: 'End of the last booking in the trip' },
+    tripReference: { type: 'string', description: 'Trip reference number' },
   },
 }
 
@@ -1317,6 +2011,25 @@ export const BrexBlockMeta = {
     },
     {
       icon: BrexIcon,
+      title: 'Brex employee offboarding',
+      prompt:
+        'Build a workflow triggered by a webhook from the HR system when an employee leaves: look up their Brex user by email, list their cards, terminate each one, and suspend the user, then post a summary of what was changed to Slack.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: BrexIcon,
+      title: 'Brex vendor card issuance',
+      prompt:
+        'Build a workflow that takes an approved software purchase request (vendor name, requester email, and monthly amount), finds the requester in Brex, and issues them a virtual vendor card limited to that vendor with a monthly spend limit.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['automation'],
+    },
+    {
+      icon: BrexIcon,
       title: 'Brex vendor payment tracker',
       prompt:
         'Build a workflow that lists Brex vendors and recent transfers, reconciles transfer statuses against expected payments stored in a table, and flags any failed or delayed payments.',
@@ -1367,7 +2080,13 @@ export const BrexBlockMeta = {
       name: 'pay-vendor',
       description: 'Pay a vendor from a Brex cash account, creating the vendor first if needed.',
       content:
-        "# Pay a Vendor\n\nSend a payment to a vendor through Brex.\n\n## Steps\n1. List vendors and check if the target vendor already exists by name.\n2. If not, use Create Vendor with the company name (and email/phone if known).\n3. Use the vendor's payment_accounts entry to get the payment_instrument_id, then use Create Transfer with that ID, the cash account to pay from, the amount (in cents), a description, and an external memo.\n4. Confirm the transfer was created and note its status.\n\n## Output\nReturn the vendor used, the transfer ID and status, and the amount sent. Flag anything that requires manual approval (PENDING_APPROVAL status).",
+        "# Pay a Vendor\n\nSend a payment to a vendor through Brex.\n\n## Steps\n1. List vendors and check if the target vendor already exists by name.\n2. If not, use Create Vendor with the company name (and email/phone and bank details as payment accounts if known).\n3. Use the vendor's payment_accounts entry to get the payment_instrument_id, then use Create Transfer with that ID, the cash account to pay from, the amount (in cents), a description, and an external memo.\n4. Confirm the transfer was created and note its status.\n\n## Output\nReturn the vendor used, the transfer ID and status, and the amount sent. Flag anything that requires manual approval (PENDING_APPROVAL status).",
+    },
+    {
+      name: 'offboard-employee',
+      description: "Shut off a departing employee's Brex cards and access.",
+      content:
+        "# Offboard an Employee\n\nRemove a departing employee's ability to spend through Brex.\n\n## Steps\n1. List users with the employee's exact email to get their user ID.\n2. List cards filtered to that user ID.\n3. Terminate each active or locked card with a reason of OTHER and a short description (or lock it instead if the company wants to review spend first).\n4. Update the user's status to DISABLED to suspend them.\n\n## Output\nReturn the user, every card and the action taken on it, and the user's new status. Flag any card that could not be changed.",
     },
   ],
 } as const satisfies BlockMeta

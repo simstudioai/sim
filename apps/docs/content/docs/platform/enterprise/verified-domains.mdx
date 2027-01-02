@@ -12,7 +12,7 @@ Each domain belongs to one organization. Subdomains such as `eng.acme.com` are v
 
 ## Verify a domain
 
-Open **Settings → Organization → Single sign-on → Domains**. SSO and directory provisioning share these domains.
+Open **Settings → Single sign-on → Domains**. SSO and directory provisioning share these domains.
 
 <Image src="/static/enterprise/sso-domains.png" alt="Domains tab showing a verified domain and the DNS record for a pending domain" width={832} height={663} maxWidth="xl" className="mx-auto h-auto w-full" />
 
@@ -29,7 +29,7 @@ If verification fails, check the record name and value, then retry once DNS has 
 
 ## Remove a verified domain
 
-Removing a domain stops new SSO sign-ins for it, and SCIM can no longer create accounts or move an email to it until you verify it again. Existing sessions continue. Until you re-verify it, another organization can claim it.
+Removing a domain stops new SSO sign-ins for it, and SCIM can no longer create accounts or move an unused account to it until you verify it again. Existing sessions continue. Until you re-verify it, another organization can claim it.
 
 ## Self-hosted setup
 

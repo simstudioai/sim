@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, SquareArrowUpRight } from '@sim/emcn/icons'
+import { ArrowLeft, ArrowRight, ArrowUpRight } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { ContentInteractions } from '@/components/docs/content-interactions'
 import { Feedback } from '@/components/docs/feedback'
@@ -54,7 +54,7 @@ export function Article({ page, children, aside }: ArticleProps) {
           <Feedback key={page.url} page={page.url} />
           <a href={editUrl} className='flex items-center gap-1.5 hover:text-[var(--docs-heading)]'>
             Suggest an edit
-            <SquareArrowUpRight className='size-4' />
+            <ArrowUpRight className='size-4' />
           </a>
         </div>
         <nav

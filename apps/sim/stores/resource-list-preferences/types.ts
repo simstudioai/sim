@@ -27,6 +27,12 @@ export interface ResourceListPreferenceConfig {
    * it could never match the URL state it was applied to.
    */
   filterValues?: Readonly<Record<string, readonly string[]>>
+  /**
+   * Filters whose URL param holds one value. A remembered list of several (saved from an older
+   * multi-value URL) meant every bucket, so it restores as no filter rather than a value the URL
+   * could never hold.
+   */
+  singleValueFilterKeys?: readonly string[]
   preferenceUrlKeys?: Readonly<Record<string, string>>
   defaultPreference: ResourceListPreference
 }

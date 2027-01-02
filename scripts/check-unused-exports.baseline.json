@@ -1,9 +1,6 @@
 [
   "apps/desktop/src/main/browser-agent/panel.ts#getActivePanelScopeId",
-  "apps/sim/app/workspace/[workspaceId]/logs/components/dashboard/index.ts#default",
-  "apps/sim/app/workspace/[workspaceId]/settings/[section]/search-params.ts#credentialGroupTabParam",
   "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/column-config-sidebar/column-types.ts#PLAIN_COLUMN_TYPE_OPTIONS",
-  "apps/sim/blocks/accent.ts#DEFAULT_BLOCK_TILE_COLOR",
   "apps/sim/blocks/blocks/embeddings.ts#EMBEDDING_BLOCK_PROVIDERS",
   "apps/sim/blocks/blocks/embeddings.ts#TOOL_ID_BY_PROVIDER",
   "apps/sim/blocks/blocks/guardrails.ts#GuardrailsResponse",
@@ -337,7 +334,6 @@
   "apps/sim/tools/linear/types.ts#TEAM_OUTPUT_PROPERTIES",
   "apps/sim/tools/linear/types.ts#USER_OUTPUT",
   "apps/sim/tools/linear/types.ts#USER_OUTPUT_PROPERTIES",
-  "apps/sim/tools/mailchimp/types.ts#extractServerPrefix",
   "apps/sim/tools/manageengine_sdp/data-centers.ts#DEFAULT_SDP_DATA_CENTER",
   "apps/sim/tools/manageengine_sdp/data-centers.ts#SdpDataCenter",
   "apps/sim/tools/manageengine_sdp/utils.ts#SDP_MAX_ROW_COUNT",

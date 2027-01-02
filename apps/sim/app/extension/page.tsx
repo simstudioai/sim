@@ -6,6 +6,7 @@ import {
   resolveOrganizationLanding,
 } from '@/lib/organizations/surface'
 import { ExtensionWorkspaces } from '@/app/extension/workspaces'
+import { canUseOrganizationChats } from '@/app/o/[organizationId]/home/home-redirect'
 
 export default async function ExtensionPage() {
   const session = await getSession()
@@ -16,7 +17,7 @@ export default async function ExtensionPage() {
     )
     if (organizationId) {
       const context = await getOrganizationSurfaceContext(organizationId, session.user.id)
-      if (context?.mothershipAvailable && (context.canBuild || context.searchAccess.memberScoped)) {
+      if (context && canUseOrganizationChats(context)) {
         redirect(`/extension/o/${encodeURIComponent(organizationId)}`)
       }
     }

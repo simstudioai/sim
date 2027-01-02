@@ -303,12 +303,6 @@ export const ShopifyBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'name:Warehouse',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Shopify location search query using name:Warehouse or active:true. Return ONLY the Shopify search query.',
-        placeholder: 'Describe the locations to find',
-      },
       condition: { field: 'operation', value: 'shopify_list_locations' },
     },
     {
@@ -440,11 +434,6 @@ export const ShopifyBlock: BlockConfig = {
       title: 'Tags',
       type: 'short-input',
       placeholder: 'tag1, tag2, tag3 (comma-separated)',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate relevant Shopify tags. Return ONLY the comma-separated list.',
-        placeholder: 'Describe the filter or tags',
-      },
       condition: {
         field: 'operation',
         value: ['shopify_create_product', 'shopify_update_product'],
@@ -473,12 +462,6 @@ export const ShopifyBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Filter products (optional)',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Shopify search query using field:value filters such as title:shirt or created_at:>2026-01-01. Return ONLY the Shopify search query.',
-        placeholder: 'Describe the filter or tags',
-      },
       condition: {
         field: 'operation',
         value: ['shopify_list_products'],
@@ -490,12 +473,6 @@ export const ShopifyBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., first_name:John OR email:*@gmail.com',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Shopify search query using field:value filters such as first_name:Jane or customer_date:>2026-01-01. Return ONLY the Shopify search query.',
-        placeholder: 'Describe the filter or tags',
-      },
       condition: {
         field: 'operation',
         value: ['shopify_list_customers'],
@@ -507,12 +484,6 @@ export const ShopifyBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., sku:ABC123',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Shopify search query using field:value filters such as sku:ABC123 or created_at:>2026-01-01. Return ONLY the Shopify search query.',
-        placeholder: 'Describe the filter or tags',
-      },
       condition: {
         field: 'operation',
         value: ['shopify_list_inventory_items'],
@@ -577,12 +548,6 @@ export const ShopifyBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., financial_status:paid OR email:customer@example.com',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Shopify search query using field:value filters such as financial_status:paid or created_at:>2026-01-01. Return ONLY the Shopify search query.',
-        placeholder: 'Describe the filter or tags',
-      },
       condition: {
         field: 'operation',
         value: ['shopify_list_orders'],
@@ -613,11 +578,6 @@ export const ShopifyBlock: BlockConfig = {
       title: 'Order Tags',
       type: 'short-input',
       placeholder: 'tag1, tag2, tag3 (comma-separated)',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate relevant Shopify tags. Return ONLY the comma-separated list.',
-        placeholder: 'Describe the filter or tags',
-      },
       condition: {
         field: 'operation',
         value: ['shopify_update_order'],
@@ -751,11 +711,6 @@ export const ShopifyBlock: BlockConfig = {
       title: 'Customer Tags',
       type: 'short-input',
       placeholder: 'vip, wholesale (comma-separated)',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate relevant Shopify tags. Return ONLY the comma-separated list.',
-        placeholder: 'Describe the filter or tags',
-      },
       condition: {
         field: 'operation',
         value: ['shopify_create_customer', 'shopify_update_customer'],
@@ -885,12 +840,6 @@ export const ShopifyBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., title:Summer OR collection_type:smart',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Shopify search query using field:value filters such as title:Summer or updated_at:>2026-01-01. Return ONLY the Shopify search query.',
-        placeholder: 'Describe the filter or tags',
-      },
       condition: {
         field: 'operation',
         value: ['shopify_list_collections'],
@@ -928,13 +877,6 @@ export const ShopifyBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['shopify_create_product', 'shopify_update_product'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify seo: SEOInput object with title and description. Return ONLY the JSON object.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-object',
       },
     },
     {
@@ -976,13 +918,6 @@ export const ShopifyBlock: BlockConfig = {
           'shopify_update_order',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify metafields: MetafieldInput array: namespace, key, type, value, or id. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'collectionsToJoin',
@@ -994,13 +929,6 @@ export const ShopifyBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['shopify_create_product', 'shopify_update_product'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify collectionsToJoin: Collection GIDs to add the product to. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
       },
     },
     {
@@ -1028,13 +956,6 @@ export const ShopifyBlock: BlockConfig = {
         'OptionCreateInput array with name and values: [{name: "Size", values: [{name: "Small"}]}]',
       mode: 'advanced',
       condition: { field: 'operation', value: ['shopify_create_product'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify productOptions: OptionCreateInput array with name and values: [{name: "Size", values: [{name: "Small"}]}]. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'media',
@@ -1052,13 +973,6 @@ export const ShopifyBlock: BlockConfig = {
           'shopify_update_product_variants',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify media: CreateMediaInput array with originalSource, mediaContentType, and optional alt. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'collectionsToLeave',
@@ -1068,13 +982,6 @@ export const ShopifyBlock: BlockConfig = {
       placeholder: 'Collection GIDs to remove the product from',
       mode: 'advanced',
       condition: { field: 'operation', value: ['shopify_update_product'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify collectionsToLeave: Collection GIDs to remove the product from. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'redirectNewHandle',
@@ -1099,13 +1006,6 @@ export const ShopifyBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['shopify_create_customer', 'shopify_update_customer'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify addresses: MailingAddressInput array; replacing addresses is deprecated by Shopify. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
       },
     },
     {
@@ -1147,13 +1047,6 @@ export const ShopifyBlock: BlockConfig = {
         field: 'operation',
         value: ['shopify_create_customer', 'shopify_update_customer'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify emailMarketingConsent: CustomerEmailMarketingConsentInput with marketingState, marketingOptInLevel, consentUpdatedAt. Return ONLY the JSON object.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'smsMarketingConsent',
@@ -1167,13 +1060,6 @@ export const ShopifyBlock: BlockConfig = {
         field: 'operation',
         value: ['shopify_create_customer', 'shopify_update_customer'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify smsMarketingConsent: CustomerSmsMarketingConsentInput with marketingState, marketingOptInLevel, consentUpdatedAt. Return ONLY the JSON object.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'shippingAddress',
@@ -1184,13 +1070,6 @@ export const ShopifyBlock: BlockConfig = {
         'MailingAddressInput object with firstName, lastName, address1, address2, city, provinceCode, countryCode, zip, and phone',
       mode: 'advanced',
       condition: { field: 'operation', value: ['shopify_update_order'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify shippingAddress: MailingAddressInput object with firstName, lastName, address1, address2, city, provinceCode, countryCode, zip, and phone. Return ONLY the JSON object.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'customAttributes',
@@ -1200,13 +1079,6 @@ export const ShopifyBlock: BlockConfig = {
       placeholder: 'Order attributes as an array of {key, value} objects',
       mode: 'advanced',
       condition: { field: 'operation', value: ['shopify_update_order'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify customAttributes: Order attributes as an array of {key, value} objects. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'poNumber',
@@ -1269,13 +1141,6 @@ export const ShopifyBlock: BlockConfig = {
         field: 'operation',
         value: ['shopify_create_product_variants', 'shopify_update_product_variants'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify ProductVariantsBulkInput objects. For creation use optionValues with optionName and name plus price; for updates use variant id plus only changed fields such as price. Never supply an id for creation. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'strategy',
@@ -1305,13 +1170,6 @@ export const ShopifyBlock: BlockConfig = {
       placeholder: '{"company":"UPS","number":"1Z123","url":"https://..."}',
       required: true,
       condition: { field: 'operation', value: ['shopify_update_fulfillment_tracking'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify trackingInfo: {"company":"UPS","number":"1Z123","url":"https://..."}. Return ONLY the JSON object.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'fulfillmentOrderLineItems',
@@ -1322,13 +1180,6 @@ export const ShopifyBlock: BlockConfig = {
         '[{"id":"gid://shopify/FulfillmentOrderLineItem/123","quantity":1}]; omit for all remaining items',
       mode: 'advanced',
       condition: { field: 'operation', value: ['shopify_create_fulfillment'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify fulfillmentOrderLineItems: [{"id":"gid://shopify/FulfillmentOrderLineItem/123","quantity":1}]; omit for all remaining items. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'originAddress',
@@ -1338,13 +1189,6 @@ export const ShopifyBlock: BlockConfig = {
       placeholder: '{"address1":"123 Main St","city":"New York","countryCode":"US","zip":"10001"}',
       mode: 'advanced',
       condition: { field: 'operation', value: ['shopify_create_fulfillment'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify originAddress: {"address1":"123 Main St","city":"New York","countryCode":"US","zip":"10001"}. Return ONLY the JSON object.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'message',
@@ -1362,12 +1206,6 @@ export const ShopifyBlock: BlockConfig = {
       placeholder: '["1Z123", "1Z456"]',
       mode: 'advanced',
       condition: { field: 'operation', value: ['shopify_create_fulfillment'] },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate Shopify trackingNumbers: ["1Z123", "1Z456"]. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'trackingUrls',
@@ -1377,13 +1215,6 @@ export const ShopifyBlock: BlockConfig = {
       placeholder: '["https://carrier.example/track/1Z123"]',
       mode: 'advanced',
       condition: { field: 'operation', value: ['shopify_create_fulfillment'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify trackingUrls: ["https://carrier.example/track/1Z123"]. Return ONLY the JSON array.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'idempotencyKey',
@@ -1445,13 +1276,6 @@ export const ShopifyBlock: BlockConfig = {
       placeholder: '{"originalPaymentMethodsRefund":true} or {"storeCreditRefund":{...}}',
       mode: 'advanced',
       condition: { field: 'operation', value: ['shopify_cancel_order'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Shopify refundMethod: {"originalPaymentMethodsRefund":true} or {"storeCreditRefund":{...}}. Return ONLY the JSON object.',
-        placeholder: 'Describe the values to send',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'orderPhone',

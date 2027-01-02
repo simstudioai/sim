@@ -1,8 +1,9 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Chip, Loader, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { Chip, type ChipProps, Spinner, toast } from '@sim/emcn'
+import { Upload } from '@sim/emcn/icons'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   type ParsedSkill,
   readSkillFile,
@@ -12,6 +13,8 @@ import {
 interface SkillImportButtonProps {
   onImport: (data: ParsedSkill) => void
   disabled?: boolean
+  /** Set `'start'` where the button leads a row, so its icon sits on the content line. */
+  edge?: ChipProps['edge']
 }
 
 /**
@@ -19,7 +22,7 @@ interface SkillImportButtonProps {
  * the OS file picker directly — no field on the page — and reports failures as
  * a toast, since the action bar has no room for an inline error.
  */
-export function SkillImportButton({ onImport, disabled = false }: SkillImportButtonProps) {
+export function SkillImportButton({ onImport, disabled = false, edge }: SkillImportButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
 
@@ -28,8 +31,8 @@ export function SkillImportButton({ onImport, disabled = false }: SkillImportBut
     try {
       onImport(await readSkillFile(file))
     } catch (error) {
-      toast.error('Failed to import skill', {
-        description: getErrorMessage(error, 'Try a .md or .zip file.'),
+      toast.error("Couldn't import skill", {
+        description: getUserFacingErrorMessage(error, 'Try a .md or .zip file'),
       })
     } finally {
       setImporting(false)
@@ -38,8 +41,13 @@ export function SkillImportButton({ onImport, disabled = false }: SkillImportBut
 
   return (
     <>
-      <Chip onClick={() => inputRef.current?.click()} disabled={disabled || importing}>
-        {importing ? <Loader className='size-[14px]' animate /> : 'Import'}
+      <Chip
+        edge={edge}
+        leftIcon={Upload}
+        onClick={() => inputRef.current?.click()}
+        disabled={disabled || importing}
+      >
+        {importing ? <Spinner /> : 'Import'}
       </Chip>
       <input
         ref={inputRef}

@@ -31,6 +31,12 @@ The list covers the events Sim records, not every operation in Sim. An entry can
 | `password.reset` | A password was reset. |
 | `account.deleted` | A person deleted their account. |
 
+## Admin exemptions
+
+| Event | Meaning |
+| --- | --- |
+| `access.exemption_used` | An organization owner or Admin did something their permission group blocks for members. `metadata.restriction` names the restriction and the resource is the group. |
+
 ## Refused access
 
 | Event | Meaning |
@@ -217,7 +223,6 @@ The list covers the events Sim records, not every operation in Sim. An entry can
 | `workflow.fork_sync_excluded` | A workflow was left out of fork sync. |
 | `workflow.fork_sync_included` | A workflow was included in fork sync. |
 | `workflow.run_resumed` | A person or API caller answered a step that had paused a run. |
-| `workflow.run_logs_exported` | Workflow run logs were exported. |
 | `schedule.updated` | A workflow's schedule was turned on or off, by a person or by Sim. |
 | `webhook.updated` | A workflow's webhook trigger was turned on or off, by a person or by Sim, or could not be removed from its provider. |
 | `chat.deployed` | A chat was deployed. |
@@ -388,4 +393,5 @@ Sim no longer records these events. Entries recorded earlier keep them.
 - `schedule.deleted`
 - `webhook.created`
 - `webhook.deleted`
+- `workflow.run_logs_exported`
 - `workspace.duplicated`

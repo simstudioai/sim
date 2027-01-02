@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { isOverlayOpen } from '@sim/emcn'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import type { SelectableConfig } from '@/app/workspace/[workspaceId]/components/resource/resource'
 
 /** Shared empty set so an empty selection keeps a stable identity across renders. */
@@ -32,7 +34,8 @@ export interface UseResourceRowSelectionOptions {
   visibleRowIds: string[]
   /**
    * Blocks the keyboard shortcuts while another surface owns the keystroke — a detail view open
-   * over the list, an inline rename in progress, a modal. Text inputs are already excluded.
+   * over the list, an inline rename in progress. Text inputs, open overlays (menus, dialogs, the
+   * ⌘K palette) and keys an overlay already handled are already excluded.
    */
   isKeyboardBlocked?: () => boolean
   /** Bound to Delete/Backspace on a non-empty selection. Omit to leave those keys unbound. */
@@ -50,8 +53,9 @@ export interface ResourceRowSelection {
 
 /**
  * Checkbox selection for a `Resource.Table` list: click, shift-click ranges, select-all, and the
- * Cmd/Ctrl+A · Escape · Delete shortcuts, shared so Files, Tables, and Knowledge select
- * identically rather than each re-deriving the same state machine.
+ * Cmd/Ctrl+A · Escape · Delete shortcuts, shared so Files, Tables, Knowledge, documents and chunks
+ * select identically rather than each re-deriving the same state machine. The shortcuts stand
+ * down while a menu, dialog or the command palette is open, and for a key one already handled.
  *
  * Selection is keyed by *row* id, not resource id, so a foldered list can hold folder rows and
  * resource rows in one selection; consumers split it back out with `parseFolderedRowId`.
@@ -178,6 +182,7 @@ export function useResourceRowSelection({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || isOverlayOpen()) return
       if (isKeyboardBlockedRef.current?.()) return
       if (isTypingTarget()) return
 
@@ -196,7 +201,7 @@ export function useResourceRowSelection({
         return
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.key === 'a' && visibleRowIdsRef.current.length > 0) {
+      if (matchesShortcut(e, 'a') && visibleRowIdsRef.current.length > 0) {
         e.preventDefault()
         anchorIndexRef.current = NO_ANCHOR
         setSelectedRowIds(new Set(visibleRowIdsRef.current))

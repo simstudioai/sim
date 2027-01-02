@@ -1,10 +1,11 @@
 import { toError } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
 import type { SourceType } from '@/ee/data-drains/lib/types'
 
 export function normalizePrefix(raw: string | undefined): string {
   if (!raw) return ''
-  const trimmed = raw.replace(/^\/+/, '').replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(raw.replace(/^\/+/, ''))
   return trimmed.length === 0 ? '' : `${trimmed}/`
 }
 

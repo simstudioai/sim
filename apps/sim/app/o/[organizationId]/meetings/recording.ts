@@ -7,10 +7,10 @@ import {
 
 /** Why a page without a recorder cannot record. */
 export const NO_RECORDER = {
-  browser: 'Meetings are recorded in Sim Desktop for Mac.',
-  not_a_mac: 'Meetings can only be recorded on a Mac.',
-  old_macos: 'Meeting notes need macOS 14.2 or later.',
-  old_app: 'Update Sim Desktop to record meetings.',
+  browser: 'Record meetings in Sim Desktop for Mac',
+  not_a_mac: 'Recording meetings needs a Mac',
+  old_macos: 'Recording meetings needs macOS 14.2 or later',
+  old_app: 'Update Sim Desktop to record meetings',
 } as const
 
 /** What the person can do here about what a recording has to say. */

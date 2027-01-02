@@ -40,32 +40,31 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
       status: 'error' as const,
       label: 'Sync failed',
       tooltip:
-        input.reconciliationError ||
-        'Some changes failed to save. Reconnect or refresh before deploying.',
+        input.reconciliationError || "Some changes didn't save. Reconnect or refresh to deploy",
     }
   }
 
   if (input.hasPendingOperations) {
     return {
       status: 'saving' as const,
-      label: 'Saving...',
-      tooltip: 'Saving your changes...',
+      label: 'Saving…',
+      tooltip: 'Saving changes…',
     }
   }
 
   if (input.hasActiveDiff) {
     return {
       status: 'reviewing-diff' as const,
-      label: 'Reviewing...',
-      tooltip: 'Accept or reject the pending changes before deploying',
+      label: 'Reviewing…',
+      tooltip: 'Accept or reject pending changes to deploy',
     }
   }
 
   if (input.hasPendingExternalUpdate || input.isReconciling) {
     return {
       status: 'syncing' as const,
-      label: 'Syncing...',
-      tooltip: 'Loading the latest changes...',
+      label: 'Syncing…',
+      tooltip: 'Syncing the latest changes',
     }
   }
 

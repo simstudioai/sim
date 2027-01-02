@@ -40,6 +40,7 @@ import { waitForInFlightWork } from '@/lib/execution/in-flight-work'
 import { warmLargeValueRefs } from '@/lib/execution/payloads/hydration'
 import { parseLargeExecutionValue } from '@/lib/execution/payloads/large-execution-value'
 import { connectExecutionSignalHub } from '@/lib/execution/signal'
+import { readRunPersonClaim } from '@/lib/internal/principals/run-person-claim'
 import type { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { redactLargeValueRefsInValue } from '@/lib/logs/execution/pii-large-values'
 import { redactObjectStrings } from '@/lib/logs/execution/pii-redaction'
@@ -136,7 +137,7 @@ function describeErrorCause(error: unknown): Record<string, unknown> | undefined
 
 /** An execution environment together with the identities it was resolved for. */
 export interface PreloadedExecutionEnvironment {
-  personalUserId: string | undefined
+  personalUserId: string | null
   workspaceUserId: string
   workspaceId: string
   snapshot: EnvironmentResolutionSnapshot
@@ -516,8 +517,8 @@ async function finalizeExecutionError(params: {
 }
 
 interface ExecutionEnvironmentIdentities {
-  /** Undefined for an anonymous public-API run, which lends no personal namespace. */
-  personalEnvUserId: string | undefined
+  /** Null when nobody lends one: an anonymous public-API run, or a stand-in owner. */
+  personalEnvUserId: string | null
   workspaceEnvUserId: string
 }
 
@@ -534,7 +535,8 @@ function resolveExecutionEnvironmentIdentities(
    *
    * The workflow owner remains the fallback for a workspace API key, schedule,
    * or webhook. Someone in the workspace configured each of those, and a
-   * deployed workflow is routinely authored against its owner's personal keys.
+   * deployed workflow is routinely authored against its owner's personal keys. An
+   * owner Sim filled in authored nothing, so `workflowUserId` is null and none are lent.
    *
    * An anonymous public-API run resolves no personal variables at all. Anyone
    * can call that endpoint, so there is no caller to read as and no person whose
@@ -546,10 +548,10 @@ function resolveExecutionEnvironmentIdentities(
     (metadata.enforceCredentialAccess ? metadata.userId : undefined)
 
   const personalEnvUserId = metadata.isPublicApiAccess
-    ? undefined
+    ? null
     : identifiedCallerUserId || metadata.workflowUserId
 
-  if (!metadata.isPublicApiAccess && !personalEnvUserId) {
+  if (!personalEnvUserId && personalEnvUserId !== null) {
     throw new Error('Missing workflowUserId in execution metadata')
   }
 
@@ -1308,6 +1310,7 @@ async function executeWorkflowCoreImpl(
       : resolvedSecretTraceRegistry.exportCommittedProvenanceForValue(processedInput)
 
     const principalSubject = resolvePrincipalSubject(metadata.principal)
+    const personClaim = readRunPersonClaim(metadata)
     const contextExtensions: ContextExtensions = {
       stream: !!onStream,
       selectedOutputs,
@@ -1330,7 +1333,7 @@ async function executeWorkflowCoreImpl(
           ? { workflowId, mode: 'deployment', deploymentVersionId }
           : { workflowId, mode: 'draft' },
         ...(metadata.resumedBy ? { resumedBy: metadata.resumedBy } : {}),
-        ...(metadata.slackAsk ? { slackAsk: metadata.slackAsk } : {}),
+        ...(personClaim ? { personClaim } : {}),
       },
       isDeployedContext: metadata.useDraftState !== true,
       enforceCredentialAccess: metadata.enforceCredentialAccess ?? false,

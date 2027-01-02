@@ -36,6 +36,12 @@ export const vercelAddProjectDomainTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Domain name to add',
     },
+    customEnvironmentId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'ID of the custom environment to link the domain to',
+    },
     redirect: {
       type: 'string',
       required: false,
@@ -86,6 +92,9 @@ export const vercelAddProjectDomainTool: ToolConfig<
       if (params.redirect) body.redirect = params.redirect.trim()
       if (params.redirectStatusCode) body.redirectStatusCode = params.redirectStatusCode
       if (params.gitBranch) body.gitBranch = params.gitBranch.trim()
+      if (params.customEnvironmentId) {
+        body.customEnvironmentId = params.customEnvironmentId.trim()
+      }
       return body
     },
   },
@@ -100,6 +109,7 @@ export const vercelAddProjectDomainTool: ToolConfig<
         projectId: data.projectId,
         verified: data.verified,
         gitBranch: data.gitBranch ?? null,
+        customEnvironmentId: data.customEnvironmentId ?? null,
         redirect: data.redirect ?? null,
         redirectStatusCode: data.redirectStatusCode ?? null,
         verification: data.verification ?? [],
@@ -115,6 +125,11 @@ export const vercelAddProjectDomainTool: ToolConfig<
     projectId: { type: 'string', description: 'Project ID the domain belongs to' },
     verified: { type: 'boolean', description: 'Whether the domain is verified' },
     gitBranch: { type: 'string', description: 'Git branch for the domain', optional: true },
+    customEnvironmentId: {
+      type: 'string',
+      description: 'Custom environment the domain is linked to',
+      optional: true,
+    },
     redirect: { type: 'string', description: 'Redirect target domain', optional: true },
     redirectStatusCode: {
       type: 'number',

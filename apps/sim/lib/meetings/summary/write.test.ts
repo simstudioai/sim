@@ -41,6 +41,7 @@ const input: SummaryInput = {
   ownAddress: null,
   notes: null,
   lines: [],
+  givenNames: [],
   transcriptFullAtMs: null,
   url: 'https://sim.example.com/meetings/m1',
 }

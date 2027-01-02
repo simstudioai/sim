@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { toast } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
 
 export interface ChatFile {
@@ -18,41 +19,39 @@ const MAX_CHAT_FILE_SIZE_BYTES = 10 * 1024 * 1024
  */
 export function useChatFileUpload() {
   const [chatFiles, setChatFiles] = useState<ChatFile[]>([])
-  const [uploadErrors, setUploadErrors] = useState<string[]>([])
+  const chatFilesRef = useRef<ChatFile[]>([])
   const [dragCounter, setDragCounter] = useState(0)
 
   const isDragOver = dragCounter > 0
 
+  const commitFiles = useCallback((next: ChatFile[]) => {
+    chatFilesRef.current = next
+    setChatFiles(next)
+  }, [])
+
   /**
-   * Validate and add files
-   * Uses functional state update to avoid stale closure issues with rapid file additions
+   * Validates and adds files. Reads the ref, not render state, so rapid additions
+   * see each other and the refusal toast fires once.
    */
-  const addFiles = useCallback((files: File[]) => {
-    setChatFiles((currentFiles) => {
+  const addFiles = useCallback(
+    (files: File[]) => {
+      const currentFiles = chatFilesRef.current
       const remainingSlots = Math.max(0, MAX_CHAT_FILES - currentFiles.length)
-      const candidateFiles = files.slice(0, remainingSlots)
-      const errors: string[] = []
+      const refused: string[] = []
       const validNewFiles: ChatFile[] = []
 
-      for (const file of candidateFiles) {
-        // Check file size
+      for (const file of files.slice(0, remainingSlots)) {
         if (file.size > MAX_CHAT_FILE_SIZE_BYTES) {
-          errors.push(`${file.name} is too large (max 10MB)`)
+          refused.push(`"${file.name}" is over 10 MB`)
           continue
         }
-
-        // Check for duplicates against current files and newly added valid files
-        const isDuplicateInCurrent = currentFiles.some(
-          (existingFile) => existingFile.name === file.name && existingFile.size === file.size
+        const isDuplicate = [...currentFiles, ...validNewFiles].some(
+          (existing) => existing.name === file.name && existing.size === file.size
         )
-        const isDuplicateInNew = validNewFiles.some(
-          (newFile) => newFile.name === file.name && newFile.size === file.size
-        )
-        if (isDuplicateInCurrent || isDuplicateInNew) {
-          errors.push(`${file.name} already added`)
+        if (isDuplicate) {
+          refused.push(`"${file.name}" is already attached`)
           continue
         }
-
         validNewFiles.push({
           id: generateId(),
           name: file.name,
@@ -62,49 +61,26 @@ export function useChatFileUpload() {
         })
       }
 
-      // Update errors outside the state setter to avoid nested state updates
-      if (errors.length > 0) {
-        // Use setTimeout to avoid state update during render
-        setTimeout(() => setUploadErrors(errors), 0)
-      } else if (validNewFiles.length > 0) {
-        setTimeout(() => setUploadErrors([]), 0)
+      if (refused.length > 0) {
+        toast.error("Couldn't add files", { description: refused.join(', ') })
       }
-
       if (validNewFiles.length > 0) {
-        return [...currentFiles, ...validNewFiles]
+        commitFiles([...currentFiles, ...validNewFiles])
       }
-      return currentFiles
-    })
-  }, [])
+    },
+    [commitFiles]
+  )
 
-  /**
-   * Remove a file
-   */
-  const removeFile = useCallback((fileId: string) => {
-    setChatFiles((prev) => prev.filter((f) => f.id !== fileId))
-  }, [])
+  const removeFile = useCallback(
+    (fileId: string) => {
+      commitFiles(chatFilesRef.current.filter((f) => f.id !== fileId))
+    },
+    [commitFiles]
+  )
 
-  /**
-   * Surface an execution-time upload failure without removing the selected files.
-   */
-  const reportUploadError = useCallback((message: string) => {
-    setUploadErrors([message])
-  }, [])
-
-  /**
-   * Clear all files
-   */
   const clearFiles = useCallback(() => {
-    setChatFiles([])
-    setUploadErrors([])
-  }, [])
-
-  /**
-   * Clear errors
-   */
-  const clearErrors = useCallback(() => {
-    setUploadErrors([])
-  }, [])
+    commitFiles([])
+  }, [commitFiles])
 
   /**
    * Handle file input change
@@ -169,13 +145,10 @@ export function useChatFileUpload() {
 
   return {
     chatFiles,
-    uploadErrors,
     isDragOver,
     addFiles,
     removeFile,
-    reportUploadError,
     clearFiles,
-    clearErrors,
     handleFileInputChange,
     handleDragEnter,
     handleDragOver,

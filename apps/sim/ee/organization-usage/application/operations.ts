@@ -143,7 +143,7 @@ export const organizationUsageOperations = {
     ...PUBLIC_READ,
   }),
   /**
-   * permission-group-exempt: exports the same organization billing events; logs.export names workflow run logs, not the billing ledger
+   * permission-group-exempt: exports the same organization billing events, governed by organization billing-admin authority like the list
    */
   exportEvents: defineOrganizationOperation({
     id: 'organization_usage.events.export',

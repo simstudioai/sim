@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isImeKeyEvent } from '@sim/emcn'
 
 interface UseCodeViewerFeaturesOptions {
   /** Reference to the content container for scroll-to-match functionality */
@@ -107,7 +108,7 @@ export function useCodeViewerFeatures(
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isSearchActive) return
+      if (!isSearchActive || e.defaultPrevented || isImeKeyEvent(e)) return
 
       const isSearchInputFocused = document.activeElement === searchInputRef.current
 

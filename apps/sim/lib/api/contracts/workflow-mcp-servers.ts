@@ -73,7 +73,7 @@ const createWorkflowMcpServerBodySchema = z
       .array(z.string())
       .max(
         MAX_MCP_TOOLS_PER_SERVER,
-        `Workflow MCP servers can include at most ${MAX_MCP_TOOLS_PER_SERVER} tools`
+        `A published MCP server can include at most ${MAX_MCP_TOOLS_PER_SERVER} tools`
       )
       .refine((workflowIds) => new Set(workflowIds).size === workflowIds.length, {
         message: 'workflowIds must be unique',

@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { dehydrate, HydrationBoundary, type QueryClient } from '@tanstack/react-query'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { LoadFailureNotices } from '@/components/resource-states'
 import { SettingsNavigationProvider } from '@/components/settings/settings-navigation-provider'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
 import { getSession } from '@/lib/auth'
@@ -44,6 +45,10 @@ import { WorkspaceHostProvider } from '@/app/workspace/[workspaceId]/providers/w
 import { WorkspacePermissionsProvider } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { WorkspaceScopeSync } from '@/app/workspace/[workspaceId]/providers/workspace-scope-sync'
 import { Sidebar } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
+import {
+  parseSidebarSectionsCookie,
+  SIDEBAR_SECTIONS_COOKIE,
+} from '@/stores/sidebar-sections/cookie'
 
 interface WorkspaceLayoutProps {
   children: React.ReactNode
@@ -132,6 +137,9 @@ async function WorkspaceContent({
     prefetchWorkspaceForkAvailability(queryClient, workspaceId, principal, hostContext),
   ])
   const initialSidebarCollapsed = cookieStore.get('sidebar_collapsed')?.value === '1'
+  const initialSidebarSections = parseSidebarSectionsCookie(
+    cookieStore.get(SIDEBAR_SECTIONS_COOKIE)?.value
+  )
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -160,17 +168,20 @@ async function WorkspaceContent({
                 <WorkspacePermissionsProvider>
                   <WorkspaceScopeSync />
                   <SettingsNavigationProvider>
-                    <WorkspaceChrome
-                      sidebar={
-                        <Sidebar
-                          organizationHref={organizationHref}
-                          desktopExecutorRegistered={desktopExecutorRegistered}
-                        />
-                      }
-                      initialSidebarCollapsed={initialSidebarCollapsed}
-                    >
-                      {children}
-                    </WorkspaceChrome>
+                    <LoadFailureNotices>
+                      <WorkspaceChrome
+                        sidebar={
+                          <Sidebar
+                            organizationHref={organizationHref}
+                            desktopExecutorRegistered={desktopExecutorRegistered}
+                          />
+                        }
+                        initialSidebarCollapsed={initialSidebarCollapsed}
+                        initialSidebarSections={initialSidebarSections}
+                      >
+                        {children}
+                      </WorkspaceChrome>
+                    </LoadFailureNotices>
                   </SettingsNavigationProvider>
                 </WorkspacePermissionsProvider>
               </WorkspaceViewport>

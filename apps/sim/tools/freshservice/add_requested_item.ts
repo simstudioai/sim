@@ -11,10 +11,12 @@ import {
   FRESHSERVICE_WRITE,
   freshserviceBody,
   freshserviceId,
+  freshserviceNumber,
   freshserviceObject,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
+import { freshworksNumericId } from '@/tools/shared/freshworks'
 import type { ToolConfig } from '@/tools/types'
 
 export const freshserviceAddRequestedItemTool: ToolConfig<
@@ -48,6 +50,12 @@ export const freshserviceAddRequestedItemTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Request form values by field name',
     },
+    quantity: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'How many (default 1); accepted only when the item allows a quantity',
+    },
   },
   request: {
     ...FRESHSERVICE_WRITE,
@@ -57,11 +65,18 @@ export const freshserviceAddRequestedItemTool: ToolConfig<
         `/tickets/${freshserviceId(params.ticketId, 'ticketId')}/requested_items`
       ),
     method: 'POST',
-    body: (params) =>
-      freshserviceBody({
-        item_id: Number(freshserviceId(params.serviceItemId, 'serviceItemId')),
+    body: (params) => {
+      const quantity = freshserviceNumber(params.quantity, 'quantity')
+      if (quantity !== undefined && quantity < 1) throw new Error('quantity must be 1 or more')
+      return freshserviceBody({
+        item_id: freshworksNumericId(
+          freshserviceId(params.serviceItemId, 'serviceItemId'),
+          'serviceItemId'
+        ),
         custom_fields: freshserviceObject(params.customFields, 'customFields'),
-      }),
+        quantity,
+      })
+    },
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())

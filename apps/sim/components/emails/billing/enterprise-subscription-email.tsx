@@ -22,7 +22,7 @@ export function EnterpriseSubscriptionEmail({
       showUnsubscribe={false}
     >
       <Text style={baseStyles.paragraph}>
-        Your Enterprise plan is now active. You can invite teammates to your organization and start
+        Your Enterprise plan is now active. Invite teammates to your organization and start
         building.
       </Text>
       <EmailButton href={effectiveLoginLink}>Open Sim</EmailButton>

@@ -274,64 +274,6 @@ export const FirecrawlBlock: BlockConfig = {
         field: 'operation',
         value: 'agent',
       },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert programmer specializing in creating JSON schemas for web data extraction.
-Generate ONLY the JSON schema based on the user's request.
-The output MUST be a single, valid JSON object, starting with { and ending with }.
-The JSON object should define the structure of data to extract from web pages.
-Use standard JSON Schema properties (type, description, enum, items for arrays, etc.).
-
-Current schema: {context}
-
-Do not include any explanations, markdown formatting, or other text outside the JSON object.
-
-Valid Schema Examples:
-
-Example 1 - Company Information:
-{
-    "type": "object",
-    "properties": {
-        "company_name": {
-            "type": "string",
-            "description": "The name of the company"
-        },
-        "founders": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "name": { "type": "string" },
-                    "role": { "type": "string" }
-                }
-            }
-        }
-    },
-    "required": ["company_name"]
-}
-
-Example 2 - Product Data:
-{
-    "type": "object",
-    "properties": {
-        "products": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "name": { "type": "string" },
-                    "price": { "type": "number" },
-                    "description": { "type": "string" }
-                }
-            }
-        }
-    }
-}
-`,
-        placeholder: 'Describe the data structure you want to extract...',
-        generationType: 'json-schema',
-      },
     },
     {
       id: 'maxCredits',

@@ -114,12 +114,12 @@ export const PdfPage = memo(function PdfPage({
     <div
       ref={pageRef}
       data-page={number}
-      className='relative mb-4 overflow-clip rounded-md bg-[var(--white)] shadow-medium'
+      className='relative mb-4 overflow-clip rounded-md bg-[var(--white)] shadow-medium ring-[length:var(--border-width)] ring-[var(--border)]'
       style={{ height }}
     >
       {/* First, so a find that matched here goes on to the same words in the text layer. */}
       {!hasTextLayer && text && (
-        <div className='absolute inset-0 overflow-clip text-micro leading-none whitespace-pre-wrap text-transparent [content-visibility:auto]'>
+        <div className='absolute inset-0 overflow-clip text-caption leading-none whitespace-pre-wrap text-transparent [content-visibility:auto]'>
           {text}
         </div>
       )}
@@ -143,7 +143,7 @@ export const PdfPage = memo(function PdfPage({
             width={0}
             height={0}
             aria-hidden
-            className='pointer-events-none absolute inset-0 z-[1] size-full'
+            className='pointer-events-none absolute inset-0 z-1 size-full'
           />
         </ReactPdfPage>
       )}

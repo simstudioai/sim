@@ -44,6 +44,9 @@ vi.mock('@/renderer/recorder/capture-track', () => ({
     open() {
       tracks.told.push(`open ${this.name}`)
     }
+    retryTranscription() {
+      tracks.told.push(`retry transcription on ${this.name}`)
+    }
     switchMicrophone(microphone: string | null) {
       tracks.told.push(`use ${microphone} on ${this.name}`)
     }
@@ -194,10 +197,14 @@ it('has every track listen for the key terms, paused ones and those started late
   ])
 })
 
-it('opens again only the track it is asked to', () => {
+it('opens again only the track it is asked to, and has both try speech-to-text again', () => {
   tracks.told = []
   capture({ type: 'retry', track: 'others' })
-  expect(tracks.told).toEqual(['open others'])
+  expect(tracks.told).toEqual([
+    'retry transcription on me',
+    'retry transcription on others',
+    'open others',
+  ])
 })
 
 it('settles what is being said on every track, and says when it has', async () => {

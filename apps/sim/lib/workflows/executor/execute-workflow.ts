@@ -9,6 +9,8 @@ import {
 import { isHostedKeyPaidPlanFailure } from '@/lib/billing/core/hosted-key-access'
 import type { AsyncExecutionCorrelation } from '@/lib/core/async-jobs/types'
 import { logFailureOnce } from '@/lib/core/errors/failure-log'
+import { personalEnvLender } from '@/lib/environment/utils'
+import type { RunPersonClaim } from '@/lib/internal/principals/run-person-claim'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { executeWorkflowCore } from '@/lib/workflows/executor/execution-core'
@@ -113,11 +115,14 @@ export interface ExecuteWorkflowOptions {
   capabilityGovernedUserId?: string | null
   /** Whether that person's access grants count: their own write, never a stand-in's. */
   capabilityGovernedHoldsGrants?: boolean
+  /** See {@link ExecutionMetadata.personClaim}. */
+  personClaim?: RunPersonClaim
 }
 
 export interface WorkflowInfo {
   id: string
   userId: string
+  ownerIsStandIn: boolean
   workspaceId?: string | null
   isDeployed?: boolean
   variables?: Record<string, any>
@@ -177,7 +182,7 @@ export async function executeWorkflow(
       capabilityGovernedHoldsGrants: streamConfig?.capabilityGovernedHoldsGrants,
       principal,
       billingAttribution,
-      workflowUserId: workflow.userId,
+      workflowUserId: personalEnvLender(workflow),
       triggerType,
       triggerBlockId: streamConfig?.triggerBlockId,
       useDraftState: streamConfig?.useDraftState ?? false,
@@ -197,6 +202,7 @@ export async function executeWorkflow(
           ? streamConfig.includeToolCalls
           : undefined,
       agentEvents: streamConfig?.agentEvents === true ? true : undefined,
+      personClaim: streamConfig?.personClaim,
       correlation: streamConfig?.trustedExecutionCorrelation,
     }
 

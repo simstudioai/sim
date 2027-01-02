@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 /**
  * Zoho-owned apex domains across data centers. `apiDomain` and attachment `href`
  * values are user/LLM-influenced, so any outbound request that carries the OAuth
@@ -121,7 +122,7 @@ export function safeZohoDeskBase(candidate: unknown): string | undefined {
   try {
     const url = new URL(candidate)
     if (url.protocol !== 'https:' || !isZohoHost(url.hostname)) return undefined
-    return candidate.replace(/\/+$/, '')
+    return stripTrailingSlashes(candidate)
   } catch {
     return undefined
   }

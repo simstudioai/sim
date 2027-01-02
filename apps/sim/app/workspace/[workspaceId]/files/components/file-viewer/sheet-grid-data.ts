@@ -1,3 +1,4 @@
+import { formatCount } from '@sim/utils/formatting'
 /** The widest grid a tabular preview draws; wider files say so in a notice. */
 export const SHEET_GRID_MAX_COLUMNS = 200
 
@@ -26,7 +27,7 @@ export interface SheetGridData {
 
 /**
  * The notice below a grid cut short at a cap, such as "Showing the first 1,000
- * rows. Download the file to see the rest.", or `undefined` when nothing was
+ * rows. Download the file to see the rest", or `undefined` when nothing was
  * cut.
  */
 export function truncationNotice({
@@ -37,10 +38,10 @@ export function truncationNotice({
 }: SheetGridData & { rowTruncated: boolean; columnTruncated: boolean }): string | undefined {
   if (!rowTruncated && !columnTruncated) return undefined
   const shown = [
-    rowTruncated && `${rows.length.toLocaleString()} rows`,
-    columnTruncated && `${columns.length.toLocaleString()} columns`,
+    rowTruncated && `${formatCount(rows.length)} rows`,
+    columnTruncated && `${formatCount(columns.length)} columns`,
   ].filter(Boolean)
-  return `Showing the first ${shown.join(' and ')}. Download the file to see the rest.`
+  return `Showing the first ${shown.join(' and ')}. Download the file to see the rest`
 }
 
 /** The spreadsheet letter for a 0-based column index: 0 is `A`, 25 is `Z`, 26 is `AA`. */

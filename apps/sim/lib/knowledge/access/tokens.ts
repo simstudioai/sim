@@ -15,7 +15,7 @@ export const ACCESS_TOKEN_PATTERN =
   /^(ws|pub|link|u:[^\nA-Z]+@[^\nA-Z]+|[gs]:[^\n:]+:[^\n:]+:[^\n]+)$/
 
 /** Stands in for a provider that reports no tenant, so the token keeps four segments. */
-const NO_TENANT_SEGMENT = '-'
+export const NO_TENANT_SEGMENT = '-'
 
 /** The ACL of a document only the workspace's uploads path or a workspace-mode connector wrote. */
 export const WORKSPACE_ACL: readonly string[] = Object.freeze([WORKSPACE_ACCESS_TOKEN])
@@ -161,6 +161,13 @@ export function userToken(email: string | null | undefined): string | null {
 /** The email a {@link userToken} names, or null for any other token. */
 export function userTokenEmail(token: string): string | null {
   return token.startsWith('u:') && isAccessToken(token) ? token.slice('u:'.length) : null
+}
+
+/** The tenant a {@link subjectToken} names, or {@link NO_TENANT_SEGMENT}. */
+export function subjectTokenTenant(token: string): string {
+  const [kind, , tenant] = token.split(':')
+  if (kind !== 's' || !tenant) throw new Error('Not a subject token')
+  return tenant
 }
 
 export interface GroupIdentity {

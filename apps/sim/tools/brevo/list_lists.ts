@@ -1,0 +1,49 @@
+import { toNumberOrNull } from '@sim/utils/coerce'
+import { toArray, toRecord } from '@sim/utils/object'
+import { BREVO_LIST_SUMMARY_PROPERTIES, BREVO_PAGE_COUNT_OUTPUT } from '@/tools/brevo/outputs'
+import type { BrevoListsPageResponse, BrevoPageParams } from '@/tools/brevo/types'
+import {
+  BREVO_AUTH_PARAMS,
+  BREVO_OAUTH,
+  BREVO_READ,
+  brevoPageParams,
+  brevoPageQuery,
+  brevoUrl,
+  pickBrevo,
+} from '@/tools/brevo/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
+import type { ToolConfig } from '@/tools/types'
+
+/** https://developers.brevo.com/reference/get-lists */
+export const brevoListListsTool: ToolConfig<BrevoPageParams, BrevoListsPageResponse> = {
+  id: 'brevo_list_lists',
+  name: 'Brevo List Lists',
+  description: 'List contact lists with their folder and number of contacts, one page at a time.',
+  version: '1.0.0',
+  effect: 'read',
+  oauth: BREVO_OAUTH,
+  errorExtractor: ErrorExtractorId.STANDARD_MESSAGE,
+  params: { ...BREVO_AUTH_PARAMS, ...brevoPageParams(10, 50) },
+  request: {
+    ...BREVO_READ,
+    url: (params) => brevoUrl('/contacts/lists', brevoPageQuery(params, 50)),
+  },
+  transformResponse: async (response) => {
+    const data = toRecord(await response.json())
+    return {
+      success: true,
+      output: {
+        lists: toArray(data.lists).map((list) => pickBrevo(list, BREVO_LIST_SUMMARY_PROPERTIES)),
+        count: toNumberOrNull(data.count),
+      },
+    }
+  },
+  outputs: {
+    lists: {
+      type: 'array',
+      description: 'Lists on this page',
+      items: { type: 'object', properties: BREVO_LIST_SUMMARY_PROPERTIES },
+    },
+    count: BREVO_PAGE_COUNT_OUTPUT,
+  },
+}

@@ -185,36 +185,7 @@ const IMPACT_OPTIONS = [
   { label: 'Unknown', id: 'Unknown' },
 ]
 
-const DATE_WAND = {
-  enabled: true,
-  prompt:
-    'Generate a date in YYYY-MM-DD format for the date described. Return ONLY the date string.',
-  generationType: 'timestamp',
-} as const
-
-const DATE_RANGE_WAND = {
-  enabled: true,
-  prompt:
-    'Generate a date filter for the period described: a single date (YYYY-MM-DD), a range written as start..end, an open range start.. or ..end, with dates or ISO 8601 timestamps (e.g., 2026-01-01T00:00:00.000Z..2026-01-31T23:59:59.999Z). Return ONLY the filter string.',
-  generationType: 'timestamp',
-} as const
-
-/** RFI date filters take timestamp ranges only (`YYYY-MM-DDThh:mm:ss.sz..YYYY-MM-DDThh:mm:ss.sz`). */
-const TIMESTAMP_RANGE_WAND = {
-  enabled: true,
-  prompt:
-    'Generate an RFI date filter for the period described as an ISO 8601 UTC timestamp range start..end (e.g., 2026-01-01T00:00:00.000Z..2026-01-31T23:59:59.999Z). Return ONLY the filter string.',
-  generationType: 'timestamp',
-} as const
-
 const RFI_RANGE_PLACEHOLDER = 'e.g., 2026-01-01T00:00:00.000Z..2026-01-31T23:59:59.999Z'
-
-const TIMESTAMP_WAND = {
-  enabled: true,
-  prompt:
-    'Generate an ISO 8601 UTC timestamp (YYYY-MM-DDThh:mm:ss.sssZ) for the date and time described. Return ONLY the timestamp string.',
-  generationType: 'timestamp',
-} as const
 
 /** Issue, RFI, submittal, sheet, and admin operations, run by the `autodesk_forma_*` tools. */
 const FORMA_OPERATIONS = [...FORMA_PROJECT_OPERATIONS, ...ACCOUNT_OPERATIONS]
@@ -803,13 +774,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: '{"lastModifiedTime-ge": "2026-01-01"}',
       mode: 'advanced',
       condition: { field: 'operation', value: FILTER_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Autodesk Data Management filter object. Keys are attribute names such as fileType, name, createTime, lastModifiedTime, or extension.type, optionally followed by -lt, -le, -eq, -ge, -gt, -starts, -ends, or -contains. Values are strings, or arrays of strings to match any. Dates use ISO 8601 (YYYY-MM-DD or YYYY-MM-DDTHH:mm:ssZ). Return ONLY the JSON object.',
-        placeholder: 'Describe the files to match...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'excludeDeleted',
@@ -1024,7 +988,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: ISSUE_WRITE_OPERATIONS },
-      wandConfig: DATE_WAND,
     },
     {
       id: 'rfiDueDate',
@@ -1032,7 +995,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., 2026-03-01T17:00:00.000Z',
       condition: { field: 'operation', value: RFI_WRITE_OPERATIONS },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'priority',
@@ -1144,7 +1106,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: ISSUE_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'locationId',
@@ -1213,12 +1174,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: '[{ "attributeDefinitionId": "<id>", "value": "Level 2" }]',
       condition: { field: 'operation', value: ISSUE_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Autodesk issue custom attribute values, each {"attributeDefinitionId": "<definition id>", "value": <string, number, or null>}. Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'issueTypeId',
@@ -1243,7 +1198,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
       condition: { field: 'operation', value: ['list_issues', 'list_submittal_items'] },
       mode: 'advanced',
-      wandConfig: DATE_RANGE_WAND,
     },
     {
       id: 'createdAt',
@@ -1252,7 +1206,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
       condition: { field: 'operation', value: 'list_issues' },
       mode: 'advanced',
-      wandConfig: DATE_RANGE_WAND,
     },
     {
       id: 'updatedAt',
@@ -1261,7 +1214,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
       condition: { field: 'operation', value: ['list_issues', 'list_submittal_items'] },
       mode: 'advanced',
-      wandConfig: DATE_RANGE_WAND,
     },
     {
       id: 'rfiDueDateFilter',
@@ -1270,7 +1222,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: RFI_RANGE_PLACEHOLDER,
       condition: { field: 'operation', value: 'search_rfis' },
       mode: 'advanced',
-      wandConfig: TIMESTAMP_RANGE_WAND,
     },
     {
       id: 'rfiCreatedAtFilter',
@@ -1279,7 +1230,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: RFI_RANGE_PLACEHOLDER,
       condition: { field: 'operation', value: 'search_rfis' },
       mode: 'advanced',
-      wandConfig: TIMESTAMP_RANGE_WAND,
     },
     {
       id: 'rfiUpdatedAtFilter',
@@ -1288,7 +1238,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: RFI_RANGE_PLACEHOLDER,
       condition: { field: 'operation', value: 'search_rfis' },
       mode: 'advanced',
-      wandConfig: TIMESTAMP_RANGE_WAND,
     },
     {
       id: 'startDateFilter',
@@ -1297,7 +1246,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
       condition: { field: 'operation', value: 'list_issues' },
       mode: 'advanced',
-      wandConfig: DATE_RANGE_WAND,
     },
     {
       id: 'closedAt',
@@ -1306,7 +1254,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
       condition: { field: 'operation', value: 'list_issues' },
       mode: 'advanced',
-      wandConfig: DATE_RANGE_WAND,
     },
     {
       id: 'issueIds',
@@ -1348,12 +1295,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: '{ "<attribute definition id>": ["<value or list option id>"] }',
       condition: { field: 'operation', value: 'list_issues' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object that filters Autodesk issues by custom attribute: each key is an attribute definition ID and each value is a value or an array of values (list attributes take option IDs). Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'deleted',
@@ -1492,12 +1433,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: '{ "officialResponseStatus": ["unanswered"], "costImpact": ["Yes"] }',
       condition: { field: 'operation', value: 'search_rfis' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Autodesk RFI search filter JSON object. Keys can include status, officialResponseStatus, assignedTo, locations, createdBy, costImpact, scheduleImpact, priority, discipline, category, reference, rfiTypeId (arrays of strings, reference a string) and createdAt, updatedAt, closedAt, dueDate (a date or start..end range). Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sortField',

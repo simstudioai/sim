@@ -2,35 +2,30 @@
 
 import { lazy, Suspense, useId, useState } from 'react'
 import {
-  Button,
-  ChipButtonGroup,
-  ChipButtonGroupItem,
+  Chip,
   ChipConfirmModal,
   ChipModal,
   ChipModalBody,
   ChipModalHeader,
+  ChipSwitch,
   cn,
-  Expand,
+  EmptyLine,
   Label,
-  Skeleton,
-  Tooltip,
 } from '@sim/emcn'
-import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { Eye } from '@sim/emcn/icons'
+import { LoadingStatus } from '@/components/ui'
 import type { WorkflowDeploymentVersionResponse } from '@/lib/workflows/persistence/utils'
 import {
   type ComparePair,
   resolveComparePair,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/compare-pair'
+import { Versions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/components'
+import { formatVersionLabel } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/format-version-label'
 import type { DeployReadiness } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/hooks/use-deploy-readiness'
 import { Preview, PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview'
 import { useDeploymentVersionState, useRevertToVersion } from '@/hooks/queries/workflows'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
-import { Versions } from './components'
-import { formatVersionLabel } from './format-version-label'
-
-const logger = createLogger('GeneralDeploy')
 
 /** The comparison canvas is heavy and rarely opened, so it stays out of the editor's initial bundle. */
 const CompareVersionsModal = lazy(() =>
@@ -49,9 +44,10 @@ interface GeneralDeployProps {
   versionsLoading: boolean
   isPromotingVersion: boolean
   deployReadiness: DeployReadiness
+  /** The draft differs from live, so loading a version discards edits that aren't deployed. */
+  needsRedeployment: boolean
   onPromoteToLive: (version: number) => Promise<void>
   onLoadDeploymentComplete: () => void
-  onLoadDeploymentError: (message: string | null) => void
 }
 
 type PreviewMode = 'active' | 'selected'
@@ -68,9 +64,9 @@ export function GeneralDeploy({
   versionsLoading,
   isPromotingVersion,
   deployReadiness,
+  needsRedeployment,
   onPromoteToLive,
   onLoadDeploymentComplete,
-  onLoadDeploymentError,
 }: GeneralDeployProps) {
   const expandedPreviewDescriptionId = useId()
   const [comparePair, setComparePair] = useState<ComparePair | null>(null)
@@ -118,63 +114,36 @@ export function GeneralDeploy({
     setShowPromoteDialog(true)
   }
 
+  /**
+   * Each confirm returns its promise to `ChipConfirmModal`, which shows pending, closes on success
+   * and shows a failure inline.
+   */
   const confirmLoadDeployment = async () => {
     if (!versionToLoad) return
     const target = versionToLoad
+    const isTargetActive = () =>
+      workflowId === target.workflowId &&
+      useWorkflowRegistry.getState().activeWorkflowId === target.workflowId
     if (!(await deployReadiness.waitUntilReady())) {
-      if (
-        workflowId !== target.workflowId ||
-        useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId
-      ) {
-        setShowLoadDialog(false)
-        setVersionToLoad(null)
-        return
-      }
-      onLoadDeploymentError(deployReadiness.tooltip)
+      if (isTargetActive()) throw new Error(deployReadiness.tooltip)
       return
     }
-    if (
-      workflowId !== target.workflowId ||
-      useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId
-    ) {
-      setShowLoadDialog(false)
-      setVersionToLoad(null)
-      return
-    }
+    if (!isTargetActive()) return
 
-    setShowLoadDialog(false)
-    setVersionToLoad(null)
-    onLoadDeploymentError(null)
-
-    try {
-      await revertMutation.mutateAsync({ workflowId: target.workflowId, version: target.version })
-      onLoadDeploymentComplete()
-    } catch (error) {
-      if (useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId) return
-      logger.error('Failed to load deployment:', error)
-      onLoadDeploymentError(getErrorMessage(error, `Failed to load v${target.version}`))
-    }
+    await revertMutation.mutateAsync({ workflowId: target.workflowId, version: target.version })
+    onLoadDeploymentComplete()
   }
 
   const confirmPromoteToLive = async () => {
-    if (!versionToPromote || isPromotingVersion) return
+    if (!versionToPromote) return
     const target = versionToPromote
-
-    setShowPromoteDialog(false)
-    setVersionToPromote(null)
-
     if (
       workflowId !== target.workflowId ||
       useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId
     ) {
       return
     }
-
-    try {
-      await onPromoteToLive(target.version)
-    } catch (error) {
-      logger.error('Failed to promote version:', error)
-    }
+    await onPromoteToLive(target.version)
   }
 
   const workflowToShow =
@@ -189,25 +158,12 @@ export function GeneralDeploy({
    * arrived yet — and treating it as evidence is what rendered "Deploy your
    * workflow to see a preview" directly above a row reading `v1 (live)`.
    */
-  const showLoadingSkeleton = (isLoadingDeployedState || isAwaitingSnapshot) && !hasDeployedData
+  const showLoading = (isLoadingDeployedState || isAwaitingSnapshot) && !hasDeployedData
 
-  if (showLoadingSkeleton) {
+  if (showLoading) {
     return (
-      <div className='space-y-3'>
-        <div>
-          <div className='relative mb-[6.5px]'>
-            <Skeleton className='h-[16px] w-[90px]' />
-          </div>
-          <div className='h-[260px] w-full overflow-hidden rounded-sm border border-[var(--border)]'>
-            <Skeleton className='size-full rounded-none' />
-          </div>
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[60px]' />
-          <div className='h-[120px] w-full overflow-hidden rounded-sm border border-[var(--border)]'>
-            <Skeleton className='size-full rounded-none' />
-          </div>
-        </div>
+      <div className='flex py-8'>
+        <LoadingStatus>Loading deployment…</LoadingStatus>
       </div>
     )
   }
@@ -216,31 +172,32 @@ export function GeneralDeploy({
     <>
       <div className='space-y-3'>
         <div>
-          <div className='relative mb-[6.5px]'>
-            <Label className='block truncate pl-0.5 text-small'>
+          <div className='relative mb-2'>
+            <Label className='block truncate text-control font-medium'>
               {previewMode === 'selected' && selectedVersionInfo
                 ? formatVersionLabel(selectedVersionInfo.version, selectedVersionInfo.name)
                 : 'Live workflow'}
             </Label>
-            <div className={cn('absolute top-[-5px] right-0', !showToggle && 'invisible')}>
-              <ChipButtonGroup
+            <div className={cn('absolute -top-1.25 right-0', !showToggle && 'invisible')}>
+              <ChipSwitch
+                aria-label='Workflow version'
                 value={previewMode}
-                onValueChange={(val) =>
-                  setShowActiveDespiteSelection((val as PreviewMode) === 'active')
-                }
-              >
-                <ChipButtonGroupItem value='active'>Live</ChipButtonGroupItem>
-                <ChipButtonGroupItem value='selected' className='truncate'>
-                  {selectedVersionInfo
-                    ? formatVersionLabel(selectedVersionInfo.version, selectedVersionInfo.name)
-                    : `v${selectedVersion}`}
-                </ChipButtonGroupItem>
-              </ChipButtonGroup>
+                onChange={(mode) => setShowActiveDespiteSelection(mode === 'active')}
+                options={[
+                  { value: 'active', label: 'Live' },
+                  {
+                    value: 'selected',
+                    label: selectedVersionInfo
+                      ? formatVersionLabel(selectedVersionInfo.version, selectedVersionInfo.name)
+                      : `v${selectedVersion}`,
+                  },
+                ]}
+              />
             </div>
           </div>
 
           <div
-            className='relative h-[260px] w-full overflow-hidden rounded-sm border border-[var(--border)]'
+            className='relative h-65 w-full overflow-hidden rounded-sm border border-[var(--border)]'
             onWheelCapture={(e) => {
               if (e.ctrlKey || e.metaKey) return
               e.stopPropagation()
@@ -253,96 +210,78 @@ export function GeneralDeploy({
                     workflowState={workflowToShow}
                     height='100%'
                     width='100%'
-                    isPannable={true}
-                    defaultPosition={{ x: 0, y: 0 }}
                     defaultZoom={0.6}
                   />
                 </div>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      aria-label='See preview'
-                      type='button'
-                      variant='default'
-                      onClick={() => setShowExpandedPreview(true)}
-                      className='absolute right-[8px] bottom-2 z-10 size-[28px] cursor-pointer bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-3)]'
-                    >
-                      <Expand className='size-[14px]' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='top'>See preview</Tooltip.Content>
-                </Tooltip.Root>
+                <Chip
+                  aria-label='View preview'
+                  type='button'
+                  variant='border-shadow'
+                  size='sm'
+                  iconOnly
+                  onClick={() => setShowExpandedPreview(true)}
+                  className='absolute right-2 bottom-2 z-10'
+                  leftIcon={Eye}
+                />
               </>
             ) : (
-              <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
-                Deploy your workflow to see a preview
-              </div>
+              <EmptyLine className='p-3'>Deploy your workflow to see a preview</EmptyLine>
             )}
           </div>
         </div>
 
-        <div>
-          <Label className='mb-[6.5px] block pl-0.5 text-small'>Versions</Label>
-          <Versions
-            workflowId={workflowId}
-            versions={versions}
-            versionsLoading={versionsLoading}
-            isPromotingVersion={isPromotingVersion}
-            selectedVersion={selectedVersion}
-            onSelectVersion={handleSelectVersion}
-            onPromoteToLive={handlePromoteToLive}
-            onLoadDeployment={handleLoadDeployment}
-            onCompare={handleCompareVersion}
-          />
-        </div>
+        <Versions
+          workflowId={workflowId}
+          versions={versions}
+          versionsLoading={versionsLoading}
+          isPromotingVersion={isPromotingVersion}
+          selectedVersion={selectedVersion}
+          onSelectVersion={handleSelectVersion}
+          onPromoteToLive={handlePromoteToLive}
+          onLoadDeployment={handleLoadDeployment}
+          onCompare={handleCompareVersion}
+        />
       </div>
 
       <ChipConfirmModal
         open={showLoadDialog}
         onOpenChange={setShowLoadDialog}
-        srTitle='Load deployment'
         title='Load deployment'
         text={[
-          'Load ',
           {
             text: versionToLoadInfo
               ? formatVersionLabel(versionToLoadInfo.version, versionToLoadInfo.name)
               : `v${versionToLoad?.version}`,
             bold: true,
           },
-          '? ',
-          {
-            text: 'This will replace your current workflow.',
-            error: true,
-          },
+          ' replaces your current workflow',
+          ...(needsRedeployment ? [". Changes you haven't deployed are lost"] : []),
         ]}
         confirm={{
           label: 'Load deployment',
           onClick: confirmLoadDeployment,
-          pending: revertMutation.isPending,
+          pendingLabel: 'Loading…',
         }}
       />
 
       <ChipConfirmModal
         open={showPromoteDialog}
         onOpenChange={setShowPromoteDialog}
-        srTitle='Promote to live'
         title='Promote to live'
         text={[
-          'Promote ',
           {
             text: versionToPromoteInfo
               ? formatVersionLabel(versionToPromoteInfo.version, versionToPromoteInfo.name)
               : `v${versionToPromote?.version}`,
             bold: true,
           },
-          ' to live? It will become the active deployment and serve all API requests.',
+          ' goes live and serves all API requests',
         ]}
         confirm={{
           label: 'Promote to live',
           onClick: confirmPromoteToLive,
+          pendingLabel: 'Promoting…',
           variant: 'primary',
-          pending: isPromotingVersion,
         }}
       />
 
@@ -369,7 +308,6 @@ export function GeneralDeploy({
           srTitle='Workflow preview'
           aria-describedby={expandedPreviewDescriptionId}
           size='full'
-          className='h-[90vh] [&>div]:h-full'
         >
           <ChipModalHeader onClose={() => setShowExpandedPreview(false)}>
             {previewMode === 'selected' && selectedVersionInfo
@@ -378,9 +316,9 @@ export function GeneralDeploy({
           </ChipModalHeader>
           <ChipModalBody fullBleed>
             <p id={expandedPreviewDescriptionId} className='sr-only'>
-              Visual preview of the selected workflow version.
+              Visual preview of the selected workflow version
             </p>
-            <Preview workflowState={workflowToShow} autoSelectLeftmost />
+            <Preview workflowState={workflowToShow} />
           </ChipModalBody>
         </ChipModal>
       )}

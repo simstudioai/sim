@@ -282,6 +282,7 @@ export async function readLogDetail({
     // own log row. Join in the ones whose publisher opened them to consumers.
     if (Array.isArray(executionData?.traceSpans)) {
       await hydrateChildTraces(executionData.traceSpans as TraceSpan[], {
+        executionId: log.executionId,
         viewerUserId,
         omitTraceSpanContent: outlineTraceSpans,
       })

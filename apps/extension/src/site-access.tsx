@@ -41,7 +41,7 @@ export function PageAccessButton({ allowed, onAccessGranted }: PageAccessButtonP
       </Chip>
       {status === 'error' && (
         <span role='status' className='text-caption text-[var(--text-error)]'>
-          Could not enable page access. Try again.
+          Couldn't enable page access. Try again
         </span>
       )}
     </span>
@@ -97,7 +97,7 @@ function MeetSpeakersSwitch() {
   return (
     <div className='flex flex-col gap-1'>
       <div className='flex items-center justify-between gap-3'>
-        <Label htmlFor='meet-speakers'>Name Meet speakers in Sim meeting notes</Label>
+        <Label htmlFor='meet-speakers'>Show Meet speaker names in meeting notes</Label>
         <Switch
           id='meet-speakers'
           checked={on === true}
@@ -107,7 +107,7 @@ function MeetSpeakersSwitch() {
       </div>
       {failed && (
         <span role='status' className='text-caption text-[var(--text-error)]'>
-          Could not change this setting. Try again.
+          Couldn't change setting. Try again
         </span>
       )}
     </div>
@@ -153,10 +153,11 @@ export function SiteAccessDialog({ onClose, onAccessGranted }: SiteAccessDialogP
   }, [])
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a backdrop click on the native dialog; Escape closes it through onCancel
     <dialog
       ref={mountAccessDialog}
       aria-labelledby='page-access-title'
-      className='m-auto max-h-[85vh] w-[90vw] max-w-[440px] overflow-visible border-0 bg-transparent p-0 text-inherit backdrop:bg-black/10 backdrop:backdrop-blur-[2px]'
+      className='m-auto max-h-[85vh] w-[90vw] max-w-110 overflow-visible border-0 bg-transparent p-0 text-inherit backdrop:bg-[var(--scrim)]'
       onCancel={(event) => {
         event.preventDefault()
         onClose()
@@ -170,10 +171,10 @@ export function SiteAccessDialog({ onClose, onAccessGranted }: SiteAccessDialogP
           <span id='page-access-title'>Page access</span>
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='text-small text-[var(--text-muted)]'>
+          <p className='text-control text-[var(--text-muted)]'>
             {allowed
-              ? 'Allowed across websites.'
-              : 'Sim reads pages only when you attach them or send with Reference current page on.'}
+              ? 'Allowed across websites'
+              : 'Sim reads pages only when you attach them or send with Reference current page on'}
           </p>
           <PageAccessButton allowed={allowed} onAccessGranted={onAccessGranted} />
           <MeetSpeakersSwitch />

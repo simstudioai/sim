@@ -13,11 +13,11 @@ A workspace **Admin** configures the inbox. On Sim Cloud, the workspace needs a 
 
 On self-hosted deployments without billing, the inbox is on by default; set `INBOX_ENABLED=false` to turn it off. It appears in **Settings** only once `COPILOT_API_KEY` and `AGENTMAIL_API_KEY` are both set. See [self-hosted environment variables](/platform/self-hosting/environment-variables).
 
-Members' email tasks run with their own workspace permissions. An allowed external sender can submit read-only tasks only: no workflow runs, writes, or secret values.
+Members' email tasks run with their own workspace permissions. An allowed external sender can submit read-only tasks only: no workflow runs, connected accounts, writes, or secret values.
 
 ## Enable the inbox [#getting-started]
 
-1. Open **Settings → Sim Mailer** and turn the inbox on. Enter an **Email prefix**, or leave it blank to generate one.
+1. Open **Settings → Sim Mailer** and turn on **Email tasks**. Enter an **Email prefix**, or leave it blank to generate one, then select **Enable**.
 2. Copy the address shown under **Sim's email**.
 3. Configure allowed senders and secret access.
 
@@ -25,13 +25,15 @@ Members' email tasks run with their own workspace permissions. An allowed extern
   Changing the address creates a new inbox, and the old address stops accepting tasks immediately. Update any forwarding rules that use it.
 </Callout>
 
-Turning the inbox off keeps existing conversations and task history.
+Turning **Email tasks** off deletes the address and can't be undone. Existing tasks and their conversations are kept.
 
 ## Configure allowed senders [#allowed-senders]
 
-Workspace members are allowed by default. An Admin can add external addresses under **Allowed senders**. An external sender is not a workspace member and gets no workspace access.
+Workspace members are allowed by default. An Admin can add external addresses under **Allowed senders**. An external sender isn't a workspace member, but Sim answers their email from what every member can read in the workspace, so add only addresses you would share that with.
 
-Mail from anyone else is rejected. A sender is recognized only when the message passes SPF, DKIM, or DMARC for their domain, so mail from a domain that publishes none of these is rejected. Automated senders, rate limits, and a lapsed plan can also stop a task from being accepted.
+Replying to one of Sim's emails continues that conversation only for the person who started it. Another allowed sender's reply starts a new one.
+
+Mail from addresses that aren't allowed is rejected. A sender is recognized only when the message passes SPF, DKIM, or DMARC for their domain, so mail from a domain that publishes none of these is rejected. Automated senders, rate limits, and a lapsed plan can also stop a task from being accepted.
 
 ## Select secret access
 
@@ -61,15 +63,17 @@ Received tasks are listed in **Settings → Sim Mailer**, with search and a stat
 | --- | --- |
 | **Received** | Accepted and queued for processing |
 | **Processing** | Sim is working on the task |
-| **Completed** | Sim finished the task successfully; the list badge reads **Complete** |
-| **Failed** | The task encountered an execution error |
+| **Completed** | Sim finished the task |
+| **Failed** | The task hit an error |
 | **Rejected** | The message was blocked; inspect its rejection reason |
 
 A completed task doesn't guarantee the reply email was delivered; check the linked conversation. Failed tasks may also get an email describing the error.
 
 ## Continue the conversation [#conversations]
 
-Each new email task creates a conversation you can continue in Chat. Replying to Sim's email continues the same conversation if it still exists; otherwise a new one starts.
+Each new email task creates a conversation you can continue in Chat. Replying to Sim's email continues your conversation if it still exists; otherwise a new one starts.
+
+When you continue an external sender's conversation in Chat, Sim can't use your memory or past chats there, and the sender's next email starts a new conversation.
 
 ## Related docs
 

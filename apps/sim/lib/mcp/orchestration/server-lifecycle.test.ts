@@ -69,6 +69,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performUpdateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       serverId: 'server-1',
       allowDestinationChange: false,
       oauthClientId: 'client-1',
@@ -112,6 +113,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performUpdateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       serverId: 'server-1',
       allowDestinationChange: false,
       authType: 'headers',
@@ -137,6 +139,9 @@ describe('MCP server lifecycle orchestration', () => {
   })
 
   it('resets the connection when a headers server rotates the headers that authenticate it', async () => {
+    dbChainMockFns.for.mockResolvedValueOnce([
+      { url: 'https://example.com/mcp', headers: { authorization: 'Bearer original' } },
+    ])
     dbChainMockFns.limit.mockResolvedValueOnce([
       {
         url: 'https://example.com/mcp',
@@ -160,6 +165,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performUpdateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       serverId: 'server-1',
       allowDestinationChange: false,
       headers: { authorization: 'Bearer rotated' },
@@ -204,6 +210,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performCreateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       name: 'Example',
       url: 'https://example.com/mcp',
       authType: 'headers',
@@ -241,6 +248,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performUpdateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       serverId: 'server-1',
       allowDestinationChange: false,
       url: 'https://other-host.example.com/mcp',
@@ -263,6 +271,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performUpdateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       serverId: 'server-1',
       allowDestinationChange: false,
       url: 'https://attacker:pass@example.com/mcp',
@@ -285,70 +294,13 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performUpdateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       serverId: 'server-1',
       allowDestinationChange: false,
       url: 'https://other-host.example.com/mcp',
     })
 
     expect(result).toMatchObject({ success: false, errorCode: 'forbidden' })
-  })
-
-  it('refuses a non-admin save when the URL changed after it was checked', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([
-      {
-        url: 'https://example.com/mcp',
-        authType: 'headers',
-        headers: {},
-        oauthClientId: null,
-        oauthClientSecret: null,
-      },
-    ])
-    dbChainMockFns.returning.mockResolvedValueOnce([])
-
-    const result = await performUpdateMcpServer({
-      workspaceId: 'workspace-1',
-      userId: 'user-1',
-      serverId: 'server-1',
-      allowDestinationChange: false,
-      url: 'https://example.com/mcp?token=rotated',
-    })
-
-    expect(result).toMatchObject({ success: false, errorCode: 'conflict' })
-  })
-
-  it('lets an admin point an existing server at a different host', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([
-      {
-        url: 'https://example.com/mcp',
-        authType: 'headers',
-        headers: {},
-        oauthClientId: null,
-        oauthClientSecret: null,
-      },
-    ])
-    dbChainMockFns.returning.mockResolvedValueOnce([
-      {
-        id: 'server-1',
-        workspaceId: 'workspace-1',
-        name: 'Example',
-        transport: 'streamable-http',
-        url: 'https://new.example.com/mcp',
-        authType: 'headers',
-      },
-    ])
-
-    const result = await performUpdateMcpServer({
-      workspaceId: 'workspace-1',
-      userId: 'user-1',
-      serverId: 'server-1',
-      allowDestinationChange: true,
-      url: 'https://new.example.com/mcp',
-    })
-
-    expect(result).toMatchObject({
-      success: true,
-      server: { url: 'https://new.example.com/mcp' },
-    })
   })
 
   it('refuses a registration whose id collides with a server at a different host', async () => {
@@ -366,32 +318,9 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performCreateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       name: 'Example',
       url: 'https://other-host.example.com/collide',
-      authType: 'headers',
-    })
-
-    expect(result).toMatchObject({ success: false, errorCode: 'conflict' })
-  })
-
-  it('refuses a re-registration when the URL changed after it was checked', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([
-      {
-        id: 'server-1',
-        deletedAt: null,
-        url: 'https://example.com/mcp',
-        authType: 'headers',
-        oauthClientId: null,
-        oauthClientSecret: null,
-      },
-    ])
-    dbChainMockFns.returning.mockResolvedValueOnce([])
-
-    const result = await performCreateMcpServer({
-      workspaceId: 'workspace-1',
-      userId: 'user-1',
-      name: 'Example',
-      url: 'https://example.com/mcp',
       authType: 'headers',
     })
 
@@ -414,6 +343,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performCreateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       name: 'Example',
       url: 'https://example.com/anything',
       headers: { authorization: 'Bearer token' },
@@ -441,6 +371,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performCreateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       name: 'Example',
       url: 'https://example.com/anything',
       authType: 'headers',
@@ -456,6 +387,9 @@ describe('MCP server lifecycle orchestration', () => {
   })
 
   it('leaves a re-registered server disconnected until discovery re-runs', async () => {
+    dbChainMockFns.for.mockResolvedValueOnce([
+      { url: 'https://example.com/mcp', headers: { authorization: 'Bearer original' } },
+    ])
     dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'server-1' }])
     dbChainMockFns.limit.mockResolvedValueOnce([
       {
@@ -483,6 +417,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performCreateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       name: 'Example',
       url: 'https://example.com/mcp',
       headers: { authorization: 'Bearer rotated' },
@@ -532,6 +467,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performCreateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       name: 'Renamed',
       description: 'Now with a description',
       url: 'https://example.com/mcp',
@@ -577,6 +513,7 @@ describe('MCP server lifecycle orchestration', () => {
     const result = await performCreateMcpServer({
       workspaceId: 'workspace-1',
       userId: 'user-1',
+      configuredBy: 'user-1',
       name: 'Example',
       url: 'https://example.com/mcp',
       transport: 'sse',

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { INTEGRATIONS } from '@/lib/integrations'
 import { IntegrationBlockDetail } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail'
-import { IntegrationBlockDetailFallback } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail-fallback'
+import IntegrationBlockLoading from '@/app/workspace/[workspaceId]/integrations/[block]/loading'
 
 export async function generateMetadata({
   params,
@@ -29,7 +29,7 @@ export default async function IntegrationBlockPage({
 
   return (
     <PermissionAccessBoundary configKey='hideIntegrationsTab'>
-      <Suspense fallback={<IntegrationBlockDetailFallback workspaceId={workspaceId} />}>
+      <Suspense fallback={<IntegrationBlockLoading />}>
         <IntegrationBlockDetail integration={integration} workspaceId={workspaceId} />
       </Suspense>
     </PermissionAccessBoundary>

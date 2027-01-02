@@ -174,7 +174,7 @@ export async function fetchBabysitSnapshot(
   if (!snapshot.headRepoFullName || !snapshot.baseRepoFullName) {
     throw new BabysitGitHubError(
       'fork_pr',
-      'The pull request head or base repository is no longer available'
+      'The pull request head or base repository is unavailable'
     )
   }
   if (snapshot.headRepoFullName.toLowerCase() !== snapshot.baseRepoFullName.toLowerCase()) {

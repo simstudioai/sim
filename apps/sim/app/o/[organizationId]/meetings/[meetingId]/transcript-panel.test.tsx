@@ -13,6 +13,7 @@ import type { TranscriptRow } from '@/app/o/[organizationId]/meetings/[meetingId
 
 /** The real list draws only the rows in view, and there is no view here. */
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/transcript-list', () => ({
+  TIMESTAMP_COLUMN: 'w-14 shrink-0',
   TranscriptList: ({ rows }: { rows: TranscriptRow[] }) => (
     <ol>
       {rows.map((row) => (
@@ -48,6 +49,7 @@ const MEETING: Meeting = {
   outOfUsage: false,
   transcriptFullAtMs: null,
   transcriptRevision: 0,
+  callNotice: null,
   recorder: null,
 }
 
@@ -105,7 +107,7 @@ async function open(heard: LiveTranscript) {
 const search = () => container.querySelector('input')
 const shown = () => [...container.querySelectorAll('li')].map(({ textContent }) => textContent)
 const retry = () =>
-  [...container.querySelectorAll('button')].find(({ textContent }) => textContent === 'Retry')
+  [...container.querySelectorAll('button')].find(({ textContent }) => textContent === 'Try again')
 
 async function pressRetry() {
   act(() => retry()?.click())

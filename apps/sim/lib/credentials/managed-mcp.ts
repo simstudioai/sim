@@ -295,7 +295,7 @@ export async function loadScopedManagedMcpRuntimeCredential(
   const envelope = await decryptManagedMcpEnvelope(row.encryptedTokens)
   const client =
     connector.id === 'hubspot' || connector.id === 'zoom'
-      ? await loadPreregisteredClient(row.mcpServerId)
+      ? await loadPreregisteredClient(row.mcpServerId, row.serverUrl)
       : undefined
   if (envelope.configurationFingerprint !== client?.configurationFingerprint)
     throw new ManagedMcpCredentialError(
@@ -391,7 +391,7 @@ export async function persistManagedMcpCredential(params: {
       source.groupStatus !== 'active' ||
       source.linkedCredentialGroupId !== source.credentialGroupId
     ) {
-      throw new ManagedMcpCredentialError('Managed MCP connection is no longer available', 404)
+      throw new ManagedMcpCredentialError('Managed MCP connection not found', 404)
     }
     getManagedMcpConnector(source.managedConnectorId)
     if (source.managedConnectorId === 'zoom' && !(await isSearchProviderEnabled('zoom', scope)))
@@ -481,7 +481,7 @@ export async function persistManagedMcpCredential(params: {
       )
       .returning({ id: credentialGroupEnrollment.id })
     if (!updatedEnrollment) {
-      throw new ManagedMcpCredentialError('Managed MCP enrollment is no longer available', 404)
+      throw new ManagedMcpCredentialError('Managed MCP enrollment not found', 404)
     }
     return {
       connectionId,

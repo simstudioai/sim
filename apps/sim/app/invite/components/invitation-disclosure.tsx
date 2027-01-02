@@ -1,6 +1,10 @@
 import { AuthResourceIdentity, AuthResourceRow } from '@sim/auth-ui'
 import type { InvitationDetails, MyInvitation } from '@/lib/api/contracts/invitations'
+import { getPublicInvitationErrorMessage } from '@/lib/invitations/error-messages'
 import { InvitationWorkspaceAccess } from '@/app/invite/components/invitation-workspace-access'
+
+const BLOCKED_FALLBACK_MESSAGE =
+  "You can't join this organization yet. Ask the person who invited you."
 
 interface InvitationDisclosureProps {
   invitation: InvitationDetails
@@ -21,30 +25,30 @@ export function InvitationDisclosure({
   const organizationName =
     joinPreview?.organizationName ??
     (invitation.kind === 'organization' ? invitation.organizationName : null) ??
-    'the workspace’s organization'
+    "the workspace's organization"
 
   return (
     <div
       className={
         auth
           ? 'au:space-y-3 au:text-left au:text-[var(--auth-primary)] au:text-control'
-          : 'space-y-3 text-left text-small text-[var(--text-body)]'
+          : 'space-y-3 text-left text-sm text-[var(--text-primary)]'
       }
     >
       {outcome === 'will-join' && (
         <>
           <p>
-            You will join{' '}
+            You'll join{' '}
             <strong className={auth ? 'au:font-medium' : 'font-medium'}>{organizationName}</strong>{' '}
-            as an organization{' '}
+            as{' '}
             <strong className={auth ? 'au:font-medium' : 'font-medium'}>{invitation.role}</strong>.
-            This uses one organization seat.
+            This uses one seat.
           </p>
           {joinPreview && joinPreview.workspaceIdsToMove.length > 0 ? (
             <div>
               <p>
-                Your owned personal workspaces, including archived workspaces, will move into the
-                organization. Its administrators will be able to manage them:
+                Your personal workspaces, including archived ones, move into the organization, where
+                its admins can manage them:
               </p>
               <ul
                 className={auth ? 'au:mt-2 au:list-none' : 'mt-1 list-disc space-y-1 pl-5'}
@@ -71,27 +75,25 @@ export function InvitationDisclosure({
               </ul>
             </div>
           ) : (
-            <p>You have no personal workspaces to move into the organization.</p>
+            <p>None of your workspaces move.</p>
           )}
         </>
       )}
       {outcome === 'already-member' && (
         <p>
-          You already belong to this organization. Your organization role will stay the same. No
-          additional seat is used, and none of your personal workspaces will move.
+          You're already a member. Your role stays the same, no seat is used, and none of your
+          workspaces move.
         </p>
       )}
       {outcome === 'blocked' && (
         <p>
-          This invitation cannot currently be accepted. Try accepting to see what needs to be
-          resolved, or contact the person who invited you.
+          {joinPreview?.blockedReason
+            ? getPublicInvitationErrorMessage(joinPreview.blockedReason)
+            : BLOCKED_FALLBACK_MESSAGE}
         </p>
       )}
       {outcome === null && (
-        <p>
-          We could not load how this invitation affects your organization and personal workspaces.
-          Refresh the invitation to review these details before accepting.
-        </p>
+        <p>Couldn't load what this invitation changes. Refresh to review it before accepting.</p>
       )}
       {showWorkspaceAccess && invitation.grants.length > 0 && (
         <div className={auth ? 'au:space-y-2' : 'space-y-2'}>

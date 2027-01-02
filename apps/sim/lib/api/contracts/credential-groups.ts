@@ -257,7 +257,6 @@ export type CredentialGroupOAuthCallbackQuery = z.output<
 
 export const startSlackCredentialGroupConfigurationBodySchema = z
   .object({
-    slackBotCredentialId: z.string().uuid('Select a custom Slack bot').optional(),
     appId: z
       .string()
       .regex(/^A[A-Z0-9]+$/, 'Enter the Slack App ID')
@@ -268,8 +267,7 @@ export const startSlackCredentialGroupConfigurationBodySchema = z
       .regex(/^T[A-Z0-9]+$/, 'Enter the Slack workspace ID')
       .max(64)
       .optional(),
-    clientId: z.string().trim().min(1, 'Slack Client ID is required').max(256).optional(),
-    clientSecret: z.string().trim().min(1, 'Slack Client Secret is required').max(512).optional(),
+    /** Ignored: the server sets the scopes. Accepted so a tab open across a deploy still starts. */
     requiredScopes: z.array(z.string().trim().min(1).max(255)).min(1).max(100).optional(),
   })
   .strict()
@@ -555,20 +553,6 @@ export const updateCredentialGroupAccessContract = defineRouteContract({
 export type StartSlackCredentialGroupConfigurationBody = z.input<
   typeof startSlackCredentialGroupConfigurationBodySchema
 >
-
-export const startSlackCredentialGroupConfigurationContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/workspaces/[id]/credential-groups/[groupId]/slack-managed-users',
-  params: credentialGroupDetailParamsSchema,
-  body: startSlackCredentialGroupConfigurationBodySchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      authorizationUrl: z.string().url(),
-      state: z.string().min(1),
-    }),
-  },
-})
 
 export const slackCredentialGroupConfigurationCallbackContract = defineRouteContract({
   method: 'GET',

@@ -161,6 +161,11 @@ export interface ResponsesProviderConfig {
    * (DNS-rebinding/SSRF protection), or the global `fetch` for Sim's own deployment.
    */
   fetch: typeof fetch
+  /**
+   * Asks the vendor not to store the response. Reasoning then travels encrypted in the output
+   * items each tool turn sends back, so no turn depends on a stored one.
+   */
+  stateless?: boolean
 }
 
 /**
@@ -217,6 +222,7 @@ export async function executeResponsesProviderRequest(
   const basePayload: Record<string, unknown> = {
     model: config.modelName,
     stream: false,
+    ...(config.stateless ? { store: false } : {}),
   }
 
   /**
@@ -244,7 +250,7 @@ export async function executeResponsesProviderRequest(
    * request helpers below.
    */
   if (supportsReasoningEffort(config.capabilityModel ?? config.modelName)) {
-    if (isProviderConversationCaptureEnabled(request)) {
+    if (config.stateless || isProviderConversationCaptureEnabled(request)) {
       basePayload.include = ['reasoning.encrypted_content']
     }
     const hasExplicitEffort =

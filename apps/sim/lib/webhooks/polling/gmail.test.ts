@@ -38,6 +38,7 @@ const EXPIRED_HISTORY_ID = '30000'
 const WORKFLOW: WorkflowRecord = {
   id: 'gmail-listener',
   userId: 'gmail-owner',
+  ownerIsStandIn: false,
   workspaceId: 'gmail-workspace',
   folderId: null,
   sortOrder: 0,

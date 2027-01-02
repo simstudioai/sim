@@ -332,6 +332,7 @@ describe('Search-only members in PostgreSQL', () => {
       kind: 'organization',
       email,
       inviterId: ownerId,
+      senderHoldsGrants: true,
       organizationId,
       role: 'member',
       seatClass: 'search',
@@ -616,6 +617,7 @@ describe('Search-only members in PostgreSQL', () => {
       kind: 'workspace',
       email,
       inviterId: ownerId,
+      senderHoldsGrants: true,
       organizationId,
       role: 'member',
       grants: [{ workspaceId: teamWorkspaceId, permission: 'read' }],
@@ -629,7 +631,10 @@ describe('Search-only members in PostgreSQL', () => {
       })
     const pending = await getInvitationById(invited.invitationId)
     if (!pending) throw new Error('Expected the invitation')
-    expect(await getInvitationJoinPreview(memberId, pending)).toMatchObject({ outcome: 'blocked' })
+    expect(await getInvitationJoinPreview(memberId, pending)).toMatchObject({
+      outcome: 'blocked',
+      blockedReason: 'search-only-member',
+    })
     expect(await accept()).toEqual({ success: false, kind: 'search-only-member' })
     expect(await grantsOf(memberId)).toEqual([])
     expect((await getInvitationById(invited.invitationId))?.status).toBe('pending')
@@ -644,6 +649,7 @@ describe('Search-only members in PostgreSQL', () => {
       kind: 'organization',
       email: `${generateId().toLowerCase()}@search-only.test`,
       inviterId: ownerId,
+      senderHoldsGrants: true,
       organizationId,
       role: 'member',
       seatClass: 'search',
@@ -909,12 +915,17 @@ describe('Search-only members in PostgreSQL', () => {
     expect(
       await getWorkspaceCreationPolicy({
         userId: memberId,
+        grants: true,
         activeOrganizationId: organizationId,
         pinOrganization: true,
       })
     ).toMatchObject({ canCreate: false })
     expect(
-      await getWorkspaceCreationPolicy({ userId: memberId, activeOrganizationId: organizationId })
+      await getWorkspaceCreationPolicy({
+        userId: memberId,
+        grants: true,
+        activeOrganizationId: organizationId,
+      })
     ).toMatchObject({ canCreate: true, organizationId: null })
   })
 
@@ -924,6 +935,7 @@ describe('Search-only members in PostgreSQL', () => {
       kind: 'workspace',
       email,
       inviterId: ownerId,
+      senderHoldsGrants: true,
       organizationId,
       role: 'member',
       grants: [{ workspaceId: teamWorkspaceId, permission: 'read' }],

@@ -5,7 +5,7 @@ import { SIM_DOCS_URL, SIM_SITE_URL } from '@sim/utils/site'
 import type { NextConfig } from 'next'
 import { env } from './lib/core/config/env'
 import { isDev } from './lib/core/config/env-flags'
-import { FILE_DELIVERY_CSP_PATH_PATTERN, getMainCSPPolicy } from './lib/core/security/csp'
+import { getMainCSPPolicy } from './lib/core/security/csp'
 
 const skipSourceMaps = isTruthyEnv(env.NEXT_BUILD_SKIP_SOURCE_MAPS)
 
@@ -187,6 +187,8 @@ const nextConfig: NextConfig = {
       '@radix-ui/react-switch',
       '@radix-ui/react-slider',
       'streamdown',
+      '@sim/emcn',
+      '@sim/emcn/icons',
     ],
   },
   ...(isDev && {
@@ -363,8 +365,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // File routes preserve their representation CSP in withRouteHandler.
-        source: `/((?!workspace|chat|extension(?:/|$)|login|signup|${FILE_DELIVERY_CSP_PATH_PATTERN.slice(1)}$|$).*)`,
+        // A header set here replaces the route's own, so API paths are left out: withRouteHandler
+        // adds this policy to a response whose route set none, and keeps a delivered SVG's sandbox.
+        // The two routes that do not use withRouteHandler still get the policy here.
+        source:
+          '/((?!api/(?!health$|auth/webhook/stripe$)|workspace|chat|extension(?:/|$)|login|signup|$).*)',
         headers: [{ key: 'Content-Security-Policy', value: getMainCSPPolicy() }],
       },
     ]
@@ -442,6 +447,20 @@ const nextConfig: NextConfig = {
     redirects.push({
       source: '/workspace/:workspaceId/task/:chatId',
       destination: '/workspace/:workspaceId/chat/:chatId',
+      permanent: true,
+    })
+
+    /** The organization's Skills page was retired; its old links land on Home. */
+    redirects.push({
+      source: '/o/:organizationId/skills',
+      destination: '/o/:organizationId/home',
+      permanent: true,
+    })
+
+    /** An account's tool permissions moved into its app on Connect; old links land on Connect. */
+    redirects.push({
+      source: '/o/:organizationId/integrations/accounts/:credentialId',
+      destination: '/o/:organizationId/integrations',
       permanent: true,
     })
 

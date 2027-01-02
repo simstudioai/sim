@@ -13,7 +13,7 @@ export default async function DashboardsPage({ params }: DashboardsPageProps) {
   const { workspaceId } = await params
   return (
     <Suspense fallback={<DashboardsLoading />}>
-      <DashboardResource workspaceId={workspaceId} />
+      <DashboardResource workspaceId={workspaceId} title='Dashboard' />
     </Suspense>
   )
 }

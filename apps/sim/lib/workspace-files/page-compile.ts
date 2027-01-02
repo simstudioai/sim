@@ -119,9 +119,14 @@ function splitDocTabs(body: string): { intro: string; tabs: DocTab[] } {
       if (!fenceChar) fenceChar = char
       else if (char === fenceChar) fenceChar = null
     }
-    const heading = fenceChar ? null : line.match(/^# +(.+?)\s*$/)
-    if (heading) {
-      tabs.push({ title: heading[1], lines: [] })
+    const title = fenceChar
+      ? undefined
+      : line
+          .trimEnd()
+          .match(/^# (.*)$/)?.[1]
+          .trim()
+    if (title) {
+      tabs.push({ title, lines: [] })
       continue
     }
     ;(tabs.length > 0 ? tabs[tabs.length - 1].lines : intro).push(line)
@@ -198,7 +203,8 @@ const accordionItemsSchema = z
   )
   .min(1)
 
-const FENCE_OPEN = /^```(\S*)[ \t]*(.*)$/
+/** The lookahead refuses a line `.` cannot cross (it holds a lone `\r`) before the groups try every split. */
+const FENCE_OPEN = /^```(?=.*$)(\S*)[ \t]*(.*)$/
 
 function escapeHtml(value: string): string {
   return value

@@ -408,21 +408,6 @@ export const TrelloBlock: BlockConfig = {
         field: 'operation',
         value: ['trello_create_card', 'trello_update_card'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date or timestamp based on the user's description.
-The timestamp should be in ISO 8601 format: YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ.
-Examples:
-- "tomorrow" -> Calculate tomorrow's date in YYYY-MM-DD format
-- "next Friday" -> Calculate the next Friday in YYYY-MM-DD format
-- "in 3 days" -> Calculate 3 days from now in YYYY-MM-DD format
-- "end of month" -> Calculate the last day of the current month
-- "next week at 3pm" -> Calculate next week's date at 15:00:00Z
-
-Return ONLY the date/timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the due date (e.g. "next Friday", "in 2 weeks")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'dueComplete',
@@ -450,12 +435,6 @@ Return ONLY the date/timestamp string - no explanations, no extra text.`,
         field: 'operation',
         value: 'trello_create_card',
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Trello label IDs. Return ONLY the comma-separated values - no explanations, no extra text.',
-        placeholder: 'Describe the label IDs to include...',
-      },
     },
     {
       id: 'memberIds',
@@ -466,12 +445,6 @@ Return ONLY the date/timestamp string - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: 'trello_create_card',
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Trello member IDs. Return ONLY the comma-separated values - no explanations, no extra text.',
-        placeholder: 'Describe the member IDs to assign...',
       },
     },
     {
@@ -510,18 +483,6 @@ Return ONLY the date/timestamp string - no explanations, no extra text.`,
         field: 'operation',
         value: ['trello_create_card', 'trello_update_card'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date or timestamp based on the user's description.
-The timestamp should be in ISO 8601 format: YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ.
-Examples:
-- "today" -> Calculate today's date in YYYY-MM-DD format
-- "next Monday" -> Calculate the next Monday in YYYY-MM-DD format
-
-Return ONLY the date/timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the start date (e.g. "next Monday")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'updatePos',
@@ -544,12 +505,6 @@ Return ONLY the date/timestamp string - no explanations, no extra text.`,
         field: 'operation',
         value: 'trello_update_card',
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Trello label IDs. Return ONLY the comma-separated values - no explanations, no extra text.',
-        placeholder: 'Describe the label IDs to set...',
-      },
     },
     {
       id: 'updateMemberIds',
@@ -560,12 +515,6 @@ Return ONLY the date/timestamp string - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: 'trello_update_card',
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Trello member IDs. Return ONLY the comma-separated values - no explanations, no extra text.',
-        placeholder: 'Describe the member IDs to set...',
       },
     },
     {
@@ -589,17 +538,6 @@ Return ONLY the date/timestamp string - no explanations, no extra text.`,
         field: 'operation',
         value: 'trello_list_cards',
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date or timestamp based on the user's description.
-The timestamp should be in ISO 8601 format: YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ.
-Examples:
-- "1 week ago" -> Calculate the date 1 week ago in YYYY-MM-DD format
-
-Return ONLY the date/timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the start of the range (e.g. "1 week ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'cardBefore',
@@ -610,17 +548,6 @@ Return ONLY the date/timestamp string - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: 'trello_list_cards',
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date or timestamp based on the user's description.
-The timestamp should be in ISO 8601 format: YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ.
-Examples:
-- "today" -> Calculate today's date in YYYY-MM-DD format
-
-Return ONLY the date/timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the end of the range (e.g. "today")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -696,18 +623,6 @@ Return ONLY the date/timestamp string - no explanations, no extra text.`,
         field: 'operation',
         value: 'trello_get_actions',
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date or timestamp based on the user's description.
-The timestamp should be in ISO 8601 format: YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ.
-Examples:
-- "yesterday" -> Calculate yesterday's date in YYYY-MM-DD format
-- "1 week ago" -> Calculate the date 1 week ago in YYYY-MM-DD format
-
-Return ONLY the date/timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the start of the range (e.g. "1 week ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'before',
@@ -718,18 +633,6 @@ Return ONLY the date/timestamp string - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: 'trello_get_actions',
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date or timestamp based on the user's description.
-The timestamp should be in ISO 8601 format: YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ.
-Examples:
-- "today" -> Calculate today's date in YYYY-MM-DD format
-- "end of last month" -> Calculate the last day of the previous month
-
-Return ONLY the date/timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the end of the range (e.g. "today")...',
-        generationType: 'timestamp',
       },
     },
     {

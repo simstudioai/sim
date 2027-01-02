@@ -16,5 +16,5 @@ export function convertSquareBracketsToTwiML(twiml: string | undefined): string 
     return twiml
   }
   // Replace [Tag] with <Tag> and [/Tag] with </Tag>
-  return twiml.replace(/\[(\/?[^\]]+)\]/g, '<$1>')
+  return twiml.replace(/\[([^[\]]+)\]/g, '<$1>')
 }

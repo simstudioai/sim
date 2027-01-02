@@ -1,19 +1,20 @@
-import { createLogger } from '@sim/logger'
 import {
+  buildCampaignOptions,
   buildMailchimpUrl,
-  handleMailchimpError,
+  MAILCHIMP_ERROR_EXTRACTOR,
   type MailchimpCampaign,
 } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
-
-const logger = createLogger('MailchimpCreateCampaign')
 
 export interface MailchimpCreateCampaignParams {
   apiKey: string
   campaignType: string
   campaignSettings: string
   recipients?: string
+  variateSettings?: string
+  rssOptions?: string
+  tracking?: string
 }
 
 export interface MailchimpCreateCampaignResponse {
@@ -35,6 +36,7 @@ export const mailchimpCreateCampaignTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -60,7 +62,29 @@ export const mailchimpCreateCampaignTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'JSON object of recipients (e.g., {"list_id": "abc123"})',
+      description:
+        'JSON object of recipients (e.g., {"list_id": "abc123", "segment_opts": {"saved_segment_id": 123}})',
+    },
+    variateSettings: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'JSON object of A/B test settings, required for variate campaigns (e.g., {"winner_criteria": "opens", "subject_lines": ["A", "B"]})',
+    },
+    rssOptions: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'JSON object of RSS options, required for RSS campaigns (e.g., {"feed_url": "https://example.com/feed", "frequency": "daily"})',
+    },
+    tracking: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'JSON object of tracking options (e.g., {"opens": true, "html_clicks": true, "text_clicks": false})',
     },
   },
 
@@ -71,37 +95,13 @@ export const mailchimpCreateCampaignTool: ToolConfig<
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
-    body: (params) => {
-      const body: Record<string, unknown> = {
-        type: params.campaignType,
-      }
-
-      if (params.campaignSettings) {
-        try {
-          body.settings = JSON.parse(params.campaignSettings)
-        } catch (error) {
-          logger.warn('Failed to parse campaign settings', { error })
-        }
-      }
-
-      if (params.recipients) {
-        try {
-          body.recipients = JSON.parse(params.recipients)
-        } catch (error) {
-          logger.warn('Failed to parse recipients', { error })
-        }
-      }
-
-      return body
-    },
+    body: (params) => ({
+      type: params.campaignType,
+      ...buildCampaignOptions(params),
+    }),
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'create_campaign')
-    }
-
     const data = await response.json()
 
     return {

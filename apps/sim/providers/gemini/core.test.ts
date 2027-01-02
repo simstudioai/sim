@@ -2,6 +2,7 @@ import {
   ApiError,
   type GenerateContentParameters,
   type GenerateContentResponse,
+  GoogleGenAI,
 } from '@google/genai'
 import {
   providersConversationHistoryMock,
@@ -9,12 +10,12 @@ import {
 } from '@sim/testing/mocks/providers-conversation-history.mock'
 import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { isNonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import type { StreamingExecution } from '@/executor/types'
 import { executeGeminiRequest } from '@/providers/gemini/core'
-import type { ProviderRequest, ProviderResponse } from '@/providers/types'
+import type { ProviderRequest, ProviderResponse, ProviderToolConfig } from '@/providers/types'
 
 providersMock.MAX_TOOL_ITERATIONS = 5
 const mockCapture = providersConversationHistoryMockFns.mockCaptureProviderConversationStep
@@ -207,50 +208,61 @@ describe('Vertex Gemini request compatibility', () => {
     }
   })
 
-  it('prices Vertex-only catalog entries using the namespaced model ID', async () => {
-    const generateContent = vi.fn().mockResolvedValue(textTurn())
-    const result = await run('vertex/gemini-3.8-flash', generateContent)
+  describe('pricing', () => {
+    /** After the last scheduled Gemini Flash price change, so the result does not depend on the day. */
+    beforeEach(() => {
+      vi.setSystemTime(new Date('2027-02-01T00:00:00Z'))
+    })
 
-    expect(result.cost?.input).toBeCloseTo((800 * 0.75 + 200 * 0.075) / 1e6, 10)
-    expect(result.cost?.output).toBeCloseTo((100 * 3.75) / 1e6, 10)
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('prices Vertex-only catalog entries using the namespaced model ID', async () => {
+      const generateContent = vi.fn().mockResolvedValue(textTurn())
+      const result = await run('vertex/gemini-3.8-flash', generateContent)
+
+      expect(result.cost?.input).toBeCloseTo((800 * 1.5 + 200 * 0.15) / 1e6, 10)
+      expect(result.cost?.output).toBeCloseTo((100 * 7.5) / 1e6, 10)
+    })
+
+    it.each([false, true])(
+      'retains Vertex pricing when streaming with tools enabled: %s',
+      async (withTools) => {
+        const generateContentStream = vi.fn().mockImplementation(async function* () {
+          yield textTurn()
+        })
+        const result = (await executeGeminiRequest({
+          ai: { models: { generateContentStream } } as never,
+          model: 'gemini-3.8-flash',
+          providerType: 'vertex',
+          request: {
+            model: 'vertex/gemini-3.8-flash',
+            messages: [{ role: 'user', content: 'Hello' }],
+            stream: true,
+            ...(withTools
+              ? {
+                  tools: [
+                    {
+                      id: 'lookup',
+                      name: 'lookup',
+                      description: 'Look up a query',
+                      parameters: { type: 'object', properties: {}, required: [] },
+                    },
+                  ],
+                }
+              : {}),
+          },
+        })) as StreamingExecution
+        const reader = result.stream.getReader()
+        while (!(await reader.read()).done) {}
+        reader.releaseLock()
+
+        expect(result.execution.output.cost?.input).toBeCloseTo((800 * 1.5 + 200 * 0.15) / 1e6, 10)
+        expect(result.execution.output.cost?.output).toBeCloseTo((100 * 7.5) / 1e6, 10)
+      }
+    )
   })
-
-  it.each([false, true])(
-    'retains Vertex pricing when streaming with tools enabled: %s',
-    async (withTools) => {
-      const generateContentStream = vi.fn().mockImplementation(async function* () {
-        yield textTurn()
-      })
-      const result = (await executeGeminiRequest({
-        ai: { models: { generateContentStream } } as never,
-        model: 'gemini-3.8-flash',
-        providerType: 'vertex',
-        request: {
-          model: 'vertex/gemini-3.8-flash',
-          messages: [{ role: 'user', content: 'Hello' }],
-          stream: true,
-          ...(withTools
-            ? {
-                tools: [
-                  {
-                    id: 'lookup',
-                    name: 'lookup',
-                    description: 'Look up a query',
-                    parameters: { type: 'object', properties: {}, required: [] },
-                  },
-                ],
-              }
-            : {}),
-        },
-      })) as StreamingExecution
-      const reader = result.stream.getReader()
-      while (!(await reader.read()).done) {}
-      reader.releaseLock()
-
-      expect(result.execution.output.cost?.input).toBeCloseTo((800 * 0.75 + 200 * 0.075) / 1e6, 10)
-      expect(result.execution.output.cost?.output).toBeCloseTo((100 * 3.75) / 1e6, 10)
-    }
-  )
 
   it('echoes IDs and thought signatures for parallel same-name function calls', async () => {
     const functionCalls = [
@@ -449,5 +461,98 @@ describe('Gemini request with no user content', () => {
     expect(isNonRetryableExecutionError(error)).toBe(true)
     expect(classifyFailure(error)).toBe('user')
     expect(generateContent).not.toHaveBeenCalled()
+  })
+})
+
+describe('Gemini 4 cache writes', () => {
+  const lookup: ProviderToolConfig = {
+    id: 'lookup',
+    description: 'Look up a record',
+    params: {},
+    parameters: { type: 'object', properties: { key: { type: 'string' } }, required: [] },
+  }
+
+  /** The JSON body the Google SDK puts on the wire, and the URL it goes to. */
+  async function sentRequest(
+    model: string,
+    overrides: Partial<ProviderRequest> = {},
+    providerType: 'google' | 'vertex' = 'google'
+  ) {
+    const fetch = vi.fn(async (url: string | URL | Request, _init?: RequestInit) =>
+      String(url).includes('streamGenerateContent')
+        ? new Response(`data: ${JSON.stringify(textTurn())}\n\n`, {
+            headers: { 'Content-Type': 'text/event-stream' },
+          })
+        : Response.json(textTurn())
+    )
+    const ai = new GoogleGenAI({
+      apiKey: 'test-key',
+      vertexai: providerType === 'vertex',
+      httpOptions: { fetch: fetch as typeof globalThis.fetch },
+    })
+    const result = await executeGeminiRequest({
+      ai,
+      model,
+      providerType,
+      request: { model, messages: [{ role: 'user', content: 'Summarize this' }], ...overrides },
+    })
+    if ('stream' in result) for await (const _event of result.stream) continue
+    const [url, init] = fetch.mock.calls[0]
+    return { url: String(url), body: JSON.parse(String(init?.body)) }
+  }
+
+  it.each([
+    ['a single prompt', 'gemini-4-neon', {}],
+    ['a model whose id has no version', 'gemini-helium', {}],
+    ['a short system prompt', 'gemini-4-carbon', { systemPrompt: 'Be brief.' }],
+    ['a streamed answer', 'gemini-4-neon', { stream: true }],
+    [
+      'a long system prompt its caller says is used once',
+      'gemini-4-neon',
+      { systemPrompt: 'Rule. '.repeat(4_000), reusesPrompt: false },
+    ],
+  ])('turns them off for %s', async (_label, model, overrides) => {
+    const { body } = await sentRequest(model, overrides)
+
+    expect(body.cacheControl).toEqual({ mode: 'OFF' })
+    expect(body.contents).toEqual([{ role: 'user', parts: [{ text: 'Summarize this' }] }])
+  })
+
+  it.each([
+    ['a tool loop resends its prompt', { tools: [lookup] }],
+    [
+      'a conversation resends its history',
+      {
+        messages: [
+          { role: 'user' as const, content: 'Hi' },
+          { role: 'assistant' as const, content: 'Hello' },
+          { role: 'user' as const, content: 'Summarize this' },
+        ],
+      },
+    ],
+    ['the next turn of a new conversation will resend it', { reusesPrompt: true }],
+    ['a long system prompt is shared between runs', { systemPrompt: 'Rule. '.repeat(4_000) }],
+    [
+      'a long system prompt is the whole request',
+      { systemPrompt: 'Rule. '.repeat(4_000), messages: [] },
+    ],
+    ['a long system prompt is not in English', { systemPrompt: '規則を守る。'.repeat(1_000) }],
+  ])('leaves them on when %s', async (_label, overrides) => {
+    const { body } = await sentRequest('gemini-4-neon', overrides)
+
+    expect(body).not.toHaveProperty('cacheControl')
+  })
+
+  it('leaves older models, whose cache writes are free, as they were', async () => {
+    const { body } = await sentRequest('gemini-3.8-flash')
+
+    expect(body).not.toHaveProperty('cacheControl')
+  })
+
+  it('never sends the setting to Vertex AI, which does not accept it', async () => {
+    const { url, body } = await sentRequest('gemini-4-neon', {}, 'vertex')
+
+    expect(url).toContain('aiplatform')
+    expect(body).not.toHaveProperty('cacheControl')
   })
 })

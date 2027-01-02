@@ -1,4 +1,5 @@
 import { toStringOrNull } from '@sim/utils/coerce'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type { SplunkBaseParams, SplunkMessage, SplunkSavedSearch } from '@/tools/splunk/types'
 import type { ToolConfig } from '@/tools/types'
 
@@ -59,7 +60,7 @@ export const SPLUNK_JSON_OUTPUT_MODE = 'json'
 
 /** Normalize the user-supplied management URL (e.g. `https://splunk.example.com:8089`). */
 function normalizeBaseUrl(baseUrl: string): string {
-  const trimmed = baseUrl.trim().replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(baseUrl.trim())
   if (!trimmed) {
     throw new Error('Splunk base URL is required (e.g. https://splunk.example.com:8089)')
   }

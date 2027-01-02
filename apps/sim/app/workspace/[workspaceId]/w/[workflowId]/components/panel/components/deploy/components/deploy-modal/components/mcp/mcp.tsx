@@ -3,16 +3,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Badge,
-  Chip,
   ChipCombobox,
   ChipInput,
-  cn,
+  ChipModalField,
+  ChipTextarea,
   type ComboboxOption,
+  EmptyLine,
   Label,
-  Skeleton,
-  Textarea,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { LoadingStatus } from '@/components/ui'
 import { ApiClientError } from '@/lib/api/client/errors'
 import {
   extractDescriptionOverrides,
@@ -23,8 +23,6 @@ import {
 } from '@/lib/mcp/workflow-tool-schema'
 import type { InputFormatField } from '@/lib/workflows/types'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components/create-workflow-mcp-server-modal'
 import {
   useAddWorkflowMcpTool,
   useDeleteWorkflowMcpTool,
@@ -134,8 +132,6 @@ export function McpDeploy({
   onActiveServerChange,
 }: McpDeployProps) {
   const { workspaceId } = useWorkflowScope()
-  const { canAdmin } = useUserPermissionsContext()
-  const [showCreateModal, setShowCreateModal] = useState(false)
 
   const { data: servers = [], isLoading: isLoadingServers } = useWorkflowMcpServers(workspaceId)
   const addToolMutation = useAddWorkflowMcpTool()
@@ -283,20 +279,19 @@ export function McpDeploy({
     hasServerSelectionChanges ||
     (hasToolConfigurationChanges && selectedServerIdsForForm.length > 0)
 
-  // Explain the greyed Save when the tool name is valid but no server is chosen (and none is saved
-  // to remove) — the one disabled state with no inline guidance beside the field.
+  // Explain the greyed Save when the tool name is valid but no server is chosen (and none is
+  // saved to remove).
   const saveDisabledReason = useMemo(() => {
-    if (!canAdmin) return 'Only workspace admins can publish workflows as MCP tools'
     if (!toolName.trim() || toolNameError) return null
     if (selectedServerIdsForForm.length === 0 && selectedServerIds.length === 0) {
       return 'Select a server to save this tool'
     }
     return null
-  }, [canAdmin, toolName, toolNameError, selectedServerIdsForForm, selectedServerIds])
+  }, [toolName, toolNameError, selectedServerIdsForForm, selectedServerIds])
 
   useEffect(() => {
-    onCanSaveChange?.(canAdmin && hasChanges && !!toolName.trim() && !toolNameError)
-  }, [canAdmin, hasChanges, toolName, toolNameError, onCanSaveChange])
+    onCanSaveChange?.(hasChanges && !!toolName.trim() && !toolNameError)
+  }, [hasChanges, toolName, toolNameError, onCanSaveChange])
 
   useEffect(() => {
     onSaveDisabledReasonChange?.(saveDisabledReason)
@@ -307,7 +302,7 @@ export function McpDeploy({
   }, [selectedServerIdsForForm, onActiveServerChange])
 
   const handleSave = async () => {
-    if (!canAdmin || !toolName.trim() || toolNameError) return
+    if (!toolName.trim() || toolNameError) return
 
     const currentIds = new Set(selectedServerIds)
     const nextIds = new Set(selectedServerIdsForForm)
@@ -346,7 +341,7 @@ export function McpDeploy({
           logger.info(`Added workflow ${workflowId} as tool to server ${serverId}`)
         } catch (error) {
           const serverName = servers.find((s) => s.id === serverId)?.name || serverId
-          errors.push(`Failed to add to ${serverName}`)
+          errors.push(`Couldn't add to ${serverName}`)
           logger.error(`Failed to add tool to server ${serverId}:`, error)
         } finally {
           setPendingServerChanges((prev) => {
@@ -371,7 +366,7 @@ export function McpDeploy({
           removedIds.push(serverId)
         } catch (error) {
           const serverName = servers.find((s) => s.id === serverId)?.name || serverId
-          errors.push(`Failed to remove from ${serverName}`)
+          errors.push(`Couldn't remove from ${serverName}`)
           logger.error(`Failed to remove tool from server ${serverId}:`, error)
         } finally {
           setPendingServerChanges((prev) => {
@@ -413,11 +408,11 @@ export function McpDeploy({
                 })
                 addedEntries[serverId] = recreated
               } catch (recreateError) {
-                errors.push(`Failed to update on ${serverName}`)
+                errors.push(`Couldn't update on ${serverName}`)
                 logger.error(`Failed to re-add tool on server ${serverId}:`, recreateError)
               }
             } else {
-              errors.push(`Failed to update on ${serverName}`)
+              errors.push(`Couldn't update on ${serverName}`)
               logger.error(`Failed to update tool on server ${serverId}:`, error)
             }
           }
@@ -462,70 +457,31 @@ export function McpDeploy({
 
   const selectedServersLabel = useMemo(() => {
     const count = selectedServerIdsForForm.length
-    if (count === 0) return 'Select servers...'
+    if (count === 0)
+      return toolName.trim() ? 'Select servers' : 'Enter a tool name to select servers'
     if (count === 1) {
       const server = servers.find((s) => s.id === selectedServerIdsForForm[0])
       return server?.name || '1 server'
     }
     return `${count} servers selected`
-  }, [selectedServerIdsForForm, servers])
+  }, [selectedServerIdsForForm, servers, toolName])
 
   const isPending = pendingServerChanges.size > 0
 
   if (!isDeployed) {
-    return (
-      <div className='flex h-full items-center justify-center text-small text-[var(--text-muted)]'>
-        Deploy your workflow to add it as an MCP tool
-      </div>
-    )
+    return <EmptyLine>Deploy your workflow to add it as an MCP tool</EmptyLine>
   }
 
   if (isLoadingServers || (isLoadingDeployedState && !deployedState)) {
     return (
-      <div className='-mx-1 space-y-4 px-1'>
-        <div className='space-y-3'>
-          <div>
-            <Skeleton className='mb-[6.5px] h-[16px] w-[70px]' />
-            <Skeleton className='h-[34px] w-full rounded-sm' />
-          </div>
-          <div>
-            <Skeleton className='mb-[6.5px] h-[16px] w-[80px]' />
-            <Skeleton className='h-[34px] w-full rounded-sm' />
-          </div>
-          <div>
-            <Skeleton className='mb-[6.5px] h-[16px] w-[50px]' />
-            <Skeleton className='h-[34px] w-full rounded-sm' />
-          </div>
-        </div>
+      <div className='flex py-8'>
+        <LoadingStatus>Loading MCP servers…</LoadingStatus>
       </div>
     )
   }
 
   if (servers.length === 0) {
-    return (
-      <>
-        <div className='flex h-full flex-col items-center justify-center gap-3'>
-          <p className='text-small text-[var(--text-muted)]'>
-            {canAdmin
-              ? 'Create an MCP server to use your workflows as tools'
-              : 'Ask a workspace admin to create an MCP server for your workflows'}
-          </p>
-          {canAdmin && (
-            <Chip variant='primary' onClick={() => setShowCreateModal(true)}>
-              Create MCP server
-            </Chip>
-          )}
-        </div>
-        {canAdmin && (
-          <CreateWorkflowMcpServerModal
-            open={showCreateModal}
-            onOpenChange={setShowCreateModal}
-            workspaceId={workspaceId}
-            canChangeVisibility
-          />
-        )}
-      </>
-    )
+    return <EmptyLine>No MCP servers yet</EmptyLine>
   }
 
   return (
@@ -549,64 +505,55 @@ export function McpDeploy({
         />
       ))}
 
-      <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>Tool name</Label>
-        <ChipInput
-          value={toolName}
-          onChange={(e) => setToolName(e.target.value)}
-          placeholder='e.g., book_flight'
-          aria-invalid={!!toolNameError}
-          error={Boolean(toolNameError)}
-        />
-        <p
-          className={cn(
-            'mt-[6.5px] text-xs',
-            toolNameError ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]'
-          )}
-        >
-          {toolNameError ?? 'Use lowercase letters, numbers, and underscores only'}
-        </p>
-      </div>
+      <ChipModalField type='custom' flush required title='Tool name' error={toolNameError}>
+        {(aria) => (
+          <ChipInput
+            {...aria}
+            value={toolName}
+            onChange={(e) => setToolName(e.target.value)}
+            placeholder='book_flight'
+            error={Boolean(toolNameError)}
+          />
+        )}
+      </ChipModalField>
 
-      <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>Description</Label>
-        <Textarea
-          placeholder={
-            workflowDescriptionFallback
-              ? `Defaults to the workflow description: ${workflowDescriptionFallback}`
-              : 'Describe what this tool does...'
-          }
-          className='min-h-[100px] resize-none'
-          value={toolDescription}
-          onChange={(e) => setToolDescription(e.target.value)}
-        />
-      </div>
+      <ChipModalField type='custom' flush title='Description'>
+        {(aria) => (
+          <ChipTextarea
+            {...aria}
+            rows={4}
+            placeholder={
+              workflowDescriptionFallback
+                ? `Defaults to the workflow description: ${workflowDescriptionFallback}`
+                : undefined
+            }
+            value={toolDescription}
+            onChange={(e) => setToolDescription(e.target.value)}
+          />
+        )}
+      </ChipModalField>
 
       {inputFormat.length > 0 && (
-        <div>
-          <Label className='mb-[6.5px] block pl-0.5 text-small'>
-            Parameters ({inputFormat.length})
-          </Label>
+        <ChipModalField type='custom' flush title='Parameters'>
           <div className='flex flex-col gap-2'>
             {inputFormat.map((field) => (
               <div
                 key={field.name}
-                className='overflow-hidden rounded-sm border border-[var(--border-1)]'
+                className='overflow-hidden rounded-sm border border-[var(--border)]'
               >
-                <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
+                <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-1.25'>
                   <div className='flex min-w-0 flex-1 items-center gap-2'>
-                    <span className='block truncate text-sm text-[var(--text-tertiary)]'>
+                    <span className='block truncate text-sm text-[var(--text-muted)]'>
                       {field.name}
                     </span>
-                    <Badge variant='type' size='sm'>
-                      {field.type}
-                    </Badge>
+                    <Badge>{field.type}</Badge>
                   </div>
                 </div>
-                <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                <div className='rounded-b-sm border-t border-[var(--border)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                   <div className='flex flex-col gap-1.5'>
-                    <Label className='text-small'>Description</Label>
+                    <Label className='text-control'>Description</Label>
                     <ChipInput
+                      aria-label={`Description for ${field.name}`}
                       value={
                         parameterDescriptions[field.name] ??
                         startBlockDescriptions[field.name] ??
@@ -618,44 +565,39 @@ export function McpDeploy({
                           [field.name]: e.target.value,
                         }))
                       }
-                      placeholder={startBlockDescriptions[field.name] || `Describe ${field.name}`}
+                      placeholder={startBlockDescriptions[field.name]}
                     />
                   </div>
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </ChipModalField>
       )}
 
-      <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>Servers</Label>
+      <ChipModalField
+        type='custom'
+        flush
+        title='Servers'
+        hint={toolNameError ? 'Fix the tool name to select servers' : undefined}
+      >
         <ChipCombobox
           options={serverOptions}
           multiSelect
           multiSelectValues={selectedServerIdsForForm}
           onMultiSelectChange={handleServerSelectionChange}
-          placeholder='Select servers...'
+          placeholder='Select servers'
           searchable
-          searchPlaceholder='Search servers...'
-          disabled={!canAdmin || !toolName.trim() || !!toolNameError || isPending}
+          searchPlaceholder='Search servers…'
+          disabled={!toolName.trim() || !!toolNameError || isPending}
           overlayContent={
             <span className='truncate text-[var(--text-primary)]'>{selectedServersLabel}</span>
           }
         />
-        {!toolName.trim() ? (
-          <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
-            Enter a tool name to select servers
-          </p>
-        ) : toolNameError ? (
-          <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
-            Fix the tool name to select servers
-          </p>
-        ) : null}
-      </div>
+      </ChipModalField>
 
       {saveErrors.length > 0 && (
-        <div className='mt-[6.5px] flex flex-col gap-0.5'>
+        <div className='mt-2 flex flex-col gap-0.5'>
           {saveErrors.map((error) => (
             <p key={error} className='text-caption text-[var(--text-error)]'>
               {error}

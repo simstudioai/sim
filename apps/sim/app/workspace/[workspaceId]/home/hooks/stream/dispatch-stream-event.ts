@@ -1,5 +1,6 @@
 import { MothershipStreamV1EventType } from '@/lib/mothership/generated/mothership-stream-v1'
 import type { PersistedStreamEventEnvelope } from '@/lib/mothership/request/session/contract'
+import { INPUT_APPLIED_CODE } from '@/app/workspace/[workspaceId]/home/hooks/steer'
 import { handleCompleteEvent } from '@/app/workspace/[workspaceId]/home/hooks/stream/handle-complete-event'
 import { handleErrorEvent } from '@/app/workspace/[workspaceId]/home/hooks/stream/handle-error-event'
 import { handleResourceEvent } from '@/app/workspace/[workspaceId]/home/hooks/stream/handle-resource-event'
@@ -38,6 +39,13 @@ export function dispatchStreamEvent(
   ctx: StreamLoopContext,
   parsed: PersistedStreamEventEnvelope
 ): void {
+  if (
+    parsed.type === MothershipStreamV1EventType.error &&
+    parsed.payload.code === INPUT_APPLIED_CODE
+  ) {
+    ctx.state.inputApplied = true
+    return
+  }
   // The model is the single source of truth: fold every event into it first,
   // then run the handlers for their side effects (resource/query/preview) and
   // the snapshot flush, which serializes the model.

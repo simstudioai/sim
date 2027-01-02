@@ -23,7 +23,7 @@ import {
   SubBlockRowView,
   WorkflowBlockView,
 } from '@sim/workflow-renderer'
-import { wouldCreateCycle } from '@sim/workflow-types/workflow'
+import { isWorkflowBlockProtected, wouldCreateCycle } from '@sim/workflow-types/workflow'
 import {
   type Node,
   type NodeProps,
@@ -32,6 +32,7 @@ import {
 } from '@xyflow/react'
 import { isEqual } from 'es-toolkit'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
+import { toastError } from '@/lib/api/client/error-toast'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { createMcpToolId } from '@/lib/mcp/shared'
@@ -80,7 +81,7 @@ import {
   useScopedWorkflowId,
   useWorkflowScope,
 } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { ActionBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/action-bar/action-bar'
 import {
   useBlockProperties,
@@ -236,7 +237,7 @@ function getBlockSunset(
       return {
         status: 'legacy',
         kind: 'block',
-        tooltip: 'This is a legacy block. Click to upgrade',
+        tooltip: 'Legacy block. Click to upgrade',
         prompt: `The "${name}" block is legacy. ${migrationPrompt(name, target)}${hasModel ? ' Also pick a current, non-deprecated model.' : ''}`,
       }
     }
@@ -244,7 +245,7 @@ function getBlockSunset(
     return {
       status: 'deprecated',
       kind: 'block',
-      tooltip: 'This block is no longer supported. Click to replace',
+      tooltip: 'Unsupported block. Click to replace',
       prompt: target
         ? `The "${name}" block is no longer supported. ${migrationPrompt(name, target)}`
         : `The "${name}" block is no longer supported and has no direct successor. Replace it with current blocks that achieve the same result and rewire the connections.`,
@@ -267,7 +268,7 @@ function getBlockSunset(
       return {
         status: 'deprecated',
         kind: 'model',
-        tooltip: `${model} is no longer available. Click to switch models`,
+        tooltip: `${model} was retired. Click to switch models`,
         prompt: `The "${name}" block uses "${model}", which the provider has retired — calls to it now fail. Switch it to the latest equivalent model.`,
       }
     }
@@ -739,6 +740,8 @@ export const WorkflowBlock = memo(function WorkflowBlock({
 
   const userPermissions = useUserPermissionsContext()
   const canEditWorkflow = userPermissions.canEdit && !data.isWorkflowLocked
+  /** The action bar shows by role; while the connection is down its actions stay, disabled. */
+  const showActionBar = userPermissions.hasEditRole && !data.isWorkflowLocked
 
   const currentStoreBlock = currentWorkflow.getBlockById(id)
 
@@ -822,6 +825,9 @@ export const WorkflowBlock = memo(function WorkflowBlock({
    * deployment snapshot, a copilot edit).
    */
   const errorOutputEnabled = Boolean(currentBlock?.errorEnabled || hasErrorConnection)
+  const isProtected = useWorkflowStore(
+    useCallback((state) => isWorkflowBlockProtected(id, state.blocks), [id])
+  )
   const handleToggleErrorOutput = useCallback(
     (next: boolean) => {
       const store = useWorkflowStore.getState()
@@ -1308,10 +1314,13 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       childIsDeployed={childIsDeployed}
       childNeedsRedeploy={childNeedsRedeploy}
       isDeploying={isDeploying}
-      canAdmin={userPermissions.canAdmin}
+      canAdmin={userPermissions.hasAdminRole}
       onDeployChild={() => {
-        if (childWorkflowId && !isDeploying && userPermissions.canAdmin) {
-          deployChildWorkflow({ workflowId: childWorkflowId })
+        if (childWorkflowId && !isDeploying && userPermissions.hasAdminRole) {
+          deployChildWorkflow(
+            { workflowId: childWorkflowId },
+            { onError: (error) => toastError("Couldn't deploy workflow", error) }
+          )
         }
       }}
       sunsetStatus={sunset?.status}
@@ -1343,12 +1352,10 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       onSelect={handleClick}
       contentRef={contentRef}
       actionBar={
-        !data.isPreview && !data.isEmbedded ? (
+        !data.isPreview && !data.isEmbedded && showActionBar ? (
           <ActionBar
             blockId={id}
             blockType={type}
-            disabled={!canEditWorkflow}
-            variant='swell'
             isRunning={isExecuting}
             isWorkflowRunning={isWorkflowRunning}
           />
@@ -1361,7 +1368,9 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       hasErrorConnection={hasErrorConnection}
       errorOutputEnabled={errorOutputEnabled}
       onToggleErrorOutput={
-        canEditWorkflow && data.onSetErrorOutputEnabled ? handleToggleErrorOutput : undefined
+        canEditWorkflow && !isProtected && data.onSetErrorOutputEnabled
+          ? handleToggleErrorOutput
+          : undefined
       }
       highlightedHandles={highlightedHandles}
     />

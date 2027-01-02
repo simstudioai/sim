@@ -1,88 +1,105 @@
 'use client'
 
-import { Label, Switch, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ChipDropdown, Switch } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import type { UpdateMeetingSettingsBody } from '@/lib/api/contracts/meeting-settings'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+  type CallNotice,
+  callNoticeSchema,
+  type UpdateMeetingSettingsBody,
+} from '@/lib/api/contracts/meeting-settings'
 import { useMeetingSettings, useUpdateMeetingSettings } from '@/hooks/queries/meeting-settings'
+
+const CALL_NOTICE_LABELS: Record<CallNotice, string> = {
+  off: 'Off',
+  remind: 'Remind the person recording',
+  post: 'Post a notice in the call chat',
+}
 
 interface OrganizationMeetingsProps {
   organizationId: string
 }
 
 export function OrganizationMeetings({ organizationId }: OrganizationMeetingsProps) {
-  const { data: settings, error, isFetching, refetch } = useMeetingSettings(organizationId)
+  const meetingSettings = useMeetingSettings(organizationId)
+  const data = readableData(meetingSettings)
   const update = useUpdateMeetingSettings()
 
   const save = async (patch: UpdateMeetingSettingsBody) => {
     try {
       await update.mutateAsync({ organizationId, patch })
     } catch (updateError) {
-      toast.error(getErrorMessage(updateError, "Couldn't save meeting settings"))
+      toastError("Couldn't save meeting settings", updateError)
     }
   }
 
-  if (!settings) {
+  if (!data) {
     return (
       <SettingsPanel>
-        {error ? (
-          <SettingsQueryErrorState
-            variant='inline'
-            error={error}
-            fallback='Failed to load meeting settings'
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
-          />
-        ) : (
-          <SettingsEmptyState variant='inline'>Loading meeting settings</SettingsEmptyState>
+        {meetingSettings.error && (
+          <QueryLoadError query={meetingSettings} fallback="Couldn't load meeting settings" />
         )}
       </SettingsPanel>
     )
   }
 
+  const { settings, canPostNotice } = data
+  const callNotices = callNoticeSchema.options
+    .filter((notice) => notice !== 'post' || canPostNotice)
+    .map((notice) => ({ label: CALL_NOTICE_LABELS[notice], value: notice }))
+
   return (
     <SettingsPanel>
       <SettingsSection label='Sharing'>
-        <div className='flex items-center justify-between gap-3'>
-          <Label htmlFor='meeting-transcript-sharing'>Include transcripts in shared meetings</Label>
+        <SettingsRow
+          label='Share transcripts'
+          htmlFor='meeting-transcript-sharing'
+          description='Include transcripts in shared meetings'
+        >
           <Switch
             id='meeting-transcript-sharing'
             checked={settings.transcriptSharing}
             onCheckedChange={(transcriptSharing) => void save({ transcriptSharing })}
             disabled={update.isPending}
           />
-        </div>
+        </SettingsRow>
       </SettingsSection>
       <SettingsSection label='Recording'>
-        <div className='flex flex-col gap-4'>
-          <div className='flex items-center justify-between gap-3'>
-            <Label htmlFor='meeting-consent-reminder'>
-              Remind people to let others know before recording
-            </Label>
-            <Switch
-              id='meeting-consent-reminder'
-              checked={settings.consentReminder}
-              onCheckedChange={(consentReminder) => void save({ consentReminder })}
+        <SettingsRow
+          label='Recording notice'
+          description='Tell participants before recording starts'
+        >
+          <div className='w-60'>
+            <ChipDropdown
+              aria-label={`Recording notice: ${CALL_NOTICE_LABELS[settings.callNotice]}`}
+              align='start'
+              fullWidth
+              value={settings.callNotice}
+              onChange={(next) => {
+                const callNotice = callNoticeSchema.safeParse(next)
+                if (callNotice.success) void save({ callNotice: callNotice.data })
+              }}
               disabled={update.isPending}
+              options={callNotices}
             />
           </div>
-          <div className='flex items-center justify-between gap-3'>
-            <Label htmlFor='meeting-transcript-refinement'>
-              Transcribe meetings again after they end, for a more accurate transcript
-            </Label>
-            <Switch
-              id='meeting-transcript-refinement'
-              checked={settings.transcriptRefinement}
-              onCheckedChange={(transcriptRefinement) => void save({ transcriptRefinement })}
-              disabled={update.isPending}
-            />
-          </div>
-        </div>
+        </SettingsRow>
+        <SettingsRow
+          label='Re-transcribe'
+          htmlFor='meeting-transcript-refinement'
+          description='Transcribe again after the meeting for better accuracy'
+        >
+          <Switch
+            id='meeting-transcript-refinement'
+            checked={settings.transcriptRefinement}
+            onCheckedChange={(transcriptRefinement) => void save({ transcriptRefinement })}
+            disabled={update.isPending}
+          />
+        </SettingsRow>
       </SettingsSection>
     </SettingsPanel>
   )

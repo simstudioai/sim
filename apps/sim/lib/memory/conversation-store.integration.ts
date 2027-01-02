@@ -462,7 +462,7 @@ describe('conversation storage in Postgres', () => {
         expectedRevision: 1,
         encryptedState: 'stale',
       })
-    ).rejects.toThrow('Conversation no longer exists')
+    ).rejects.toThrow('Conversation not found')
     const [{ count }] = await connection`SELECT count(*)::int AS count FROM memory_item`
     expect(count).toBe(0)
     expect((await openAgentMemoryTurn(identity)).revision).toBe(0)

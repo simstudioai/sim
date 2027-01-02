@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  ChipTag,
+  Badge,
   CODE_LINE_HEIGHT_PX,
+  isImeKeyEvent,
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -15,7 +16,6 @@ import {
   CODE_PLACEHOLDER,
   type SchemaParameter,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor/custom-tool-schema'
-import type { useCodeGeneration } from '@/app/workspace/[workspaceId]/components/custom-tool-editor/use-custom-tool-generation'
 import {
   checkEnvVarTrigger,
   EnvVarDropdown,
@@ -29,8 +29,6 @@ import { CodeEditor } from '@/app/workspace/[workspaceId]/w/[workflowId]/compone
 interface CustomToolCodeFieldProps {
   value: string
   onChange: (value: string) => void
-  error: boolean
-  generation: ReturnType<typeof useCodeGeneration>
   schemaParameters: SchemaParameter[]
   workspaceId: string
   /**
@@ -70,13 +68,11 @@ function checkSchemaParamTrigger(
  * The code half of the custom tool editor: the available-parameters strip, the
  * JavaScript editor, and its three caret-anchored autocompletes (environment
  * variables, upstream block tags, and schema parameters). The surrounding
- * surface owns the section label, the "Generate" action, and the error message.
+ * surface owns the section label and the error message.
  */
 export function CustomToolCodeField({
   value,
   onChange,
-  error,
-  generation,
   schemaParameters,
   workspaceId,
   blockId,
@@ -95,26 +91,28 @@ export function CustomToolCodeField({
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 })
   const [schemaParamSelectedIndex, setSchemaParamSelectedIndex] = useState(0)
 
-  const busy = disabled || generation.isLoading || generation.isStreaming
   const resolvedMinHeight = schemaParameters.length > 0 ? '380px' : '420px'
 
-  /** Generation writes bypass `handleChange`, so close any open menu here instead. */
-  useEffect(() => {
-    if (!busy) return
-    setShowEnvVars(false)
-    setShowTags(false)
-    setShowSchemaParams(false)
-  }, [busy])
+  // Losing edit rights closes any open menu, so none reopens stale once editing resumes.
+  const [prevDisabled, setPrevDisabled] = useState(disabled)
+  if (disabled !== prevDisabled) {
+    setPrevDisabled(disabled)
+    if (disabled) {
+      setShowEnvVars(false)
+      setShowTags(false)
+      setShowSchemaParams(false)
+    }
+  }
 
   useEffect(() => {
     if (!showSchemaParams || schemaParamSelectedIndex < 0) return
     const element = schemaParamItemRefs.current?.get(schemaParamSelectedIndex)
-    element?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    element?.scrollIntoView({ block: 'nearest' })
   }, [schemaParamSelectedIndex, showSchemaParams])
 
   const handleChange = (newValue: string) => {
     onChange(newValue)
-    if (busy) return
+    if (disabled) return
 
     const container = codeEditorRef.current
     const textarea = container?.querySelector('textarea')
@@ -179,6 +177,7 @@ export function CustomToolCodeField({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Escape') {
       if (showEnvVars || showTags || showSchemaParams) {
         setShowEnvVars(false)
@@ -188,11 +187,6 @@ export function CustomToolCodeField({
         e.stopPropagation()
         return
       }
-    }
-
-    if (generation.isStreaming) {
-      e.preventDefault()
-      return
     }
 
     if (showSchemaParams && schemaParameters.length > 0) {
@@ -240,9 +234,7 @@ export function CustomToolCodeField({
         <div className='mb-2 flex flex-wrap items-center gap-1.5'>
           <span className='text-caption text-[var(--text-muted)]'>Available parameters:</span>
           {schemaParameters.map((param) => (
-            <ChipTag key={param.name} variant='gray'>
-              {param.name}
-            </ChipTag>
+            <Badge key={param.name}>{param.name}</Badge>
           ))}
         </div>
       )}
@@ -254,9 +246,8 @@ export function CustomToolCodeField({
           language='javascript'
           placeholder={CODE_PLACEHOLDER}
           minHeight={resolvedMinHeight}
-          error={error && !generation.isStreaming}
           highlightVariables={true}
-          disabled={busy}
+          disabled={disabled}
           onKeyDown={handleKeyDown}
           schemaParameters={schemaParameters}
         />
@@ -330,7 +321,7 @@ export function CustomToolCodeField({
             </PopoverAnchor>
             <PopoverContent
               maxHeight={240}
-              className='min-w-[280px]'
+              className='min-w-70'
               side='bottom'
               align='start'
               collisionPadding={6}
@@ -338,7 +329,7 @@ export function CustomToolCodeField({
               onCloseAutoFocus={(e) => e.preventDefault()}
             >
               <PopoverScrollArea>
-                <PopoverSection>Available Parameters</PopoverSection>
+                <PopoverSection>Available parameters</PopoverSection>
                 {schemaParameters.map((param, index) => (
                   <PopoverItem
                     key={param.name}
@@ -356,7 +347,7 @@ export function CustomToolCodeField({
                   >
                     <span className='flex-1 truncate'>{param.name}</span>
                     {param.type && param.type !== 'any' && (
-                      <span className='ml-auto text-micro text-[var(--text-muted-inverse)]'>
+                      <span className='ml-auto text-caption text-[var(--text-muted)]'>
                         {param.type}
                       </span>
                     )}

@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from 'react'
 import { Combobox, type ComboboxOption } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
@@ -82,7 +83,7 @@ export function TableSelector({
     [isPreview, disabled, setStoreValue]
   )
 
-  const errorMessage = error?.message
+  const errorMessage = error ? getUserFacingErrorMessage(error, "Couldn't load tables") : undefined
   const selectedLabel = options.find((option) => option.value === tableId)?.label ?? ''
   const workflowSearchHighlight = getWorkflowSearchLabelHighlight({
     activeSearchTarget,
@@ -96,13 +97,13 @@ export function TableSelector({
       options={options}
       value={tableId ?? undefined}
       onChange={handleChange}
-      placeholder={subBlock.placeholder || 'Select a table'}
+      placeholder={subBlock.placeholder || 'Select table'}
       disabled={disabled || isPreview}
       editable={false}
       isLoading={isLoading}
       error={errorMessage}
       searchable={options.length > 5}
-      searchPlaceholder='Search...'
+      searchPlaceholder='Search tables…'
       overlayContent={
         workflowSearchHighlight ? (
           <span className='block truncate'>

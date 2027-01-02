@@ -12,22 +12,24 @@ beforeEach(() => {
 })
 
 describe('shell theme', () => {
-  it('rejects theme reads from foreign documents and subframes', () => {
+  it('gives no theme to foreign documents and subframes', () => {
     const win = new BrowserWindow({})
     attachShellTheme(win as unknown as ElectronWindow)
-    const read = win.webContents.ipc.handle.mock.calls.find(
+    const read = win.webContents.ipc.on.mock.calls.find(
       ([channel]) => channel === 'shell:get-theme'
     )?.[1]
     if (!read) throw new Error('Missing theme handler')
-    const event = { sender: win.webContents, senderFrame: win.webContents.mainFrame }
+    const readFrom = (senderFrame: { url: string }) => {
+      const event = { sender: win.webContents, senderFrame, returnValue: undefined as unknown }
+      read(event)
+      return event.returnValue
+    }
     win.webContents.mainFrame.url = 'sim-shell://pages/offline.html?kind=dns'
     setShellTheme('light')
-    expect(read(event)).toBe('light')
-    expect(() => read({ ...event, senderFrame: { url: event.senderFrame.url } })).toThrow(
-      'Untrusted'
-    )
+    expect(readFrom(win.webContents.mainFrame)).toBe('light')
+    expect(readFrom({ url: win.webContents.mainFrame.url })).toBeNull()
     win.webContents.mainFrame.url = 'https://untrusted.example'
-    expect(() => read(event)).toThrow('Untrusted')
+    expect(readFrom(win.webContents.mainFrame)).toBeNull()
     win.on.mock.calls.find(([event]) => event === 'closed')?.[1]()
   })
 })

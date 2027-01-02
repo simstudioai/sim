@@ -407,6 +407,8 @@ export interface CopyWorkflowStateParams {
   targetWorkflowId: string
   targetWorkspaceId: string
   userId: string
+  /** See `workflow.ownerIsStandIn`: true when `userId` is not the person copying. */
+  ownerIsStandIn: boolean
   mode: 'create' | 'replace'
   now: Date
   /** Source workflow's deployed state (the only thing fork/promote copies). */
@@ -498,6 +500,7 @@ export async function copyWorkflowStateIntoTarget(
     targetWorkflowId,
     targetWorkspaceId,
     userId,
+    ownerIsStandIn,
     mode,
     now,
     sourceState,
@@ -725,6 +728,7 @@ export async function copyWorkflowStateIntoTarget(
     await tx.insert(workflow).values({
       id: targetWorkflowId,
       userId,
+      ownerIsStandIn,
       workspaceId: targetWorkspaceId,
       folderId: targetFolderId,
       sortOrder: sourceMeta.sortOrder,

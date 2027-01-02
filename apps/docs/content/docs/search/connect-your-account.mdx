@@ -5,14 +5,14 @@ description: Authorize your provider accounts and manage their Search connection
 
 import { Image } from '@/components/ui/image'
 
-After your admin adds a source in **Settings → Sources**, connect your own account in **Integrations**. This applies to admins too. A service source usually still requires your personal connection.
+After your admin adds a source in **Settings → Search sources**, connect your own account in **Connect**. This applies to admins too. A service source usually still requires your personal connection.
 
 ## Connect and verify
 
 1. Join the Sim organization through its invitation or SSO. Use the verified email required by the provider connection.
-2. Open **Integrations**, select the app, and choose its **Connect** button, such as **Connect Coda**.
-3. Complete authorization in the new tab. If the popup is blocked, allow it and select the button again.
-4. Return to **Search** or **Search → Assistant** and search for content your account can open. Read a result and follow its source link.
+2. Open **Connect** in the organization sidebar. Apps you have connected are under **Connected** and the rest under **Available**; search or pick a category to narrow the list. Select the app and choose **Connect**.
+3. If Sim lists the permissions the app asks for, review them and choose **Connect**. Complete authorization in the new tab. If the popup is blocked, allow it and select the button again.
+4. Return to **Home**, choose **Search** or **Assistant**, and search for content your account can open. Read a result and follow its source link.
 
 <Image
   src="/static/search/connect-account-details.png"
@@ -22,17 +22,17 @@ After your admin adds a source in **Settings → Sources**, connect your own acc
   variant="overview"
 />
 
-To connect another account of the same app, such as two Google Drive work accounts, open the app and choose **Add account**. You can connect up to five accounts per app, and Search looks across all of them.
+To connect another account of the same app, such as two Google Drive work accounts, open the app and choose **Connect**. You can connect up to five accounts per app, and Search looks across all of them.
 
 - Slack accounts must belong to your organization's connected workspace.
-- For another Confluence or Jira site on the same Atlassian login, choose **Add account** or **Reconnect** and pick the site. The site joins your existing account. Search reads up to four sites per Atlassian account in one search and notes when it leaves sites out.
+- For another Confluence or Jira site on the same Atlassian login, choose **Connect** or **Reconnect** and pick the site. The site joins your existing account. Search reads up to four sites per Atlassian account in one search and notes when it leaves sites out.
 - Each Notion workspace is its own account, so add one per workspace. If Sim asks you to reconnect first, reconnect your existing Notion account once, then add the other workspace.
 - Zoom, Lucid, and Databricks allow one account each.
-- If the provider signs you straight back into a connected account, sign in to the other account with the provider first, then choose **Add account** again.
+- If the provider signs you straight back into a connected account, sign in to the other account with the provider first, then choose **Connect** again.
 
 Reconnecting keeps the same account. To use a different one, add it as a new account or disconnect the old one first. If Sim asks you to reconnect before adding another account, it couldn't confirm which account an existing connection belongs to: reconnect that one, then add the other. Your organization and the provider must allow each account to authorize Sim.
 
-The connection is usable as soon as authorization completes. If a provider is missing, ask an admin to add it in **Sources**. `Not configured` means its app or deployment setup needs an admin's attention.
+The connection is usable as soon as authorization completes. If a provider is missing, ask an admin to add it in **Settings → Search sources**. **Not set up by your organization** means its app setup needs an admin's attention. **Disabled by your organization** means an admin turned it off. **Unavailable** means this deployment doesn't offer the provider right now.
 
 You do not choose repositories, channels, or labels during personal authorization. Member mode uses your provider access; service mode further restricts results with the admin's source settings.
 
@@ -46,7 +46,7 @@ You do not choose repositories, channels, or labels during personal authorizatio
 | Confluence service account | Connect Confluence. Both your account and the service connection must read the selected content. |
 | Coda | Connect personal Coda MCP. Service mode also verifies the parent document with its REST token. |
 | GitLab | No personal connection. Your verified Sim email must match current GitLab identity and permissions, or the admin's CSV mapping and project grant. |
-| [Generic Secrets, Member mode](/search/generic-secrets) | Open **Generic Secrets** in Integrations and save your own values for organization Home conversations. |
+| [Generic secrets, Member mode](/search/generic-secrets) | Open **Generic secrets** in **Connect** and save your own values for organization Home conversations. |
 
 Gmail, Calendar, and Drive have separate grants. Connecting one does not authorize the others. Except for GitLab's permission model, a service account restricts resources rather than replacing your personal connection.
 
@@ -54,7 +54,7 @@ Creating Jira sprints requires the Jira sprint permission. If creating a sprint 
 
 ## Tool permissions
 
-Open the app in **Integrations** and select an account. Apps with Assistant tools list a permission for each operation, with **Read-only tools** and **Write tools** controls to set a whole group:
+Open the app in **Connect** and select an account. Apps with Assistant tools list a permission for each operation, with **Read-only tools** and **Write tools** controls to set a whole group:
 
 | Preference | Behavior |
 | --- | --- |

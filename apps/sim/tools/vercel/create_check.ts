@@ -6,7 +6,8 @@ import type { VercelCheckResponse, VercelCreateCheckParams } from '@/tools/verce
 export const vercelCreateCheckTool: ToolConfig<VercelCreateCheckParams, VercelCheckResponse> = {
   id: 'vercel_create_check',
   name: 'Vercel Create Check',
-  description: 'Create a new deployment check',
+  description:
+    'Create a new deployment check. Vercel accepts this only from an integration (OAuth2) token; a personal access token gets a 400',
   version: '1.0.0',
   effect: 'write',
   oauth: VERCEL_CREDENTIAL_OAUTH,

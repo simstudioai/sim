@@ -70,6 +70,11 @@ export function isGoogleDownloadPolicyReason(reason: string): boolean {
   return DOWNLOAD_POLICY_REASONS.has(reason)
 }
 
+/** Whether a Google error reason reports a file too large for Drive to export, over 10 MB. */
+export function isGoogleExportSizeReason(reason: string): boolean {
+  return reason === 'exportSizeLimitExceeded'
+}
+
 /** Whether a Google error reason reports an exhausted rate or usage quota rather than a denial. */
 export function isGoogleQuotaReason(reason: string): boolean {
   return (

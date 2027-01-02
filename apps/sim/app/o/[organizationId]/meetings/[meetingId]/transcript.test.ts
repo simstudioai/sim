@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { TranscriptLine } from '@/lib/api/contracts/meetings'
 import {
+  matchingRows,
   meetingVoices,
   speakerName,
   transcriptRows,
+  transcriptText,
   type Voices,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
 
@@ -152,5 +154,37 @@ describe('who is speaking', () => {
       'Me',
       'Speaker 2',
     ])
+  })
+})
+
+describe('copying and searching', () => {
+  it('copies the rows as the page shows them: one outage once, and where it resumed', () => {
+    const text = transcriptText(
+      [
+        line(0, { text: 'hello' }),
+        line(1, { kind: 'gap', text: '', startMs: 2_000, endMs: 5_000 }),
+        others(2, null, { kind: 'gap', text: '', startMs: 3_000, endMs: 6_000 }),
+        others(3, 'Speaker 1', { capture: 2, text: 'back again' }),
+      ],
+      voices(['Speaker 1', 'Priya']),
+      null
+    )
+    expect(text).toBe(
+      [
+        '[0:00] Me: hello',
+        '[0:02] (not transcribed)',
+        '(resumed)',
+        '[0:03] Priya: back again',
+      ].join('\n')
+    )
+  })
+
+  it('finds a voice by its name as well as by what it said', () => {
+    const lines = [others(0, 'Speaker 1', { text: 'budget is fine' }), line(1, { text: 'ok' })]
+    const found = (search: string) =>
+      matchingRows(lines, voices(['Speaker 1', 'Priya']), search).map(({ key }) => key)
+    expect(found('priya budget')).toEqual(['line-0'])
+    expect(found('me ok')).toEqual(['line-1'])
+    expect(found('priya ok')).toEqual([])
   })
 })

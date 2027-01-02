@@ -1,10 +1,11 @@
 import type { GetItemizationsParams, SapConcurResponse } from '@/tools/sap_concur/types'
 import {
   baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
   transformSapConcurResponse,
-  trimRequired,
 } from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getItemizationsTool: InternalToolConfig<GetItemizationsParams, SapConcurResponse> = {
   id: 'sap_concur_get_itemizations',
@@ -14,48 +15,7 @@ export const getItemizationsTool: InternalToolConfig<GetItemizationsParams, SapC
   version: '1.0.0',
   effect: 'read',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     userId: {
       type: 'string',
       required: true,
@@ -82,17 +42,11 @@ export const getItemizationsTool: InternalToolConfig<GetItemizationsParams, SapC
     },
   },
   operation: {
-    input: (params) => {
-      const userId = trimRequired(params.userId, 'userId')
-      const contextType = trimRequired(params.contextType, 'contextType')
-      const reportId = trimRequired(params.reportId, 'reportId')
-      const expenseId = trimRequired(params.expenseId, 'expenseId')
-      return {
-        ...baseSapConcurInput(params),
-        path: `/expensereports/v4/users/${encodeURIComponent(userId)}/context/${encodeURIComponent(contextType)}/reports/${encodeURIComponent(reportId)}/expenses/${encodeURIComponent(expenseId)}/itemizations`,
-        method: 'GET',
-      }
-    },
+    input: (params) => ({
+      ...baseSapConcurInput(params),
+      path: `/expensereports/v4/users/${safeUrlPathSegment(params.userId, 'userId')}/context/${safeUrlPathSegment(params.contextType, 'contextType')}/reports/${safeUrlPathSegment(params.reportId, 'reportId')}/expenses/${safeUrlPathSegment(params.expenseId, 'expenseId')}/itemizations`,
+      method: 'GET',
+    }),
   },
   transformResponse: transformSapConcurResponse,
   outputs: {
@@ -152,12 +106,78 @@ export const getItemizationsTool: InternalToolConfig<GetItemizationsParams, SapC
             description: 'Has exceptions',
             optional: true,
           },
+          hasMissingReceiptDeclaration: {
+            type: 'boolean',
+            description: 'Has missing-receipt declaration',
+            optional: true,
+          },
+          isAutoCreated: { type: 'boolean', description: 'Auto-created', optional: true },
           isPersonalExpense: {
             type: 'boolean',
             description: 'Personal expense',
             optional: true,
           },
-          links: { type: 'array', description: 'HATEOAS links', optional: true },
+          isImageRequired: {
+            type: 'boolean',
+            description: 'Receipt image required',
+            optional: true,
+          },
+          isPaperReceiptRequired: {
+            type: 'boolean',
+            description: 'Paper receipt required',
+            optional: true,
+          },
+          imageCertificationStatus: {
+            type: 'string',
+            description: 'Receipt image certification status',
+            optional: true,
+          },
+          receiptImageId: {
+            type: 'string',
+            description: 'Receipt image identifier',
+            optional: true,
+          },
+          ereceiptImageId: {
+            type: 'string',
+            description: 'eReceipt image identifier',
+            optional: true,
+          },
+          ticketNumber: { type: 'string', description: 'Ticket number', optional: true },
+          exchangeRate: {
+            type: 'json',
+            description: 'Exchange rate {value, operation}',
+            optional: true,
+          },
+          fuelTypeListItem: {
+            type: 'json',
+            description: 'Fuel type list item {id, value, isValid}',
+            optional: true,
+          },
+          jptRouteId: {
+            type: 'string',
+            description: 'Japan Public Transport route id',
+            optional: true,
+          },
+          travelAllowance: { type: 'json', description: 'Travel allowance', optional: true },
+          expenseSourceIdentifiers: {
+            type: 'json',
+            description: 'Expense source identifiers',
+            optional: true,
+          },
+          links: {
+            type: 'array',
+            description: 'HATEOAS links',
+            optional: true,
+            items: {
+              type: 'json',
+              properties: {
+                rel: { type: 'string', description: 'Link relation' },
+                href: { type: 'string', description: 'Link URL' },
+                method: { type: 'string', description: 'HTTP method' },
+                isTemplated: { type: 'boolean', description: 'Whether href is a URI template' },
+              },
+            },
+          },
         },
       },
     },

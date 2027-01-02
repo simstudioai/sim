@@ -125,6 +125,13 @@ export interface ToolResponse {
    * status — a provider's 404 must never become the workflow API's status.
    */
   statusCode?: number
+  /** How long the provider that refused a call asked to be left alone, from its rate-limit headers. */
+  retryAfterMs?: number
+  /**
+   * Which of its limits a provider said the refused call went over, from its `RateLimit-Reason`
+   * header, as Atlassian names an app's quota apart from a site's.
+   */
+  rateLimitReason?: string
   resources?: MothershipResource[] // Resources to auto-open/show in UI
   largeValueKeys?: string[]
   fileKeys?: string[]
@@ -438,6 +445,14 @@ export interface ToolConfig<P = any, R = any> {
    * Usage is billed according to the pricing config.
    */
   hosting?: ToolHostingConfig<P>
+
+  /**
+   * Set on a tool without {@link hosting} whose own handler spends Sim's money and only reports it,
+   * on `output.cost`. A workflow run bills that through its execution ledger. A surface without
+   * one, such as a direct API call, must check the payer's usage limit before the call and record
+   * the cost after it, including on a failed call that reports one.
+   */
+  callerBillsCost?: boolean
 
   /**
    * Makes this tool's declared `timeout` param the execution deadline, in milliseconds.

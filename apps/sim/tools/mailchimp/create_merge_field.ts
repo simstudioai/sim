@@ -1,5 +1,9 @@
 import type { MailchimpMergeField } from '@/tools/mailchimp/types'
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import {
+  buildMailchimpUrl,
+  buildMergeFieldBody,
+  MAILCHIMP_ERROR_EXTRACTOR,
+} from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -9,6 +13,13 @@ export interface MailchimpCreateMergeFieldParams {
   listId: string
   mergeName: string
   mergeType: string
+  mergeTag?: string
+  mergeRequired?: boolean | string
+  mergePublic?: boolean | string
+  defaultValue?: string
+  helpText?: string
+  displayOrder?: number | string
+  mergeOptions?: string
 }
 
 export interface MailchimpCreateMergeFieldResponse {
@@ -30,6 +41,7 @@ export const mailchimpCreateMergeFieldTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -57,6 +69,49 @@ export const mailchimpCreateMergeFieldTool: ToolConfig<
       description:
         'The type of the merge field: "text", "number", "address", "phone", "date", "url", "imageurl", "radio", "dropdown", "birthday", or "zip"',
     },
+    mergeTag: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Merge tag used in campaigns and contact data (e.g., "COMPANY")',
+    },
+    mergeRequired: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Whether the field is required to import a contact',
+    },
+    mergePublic: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Whether the field is shown on the signup form',
+    },
+    defaultValue: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Default value used when the field is empty',
+    },
+    helpText: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Extra text to help the subscriber fill out the field',
+    },
+    displayOrder: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Position of the field on the signup form',
+    },
+    mergeOptions: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'JSON object of type-specific options (e.g., {"choices": ["Small", "Large"]} for a dropdown, {"date_format": "MM/DD/YYYY"} for a date)',
+    },
   },
 
   request: {
@@ -71,17 +126,13 @@ export const mailchimpCreateMergeFieldTool: ToolConfig<
       'Content-Type': 'application/json',
     }),
     body: (params) => ({
+      ...buildMergeFieldBody(params),
       name: params.mergeName,
       type: params.mergeType,
     }),
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'create_merge_field')
-    }
-
     const data = await response.json()
 
     return {

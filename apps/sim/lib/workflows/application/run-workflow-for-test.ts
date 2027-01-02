@@ -122,6 +122,7 @@ export async function runWorkflowForTest(
       {
         id: context.workflowId,
         userId: context.workflow.userId,
+        ownerIsStandIn: context.workflow.ownerIsStandIn,
         workspaceId: context.workspaceId,
         variables: context.workflow.variables || {},
       },

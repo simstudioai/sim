@@ -15,7 +15,7 @@ Organization roles, workspace roles, and credential grants control different kin
 
 An organization **Owner** or **Admin** automatically has **Admin** access to every workspace in that organization. A workspace **Admin** automatically administers its shared credentials: OAuth connections, service accounts, and workspace secrets.
 
-Inherited roles are locked in member lists. Their tooltip names the source, such as **Workspace owner** or **Organization admins are automatically workspace admins**. Change the role at its source; it cannot be lowered in a child resource's member list. Inheritance adds a role but does not bypass a permission-group restriction on an action.
+Inherited roles are locked in member lists. Their tooltip names the source, such as **Workspace owner** or **Organization admins are automatically workspace admins**. Change the role at its source; it cannot be lowered in a child resource's member list. [Permission groups](/platform/enterprise/access-control) can still restrict what a workspace **Admin** does, but not what an organization **Owner** or **Admin** does.
 
 Personal secrets belong to their owner. Workspace and organization Admin roles do not grant access to them. The Secrets editor can't share a personal secret; see [Secrets](/platform/credentials#scope-and-access).
 
@@ -134,8 +134,8 @@ An OAuth connection is someone's own login, so a workspace Admin's inherited rol
 
 For workspace secrets, Admin authority also allows revealing the value. A Credential Member can reveal it only when **Show value in logs and Chat** is enabled. Personal secrets do not inherit workspace Admin access. Among values a run may use, a workspace secret takes precedence over a personal secret with the same name; an inaccessible workspace value does not shadow an authorized personal value.
 
-See [Secrets](/platform/credentials) for management, runtime identity, and disclosure controls. [Credential Groups](/platform/connected-accounts) use separate organization account-pool grants.
+See [Secrets](/platform/credentials) for management, runtime identity, and disclosure controls. [Credential groups](/platform/connected-accounts) use separate organization account-pool grants.
 
 ## Permission groups
 
-On Enterprise plans, [permission groups](/platform/enterprise/access-control) restrict which models, integrations, tools, and platform actions people can use in each workspace. They never grant workspace membership or a credential role. To give specific people more, use [grants](/platform/enterprise/access-control#grants).
+On Enterprise plans, [permission groups](/platform/enterprise/access-control) restrict which models, integrations, tools, and platform actions people can use in each workspace. They never grant workspace membership or a credential role. To give specific people or workspaces more, use [grants](/platform/enterprise/access-control#grants).

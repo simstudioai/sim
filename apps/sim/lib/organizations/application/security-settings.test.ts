@@ -288,7 +288,7 @@ describe('organization session revocation', () => {
     queueTableRows(session, [])
     await expect(
       revokeOrganizationSessions.execute({ principal, input: { organizationId: 'org' } })
-    ).rejects.toThrow('Current session')
+    ).rejects.toThrow('This session is unavailable')
     expect(dbChainMockFns.delete).not.toHaveBeenCalled()
   })
   it('spares the current session, impersonation sessions and impersonator', async () => {

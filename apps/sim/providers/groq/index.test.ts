@@ -1,3 +1,5 @@
+import { groqSdkMock } from '@sim/testing/mocks/chat-completions-sdks.mock'
+import { openaiMockFns } from '@sim/testing/mocks/openai.mock'
 import { providersAttachmentsMock } from '@sim/testing/mocks/providers-attachments.mock'
 import {
   providersConversationHistoryMock,
@@ -11,19 +13,9 @@ import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProviderRequest } from '@/providers/types'
 
-const { mockCreate } = vi.hoisted(() => ({
-  mockCreate: vi.fn(),
-}))
-
 vi.mock('@/providers/conversation-history', () => providersConversationHistoryMock)
 
-vi.mock('groq-sdk', () => ({
-  Groq: vi.fn().mockImplementation(
-    class {
-      chat = { completions: { create: mockCreate } }
-    }
-  ),
-}))
+vi.mock('groq-sdk', () => groqSdkMock)
 
 vi.mock('@/providers', () => providersMock)
 
@@ -40,6 +32,7 @@ vi.mock('@/tools', () => toolsMock)
 import { groqProvider } from '@/providers/groq/index'
 
 providersMock.MAX_TOOL_ITERATIONS = 5
+const mockCreate = openaiMockFns.mockChatCompletionsCreate
 const mockCapture = providersConversationHistoryMockFns.mockCaptureProviderConversationStep
 const mockRecordUsage = providersConversationHistoryMockFns.mockRecordProviderConversationUsage
 const mockRecordError = providersConversationHistoryMockFns.mockRecordProviderConversationToolError

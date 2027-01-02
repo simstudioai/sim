@@ -1,3 +1,4 @@
+import { markFailureKind } from '@/lib/core/errors/failure-log'
 import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import {
   type PinnedConnectionPool,
@@ -15,6 +16,7 @@ import {
 } from '@/lib/knowledge/search/diagnostics'
 import {
   isGoogleDownloadPolicyReason,
+  isGoogleExportSizeReason,
   isGoogleQuotaReason,
   safeGoogleErrorReasons,
 } from '@/connectors/google-workspace/api-errors'
@@ -81,14 +83,18 @@ export class NativeRefusal extends NativeSearchError {
 /**
  * Google's refusal to export or download a file whose owner, shared drive or data-loss policy
  * disabled downloading for this user, with the provider's HTTP status when Google itself refused.
+ * Attributed to the provider: Google decided it from the file's own settings, never Sim.
  */
 export function googleDownloadRefusal(httpStatus?: number): NativeSearchError {
-  return new NativeSearchError(
-    'unavailable',
-    'The file owner has disabled downloading for viewers. Open the source.',
-    undefined,
-    httpStatus,
-    'provider_policy'
+  return markFailureKind(
+    new NativeSearchError(
+      'unavailable',
+      'The file owner has disabled downloading for viewers. Open the source.',
+      undefined,
+      httpStatus,
+      'provider_policy'
+    ),
+    'third_party_client'
   )
 }
 
@@ -96,8 +102,8 @@ export function googleDownloadRefusal(httpStatus?: number): NativeSearchError {
 export const NATIVE_SEARCH_REQUEST_BUDGET = 30
 /**
  * Response timeout for a request whose body the provider renders before it responds, such as a
- * Google Docs export or a Confluence page view: a large document can take longer than ten seconds
- * to start, and the read's own deadline already bounds the wait.
+ * Google Docs export: a large document can take longer than ten seconds to start, and the read's
+ * own deadline already bounds the wait.
  */
 export const NATIVE_DOCUMENT_BODY_TIMEOUT_MS = 15_000
 /** Decoded bytes allowed in any native provider response, including file downloads. */
@@ -222,6 +228,7 @@ export function createNativeClient(input: {
           /** Reading the small error body also returns a pooled connection for reuse. */
           let quotaExceeded = false
           let downloadRestricted = false
+          let exportTooLarge = false
           let providerMessages: string[] = []
           if (response.status === 403 && url.hostname.endsWith('.googleapis.com')) {
             const body = await response.json().catch(() => null)
@@ -233,6 +240,7 @@ export function createNativeClient(input: {
             quotaExceeded =
               error.status === 'RESOURCE_EXHAUSTED' || reasons.some(isGoogleQuotaReason)
             downloadRestricted = reasons.some(isGoogleDownloadPolicyReason)
+            exportTooLarge = reasons.some(isGoogleExportSizeReason)
             record({ providerReasons: safeGoogleErrorReasons(reasons) })
           } else if (
             (response.status === 400 || response.status === 422) &&
@@ -260,6 +268,14 @@ export function createNativeClient(input: {
             )
           }
           if (downloadRestricted) throw googleDownloadRefusal(response.status)
+          if (exportTooLarge)
+            throw new NativeSearchError(
+              'unavailable',
+              'This file is too large for Google to export (over 10 MB). Open the source.',
+              undefined,
+              response.status,
+              'provider_http_error'
+            )
           if (response.status === 401 || response.status === 403)
             throw new NativeSearchError(
               'reconnect',

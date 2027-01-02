@@ -23,11 +23,11 @@ import * as React from 'react'
 import { cn } from '../../lib/cn'
 import { chipFieldSurfaceClass, chipFieldTextClass } from '../chip/chrome'
 
-export interface ChipTextareaProps extends Omit<
+interface ChipTextareaProps extends Omit<
   React.TextareaHTMLAttributes<HTMLTextAreaElement>,
   'size'
 > {
-  /** Marks the field invalid; swaps the border to the error token. */
+  /** Marks the field invalid (`aria-invalid`); swaps the border to the error token. */
   error?: boolean
   /** Allows vertical user resizing. Off by default. */
   resizable?: boolean
@@ -47,8 +47,9 @@ export const ChipTextarea = React.forwardRef<HTMLTextAreaElement, ChipTextareaPr
     <textarea
       ref={ref}
       readOnly={viewOnly || readOnly}
+      aria-invalid={error || undefined}
       className={cn(
-        'w-full px-2 py-1.5 disabled:cursor-not-allowed disabled:opacity-50',
+        'w-full px-2 py-1.5 disabled:cursor-not-allowed disabled:opacity-40',
         chipFieldSurfaceClass,
         chipFieldTextClass,
         error ? 'border-[var(--text-error)]' : undefined,

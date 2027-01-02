@@ -221,7 +221,7 @@ describe('extractAndPersistCustomTools', () => {
       ])
     })
 
-    it("holds a write performed as no human to the workspace's group alone", async () => {
+    it("holds a write performed as no human to the workspace's group and grants", async () => {
       const result = await extractAndPersistCustomTools(
         await overwriteAndCreateState(),
         { workspaceId: governedWorkspaceId, subjectUserId: null, subjectHoldsGrants: false },

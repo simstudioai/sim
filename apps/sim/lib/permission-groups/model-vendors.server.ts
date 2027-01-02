@@ -3,7 +3,10 @@ import type { ModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
 interface ModelVendorSubject {
-  /** The person acting, or `null` for a caller with no person, such as an API key: the group alone. */
+  /**
+   * The person acting, or `null` for a caller with no person, such as an API key: the workspace's
+   * group and grants.
+   */
   userId: string | null
   workspaceId?: string | null
   organizationId?: string | null

@@ -11,6 +11,7 @@ import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissi
 import '@sim/testing/mocks/executor'
 
 import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing'
+import { getErrorMessage } from '@sim/utils/errors'
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
 const { mockResolveAutoModel } = vi.hoisted(() => ({
@@ -39,6 +40,7 @@ vi.mock('@/lib/model-router/resolve', () => ({
 import { BlockType } from '@/executor/constants'
 import { EvaluatorBlockHandler } from '@/executor/handlers/evaluator/handler'
 import type { ExecutionContext } from '@/executor/types'
+import { readTrustedExecutionCost } from '@/executor/utils/errors'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { executeProviderRequest } from '@/providers'
 import type { ProviderRequest } from '@/providers/types'
@@ -226,6 +228,12 @@ describe('EvaluatorBlockHandler', () => {
       })
     ).rejects.toThrow('Select an AWS credential for Bedrock')
     expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+  })
+
+  it('marks its prompt as used once, since it holds the content being graded', async () => {
+    await handler.execute(mockContext, mockBlock, admissionInputs)
+
+    expect(providerRequestBody().reusesPrompt).toBe(false)
   })
 
   it('keeps the AWS credential session off a fallback on another provider', async () => {
@@ -712,7 +720,7 @@ describe('EvaluatorBlockHandler', () => {
         answers,
         model: 'gemini-decision-2',
         tokens: { input: 10, output: 0, total: 10 },
-        cost: 0,
+        cost: { input: 0.001, output: 0, total: 0.001 },
       })
     }
 
@@ -907,12 +915,17 @@ describe('EvaluatorBlockHandler', () => {
       expect(result.results.tone.score).toBeCloseTo(2)
     })
 
-    it('fails when the model declines a metric', async () => {
+    it('fails when the model declines a metric, and still reports what the call cost', async () => {
       answer({ metric_1: { type: 'refusal' } })
 
-      await expect(
-        evaluate([{ name: 'safe', description: 'Safe?', type: 'passfail' }])
-      ).rejects.toThrow('gemini-decision-2 declined to answer metric "safe"')
+      const failure = await evaluate([
+        { name: 'safe', description: 'Safe?', type: 'passfail' },
+      ]).catch((error: unknown) => error)
+
+      expect(getErrorMessage(failure)).toContain(
+        'gemini-decision-2 declined to answer metric "safe"'
+      )
+      expect(readTrustedExecutionCost(failure)?.total).toBe(0.001)
     })
   })
 })

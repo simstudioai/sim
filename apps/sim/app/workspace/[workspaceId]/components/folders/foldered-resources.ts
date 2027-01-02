@@ -1,5 +1,3 @@
-import type { ComponentType } from 'react'
-import { Database, File as FileIcon, Table as TableIcon } from '@sim/emcn/icons'
 import type { FolderResourceType } from '@/lib/api/contracts/folders'
 import { folderListHref } from '@/app/workspace/[workspaceId]/components/folders/search-params'
 
@@ -16,8 +14,6 @@ export type FolderedHeaderResourceType = Extract<
 export interface FolderedResourceHeaderMeta {
   /** Root crumb label, and the page title at the workspace root. */
   rootLabel: string
-  /** Icon on the root crumb, which is also what opens the header's "Path" popover. */
-  rootIcon: ComponentType<{ className?: string }>
   /** Path segment of the list page under `/workspace/[workspaceId]/`. */
   listSegment: string
 }
@@ -33,9 +29,9 @@ export const FOLDERED_RESOURCE_HEADERS: Record<
   FolderedHeaderResourceType,
   FolderedResourceHeaderMeta
 > = {
-  file: { rootLabel: 'Files', rootIcon: FileIcon, listSegment: 'files' },
-  knowledge_base: { rootLabel: 'Knowledge bases', rootIcon: Database, listSegment: 'knowledge' },
-  table: { rootLabel: 'Tables', rootIcon: TableIcon, listSegment: 'tables' },
+  file: { rootLabel: 'Files', listSegment: 'files' },
+  knowledge_base: { rootLabel: 'Knowledge bases', listSegment: 'knowledge' },
+  table: { rootLabel: 'Tables', listSegment: 'tables' },
 }
 
 /**

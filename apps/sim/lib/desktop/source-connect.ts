@@ -17,11 +17,11 @@ export async function connectDesktopSource(
 ): Promise<DesktopOAuthConnectResult> {
   const bridge = getDesktopBridge()
   if (!bridge?.prepareSourceConnect || !bridge.beginSourceConnect || !bridge.cancelSourceConnect) {
-    throw new Error('Update the Sim desktop app to connect this account.')
+    throw new Error('Update the Sim desktop app to connect this account')
   }
   signal?.throwIfAborted()
   const requestId = await bridge.prepareSourceConnect()
-  if (!requestId) throw new Error('Could not start the connection. Try connecting again.')
+  if (!requestId) throw new Error("Couldn't start connection. Try connecting again")
   return new Promise((resolve, reject) => {
     const controller = new AbortController()
     let settled = false
@@ -39,23 +39,23 @@ export async function connectDesktopSource(
         reject(
           new Error(
             result?.error === 'cancelled' || result?.error === 'superseded'
-              ? 'Connection canceled. You can try again.'
+              ? 'Connection canceled'
               : result?.error === 'signin_required'
-                ? 'Sign in to Sim in your browser, then try connecting again.'
-                : 'Connection did not complete. Try connecting again.'
+                ? 'Sign in to Sim in your browser, then try connecting again'
+                : "Connection didn't complete. Try connecting again"
           )
         )
     }
     const abort = () => {
       void bridge.cancelSourceConnect?.(requestId).catch(() => undefined)
-      finish(undefined, new Error('Connection canceled. You can try again.'))
+      finish(undefined, new Error('Connection canceled'))
     }
     const unsubscribe = bridge.onOAuthConnectComplete((result) => {
       if (result.sourceRequestId === requestId) finish(result)
     })
     const timer = setTimeout(() => {
       void bridge.cancelSourceConnect?.(requestId).catch(() => undefined)
-      finish(undefined, new Error('Connection timed out. Try connecting again.'))
+      finish(undefined, new Error('Connection timed out. Try connecting again'))
     }, CONNECTION_TIMEOUT_MS)
     const notice = toast({
       message: 'Continue connecting in your browser',
@@ -76,8 +76,7 @@ export async function connectDesktopSource(
       .then(async () => {
         if (settled) return
         const opened = await bridge.beginSourceConnect!(requestId)
-        if (!opened)
-          finish(undefined, new Error('Could not open the browser. Try connecting again.'))
+        if (!opened) finish(undefined, new Error("Couldn't open browser. Try connecting again"))
       })
       .catch((error) => {
         void bridge.cancelSourceConnect?.(requestId).catch(() => undefined)

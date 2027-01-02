@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
-import { ChevronDown, cn, handleKeyboardActivation } from '@sim/emcn'
+import { cn, DisclosureChevron, handleKeyboardActivation, smoothScrollBehavior } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -112,7 +112,7 @@ function ConnectionItem({
         draggable
         onDragStart={(e) => onConnectionDragStart(e, connection)}
         className={cn(
-          'group flex h-[26px] cursor-grab items-center gap-2 rounded-lg px-1.5 text-sm active:cursor-grabbing hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]',
+          'group flex h-6.5 cursor-grab items-center gap-2 rounded-lg px-1.5 text-sm active:cursor-grabbing hover-hover:bg-[var(--surface-hover)]',
           hasFields && 'cursor-pointer'
         )}
         onClick={() => hasFields && onToggleExpand(connection.id)}
@@ -125,19 +125,12 @@ function ConnectionItem({
         <span
           className={cn(
             'truncate',
-            'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
+            'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
           )}
         >
           {connection.name}
         </span>
-        {hasFields && (
-          <ChevronDown
-            className={cn(
-              'size-[8px] shrink-0 text-[var(--text-tertiary)] transition-transform duration-100 group-hover:text-[var(--text-primary)]',
-              !isExpanded && '-rotate-90'
-            )}
-          />
-        )}
+        {hasFields && <DisclosureChevron expanded={isExpanded} />}
       </div>
 
       {isExpanded && hasFields && (
@@ -213,7 +206,7 @@ export function ConnectionBlocks({ connections }: ConnectionBlocksProps) {
 
             scrollContainer.scrollTo({
               top: scrollOffset,
-              behavior: 'smooth',
+              behavior: smoothScrollBehavior(),
             })
           }
         }, 0)

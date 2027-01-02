@@ -1,8 +1,20 @@
 'use client'
 
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ACCESS_REQUEST_LIST_PAGE_SIZE } from '@/lib/access-requests/constants'
-import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
+import {
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import {
+  ACCESS_REQUEST_LIST_PAGE_SIZE,
+  ACCESS_REQUEST_MAX_OFFSET,
+} from '@/lib/access-requests/constants'
+import type {
+  AccessRequestApplyOutcome,
+  AccessRequestGrantPlace,
+} from '@/lib/access-requests/schemas'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type AccessRequestRecord,
@@ -30,6 +42,7 @@ import { accessGrantKeys, hasKeyPrefix } from '@/hooks/queries/utils/access-gran
 import {
   ACCESS_REQUESTS_STALE_TIME,
   accessRequestKeys,
+  type DiscoveryPagesQuery,
 } from '@/hooks/queries/utils/access-request-keys'
 import { invalidateWorkspaceUsage } from '@/hooks/queries/utils/invalidate-usage'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
@@ -46,39 +59,60 @@ function invalidateBudgetOfRequest(queryClient: QueryClient, request: AccessRequ
 }
 export const ACCESS_REQUEST_PAGE_SIZE = ACCESS_REQUEST_LIST_PAGE_SIZE
 
+/**
+ * The offset of the page after `pages`: every row loaded so far. None once the last page says it
+ * was the end, or past the furthest offset the API accepts.
+ */
+function nextOffset<Page extends { hasMore: boolean }>(
+  pages: Page[],
+  rowCount: (page: Page) => number
+): number | undefined {
+  if (!pages[pages.length - 1]?.hasMore) return undefined
+  const offset = pages.reduce((sum, page) => sum + rowCount(page), 0)
+  return offset <= ACCESS_REQUEST_MAX_OFFSET ? offset : undefined
+}
+
+/**
+ * After a discovery read, refreshes the gates a workspace's discovery reflects: its permission
+ * config, and its usage and credit gates when an admin-raised limit is in play.
+ */
+function refreshDiscoveryGates(queryClient: QueryClient, query: DiscoverAccessRequestsQuery) {
+  if (query.kind === 'workspace') {
+    void queryClient.refetchQueries(
+      {
+        queryKey: permissionGroupKeys.userConfig(query.workspaceId),
+        exact: true,
+        type: 'active',
+        stale: true,
+      },
+      { cancelRefetch: false }
+    )
+    const usageKey = workspaceUsageKeys.gate(query.workspaceId)
+    const usage = queryClient.getQueryData<WorkspaceUsageGate>(usageKey)
+    if (usage?.isExceeded && isAdminRaisedScope(usage.scope)) {
+      void queryClient.refetchQueries(
+        { queryKey: usageKey, exact: true, type: 'active', stale: true },
+        { cancelRefetch: false }
+      )
+    }
+    const creditKey = workspaceUsageKeys.creditAvailability(query.workspaceId)
+    const credit = queryClient.getQueryData<WorkspaceCreditAvailability>(creditKey)
+    if (isAdminRaisedScope(credit?.scope)) {
+      void queryClient.refetchQueries(
+        { queryKey: creditKey, exact: true, type: 'active', stale: true },
+        { cancelRefetch: false }
+      )
+    }
+  }
+}
+
 export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, enabled = true) {
   const queryClient = useQueryClient()
   return useQuery({
     queryKey: accessRequestKeys.discovery(query),
     queryFn: async ({ signal }) => {
       const result = await requestJson(discoverAccessRequestsContract, { query, signal })
-      if (query.kind === 'workspace') {
-        void queryClient.refetchQueries(
-          {
-            queryKey: permissionGroupKeys.userConfig(query.workspaceId),
-            exact: true,
-            type: 'active',
-            stale: true,
-          },
-          { cancelRefetch: false }
-        )
-        const usageKey = workspaceUsageKeys.gate(query.workspaceId)
-        const usage = queryClient.getQueryData<WorkspaceUsageGate>(usageKey)
-        if (usage?.isExceeded && isAdminRaisedScope(usage.scope)) {
-          void queryClient.refetchQueries(
-            { queryKey: usageKey, exact: true, type: 'active', stale: true },
-            { cancelRefetch: false }
-          )
-        }
-        const creditKey = workspaceUsageKeys.creditAvailability(query.workspaceId)
-        const credit = queryClient.getQueryData<WorkspaceCreditAvailability>(creditKey)
-        if (isAdminRaisedScope(credit?.scope)) {
-          void queryClient.refetchQueries(
-            { queryKey: creditKey, exact: true, type: 'active', stale: true },
-            { cancelRefetch: false }
-          )
-        }
-      }
+      refreshDiscoveryGates(queryClient, query)
       return result
     },
     enabled:
@@ -89,72 +123,117 @@ export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, en
   })
 }
 
-export function useMyAccessRequests(
-  scope: AccessRequestScope,
-  offset = 0,
-  requestId?: string,
-  enabled = true
-) {
+/**
+ * Polls a paged list only while its first page alone is loaded. TanStack refetches every loaded
+ * page in turn, so a list paged further would re-read all of them each tick; mutations still
+ * invalidate it.
+ */
+function pollWhileOnePage(pages: readonly unknown[] | undefined) {
+  return (pages?.length ?? 1) > 1 ? false : ACCESS_REQUESTS_POLL_INTERVAL
+}
+
+/** The requestable catalog a page at a time, for the settings Browse list. */
+export function useDiscoverAccessRequestPages(query: DiscoveryPagesQuery) {
+  const queryClient = useQueryClient()
+  return useInfiniteQuery({
+    queryKey: accessRequestKeys.discoveryPages(query),
+    queryFn: async ({ pageParam, signal }) => {
+      const result = await requestJson(discoverAccessRequestsContract, {
+        query: { ...query, offset: pageParam },
+        signal,
+      })
+      refreshDiscoveryGates(queryClient, query)
+      return result
+    },
+    initialPageParam: 0,
+    getNextPageParam: (_lastPage, pages) => nextOffset(pages, (page) => page.entries.length),
+    enabled: Boolean(query.kind === 'workspace' ? query.workspaceId : query.organizationId),
+    staleTime: ACCESS_REQUESTS_STALE_TIME,
+    refetchInterval: (query) =>
+      query.state.data?.pages[0]?.organizationId === null
+        ? false
+        : pollWhileOnePage(query.state.data?.pages),
+  })
+}
+
+/** One of the viewer's requests, by id. */
+export function useMyAccessRequests(scope: AccessRequestScope, requestId: string) {
   return useQuery({
-    queryKey: accessRequestKeys.mine(scope, offset, requestId),
+    queryKey: accessRequestKeys.mine(scope, requestId),
     queryFn: ({ signal }) =>
       requestJson(listMyAccessRequestsContract, {
-        query: {
-          ...scope,
-          offset,
-          limit: ACCESS_REQUEST_PAGE_SIZE,
-          ...(requestId ? { requestId } : {}),
-        },
+        query: { ...scope, offset: 0, limit: ACCESS_REQUEST_PAGE_SIZE, requestId },
         signal,
       }),
-    enabled:
-      Boolean(scope.kind === 'workspace' ? scope.workspaceId : scope.organizationId) && enabled,
+    enabled: Boolean(scope.kind === 'workspace' ? scope.workspaceId : scope.organizationId),
     staleTime: ACCESS_REQUESTS_STALE_TIME,
     refetchInterval: ACCESS_REQUESTS_POLL_INTERVAL,
   })
 }
 
-export function useOrganizationAccessRequests(
+/** The viewer's requests a page at a time, for the settings list. */
+export function useMyAccessRequestPages(scope: AccessRequestScope, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: accessRequestKeys.minePages(scope),
+    queryFn: ({ pageParam, signal }) =>
+      requestJson(listMyAccessRequestsContract, {
+        query: { ...scope, offset: pageParam, limit: ACCESS_REQUEST_PAGE_SIZE },
+        signal,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (_lastPage, pages) => nextOffset(pages, (page) => page.requests.length),
+    enabled:
+      Boolean(scope.kind === 'workspace' ? scope.workspaceId : scope.organizationId) && enabled,
+    staleTime: ACCESS_REQUESTS_STALE_TIME,
+    refetchInterval: (query) => pollWhileOnePage(query.state.data?.pages),
+  })
+}
+
+/** An organization's requests a page at a time, for the review list. */
+export function useOrganizationAccessRequestPages(
   organizationId: string,
-  offset = 0,
-  status: AccessRequestStatus | 'all' = 'pending',
-  search = ''
+  status: AccessRequestStatus | 'all',
+  search: string
 ) {
-  return useQuery({
-    queryKey: accessRequestKeys.organization(organizationId, offset, status, search),
-    queryFn: ({ signal }) =>
+  return useInfiniteQuery({
+    queryKey: accessRequestKeys.organizationPages(organizationId, status, search),
+    queryFn: ({ pageParam, signal }) =>
       requestJson(listOrganizationAccessRequestsContract, {
         params: { id: organizationId },
         query: {
-          offset,
+          offset: pageParam,
           limit: ACCESS_REQUEST_PAGE_SIZE,
           ...(status === 'all' ? {} : { status }),
           ...(search ? { search } : {}),
         },
         signal,
       }),
+    initialPageParam: 0,
+    getNextPageParam: (_lastPage, pages) => nextOffset(pages, (page) => page.requests.length),
     enabled: Boolean(organizationId),
     staleTime: ACCESS_REQUESTS_STALE_TIME,
-    refetchInterval: ACCESS_REQUESTS_POLL_INTERVAL,
+    refetchInterval: (query) => pollWhileOnePage(query.state.data?.pages),
   })
 }
 
 /**
  * What approving a request would do. `outcome` only shapes a permission request's preview, as
- * `grant` (the requester alone) or `policy` (their whole group); other requests ignore it. Switching
- * outcome keeps the previous preview on screen until the new one answers.
+ * `grant` (the people who asked, where `appliesIn` says), `workspace_grant` (the workspace) or
+ * `policy` (their whole group); other requests ignore it. Switching outcome keeps the previous
+ * preview on screen until the new one answers.
  */
 export function useAccessRequestPreview(
   organizationId: string,
   requestId: string,
-  outcome: AccessRequestApplyOutcome
+  outcome: AccessRequestApplyOutcome,
+  appliesIn?: AccessRequestGrantPlace
 ) {
   return useQuery({
-    queryKey: accessRequestKeys.previewFor(organizationId, requestId, outcome),
+    queryKey: accessRequestKeys.previewFor(organizationId, requestId, outcome, appliesIn),
     queryFn: ({ signal }) =>
       requestJson(previewAccessRequestContract, {
         params: { id: organizationId, requestId },
-        query: { outcome },
+        query: { outcome, ...(appliesIn ? { appliesIn } : {}) },
         signal,
       }),
     enabled: Boolean(organizationId && requestId),
@@ -173,6 +252,7 @@ export function useCreateAccessRequest() {
       requestJson(createAccessRequestContract, { body }),
     onSuccess: ({ request }) => {
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
+      void queryClient.invalidateQueries({ queryKey: accessRequestKeys.details() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       invalidateBudgetOfRequest(queryClient, request)
     },

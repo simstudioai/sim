@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 const COPY = {
   auth: {
-    title: 'You’re signed in',
+    title: "You're signed in",
     description: 'You can close this tab and return to the Sim desktop app.',
   },
   connect: {
@@ -17,7 +17,7 @@ const COPY = {
   },
   stale: {
     title: 'This link is no longer active',
-    description: 'Return to the Sim desktop app. If it didn’t finish, start again from there.',
+    description: "Return to the Sim desktop app. If it didn't finish, start again from there.",
   },
 } as const
 

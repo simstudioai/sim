@@ -4,14 +4,14 @@ import { useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { HexIcon } from '@/components/icons'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
 import {
   useAddOrganizationAccountMcpProvider,
   useConfigureOrganizationHex,
@@ -42,50 +42,24 @@ export function HexMcpConnectorModal({
   const host = hostInput ?? savedHost ?? ''
   const pending = add.isPending || configure.isPending
   const setupError = configured ? setup.error : null
-  const error = add.error ?? configure.error ?? setupError
   const fieldAvailable = savedHost !== undefined && !setupError
   const canSave =
     fieldAvailable && Boolean(host.trim()) && (!configured || host.trim() !== savedHost)
   const title = configured ? 'Configure Hex' : 'Add Hex'
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (pending && !nextOpen) return
-    onOpenChange(nextOpen)
-  }
-
   const handleSubmit = async () => {
-    if (!canSave || pending) return
-    try {
-      if (configured) await configure.mutateAsync({ organizationId, host: host.trim() })
-      else await add.mutateAsync({ organizationId, connectorId: 'hex', host: host.trim() })
-      toast.success(configured ? 'Hex configuration saved' : 'Hex added')
-      onOpenChange(false)
-    } catch (submitError) {
-      toast.error(getErrorMessage(submitError, 'Failed to save Hex'))
-    }
+    if (configured) await configure.mutateAsync({ organizationId, host: host.trim() })
+    else await add.mutateAsync({ organizationId, connectorId: 'hex', host: host.trim() })
+    toast.success(configured ? 'Hex configuration saved' : 'Hex added')
   }
 
   return (
-    <ChipModal
-      open={open}
-      onOpenChange={handleOpenChange}
-      dismissDisabled={pending}
-      srTitle={title}
-      size='md'
-    >
-      <ChipModalHeader
-        icon={HexIcon}
-        onClose={() => handleOpenChange(false)}
-        closeDisabled={pending}
-      >
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={title} size='md'>
+      <ChipModalHeader icon={HexIcon} onClose={() => onOpenChange(false)}>
         {title}
       </ChipModalHeader>
       <ChipModalBody>
-        {configured && setup.isPending && (
-          <p role='status' className='px-2 text-caption text-[var(--text-muted)]'>
-            Loading Hex configuration...
-          </p>
-        )}
+        {configured && setup.isPending && <LoadingStatus>Loading Hex configuration…</LoadingStatus>}
         {fieldAvailable && (
           <ChipModalField
             type='input'
@@ -97,21 +71,20 @@ export function HexMcpConnectorModal({
             maxLength={2048}
             required
             hint={
-              configured
-                ? 'The hex.tech host you sign in on, such as eu.hex.tech. Changing it requires people to reconnect their Hex accounts.'
-                : 'The hex.tech host you sign in on, such as eu.hex.tech.'
+              configured ? 'Changing it requires people to reconnect their Hex accounts' : undefined
             }
           />
         )}
-        <ChipModalError>{error ? getErrorMessage(error) : null}</ChipModalError>
+        {setupError && <QueryLoadError query={setup} fallback="Couldn't load Hex configuration" />}
       </ChipModalBody>
       <ChipModalFooter
-        onCancel={() => handleOpenChange(false)}
-        cancelDisabled={pending}
+        onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: pending ? (configured ? 'Saving...' : 'Adding...') : configured ? 'Save' : 'Add',
-          onClick: () => void handleSubmit(),
-          disabled: pending || !canSave,
+          label: configured ? 'Save' : 'Add',
+          pendingLabel: configured ? 'Saving…' : 'Adding…',
+          onClick: handleSubmit,
+          errorFallback: "Couldn't save Hex",
+          disabled: !canSave,
         }}
       />
     </ChipModal>

@@ -1,4 +1,5 @@
 import { startOrganizationAccountConnectionContract } from '@/lib/api/contracts/organization-accounts'
+import { createCredentialGroupInternalErrorPolicy } from '@/lib/api/server/credential-group-routes'
 import {
   defineInternalJsonRoute,
   internalRateLimits,
@@ -8,7 +9,6 @@ import {
   organizationAccountOperations,
   startOrganizationAccountConnection,
 } from '@/lib/credential-groups/application/organization-accounts'
-import { createCredentialGroupInternalErrorPolicy } from '@/app/api/workspaces/[id]/credential-groups/error-policy'
 
 export const POST = defineInternalJsonRoute({
   contract: startOrganizationAccountConnectionContract,

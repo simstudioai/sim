@@ -6,37 +6,18 @@ import { usePathname } from 'next/navigation'
 
 /**
  * First path segments whose pages pin the light token layer in their own
- * shell — `(auth)`, the chat interfaces, the public file view, the pages
- * reached from an email, and the `AuthShell` handoffs for the CLI, credential
- * groups, enterprise claims and GitHub knowledge setup. Segments, not
- * prefixes: they are matched by set membership, so `f` covers `/f/<token>` and
- * needs no trailing slash.
+ * shell: the chat interfaces, the human-in-the-loop resume pages and the
+ * public file view. Auth pages are not listed: `@sim/auth-ui` follows the
+ * visitor's theme. Segments, not prefixes: they are matched by set
+ * membership, so `f` covers `/f/<token>` and needs no trailing slash.
  */
-const LIGHT_SEGMENTS = [
-  'login',
-  'signup',
-  'reset-password',
-  'sso',
-  'invite',
-  'verify',
-  'chat',
-  'resume',
-  'oauth',
-  'oauth-error',
-  'f',
-  'unsubscribe',
-  'cli',
-  'credential-groups',
-  'marketplace',
-  'enterprise',
-  'knowledge',
-] as const
+const LIGHT_SEGMENTS = ['chat', 'resume', 'f'] as const
 
 /**
  * Path segments rendered light regardless of the visitor's theme.
  *
- * `AuthShell` and the rest pin `light` on a wrapper *inside* the page, which
- * leaves `<html>` on the visitor's theme. Forcing the theme here puts the same
+ * These pages pin `light` on a wrapper *inside* the page, which leaves
+ * `<html>` on the visitor's theme. Forcing the theme here puts the same
  * layer on `<html>`, so root-level chrome — scrollbars, `color-scheme`, and
  * anything portalled to `<body>` such as the cookie consent banner — matches
  * the page it sits on instead of contradicting it.

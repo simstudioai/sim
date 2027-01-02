@@ -217,14 +217,6 @@ export const GmailBlock: BlockConfig = {
       placeholder: 'Email subject',
       condition: { field: 'operation', value: ['send_gmail', 'draft_gmail', 'edit_draft_gmail'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a clear, professional email subject line based on the user's request.
-The subject should be concise yet informative about the email's purpose.
-
-Return ONLY the subject line - no explanations, no extra text.`,
-        placeholder: 'Describe the email topic...',
-      },
     },
     {
       id: 'body',
@@ -233,18 +225,6 @@ Return ONLY the subject line - no explanations, no extra text.`,
       placeholder: 'Email content',
       condition: { field: 'operation', value: ['send_gmail', 'draft_gmail', 'edit_draft_gmail'] },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate professional email content based on the user's request.
-The email should:
-- Have an appropriate greeting
-- Be clear and well-structured
-- Have a professional tone
-- Include a proper closing
-
-Return ONLY the email body - no explanations, no extra text.`,
-        placeholder: 'Describe the email you want to write...',
-      },
     },
     {
       id: 'contentType',
@@ -381,18 +361,6 @@ Return ONLY the email body - no explanations, no extra text.`,
       placeholder: 'Enter search terms',
       condition: { field: 'operation', value: 'search_gmail' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Gmail search query based on the user's request.
-Gmail search supports operators like:
-- from: to: subject: has:attachment
-- is:unread is:starred is:important
-- before: after: older: newer:
-- filename: label: category:
-
-Return ONLY the search query - no explanations, no extra text.`,
-        placeholder: 'Describe what emails you want to find...',
-      },
     },
     {
       id: 'maxResults',
@@ -771,15 +739,6 @@ const GMAIL_V2_OPERATION_OPTIONS = [
   { label: 'List Send-As Aliases', id: 'list_send_as_gmail' },
 ]
 
-const LABEL_IDS_WAND_CONFIG = {
-  enabled: true,
-  prompt: `Generate a comma-separated list of Gmail label IDs based on the user's request.
-System labels are uppercase (INBOX, SENT, DRAFT, SPAM, TRASH, STARRED, IMPORTANT, UNREAD); custom labels look like Label_123.
-
-Return ONLY the comma-separated label IDs - no explanations, no extra text.`,
-  placeholder: 'Describe which labels to use...',
-}
-
 const GMAIL_V2_SUBBLOCKS: BlockConfig['subBlocks'] = [
   {
     id: 'labelTarget',
@@ -872,18 +831,6 @@ const GMAIL_V2_SUBBLOCKS: BlockConfig['subBlocks'] = [
     placeholder: 'Optional Gmail search filter (e.g., from:alice is:unread)',
     condition: { field: 'operation', value: LIST_OPERATIONS },
     required: false,
-    wandConfig: {
-      enabled: true,
-      prompt: `Generate a Gmail search query based on the user's request.
-Gmail search supports operators like:
-- from: to: subject: has:attachment
-- is:unread is:starred is:important
-- before: after: older: newer:
-- filename: label: category:
-
-Return ONLY the search query - no explanations, no extra text.`,
-      placeholder: 'Describe which drafts or threads you want...',
-    },
   },
   {
     id: 'threadLabelIds',
@@ -893,14 +840,6 @@ Return ONLY the search query - no explanations, no extra text.`,
     condition: { field: 'operation', value: 'list_threads_gmail' },
     mode: 'advanced',
     required: false,
-    wandConfig: {
-      enabled: true,
-      prompt: `Generate a comma-separated list of Gmail label IDs based on the user's request.
-System labels are uppercase (INBOX, SENT, DRAFT, SPAM, TRASH, STARRED, IMPORTANT, UNREAD); custom labels look like Label_123.
-
-Return ONLY the comma-separated label IDs - no explanations, no extra text.`,
-      placeholder: 'Describe which labels to filter by...',
-    },
   },
   {
     id: 'searchLabelIds',
@@ -910,7 +849,6 @@ Return ONLY the comma-separated label IDs - no explanations, no extra text.`,
     condition: { field: 'operation', value: 'search_gmail' },
     mode: 'advanced',
     required: false,
-    wandConfig: LABEL_IDS_WAND_CONFIG,
   },
   {
     id: 'includeSpamTrash',
@@ -934,7 +872,6 @@ Return ONLY the comma-separated label IDs - no explanations, no extra text.`,
     placeholder: 'Comma-separated label IDs to add (e.g., STARRED,Label_123)',
     condition: { field: 'operation', value: LABEL_MODIFY_OPERATIONS },
     required: false,
-    wandConfig: LABEL_IDS_WAND_CONFIG,
   },
   {
     id: 'modifyRemoveLabelIds',
@@ -943,7 +880,6 @@ Return ONLY the comma-separated label IDs - no explanations, no extra text.`,
     placeholder: 'Comma-separated label IDs to remove (e.g., INBOX,UNREAD)',
     condition: { field: 'operation', value: LABEL_MODIFY_OPERATIONS },
     required: false,
-    wandConfig: LABEL_IDS_WAND_CONFIG,
   },
   {
     id: 'attachmentMessageId',

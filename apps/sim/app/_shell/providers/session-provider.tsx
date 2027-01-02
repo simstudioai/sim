@@ -11,7 +11,11 @@ import {
   getActiveOrganizationId,
 } from '@/lib/auth/session-response'
 import { sessionKeys, useSessionQuery } from '@/hooks/queries/session'
+import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
+import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 import { usePostHog } from '@/hooks/use-posthog'
+import { followIdentityBoundariesInOtherTabs } from '@/stores/identity-boundary'
+import { eraseUserDataStorage } from '@/stores/user-data-storage'
 
 export type SessionHookResult = {
   data: AppSession
@@ -71,8 +75,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
       // Refresh the plan surfaces even if the cookie-bypass read above failed: they
       // query server truth (not the session cookie cache), so they still reconcile.
-      queryClient.invalidateQueries({ queryKey: ['organizations'] })
-      queryClient.invalidateQueries({ queryKey: ['subscription'] })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.all })
+      queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
 
       const activeOrganizationId = getActiveOrganizationId(session)
       if (!session || activeOrganizationId) {
@@ -129,6 +133,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {}
   }, [data, isPending, posthog])
+
+  // Independent of this tab's own session read, which another tab's sign-out can settle first.
+  useEffect(() => followIdentityBoundariesInOtherTabs(), [])
+
+  const signedOut = !isPending && !error && !data?.user
+
+  useEffect(() => {
+    if (!signedOut) return
+    // No session, including one that expired without a sign-out: its browser data goes now,
+    // before anyone else signs in on this browser.
+    eraseUserDataStorage().catch((error) => {
+      logger.error('Failed to erase the previous session data', { error })
+    })
+  }, [signedOut])
 
   const value = useMemo<SessionHookResult>(
     () => ({

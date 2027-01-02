@@ -355,6 +355,8 @@ export interface GoogleDriveToolParams {
   content?: string
   mimeType?: string
   query?: string
+  /** Drive file fields to return instead of all of them, for callers that use only a few. */
+  fields?: string
   pageSize?: number
   pageToken?: string
   orderBy?: string

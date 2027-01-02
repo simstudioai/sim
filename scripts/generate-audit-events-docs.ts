@@ -45,6 +45,10 @@ const EVENTS: Readonly<Record<string, Partial<Record<Action, string>>>> = {
     PASSWORD_RESET: 'A password was reset.',
     ACCOUNT_DELETED: 'A person deleted their account.',
   },
+  'Admin exemptions': {
+    ACCESS_EXEMPTION_USED:
+      'An organization owner or Admin did something their permission group blocks for members. `metadata.restriction` names the restriction and the resource is the group.',
+  },
   'Refused access': {
     ACCESS_DENIED:
       'A signed-in person, an API key, or an app was refused an operation for lack of access. `metadata.operation` names the operation and `metadata.reason` the reason.',
@@ -219,7 +223,6 @@ const EVENTS: Readonly<Record<string, Partial<Record<Action, string>>>> = {
     WORKFLOW_FORK_SYNC_EXCLUDED: 'A workflow was left out of fork sync.',
     WORKFLOW_FORK_SYNC_INCLUDED: 'A workflow was included in fork sync.',
     WORKFLOW_RUN_RESUMED: 'A person or API caller answered a step that had paused a run.',
-    WORKFLOW_RUN_LOGS_EXPORTED: 'Workflow run logs were exported.',
     SCHEDULE_UPDATED: "A workflow's schedule was turned on or off, by a person or by Sim.",
     WEBHOOK_UPDATED:
       "A workflow's webhook trigger was turned on or off, by a person or by Sim, or could not be removed from its provider.",

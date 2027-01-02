@@ -1,3 +1,4 @@
+import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
 import { MarkdownManager } from '@tiptap/markdown'
 import { describe, expect, it } from 'vitest'
 import {
@@ -206,6 +207,16 @@ Reference body.
     expect(html.match(/doc-tab-panel is-active/g)).toHaveLength(1)
     expect(html).toContain('Overview body.')
     expect(html).toContain('Reference body.')
+  })
+
+  it.each([
+    ['a heading with a long inner run of spaces', (n: number) => `# a${' '.repeat(n)}x\n\n# B`],
+    ['a fence line broken by a lone carriage return', (n: number) => `\`\`\`${'a'.repeat(n)}\rx`],
+  ])('compiles %s in linear time', (_name, body) => {
+    expectLinearGrowth((n) => {
+      const source = `---\ntitle: T\n---\n${body(n)}\n`
+      return () => compileSimPage(source)
+    }, 5000)
   })
 
   it('ignores # lines inside code fences', () => {

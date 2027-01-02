@@ -20,6 +20,42 @@ const RECONCILIATION_COMMANDS = [
   ['bun', '--env-file=.env', 'run', './script-migrations/0031_drop_keyword_tin.ts'],
 ]
 
+/** Names the one non-local host a push may target. */
+const ALLOW_HOST_ENV = 'SIM_DB_PUSH_ALLOW_HOST'
+
+/** A host as {@link remotePushHosts} compares it: lowercase, an IPv6 address without its brackets. */
+function normalizeHost(host: string): string {
+  return host
+    .trim()
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase()
+}
+
+/**
+ * Every host a push could reach that is not a loopback address or a Unix socket. Push reconciles
+ * the database straight to `schema.ts`, and `--force` drops whatever the schema no longer declares,
+ * so a remote target must be named in {@link ALLOW_HOST_ENV}. Naming the host, rather than setting a
+ * flag, keeps an override meant for one database from reaching another through a stray `.env`. Every
+ * place a client may take the host from counts: the URL's host, its `host` parameter, and `PGHOST`
+ * when the URL names none.
+ */
+function remotePushHosts(url: URL): string[] {
+  const candidates = [url.hostname || process.env.PGHOST || '', ...url.searchParams.getAll('host')]
+  return candidates
+    .map(normalizeHost)
+    .filter(
+      (host) =>
+        !(
+          host === '' ||
+          host.startsWith('/') ||
+          host === 'localhost' ||
+          host.endsWith('.localhost') ||
+          host === '::1' ||
+          /^127(?:\.\d{1,3}){3}$/.test(host)
+        )
+    )
+}
+
 /** Reads, on the fence session, whether `--prepare` left a Project bootstrap for this push to finish. */
 type ProjectBootstrapProbe = () => Promise<boolean>
 
@@ -36,6 +72,19 @@ async function withMigrationFence(
   let sql: Sql | undefined
   try {
     const url = new URL(rawUrl)
+    const allowHost = normalizeHost(process.env[ALLOW_HOST_ENV] ?? '')
+    // Project reconciliation and the script migrations connect to MIGRATION_DATABASE_URL when set.
+    const migrationUrl = process.env.MIGRATION_DATABASE_URL
+    const remoteHost = [url, ...(migrationUrl ? [new URL(migrationUrl)] : [])]
+      .flatMap(remotePushHosts)
+      .find((host) => host !== allowHost)
+    if (remoteHost) {
+      logger.error('Refusing to push schema to a non-local database', {
+        host: remoteHost,
+        override: `${ALLOW_HOST_ENV}=${remoteHost}`,
+      })
+      return 1
+    }
     for (const parameter of ['application_name', 'statement_timeout', 'lock_timeout', 'options']) {
       url.searchParams.delete(parameter)
     }

@@ -53,7 +53,7 @@ async function loadClaimant(principal: SessionPrincipal) {
     .from(user)
     .where(eq(user.id, principal.userId))
     .limit(1)
-  if (!account) throw new OrchestrationError('unauthorized', 'Account no longer exists')
+  if (!account) throw new OrchestrationError('unauthorized', 'Account not found')
   return account
 }
 

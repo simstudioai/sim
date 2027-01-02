@@ -1,21 +1,18 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Badge,
-  ChipButtonGroup,
-  ChipButtonGroupItem,
-  ChipConfirmModal,
+  ChipInput,
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Input,
+  ChipSwitch,
   Label,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { isInputDefinitionTrigger } from '@/lib/workflows/triggers/input-definition-triggers'
@@ -55,13 +52,16 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
   const [description, setDescription] = useState('')
   const [paramDescriptions, setParamDescriptions] = useState<Record<string, string>>({})
   const [accessMode, setAccessMode] = useState<'api_key' | 'public'>('api_key')
-  const [isSaving, setIsSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
+  /** Set once a save lands, so the footer's close skips the unsaved-changes prompt. */
+  const savedRef = useRef(false)
   const [showUnsavedChangesAlert, setShowUnsavedChangesAlert] = useState(false)
 
-  const initialDescriptionRef = useRef('')
-  const initialParamDescriptionsRef = useRef<Record<string, string>>({})
-  const initialAccessModeRef = useRef<'api_key' | 'public'>('api_key')
+  const [initialDescription, setInitialDescription] = useState('')
+  const [initialParamDescriptions, setInitialParamDescriptions] = useState<Record<string, string>>(
+    {}
+  )
+  const [initialAccessMode, setInitialAccessMode] = useState<'api_key' | 'public'>('api_key')
+  const [accessModeSeeded, setAccessModeSeeded] = useState(false)
 
   const starterBlockId = useMemo(() => {
     for (const [blockId, block] of Object.entries(blocks)) {
@@ -86,15 +86,18 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
     return normalizeInputFormatValue(blockValue) as NormalizedField[]
   }, [starterBlockId, subBlockValues, blocks])
 
-  const accessModeInitializedRef = useRef(false)
-
-  useEffect(() => {
+  // Seed the form each time the modal opens, never on a later refetch or store change,
+  // so in-progress edits survive. Access mode waits for the deployment info.
+  const [prevOpen, setPrevOpen] = useState(false)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
     if (open) {
-      const initialDescription =
+      savedRef.current = false
+      const seededDescription =
         getMeaningfulWorkflowDescription(workflowMetadata?.description, workflowMetadata?.name) ??
         ''
-      setDescription(initialDescription)
-      initialDescriptionRef.current = initialDescription
+      setDescription(seededDescription)
+      setInitialDescription(seededDescription)
 
       const descriptions: Record<string, string> = {}
       for (const field of inputFormat) {
@@ -103,34 +106,26 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
         }
       }
       setParamDescriptions(descriptions)
-      initialParamDescriptionsRef.current = { ...descriptions }
+      setInitialParamDescriptions(descriptions)
 
-      setSaveError(null)
-      accessModeInitializedRef.current = false
+      setAccessModeSeeded(false)
     }
-  }, [open, workflowMetadata, inputFormat])
+  }
+  if (open && deploymentData && !accessModeSeeded) {
+    const seededAccess = deploymentData.isPublicApi ? 'public' : 'api_key'
+    setAccessMode(seededAccess)
+    setInitialAccessMode(seededAccess)
+    setAccessModeSeeded(true)
+  }
 
-  useEffect(() => {
-    if (open && deploymentData && !accessModeInitializedRef.current) {
-      const initialAccess = deploymentData.isPublicApi ? 'public' : 'api_key'
-      setAccessMode(initialAccess)
-      initialAccessModeRef.current = initialAccess
-      accessModeInitializedRef.current = true
-    }
-  }, [open, deploymentData])
-
-  const hasChanges = useMemo(() => {
-    if (description.trim() !== initialDescriptionRef.current.trim()) return true
-    if (accessMode !== initialAccessModeRef.current) return true
-
-    for (const field of inputFormat) {
-      const currentValue = (paramDescriptions[field.name] || '').trim()
-      const initialValue = (initialParamDescriptionsRef.current[field.name] || '').trim()
-      if (currentValue !== initialValue) return true
-    }
-
-    return false
-  }, [description, paramDescriptions, inputFormat, accessMode])
+  const hasChanges =
+    description.trim() !== initialDescription.trim() ||
+    accessMode !== initialAccessMode ||
+    inputFormat.some(
+      (field) =>
+        (paramDescriptions[field.name] || '').trim() !==
+        (initialParamDescriptions[field.name] || '').trim()
+    )
 
   const handleParamDescriptionChange = (fieldName: string, value: string) => {
     setParamDescriptions((prev) => ({
@@ -140,62 +135,54 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
   }
 
   const handleCloseAttempt = () => {
-    if (hasChanges && !isSaving) {
+    if (hasChanges && !savedRef.current) {
       setShowUnsavedChangesAlert(true)
-    } else {
-      onOpenChange(false)
+      return
     }
+    savedRef.current = false
+    onOpenChange(false)
   }
 
   const handleDiscardChanges = () => {
     setShowUnsavedChangesAlert(false)
-    setDescription(initialDescriptionRef.current)
-    setParamDescriptions({ ...initialParamDescriptionsRef.current })
-    setAccessMode(initialAccessModeRef.current)
+    setDescription(initialDescription)
+    setParamDescriptions({ ...initialParamDescriptions })
+    setAccessMode(initialAccessMode)
     onOpenChange(false)
   }
 
-  const handleSave = async () => {
+  /** Resolves once every change is saved; the footer then closes the modal, or shows the failure. */
+  const saveApiInfo = async () => {
+    if (accessMode !== initialAccessMode) {
+      await updatePublicApiMutation.mutateAsync({
+        workflowId,
+        isPublicApi: accessMode === 'public',
+      })
+    }
+
+    if (description.trim() !== (workflowMetadata?.description || '')) {
+      await updateWorkflowMutation.mutateAsync({
+        workspaceId,
+        workflowId,
+        metadata: { description: description.trim() },
+      })
+    }
+
+    if (starterBlockId) {
+      const updatedValue = inputFormat.map((field) => ({
+        ...field,
+        description: paramDescriptions[field.name]?.trim() || undefined,
+      }))
+      setValue(starterBlockId, 'inputFormat', updatedValue)
+    }
+
+    savedRef.current = true
+  }
+
+  const handleSave = () => {
     if (!workflowId) return
-
-    const activeWorkflowId = useWorkflowRegistry.getState().activeWorkflowId
-    if (activeWorkflowId !== workflowId) {
-      return
-    }
-
-    setIsSaving(true)
-    setSaveError(null)
-    try {
-      if (accessMode !== initialAccessModeRef.current) {
-        await updatePublicApiMutation.mutateAsync({
-          workflowId,
-          isPublicApi: accessMode === 'public',
-        })
-      }
-
-      if (description.trim() !== (workflowMetadata?.description || '')) {
-        await updateWorkflowMutation.mutateAsync({
-          workspaceId,
-          workflowId,
-          metadata: { description: description.trim() },
-        })
-      }
-
-      if (starterBlockId) {
-        const updatedValue = inputFormat.map((field) => ({
-          ...field,
-          description: paramDescriptions[field.name]?.trim() || undefined,
-        }))
-        setValue(starterBlockId, 'inputFormat', updatedValue)
-      }
-
-      onOpenChange(false)
-    } catch (err: unknown) {
-      const message = getErrorMessage(err, 'Failed to update access settings')
-      setSaveError(message)
-    } finally {
-      setIsSaving(false)
-    }
+    if (useWorkflowRegistry.getState().activeWorkflowId !== workflowId) return
+    return saveApiInfo()
   }
 
   return (
@@ -205,59 +192,62 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
         onOpenChange={(openState) => !openState && handleCloseAttempt()}
         srTitle='Edit API info'
       >
-        <ChipModalHeader onClose={() => onOpenChange(false)}>Edit API info</ChipModalHeader>
+        <ChipModalHeader onClose={handleCloseAttempt}>Edit API info</ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
             type='textarea'
             title='Description'
             value={description}
             onChange={setDescription}
-            placeholder='Describe what this API does...'
             minHeight={80}
           />
 
           {!isPublicApiDisabled && (
             <ChipModalField type='custom' title='Access'>
-              <ChipButtonGroup
-                value={accessMode}
-                onValueChange={(val) => setAccessMode(val as 'api_key' | 'public')}
-              >
-                <ChipButtonGroupItem value='api_key'>API key</ChipButtonGroupItem>
-                <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
-              </ChipButtonGroup>
-              {accessMode === 'public' && (
-                <p className='mt-1 text-caption text-[var(--text-secondary)]'>
-                  Anyone can call this API without authentication. You will be billed for all usage.
-                </p>
+              {(aria) => (
+                <>
+                  <ChipSwitch
+                    {...aria}
+                    value={accessMode}
+                    onChange={setAccessMode}
+                    options={[
+                      { value: 'api_key', label: 'API key' },
+                      { value: 'public', label: 'Public' },
+                    ]}
+                  />
+                  {accessMode === 'public' && (
+                    <p className='mt-1 text-caption text-[var(--text-muted)]'>
+                      Anyone can call this API without a key. All usage is billed to you
+                    </p>
+                  )}
+                </>
               )}
             </ChipModalField>
           )}
 
           {inputFormat.length > 0 && (
-            <ChipModalField type='custom' title={`Parameters (${inputFormat.length})`}>
+            <ChipModalField type='custom' title='Parameters'>
               <div className='flex flex-col gap-2'>
                 {inputFormat.map((field) => (
                   <div
                     key={field.name}
-                    className='overflow-hidden rounded-sm border border-[var(--border-1)]'
+                    className='overflow-hidden rounded-sm border border-[var(--border)]'
                   >
-                    <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
+                    <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-1.25'>
                       <div className='flex min-w-0 flex-1 items-center gap-2'>
-                        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
+                        <span className='block truncate text-sm text-[var(--text-muted)]'>
                           {field.name}
                         </span>
-                        <Badge variant='type' size='sm'>
-                          {field.type || 'string'}
-                        </Badge>
+                        <Badge>{field.type || 'string'}</Badge>
                       </div>
                     </div>
-                    <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                    <div className='rounded-b-sm border-t border-[var(--border)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                       <div className='flex flex-col gap-1.5'>
-                        <Label className='text-small'>Description</Label>
-                        <Input
+                        <Label className='text-control'>Description</Label>
+                        <ChipInput
+                          aria-label={`Description for ${field.name}`}
                           value={paramDescriptions[field.name] || ''}
                           onChange={(e) => handleParamDescriptionChange(field.name, e.target.value)}
-                          placeholder={`Describe ${field.name}`}
                         />
                       </div>
                     </div>
@@ -266,31 +256,23 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
               </div>
             </ChipModalField>
           )}
-
-          <ChipModalError>{saveError}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={handleCloseAttempt}
-          cancelDisabled={isSaving}
           primaryAction={{
             label: 'Save',
+            pendingLabel: 'Saving…',
             onClick: handleSave,
-            disabled: !hasChanges || isSaving,
+            errorFallback: "Couldn't update access settings",
+            disabled: !hasChanges,
           }}
         />
       </ChipModal>
 
-      <ChipConfirmModal
+      <UnsavedChangesModal
         open={showUnsavedChangesAlert}
         onOpenChange={setShowUnsavedChangesAlert}
-        srTitle='Unsaved changes'
-        title='Unsaved changes'
-        text='Discard unsaved changes?'
-        dismissLabel='Keep editing'
-        confirm={{
-          label: 'Discard changes',
-          onClick: handleDiscardChanges,
-        }}
+        onDiscard={handleDiscardChanges}
       />
     </>
   )

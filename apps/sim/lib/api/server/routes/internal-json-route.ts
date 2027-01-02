@@ -236,7 +236,7 @@ export function internalTypedErrorResponse(
  * while a route's terminal `try/catch` returned `{ success: false, error }`.
  * A per-route policy cannot express a per-branch rule, so the two variants
  * disagreed on the same status across families. The bare shape wins because it
- * is what {@link messageFromErrorBody} on the client reads and what the
+ * is what `readErrorBodyMessage` (`@/lib/api/client/errors`) on the client reads and what the
  * majority of migrated routes already emitted.
  *
  * `success: false` is not carried on error bodies: `requestJson` throws an

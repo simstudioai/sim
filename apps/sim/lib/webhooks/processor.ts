@@ -626,7 +626,7 @@ export async function verifyProviderAuth(
   if (providerConfigReferencesEnvVars(rawProviderConfig)) {
     try {
       envVars = await resolveBackgroundWebhookEnv(
-        foundWorkflow.userId,
+        foundWorkflow,
         foundWorkflow.workspaceId ?? undefined
       )
     } catch (error) {

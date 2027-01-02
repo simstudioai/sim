@@ -299,6 +299,21 @@ export function isTriggerBehavior(block: {
   )
 }
 
+/**
+ * Whether a block's output keys are chosen outside Sim's handlers: by whoever triggered the run,
+ * submitted a Human block's form, or named a variable or a custom block's outputs. Its log is
+ * marked `outputIsData`.
+ */
+export function returnsOutsideData(block: Parameters<typeof isTriggerBehavior>[0]): boolean {
+  const blockType = block.metadata?.id
+  return (
+    isTriggerBehavior(block) ||
+    isHumanInTheLoopBlock(blockType) ||
+    blockType === BlockType.VARIABLES ||
+    isCustomBlockType(blockType)
+  )
+}
+
 export function isMetadataOnlyBlockType(blockType: string | undefined): boolean {
   return (
     blockType !== undefined && (METADATA_ONLY_BLOCK_TYPES as readonly string[]).includes(blockType)

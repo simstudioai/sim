@@ -14,6 +14,7 @@ import {
 import {
   captureProviderConversationStep,
   recordProviderConversationToolError,
+  recordProviderConversationUsage,
 } from '@/providers/conversation-history'
 import { getProviderDefaultModel, getProviderModels } from '@/providers/models'
 import { createOpenAICompatAssistantHistory } from '@/providers/openai-compat/assistant-history'
@@ -107,11 +108,6 @@ export const cerebrasProvider: ProviderConfig = {
       if (request.reasoningEffort && request.reasoningEffort !== 'auto') {
         payload.reasoning_effort = request.reasoningEffort
       }
-      if (request.responseFormat) {
-        payload.response_format = buildJsonSchemaResponseFormat(request.responseFormat)
-      }
-
-      let originalToolChoice: any
       let forcedTools: string[] = []
       let hasFilteredTools = false
 
@@ -121,7 +117,6 @@ export const cerebrasProvider: ProviderConfig = {
         if (preparedTools.tools?.length) {
           payload.tools = preparedTools.tools
           payload.tool_choice = preparedTools.toolChoice || 'auto'
-          originalToolChoice = preparedTools.toolChoice
           forcedTools = preparedTools.forcedTools || []
           hasFilteredTools = preparedTools.hasFilteredTools
 
@@ -135,7 +130,14 @@ export const cerebrasProvider: ProviderConfig = {
         }
       }
 
-      if (request.stream && (!tools || tools.length === 0)) {
+      /** Cerebras does not combine tools with a schema, so a tool run gets its schema on a last request. */
+      const responseFormat = request.responseFormat
+        ? buildJsonSchemaResponseFormat(request.responseFormat)
+        : undefined
+      const hasActiveTools = Boolean(payload.tools?.length)
+      if (responseFormat && !hasActiveTools) payload.response_format = responseFormat
+
+      if (request.stream && !hasActiveTools) {
         logger.info('Using streaming response for Cerebras request (no tools)')
 
         const streamResponse: any = await client.chat.completions.create(
@@ -207,8 +209,8 @@ export const cerebrasProvider: ProviderConfig = {
         },
       ]
 
-      const processedToolCallIds = new Set()
-      const toolCallSignatures = new Set()
+      let toolChoice = payload.tool_choice
+      let usedForcedTools: string[] = []
       try {
         while (iterationCount < MAX_TOOL_ITERATIONS) {
           const toolCallsInResponse =
@@ -229,22 +231,14 @@ export const cerebrasProvider: ProviderConfig = {
           }
 
           const toolsStartTime = Date.now()
-          let hasRepeatedToolCalls = false
+          const toolCallSignatures = new Set<string>()
           const filteredToolCalls = toolCallsInResponse.filter((toolCall) => {
-            if (processedToolCallIds.has(toolCall.id)) {
-              return false
-            }
             const toolCallSignature = `${toolCall.function.name}-${toolCall.function.arguments}`
-            if (toolCallSignatures.has(toolCallSignature)) {
-              hasRepeatedToolCalls = true
-              return false
-            }
-            processedToolCallIds.add(toolCall.id)
+            if (toolCallSignatures.has(toolCallSignature)) return false
             toolCallSignatures.add(toolCallSignature)
             return true
           })
 
-          const processedAnyToolCall = filteredToolCalls.length > 0
           await captureProviderConversationStep(
             request,
             'chat-completions',
@@ -405,130 +399,26 @@ export const cerebrasProvider: ProviderConfig = {
 
           const thisToolsTime = Date.now() - toolsStartTime
           toolsTime += thisToolsTime
-          let usedForcedTools: string[] = []
-          if (typeof originalToolChoice === 'object' && forcedTools.length > 0) {
+
+          if (typeof toolChoice === 'object' && forcedTools.length > 0) {
             const toolTracking = trackForcedToolUsage(
-              currentResponse.choices[0]?.message?.tool_calls?.filter(isFunctionToolCall),
-              originalToolChoice,
+              toolCallsInResponse,
+              toolChoice,
               logger,
               'openai',
               forcedTools,
               usedForcedTools
             )
             usedForcedTools = toolTracking.usedForcedTools
-            const nextToolChoice = toolTracking.nextToolChoice
-            if (nextToolChoice && typeof nextToolChoice === 'object') {
-              payload.tool_choice = nextToolChoice
-            } else if (nextToolChoice === 'auto' || !nextToolChoice) {
-              payload.tool_choice = 'auto'
-            }
+            toolChoice = toolTracking.nextToolChoice ?? 'auto'
           }
 
-          if (processedAnyToolCall || hasRepeatedToolCalls) {
-            const nextModelStartTime = Date.now()
-
-            const finalPayload = {
-              ...payload,
-              messages: currentMessages,
-            }
-            finalPayload.tool_choice = 'none'
-
-            currentResponse = (await client.chat.completions.create(
-              await prepareConversationGeneration(request, 'chat-completions', finalPayload),
-              request.abortSignal ? { signal: request.abortSignal } : undefined
-            )) as CerebrasResponse
-            if (!currentResponse.choices[0]?.message?.tool_calls?.length) {
-              await captureProviderConversationStep(
-                request,
-                'chat-completions',
-                currentResponse.choices[0]?.message,
-                getChatCompletionConversationUsage(currentResponse.usage)
-              )
-            }
-
-            const nextModelEndTime = Date.now()
-            const thisModelTime = nextModelEndTime - nextModelStartTime
-
-            timeSegments.push({
-              type: 'model',
-              name: request.model,
-              startTime: nextModelStartTime,
-              endTime: nextModelEndTime,
-              duration: thisModelTime,
-            })
-
-            modelTime += thisModelTime
-
-            if (currentResponse.choices[0]?.message?.content) {
-              content = currentResponse.choices[0].message.content
-            }
-            usageMeter.record(currentResponse.usage)
-
-            enrichLastModelSegmentFromChatCompletions(
-              timeSegments,
-              currentResponse,
-              currentResponse.choices[0]?.message?.tool_calls?.filter(isFunctionToolCall),
-              { model: request.model, provider: 'cerebras' }
-            )
-
-            iterationCount++
-            break
-          }
-
-          if (!processedAnyToolCall && !hasRepeatedToolCalls) {
-            const nextPayload = {
-              ...payload,
-              messages: currentMessages,
-            }
-
-            const nextModelStartTime = Date.now()
-            currentResponse = (await client.chat.completions.create(
-              await prepareConversationGeneration(request, 'chat-completions', nextPayload),
-              request.abortSignal ? { signal: request.abortSignal } : undefined
-            )) as CerebrasResponse
-            if (!currentResponse.choices[0]?.message?.tool_calls?.length) {
-              await captureProviderConversationStep(
-                request,
-                'chat-completions',
-                currentResponse.choices[0]?.message,
-                getChatCompletionConversationUsage(currentResponse.usage)
-              )
-            }
-
-            const nextModelEndTime = Date.now()
-            const thisModelTime = nextModelEndTime - nextModelStartTime
-
-            timeSegments.push({
-              type: 'model',
-              name: request.model,
-              startTime: nextModelStartTime,
-              endTime: nextModelEndTime,
-              duration: thisModelTime,
-            })
-
-            modelTime += thisModelTime
-            usageMeter.record(currentResponse.usage)
-
-            iterationCount++
-          }
-        }
-
-        const cappedToolCalls =
-          currentResponse.choices[0]?.message?.tool_calls?.filter(isFunctionToolCall)
-        if (iterationCount === MAX_TOOL_ITERATIONS && cappedToolCalls?.length) {
-          enrichLastModelSegmentFromChatCompletions(
-            timeSegments,
-            currentResponse,
-            cappedToolCalls,
-            { model: request.model, provider: 'cerebras' }
-          )
-
-          const finalModelStartTime = Date.now()
+          const nextModelStartTime = Date.now()
           currentResponse = (await client.chat.completions.create(
             await prepareConversationGeneration(request, 'chat-completions', {
               ...payload,
               messages: currentMessages,
-              tool_choice: 'none',
+              tool_choice: toolChoice,
             }),
             request.abortSignal ? { signal: request.abortSignal } : undefined
           )) as CerebrasResponse
@@ -540,30 +430,86 @@ export const cerebrasProvider: ProviderConfig = {
               getChatCompletionConversationUsage(currentResponse.usage)
             )
           }
-          const finalModelEndTime = Date.now()
-          const finalModelDuration = finalModelEndTime - finalModelStartTime
+
+          const nextModelEndTime = Date.now()
+          const thisModelTime = nextModelEndTime - nextModelStartTime
 
           timeSegments.push({
             type: 'model',
             name: request.model,
-            startTime: finalModelStartTime,
-            endTime: finalModelEndTime,
-            duration: finalModelDuration,
+            startTime: nextModelStartTime,
+            endTime: nextModelEndTime,
+            duration: thisModelTime,
           })
-          modelTime += finalModelDuration
+
+          modelTime += thisModelTime
 
           if (currentResponse.choices[0]?.message?.content) {
             content = currentResponse.choices[0].message.content
           }
           usageMeter.record(currentResponse.usage)
 
+          iterationCount++
+        }
+
+        /** Calls requested on the round that reached the limit: never run, but still paid for. */
+        const unansweredToolCalls =
+          currentResponse.choices[0]?.message?.tool_calls?.filter(isFunctionToolCall)
+        if (unansweredToolCalls?.length) {
+          await recordProviderConversationUsage(
+            request,
+            getChatCompletionConversationUsage(currentResponse.usage)
+          )
+        }
+        enrichLastModelSegmentFromChatCompletions(
+          timeSegments,
+          currentResponse,
+          unansweredToolCalls,
+          { model: request.model, provider: 'cerebras' }
+        )
+
+        const needsSchemaPass = Boolean(responseFormat && hasActiveTools)
+        if (needsSchemaPass || unansweredToolCalls?.length) {
+          const { tools: _tools, tool_choice: _toolChoice, ...toolFreePayload } = payload
+          const finalStartTime = Date.now()
+          currentResponse = (await client.chat.completions.create(
+            await prepareConversationGeneration(request, 'chat-completions', {
+              ...(needsSchemaPass
+                ? { ...toolFreePayload, response_format: responseFormat }
+                : { ...payload, tool_choice: 'none' }),
+              messages: currentMessages,
+            }),
+            request.abortSignal ? { signal: request.abortSignal } : undefined
+          )) as CerebrasResponse
+          if (!currentResponse.choices[0]?.message?.tool_calls?.length) {
+            await captureProviderConversationStep(
+              request,
+              'chat-completions',
+              currentResponse.choices[0]?.message,
+              getChatCompletionConversationUsage(currentResponse.usage)
+            )
+          }
+          const finalEndTime = Date.now()
+
+          timeSegments.push({
+            type: 'model',
+            name: needsSchemaPass ? 'Final structured response' : request.model,
+            startTime: finalStartTime,
+            endTime: finalEndTime,
+            duration: finalEndTime - finalStartTime,
+          })
+          modelTime += finalEndTime - finalStartTime
+
+          if (currentResponse.choices[0]?.message?.content) {
+            content = currentResponse.choices[0].message.content
+          }
+          usageMeter.record(currentResponse.usage)
           enrichLastModelSegmentFromChatCompletions(
             timeSegments,
             currentResponse,
             currentResponse.choices[0]?.message?.tool_calls?.filter(isFunctionToolCall),
             { model: request.model, provider: 'cerebras' }
           )
-          iterationCount++
         }
       } catch (error) {
         logger[providerFailureLogLevel(error, request.abortSignal)](
@@ -577,6 +523,8 @@ export const cerebrasProvider: ProviderConfig = {
       const providerEndTimeISO = new Date(providerEndTime).toISOString()
       const totalDuration = providerEndTime - providerStartTime
 
+      const iterations = timeSegments.filter((segment) => segment.type === 'model').length
+
       if (request.stream) {
         const accumulatedCost = usageMeter.cost(sumToolCosts(toolResults))
 
@@ -589,7 +537,7 @@ export const cerebrasProvider: ProviderConfig = {
             modelTime,
             toolsTime,
             firstResponseTime,
-            iterations: iterationCount + 1,
+            iterations,
             timeSegments,
           },
           initialTokens: { ...usageMeter.tokens },
@@ -627,7 +575,7 @@ export const cerebrasProvider: ProviderConfig = {
           modelTime: modelTime,
           toolsTime: toolsTime,
           firstResponseTime: firstResponseTime,
-          iterations: iterationCount + 1,
+          iterations,
           timeSegments: timeSegments,
         },
       }

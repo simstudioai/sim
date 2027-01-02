@@ -10,9 +10,9 @@ export type MainNavigationAction =
   'in-app' | 'idp-system-login' | 'idp-system-connect' | 'external' | 'app-link' | 'deny'
 
 export type WindowOpenAction =
-  'popup-mcp' | 'popup-blank' | 'popup-internal' | 'external' | 'app-link' | 'deny'
+  'popup-mcp' | 'popup-blank' | 'popup-internal' | 'download' | 'external' | 'app-link' | 'deny'
 
-export type BlankChildAction = 'internal' | 'popup' | 'external' | 'ignore' | 'deny'
+export type BlankChildAction = 'internal' | 'download' | 'popup' | 'external' | 'ignore' | 'deny'
 
 export interface NavigationContext {
   appOrigin: string
@@ -219,7 +219,15 @@ export function classifyNavigation(rawUrl: string, ctx: NavigationContext): Main
 }
 
 /**
- * Classifies a window.open request (setWindowOpenHandler). Internal requests
+ * An API response can be a file someone outside the workspace supplied, and every app window holds
+ * the desktop bridge, so an API URL is downloaded rather than given a window of its own.
+ */
+function isApiUrl(url: URL): boolean {
+  return url.pathname.startsWith('/api/')
+}
+
+/**
+ * Classifies a window.open request (setWindowOpenHandler). Internal pages
  * become full Sim application windows; the MCP OAuth popup and the
  * blank-then-assign pattern (Stripe portal, deployed-chat tabs) are allowed as
  * guarded children in the same partition. A popup's third-party page never
@@ -245,7 +253,7 @@ export function classifyWindowOpen(
     if (frameName.startsWith(MCP_POPUP_NAME_PREFIX)) {
       return 'popup-mcp'
     }
-    return 'popup-internal'
+    return isApiUrl(url) ? 'download' : 'popup-internal'
   }
   // The MCP OAuth popup opens the provider's cross-origin authorization URL
   // (always https). The frame name is renderer-controlled, so gate the in-app
@@ -281,7 +289,7 @@ export function classifyBlankChildNavigation(
     return 'popup'
   }
   if (url.origin === appOrigin) {
-    return 'internal'
+    return isApiUrl(url) ? 'download' : 'internal'
   }
   return 'external'
 }

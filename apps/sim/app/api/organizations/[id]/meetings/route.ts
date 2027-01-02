@@ -9,8 +9,16 @@ import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 import { listMeetings, startMeeting } from '@/lib/meetings/application/use-cases'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
-function cursorScope(id: string, view: string) {
-  return cursorScopeKey(cursorRoute(listMeetingsContract, { id }), { view })
+/**
+ * Recently deleted pages by when each meeting was deleted; its own sort label makes a cursor saved
+ * when that view paged by start time fail, not resume on the wrong column and skip meetings.
+ */
+function cursorSort(view: string) {
+  return view === 'deleted' ? 'deletedAt' : 'startedAt'
+}
+
+function cursorScope(id: string, view: string, search: string | undefined) {
+  return cursorScopeKey(cursorRoute(listMeetingsContract, { id }), { view, search })
 }
 
 export const GET = defineInternalJsonRoute({
@@ -21,11 +29,12 @@ export const GET = defineInternalJsonRoute({
   mapInput: ({ params, query }) => ({
     organizationId: params.id,
     view: query.view,
+    search: query.search || undefined,
     cursorKeys: readSortedCursor(
       query.cursor,
-      'startedAt',
+      cursorSort(query.view),
       'desc',
-      cursorScope(params.id, query.view)
+      cursorScope(params.id, query.view, query.search || undefined)
     ),
   }),
   present: ({ data, nextCursorKeys }, { input }) => ({
@@ -41,9 +50,9 @@ export const GET = defineInternalJsonRoute({
     })),
     nextCursor: writeSortedCursor(
       nextCursorKeys,
-      'startedAt',
+      cursorSort(input.view),
       'desc',
-      cursorScope(input.organizationId, input.view)
+      cursorScope(input.organizationId, input.view, input.search)
     ),
   }),
 })

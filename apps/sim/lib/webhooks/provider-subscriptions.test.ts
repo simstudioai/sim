@@ -211,6 +211,7 @@ describe('cleanupExternalWebhook', () => {
     const workflow = {
       id: 'workflow-1',
       userId: 'user-1',
+      ownerIsStandIn: false,
       workspaceId: 'workspace-1',
     }
 

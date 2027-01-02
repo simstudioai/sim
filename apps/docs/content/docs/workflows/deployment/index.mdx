@@ -1,6 +1,6 @@
 ---
 title: Deploy workflows
-description: Create a live workflow snapshot, update it, and restore earlier versions.
+description: Deploy a workflow version, update it, and restore earlier versions.
 ---
 
 Deploy a workflow when API callers, chat clients, MCP tools, or automatic triggers need to run it. Deployment captures a version of the workflow; later draft edits do not reach live callers until you update it.
@@ -12,43 +12,41 @@ You need workspace **Admin** access to deploy or change live versions. Organizat
 1. Test the draft with **Run** in the workflow builder.
 2. Open **Deploy → General**.
 3. Click **Deploy** for the first version, or **Update** to deploy your current draft.
-4. Check **Live Workflow** and the **Versions** table to confirm the new version is live.
+4. Check **Live workflow** and the **Versions** list to confirm the new version is live.
 
 ### Snapshot
 
-A snapshot freezes the workflow definition at deploy time. Editing blocks or connections changes the draft, not that snapshot. Referenced tables, files, secrets, and external services remain separate resources; deployment does not freeze their contents.
+A deployment freezes the workflow definition. Editing blocks or connections changes the draft, not the snapshot. Referenced tables, files, secrets, and external services stay separate resources; deployment does not freeze their contents.
 
 ### Version
 
-Each deployment records a numbered version, who deployed it, and when. **Update** creates the next snapshot; earlier versions remain available for comparison, naming, descriptions, restoring the draft, or promotion.
+Each deployment is a numbered version that records who deployed it and when. Earlier versions stay available to compare, name, describe, load into the draft, or promote.
 
 ### Live version
 
-One version is live at a time. **Live Workflow** shows it in a read-only preview.
+One version is live at a time. **Live workflow** shows it in a read-only preview.
 
 ### Update
 
-When the draft differs from the live version, **Update** appears in the workflow builder toolbar. Click it to deploy the draft.
+When the draft differs from the live version, the **Deploy** button at the top of the panel reads **Update**. Click it to deploy the draft as the next version.
 
 Redeploy after changing automatic trigger settings or the workflow inputs used by an MCP tool.
 
 ## Manage versions
 
-Use a version's **⋮** menu:
+Use a version's **⋯** menu:
 
 | Action | Effect |
 | --- | --- |
 | **Rename** | Give the version a descriptive name |
 | **Add description** / **Edit description** | Record what changed |
 | **Compare** | Compare workflow versions |
-| **Promote to live** | Activate an existing snapshot |
-| **Load deployment** | Replace the draft with that snapshot |
-
-**Load deployment** overwrites your draft and does not make that version live.
+| **Promote to live** | Make that version live again |
+| **Load deployment** | Replace the draft with that version; it does not go live |
 
 ### Promote to live
 
-Promote a previous version to make it live again. Promotion reuses the snapshot: it does not create a new version or replace the draft.
+Promotion makes an earlier version live again. It reuses that version: it doesn't create a new one or change the draft.
 
 ## Undeploy
 

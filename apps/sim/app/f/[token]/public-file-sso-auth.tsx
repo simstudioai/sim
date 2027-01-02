@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { AuthEmailInput, AuthField } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
 import { normalizeEmail } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { publicFileSSOContract } from '@/lib/api/contracts/public-shares'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -40,7 +40,7 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
         body: { email: normalizedEmail },
       })
       if (!eligible) {
-        setError('Email not authorized for this file.')
+        setError("This email can't access this file.")
         setIsLoading(false)
         return
       }
@@ -49,13 +49,13 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
         `/sso?email=${encodeURIComponent(normalizedEmail)}&callbackUrl=${encodeURIComponent(callbackUrl)}`
       )
     } catch (err) {
-      setError(getErrorMessage(err, 'Email not authorized for this file.'))
+      setError(getUserFacingErrorMessage(err, "Couldn't check this email. Try again."))
       setIsLoading(false)
     }
   }
 
   return (
-    <PublicFileAuthShell title='SSO required' subtitle='Sign in with SSO to view this file'>
+    <PublicFileAuthShell title='SSO required' subtitle='This file requires single sign-on.'>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -69,7 +69,6 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
             name='email'
             required
             type='email'
-            placeholder='Enter your work email'
             value={email}
             onChange={(e) => {
               setEmail(e.target.value)
@@ -83,7 +82,7 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
         <AuthSubmitButton
           disabled={!email.trim()}
           loading={isLoading}
-          loadingLabel='Redirecting to SSO...'
+          loadingLabel='Redirecting to SSO…'
         >
           Continue with SSO
         </AuthSubmitButton>

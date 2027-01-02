@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/manifest'
 import { buildSelectorContextFromBlock } from '@/lib/workflows/subblocks/context'
 import { getBlock } from '@/blocks/registry'
@@ -168,7 +168,7 @@ export function useFetchedOptions({
     hasMore: list.hasMore,
     truncated: list.truncated,
     hasLoadedOptions: list.isSuccess,
-    fetchError: list.error ? getErrorMessage(list.error, 'Failed to fetch options') : null,
+    fetchError: list.error ? getUserFacingErrorMessage(list.error, "Couldn't load options") : null,
     hydratedOption: detail.data ?? null,
     hydratedOptions: details.data,
     missingOptionId:

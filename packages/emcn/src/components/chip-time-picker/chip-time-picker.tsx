@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { cn } from '../../lib/cn'
+import { isImeKeyEvent } from '../../lib/keyboard'
 import { ChipInput } from '../chip-input/chip-input'
 
 /**
@@ -54,6 +55,8 @@ interface ChipTimePickerProps {
   fullWidth?: boolean
   /** Layout/sizing only — width overrides, margins. The chrome is owned by the chip field. */
   className?: string
+  /** Styled label painted over the field while it isn't being edited (e.g. a search highlight). */
+  displayValue?: React.ReactNode
 }
 
 /**
@@ -68,10 +71,11 @@ interface ChipTimePickerProps {
  */
 const ChipTimePicker = React.forwardRef<HTMLInputElement, ChipTimePickerProps>(
   function ChipTimePicker(
-    { value, onChange, placeholder = '10:00 AM', disabled, fullWidth, className },
+    { value, onChange, placeholder = '10:00 AM', disabled, fullWidth, className, displayValue },
     ref
   ) {
     const [text, setText] = React.useState(() => formatTimeLabel(value))
+    const [editing, setEditing] = React.useState(false)
     const [prevValue, setPrevValue] = React.useState(value)
 
     if (value !== prevValue) {
@@ -96,6 +100,7 @@ const ChipTimePicker = React.forwardRef<HTMLInputElement, ChipTimePickerProps>(
 
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (isImeKeyEvent(event)) return
         if (event.key === 'Enter') {
           event.preventDefault()
           event.currentTarget.blur()
@@ -114,15 +119,22 @@ const ChipTimePicker = React.forwardRef<HTMLInputElement, ChipTimePickerProps>(
         ref={ref}
         value={text}
         onChange={(event) => setText(event.target.value)}
-        onFocus={(event) => event.target.select()}
-        onBlur={commit}
+        onFocus={(event) => {
+          setEditing(true)
+          event.target.select()
+        }}
+        onBlur={() => {
+          setEditing(false)
+          commit()
+        }}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         disabled={disabled}
         aria-label='Time'
         autoComplete='off'
         spellCheck={false}
-        className={cn(fullWidth ? 'w-full' : 'w-[88px]', className)}
+        displayValue={displayValue === undefined ? undefined : editing ? null : displayValue}
+        className={cn(fullWidth ? 'w-full' : 'w-22', className)}
       />
     )
   }

@@ -1,6 +1,7 @@
 'use client'
 
 import { memo, useEffect, useState } from 'react'
+import { FieldError } from '@sim/emcn'
 import { toError } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
@@ -57,23 +58,18 @@ function MermaidSourcePreview({
   return (
     <div className='my-4 overflow-hidden rounded-lg border border-[var(--border)]'>
       <div className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-3)] px-3 py-1.5'>
-        <span className='text-[11px] text-[var(--text-tertiary)]'>mermaid</span>
+        <span className='text-caption text-[var(--text-muted)]'>mermaid</span>
         {(isRendering || error) && (
-          <span className='text-[11px] text-[var(--text-muted)]'>
-            {isRendering ? 'Rendering...' : 'Invalid diagram'}
+          <span className='text-caption text-[var(--text-muted)]'>
+            {isRendering ? 'Rendering…' : 'Invalid diagram'}
           </span>
         )}
       </div>
-      {error && (
-        <pre
-          role='alert'
-          className='m-0 border-b border-[var(--border)] px-4 py-2 font-mono text-caption break-words whitespace-pre-wrap text-[var(--text-error)]'
-        >
-          {error}
-        </pre>
-      )}
+      <FieldError className='border-b border-[var(--border)] px-4 py-2 font-mono break-words whitespace-pre-wrap'>
+        {error}
+      </FieldError>
       <div className='code-editor-theme bg-[var(--surface-5)]'>
-        <pre className='m-0 overflow-x-auto p-4 font-mono text-small leading-[1.6] whitespace-pre text-[var(--text-primary)]'>
+        <pre className='m-0 overflow-x-auto p-4 font-mono text-control leading-5 whitespace-pre text-[var(--text-primary)]'>
           <code>{definition}</code>
         </pre>
       </div>
@@ -147,6 +143,8 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',
+          // Without this, a diagram that fails to draw leaves its unsanitized markup in the document.
+          suppressErrorRendering: true,
           theme: 'base',
           themeCSS: mermaidWorkflowCss(String(themeVariables.fontFamily)),
           flowchart: {
@@ -187,7 +185,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
           if (isStreaming) {
             setError(null)
           } else {
-            setError(truncate(toError(err).message || 'Failed to render diagram', MAX_ERROR_LENGTH))
+            setError(truncate(toError(err).message || "Couldn't render diagram", MAX_ERROR_LENGTH))
             setSvg(null)
             setRenderedKey(null)
           }
@@ -217,7 +215,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     if (zoomable) {
       return (
         <ZoomablePreview
-          className={zoomClassName ?? 'my-4 h-[420px] rounded-lg'}
+          className={zoomClassName ?? 'my-4 h-105 rounded-lg'}
           initialScale='fit'
           resetKey={cacheKey}
         >
@@ -242,5 +240,5 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   if (zoomable) {
     return <PreviewLoadingFrame className='h-full' />
   }
-  return <div className={className ?? 'my-4 min-h-[96px] overflow-auto rounded-lg'} />
+  return <div className={className ?? 'my-4 min-h-24 overflow-auto rounded-lg'} />
 })

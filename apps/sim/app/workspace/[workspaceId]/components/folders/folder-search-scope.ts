@@ -99,6 +99,7 @@ export const FOLDER_LOCATION_COLUMN: ResourceColumn = {
   id: 'location',
   header: 'Location',
   widthMultiplier: 1.1,
+  dropOrder: 4,
 }
 
 /**

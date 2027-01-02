@@ -9,17 +9,17 @@ describe('resolvePreviewError', () => {
     [
       'a library error',
       new Error('Invalid PDF structure.'),
-      "This file is damaged or can't be displayed.",
+      "This file is damaged or can't be displayed",
     ],
     [
       'a viewer chunk that failed to download',
       Object.assign(new Error('Loading chunk 812 failed.'), { name: 'ChunkLoadError' }),
-      "Couldn't load the viewer. Reload the page.",
+      "Couldn't load viewer. Reload the page",
     ],
     [
       'an archive over the preview limit',
       new ZipBombError('entries 9 > 1'),
-      'This file is too large to preview.',
+      'This file is too large to preview',
     ],
     [
       'a message written for the reader',
@@ -34,9 +34,9 @@ describe('resolvePreviewError', () => {
     [
       'a file the server no longer has',
       new ApiClientError({ status: 404, message: 'FileNotFoundError', body: null }),
-      'This file is no longer available.',
+      'File not found',
     ],
-    ['a failed request', new TypeError('Failed to fetch'), "Couldn't load this file."],
+    ['a failed request', new TypeError('Failed to fetch'), "Couldn't load file"],
   ])('words %s for the reader when fetching fails', (_case, error, reason) => {
     expect(resolvePreviewError(error, null)).toBe(reason)
   })

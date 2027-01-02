@@ -1,4 +1,4 @@
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
+import { LoadingStatus } from '@/components/ui'
 
 export default function MeetingWindowLoading() {
   return (

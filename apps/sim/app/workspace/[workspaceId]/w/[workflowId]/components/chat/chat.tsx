@@ -3,25 +3,25 @@
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
+  Chip,
   cn,
-  ComposerActionButton,
+  ComposerSubmitButton,
+  EmptyLine,
   Input,
-  Popover,
-  PopoverContent,
-  PopoverItem,
-  PopoverScrollArea,
-  PopoverTrigger,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  Tooltip,
+  isImeKeyEvent,
+  RowActionsMenu,
+  toast,
   Trash,
-  useScrollEdges,
 } from '@sim/emcn'
-import { ArrowUp, CircleAlert, Download, MoreVertical, Paperclip, Square, X } from '@sim/emcn/icons'
+import { Download, Plus, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useShallow } from 'zustand/react/shallow'
+import { AttachedFilesList, type ChatDraftAttachment } from '@/components/chat/attached-files-list'
+import type { ChatMessageAttachment } from '@/components/chat/chat-message-attachments'
+import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   extractBlockIdFromOutputId,
   extractPathFromOutputId,
@@ -32,7 +32,6 @@ import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { StartBlockPath, TriggerUtils } from '@/lib/workflows/triggers/triggers'
 import { START_BLOCK_RESERVED_FIELDS } from '@/lib/workflows/types'
-import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 import {
   ChatMessage,
   OutputSelect,
@@ -47,6 +46,9 @@ import {
   useScrollManagement,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks'
 import {
+  closeFloatingPanelOnEscape,
+  FLOATING_PANEL_CLASS,
+  FLOATING_PANEL_SHEET_CLASS,
   useFloatBoundarySync,
   useFloatDrag,
   useFloatLayout,
@@ -73,17 +75,7 @@ import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
 const logger = createLogger('FloatingChat')
 
-/**
- * Formats file size in human-readable format
- * @param bytes - Size in bytes
- * @returns Formatted string with appropriate unit (B, KB, MB, GB)
- */
-const formatFileSize = (bytes: number): string => {
-  if (bytes === 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(1024))
-  return `${Math.round((bytes / 1024 ** i) * 10) / 10} ${units[i]}`
-}
+const INPUT_NAME_LIST = new Intl.ListFormat('en', { type: 'conjunction' })
 
 function toChatMessageAttachments(
   uploadedAttachments: UploadedWorkflowAttachment[]
@@ -100,69 +92,54 @@ function toChatMessageAttachments(
   })
 }
 
-interface ChatFilePreviewProps {
-  file: ChatFile
-  onRemove: (fileId: string) => void
-}
-
 /**
- * Uses a short-lived object URL only while an image remains in the composer.
- * Successful uploads replace it with the storage-backed URL in message history.
+ * Shapes composer files for the shared attachment chips. A chip shows in the same commit as its
+ * file; a media file's thumbnail follows a commit later, once the effect below makes its object
+ * URL. Each URL lasts as long as its file stays attached, so adding or removing another file never
+ * reloads a thumbnail; a removed file's URL is revoked, and the rest when the chat unmounts.
+ * Successful uploads replace them with storage-backed URLs in message history.
  */
-function ChatFilePreview({ file, onRemove }: ChatFilePreviewProps) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+function useComposerAttachments(chatFiles: ChatFile[]): ChatDraftAttachment[] {
+  const [previewUrls] = useState(() => new Map<string, string>())
+  const [previewVersion, setPreviewVersion] = useState(0)
 
   useEffect(() => {
-    if (!file.type.startsWith('image/')) return
+    const attached = new Set(chatFiles.map((file) => file.id))
+    let changed = false
+    for (const [id, url] of previewUrls) {
+      if (attached.has(id)) continue
+      URL.revokeObjectURL(url)
+      previewUrls.delete(id)
+      changed = true
+    }
+    for (const file of chatFiles) {
+      const supportsPreview = file.type.startsWith('image/') || file.type.startsWith('video/')
+      if (!supportsPreview || previewUrls.has(file.id)) continue
+      previewUrls.set(file.id, URL.createObjectURL(file.file))
+      changed = true
+    }
+    if (changed) setPreviewVersion((version) => version + 1)
+  }, [chatFiles, previewUrls])
 
-    const objectUrl = URL.createObjectURL(file.file)
-    setPreviewUrl(objectUrl)
-    return () => URL.revokeObjectURL(objectUrl)
-  }, [file.file, file.type])
+  useEffect(
+    () => () => {
+      for (const url of previewUrls.values()) URL.revokeObjectURL(url)
+      previewUrls.clear()
+    },
+    [previewUrls]
+  )
 
-  return (
-    <div
-      className={cn(
-        'group relative shrink-0 overflow-hidden rounded-md bg-[var(--surface-2)] pointer-coarse:flex pointer-coarse:items-center',
-        previewUrl
-          ? 'size-[40px] pointer-coarse:h-12 pointer-coarse:w-auto'
-          : 'flex max-w-[120px] min-w-[80px] items-center justify-center px-2 py-0.5 pointer-coarse:min-h-12'
-      )}
-    >
-      {previewUrl ? (
-        <img
-          src={previewUrl}
-          alt={file.name}
-          className='size-full object-cover pointer-coarse:size-12 pointer-coarse:shrink-0'
-        />
-      ) : (
-        <div className='min-w-0 flex-1'>
-          <div className='truncate text-micro font-medium text-[var(--text-body)]'>{file.name}</div>
-          <div className='text-[9px] text-[var(--text-tertiary)]'>{formatFileSize(file.size)}</div>
-        </div>
-      )}
-
-      <Button
-        aria-label='Remove file'
-        variant='ghost'
-        size='icon'
-        onClick={(event) => {
-          event.stopPropagation()
-          onRemove(file.id)
-        }}
-        className='absolute top-0.5 right-0.5 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:static pointer-coarse:size-11 pointer-coarse:shrink-0 md:pointer-fine:opacity-0'
-      >
-        <span
-          className={cn(
-            'flex items-center justify-center',
-            previewUrl &&
-              'size-4 rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-body)]'
-          )}
-        >
-          <X className='size-2.5' />
-        </span>
-      </Button>
-    </div>
+  return useMemo(
+    () =>
+      chatFiles.map((file) => ({
+        id: file.id,
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        previewUrl: previewUrls.get(file.id),
+      })),
+    // previewVersion re-reads the URL map once the effect above has filled or pruned it.
+    [chatFiles, previewUrls, previewVersion]
   )
 }
 
@@ -224,6 +201,13 @@ interface StartInputFormatField {
   collapsed?: boolean
 }
 
+interface ChatProps {
+  /** False on a locked workflow, where the Start block can't take the chat inputs. */
+  canEditWorkflow: boolean
+  /** Why edits are paused (offline); Add chat inputs stays, disabled. */
+  editPausedReason?: string
+}
+
 /**
  * Floating chat modal component
  *
@@ -236,7 +220,7 @@ interface StartInputFormatField {
  * The modal is constrained by sidebar, panel, and terminal dimensions and persists
  * position across sessions using the floating chat store.
  */
-export function Chat() {
+export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
   const isMobile = useIsMobile()
   const activeWorkflowId = useWorkflowRegistry((s) => s.activeWorkflowId)
   const blocks = useWorkflowStore((state) => state.blocks)
@@ -301,31 +285,26 @@ export function Chat() {
 
   const [chatMessage, setChatMessage] = useState('')
   const [historyIndex, setHistoryIndex] = useState(-1)
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  /** The prompt ↑/↓ last put in the input; still showing it means the input holds no typed text. */
+  const lastRecalledRef = useRef<string | null>(null)
 
   const inputRef = useRef<HTMLInputElement>(null)
-  const attachmentsRef = useRef<HTMLDivElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
   const streamReaderRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null)
   const preventZoomRef = usePreventZoom()
 
   const {
     chatFiles,
-    uploadErrors,
     isDragOver,
     removeFile,
-    reportUploadError,
     clearFiles,
-    clearErrors,
     handleFileInputChange,
     handleDragEnter,
     handleDragOver,
     handleDragLeave,
     handleDrop,
   } = useChatFileUpload()
-  const attachmentEdges = useScrollEdges(attachmentsRef, {
-    enabled: isChatOpen && chatFiles.length > 0,
-  })
+  const attachedFiles = useComposerAttachments(chatFiles)
 
   /**
    * Resolves the unified start block for chat execution, if available.
@@ -389,8 +368,8 @@ export function Chat() {
     )
   }, [startBlockId, startBlockInputFormat])
 
-  const shouldShowConfigureStartInputsButton =
-    Boolean(startBlockId) && missingStartReservedFields.length > 0
+  const canConfigureStartInputs =
+    canEditWorkflow && startBlockId !== null && !blocks[startBlockId]?.locked
 
   const { isFloatingLayout, updatePosition, updateDimensions } = useFloatLayout({
     ref: preventZoomRef,
@@ -400,7 +379,7 @@ export function Chat() {
 
   const actualPosition = getChatPosition(chatPosition, chatWidth, chatHeight)
 
-  const { handleMouseDown } = useFloatDrag({
+  const { handlePointerDown: handleDragPointerDown } = useFloatDrag({
     position: actualPosition,
     width: chatWidth,
     height: chatHeight,
@@ -419,7 +398,7 @@ export function Chat() {
     cursor: resizeCursor,
     handleMouseMove: handleResizeMouseMove,
     handleMouseLeave: handleResizeMouseLeave,
-    handleMouseDown: handleResizeMouseDown,
+    handlePointerDown: handleResizePointerDown,
   } = useFloatResize({
     position: actualPosition,
     width: chatWidth,
@@ -574,7 +553,7 @@ export function Chat() {
 
             if (event === 'final' && eventData) {
               if ('success' in eventData && !eventData.success) {
-                finalError = eventData.error || 'Workflow execution failed'
+                finalError = eventData.error || 'Workflow run failed'
               }
               return true
             }
@@ -685,7 +664,7 @@ export function Chat() {
         const errorMessage =
           'error' in result && typeof result.error === 'string'
             ? result.error
-            : 'Workflow execution failed.'
+            : 'Workflow run failed'
         addMessage({
           content: `Error: ${errorMessage}`,
           workflowId: activeWorkflowId,
@@ -706,8 +685,6 @@ export function Chat() {
 
     const sentMessage = chatMessage.trim()
     const conversationId = getConversationId(activeWorkflowId)
-
-    clearErrors()
 
     try {
       const workflowInput: {
@@ -738,7 +715,8 @@ export function Chat() {
       setHistoryIndex(-1)
 
       const messageContent =
-        sentMessage || (chatFiles.length > 0 ? `Uploaded ${chatFiles.length} file(s)` : '')
+        sentMessage ||
+        (chatFiles.length > 0 ? `Uploaded ${countLabel(chatFiles.length, 'file')}` : '')
       addMessage({
         content: messageContent,
         workflowId: activeWorkflowId,
@@ -753,7 +731,7 @@ export function Chat() {
       handleWorkflowResponse(result)
     } catch (error) {
       if (error instanceof WorkflowAttachmentUploadError) {
-        reportUploadError(error.message)
+        toastError("Couldn't upload files", error)
       } else {
         logger.error('Error in handleSendMessage:', error)
       }
@@ -772,46 +750,49 @@ export function Chat() {
     handleRunWorkflow,
     handleWorkflowResponse,
     focusInput,
-    reportUploadError,
     clearFiles,
-    clearErrors,
   ])
 
   /**
-   * Handles keyboard input for chat
-   * Supports Enter to send, ArrowUp/Down to navigate prompt history
+   * Handles keyboard input for chat: Enter sends, and ArrowUp/Down step through prompt history
+   * while the input is empty or still shows an unedited recalled prompt (even after the history
+   * changed under it), so typed text is never replaced.
    * @param e - Keyboard event from the input field
    */
   const handleKeyPress = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
+      if (isImeKeyEvent(e)) return
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
         if (!isStreaming && !isExecuting) {
           handleSendMessage()
         }
-      } else if (e.key === 'ArrowUp') {
+      } else if (
+        e.key === 'ArrowUp' &&
+        (chatMessage === '' || historyIndex >= 0 || chatMessage === lastRecalledRef.current)
+      ) {
         e.preventDefault()
         if (promptHistory.length > 0) {
           const newIndex =
             historyIndex === -1 ? promptHistory.length - 1 : Math.max(0, historyIndex - 1)
           setHistoryIndex(newIndex)
           setChatMessage(promptHistory[newIndex])
+          lastRecalledRef.current = promptHistory[newIndex]
         }
-      } else if (e.key === 'ArrowDown') {
+      } else if (e.key === 'ArrowDown' && historyIndex >= 0) {
         e.preventDefault()
-        if (historyIndex >= 0) {
-          const newIndex = historyIndex + 1
-          if (newIndex >= promptHistory.length) {
-            setHistoryIndex(-1)
-            setChatMessage('')
-          } else {
-            setHistoryIndex(newIndex)
-            setChatMessage(promptHistory[newIndex])
-          }
+        const newIndex = historyIndex + 1
+        if (newIndex >= promptHistory.length) {
+          setHistoryIndex(-1)
+          setChatMessage('')
+        } else {
+          setHistoryIndex(newIndex)
+          setChatMessage(promptHistory[newIndex])
+          lastRecalledRef.current = promptHistory[newIndex]
         }
       }
     },
-    [handleSendMessage, promptHistory, historyIndex, isStreaming, isExecuting]
+    [handleSendMessage, chatMessage, promptHistory, historyIndex, isStreaming, isExecuting]
   )
 
   /**
@@ -844,6 +825,8 @@ export function Chat() {
       logger.warn('Cannot configure start inputs: missing active workflow ID or start block ID')
       return
     }
+
+    if (missingStartReservedFields.length === 0) return
 
     try {
       const normalizedExisting = normalizeInputFormatValue(startBlockInputFormat)
@@ -883,6 +866,9 @@ export function Chat() {
       })
 
       triggerWorkflowUpdate()
+      toast({
+        message: `Added ${INPUT_NAME_LIST.format(missingStartReservedFields)} to Start`,
+      })
     } catch (error) {
       logger.error('Failed to configure start block reserved inputs', error)
     }
@@ -903,8 +889,12 @@ export function Chat() {
     <div
       ref={preventZoomRef}
       role='dialog'
-      aria-label='Chat'
-      className='fixed z-30 flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 pt-0.5 pb-2 motion-reduce:transition-none max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
+      aria-label='Test chat'
+      className={cn(
+        FLOATING_PANEL_CLASS,
+        FLOATING_PANEL_SHEET_CLASS,
+        'motion-reduce:transition-none'
+      )}
       style={{
         left: `${actualPosition.x}px`,
         top: `${actualPosition.y}px`,
@@ -916,107 +906,85 @@ export function Chat() {
         if (isFloatingLayout()) handleResizeMouseMove(event)
       }}
       onMouseLeave={handleResizeMouseLeave}
-      onMouseDown={(event) => {
-        if (isFloatingLayout()) handleResizeMouseDown(event)
+      onPointerDown={(event) => {
+        if (isFloatingLayout()) handleResizePointerDown(event)
       }}
+      onKeyDown={(event) => closeFloatingPanelOnEscape(event, handleClose)}
     >
       {/* Header with drag handle */}
       <div
         role='presentation'
-        className='flex h-[32px] shrink-0 cursor-grab items-center justify-between gap-2.5 bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-auto max-md:min-h-11 max-md:cursor-default max-md:flex-wrap'
-        onMouseDown={(event) => {
-          if (isFloatingLayout()) handleMouseDown(event)
+        className='flex h-8 shrink-0 cursor-grab items-center justify-between gap-2.5 bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-auto max-md:min-h-11 max-md:cursor-default max-md:flex-wrap md:touch-none'
+        onPointerDown={(event) => {
+          if (isFloatingLayout()) handleDragPointerDown(event)
         }}
       >
-        <span className='shrink-0 pr-0.5 text-sm text-[var(--text-primary)]'>Chat</span>
+        <span className='shrink-0 pr-0.5 text-sm text-[var(--text-primary)]'>Test chat</span>
 
-        {/* Start inputs button and output selector - with max-width to prevent overflow */}
-        <div
-          className='ml-auto flex min-w-0 shrink items-center gap-1.5 max-md:order-3 max-md:w-full max-md:justify-end max-md:pb-2'
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          {shouldShowConfigureStartInputsButton && (
-            <button
-              type='button'
-              className='flex flex-none cursor-pointer items-center rounded-md border border-[var(--border-1)] bg-[var(--surface-5)] px-2.5 py-0.5 font-sans text-caption whitespace-nowrap text-[var(--text-primary)] max-md:pointer-coarse:min-h-11 hover-hover:bg-[var(--surface-active)]'
-              title='Add chat inputs to Start block'
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation()
-                handleConfigureStartInputs()
-              }}
-            >
-              <span className='whitespace-nowrap'>Add inputs</span>
-            </button>
-          )}
-
-          <OutputSelect
-            workflowId={activeWorkflowId}
-            selectedOutputs={selectedOutputs}
-            onOutputSelect={handleOutputSelection}
-            disabled={!activeWorkflowId}
-            placeholder='Outputs'
-            align='end'
-            maxHeight={180}
-            className='max-md:pointer-coarse:min-h-11'
-          />
+        {/* Output selector - with max-width to prevent overflow */}
+        <div className='ml-auto flex min-w-0 shrink items-center gap-1.5 max-md:order-3 max-md:w-full max-md:justify-end max-md:pb-2'>
+          {/* Shrinks and truncates before the header's buttons lose their gap. */}
+          <div className='min-w-0'>
+            <OutputSelect
+              workflowId={activeWorkflowId}
+              selectedOutputs={selectedOutputs}
+              onOutputSelect={handleOutputSelection}
+              disabled={!activeWorkflowId}
+              placeholder='Outputs'
+              align='end'
+              maxHeight={180}
+              variant='chip'
+              className='w-full min-w-0 max-md:pointer-coarse:min-h-11'
+            />
+          </div>
         </div>
 
         <div className='flex shrink-0 items-center gap-2'>
-          {/* More menu with actions */}
-          <Popover size='sm' open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                aria-label='Chat actions'
-                variant='ghost'
-                iconPadding='md'
-                className='-m-1.5 max-md:m-0 max-md:size-11'
-                onClick={(e) => e.stopPropagation()}
-              >
-                <MoreVertical className='size-[14px]' />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              side='bottom'
-              align='end'
-              sideOffset={8}
-              maxHeight={100}
-              style={{ width: '110px', minWidth: '110px' }}
-            >
-              <PopoverScrollArea>
-                <PopoverItem
-                  onClick={() => {
-                    if (activeWorkflowId) exportChatCSV(activeWorkflowId)
-                    setMoreMenuOpen(false)
-                  }}
-                  disabled={workflowMessages.length === 0}
-                >
-                  <Download className='size-[13px]' />
-                  <span>Export</span>
-                </PopoverItem>
-                <PopoverItem
-                  onClick={() => {
-                    if (activeWorkflowId) clearChat(activeWorkflowId)
-                    setMoreMenuOpen(false)
-                  }}
-                  disabled={workflowMessages.length === 0}
-                >
-                  <Trash className='size-[13px]' />
-                  <span>Clear</span>
-                </PopoverItem>
-              </PopoverScrollArea>
-            </PopoverContent>
-          </Popover>
+          <RowActionsMenu
+            label='Chat actions'
+            actions={() => [
+              ...(canConfigureStartInputs
+                ? [
+                    {
+                      label: 'Add chat inputs to Start',
+                      icon: Plus,
+                      disabled:
+                        Boolean(editPausedReason) || missingStartReservedFields.length === 0,
+                      disabledReason: editPausedReason ?? 'Start already has the chat inputs',
+                      onSelect: handleConfigureStartInputs,
+                    },
+                  ]
+                : []),
+              {
+                label: 'Export CSV',
+                icon: Download,
+                disabled: workflowMessages.length === 0,
+                disabledReason: 'No messages yet',
+                onSelect: () => {
+                  if (activeWorkflowId) exportChatCSV(activeWorkflowId)
+                },
+              },
+              {
+                label: 'Clear chat',
+                icon: Trash,
+                destructive: true,
+                disabled: workflowMessages.length === 0,
+                disabledReason: 'No messages yet',
+                onSelect: () => {
+                  if (activeWorkflowId) clearChat(activeWorkflowId)
+                },
+              },
+            ]}
+          />
 
-          {/* Close button */}
           <Button
             aria-label='Close chat'
-            variant='ghost'
-            iconPadding='md'
-            className='-m-1.5 max-md:m-0 max-md:size-11'
+            variant='quiet'
+            size='icon-sm'
+            mobileCompact
             onClick={handleClose}
           >
-            <X className='size-[16px]' />
+            <X className='size-3.5' />
           </Button>
         </div>
       </div>
@@ -1026,9 +994,7 @@ export function Chat() {
         {/* Messages */}
         <div className='flex-1 overflow-hidden'>
           {workflowMessages.length === 0 ? (
-            <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
-              No messages yet
-            </div>
+            <EmptyLine className='py-2'>No messages yet</EmptyLine>
           ) : (
             <div ref={scrollAreaRef} className='h-full overflow-x-hidden overflow-y-auto'>
               <div className='w-full max-w-full space-y-2 overflow-hidden py-2'>
@@ -1048,50 +1014,16 @@ export function Chat() {
           onDragLeave={!activeWorkflowId || isExecuting ? undefined : handleDragLeave}
           onDrop={!activeWorkflowId || isExecuting ? undefined : handleDrop}
         >
-          {/* Error messages */}
-          {uploadErrors.length > 0 && (
-            <div>
-              <div className='rounded-lg border border-[var(--terminal-status-error-border)] bg-[var(--terminal-status-error-bg)]'>
-                <div className='flex items-start gap-2'>
-                  <CircleAlert className='mt-0.5 size-3 shrink-0 text-[var(--text-error)]' />
-                  <div className='flex-1'>
-                    <div className='mb-1 text-caption text-[var(--text-error)]'>
-                      File upload error
-                    </div>
-                    <div className='space-y-1'>
-                      {uploadErrors.map((err, idx) => (
-                        <div key={idx} className='text-micro text-[var(--text-error)]'>
-                          {err}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Combined input container */}
           <div
-            className={`rounded-sm border bg-[var(--surface-5)] py-0 pr-1.5 pl-1 transition-colors ${
-              isDragOver ? 'border-[var(--brand-secondary)]' : 'border-[var(--border-1)]'
-            }`}
+            className={cn(
+              'rounded-composer border bg-[var(--surface-popup)] py-0 pr-1.5 pl-1 transition-colors',
+              isDragOver ? 'border-[var(--brand-blue)]' : 'border-[var(--border)]'
+            )}
           >
-            {/* File thumbnails */}
-            {chatFiles.length > 0 && (
-              <div
-                ref={attachmentsRef}
-                className={cn(
-                  'mt-1 pointer-coarse:max-h-[102px] pointer-coarse:overflow-y-auto pointer-coarse:overscroll-contain',
-                  scrollFadeClass
-                )}
-                {...scrollFadeAttributes(attachmentEdges)}
-              >
-                <div className='flex flex-wrap gap-1.5'>
-                  {chatFiles.map((file) => (
-                    <ChatFilePreview key={file.id} file={file} onRemove={removeFile} />
-                  ))}
-                </div>
+            {attachedFiles.length > 0 && (
+              <div className='pt-1.5'>
+                <AttachedFilesList attachedFiles={attachedFiles} onRemoveFile={removeFile} />
               </div>
             )}
 
@@ -1105,61 +1037,36 @@ export function Chat() {
                   setHistoryIndex(-1)
                 }}
                 onKeyDown={handleKeyPress}
-                placeholder={isDragOver ? 'Drop files here...' : 'Type a message...'}
-                className='w-full border-0 bg-transparent pr-[56px] pl-1 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 max-md:min-w-0 max-md:flex-1 max-md:pr-1'
+                placeholder={isDragOver ? 'Drop files here…' : 'Type a message…'}
+                className='w-full border-0 bg-transparent pr-16 pl-1 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 max-md:min-w-0 max-md:flex-1 max-md:pr-1'
                 disabled={!activeWorkflowId}
               />
 
               {/* Buttons positioned absolutely on the right */}
-              <div className='absolute top-1/2 right-[2px] flex -translate-y-1/2 items-center gap-2.5 max-md:static max-md:translate-y-0 max-md:gap-1'>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      aria-label='Attach file'
-                      variant='ghost'
-                      size={null}
-                      disabled={
-                        !activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES
-                      }
-                      onClick={() => document.getElementById('floating-chat-file-input')?.click()}
-                      className={cn(
-                        'size-[14px] cursor-pointer rounded-md border-0! bg-transparent! p-0 max-md:size-11',
-                        (!activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES) &&
-                          'cursor-not-allowed opacity-50'
-                      )}
-                    >
-                      <Paperclip className='size-3.5!' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>Attach file</Tooltip.Content>
-                </Tooltip.Root>
+              <div className='absolute top-1/2 right-0.5 flex -translate-y-1/2 items-center gap-1 max-md:static max-md:translate-y-0'>
+                <Chip
+                  shape='round'
+                  iconOnly
+                  leftIcon={Plus}
+                  aria-label='Add files'
+                  disabled={!activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES}
+                  disabledReason={
+                    isExecuting
+                      ? 'Workflow is running'
+                      : chatFiles.length >= MAX_CHAT_FILES
+                        ? `Max ${MAX_CHAT_FILES} files`
+                        : undefined
+                  }
+                  onClick={() => document.getElementById('floating-chat-file-input')?.click()}
+                />
 
-                {isStreaming ? (
-                  <ComposerActionButton
-                    aria-label='Stop generation'
-                    onClick={handleStopStreaming}
-                    size='sm'
-                    className='max-md:size-11'
-                  >
-                    <Square className='size-2.5 fill-white text-white dark:fill-black dark:text-black' />
-                  </ComposerActionButton>
-                ) : (
-                  <ComposerActionButton
-                    aria-label='Send message'
-                    onClick={handleSendMessage}
-                    size='sm'
-                    className='max-md:size-11'
-                    disabled={
-                      (!chatMessage.trim() && chatFiles.length === 0) ||
-                      !activeWorkflowId ||
-                      isExecuting ||
-                      isStreaming
-                    }
-                    active={!!(chatMessage.trim() || chatFiles.length > 0)}
-                  >
-                    <ArrowUp className='size-3.5 text-white dark:text-black' />
-                  </ComposerActionButton>
-                )}
+                <ComposerSubmitButton
+                  running={isStreaming}
+                  onStop={handleStopStreaming}
+                  onSubmit={handleSendMessage}
+                  canSubmit={Boolean(chatMessage.trim() || chatFiles.length > 0)}
+                  disabled={!isStreaming && (!activeWorkflowId || isExecuting)}
+                />
               </div>
             </div>
 

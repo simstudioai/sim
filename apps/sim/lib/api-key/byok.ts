@@ -333,7 +333,7 @@ function organizationPool(
  */
 export class MissingApiKeyError extends UserFailure {
   constructor(provider: string, model: string, providerName: string = provider) {
-    const where = runsOnWorkspaceKey(provider, isHosted)
+    const where = runsOnWorkspaceKey(provider, model, isHosted)
       ? "Add one under Settings → BYOK, or enter one in the block's API Key field."
       : "Enter one in the block's API Key field."
     super(`API key is required for ${providerName} ${model}. ${where}`)
@@ -426,11 +426,12 @@ export async function getApiKeyWithBYOK(
   const callerOrDeployment: ProviderKeySource = userProvidedKey ? 'caller' : 'deployment'
 
   /**
-   * The self-hosted providers' deployment keys (`VLLM_API_KEY`, `LITELLM_API_KEY`) are never
-   * resolved here: only the provider client knows whether the request goes to the deployment's
-   * own base URL, and it adds the key for that URL alone. An empty key means "none from the caller".
+   * The deployment keys of providers that accept a caller's endpoint (`VLLM_API_KEY`,
+   * `LITELLM_API_KEY`, `AZURE_OPENAI_API_KEY`, `AZURE_ANTHROPIC_API_KEY`) are never resolved here:
+   * only the provider knows whether the request goes to the deployment's own endpoint, and it adds
+   * the key for that endpoint alone. An empty key means "none from the caller".
    */
-  if (provider === 'vllm') {
+  if (provider === 'vllm' || provider === 'azure-openai' || provider === 'azure-anthropic') {
     return { apiKey: userProvidedKey || '', isBYOK: false, source: callerOrDeployment }
   }
 
@@ -562,22 +563,6 @@ export async function getApiKeyWithBYOK(
     }
   }
 
-  if (provider === 'azure-openai') {
-    return {
-      apiKey: userProvidedKey || env.AZURE_OPENAI_API_KEY || '',
-      isBYOK: false,
-      source: callerOrDeployment,
-    }
-  }
-
-  if (provider === 'azure-anthropic') {
-    return {
-      apiKey: userProvidedKey || env.AZURE_ANTHROPIC_API_KEY || '',
-      isBYOK: false,
-      source: callerOrDeployment,
-    }
-  }
-
   const isOpenAIModel = provider === 'openai'
   const isClaudeModel = provider === 'anthropic'
   const isGeminiModel = provider === 'google'
@@ -605,7 +590,7 @@ export async function getApiKeyWithBYOK(
 
     logger.debug('BYOK check', { provider, model, keyOwner, isHosted, isModelHosted })
 
-    if (!isHosted || isModelHosted || isMistralModel) {
+    if (isModelHosted || runsOnWorkspaceKey(provider, model, isHosted)) {
       const byokResult = await getBYOKKey(keyOwner, byokProviderId, { signal })
       if (byokResult) {
         logger.info('Using BYOK key', { provider, model, keyOwner, scope: byokResult.scope })

@@ -35,6 +35,7 @@ import { BambooHRBlock, BambooHRBlockMeta } from '@/blocks/blocks/bamboohr'
 import { BitbucketBlock, BitbucketBlockMeta } from '@/blocks/blocks/bitbucket'
 import { BoxBlock, BoxBlockMeta, BoxV2Block } from '@/blocks/blocks/box'
 import { BrandfetchBlock, BrandfetchBlockMeta } from '@/blocks/blocks/brandfetch'
+import { BrevoBlock, BrevoBlockMeta } from '@/blocks/blocks/brevo'
 import { BrexBlock, BrexBlockMeta, BrexV2Block } from '@/blocks/blocks/brex'
 import { BrightDataBlock, BrightDataBlockMeta, BrightDataV2Block } from '@/blocks/blocks/brightdata'
 import {
@@ -108,8 +109,10 @@ import { EnrichmentBlock, EnrichmentBlockMeta } from '@/blocks/blocks/enrichment
 import { EnrowBlock, EnrowBlockMeta } from '@/blocks/blocks/enrow'
 import { EvaluatorBlock } from '@/blocks/blocks/evaluator'
 import { ExaBlock, ExaBlockMeta } from '@/blocks/blocks/exa'
+import { ExpensifyBlock, ExpensifyBlockMeta } from '@/blocks/blocks/expensify'
 import { ExtendBlock, ExtendBlockMeta, ExtendV2Block, ExtendV3Block } from '@/blocks/blocks/extend'
 import { FathomBlock, FathomBlockMeta, FathomV2Block } from '@/blocks/blocks/fathom'
+import { FigmaBlock, FigmaBlockMeta } from '@/blocks/blocks/figma'
 import { FileBlock, FileV2Block, FileV3Block, FileV4Block, FileV5Block } from '@/blocks/blocks/file'
 import { FindymailBlock, FindymailBlockMeta } from '@/blocks/blocks/findymail'
 import { FirecrawlBlock, FirecrawlBlockMeta } from '@/blocks/blocks/firecrawl'
@@ -123,6 +126,8 @@ import {
 import { FivetranBlock, FivetranBlockMeta } from '@/blocks/blocks/fivetran'
 import { FlintBlock, FlintBlockMeta, FlintV2Block } from '@/blocks/blocks/flint'
 import { FlowBlock, FlowBlockMeta } from '@/blocks/blocks/flow'
+import { FreshdeskBlock, FreshdeskBlockMeta } from '@/blocks/blocks/freshdesk'
+import { FreshsalesBlock, FreshsalesBlockMeta } from '@/blocks/blocks/freshsales'
 import { FreshserviceBlock, FreshserviceBlockMeta } from '@/blocks/blocks/freshservice'
 import { FunctionBlock } from '@/blocks/blocks/function'
 import { GammaBlock, GammaBlockMeta, GammaV2Block } from '@/blocks/blocks/gamma'
@@ -243,6 +248,7 @@ import {
   KalshiV3Block,
 } from '@/blocks/blocks/kalshi'
 import { KetchBlock, KetchBlockMeta } from '@/blocks/blocks/ketch'
+import { KlaviyoBlock, KlaviyoBlockMeta } from '@/blocks/blocks/klaviyo'
 import { KnowledgeBlock } from '@/blocks/blocks/knowledge'
 import { LambdaBlock, LambdaBlockMeta, LambdaV2Block } from '@/blocks/blocks/lambda'
 import { LangsmithBlock, LangsmithBlockMeta, LangsmithV2Block } from '@/blocks/blocks/langsmith'
@@ -261,6 +267,7 @@ import { LinqBlock, LinqBlockMeta, LinqV2Block } from '@/blocks/blocks/linq'
 import { LogfireBlock, LogfireBlockMeta, LogfireV2Block } from '@/blocks/blocks/logfire'
 import { LogRocketBlock, LogRocketBlockMeta } from '@/blocks/blocks/logrocket'
 import { LogsBlock, LogsV2Block } from '@/blocks/blocks/logs'
+import { LookerBlock, LookerBlockMeta } from '@/blocks/blocks/looker'
 import { LoopsBlock, LoopsBlockMeta, LoopsV2Block } from '@/blocks/blocks/loops'
 import { LumaBlock, LumaBlockMeta, LumaV2Block } from '@/blocks/blocks/luma'
 import { MailchimpBlock, MailchimpBlockMeta, MailchimpV2Block } from '@/blocks/blocks/mailchimp'
@@ -293,6 +300,7 @@ import { MicrosoftTeamsBlock, MicrosoftTeamsBlockMeta } from '@/blocks/blocks/mi
 import { MicrosoftWordBlock, MicrosoftWordBlockMeta } from '@/blocks/blocks/microsoft_word'
 import { MillionVerifierBlock, MillionVerifierBlockMeta } from '@/blocks/blocks/millionverifier'
 import { MintlifyBlock, MintlifyBlockMeta } from '@/blocks/blocks/mintlify'
+import { MiroBlock, MiroBlockMeta } from '@/blocks/blocks/miro'
 import {
   MistralParseBlock,
   MistralParseBlockMeta,
@@ -307,6 +315,7 @@ import { MothershipBlock } from '@/blocks/blocks/mothership'
 import { MSSQLBlock, MSSQLBlockMeta, MSSQLV2Block } from '@/blocks/blocks/mssql'
 import { MySQLBlock, MySQLBlockMeta, MySQLV2Block } from '@/blocks/blocks/mysql'
 import { Neo4jBlock, Neo4jBlockMeta } from '@/blocks/blocks/neo4j'
+import { NetlifyBlock, NetlifyBlockMeta } from '@/blocks/blocks/netlify'
 import { NetSuiteBlock, NetSuiteBlockMeta } from '@/blocks/blocks/netsuite'
 import { NeverBounceBlock, NeverBounceBlockMeta } from '@/blocks/blocks/neverbounce'
 import { NewRelicBlock, NewRelicBlockMeta, NewRelicV2Block } from '@/blocks/blocks/new_relic'
@@ -334,6 +343,7 @@ import { OutlookBlock, OutlookBlockMeta } from '@/blocks/blocks/outlook'
 import { PagerDutyBlock, PagerDutyBlockMeta, PagerDutyV2Block } from '@/blocks/blocks/pagerduty'
 import { PalantirFoundryBlock, PalantirFoundryBlockMeta } from '@/blocks/blocks/palantir_foundry'
 import { ParallelBlock, ParallelBlockMeta } from '@/blocks/blocks/parallel'
+import { PayPalBlock, PayPalBlockMeta } from '@/blocks/blocks/paypal'
 import { PeopleDataLabsBlock, PeopleDataLabsBlockMeta } from '@/blocks/blocks/peopledatalabs'
 import { PerplexityBlock, PerplexityBlockMeta } from '@/blocks/blocks/perplexity'
 import { PersonaBlock, PersonaBlockMeta, PersonaV2Block } from '@/blocks/blocks/persona'
@@ -430,6 +440,7 @@ import { SttBlock, SttV2Block } from '@/blocks/blocks/stt'
 import { SupabaseBlock, SupabaseBlockMeta, SupabaseV2Block } from '@/blocks/blocks/supabase'
 import { TableBlock } from '@/blocks/blocks/table'
 import { TableV2Block } from '@/blocks/blocks/table_v2'
+import { TableauBlock, TableauBlockMeta } from '@/blocks/blocks/tableau'
 import { TailscaleBlock, TailscaleBlockMeta, TailscaleV2Block } from '@/blocks/blocks/tailscale'
 import { TavilyBlock, TavilyBlockMeta, TavilyV2Block } from '@/blocks/blocks/tavily'
 import { TelegramBlock, TelegramBlockMeta, TelegramV2Block } from '@/blocks/blocks/telegram'
@@ -445,6 +456,7 @@ import { ThriveBlock, ThriveBlockMeta, ThriveV2Block } from '@/blocks/blocks/thr
 import { TikTokBlock, TikTokBlockMeta } from '@/blocks/blocks/tiktok'
 import { TinybirdBlock, TinybirdBlockMeta, TinybirdV2Block } from '@/blocks/blocks/tinybird'
 import { TinyFishBlock, TinyFishBlockMeta } from '@/blocks/blocks/tinyfish'
+import { TodoistBlock, TodoistBlockMeta } from '@/blocks/blocks/todoist'
 import { TranslateBlock } from '@/blocks/blocks/translate'
 import { TrelloBlock, TrelloBlockMeta } from '@/blocks/blocks/trello'
 import {
@@ -543,6 +555,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   box: BoxBlock,
   box_v2: BoxV2Block,
   brandfetch: BrandfetchBlock,
+  brevo: BrevoBlock,
   brex: BrexBlock,
   brex_v2: BrexV2Block,
   brightdata: BrightDataBlock,
@@ -634,11 +647,13 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   enrow: EnrowBlock,
   evaluator: EvaluatorBlock,
   exa: ExaBlock,
+  expensify: ExpensifyBlock,
   extend: ExtendBlock,
   extend_v2: ExtendV2Block,
   extend_v3: ExtendV3Block,
   fathom: FathomBlock,
   fathom_v2: FathomV2Block,
+  figma: FigmaBlock,
   file: FileBlock,
   file_v2: FileV2Block,
   file_v3: FileV3Block,
@@ -653,6 +668,8 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   flint: FlintBlock,
   flint_v2: FlintV2Block,
   flow: FlowBlock,
+  freshdesk: FreshdeskBlock,
+  freshsales: FreshsalesBlock,
   freshservice: FreshserviceBlock,
   function: FunctionBlock,
   gamma: GammaBlock,
@@ -749,6 +766,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   kalshi_v2: KalshiV2Block,
   kalshi_v3: KalshiV3Block,
   ketch: KetchBlock,
+  klaviyo: KlaviyoBlock,
   knowledge: KnowledgeBlock,
   lambda: LambdaBlock,
   lambda_v2: LambdaV2Block,
@@ -771,6 +789,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   logrocket: LogRocketBlock,
   logs: LogsBlock,
   logs_v2: LogsV2Block,
+  looker: LookerBlock,
   loops: LoopsBlock,
   loops_v2: LoopsV2Block,
   luma: LumaBlock,
@@ -798,6 +817,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   microsoft_word: MicrosoftWordBlock,
   millionverifier: MillionVerifierBlock,
   mintlify: MintlifyBlock,
+  miro: MiroBlock,
   mistral_parse: MistralParseBlock,
   mistral_parse_v2: MistralParseV2Block,
   mistral_parse_v3: MistralParseV3Block,
@@ -811,6 +831,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   mysql: MySQLBlock,
   mysql_v2: MySQLV2Block,
   neo4j: Neo4jBlock,
+  netlify: NetlifyBlock,
   netsuite: NetSuiteBlock,
   neverbounce: NeverBounceBlock,
   new_relic: NewRelicBlock,
@@ -835,6 +856,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   pagerduty_v2: PagerDutyV2Block,
   palantir_foundry: PalantirFoundryBlock,
   parallel_ai: ParallelBlock,
+  paypal: PayPalBlock,
   peopledatalabs: PeopleDataLabsBlock,
   perplexity: PerplexityBlock,
   persona: PersonaBlock,
@@ -958,6 +980,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   supabase_v2: SupabaseV2Block,
   table: TableBlock,
   table_v2: TableV2Block,
+  tableau: TableauBlock,
   tailscale: TailscaleBlock,
   tailscale_v2: TailscaleV2Block,
   tavily: TavilyBlock,
@@ -975,6 +998,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   tinybird: TinybirdBlock,
   tinybird_v2: TinybirdV2Block,
   tinyfish: TinyFishBlock,
+  todoist: TodoistBlock,
   translate: TranslateBlock,
   trello: TrelloBlock,
   trigger_dev: TriggerDevBlock,
@@ -1064,6 +1088,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   bitbucket: BitbucketBlockMeta,
   box: BoxBlockMeta,
   brandfetch: BrandfetchBlockMeta,
+  brevo: BrevoBlockMeta,
   brex: BrexBlockMeta,
   brightdata: BrightDataBlockMeta,
   browser_use: BrowserUseBlockMeta,
@@ -1114,8 +1139,10 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   enrichment: EnrichmentBlockMeta,
   enrow: EnrowBlockMeta,
   exa: ExaBlockMeta,
+  expensify: ExpensifyBlockMeta,
   extend: ExtendBlockMeta,
   fathom: FathomBlockMeta,
+  figma: FigmaBlockMeta,
   findymail: FindymailBlockMeta,
   firecrawl: FirecrawlBlockMeta,
   fireflies: FirefliesBlockMeta,
@@ -1123,6 +1150,8 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   fivetran: FivetranBlockMeta,
   flint: FlintBlockMeta,
   flow: FlowBlockMeta,
+  freshdesk: FreshdeskBlockMeta,
+  freshsales: FreshsalesBlockMeta,
   freshservice: FreshserviceBlockMeta,
   gamma: GammaBlockMeta,
   gauge: GaugeBlockMeta,
@@ -1193,6 +1222,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   kalshi: KalshiBlockMeta,
   kalshi_v2: KalshiV2BlockMeta,
   ketch: KetchBlockMeta,
+  klaviyo: KlaviyoBlockMeta,
   lambda: LambdaBlockMeta,
   langsmith: LangsmithBlockMeta,
   latex: LatexBlockMeta,
@@ -1205,6 +1235,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   linq: LinqBlockMeta,
   logfire: LogfireBlockMeta,
   logrocket: LogRocketBlockMeta,
+  looker: LookerBlockMeta,
   loops: LoopsBlockMeta,
   luma: LumaBlockMeta,
   mailchimp: MailchimpBlockMeta,
@@ -1223,6 +1254,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   microsoft_word: MicrosoftWordBlockMeta,
   millionverifier: MillionVerifierBlockMeta,
   mintlify: MintlifyBlockMeta,
+  miro: MiroBlockMeta,
   mistral_parse: MistralParseBlockMeta,
   modal: ModalBlockMeta,
   monaco: MonacoBlockMeta,
@@ -1231,6 +1263,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   mssql: MSSQLBlockMeta,
   mysql: MySQLBlockMeta,
   neo4j: Neo4jBlockMeta,
+  netlify: NetlifyBlockMeta,
   netsuite: NetSuiteBlockMeta,
   neverbounce: NeverBounceBlockMeta,
   new_relic: NewRelicBlockMeta,
@@ -1249,6 +1282,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   pagerduty: PagerDutyBlockMeta,
   palantir_foundry: PalantirFoundryBlockMeta,
   parallel_ai: ParallelBlockMeta,
+  paypal: PayPalBlockMeta,
   peopledatalabs: PeopleDataLabsBlockMeta,
   perplexity: PerplexityBlockMeta,
   persona: PersonaBlockMeta,
@@ -1319,6 +1353,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   stripe: StripeBlockMeta,
   sts: STSBlockMeta,
   supabase: SupabaseBlockMeta,
+  tableau: TableauBlockMeta,
   tailscale: TailscaleBlockMeta,
   tavily: TavilyBlockMeta,
   telegram: TelegramBlockMeta,
@@ -1328,6 +1363,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   tiktok: TikTokBlockMeta,
   tinybird: TinybirdBlockMeta,
   tinyfish: TinyFishBlockMeta,
+  todoist: TodoistBlockMeta,
   trello: TrelloBlockMeta,
   trigger_dev: TriggerDevBlockMeta,
   twilio_sms: TwilioSMSBlockMeta,

@@ -70,16 +70,27 @@ export function requeuedFields(
 /**
  * A queue entry without the fields an earlier outcome set, so a re-queue applies
  * only the policy for the outcome it is handling. A stale `online` hold, for
- * one, would let the browser coming online send a message waiting for the user.
+ * one, would let the browser coming online send a message waiting for the user,
+ * and a stale steer wait would hide a dispatched steer that came back.
  */
 export function withoutRequeueFields(entry: QueuedMothershipMessage): QueuedMothershipMessage {
-  const { hold: _hold, retry: _retry, heldSurface: _heldSurface, ...rest } = entry
+  const {
+    hold: _hold,
+    retry: _retry,
+    heldSurface: _heldSurface,
+    steeredInto: _steeredInto,
+    steerApplied: _steerApplied,
+    ...rest
+  } = entry
   return rest
 }
 
-/** Whether a message holds back what was written after it: all do but one the server refused. */
+/**
+ * Whether a message holds back what was written after it, and so goes out when the queue drains:
+ * all do but one the server refused and a steer waiting on its run's answer (`steeredInto`).
+ */
 export function holdsPlace(message: QueuedMothershipMessage): boolean {
-  return message.hold !== 'refused'
+  return message.hold !== 'refused' && !message.steeredInto
 }
 
 /** The payload of a send, without fields it does not set. */

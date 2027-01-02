@@ -245,6 +245,7 @@ type AddAccessGrantMembersResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -270,6 +271,12 @@ type AddAccessGrantMembersResponseRef0 = {
     endsAt: string | null
     addedBy: string | null
     createdAt: string
+  }>
+  requestedBy: Array<{
+    userId: string
+    name: string | null
+    email: string
+    left: boolean
   }>
 }
 
@@ -2186,7 +2193,6 @@ type CancelOrganizationAccessRequestResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -2259,6 +2265,16 @@ type CancelOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+  grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+  requesters: Array<{
+    requestId: string
+    id: string
+    name: string | null
+    email: string
+    reason: string
+    createdAt: string
+  }>
   filedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
@@ -2587,7 +2603,6 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -2660,6 +2675,16 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+  grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+  requesters: Array<{
+    requestId: string
+    id: string
+    name: string | null
+    email: string
+    reason: string
+    createdAt: string
+  }>
   filedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
@@ -3215,6 +3240,7 @@ export type CreateAccessGrantQuery = Record<string, never>
 export type CreateAccessGrantBody = {
   name: string
   reason: string
+  audience?: 'people' | 'workspaces'
   items: Array<string>
   appliesEverywhere?: boolean
   workspaceIds?: Array<string>
@@ -3231,6 +3257,7 @@ type CreateAccessGrantResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -3256,6 +3283,12 @@ type CreateAccessGrantResponseRef0 = {
     endsAt: string | null
     addedBy: string | null
     createdAt: string
+  }>
+  requestedBy: Array<{
+    userId: string
+    name: string | null
+    email: string
+    left: boolean
   }>
 }
 
@@ -4106,7 +4139,6 @@ export type CreateOrganizationAccessRequestBody = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -4163,6 +4195,7 @@ export type CreateOrganizationAccessRequestBody = {
         id: 'workspace'
       }
   reason?: string
+  requestedFor?: 'requester' | 'requester_everywhere' | 'workspace'
   requesterUserId?: string
   context?: {
     externalRef?: string
@@ -4199,7 +4232,6 @@ type CreateOrganizationAccessRequestResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -4272,6 +4304,16 @@ type CreateOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+  grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+  requesters: Array<{
+    requestId: string
+    id: string
+    name: string | null
+    email: string
+    reason: string
+    createdAt: string
+  }>
   filedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
@@ -4451,7 +4493,6 @@ export type CreatePermissionGroupBody = {
     hideDeployChatbot?: boolean
     allowedChatDeployAuthTypes?: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys?: boolean
-    disableLogExport?: boolean
     hideCostInfo?: boolean
     disableKnowledgeBaseCreation?: boolean
     disableKnowledgeBaseFileUpload?: boolean
@@ -4542,7 +4583,6 @@ type CreatePermissionGroupResponseRef0 = {
     hideDeployChatbot: boolean
     allowedChatDeployAuthTypes: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys: boolean
-    disableLogExport: boolean
     hideCostInfo: boolean
     disableKnowledgeBaseCreation: boolean
     disableKnowledgeBaseFileUpload: boolean
@@ -6009,7 +6049,6 @@ export type CreateWorkspaceAccessRequestBody = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -6066,6 +6105,7 @@ export type CreateWorkspaceAccessRequestBody = {
         id: 'workspace'
       }
   reason?: string
+  requestedFor?: 'requester' | 'requester_everywhere' | 'workspace'
   requesterUserId?: string
   context?: {
     externalRef?: string
@@ -6102,7 +6142,6 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -6175,6 +6214,16 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+  grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+  requesters: Array<{
+    requestId: string
+    id: string
+    name: string | null
+    email: string
+    reason: string
+    createdAt: string
+  }>
   filedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
@@ -7205,7 +7254,6 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -7266,6 +7314,16 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
   reason: string | null
   pendingRequestId: string | null
   pendingRequestByAnother: boolean
+  choices: Array<{
+    requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+    state: 'allowed' | 'requestable' | 'unavailable'
+    reason: string | null
+    pendingRequestId: string | null
+    openEntry: {
+      requestedBy: string
+      createdAt: string
+    } | null
+  }>
 }
 
 export type DiscoverOrganizationAccessRequestsResponse = {
@@ -7323,7 +7381,6 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -7384,6 +7441,16 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
   reason: string | null
   pendingRequestId: string | null
   pendingRequestByAnother: boolean
+  choices: Array<{
+    requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+    state: 'allowed' | 'requestable' | 'unavailable'
+    reason: string | null
+    pendingRequestId: string | null
+    openEntry: {
+      requestedBy: string
+      createdAt: string
+    } | null
+  }>
 }
 
 export type DiscoverWorkspaceAccessRequestsResponse = {
@@ -7930,6 +7997,7 @@ type GetAccessGrantResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -7955,6 +8023,12 @@ type GetAccessGrantResponseRef0 = {
     endsAt: string | null
     addedBy: string | null
     createdAt: string
+  }>
+  requestedBy: Array<{
+    userId: string
+    name: string | null
+    email: string
+    left: boolean
   }>
 }
 
@@ -8071,7 +8145,6 @@ type GetBlockResponseRef0 = {
   password?: boolean
   multiSelect?: boolean
   language?: string
-  generationType?: string
   serviceId?: string
   requiredScopes?: Array<string>
   mimeType?: string
@@ -8933,7 +9006,6 @@ type GetMemberEffectiveAccessResponseRef0 = {
       | 'hideDeployChatbot'
       | 'allowedChatDeployAuthTypes'
       | 'disablePersonalApiKeys'
-      | 'disableLogExport'
       | 'hideCostInfo'
       | 'disableKnowledgeBaseCreation'
       | 'disableKnowledgeBaseFileUpload'
@@ -8977,6 +9049,7 @@ type GetMemberEffectiveAccessResponseRef0 = {
     reason: string
     endsAt: string | null
     personal: boolean
+    audience: 'people' | 'workspaces'
     items: Array<{
       key: string
       outcome:
@@ -9348,7 +9421,6 @@ type GetPermissionGroupResponseRef0 = {
     hideDeployChatbot: boolean
     allowedChatDeployAuthTypes: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys: boolean
-    disableLogExport: boolean
     hideCostInfo: boolean
     disableKnowledgeBaseCreation: boolean
     disableKnowledgeBaseFileUpload: boolean
@@ -10741,6 +10813,7 @@ export type GetSsoProviderResponse = {
     samlConfig: string | null
     jitProvisioningEnabled: boolean
     jitSeatClass: 'platform' | 'search'
+    ownerApproved: boolean
     domainVerified: boolean
     isPrimary: boolean
   }
@@ -11945,7 +12018,6 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     hideDeployChatbot: boolean
     allowedChatDeployAuthTypes: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys: boolean
-    disableLogExport: boolean
     hideCostInfo: boolean
     disableKnowledgeBaseCreation: boolean
     disableKnowledgeBaseFileUpload: boolean
@@ -12527,6 +12599,7 @@ type ListAccessGrantsResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -12576,6 +12649,7 @@ type ListAccessItemHoldersResponseRef0 = {
     grantName: string
     reason: string
     endsAt: string | null
+    audience: 'people' | 'workspaces'
     appliesEverywhere: boolean
     workspaceIds: Array<string>
     includedForKey: string | null
@@ -13645,7 +13719,6 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -13718,6 +13791,16 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+  grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+  requesters: Array<{
+    requestId: string
+    id: string
+    name: string | null
+    email: string
+    reason: string
+    createdAt: string
+  }>
   filedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
@@ -13781,7 +13864,6 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -13854,6 +13936,16 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+  grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+  requesters: Array<{
+    requestId: string
+    id: string
+    name: string | null
+    email: string
+    reason: string
+    createdAt: string
+  }>
   filedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
@@ -13918,7 +14010,6 @@ type ListOrganizationAccessRequestsResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -13991,6 +14082,16 @@ type ListOrganizationAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+  grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+  requesters: Array<{
+    requestId: string
+    id: string
+    name: string | null
+    email: string
+    reason: string
+    createdAt: string
+  }>
   filedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
@@ -14416,7 +14517,6 @@ type ListPermissionGroupsResponseRef0 = {
     hideDeployChatbot: boolean
     allowedChatDeployAuthTypes: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys: boolean
-    disableLogExport: boolean
     hideCostInfo: boolean
     disableKnowledgeBaseCreation: boolean
     disableKnowledgeBaseFileUpload: boolean
@@ -15081,6 +15181,7 @@ export type ListSsoProvidersResponse = {
     samlConfig: string | null
     jitProvisioningEnabled: boolean
     jitSeatClass: 'platform' | 'search'
+    ownerApproved: boolean
     domainVerified: boolean
     isPrimary: boolean
   }>
@@ -16970,7 +17071,8 @@ export type PreviewOrganizationAccessRequestParams = {
 }
 
 export type PreviewOrganizationAccessRequestQuery = {
-  outcome?: 'grant' | 'policy'
+  outcome?: 'grant' | 'workspace_grant' | 'policy'
+  appliesIn?: 'workspace' | 'everywhere'
 }
 
 type PreviewOrganizationAccessRequestResponseRef0 = {
@@ -17002,7 +17104,6 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
             | 'hideDeployMcp'
             | 'hideDeployChatbot'
             | 'disablePersonalApiKeys'
-            | 'disableLogExport'
             | 'hideCostInfo'
             | 'disableKnowledgeBaseCreation'
             | 'disableKnowledgeBaseFileUpload'
@@ -17075,6 +17176,16 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       name: string | null
       email: string
     }
+    requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+    grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+    requesters: Array<{
+      requestId: string
+      id: string
+      name: string | null
+      email: string
+      reason: string
+      createdAt: string
+    }>
     filedBy: {
       kind: 'user' | 'organization_api_key'
       id: string | null
@@ -17119,7 +17230,6 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'hideDeployChatbot'
       | 'allowedChatDeployAuthTypes'
       | 'disablePersonalApiKeys'
-      | 'disableLogExport'
       | 'hideCostInfo'
       | 'disableKnowledgeBaseCreation'
       | 'disableKnowledgeBaseFileUpload'
@@ -17161,7 +17271,9 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
     name: string
   } | null
   currentLimitCredits: null
-  outcome: 'grant' | 'policy'
+  outcome: 'grant' | 'workspace_grant' | 'policy'
+  outcomes: Array<'grant' | 'workspace_grant' | 'policy'>
+  appliesIn: 'workspace' | 'everywhere' | null
   grant: {
     id: string
     name: string
@@ -17209,7 +17321,6 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
             | 'hideDeployMcp'
             | 'hideDeployChatbot'
             | 'disablePersonalApiKeys'
-            | 'disableLogExport'
             | 'hideCostInfo'
             | 'disableKnowledgeBaseCreation'
             | 'disableKnowledgeBaseFileUpload'
@@ -17282,6 +17393,16 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       name: string | null
       email: string
     }
+    requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+    grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+    requesters: Array<{
+      requestId: string
+      id: string
+      name: string | null
+      email: string
+      reason: string
+      createdAt: string
+    }>
     filedBy: {
       kind: 'user' | 'organization_api_key'
       id: string | null
@@ -17326,7 +17447,6 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'hideDeployChatbot'
       | 'allowedChatDeployAuthTypes'
       | 'disablePersonalApiKeys'
-      | 'disableLogExport'
       | 'hideCostInfo'
       | 'disableKnowledgeBaseCreation'
       | 'disableKnowledgeBaseFileUpload'
@@ -17396,7 +17516,6 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
             | 'hideDeployMcp'
             | 'hideDeployChatbot'
             | 'disablePersonalApiKeys'
-            | 'disableLogExport'
             | 'hideCostInfo'
             | 'disableKnowledgeBaseCreation'
             | 'disableKnowledgeBaseFileUpload'
@@ -17469,6 +17588,16 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       name: string | null
       email: string
     }
+    requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+    grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+    requesters: Array<{
+      requestId: string
+      id: string
+      name: string | null
+      email: string
+      reason: string
+      createdAt: string
+    }>
     filedBy: {
       kind: 'user' | 'organization_api_key'
       id: string | null
@@ -17513,7 +17642,6 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       | 'hideDeployChatbot'
       | 'allowedChatDeployAuthTypes'
       | 'disablePersonalApiKeys'
-      | 'disableLogExport'
       | 'hideCostInfo'
       | 'disableKnowledgeBaseCreation'
       | 'disableKnowledgeBaseFileUpload'
@@ -17592,7 +17720,6 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
             | 'hideDeployMcp'
             | 'hideDeployChatbot'
             | 'disablePersonalApiKeys'
-            | 'disableLogExport'
             | 'hideCostInfo'
             | 'disableKnowledgeBaseCreation'
             | 'disableKnowledgeBaseFileUpload'
@@ -17665,6 +17792,16 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
       name: string | null
       email: string
     }
+    requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+    grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+    requesters: Array<{
+      requestId: string
+      id: string
+      name: string | null
+      email: string
+      reason: string
+      createdAt: string
+    }>
     filedBy: {
       kind: 'user' | 'organization_api_key'
       id: string | null
@@ -17709,7 +17846,6 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
       | 'hideDeployChatbot'
       | 'allowedChatDeployAuthTypes'
       | 'disablePersonalApiKeys'
-      | 'disableLogExport'
       | 'hideCostInfo'
       | 'disableKnowledgeBaseCreation'
       | 'disableKnowledgeBaseFileUpload'
@@ -19002,6 +19138,7 @@ type RemoveAccessGrantMemberResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -19027,6 +19164,12 @@ type RemoveAccessGrantMemberResponseRef0 = {
     endsAt: string | null
     addedBy: string | null
     createdAt: string
+  }>
+  requestedBy: Array<{
+    userId: string
+    name: string | null
+    email: string
+    left: boolean
   }>
 }
 
@@ -19516,8 +19659,10 @@ export type ResolveOrganizationAccessRequestBody =
       newLimitCredits?: number
       permission?: 'admin' | 'write' | 'read'
       newWorkspaceLimitCredits?: number
-      outcome?: 'grant' | 'policy'
+      outcome?: 'grant' | 'workspace_grant' | 'policy'
+      appliesIn?: 'workspace' | 'everywhere'
       endsAt?: string
+      note?: string
     }
   | {
       action: 'decline'
@@ -19551,7 +19696,6 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -19624,6 +19768,16 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
+  grantedFor: 'requester' | 'requester_everywhere' | 'workspace' | 'group' | null
+  requesters: Array<{
+    requestId: string
+    id: string
+    name: string | null
+    email: string
+    reason: string
+    createdAt: string
+  }>
   filedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
@@ -21122,6 +21276,7 @@ type UpdateAccessGrantResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -21147,6 +21302,12 @@ type UpdateAccessGrantResponseRef0 = {
     endsAt: string | null
     addedBy: string | null
     createdAt: string
+  }>
+  requestedBy: Array<{
+    userId: string
+    name: string | null
+    email: string
+    left: boolean
   }>
 }
 
@@ -21172,6 +21333,7 @@ type UpdateAccessGrantMemberResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -21197,6 +21359,12 @@ type UpdateAccessGrantMemberResponseRef0 = {
     endsAt: string | null
     addedBy: string | null
     createdAt: string
+  }>
+  requestedBy: Array<{
+    userId: string
+    name: string | null
+    email: string
+    left: boolean
   }>
 }
 
@@ -21828,7 +21996,6 @@ export type UpdatePermissionGroupBody = {
     hideDeployChatbot?: boolean
     allowedChatDeployAuthTypes?: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys?: boolean
-    disableLogExport?: boolean
     hideCostInfo?: boolean
     disableKnowledgeBaseCreation?: boolean
     disableKnowledgeBaseFileUpload?: boolean
@@ -21919,7 +22086,6 @@ type UpdatePermissionGroupResponseRef0 = {
     hideDeployChatbot: boolean
     allowedChatDeployAuthTypes: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys: boolean
-    disableLogExport: boolean
     hideCostInfo: boolean
     disableKnowledgeBaseCreation: boolean
     disableKnowledgeBaseFileUpload: boolean
@@ -24116,13 +24282,19 @@ export const V2_OPERATIONS = {
       reason: {
         kind: 'string',
         required: true,
-        describe: 'Why these people have these items, shown wherever the grant decides a setting.',
+        describe: 'Why the grant gives these items, shown wherever the grant decides a setting.',
+      },
+      audience: {
+        kind: 'enum',
+        values: ['people', 'workspaces'] as const,
+        describe:
+          'Whom the grant is for, fixed once created. `people`, the default: the `members` and directory group it names. `workspaces`: everyone working in its `workspaceIds` and every run there, automated ones included; it needs `workspaceIds` and takes no `appliesEverywhere: true`, `members` or `directoryGroupId`.',
       },
       items: {
         kind: 'array',
         required: true,
         describe:
-          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own.',
+          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items meant for automated runs, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.',
       },
       appliesEverywhere: {
         kind: 'boolean',
@@ -24687,6 +24859,12 @@ export const V2_OPERATIONS = {
         kind: 'string',
         default: '',
         describe: 'Why the requester needs this access. Shown to reviewers.',
+      },
+      requestedFor: {
+        kind: 'enum',
+        values: ['requester', 'requester_everywhere', 'workspace'] as const,
+        describe:
+          'Whom to request access for, one of the item’s `choices` from discovery. Defaults to `workspace` for an item only automated runs use, such as a trigger, and to `requester` otherwise. People asking for the same workspace and item share one entry, decided once.',
       },
       requesterUserId: {
         kind: 'string',
@@ -25364,6 +25542,12 @@ export const V2_OPERATIONS = {
         kind: 'string',
         default: '',
         describe: 'Why the requester needs this access. Shown to reviewers.',
+      },
+      requestedFor: {
+        kind: 'enum',
+        values: ['requester', 'requester_everywhere', 'workspace'] as const,
+        describe:
+          'Whom to request access for, one of the item’s `choices` from discovery. Defaults to `workspace` for an item only automated runs use, such as a trigger, and to `requester` otherwise. People asking for the same workspace and item share one entry, decided once.',
       },
       requesterUserId: {
         kind: 'string',
@@ -26342,7 +26526,7 @@ export const V2_OPERATIONS = {
       selectedOutputs: {
         kind: 'array',
         describe:
-          'Select `<blockName>.<outputPath>` or `<childWorkflowId>.<blockName>.<outputPath>` using normalized block reference names. Child selectors cover every invocation. Synchronous results use selector strings verbatim as `blockOutputs` keys; streaming selections shape the envelope. Unknown block names or IDs return `400` with available blocks before execution. Unexecuted blocks and absent paths are omitted. Incompatible with `async`; select outputs from the finished run resource instead.',
+          'Select `<blockName>.<outputPath>` or `<childWorkflowId>.<blockName>.<outputPath>` using normalized block reference names. Child selectors cover every invocation. Synchronous results use selector strings verbatim as `blockOutputs` keys; streaming selections shape the envelope. For authenticated callers, unknown block names or IDs return `400` with available blocks before execution. Anonymous callers of a public workflow can select only outputs of its Response block, or of the blocks that end the workflow when it has none; any other selector returns a `400` that lists no blocks. Unexecuted blocks and absent paths are omitted. Incompatible with `async`; select outputs from the finished run resource instead.',
       },
       includeThinking: {
         kind: 'boolean',
@@ -31129,9 +31313,15 @@ export const V2_OPERATIONS = {
     query: {
       outcome: {
         kind: 'enum',
-        values: ['grant', 'policy'] as const,
+        values: ['grant', 'workspace_grant', 'policy'] as const,
         describe:
-          'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`.',
+          'Only for a permission request: preview giving the people who asked a grant (`grant`), giving the workspace one (`workspace_grant`), or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `appliesIn`. Defaults to `policy`.',
+      },
+      appliesIn: {
+        kind: 'enum',
+        values: ['workspace', 'everywhere'] as const,
+        describe:
+          'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for.',
       },
     },
   },
@@ -31938,14 +32128,25 @@ export const V2_OPERATIONS = {
       },
       outcome: {
         kind: 'enum',
-        values: ['grant', 'policy'] as const,
+        values: ['grant', 'workspace_grant', 'policy'] as const,
         describe:
-          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply.',
+          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the people who asked the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `workspace_grant` gives them to everyone in the workspace and its automated runs, and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply.',
+      },
+      appliesIn: {
+        kind: 'enum',
+        values: ['workspace', 'everywhere'] as const,
+        describe:
+          'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for. Available when action is apply.',
       },
       endsAt: {
         kind: 'string',
         describe:
-          'For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end. Available when action is apply.',
+          'For a `grant` or `workspace_grant` outcome: when access through the grant ends, in the future. Omit for access that does not end. Available when action is apply.',
+      },
+      note: {
+        kind: 'string',
+        describe:
+          'A note to everyone who asked, shown in Sim with the approval. Available when action is apply.',
       },
       reason: {
         kind: 'string',
@@ -31989,14 +32190,24 @@ export const V2_OPERATIONS = {
           },
           outcome: {
             kind: 'enum',
-            values: ['grant', 'policy'] as const,
+            values: ['grant', 'workspace_grant', 'policy'] as const,
             describe:
-              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.',
+              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the people who asked the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `workspace_grant` gives them to everyone in the workspace and its automated runs, and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.',
+          },
+          appliesIn: {
+            kind: 'enum',
+            values: ['workspace', 'everywhere'] as const,
+            describe:
+              'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for.',
           },
           endsAt: {
             kind: 'string',
             describe:
-              'For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end.',
+              'For a `grant` or `workspace_grant` outcome: when access through the grant ends, in the future. Omit for access that does not end.',
+          },
+          note: {
+            kind: 'string',
+            describe: 'A note to everyone who asked, shown in Sim with the approval.',
           },
         },
         decline: {
@@ -33126,12 +33337,12 @@ export const V2_OPERATIONS = {
       name: { kind: 'string', describe: 'Grant name, unique in the organization.' },
       reason: {
         kind: 'string',
-        describe: 'Why these people have these items, shown wherever the grant decides a setting.',
+        describe: 'Why the grant gives these items, shown wherever the grant decides a setting.',
       },
       items: {
         kind: 'array',
         describe:
-          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own.',
+          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items meant for automated runs, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.',
       },
       appliesEverywhere: {
         kind: 'boolean',

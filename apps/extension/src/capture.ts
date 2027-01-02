@@ -8,16 +8,14 @@ import { PAGE_ACCESS_ORIGINS, SIM_ORIGIN } from '@/config'
 import { extractPageText } from '@/extract'
 import { digestUrl } from '@/utils'
 
-export const PAGE_CHANGED_MESSAGE = 'The page changed. Attach it again.'
+export const PAGE_CHANGED_MESSAGE = 'The page changed. Attach it again'
 
 /** A public capture error whose message is safe to share with the hosted composer. */
 export class PageCaptureError extends Error {}
 
 /** Chrome scripting failures may contain the full private URL of the tab. */
 export function captureErrorMessage(error: unknown): string {
-  return error instanceof PageCaptureError
-    ? error.message
-    : 'This page could not be read. Try again.'
+  return error instanceof PageCaptureError ? error.message : "Couldn't read page"
 }
 
 /** Only emitted after verifying the selected document is still active. */
@@ -36,7 +34,7 @@ export class SiteAccessRequiredError extends PageCaptureError {
     readonly tabId: number,
     readonly windowId: number
   ) {
-    super('Page access is required.')
+    super('Page access is required')
   }
 }
 
@@ -49,14 +47,14 @@ export async function captureActivePage(
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   signal?.throwIfAborted()
   if (tab?.id === undefined || tab.incognito)
-    throw new PageCaptureError('This page cannot be attached.')
+    throw new PageCaptureError("This page can't be attached")
   if (expected && expected.tabId !== tab.id) {
     throw new PageCaptureError(PAGE_CHANGED_MESSAGE)
   }
   if (!tab.url) {
     const allowed = await chrome.permissions.contains({ origins: PAGE_ACCESS_ORIGINS })
     signal?.throwIfAborted()
-    if (allowed) throw new PageCaptureError('This page cannot be attached.')
+    if (allowed) throw new PageCaptureError("This page can't be attached")
     throw new SiteAccessRequiredError(tab.id, tab.windowId)
   }
   let changed = false
@@ -82,7 +80,7 @@ export async function captureActivePage(
   } catch (error) {
     if (changed) throw new PageCaptureError(PAGE_CHANGED_MESSAGE)
     if (expected && !(error instanceof PageCaptureError))
-      throw new PageCaptureError('The original page is unavailable. Attach the current page.')
+      throw new PageCaptureError('The original page is unavailable. Attach the current page')
     throw error
   } finally {
     removeListeners()
@@ -104,7 +102,7 @@ async function readTab(
     try {
       pathname = decodeURIComponent(pathname)
     } catch {
-      throw new PageCaptureError('This page cannot be attached.')
+      throw new PageCaptureError("This page can't be attached")
     }
   }
   if (
@@ -114,7 +112,7 @@ async function readTab(
     url.username ||
     url.password
   ) {
-    throw new PageCaptureError('This page cannot be attached.')
+    throw new PageCaptureError("This page can't be attached")
   }
   const results = await chrome.scripting.executeScript({
     target: expected
@@ -126,8 +124,7 @@ async function readTab(
   })
   const result = results[0]
   signal?.throwIfAborted()
-  if (!result?.documentId || !result.result)
-    throw new PageCaptureError('This page could not be read.')
+  if (!result?.documentId || !result.result) throw new PageCaptureError("Couldn't read page")
   const identity = await chrome.scripting.executeScript({
     target: { tabId: tab.tabId, documentIds: [result.documentId] },
     func: () => location.href,

@@ -2,6 +2,7 @@ import type { RampListVirtualCardsParams, RampListVirtualCardsResponse } from '@
 import { RAMP_VIRTUAL_CARD_PROPERTIES } from '@/tools/ramp/types'
 import {
   appendRampPagination,
+  appendRampQuery,
   buildRampHeaders,
   getRampPagination,
   parseRampResponse,
@@ -38,6 +39,12 @@ export const rampListVirtualCardsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Filter by business entity.',
     },
+    is_terminated: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only terminated cards (Ramp defaults to false)',
+    },
     start: {
       type: 'string',
       required: false,
@@ -55,8 +62,11 @@ export const rampListVirtualCardsTool: ToolConfig<
     url: (params) => {
       const query = new URLSearchParams()
       appendRampPagination(query, params)
-      if (params.user_id) query.set('user_id', params.user_id.trim())
-      if (params.entity_id) query.set('entity_id', params.entity_id.trim())
+      appendRampQuery(query, {
+        user_id: params.user_id,
+        entity_id: params.entity_id,
+        is_terminated: params.is_terminated,
+      })
       return `https://api.ramp.com/developer/v1/cards/virtual?${query}`
     },
     method: 'GET',

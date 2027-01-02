@@ -19,6 +19,7 @@ import { reconcileMeetingDoc } from '@/lib/meetings/documents/live'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import { namesLine, speakerNameColumn } from '@/lib/meetings/lines'
 import { deleteSpeakerTurns } from '@/lib/meetings/speaker-turns'
+import { replaceInferredNames, selectGivenNames, type SpeakerName } from '@/lib/meetings/speakers'
 import type { SummaryRequest } from '@/lib/meetings/summary/event'
 import type { SummaryLine } from '@/lib/meetings/summary/prompt'
 import type { WrittenSummary } from '@/lib/meetings/summary/write'
@@ -135,13 +136,15 @@ export async function loadSummarySource(request: SummaryRequest) {
     userId: row.ownerUserId,
     organizationId: row.organizationId,
   })
-  const [transcript, attendees] = await Promise.all([
+  const [transcript, attendees, givenNames] = await Promise.all([
     transcriptState(db, reader, row.id),
     selectAttendees(eq(meeting.id, row.id)),
+    selectGivenNames(db, row.id),
   ])
   return {
     ...row,
     attendees,
+    givenNames,
     request,
     transcript,
     lines:
@@ -162,19 +165,32 @@ async function notesVersion(tx: DbTransaction, meetingId: string): Promise<numbe
   return row?.version ?? null
 }
 
+function isSameNames(a: SpeakerName[], b: SpeakerName[]): boolean {
+  const names = new Map(a.map(({ label, name }) => [label, name]))
+  return a.length === b.length && b.every(({ label, name }) => names.get(label) === name)
+}
+
 /**
  * Finishes a meeting with its summary, or without one. Nothing is written when the meeting has
  * moved on since `source` was loaded: resumed, deleted, finished by another run, or given what the
  * summary would be missing: more lines or its end (`transcript_changed`), a calendar event linked
- * or unlinked (`event_changed`), or other notes (`notes_changed`, the first time only). A page its
+ * or unlinked (`event_changed`), other notes (`notes_changed`, the first time only), or a voice
+ * named or renamed by its owner (`names_changed`). A page its
  * owner has edited stays as they left it, unless they asked for it to be written over and have not
  * edited it since. A transcript that has expired is summarized no more. A meeting nobody has named
- * takes the summary's title.
+ * takes the summary's title, and its voices the names the summary was written with.
  */
 export async function saveSummary(
   source: SummarySource,
   summary: WrittenSummary | null
-): Promise<'saved' | 'superseded' | 'transcript_changed' | 'event_changed' | 'notes_changed'> {
+): Promise<
+  | 'saved'
+  | 'superseded'
+  | 'transcript_changed'
+  | 'event_changed'
+  | 'notes_changed'
+  | 'names_changed'
+> {
   const reader = await loadMeetingReader({
     userId: source.ownerUserId,
     organizationId: source.organizationId,
@@ -211,7 +227,9 @@ export async function saveSummary(
           (await notesVersion(tx, source.id)) !== source.notesVersion
         )
           return 'notes_changed'
-        const { title, ...page } = summary
+        if (!isSameNames(await selectGivenNames(tx, source.id), source.givenNames))
+          return 'names_changed'
+        const { title, speakerNames, ...page } = summary
         suggestedTitle = title
         const [written] = await tx
           .insert(meetingSummary)
@@ -233,7 +251,11 @@ export async function saveSummary(
             ),
           })
           .returning({ version: meetingSummary.version })
-        if (written) liveDocEvent = await reconcileMeetingDoc(tx, source.id, 'summary')
+        if (written) {
+          // Proven from this transcript, which is still the meeting's, as the summary was.
+          if (speakerNames) await replaceInferredNames(tx, source.id, speakerNames)
+          liveDocEvent = await reconcileMeetingDoc(tx, source.id, 'summary')
+        }
       }
     }
     await tx

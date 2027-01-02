@@ -5,6 +5,7 @@ import { csvExtensionSchema, csvImportFormSchema } from '@/lib/api/contracts/tab
 import { ianaTimezoneSchema } from '@/lib/api/contracts/user'
 import { getValidationErrorMessage } from '@/lib/api/server'
 import { capabilityGovernedAuthUserId, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { isMultipartError, readMultipart } from '@/lib/core/utils/multipart'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -94,6 +95,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       governedUserId &&
       (await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'tables.create', {
         grants: true,
+        attempt: 'tables.import',
       }))
     ) {
       return capabilityRefusalResponse('tables.create')
@@ -165,6 +167,10 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     return NextResponse.json({ success: true, data: outcome.data })
   } catch (error) {
     if (isMultipartError(error)) return multipartErrorResponse(error)
+    const refused = asOrchestrationError(error)
+    if (refused?.code === 'validation') {
+      return NextResponse.json({ error: refused.message }, { status: 400 })
+    }
 
     logger.error('CSV import failed:', error)
     return NextResponse.json({ error: 'Failed to import CSV' }, { status: 500 })

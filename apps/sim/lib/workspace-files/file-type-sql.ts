@@ -4,12 +4,16 @@ import {
   GENERIC_MIME_TYPES,
   resolveEffectiveMimeType,
 } from '@/lib/uploads/utils/file'
-import { SUPPORTED_DOCUMENT_EXTENSIONS } from '@/lib/uploads/utils/validation'
+import {
+  SUPPORTED_CODE_EXTENSIONS,
+  SUPPORTED_DOCUMENT_EXTENSIONS,
+} from '@/lib/uploads/utils/validation'
 import {
   FILE_BROWSER_MIME_LABELS,
   FILE_BROWSER_SIZE_BOUNDARIES,
   type FileBrowserSize,
   type FileBrowserType,
+  NON_CODE_MIME_TYPES,
 } from '@/lib/workspace-files/browser'
 
 /**
@@ -56,10 +60,24 @@ export function effectiveMimeSql(declared: SQL, extension: SQL): SQL<string> {
     else coalesce(${EFFECTIVE_EXTENSION_MIMES}::jsonb ->> ${extension}, ${GENERIC_MIME}) end)`
 }
 
-/** The Type column label for a file of effective MIME type `mime` (see `fileBrowserTypeLabel`). */
-export function fileTypeLabelSql(mime: SQL, extension: SQL, contentType: SQLWrapper): SQL<string> {
-  return sql<string>`coalesce(${LABELS}::jsonb ->> ${mime},
-    case when ${mime} like 'audio/%' then 'Audio' when ${mime} like 'video/%' then 'Video'
+/**
+ * The Type column label for a file of effective MIME type `mime` (see `fileBrowserTypeLabel`). A
+ * `text/plain` or `video/*` type falls through to the second branch, where `readsAsCode`'s
+ * extension test runs once, so a code file stored under one reads as its language.
+ */
+export function fileTypeLabelSql(
+  mime: SQL,
+  extension: SQL,
+  contentType: SQLWrapper,
+  name: SQLWrapper
+): SQL<string> {
+  return sql<string>`coalesce(
+    case when ${mime} <> 'text/plain' and ${mime} not like 'video/%' then ${LABELS}::jsonb ->> ${mime} end,
+    case when (case when ${extension} <> '' then ${extension} else lower(${name}) end) in (${list(SUPPORTED_CODE_EXTENSIONS)})
+        and ${mime} not like 'audio/%' and ${mime} not like 'image/%' and ${mime} not in (${list(NON_CODE_MIME_TYPES)})
+        then case when ${extension} <> '' then upper(${extension}) else ${name} end
+      when ${mime} = 'text/plain' then ${FILE_BROWSER_MIME_LABELS['text/plain']}
+      when ${mime} like 'audio/%' then 'Audio' when ${mime} like 'video/%' then 'Video'
       when ${mime} like 'image/%' then 'Image' when ${extension} <> '' then upper(${extension})
       else coalesce(${contentType}, 'File') end)`
 }

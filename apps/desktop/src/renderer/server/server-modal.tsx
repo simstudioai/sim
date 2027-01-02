@@ -5,8 +5,8 @@ import type { ShellWindowApi } from '@/shared/shell'
 
 interface ServerModalProps {
   server: ShellWindowApi['server']
+  /** Missing when the shell couldn't read the current server. */
   configuration?: DesktopServerConfiguration
-  initialError?: string
 }
 
 function closeWindow() {
@@ -34,11 +34,11 @@ function mountServerModal(element: HTMLDivElement | null) {
   }
 }
 
-export function ServerModal({ server, configuration, initialError }: ServerModalProps) {
+export function ServerModal({ server, configuration }: ServerModalProps) {
   const requestInFlight = useRef(false)
   const [origin, setOrigin] = useState(configuration?.origin ?? '')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(initialError)
+  const [error, setError] = useState(configuration ? undefined : "Couldn't read the current server")
   const [message, setMessage] = useState(
     configuration && configuration.origin !== configuration.defaultOrigin
       ? `This build defaults to ${configuration.defaultOrigin}`
@@ -56,10 +56,10 @@ export function ServerModal({ server, configuration, initialError }: ServerModal
       if (!result.ok) {
         setError(result.error)
       } else if (result.unchanged) {
-        setMessage('Already connected to this server.')
+        setMessage('Already connected to this server')
       }
     } catch {
-      setError('The server could not be changed.')
+      setError("Couldn't switch servers")
     } finally {
       requestInFlight.current = false
       setPending(false)
@@ -79,7 +79,7 @@ export function ServerModal({ server, configuration, initialError }: ServerModal
           <div className='au:[-webkit-app-region:drag]'>
             <AuthHeader
               title='Sim server'
-              description='Connect to your organization’s Sim deployment.'
+              description="Connect to your organization's Sim deployment."
             />
           </div>
           <form

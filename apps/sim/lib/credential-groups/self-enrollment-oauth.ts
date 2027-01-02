@@ -32,8 +32,7 @@ export async function startViewerCredentialGroupOAuth(input: {
     },
     input.optionId
   )
-  if (!oauth)
-    throw new OrchestrationError('forbidden', 'This account connection is no longer available')
+  if (!oauth) throw new OrchestrationError('forbidden', 'This account connection is unavailable')
   const authorizationUrl = await startCredentialGroupOAuth(oauth, invitationToken, {
     completionRedirect: true,
     origin: input.origin ?? 'search',
@@ -65,8 +64,7 @@ export async function startViewerCredentialGroupMcpOAuth(input: {
     },
     input.mcpServerId
   )
-  if (!oauth)
-    throw new OrchestrationError('forbidden', 'This account connection is no longer available')
+  if (!oauth) throw new OrchestrationError('forbidden', 'This account connection is unavailable')
   const authorizationUrl = await startCredentialGroupMcpOAuth(oauth, invitationToken, {
     completionId: input.completionId,
     origin: input.origin,

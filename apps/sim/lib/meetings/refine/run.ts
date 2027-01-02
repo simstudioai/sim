@@ -194,14 +194,12 @@ export async function refineMeeting(
         track: row.track,
         heardWords,
         outsideWords,
-        fields: transcript.fields,
       })
       return {
         row,
         refined: {
           track: row.track,
           lines: kept,
-          voiceNames: transcript.speakerNames,
           // Billed for what ElevenLabs heard, should the recorder have said less.
           audioMs: Math.max(
             row.durationMs ?? 0,

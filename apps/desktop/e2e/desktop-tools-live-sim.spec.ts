@@ -44,7 +44,7 @@ const REGISTRATION_PATH = '/api/desktop/devices'
 const LEASE_PATH = '/api/desktop/tool/lease'
 const DESKTOP_COMPLETION_PATH = '/api/desktop/tool/complete'
 /** The title of the shell dialog asking to allow a folder. */
-const FOLDER_CONSENT_TITLE = 'Allow access to this folder?'
+const FOLDER_CONSENT_TITLE = 'Allow access to this folder'
 /** Sim's answer to registration on an install that cannot run the background executor. */
 const executorUnavailable = (answer: Record<string, unknown>) => {
   answer.enabled = false

@@ -14,6 +14,7 @@ import type { OperationUseCase } from '@/lib/core/application/operation'
 import { requireOrganizationMembership } from '@/lib/core/application/organization-authorization'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
+import { principalHasNoCaller } from '@/lib/mothership/auth/run-authority'
 import { type CredentialAuditRequest, recordCredentialAccess } from '@/lib/oauth/token-resolution'
 import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
@@ -405,7 +406,15 @@ const executeWorkspaceSelector = defineAuthorizedWorkspaceUseCase<
   authorizationOptions: {
     delegation: { audience: SELECTOR_DELEGATION_AUDIENCE, isWithinScope: () => true },
   },
-  authorizeResource: ({ input, context }) => validateAuthorizedInput(input, context),
+  authorizeResource: ({ principal, input, context }) => {
+    /** A selector resolves connections and secret references as the principal's user. */
+    if (principalHasNoCaller(principal))
+      throw new OrchestrationError(
+        'forbidden',
+        'Selectors are available only when a workspace member asks.'
+      )
+    validateAuthorizedInput(input, context)
+  },
   execute: executeAuthorizedSelectorRequest,
 })
 

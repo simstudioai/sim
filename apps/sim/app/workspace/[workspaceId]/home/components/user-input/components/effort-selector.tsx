@@ -4,8 +4,8 @@ import {
   Chip,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   OverflowText,
   Tooltip,
@@ -58,15 +58,14 @@ export function EffortSelector({ plan = false }: EffortSelectorProps) {
           <DropdownMenuTrigger asChild>
             <Chip
               shape='round'
-              aria-label='Reasoning effort'
-              aria-description={effortLabel}
+              aria-label={`${effortLabel} reasoning effort`}
               leftAdornment={
                 <>
-                  <Brain className='hidden size-[14px] text-[var(--text-icon)] @max-[320px]/input-toolbar:block' />
+                  <Brain className='hidden size-4 text-[var(--text-icon)] @max-[320px]/input-toolbar:block' />
                   <span className='min-w-0 @max-[320px]/input-toolbar:hidden'>
                     <OverflowText
                       label={effortLabel}
-                      className='text-sm text-[var(--text-icon)]'
+                      className='text-control text-[var(--text-muted)]'
                       focusTarget='nearest-interactive'
                     />
                   </span>
@@ -78,16 +77,18 @@ export function EffortSelector({ plan = false }: EffortSelectorProps) {
         <Tooltip.Content>Reasoning effort: {effortLabel}</Tooltip.Content>
       </Tooltip.Root>
       <DropdownMenuContent side='top' align='start'>
-        <DropdownMenuRadioGroup aria-label='Reasoning effort'>
+        <DropdownMenuRadioGroup
+          aria-label='Reasoning effort'
+          value={effort}
+          onValueChange={(value) => {
+            const choice = options.find((option) => option.value === value)
+            if (choice) setEffort(choice.value)
+          }}
+        >
           {options.map((option) => (
-            <DropdownMenuItem
-              key={option.value}
-              role='menuitemradio'
-              aria-checked={effort === option.value}
-              onSelect={() => setEffort(option.value)}
-            >
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
               {option.label}
-            </DropdownMenuItem>
+            </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>

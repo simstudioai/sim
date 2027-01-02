@@ -12,6 +12,7 @@ import {
 } from '@sim/runtime-secrets/trigger-env'
 import { distrustCompromisedRoots } from '@sim/security/tls-trust'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type { BuildExtension } from '@trigger.dev/build'
 import {
   additionalFiles,
@@ -161,7 +162,7 @@ function nodeBinary(): BuildExtension {
 
 const grafanaTelemetry = grafanaFullyConfigured
   ? (() => {
-      const baseUrl = grafanaEndpoint!.replace(/\/+$/, '')
+      const baseUrl = stripTrailingSlashes(grafanaEndpoint!)
       const headers = parseOtlpHeaders(grafanaHeaders!)
       if (Object.keys(headers).length === 0) {
         throw new Error(

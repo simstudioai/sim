@@ -11,23 +11,69 @@ import type {
   SpokenWord,
 } from './types'
 
-function parseWords(value: unknown): SpokenWord[] | null {
-  if (!Array.isArray(value)) return null
-  return value.flatMap((word) =>
-    isRecordLike(word) &&
-    typeof word.text === 'string' &&
-    typeof word.start === 'number' &&
-    typeof word.end === 'number'
-      ? [
-          {
-            text: word.text,
-            startMs: word.start * 1_000,
-            endMs: word.end * 1_000,
-            spoken: word.type !== 'spacing',
-          },
-        ]
-      : []
+/** Letters of the languages that write full-width punctuation. */
+const FULL_WIDTH_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+const FULL_WIDTH_MARKS: Record<string, string> = {
+  '，': ',',
+  '。': '.',
+  '？': '?',
+  '！': '!',
+  '：': ':',
+  '；': ';',
+}
+const MARKS = Object.keys(FULL_WIDTH_MARKS).join('')
+/** A full-width mark and the closing quotes or brackets right after it. */
+const FULL_WIDTH_MARK = new RegExp(`([${MARKS}])([\\p{Pe}\\p{Pf}]*)`, 'gu')
+const ENDS_IN_FULL_WIDTH_MARK = new RegExp(`([${MARKS}])[\\p{Pe}\\p{Pf}]*$`, 'u')
+/**
+ * Whether the text after a converted mark starts a new word, which a space goes before: a letter,
+ * an opening bracket, or a digit after a sentence's end ("5。3" is two sentences, but "3：30" a
+ * time and "1，000" a number). Quotes are left alone: "“" opens a quote in English but closes one
+ * in German.
+ */
+function startsWord(mark: string, after: string): boolean {
+  return /^[\p{L}\p{Ps}]/u.test(after) || (/[。？！]/u.test(mark) && /^\p{N}/u.test(after))
+}
+
+/**
+ * Text with the punctuation its own language writes. Speech-to-text sometimes ends English with
+ * Chinese marks ("blah, blah。"); in text with no Chinese, Japanese or Korean letters they become
+ * the usual ones, followed by a space where a word comes next.
+ */
+function punctuated(text: string, inFullWidthScript: boolean): string {
+  if (inFullWidthScript) return text
+  return text.replace(
+    FULL_WIDTH_MARK,
+    (all: string, mark: string, closing: string, at: number) =>
+      `${FULL_WIDTH_MARKS[mark]}${closing}${startsWord(mark, text.slice(at + all.length)) ? ' ' : ''}`
   )
+}
+
+function parseWords(value: unknown, inFullWidthScript: boolean): SpokenWord[] | null {
+  if (!Array.isArray(value)) return null
+  const words = value.filter(
+    (word): word is Record<string, unknown> & { text: string; start: number; end: number } =>
+      isRecordLike(word) &&
+      typeof word.text === 'string' &&
+      typeof word.start === 'number' &&
+      typeof word.end === 'number'
+  )
+  return words.map((word, index) => {
+    const next = words[index + 1]
+    // A mark that became the usual one keeps a space before the word right after it.
+    const endMark = inFullWidthScript ? undefined : ENDS_IN_FULL_WIDTH_MARK.exec(word.text)?.[1]
+    const spaceAfter =
+      endMark !== undefined &&
+      next !== undefined &&
+      next.type !== 'spacing' &&
+      startsWord(endMark, next.text)
+    return {
+      text: `${punctuated(word.text, inFullWidthScript)}${spaceAfter ? ' ' : ''}`,
+      startMs: word.start * 1_000,
+      endMs: word.end * 1_000,
+      spoken: word.type !== 'spacing',
+    }
+  })
 }
 
 /**
@@ -281,7 +327,9 @@ export function connectElevenLabs(
   }
 
   function receive(message: Record<string, unknown>): void {
-    const text = typeof message.text === 'string' ? message.text.trim() : ''
+    const heard = typeof message.text === 'string' ? message.text.trim() : ''
+    const inFullWidthScript = FULL_WIDTH_SCRIPT.test(heard)
+    const text = punctuated(heard, inFullWidthScript)
     const index =
       diarized && Number.isInteger(message.segment_index) ? Number(message.segment_index) : null
     switch (message.message_type) {
@@ -299,7 +347,11 @@ export function connectElevenLabs(
       case 'committed_transcript_with_timestamps':
         // Without `include_timestamps` it still comes for language detection, after its double.
         if (timed) {
-          settle({ text, words: parseWords(message.words), index: untimed?.index ?? index })
+          settle({
+            text,
+            words: parseWords(message.words, inFullWidthScript),
+            index: untimed?.index ?? index,
+          })
         }
         break
       case 'diarized_transcript': {

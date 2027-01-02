@@ -24,10 +24,11 @@ import {
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, count, eq, gt, ilike, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/lib/access-requests/constants'
 import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
+import { searchFilter } from '@/lib/api/list-query'
 import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { countMemberSeats, invitationUsesSeat } from '@/lib/billing/organizations/seat-usage'
@@ -598,7 +599,7 @@ export async function searchWorkspaceMoveCandidates(search: string, limit = 20, 
     .from(workspace)
     .innerJoin(user, eq(user.id, workspace.ownerId))
     .leftJoin(organization, eq(organization.id, workspace.organizationId))
-    .where(or(eq(workspace.id, query), ilike(workspace.name, `%${query}%`)))
+    .where(or(eq(workspace.id, query), searchFilter(workspace.name, query)))
     .orderBy(asc(workspace.name))
     .limit(Math.min(Math.max(limit, 1), 50))
     .offset(Math.max(offset, 0))
@@ -2457,6 +2458,7 @@ async function migratePendingInvitations(
         id: invitationWorkspaceGrant.id,
         workspaceId: invitationWorkspaceGrant.workspaceId,
         permission: invitationWorkspaceGrant.permission,
+        senderHoldsGrants: invitationWorkspaceGrant.senderHoldsGrants,
         organizationId: workspace.organizationId,
       })
       .from(invitationWorkspaceGrant)
@@ -2686,7 +2688,11 @@ async function createSiblingInvitation(
 async function mergeGrant(
   tx: DbOrTx,
   invitationId: string,
-  grant: { workspaceId: string; permission: 'admin' | 'write' | 'read' },
+  grant: {
+    workspaceId: string
+    permission: 'admin' | 'write' | 'read'
+    senderHoldsGrants: boolean
+  },
   now: Date
 ): Promise<void> {
   // A surviving merge target may have an invitation email in flight. Touch the
@@ -2715,7 +2721,11 @@ async function mergeGrant(
     ) {
       await tx
         .update(invitationWorkspaceGrant)
-        .set({ permission: grant.permission, updatedAt: now })
+        .set({
+          permission: grant.permission,
+          senderHoldsGrants: grant.senderHoldsGrants,
+          updatedAt: now,
+        })
         .where(eq(invitationWorkspaceGrant.id, existing.id))
     }
     return
@@ -2726,6 +2736,7 @@ async function mergeGrant(
     invitationId,
     workspaceId: grant.workspaceId,
     permission: grant.permission,
+    senderHoldsGrants: grant.senderHoldsGrants,
     createdAt: now,
     updatedAt: now,
   })

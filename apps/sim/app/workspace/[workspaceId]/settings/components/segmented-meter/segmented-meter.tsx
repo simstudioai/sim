@@ -6,28 +6,17 @@ interface SegmentedMeterProps {
   /** The allowance. Consumption beyond it renders in the overage tone. */
   total: number
   /**
-   * How many segments to draw. Seats use one pill per seat so the meter is
-   * countable; a credit allowance is in the tens of thousands, so it passes a fixed
-   * count and reads as a percentage instead.
+   * How many segments to draw. Up to ten seats get one pill per seat so the meter is
+   * countable; a larger allotment, like a credit allowance, passes a fixed count and
+   * reads as a percentage instead.
    */
   segments: number
   className?: string
 }
 
-/**
- * The settings allowance meter.
- *
- * Extracted so the seat meter and the usage meter cannot drift — they are the same
- * affordance answering the same question, and previously only one existed.
- */
+/** The settings allowance meter, shared by the seats section and the workspace budget. */
 export function SegmentedMeter({ used, total, segments, className }: SegmentedMeterProps) {
-  /**
-   * Both counts are measured against the larger of the two, so an overage has
-   * somewhere to render. Scaling the fill by `total` and clamping it meant
-   * `filledSegments` and the allowance were both `segments` whenever usage exceeded
-   * the limit, and the overage tone below could never be reached — the meter simply
-   * showed full.
-   */
+  /** Both counts are measured against the larger of the two, so an overage has somewhere to render. */
   const scale = Math.max(total, used)
   const filledSegments = scale > 0 ? Math.min(segments, Math.round((used / scale) * segments)) : 0
   const allowedSegments = scale > 0 ? Math.round((total / scale) * segments) : 0
@@ -41,9 +30,9 @@ export function SegmentedMeter({ used, total, segments, className }: SegmentedMe
           <div
             key={index}
             className={cn(
-              'h-[6px] flex-1 rounded-full transition-colors',
+              'h-1.5 flex-1 rounded-full transition-colors',
               isOverage
-                ? 'bg-[var(--badge-amber-text)]'
+                ? 'bg-[var(--warning)]'
                 : isFilled
                   ? 'bg-[var(--indicator-seat-filled)]'
                   : 'bg-[var(--border)]'

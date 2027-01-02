@@ -11,13 +11,16 @@ import { toNumberOrNull } from '@sim/utils/coerce'
 import { getPostgresErrorCode, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { toRecordOrNull } from '@sim/utils/object'
-import { and, desc, eq, gte, inArray, lt, lte, notInArray, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, lt, lte, notInArray, sql } from 'drizzle-orm'
 import {
   type CursorKey,
+  keysetAfter,
   keysetColumns,
   keysetPage,
   listOrderBy,
   type ListSortOrder,
+  preciseTimestampKey,
+  preciseTimestampText,
   resumeKeyset,
   textKey,
   timestampKey,
@@ -38,7 +41,7 @@ import { markPayerPrefixesToppedUp } from '@/lib/billing/core/reporting-usage-ep
 import { apportionCredits } from '@/lib/billing/credits/conversion'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 import { readRolledUpUsageCost } from '@/lib/billing/usage-rollup/read'
-import type { InternalUsageLogSource } from '@/lib/billing/usage-sources'
+import type { ChargeableUsageLogSource, InternalUsageLogSource } from '@/lib/billing/usage-sources'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
 import { tryAcquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
@@ -118,7 +121,7 @@ export interface BillingEntity {
  */
 interface UsageEntry {
   category: UsageLogCategory
-  source: UsageLogSource
+  source: ChargeableUsageLogSource
   description: string
   cost: number
   /**
@@ -410,6 +413,7 @@ export async function getBillingPeriodUsageCostWithSourceSubset(
   }
 }
 
+/** Each user's cost in the period; a deleted user's unlinked rows are left out. */
 export async function getBillingPeriodUsageCostByUser(
   billingEntity: BillingEntity,
   billingPeriod: UsageQueryPeriod,
@@ -453,7 +457,11 @@ export async function getBillingPeriodUsageCostByUser(
     budgetMs
   )
 
-  return new Map(rows.map((row) => [row.userId, Number.parseFloat(row.cost ?? '0')]))
+  const usage = new Map<string, number>()
+  for (const row of rows) {
+    if (row.userId !== null) usage.set(row.userId, Number.parseFloat(row.cost ?? '0'))
+  }
+  return usage
 }
 
 /**
@@ -471,13 +479,16 @@ export async function getBillingPeriodUsageCostByUser(
  * whatever their stamped end: a period cut short (a sponsorship continuing on
  * paid at its end date) holds rows stamped with the longer period it was
  * expected to run, which end after `to`.
+ *
+ * The `null` key holds the usage of deleted users, whose rows outlive them unlinked: it counts
+ * toward the period's total like any member's.
  */
 export async function getStampedPeriodRangeUsageCostByUser(
   billingEntity: BillingEntity,
   range: { from: Date; to: Date; byStampedStart?: boolean },
   source?: UsageLogSource | UsageLogSource[],
   executor: DbClient = db
-): Promise<Map<string, number>> {
+): Promise<Map<string | null, number>> {
   const conditions = [
     eq(usageLog.billingEntityType, billingEntity.type),
     eq(usageLog.billingEntityId, billingEntity.id),
@@ -667,7 +678,7 @@ export interface RecordCumulativeUsageParams {
   billingEntity?: BillingEntity
   /** Exact workspace payer period, required whenever workspaceId is present. */
   billingPeriod?: { start: Date; end: Date }
-  source: UsageLogSource
+  source: ChargeableUsageLogSource
   /** Model name, stored as the row description. */
   model: string
   /** The request's CUMULATIVE cost so far (not a per-leg delta). */
@@ -811,7 +822,7 @@ export class CumulativeUsageInFlightError extends Error {
 }
 
 interface CumulativeUsageLedgerBinding {
-  userId: string
+  userId: string | null
   workspaceId: string | null
   billingEntityType: BillingEntityType | null
   billingEntityId: string | null
@@ -1316,12 +1327,6 @@ export interface GetUsageLogsOptions {
   limit?: number
   /** Cursor for pagination (log ID) */
   cursor?: string
-  /**
-   * The cursor row's `createdAt`, when the caller already has it (e.g. a
-   * multi-page export loop holding the previous page's rows in memory).
-   * Skips the row lookup that would otherwise resolve it from `cursor`.
-   */
-  cursorCreatedAt?: Date
   keyset?: { sortOrder: ListSortOrder; cursorKeys?: CursorKey[] }
   /**
    * Whether to compute the full-filter `summary` aggregate (default `true`).
@@ -1373,6 +1378,15 @@ const USAGE_LOG_KEYS = [
   textKey(usageLog.id, (row: { createdAt: Date; id: string }) => row.id),
 ]
 
+/** The position a log-id `cursor` resumes after, at the precision `created_at` stores. */
+const USAGE_LOG_ID_CURSOR_KEYS = [
+  preciseTimestampKey(
+    usageLog.createdAt,
+    (row: { createdAt: string; id: string }) => row.createdAt
+  ),
+  textKey(usageLog.id, (row: { createdAt: string; id: string }) => row.id),
+]
+
 /**
  * Gets one bounded usage-log page for an explicit actor or workspace scope.
  */
@@ -1389,7 +1403,6 @@ async function getUsageLogs(
     billingPeriod,
     limit = 50,
     cursor,
-    cursorCreatedAt,
     keyset,
     includeSummary = true,
   } = options
@@ -1408,29 +1421,24 @@ async function getUsageLogs(
       const after = resumeKeyset(USAGE_LOG_KEYS, keyset.cursorKeys, keyset.sortOrder)
       if (after) conditions.push(after)
     } else if (cursor) {
-      let resolvedCursorCreatedAt = cursorCreatedAt
-
-      if (!resolvedCursorCreatedAt) {
-        /**
-         * Cursor resolution stays on the primary: the page itself reads a
-         * load-balanced replica, and a laggier sibling replica missing the
-         * cursor row would reject a cursor that is in fact resumable.
-         */
-        const cursorLog = await db
-          .select({ createdAt: usageLog.createdAt })
-          .from(usageLog)
-          .where(eq(usageLog.id, cursor))
-          .limit(1)
-        resolvedCursorCreatedAt = cursorLog[0]?.createdAt
-      }
-
-      if (!resolvedCursorCreatedAt) throw new UnknownUsageCursorError()
-
-      const cursorCondition = or(
-        lt(usageLog.createdAt, resolvedCursorCreatedAt),
-        and(eq(usageLog.createdAt, resolvedCursorCreatedAt), lt(usageLog.id, cursor))
-      )
-      if (cursorCondition) conditions.push(cursorCondition)
+      /**
+       * Cursor resolution stays on the primary: the page itself reads a
+       * load-balanced replica, and a laggier sibling replica missing the
+       * cursor row would reject a cursor that is in fact resumable.
+       *
+       * The position is read as text at the stored microsecond precision. A JS
+       * `Date` keeps only milliseconds, so comparing against one skipped every
+       * row after the cursor that shares its millisecond.
+       */
+      const [cursorLog] = await db
+        .select({ createdAt: preciseTimestampText(usageLog.createdAt) })
+        .from(usageLog)
+        .where(eq(usageLog.id, cursor))
+        .limit(1)
+      const after =
+        cursorLog && keysetAfter(USAGE_LOG_ID_CURSOR_KEYS, [cursorLog.createdAt, cursor], 'desc')
+      if (!after) throw new UnknownUsageCursorError()
+      conditions.push(after)
     }
 
     const logs = await dbReplica

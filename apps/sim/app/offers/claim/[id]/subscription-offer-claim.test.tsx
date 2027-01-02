@@ -24,6 +24,9 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
 vi.mock('@/stores', () => ({ clearUserData: mockClearUserData }))
+vi.mock('@/stores/unsaved-work-registry', () => ({
+  saveUnsavedWork: async () => ({ editors: 0, otherTabs: 0 }),
+}))
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 
@@ -211,7 +214,7 @@ describe('SubscriptionOfferClaim', () => {
     await renderClaim()
     await clickAction('Accept')
     await pollOnce()
-    await clickAction('Open workspace...')
+    await clickAction('Open workspace…')
     expect(mockPush).not.toHaveBeenCalled()
 
     claimedSetup = { status: 'ready', workspaceId }

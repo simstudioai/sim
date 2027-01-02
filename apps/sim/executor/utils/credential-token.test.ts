@@ -34,6 +34,7 @@ vi.mock('@/lib/credentials/application/managed-oauth-delegation', () => ({
   bindExecutorManagedOAuthDelegation: mockBindExecutorManagedOAuthDelegation,
 }))
 
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { resolveExecutorCredentialToken } from '@/executor/utils/credential-token'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -108,6 +109,58 @@ describe('resolveExecutorCredentialToken', () => {
     })
     expect(mockResolveCredentialAccessToken.mock.calls[1][0].callerUserId).toBe('user-1')
   })
+
+  it.each([
+    { refusal: 'an uncoded membership refusal', status: 403, code: undefined, user: true },
+    {
+      refusal: 'a wrong credential type',
+      status: 400,
+      code: 'CREDENTIAL_TYPE_MISMATCH',
+      user: true,
+    },
+    {
+      refusal: "another provider's credential",
+      status: 400,
+      code: 'CREDENTIAL_PROVIDER_MISMATCH',
+      user: true,
+    },
+    {
+      refusal: "an organization admin's workspace denial",
+      status: 403,
+      code: 'ORGANIZATION_ACCOUNTS_WORKSPACE_DENIED',
+      user: true,
+    },
+    {
+      refusal: 'any other managed-credential refusal',
+      status: 403,
+      code: 'MANAGED_CREDENTIAL_UNAUTHORIZED',
+      user: false,
+    },
+    {
+      refusal: 'a missing delegation',
+      status: 403,
+      code: 'MANAGED_CREDENTIAL_DELEGATION_REQUIRED',
+      user: false,
+    },
+    { refusal: 'an unresolvable tool provider', status: 400, code: undefined, user: false },
+  ])(
+    'attributes $refusal to the caller only when they can fix it',
+    async ({ status, code, user }) => {
+      mockResolveCredentialAccessToken.mockResolvedValueOnce({
+        ok: false,
+        status,
+        code,
+        error: 'no',
+      })
+      const failure = await resolveExecutorCredentialToken({
+        requestId: 'req',
+        credentialId: 'cred-1',
+        userId: 'user-1',
+      }).catch((error: unknown) => error)
+      expect(failure).toBeInstanceOf(Error)
+      expect(failure instanceof UserFailure).toBe(user)
+    }
+  )
 
   it('proves a Chat turn through the copilot principal when there is no workflow run', async () => {
     mockCreateCopilotManagedOAuthPrincipal.mockReturnValue({ kind: 'delegated' })

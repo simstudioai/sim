@@ -83,7 +83,7 @@ function distinctWindows(windows: DashboardLedgerWindow[]): DashboardLedgerWindo
  * One statement with an arm per scope.
  */
 function readSpendRows(scopes: SQL[][], byUser: boolean) {
-  const userId = byUser ? sql<string>`${usageLog.userId}` : sql<string>`''`
+  const userId = byUser ? sql<string | null>`${usageLog.userId}` : sql<string | null>`''`
   const groupBy = byUser ? [usageLog.billingEntityId, usageLog.userId] : [usageLog.billingEntityId]
   const [first, second, ...more] = scopes.map((scope) =>
     db
@@ -113,7 +113,10 @@ export async function readDashboardLedgerSpend(
   return result
 }
 
-/** Spend per entity id, then per acting user, narrowed to `userIds` when given. */
+/**
+ * Spend per entity id, then per acting user, narrowed to `userIds` when given. Deleted users'
+ * unlinked rows are left out of the split.
+ */
 export async function readDashboardLedgerSpendByUser(
   windows: DashboardLedgerWindow[],
   userIds?: string[]
@@ -125,7 +128,7 @@ export async function readDashboardLedgerSpendByUser(
   if (scopes.length === 0 || userIds?.length === 0) return result
 
   for (const row of await readSpendRows(scopes, true)) {
-    if (!row.entityId) continue
+    if (!row.entityId || row.userId === null) continue
     let users = result.get(row.entityId)
     if (!users) {
       users = new Map()
@@ -138,8 +141,9 @@ export async function readDashboardLedgerSpendByUser(
 
 /**
  * Who no longer represents an organization's usage: an actor who is neither a member nor a
- * collaborator on one of its workspaces any more. Uncorrelated, so each list is hashed once
- * rather than probed for every ledger row.
+ * collaborator on one of its workspaces any more, or whose account was deleted (a null
+ * `user_id`, which `NOT IN` alone would leave unknown). Uncorrelated, so each list is hashed
+ * once rather than probed for every ledger row.
  */
 function isFormerActor(organizationId: string): SQL {
   const members = db
@@ -154,7 +158,7 @@ function isFormerActor(organizationId: string): SQL {
       and(eq(permissions.entityType, 'workspace'), eq(permissions.entityId, workspace.id))
     )
     .where(eq(workspace.organizationId, organizationId))
-  return sql`(${notInArray(usageLog.userId, members)} and ${notInArray(usageLog.userId, collaborators)})`
+  return sql`(${usageLog.userId} is null or (${notInArray(usageLog.userId, members)} and ${notInArray(usageLog.userId, collaborators)}))`
 }
 
 /**
@@ -166,7 +170,12 @@ export async function readDashboardOrganizationWorkflowRuns(
   organizationId: string,
   period: ResolvedUsagePeriod
 ): Promise<DashboardWorkflowRuns | null> {
-  let rows: { userId: string | null; formerActor: boolean | null; workflowRuns: number }[]
+  let rows: {
+    groupingLevel: number
+    userId: string | null
+    formerActor: boolean | null
+    workflowRuns: number
+  }[]
   try {
     rows = await readLedgerBounded(
       db,
@@ -182,6 +191,7 @@ export async function readDashboardOrganizationWorkflowRuns(
           .as('workflow_rows')
         return tx
           .select({
+            groupingLevel: sql<number>`grouping(${workflowRows.userId}, ${workflowRows.formerActor})::int`,
             userId: sql<string | null>`${workflowRows.userId}`,
             formerActor: sql<boolean | null>`${workflowRows.formerActor}`,
             workflowRuns: countDistinct(workflowRows.executionId),
@@ -201,19 +211,28 @@ export async function readDashboardOrganizationWorkflowRuns(
   }
 
   const runs: DashboardWorkflowRuns = { total: 0, byUser: new Map(), formerActors: 0 }
+  // `grouping()` names each row's set, since a deleted actor's null `user_id` would pass for
+  // a rolled-up column: 1 is per actor, 2 per former-actor flag, 3 the total.
   for (const row of rows) {
-    if (row.userId !== null) runs.byUser.set(row.userId, row.workflowRuns)
-    else if (row.formerActor === null) runs.total = row.workflowRuns
-    else if (row.formerActor) runs.formerActors = row.workflowRuns
+    if (row.groupingLevel === 1 && row.userId !== null) {
+      runs.byUser.set(row.userId, row.workflowRuns)
+    } else if (row.groupingLevel === 2 && row.formerActor) {
+      runs.formerActors = row.workflowRuns
+    } else if (row.groupingLevel === 3) {
+      runs.total = row.workflowRuns
+    }
   }
   return runs
 }
 
-/** An organization's period spend per former actor (see {@link isFormerActor}). */
+/**
+ * An organization's period spend per former actor (see {@link isFormerActor}); the `null` key
+ * holds deleted accounts' spend together.
+ */
 export async function readDashboardHistoricalActorSpend(
   organizationId: string,
   period: ResolvedUsagePeriod
-): Promise<Map<string, number>> {
+): Promise<Map<string | null, number>> {
   const rows = await db
     .select({
       userId: usageLog.userId,

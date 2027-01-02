@@ -1,5 +1,9 @@
 import type { SapConcurResponse, UploadExchangeRatesParams } from '@/tools/sap_concur/types'
-import { baseSapConcurInput, transformSapConcurResponse } from '@/tools/sap_concur/utils'
+import {
+  baseSapConcurInput,
+  SAP_CONCUR_AUTH_PARAMS,
+  transformSapConcurResponse,
+} from '@/tools/sap_concur/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const uploadExchangeRatesTool: InternalToolConfig<
@@ -13,54 +17,13 @@ export const uploadExchangeRatesTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'write',
   params: {
-    datacenter: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Concur datacenter base URL (defaults to us.api.concursolutions.com)',
-    },
-    grantType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'OAuth grant type: client_credentials (default) or password',
-    },
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'Concur OAuth client secret',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Username (only for password grant)',
-    },
-    password: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Password (only for password grant)',
-    },
-    companyUuid: {
-      type: 'string',
-      required: false,
-      visibility: 'user-only',
-      description: 'Company UUID for multi-company access tokens',
-    },
+    ...SAP_CONCUR_AUTH_PARAMS,
     body: {
       type: 'json',
       required: true,
       visibility: 'user-or-llm',
       description:
-        'Bulk upload body: { currency_sets: [{ from_crn_code, to_crn_code, start_date: "YYYY-MM-DD", rate }] } (max 100 entries)',
+        'Bulk upload body: { currency_sets: [{ from_crn_code, to_crn_code, start_date: "YYYY-MM-DD", rate }] }. All four fields are required on every entry; from/to are ISO 4217 codes. Maximum 100 entries per request.',
     },
   },
   operation: {
@@ -80,19 +43,50 @@ export const uploadExchangeRatesTool: InternalToolConfig<
       properties: {
         overallStatus: {
           type: 'string',
-          description: 'Overall result status for the bulk upload (e.g. SUCCESS, FAILURE)',
+          description:
+            'Overall result of the bulk upload (e.g. Success, Partial Success). A bulk upload can partially succeed',
           optional: true,
         },
         message: {
           type: 'string',
-          description: 'Top-level result message',
+          description: 'Overall message for the bulk upload',
           optional: true,
         },
         currencySets: {
-          type: 'json',
-          description:
-            'Per-row results: array of { from_crn_code, to_crn_code, start_date, rate, statusCode, statusMessage }',
+          type: 'array',
+          description: 'Per-rate upload results',
           optional: true,
+          items: {
+            type: 'json',
+            properties: {
+              from_crn_code: {
+                type: 'string',
+                description: 'ISO 4217 code of the currency converted from',
+                optional: true,
+              },
+              to_crn_code: {
+                type: 'string',
+                description: 'ISO 4217 code of the currency converted to',
+                optional: true,
+              },
+              start_date: {
+                type: 'string',
+                description: 'Date the rate takes effect (YYYY-MM-DD, UTC)',
+                optional: true,
+              },
+              rate: { type: 'number', description: 'Custom exchange rate', optional: true },
+              statusCode: {
+                type: 'number',
+                description: 'HTTP status code for this rate (200 on success)',
+                optional: true,
+              },
+              statusMessage: {
+                type: 'string',
+                description: 'Result message for this rate',
+                optional: true,
+              },
+            },
+          },
         },
       },
     },

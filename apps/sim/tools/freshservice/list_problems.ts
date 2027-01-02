@@ -31,6 +31,31 @@ export const freshserviceListProblemsTool: ToolConfig<
   errorExtractor: FRESHSERVICE_ERROR_EXTRACTOR,
   params: {
     ...FRESHSERVICE_AUTH_PARAMS,
+    filterName: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Ready-made filter: my_open, unassigned, closed, change_requested, known_error, deleted or all',
+    },
+    requesterId: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only problems reported by this user ID',
+    },
+    email: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only problems reported by the person with this email address',
+    },
+    updatedSince: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only problems changed after this time (ISO 8601)',
+    },
     workspaceId: {
       type: 'number',
       required: false,
@@ -43,6 +68,10 @@ export const freshserviceListProblemsTool: ToolConfig<
     ...FRESHSERVICE_READ,
     url: (params) =>
       freshserviceUrl(params.domain, '/problems', {
+        filter_name: params.filterName?.trim() || undefined,
+        requester_id: freshserviceNumber(params.requesterId, 'requesterId'),
+        email: params.email?.trim() || undefined,
+        updated_since: params.updatedSince?.trim() || undefined,
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
         ...freshservicePage(params),
       }),

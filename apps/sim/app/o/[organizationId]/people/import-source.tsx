@@ -1,12 +1,16 @@
-import { Chip, ChipLink, ChipModalDescription, ChipModalField } from '@sim/emcn'
-import { ShieldCheck, Table } from '@sim/emcn/icons'
+import {
+  activityListClass,
+  ActivityRow,
+  Chip,
+  ChipLink,
+  ChipModalDescription,
+  ChipModalField,
+} from '@sim/emcn'
+import { RefreshCw, ShieldCheck, Table } from '@sim/emcn/icons'
 import { MicrosoftIcon, OktaIcon } from '@/components/icons'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { serializeSsoSettings } from '@/app/o/[organizationId]/settings/components/sso/search-params'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import type { useScimConnection } from '@/hooks/queries/scim'
 
 export const IMPORT_SOURCES = {
@@ -27,26 +31,26 @@ export function ImportSourcePicker({ canProvision, onChoose }: ImportSourcePicke
   return (
     <>
       <ChipModalDescription>
-        This one-time import updates members’ job titles, departments, and reporting lines.
+        A one-time update of members' titles, departments and reporting lines
       </ChipModalDescription>
       <ChipModalField type='custom' title='Source'>
         {() => (
-          <div className={RESOURCE_LIST_STACK}>
+          <ul className={activityListClass}>
             {(['okta', 'entra', 'directory', 'file'] as const).map((source) => {
               if (source === 'directory' && !canProvision) return null
               const { name, icon: Icon } = IMPORT_SOURCES[source]
               return (
-                <SettingsResourceRow
+                <ActivityRow
                   key={source}
-                  icon={<Icon aria-hidden />}
+                  density='compact'
+                  leading={<Icon aria-hidden />}
                   title={name}
-                  clickLabel={name}
-                  onClick={() => onChoose(source)}
-                  navigable
+                  onOpen={() => onChoose(source)}
+                  aria-label={name}
                 />
               )
             })}
-          </div>
+          </ul>
         )}
       </ChipModalField>
     </>
@@ -75,9 +79,9 @@ export function ProviderFields({
     <>
       <ChipModalDescription>
         {okta
-          ? 'Use an Okta API token that can read users in your organization.'
-          : 'In Graph Explorer, sign in with your work or school account, grant delegated User.Read.All permission, and copy your access token. Microsoft commercial cloud is supported.'}{' '}
-        Sim uses the token for this import only.
+          ? 'Use an Okta API token that can read users.'
+          : 'In Graph Explorer, sign in with your work account, grant delegated User.Read.All permission and copy the access token. Microsoft commercial cloud only.'}{' '}
+        The token is used for this import only
       </ChipModalDescription>
       {okta && (
         <ChipModalField
@@ -94,7 +98,7 @@ export function ProviderFields({
         type='input'
         title={okta ? 'API token' : 'Access token'}
         inputType='password'
-        placeholder={okta ? 'Paste your token without SSWS' : 'Paste your token without Bearer'}
+        hint={okta ? 'Without the SSWS prefix' : 'Without the Bearer prefix'}
         autoComplete='off'
         value={token}
         onChange={onTokenChange}
@@ -134,14 +138,14 @@ export function ProvisioningSource({
     <>
       <ChipModalDescription>
         {connection.isLoading
-          ? 'Checking your provisioning connection...'
+          ? 'Checking provisioning…'
           : connection.isError
-            ? 'Failed to load your provisioning connection.'
+            ? "Couldn't load provisioning connection"
             : !active
-              ? 'Enable SCIM provisioning and assign accounts in your provider to import their profiles.'
+              ? 'Turn on SCIM provisioning and assign accounts to Sim in your identity provider'
               : directory.userCount === 0
-                ? 'Assign accounts to Sim in your identity provider, then refresh.'
-                : `Your connection has ${directory.userCount} provisioned ${directory.userCount === 1 ? 'account' : 'accounts'}.`}
+                ? 'Assign accounts to Sim in your identity provider, then refresh'
+                : countLabel(directory.userCount, 'provisioned account')}
       </ChipModalDescription>
       <div className='flex flex-wrap gap-1 px-2'>
         {canOpenSettings && !connection.isLoading && !connection.error && (
@@ -163,8 +167,12 @@ export function ProvisioningSource({
           </ChipLink>
         )}
         {!connection.isLoading && (
-          <Chip disabled={connection.isFetching} onClick={() => void connection.refetch()}>
-            {connection.isError ? 'Retry connection' : 'Refresh'}
+          <Chip
+            leftIcon={RefreshCw}
+            disabled={connection.isFetching}
+            onClick={() => void connection.refetch()}
+          >
+            {connection.isError ? 'Try again' : 'Refresh'}
           </Chip>
         )}
       </div>

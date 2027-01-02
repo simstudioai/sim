@@ -1,4 +1,4 @@
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import { buildMailchimpUrl, MAILCHIMP_ERROR_EXTRACTOR } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -6,6 +6,7 @@ export interface MailchimpCreateTemplateParams {
   apiKey: string
   templateName: string
   templateHtml: string
+  folderId?: string
 }
 
 export interface MailchimpCreateTemplateResponse {
@@ -27,6 +28,7 @@ export const mailchimpCreateTemplateTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -47,6 +49,12 @@ export const mailchimpCreateTemplateTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The HTML content for the template',
     },
+    folderId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'ID of the template folder to put the template in',
+    },
   },
 
   request: {
@@ -59,15 +67,11 @@ export const mailchimpCreateTemplateTool: ToolConfig<
     body: (params) => ({
       name: params.templateName,
       html: params.templateHtml,
+      ...(params.folderId ? { folder_id: params.folderId } : {}),
     }),
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'create_template')
-    }
-
     const data = await response.json()
 
     return {

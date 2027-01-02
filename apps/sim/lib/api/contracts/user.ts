@@ -137,11 +137,7 @@ const userSettingsSchema = z.object({
   billingUsageNotificationsEnabled: z.boolean().default(true),
   superUserModeEnabled: z.boolean().default(false),
   mothershipEnvironment: mothershipEnvironmentSchema.default('default'),
-  errorNotificationsEnabled: z.boolean().default(true),
   snapToGridSize: z.number().min(0).max(50).default(0),
-  showActionBar: z.boolean().default(true),
-  /** Whether clicking a block on the canvas animates the camera to center it. */
-  autoFocusOnClick: z.boolean().default(true),
   /** Copilot tool ids the user chose "always allow" for, so they are never prompted for them again. */
   copilotAutoAllowedTools: z.array(z.string()).default([]),
   /** IANA timezone for scheduling; `null` means the client falls back to the browser-detected zone. */
@@ -167,10 +163,7 @@ export const updateUserSettingsBodySchema = z.object({
   billingUsageNotificationsEnabled: z.boolean().optional(),
   superUserModeEnabled: z.boolean().optional(),
   mothershipEnvironment: mothershipEnvironmentSchema.optional(),
-  errorNotificationsEnabled: z.boolean().optional(),
   snapToGridSize: z.number().min(0).max(50).optional(),
-  showActionBar: z.boolean().optional(),
-  autoFocusOnClick: z.boolean().optional(),
   copilotAutoAllowedTools: z.array(z.string()).optional(),
   /** IANA timezone; explicit `null` resets to the browser-detected zone. */
   timezone: ianaTimezoneSchema.nullable().optional(),
@@ -234,8 +227,8 @@ const resetPasswordBodySchema = z.object({
   token: z.string({ error: 'Token is required' }).min(1, 'Token is required'),
   newPassword: z
     .string({ error: 'Password is required' })
-    .min(8, 'Password must be at least 8 characters long')
-    .max(100, 'Password must not exceed 100 characters')
+    .min(8, 'Password must be at least 8 characters')
+    .max(100, 'Password must be 100 characters or fewer')
     .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
     .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
     .regex(/[0-9]/, 'Password must contain at least one number')
@@ -441,7 +434,6 @@ export const exportUsageLogsContract = defineRouteContract({
 
 export type UsageLogSource = z.output<typeof usageLogSourceSchema>
 export type UsageLogPeriod = z.output<typeof usageLogPeriodSchema>
-export type UsageLogEntry = z.output<typeof usageLogEntrySchema>
 export type UsageLogsApiResponse = z.output<typeof usageLogsApiResponseSchema>
 
 const subscriptionTransferParamsSchema = z.object({

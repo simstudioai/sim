@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Chip, Combobox, type ComboboxOptionGroup } from '@sim/emcn'
-import { Key, SquareArrowUpRight } from '@sim/emcn/icons'
+import { ArrowUpRight, Key } from '@sim/emcn/icons'
 import { consumeOAuthReturnContext, writeOAuthReturnContext } from '@/lib/credentials/client-state'
 import {
   getCanonicalScopesForProvider,
@@ -106,7 +106,7 @@ export function CredentialSelector({
     data: allWorkspaceCredentials = [],
     isFetching: allCredentialsLoading,
     refetch: refetchAllCredentials,
-  } = useWorkspaceCredentials({ workspaceId, enabled: isAllCredentials })
+  } = useWorkspaceCredentials({ workspaceId, enabled: isAllCredentials || Boolean(selectedId) })
 
   const credentialsLoading = isAllCredentials ? allCredentialsLoading : oauthCredentialsLoading
 
@@ -225,8 +225,11 @@ export function CredentialSelector({
       ]
 
   const refetch = useCallback(
-    () => (isAllCredentials ? refetchAllCredentials() : refetchCredentials()),
-    [isAllCredentials, refetchAllCredentials, refetchCredentials]
+    () =>
+      isAllCredentials
+        ? refetchAllCredentials()
+        : Promise.all([refetchCredentials(), selectedId ? refetchAllCredentials() : null]),
+    [isAllCredentials, refetchAllCredentials, refetchCredentials, selectedId]
   )
 
   useCredentialRefreshTriggers(refetch, effectiveProviderId, workspaceId)
@@ -242,11 +245,19 @@ export function CredentialSelector({
   const missingRequiredScopes = hasOAuthSelection
     ? getMissingRequiredScopes(selectedCredential!, requiredScopes || [])
     : []
+  const hasDataverseProblem =
+    dataversePolicy.hasInvalidEnvironment ||
+    (hasOAuthSelection && dataversePolicy.requiresSeparateCredential)
+  // The OAuth list doesn't carry connection status; the workspace list Integrations reads does.
+  const needsReconnect =
+    hasOAuthSelection &&
+    !hasDataverseProblem &&
+    Boolean(allWorkspaceCredentials.find((c) => c.id === selectedId)?.needsReconnect)
   const needsUpdate =
     !isServiceAccount &&
-    (dataversePolicy.hasInvalidEnvironment ||
-      (hasOAuthSelection &&
-        (missingRequiredScopes.length > 0 || dataversePolicy.requiresSeparateCredential))) &&
+    (hasDataverseProblem ||
+      needsReconnect ||
+      (hasOAuthSelection && missingRequiredScopes.length > 0)) &&
     !effectiveDisabled &&
     !isPreview &&
     !credentialsLoading
@@ -281,9 +292,9 @@ export function CredentialSelector({
     const baseProviderConfig = OAUTH_PROVIDERS[baseProvider]
 
     if (!baseProviderConfig) {
-      return <SquareArrowUpRight className='size-3' />
+      return <ArrowUpRight className='size-4' />
     }
-    return <BrandIcon icon={baseProviderConfig.icon} className='size-3' />
+    return <BrandIcon icon={baseProviderConfig.icon} className='size-4' />
   }, [])
 
   const getProviderName = useCallback((providerName: OAuthProvider) => {
@@ -331,7 +342,7 @@ export function CredentialSelector({
               ? `Connect another ${getProviderName(provider)} account`
               : `Connect ${getProviderName(provider)} account`,
         value: '__connect_account__',
-        iconElement: <SquareArrowUpRight className='size-3' />,
+        iconElement: <ArrowUpRight className='size-4' />,
       })
     }
 
@@ -371,7 +382,7 @@ export function CredentialSelector({
                 {
                   label: labels?.oauthConnect ?? `Connect ${getProviderName(provider)} account`,
                   value: '__connect_account__',
-                  iconElement: <SquareArrowUpRight className='size-3' />,
+                  iconElement: <ArrowUpRight className='size-4' />,
                 },
               ]
             : []),
@@ -391,7 +402,7 @@ export function CredentialSelector({
                     serviceAccountTarget?.label ??
                     `Add ${getProviderName(provider)} key`,
                   value: '__connect_service_account__',
-                  iconElement: <SquareArrowUpRight className='size-3' />,
+                  iconElement: <ArrowUpRight className='size-4' />,
                 },
               ]),
         ],
@@ -424,7 +435,7 @@ export function CredentialSelector({
       return (
         <div className='flex w-full items-center truncate'>
           <div className='mr-2 shrink-0 opacity-90'>
-            <Key className='size-3' />
+            <Key className='size-4' />
           </div>
           <span className='truncate'>
             {formatDisplayText(displayValue, { workflowSearchHighlight })}
@@ -495,7 +506,7 @@ export function CredentialSelector({
         editable={!isMergedKinds}
         filterOptions={!isMergedKinds}
         searchable={isMergedKinds}
-        searchPlaceholder='Search credentials...'
+        searchPlaceholder='Search credentials…'
         isLoading={credentialsLoading}
         overlayContent={overlayContent}
         className={overlayContent ? 'pl-7' : ''}
@@ -504,8 +515,8 @@ export function CredentialSelector({
       {needsUpdate && (
         <div className='mt-2 flex flex-col gap-1 rounded-sm border bg-[var(--surface-2)] px-2 py-1.5'>
           <div className='flex items-center text-caption'>
-            <span className='mr-1.5 inline-block size-[6px] rounded-xs bg-[var(--caution)]' />
-            {dataversePolicy.message}
+            <span className='mr-1.5 inline-block size-1.5 rounded-xs bg-[var(--caution)]' />
+            {needsReconnect ? 'Reconnect needed' : dataversePolicy.message}
           </div>
           {!dataversePolicy.hasInvalidEnvironment &&
             (!dataversePolicy.requiresSeparateCredential || oauthConnectAvailable) && (
@@ -530,7 +541,7 @@ export function CredentialSelector({
                   setShowOAuthModal(true)
                 }}
               >
-                {dataversePolicy.actionLabel}
+                {needsReconnect ? 'Reconnect' : dataversePolicy.actionLabel}
               </Chip>
             )}
         </div>
@@ -568,7 +579,6 @@ export function CredentialSelector({
             }
           }}
           provider={provider}
-          toolName={getProviderName(provider)}
           requiredScopes={
             dataversePolicy.applies
               ? requiredScopes

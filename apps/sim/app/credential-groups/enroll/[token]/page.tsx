@@ -1,10 +1,5 @@
 import { Suspense } from 'react'
-import {
-  AuthButton as Chip,
-  AuthLinkButton as ChipLink,
-  AuthResourceRow as SettingsResourceRow,
-  AuthSection as SettingsSection,
-} from '@sim/auth-ui'
+import { AuthButton, AuthLinkButton, AuthResourceRow, AuthSection } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -92,7 +87,7 @@ function EnrollmentLinkProblem({
       return (
         <WrongAccount
           token={token}
-          description={`You’re signed in as ${signedInEmail}. This link is for ${outcome.maskedEmail}.`}
+          description={`You're signed in as ${signedInEmail}. This link is for ${outcome.maskedEmail}.`}
           callbackUrl={callbackUrl}
           slackHref={slackHref}
         />
@@ -110,7 +105,7 @@ function EnrollmentLinkProblem({
         <UnavailableInvitation
           token={token}
           title='Connections paused'
-          message={`${outcome.organizationName || 'Your organization'} isn’t collecting account connections right now.`}
+          message={`${outcome.organizationName || 'Your organization'} isn't collecting account connections right now.`}
           slackHref={slackHref}
         />
       )
@@ -118,23 +113,24 @@ function EnrollmentLinkProblem({
       return (
         <PageShell>
           <SourceCompletion kind='enrollment' id={token} error='unavailable' />
-          <div className='au:my-auto au:py-16 au:text-center'>
-            <AuthHeader
-              title='Link expired'
-              description='Links last an hour. Start again to continue.'
-            />
-            <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-6'>
-              <ChipLink
-                href={buildCredentialGroupConnectPath({
-                  ...outcome.connect,
-                  returnTo,
-                })}
-                variant='primary'
-              >
-                Start again
-              </ChipLink>
-            </CredentialGroupLinkActions>
-          </div>
+          <AuthHeader
+            title='Link expired'
+            description='Links last an hour. Start again to continue.'
+          />
+          <CredentialGroupLinkActions
+            slackHref={slackHref}
+            className='au:mt-[var(--auth-group-gap)]'
+          >
+            <AuthLinkButton
+              href={buildCredentialGroupConnectPath({
+                ...outcome.connect,
+                returnTo,
+              })}
+              variant='primary'
+            >
+              Start again
+            </AuthLinkButton>
+          </CredentialGroupLinkActions>
         </PageShell>
       )
     case 'needs_new_link':
@@ -171,14 +167,10 @@ function UnavailableSearchConnection({
       <SourceCompletion kind='enrollment' id={token} error='unavailable' />
       <AuthHeader
         title='Connection unavailable'
-        description='Ask an admin to check this source’s connected account settings, then start a new connection.'
+        description="Ask an admin to check this source's connected account settings, then start a new connection."
       />
-      <CredentialGroupLinkActions
-        slackHref={slackHref}
-        align='end'
-        className='au:mt-[var(--auth-group-gap)]'
-      >
-        {!slackHref && <ChipLink href={returnHref}>{returnLabel}</ChipLink>}
+      <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-[var(--auth-group-gap)]'>
+        {!slackHref && <AuthLinkButton href={returnHref}>{returnLabel}</AuthLinkButton>}
       </CredentialGroupLinkActions>
     </PageShell>
   )
@@ -189,7 +181,7 @@ const OAUTH_MESSAGES = {
   denied: 'Authorization was canceled. Nothing was connected.',
   configuration_changed: 'This connection changed. Reload the page and try again.',
   unavailable: 'Account authorization is temporarily unavailable. Try again.',
-  failed: 'Failed to connect your account. Try again.',
+  failed: "Couldn't connect your account. Try again.",
   other_option: 'This link only connects the account shown here.',
 } as const
 
@@ -404,7 +396,7 @@ export default async function CredentialGroupEnrollmentPage({
       />
 
       <div className='au:mt-[var(--auth-group-gap)]'>
-        <SettingsSection title='Accounts'>
+        <AuthSection title='Accounts'>
           <div className='au:space-y-2'>
             {visibleOptions.map((option) => {
               const ProviderIcon = getCredentialGroupProviderService(option.provider).icon
@@ -412,7 +404,7 @@ export default async function CredentialGroupEnrollmentPage({
                 (connection) => connection.status !== 'revoked'
               )
               return (
-                <SettingsResourceRow
+                <AuthResourceRow
                   key={option.id}
                   icon={<ProviderIcon />}
                   title={option.label}
@@ -447,7 +439,7 @@ export default async function CredentialGroupEnrollmentPage({
               enrollment.mcpServers.map((server) => {
                 const ConnectorIcon = getManagedMcpConnectorIcon(server.managedConnectorId)
                 return (
-                  <SettingsResourceRow
+                  <AuthResourceRow
                     key={server.id}
                     icon={<ConnectorIcon />}
                     title={server.name}
@@ -468,18 +460,17 @@ export default async function CredentialGroupEnrollmentPage({
                 )
               })}
           </div>
-        </SettingsSection>
+        </AuthSection>
         {focused ? (
           <CredentialGroupLinkActions
             slackHref={slackHref}
             connected={focusedConnected}
-            align='end'
             className='au:mt-[var(--auth-group-gap)]'
           >
             {!slackHref && focusedOrigin !== 'connect' && (
-              <ChipLink href={returnHref} variant={focusedConnected ? 'primary' : undefined}>
+              <AuthLinkButton href={returnHref} variant={focusedConnected ? 'primary' : undefined}>
                 {returnLabel}
-              </ChipLink>
+              </AuthLinkButton>
             )}
           </CredentialGroupLinkActions>
         ) : (
@@ -488,10 +479,14 @@ export default async function CredentialGroupEnrollmentPage({
             method='post'
             className='au:mt-[var(--auth-group-gap)]'
           >
-            <CredentialGroupLinkActions slackHref={slackHref} align='end'>
-              <Chip type='submit' variant='primary' disabled={enrollment.status === 'completed'}>
+            <CredentialGroupLinkActions slackHref={slackHref}>
+              <AuthButton
+                type='submit'
+                variant='primary'
+                disabled={enrollment.status === 'completed'}
+              >
                 {enrollment.status === 'completed' ? 'Submitted' : 'Submit'}
-              </Chip>
+              </AuthButton>
             </CredentialGroupLinkActions>
           </form>
         )}

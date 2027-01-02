@@ -74,6 +74,7 @@ export interface ToolCatalogEntry {
     | 'prepare_file_edit'
     | 'read'
     | 'read_document'
+    | 'refresh_source'
     | 'run'
     | 'run_block'
     | 'run_code'
@@ -168,6 +169,7 @@ export interface ToolCatalogEntry {
     | 'prepare_file_edit'
     | 'read'
     | 'read_document'
+    | 'refresh_source'
     | 'run'
     | 'run_block'
     | 'run_code'
@@ -1936,6 +1938,19 @@ export const ReadDocument: ToolCatalogEntry = {
   },
 }
 
+export const RefreshSource: ToolCatalogEntry = {
+  id: 'refresh_source',
+  name: 'refresh_source',
+  route: 'sim',
+  mode: 'async',
+  parameters: { type: 'object', properties: { ref: { type: 'string' } }, required: ['ref'] },
+  resultSchema: {
+    type: 'object',
+    properties: { status: { type: 'string', enum: ['refreshed', 'unchanged', 'not_available'] } },
+    required: ['status'],
+  },
+}
+
 export const Run: ToolCatalogEntry = {
   id: 'run',
   name: 'run',
@@ -3547,6 +3562,7 @@ export const TOOL_CATALOG: Record<string, ToolCatalogEntry> = {
   [PrepareFileEdit.id]: PrepareFileEdit,
   [Read.id]: Read,
   [ReadDocument.id]: ReadDocument,
+  [RefreshSource.id]: RefreshSource,
   [Run.id]: Run,
   [RunBlock.id]: RunBlock,
   [RunCode.id]: RunCode,

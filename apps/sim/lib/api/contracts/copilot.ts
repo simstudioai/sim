@@ -5,6 +5,7 @@ import {
   ASYNC_TOOL_CONFIRMATION_STATUS,
   type AsyncConfirmationStatus,
 } from '@/lib/mothership/async-runs/lifecycle'
+import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/mothership/chat/context-limits'
 import {
   BILLING_ACCOUNT_DECISION_HEADER,
   BILLING_ACCOUNT_DECISION_HEADER_MAX_BYTES,
@@ -16,6 +17,7 @@ import {
   COPILOT_VALIDATION_PURPOSE,
   COPILOT_VALIDATION_PURPOSE_VALUES,
 } from '@/lib/mothership/generated/billing-protocol-v1'
+import { SteerDispositionResponse, SteerV2Response } from '@/lib/mothership/generated/protocol'
 
 const copilotApiKeySchema = z.object({
   id: z.string(),
@@ -31,8 +33,13 @@ export const deleteCopilotApiKeyQuerySchema = z.object({
   id: z.string().min(1),
 })
 
+export const COPILOT_API_KEY_NAME_MAX_LENGTH = 255
+
 const generateCopilotApiKeyBodySchema = z.object({
-  name: z.string().min(1, 'Name is required').max(255, 'Name is too long'),
+  name: z
+    .string()
+    .min(1, 'Name is required')
+    .max(COPILOT_API_KEY_NAME_MAX_LENGTH, 'Name is too long'),
 })
 
 const submitCopilotFeedbackBodySchema = z.object({
@@ -84,12 +91,16 @@ const createWorkflowCopilotChatBodySchema = z.object({
 })
 
 const copilotChatSteerBodySchema = z.object({
-  streamId: z.string().min(1, 'streamId is required'),
+  streamId: z.uuid('streamId must be a UUID'),
   chatId: z.string().min(1, 'chatId is required'),
-  steeringId: z.string().min(1, 'steeringId is required'),
-  content: z.string().min(1, 'content is required').max(32_768, 'content is too long'),
+  /** One id per input: sending the same id and content again reads its disposition back. */
+  steeringId: z.uuid('steeringId must be a UUID'),
+  content: z.string().min(1, 'content is required').max(MAX_CHAT_MESSAGE_LENGTH),
 })
 export type CopilotChatSteerBody = z.input<typeof copilotChatSteerBodySchema>
+
+const copilotChatSteerDispositionBodySchema = copilotChatSteerBodySchema.omit({ content: true })
+export type CopilotChatSteerDispositionBody = z.input<typeof copilotChatSteerDispositionBodySchema>
 
 const deleteCopilotChatBodySchema = z.object({
   chatId: z.string(),
@@ -360,8 +371,18 @@ export const copilotChatSteerContract = defineRouteContract({
   method: 'POST',
   path: '/api/copilot/chat/steer',
   body: copilotChatSteerBodySchema,
-  response: {
-    mode: 'json',
-    schema: z.object({ ok: z.boolean(), queued: z.boolean(), workerStatus: z.number().optional() }),
-  },
+  /**
+   * The input's disposition. A refusal answers `{ error, code }`: 404 `steering_target_missing`,
+   * 409 `steering_conflict`, 422 `steering_image_limit`, 429 `steering_capacity`, 502
+   * `steering_unavailable` when the worker may or may not have it, or 503 `steering_not_sent`.
+   */
+  response: { mode: 'json', schema: SteerV2Response },
+})
+
+/** What became of a steer, read without sending it; refusals answer as the steer route's do. */
+export const copilotChatSteerDispositionContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/copilot/chat/steer/disposition',
+  body: copilotChatSteerDispositionBodySchema,
+  response: { mode: 'json', schema: SteerDispositionResponse },
 })

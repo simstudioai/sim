@@ -28,6 +28,20 @@ function emptyPersonalAndWorkspaceEnv(): {
   }
 }
 
+/** The real filter: pure, so a mocked snapshot still loses its personal slice where the app drops it. */
+function toWorkspaceOnlySnapshot(snapshot: ReturnType<typeof emptyPersonalAndWorkspaceEnv>) {
+  return {
+    ...snapshot,
+    personalEncrypted: {},
+    personalDecrypted: {},
+    personalOwners: {},
+    conflicts: [],
+    decryptionFailures: (snapshot.decryptionFailures ?? []).filter(
+      (key) => key in (snapshot.workspaceEncrypted ?? {})
+    ),
+  }
+}
+
 /**
  * Controllable mock functions for `@/lib/environment/utils`. Defaults model a
  * user/workspace with no environment variables. Override per-test and restore
@@ -47,23 +61,13 @@ function emptyPersonalAndWorkspaceEnv(): {
  * to stub environment data.
  */
 async function delegateExecutionEnvironment(
-  personalUserId: string | undefined,
+  personalUserId: string | null | undefined,
   workspaceUserId: string,
   workspaceId?: string
 ) {
   const resolve = environmentUtilsMockFns.mockGetPersonalAndWorkspaceEnv
-  if (personalUserId === undefined) {
-    const workspaceOnly = await resolve(workspaceUserId, workspaceId)
-    return {
-      ...workspaceOnly,
-      personalEncrypted: {},
-      personalDecrypted: {},
-      personalOwners: {},
-      conflicts: [],
-      decryptionFailures: (workspaceOnly.decryptionFailures ?? []).filter(
-        (k: string) => k in (workspaceOnly.workspaceEncrypted ?? {})
-      ),
-    }
+  if (personalUserId == null) {
+    return toWorkspaceOnlySnapshot(await resolve(workspaceUserId, workspaceId))
   }
 
   if (!workspaceId || workspaceUserId === personalUserId) {
@@ -105,6 +109,7 @@ export const environmentUtilsMockFns = {
     .fn()
     .mockImplementation(async () => emptyPersonalAndWorkspaceEnv()),
   mockGetWorkspaceEnvironmentVariableNames: vi.fn().mockResolvedValue([]),
+  mockLoadWorkspaceSecretGrant: vi.fn().mockResolvedValue(() => false),
   mockResolveEffectiveEnvironmentVariables: vi.fn().mockResolvedValue({}),
   mockUpsertPersonalEnvVars: vi.fn().mockResolvedValue({ added: [], updated: [] }),
   mockUpsertWorkspaceEnvVars: vi.fn().mockResolvedValue([]),
@@ -129,6 +134,7 @@ export function resetEnvironmentUtilsMock(): void {
     .mockReset()
     .mockImplementation(async () => emptyPersonalAndWorkspaceEnv())
   environmentUtilsMockFns.mockGetWorkspaceEnvironmentVariableNames.mockReset().mockResolvedValue([])
+  environmentUtilsMockFns.mockLoadWorkspaceSecretGrant.mockReset().mockResolvedValue(() => false)
   environmentUtilsMockFns.mockResolveEffectiveEnvironmentVariables.mockReset().mockResolvedValue({})
   environmentUtilsMockFns.mockUpsertPersonalEnvVars
     .mockReset()
@@ -153,8 +159,12 @@ export const environmentUtilsMock = {
   getPersonalAndWorkspaceEnv: environmentUtilsMockFns.mockGetPersonalAndWorkspaceEnv,
   getExecutionEnvironment: environmentUtilsMockFns.mockGetExecutionEnvironment,
   getEffectiveEnvironmentSnapshot: environmentUtilsMockFns.mockGetEffectiveEnvironmentSnapshot,
+  toWorkspaceOnlySnapshot,
+  personalEnvLender: (workflow: { userId: string; ownerIsStandIn: boolean }) =>
+    workflow.ownerIsStandIn ? null : workflow.userId,
   getWorkspaceEnvironmentVariableNames:
     environmentUtilsMockFns.mockGetWorkspaceEnvironmentVariableNames,
+  loadWorkspaceSecretGrant: environmentUtilsMockFns.mockLoadWorkspaceSecretGrant,
   resolveEffectiveEnvironmentVariables:
     environmentUtilsMockFns.mockResolveEffectiveEnvironmentVariables,
   upsertPersonalEnvVars: environmentUtilsMockFns.mockUpsertPersonalEnvVars,

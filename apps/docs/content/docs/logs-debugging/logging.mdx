@@ -1,30 +1,15 @@
 ---
 title: Run logs
-description: Find recorded runs, inspect their details, and compare them with the workflow that ran.
+description: Find recorded runs and inspect their details.
 ---
 
-import { Image } from '@/components/ui/image'
-
-**Logs** lists recorded runs in your workspace; the workflow builder's console shows a manual or chat run as it executes. To debug a failure, see [Logs and debugging](/logs-debugging).
+**Logs** lists recorded runs in your workspace. The workflow builder's **Logs** panel shows a manual or chat run as it executes. To debug a failure, see [Logs](/logs-debugging).
 
 ## Find a run
 
-The list shows workflow, date, status, cost in credits, trigger, and duration. Filter by time range, status, trigger, folder, or workflow. Search text matches run IDs; it does not search arbitrary input or output text. Structured filters also support date, duration, and cost. For example:
+The list shows workflow, date, status, cost in credits, trigger, and duration. Filter by time range, workflow, and status beside the search, and by folder or trigger under **Filter**. Search matches workflow names and run IDs; it does not search input or output text. Sort by start time, duration, cost, or status.
 
-```text
-status:error workflow:"Support" duration:>5s
-```
-
-The list doesn't update on its own; refresh it to load new runs. With write access, **Export** downloads a CSV of the filtered runs.
-
-<Image
-  src="/static/docs-captures/logs.webp"
-  alt="Workspace Logs list with workflow, date, status, credits, trigger, and duration columns"
-  width={2400}
-  height={482}
-  variant="overview"
-  background="canyon"
-/>
+The list doesn't update on its own; refresh it to load new runs.
 
 ## Read log details
 
@@ -32,7 +17,7 @@ Each run records its execution ID, workflow ID, trigger, start and end times, du
 
 ### Overview
 
-**Overview** shows the run's **Workflow Input**, **Workflow Output**, and cost. Cost can be itemized into **Base Run**, model and tool usage, and tokens, or shown as a total only.
+**Overview** shows the run's **Workflow input**, **Workflow output**, and cost. Cost can be itemized into **Base run**, model and tool usage, and tokens, or shown as a total only.
 
 ### Trace
 
@@ -42,11 +27,7 @@ Each run records its execution ID, workflow ID, trigger, start and end times, du
 
 ## Watch a manual run
 
-During manual or chat runs, the workflow builder's console highlights the active block and shows each block's input, output, timing, and status as it completes.
-
-## Open the run snapshot
-
-**View Snapshot** shows the workflow as it was when the run happened, with each block's recorded inputs and outputs, to compare with your current draft. Runs without a saved snapshot show **Logged State Not Found**.
+During manual or chat runs, the workflow builder's **Logs** panel highlights the active block and shows each block's input, output, timing, and status as it completes.
 
 ## Retention
 

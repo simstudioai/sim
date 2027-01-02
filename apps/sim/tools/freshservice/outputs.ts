@@ -112,6 +112,55 @@ export const FRESHSERVICE_TICKET_PROPERTIES = {
     description: 'Offboarding details, when included',
     optional: true,
   },
+  createdBy: { type: 'json', description: 'Who created the ticket, when included', optional: true },
+  skill: { type: 'json', description: 'Assigned skill, when included', optional: true },
+  skillset: { type: 'json', description: 'Skillset, when included', optional: true },
+  journeyRequests: {
+    type: 'json',
+    description: 'Linked journey requests, when included',
+    optional: true,
+  },
+  journeyData: {
+    type: 'json',
+    description: 'Journey form data, when included',
+    optional: true,
+  },
+  fwdEmails: {
+    type: 'array',
+    description: 'Addresses the ticket was forwarded to',
+    items: STRING_LIST,
+    optional: true,
+  },
+  replyCcEmails: {
+    type: 'array',
+    description: 'Addresses copied on replies',
+    items: STRING_LIST,
+    optional: true,
+  },
+  emailConfigId: {
+    type: 'number',
+    description: 'ID of the support email the ticket uses',
+    optional: true,
+    nullable: true,
+  },
+  slaPolicyId: { type: 'number', description: 'SLA policy ID', optional: true, nullable: true },
+  resolutionNotesHtml: {
+    type: 'string',
+    description: 'Resolution note as HTML',
+    optional: true,
+    nullable: true,
+  },
+  createdWithinBusinessHours: {
+    type: 'boolean',
+    description: 'Whether it was raised within business hours',
+    optional: true,
+  },
+  approvalStatus: {
+    type: 'json',
+    description: 'Approval status code of a service request',
+    optional: true,
+    nullable: true,
+  },
 } as const satisfies Record<string, OutputProperty>
 
 export const FRESHSERVICE_TICKET_FIELD_PROPERTIES = {
@@ -484,6 +533,36 @@ export const FRESHSERVICE_ASSET_PROPERTIES = {
     items: STRING_LIST,
     optional: true,
   },
+  endOfLife: { type: 'string', description: 'End-of-life date', optional: true, nullable: true },
+  discoveryEnabled: {
+    type: 'boolean',
+    description: 'Whether discovery tools can update it',
+    optional: true,
+  },
+  createdBySource: {
+    type: 'string',
+    description: 'Source that created it, such as User or Discovery Agent',
+    optional: true,
+    nullable: true,
+  },
+  lastUpdatedBySource: {
+    type: 'string',
+    description: 'Source that last changed it',
+    optional: true,
+    nullable: true,
+  },
+  createdByUser: {
+    type: 'number',
+    description: 'User ID of who created it',
+    optional: true,
+    nullable: true,
+  },
+  lastUpdatedByUser: {
+    type: 'number',
+    description: 'User ID of who last changed it',
+    optional: true,
+    nullable: true,
+  },
   createdAt: { type: 'string', description: 'When it was created' },
   updatedAt: { type: 'string', description: 'When it was last updated' },
 } as const satisfies Record<string, OutputProperty>
@@ -555,6 +634,35 @@ export const FRESHSERVICE_REQUESTER_PROPERTIES = {
   isAgent: { type: 'boolean', description: 'Whether they are also an agent', optional: true },
   hasLoggedIn: { type: 'boolean', description: 'Whether they have ever signed in', optional: true },
   customFields: { type: 'json', description: 'Custom field values by field name', optional: true },
+  address: { type: 'string', description: 'Address', optional: true, nullable: true },
+  timeFormat: { type: 'string', description: '12h or 24h', optional: true, nullable: true },
+  backgroundInformation: {
+    type: 'string',
+    description: 'Background information',
+    optional: true,
+    nullable: true,
+  },
+  vipUser: { type: 'boolean', description: 'Whether they are a VIP', optional: true },
+  externalId: {
+    type: 'string',
+    description: 'Their ID in another system',
+    optional: true,
+    nullable: true,
+  },
+  departmentNames: {
+    type: 'array',
+    description: 'Department names',
+    items: STRING_LIST,
+    optional: true,
+  },
+  locationName: { type: 'string', description: 'Location name', optional: true, nullable: true },
+  canSeeAllTicketsFromAssociatedDepartments: {
+    type: 'boolean',
+    description: 'Whether they can see tickets raised by others in their departments',
+    optional: true,
+  },
+  createdAt: { type: 'string', description: 'When they were created', optional: true },
+  updatedAt: { type: 'string', description: 'When they were last updated', optional: true },
 } as const satisfies Record<string, OutputProperty>
 
 export const FRESHSERVICE_AGENT_PROPERTIES = {
@@ -569,7 +677,12 @@ export const FRESHSERVICE_AGENT_PROPERTIES = {
   locationId: { type: 'number', description: 'Location ID', nullable: true },
   memberOf: { type: 'array', description: 'IDs of groups they belong to', items: NUMBER_LIST },
   observerOf: { type: 'array', description: 'IDs of groups they observe', items: NUMBER_LIST },
-  roles: { type: 'json', description: 'Roles (role_id, assignment_scope, groups)' },
+  roles: {
+    type: 'json',
+    description: 'Roles (role_id, assignment_scope, groups)',
+    optional: true,
+    nullable: true,
+  },
   workPhoneNumber: {
     type: 'string',
     description: 'Work phone number',
@@ -601,6 +714,61 @@ export const FRESHSERVICE_AGENT_PROPERTIES = {
     description: 'When they were last active',
     optional: true,
     nullable: true,
+  },
+  address: { type: 'string', description: 'Address', optional: true, nullable: true },
+  timeFormat: { type: 'string', description: '12h or 24h', optional: true, nullable: true },
+  backgroundInformation: {
+    type: 'string',
+    description: 'Background information',
+    optional: true,
+    nullable: true,
+  },
+  vipUser: { type: 'boolean', description: 'Whether they are a VIP', optional: true },
+  externalId: {
+    type: 'string',
+    description: 'Their ID in another system',
+    optional: true,
+    nullable: true,
+  },
+  departmentNames: {
+    type: 'array',
+    description: 'Department names',
+    items: STRING_LIST,
+    optional: true,
+  },
+  locationName: { type: 'string', description: 'Location name', optional: true, nullable: true },
+  canSeeAllTicketsFromAssociatedDepartments: {
+    type: 'boolean',
+    description: 'Whether they can see tickets raised by others in their departments',
+    optional: true,
+  },
+  createdAt: { type: 'string', description: 'When they were created', optional: true },
+  updatedAt: { type: 'string', description: 'When they were last updated', optional: true },
+  timeZone: { type: 'string', description: 'Time zone', optional: true, nullable: true },
+  language: { type: 'string', description: 'Language code', optional: true, nullable: true },
+  signature: {
+    type: 'string',
+    description: 'Email signature as HTML',
+    optional: true,
+    nullable: true,
+  },
+  memberOfPendingApproval: {
+    type: 'array',
+    description: 'IDs of restricted groups whose membership awaits approval',
+    items: NUMBER_LIST,
+    optional: true,
+  },
+  observerOfPendingApproval: {
+    type: 'array',
+    description: 'IDs of restricted groups whose observer access awaits approval',
+    items: NUMBER_LIST,
+    optional: true,
+  },
+  workspaceIds: {
+    type: 'array',
+    description: 'IDs of the workspaces they are added to',
+    items: NUMBER_LIST,
+    optional: true,
   },
 } as const satisfies Record<string, OutputProperty>
 
@@ -784,4 +952,85 @@ export const FRESHSERVICE_LIFECYCLE_TICKET_PROPERTIES = {
   successorTicketIds: { type: 'array', description: 'Tickets that follow', items: NUMBER_LIST },
   createdAt: { type: 'string', description: 'When it was raised' },
   updatedAt: { type: 'string', description: 'When it was last updated' },
+} as const satisfies Record<string, OutputProperty>
+
+export const FRESHSERVICE_ROLE_PROPERTIES = {
+  id: { type: 'number', description: 'Role ID, for the roles of Create or Update Agent' },
+  name: { type: 'string', description: 'Name' },
+  description: { type: 'string', description: 'Description', nullable: true },
+  default: { type: 'boolean', description: 'Whether it is a built-in role' },
+  roleType: {
+    type: 'number',
+    description: '1 admin role, 2 agent role',
+    optional: true,
+  },
+  scopes: {
+    type: 'json',
+    description: 'Access by record type, such as {"ticket": "Global Access"}',
+    optional: true,
+  },
+  createdAt: { type: 'string', description: 'When the role was created' },
+  updatedAt: { type: 'string', description: 'When the role was last updated' },
+} as const satisfies Record<string, OutputProperty>
+
+export const FRESHSERVICE_CSAT_RESPONSE_PROPERTIES = {
+  id: { type: 'number', description: 'Survey response ID' },
+  overallRating: { type: 'number', description: 'Code of the overall rating' },
+  overallRatingText: { type: 'string', description: 'Overall rating, such as Awesome' },
+  primaryQuestion: { type: 'string', description: 'Main survey question' },
+  questionnaireResponses: {
+    type: 'json',
+    description: 'Answered questions, each with question.question_text and answers[].answer_text',
+  },
+  createdAt: { type: 'string', description: 'When the response was given' },
+  updatedAt: { type: 'string', description: 'When the response was last updated' },
+} as const satisfies Record<string, OutputProperty>
+
+export const FRESHSERVICE_CANNED_RESPONSE_FOLDER_PROPERTIES = {
+  id: { type: 'number', description: 'Folder ID' },
+  name: { type: 'string', description: 'Name' },
+  type: { type: 'string', description: 'Folder type, such as Personal or Custom' },
+  responsesCount: { type: 'number', description: 'Number of canned responses in it' },
+  workspaceId: { type: 'number', description: 'Workspace ID', optional: true },
+  createdAt: { type: 'string', description: 'When the folder was created' },
+  updatedAt: { type: 'string', description: 'When the folder was last updated' },
+} as const satisfies Record<string, OutputProperty>
+
+export const FRESHSERVICE_CANNED_RESPONSE_PROPERTIES = {
+  id: { type: 'number', description: 'Canned response ID' },
+  title: { type: 'string', description: 'Title' },
+  folderId: { type: 'number', description: 'ID of its folder' },
+  content: { type: 'string', description: 'Content as plain text' },
+  contentHtml: { type: 'string', description: 'Content as HTML, ready to send in a reply' },
+  workspaceId: { type: 'number', description: 'Workspace ID', optional: true },
+  attachments: ATTACHMENTS_OUTPUT,
+  createdAt: { type: 'string', description: 'When it was created' },
+  updatedAt: { type: 'string', description: 'When it was last updated' },
+} as const satisfies Record<string, OutputProperty>
+
+export const FRESHSERVICE_CUSTOM_OBJECT_PROPERTIES = {
+  id: { type: 'number', description: 'Custom object ID' },
+  title: { type: 'string', description: 'Title' },
+  description: { type: 'string', description: 'Description', nullable: true },
+  workspaceId: { type: 'number', description: 'Workspace ID', optional: true },
+  updatedAt: { type: 'string', description: 'When it was last updated', optional: true },
+  lastUpdatedBy: {
+    type: 'json',
+    description: 'Who last updated it (id, name, email)',
+    optional: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const FRESHSERVICE_CUSTOM_OBJECT_DETAIL_PROPERTIES = {
+  id: { type: 'number', description: 'Custom object ID' },
+  name: { type: 'string', description: 'Internal name' },
+  title: { type: 'string', description: 'Title' },
+  description: { type: 'string', description: 'Description', nullable: true },
+  workspaceId: { type: 'number', description: 'Workspace ID', optional: true },
+  fields: {
+    type: 'json',
+    description:
+      'Fields (name, label, type, required, choices, meta); use the names as keys of recordData',
+  },
+  meta: { type: 'json', description: 'Totals, such as total_records_count', optional: true },
 } as const satisfies Record<string, OutputProperty>

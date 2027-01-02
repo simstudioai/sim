@@ -257,6 +257,7 @@ function SearchContents({ close, navigation, sectionLabel }: SearchContentsProps
         </div>
         <div id={listId} role='listbox' aria-label='Search results'>
           {results.map((result, index) => (
+            // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- an option of the listbox; the search input owns keyboard selection through aria-activedescendant
             <div
               key={result.id}
               id={`${listId}-${index}`}

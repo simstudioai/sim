@@ -1,9 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES,
   credentialGroupOAuthCompletionChannel,
@@ -122,7 +122,7 @@ export function useSearchIntegrationConnection({
     const timer = window.setTimeout(
       () => {
         popup.current?.close()
-        fail('Connection timed out. Try again.')
+        fail('Connection timed out. Try again')
       },
       Math.max(0, attempt.requestedAt + SEARCH_CONNECTION_ATTEMPT_MAX_AGE_MS - Date.now())
     )
@@ -160,7 +160,7 @@ export function useSearchIntegrationConnection({
     if (desktop && pending) return
     const tab = desktop ? null : window.open('about:blank', '_blank', 'width=600,height=700')
     if (!desktop && !tab) {
-      setLocalError('Allow pop-ups for this site to connect your account.')
+      setLocalError('Allow pop-ups for Sim, then try again')
       return
     }
     if (tab) tab.opener = null
@@ -200,7 +200,7 @@ export function useSearchIntegrationConnection({
       return true
     } catch (error) {
       tab?.close()
-      const message = getErrorMessage(error, 'Failed to connect. Try again.')
+      const message = getUserFacingErrorMessage(error, "Couldn't connect")
       const current = readSearchConnectionAttempt(key)
       if (next && current?.completionId === next.completionId && current.status === 'pending')
         writeSearchConnectionAttempt(key, { ...current, status: 'failed', error: message })
@@ -217,7 +217,7 @@ export function useSearchIntegrationConnection({
       writeSearchConnectionAttempt(key, {
         ...attempt,
         status: 'failed',
-        error: 'Connection canceled. You can try again.',
+        error: 'Connection canceled',
       })
   }, [attempt, key])
   const closeSavedConnection = useCallback(() => setSavedOpen(false), [])
@@ -239,6 +239,9 @@ export function useSearchIntegrationConnection({
     ? getCredentialGroupProviderService(target.provider)
     : getServiceConfigByProviderId(target.provider)
   const name = connector?.meta.name ?? service?.name ?? target.provider
+  const inventoryError = query.error
+    ? getUserFacingErrorMessage(query.error, "Couldn't load connections")
+    : undefined
   const action = target.credentialId ? 'Reconnect' : 'Connect'
   return {
     savedConnection:
@@ -256,18 +259,18 @@ export function useSearchIntegrationConnection({
         : pending
           ? `Waiting for ${name} connection`
           : !available
-            ? `${name} connection is no longer available`
+            ? `This ${name} connection is unavailable`
             : `${action} ${name}`,
     disabled: query.isPending || isPending || connected || (!available && !pending),
     connect,
     cancel,
-    inventoryError: query.error?.message,
+    inventoryError,
     connected,
     pending,
     available,
     isStarting: isPending,
     isLoading: query.isPending,
-    error: localError ?? query.error?.message ?? attempt?.error,
+    error: localError ?? inventoryError ?? attempt?.error,
     retry: query.refetch,
   }
 }

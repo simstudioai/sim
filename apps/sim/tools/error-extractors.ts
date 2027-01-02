@@ -25,7 +25,8 @@ import { describeAirtableError } from '@/tools/airtable/errors'
 import { formatAutodeskError, redactAutodeskData } from '@/tools/autodesk/shared'
 import { describeBambooHRError } from '@/tools/bamboohr/errors'
 import { describeDuoHttpFailure } from '@/tools/duo/failure'
-import { describeFreshserviceError } from '@/tools/freshservice/errors'
+import { describeExpensifyError } from '@/tools/expensify/errors'
+import { describeFreshsalesError } from '@/tools/freshsales/errors'
 import {
   explainGoogleCalendarDeleteError,
   explainGoogleCalendarError,
@@ -33,9 +34,13 @@ import {
 } from '@/tools/google_calendar/errors'
 import { describeIruError } from '@/tools/iru/errors'
 import { describeJamfError } from '@/tools/jamf/errors'
+import { describeMailchimpError } from '@/tools/mailchimp/errors'
 import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
+import { describePaypalError } from '@/tools/paypal/errors'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
+import { describeFreshworksError } from '@/tools/shared/freshworks-errors'
+import { describeTableauError } from '@/tools/tableau/errors'
 
 export interface ErrorInfo {
   status?: number
@@ -348,6 +353,15 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     examples: ['Jamf Pro'],
     explicitOnly: true,
     extract: (errorInfo) => describeJamfError(errorInfo?.status, errorInfo?.data),
+    redactData: (errorInfo) => (typeof errorInfo?.data === 'string' ? undefined : errorInfo?.data),
+  },
+  {
+    id: 'tableau-errors',
+    description:
+      'Tableau REST API errors ({ error: { summary, detail, code } }). A Tableau Cloud 429 answers with HTML, which is replaced with what the status means.',
+    examples: ['Tableau'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeTableauError(errorInfo?.status, errorInfo?.data),
     redactData: (errorInfo) => (typeof errorInfo?.data === 'string' ? undefined : errorInfo?.data),
   },
   {
@@ -810,11 +824,55 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
-    id: 'freshservice-errors',
-    description: 'Freshservice errors, naming the request field each one is about',
-    examples: ['Freshservice'],
+    id: 'freshsales-errors',
+    description: 'Freshsales errors: { errors: { code, message } }',
+    examples: ['Freshsales'],
     explicitOnly: true,
-    extract: (errorInfo) => describeFreshserviceError(errorInfo?.data) ?? errorInfo?.statusText,
+    extract: (errorInfo) => describeFreshsalesError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
+    id: 'freshworks-errors',
+    description: 'Freshdesk and Freshservice errors, naming the request field each one is about',
+    examples: ['Freshdesk', 'Freshservice'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeFreshworksError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
+    id: 'figma-errors',
+    description:
+      'Figma errors: { status, err } on most endpoints, { error: true, status, message } on newer ones',
+    examples: ['Figma'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const { err, message } = toRecord(errorInfo?.data)
+      if (typeof err === 'string' && err) return err
+      if (typeof message === 'string' && message) return message
+      return errorInfo?.statusText
+    },
+  },
+  {
+    id: 'expensify-errors',
+    description:
+      'Expensify Integration Server reply: {responseCode, responseMessage}, sent as text/plain. Job failures arrive with HTTP 200 and are read by each tool; this covers the rest, such as a 429',
+    examples: ['Expensify'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeExpensifyError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
+    id: 'paypal-errors',
+    description:
+      'PayPal REST errors {name, message, debug_id, details[{field, issue, description}]}, or the token endpoint {error, error_description}',
+    examples: ['PayPal'],
+    explicitOnly: true,
+    extract: (errorInfo) => describePaypalError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
+    id: 'mailchimp-errors',
+    description:
+      'Mailchimp problem-detail errors {title, detail, errors[{field, message}]}: the title, its detail, and each rejected field',
+    examples: ['Mailchimp'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeMailchimpError(errorInfo?.data) ?? errorInfo?.statusText,
   },
   {
     id: 'iru-errors',
@@ -936,6 +994,7 @@ export const ErrorExtractorId = {
   HELPSCOUT_ERRORS: 'helpscout-errors',
   AUTODESK_ERRORS: 'autodesk-errors',
   JAMF_ERRORS: 'jamf-errors',
+  TABLEAU_ERRORS: 'tableau-errors',
   SOAP_FAULT: 'soap-fault',
   OAUTH_ERROR_DESCRIPTION: 'oauth-error-description',
   NESTED_ERROR_OBJECT: 'nested-error-object',
@@ -955,7 +1014,13 @@ export const ErrorExtractorId = {
   DUO_ERRORS: 'duo-errors',
   PLAIN_TEXT_DATA: 'plain-text-data',
   FRESHSERVICE_ERRORS: 'freshservice-errors',
+  FIGMA_ERRORS: 'figma-errors',
+  FRESHSALES_ERRORS: 'freshsales-errors',
+  FRESHWORKS_ERRORS: 'freshworks-errors',
+  EXPENSIFY_ERRORS: 'expensify-errors',
   IRU_ERRORS: 'iru-errors',
+  MAILCHIMP_ERRORS: 'mailchimp-errors',
+  PAYPAL_ERRORS: 'paypal-errors',
   GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
   GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',
   GOOGLE_CALENDAR_OWNER_ERRORS: 'google-calendar-owner-errors',

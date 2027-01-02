@@ -21,6 +21,11 @@ export {
   requireOAuthOperationScope,
 } from '@/lib/core/application/oauth-authorization'
 export {
+  isRefusalError,
+  type RefusalReason,
+  refusalReason,
+} from '@/lib/core/application/refusal-reason'
+export {
   type ApplicationOperation,
   assertOperationCapability,
   assertOperationPrincipal,

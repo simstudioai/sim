@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { omit } from '@sim/utils/object'
-import { get, set } from 'idb-keyval'
 import type { ConsoleEntry } from '@/stores/terminal/console/types'
+import { userDataStorage } from '@/stores/user-data-storage'
 
 const logger = createLogger('ConsoleStorage')
 
@@ -36,17 +36,17 @@ async function migrateFromLocalStorage(): Promise<void> {
   if (typeof window === 'undefined') return
 
   try {
-    const migrated = await get<boolean>(MIGRATION_KEY)
+    const migrated = await userDataStorage.get<boolean>(MIGRATION_KEY)
     if (migrated) return
 
     const localData = localStorage.getItem(STORE_KEY)
     if (localData) {
-      await set(STORE_KEY, localData)
+      await userDataStorage.set(STORE_KEY, localData)
       localStorage.removeItem(STORE_KEY)
       logger.info('Migrated console store to IndexedDB')
     }
 
-    await set(MIGRATION_KEY, true)
+    await userDataStorage.set(MIGRATION_KEY, true)
   } catch (error) {
     logger.warn('Migration from localStorage failed', { error })
   }
@@ -124,7 +124,7 @@ export async function loadConsoleData(): Promise<PersistedConsoleData | null> {
   }
 
   try {
-    const raw = await get<string>(STORE_KEY)
+    const raw = await userDataStorage.get<string>(STORE_KEY)
     if (!raw) return null
 
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
@@ -132,7 +132,7 @@ export async function loadConsoleData(): Promise<PersistedConsoleData | null> {
     if (!result) return null
 
     if (result.migrated) {
-      await set(STORE_KEY, JSON.stringify(result.data))
+      await userDataStorage.set(STORE_KEY, JSON.stringify(result.data))
     }
 
     return result.data
@@ -227,7 +227,7 @@ function writeToIndexedDB(
     try {
       const nextData = merge ? mergePersistedConsoleData(await loadConsoleData(), data) : data
       const serialized = JSON.stringify(nextData)
-      await set(STORE_KEY, serialized)
+      await userDataStorage.set(STORE_KEY, serialized)
     } catch (error) {
       logger.warn('IndexedDB write failed', { error })
     }

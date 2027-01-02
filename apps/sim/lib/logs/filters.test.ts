@@ -11,7 +11,7 @@ import { buildFilterConditions } from '@/lib/logs/filters'
  * `folder.name` and `workflow.name` distinguishable here at all.
  */
 function likeClauseParams(params: Parameters<typeof buildFilterConditions>[0]): unknown[][] {
-  const condition = buildFilterConditions(params, { useSimpleLevelFilter: true })
+  const condition = buildFilterConditions(params)
   return flattenMockConditions(condition)
     .map((node) => (node as { toSQL?: () => { sql: string; params: unknown[] } }).toSQL?.())
     .filter((fragment): fragment is { sql: string; params: unknown[] } =>
@@ -39,5 +39,28 @@ describe('folderName filter', () => {
 
   it('adds no predicate when neither name filter is set', () => {
     expect(likeClauseParams({ workspaceId: 'workspace-1' })).toEqual([])
+  })
+})
+
+describe('name and id searches', () => {
+  /**
+   * `%`, `_` and `\` in a search are literal characters the user typed. Bound raw, `run_1`
+   * matched `runX1` and a lone `%` matched every run.
+   */
+  it('match the typed text literally', () => {
+    const typed = '50%_off\\'
+    const escaped = '%50\\%\\_off\\\\%'
+    const clauses = likeClauseParams({
+      workspaceId: 'workspace-1',
+      search: typed,
+      workflowName: typed,
+      folderName: typed,
+    })
+
+    expect(clauses).toHaveLength(3)
+    for (const clause of clauses) {
+      expect(clause).toContain(escaped)
+      expect(clause).not.toContain(`%${typed}%`)
+    }
   })
 })

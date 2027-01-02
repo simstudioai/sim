@@ -39,7 +39,10 @@ import {
   revokeCredentialGroupEnrollmentLinks,
 } from '@/lib/credential-groups/links'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
-import { getManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-connectors'
+import {
+  getManagedMcpConnector,
+  requireManagedMcpConnectorUrl,
+} from '@/lib/credential-groups/managed-mcp-connectors'
 import { requireOrganizationAccountsSetup } from '@/lib/credential-groups/organization-setup'
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
@@ -798,7 +801,7 @@ export async function listCredentialGroupEnrollments(
     filters.optionId &&
     !group.options.some((option) => option.id === filters.optionId && option.status === 'active')
   ) {
-    throw new CredentialGroupEnrollmentError('Account provider is no longer available', 404)
+    throw new CredentialGroupEnrollmentError('Account provider not found', 404)
   }
   const activeOptionIds = group.options
     .filter(
@@ -1568,9 +1571,10 @@ async function credentialGroupMcpOAuthContextFromRow(
   if (!server.managedConnectorId) {
     throw new Error(`Credential Group MCP server ${server.id} has no managed connector ID`)
   }
-  getManagedMcpConnector(server.managedConnectorId)
+  const connector = getManagedMcpConnector(server.managedConnectorId)
+  requireManagedMcpConnectorUrl(connector.id, server.url)
   if (
-    server.managedConnectorId === 'zoom' &&
+    connector.id === 'zoom' &&
     !(await isSearchProviderEnabled('zoom', resourceScopeFromOwner(row)))
   )
     return null
@@ -1583,7 +1587,7 @@ async function credentialGroupMcpOAuthContextFromRow(
     email: row.enrollment.email,
     enrollmentStatus: row.enrollment.status,
     server: {
-      connectorId: getManagedMcpConnector(server.managedConnectorId).id,
+      connectorId: connector.id,
       id: server.id,
       name: server.name,
       url: server.url,

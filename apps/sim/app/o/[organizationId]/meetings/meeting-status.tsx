@@ -1,13 +1,23 @@
-import { Badge } from '@sim/emcn'
 import type { Meeting } from '@/lib/api/contracts/meetings'
+import {
+  StatusText,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 
-const STATUS = {
-  recording: { variant: 'red', dot: true, label: 'Recording' },
-  paused: { variant: 'orange', dot: true, label: 'Paused' },
-  saving: { variant: 'gray', dot: true, label: 'Saving transcript' },
-  processing: { variant: 'amber', dot: true, label: 'Summarizing' },
-  failed: { variant: 'red', dot: false, label: 'Summary failed' },
-} as const
+/**
+ * Each state's tone, as a run's status is on Logs: work in progress in the accent, a live
+ * recording or a failure in error ink, a pause or an upload in muted ink.
+ */
+const STATUS: Record<
+  Exclude<MeetingStatusProps['status'], 'ready'>,
+  { tone: StatusTone; label: string }
+> = {
+  recording: { tone: 'failed', label: 'Recording' },
+  paused: { tone: 'settled', label: 'Paused' },
+  saving: { tone: 'settled', label: 'Saving transcript' },
+  processing: { tone: 'active', label: 'Summarizing' },
+  failed: { tone: 'failed', label: 'Summary failed' },
+}
 
 interface MeetingStatusProps {
   /** `saving`: this Mac stopped recording the meeting and is still uploading it. */
@@ -17,10 +27,6 @@ interface MeetingStatusProps {
 /** What a meeting is waiting for; nothing once it is ready. */
 export function MeetingStatus({ status }: MeetingStatusProps) {
   if (status === 'ready') return null
-  const { variant, dot, label } = STATUS[status]
-  return (
-    <Badge variant={variant} dot={dot} className='shrink-0 whitespace-nowrap'>
-      {label}
-    </Badge>
-  )
+  const { tone, label } = STATUS[status]
+  return <StatusText tone={tone}>{label}</StatusText>
 }

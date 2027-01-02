@@ -92,7 +92,7 @@ export const GET = withRouteHandler(
   withMcpAuth(
     'read',
     'mcp_tools.use'
-  )(async (request: NextRequest, { userId, workspaceId, requestId }) => {
+  )(async (request: NextRequest, { userId, personUserId, workspaceId, requestId }) => {
     try {
       const { searchParams } = new URL(request.url)
       const queryValidation = mcpToolDiscoveryQuerySchema.safeParse(
@@ -107,13 +107,13 @@ export const GET = withRouteHandler(
 
       const tools = serverId
         ? await mcpService.discoverServerTools(
-            userId,
+            { userId, workspaceSecretsOnly: personUserId === null },
             serverId,
             workspaceId,
             forceRefresh ? 'force' : 'cache-aside'
           )
         : await mcpService.discoverTools(
-            userId,
+            { userId, workspaceSecretsOnly: personUserId === null },
             workspaceId,
             forceRefresh ? 'force' : 'cache-aside'
           )
@@ -150,7 +150,7 @@ export const POST = withRouteHandler(
   withMcpAuth(
     'read',
     'mcp_tools.use'
-  )(async (request: NextRequest, { userId, workspaceId, requestId }) => {
+  )(async (request: NextRequest, { userId, personUserId, workspaceId, requestId }) => {
     try {
       const rawBody = await readMcpJsonBodyWithLimit(request)
       const parsedBody = refreshMcpToolsBodySchema.safeParse(rawBody)
@@ -167,7 +167,12 @@ export const POST = withRouteHandler(
         serverIds,
         MCP_REFRESH_DISCOVERY_CONCURRENCY,
         async (serverId: string) => {
-          const tools = await mcpService.discoverServerTools(userId, serverId, workspaceId, 'force')
+          const tools = await mcpService.discoverServerTools(
+            { userId, workspaceSecretsOnly: personUserId === null },
+            serverId,
+            workspaceId,
+            'force'
+          )
           return { serverId, toolCount: tools.length }
         }
       )

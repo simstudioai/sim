@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type { JupyterUploadBody } from '@/lib/api/contracts/storage-transfer'
 import type { JupyterProxyBody } from '@/lib/api/contracts/tools/jupyter'
 import { MAX_JSON_API_RESPONSE_BYTES } from '@/lib/core/security/input-validation.server'
@@ -198,7 +199,7 @@ export async function executeJupyterUpload(
     )
   }
 
-  const destinationDirectory = (input.directory ?? '').replace(/\/+$/, '')
+  const destinationDirectory = stripTrailingSlashes(input.directory ?? '')
   const destinationPath = destinationDirectory
     ? `${destinationDirectory}/${file.fileName}`
     : file.fileName

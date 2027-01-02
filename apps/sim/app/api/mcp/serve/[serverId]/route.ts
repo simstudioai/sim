@@ -84,6 +84,7 @@ import {
 } from '@/lib/core/utils/stream-limits'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { parseCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
+import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import {
   recordPublicServeRefusal,
   recordServeRefusal,
@@ -98,6 +99,7 @@ import {
 import { withWorkflowMcpAuthChallenge } from '@/lib/mcp/oauth-metadata'
 import { buildWorkflowMcpServerUrl } from '@/lib/mcp/urls'
 import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema'
+import { withNamedAttempt } from '@/lib/permission-groups/exemption-audit'
 import {
   PublicApiNotAllowedError,
   validatePublicApiAllowed,
@@ -685,11 +687,13 @@ async function authorizeMcpServeRequest(
    */
   const isUserCredential = isUserCredentialPrincipal(principal)
   if (isUserCredential) {
-    const refusal = await userCredentialRefusalError(principal, {
-      workspaceId: server.workspaceId,
-      workspaceOrganizationId: server.workspaceOrganizationId,
-      allowPersonalApiKeys: server.workspaceAllowsPersonalApiKeys,
-    })
+    const refusal = await withNamedAttempt(mcpServerOperations.serveWorkflowDeployment.id, () =>
+      userCredentialRefusalError(principal, {
+        workspaceId: server.workspaceId,
+        workspaceOrganizationId: server.workspaceOrganizationId,
+        allowPersonalApiKeys: server.workspaceAllowsPersonalApiKeys,
+      })
+    )
     if (refusal) {
       recordServeRefusal(server, principal, refusal)
       return { response: NextResponse.json({ error: refusal.message }, { status: 403 }) }

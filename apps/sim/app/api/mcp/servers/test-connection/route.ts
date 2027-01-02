@@ -17,6 +17,7 @@ import {
   withMcpAuth,
 } from '@/lib/mcp/middleware'
 import { detectMcpAuthType } from '@/lib/mcp/oauth'
+import { findMcpConfigAuthor } from '@/lib/mcp/orchestration/server-lifecycle'
 import { resolveMcpConfigEnvVars } from '@/lib/mcp/resolve-config'
 import type { McpAuthType, McpTransport } from '@/lib/mcp/types'
 import { createMcpErrorResponse, createMcpSuccessResponse } from '@/lib/mcp/utils'
@@ -87,7 +88,7 @@ export const POST = withRouteHandler(
   withMcpAuth(
     'write',
     'mcp_tools.use'
-  )(async (request: NextRequest, { userId, workspaceId, requestId }) => {
+  )(async (request: NextRequest, { userId, personUserId, workspaceId, requestId }) => {
     try {
       const rawBody = await readMcpJsonBodyWithLimit(request)
       const parsedBody = mcpServerTestBodySchema.safeParse(rawBody)
@@ -148,12 +149,18 @@ export const POST = withRouteHandler(
         timeout: body.timeout || 10000,
         retries: 1, // Only one retry for tests
         enabled: true,
+        configuredBy: await findMcpConfigAuthor({
+          workspaceId,
+          url: body.url,
+          headers: body.headers,
+          personUserId,
+        }),
       }
 
       // Resolve env vars using shared utility (non-strict mode for testing)
       const { config: testConfig, missingVars } = await resolveMcpConfigEnvVars(
         initialConfig,
-        userId,
+        { userId, workspaceSecretsOnly: personUserId === null },
         workspaceId,
         { strict: false }
       )

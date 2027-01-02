@@ -96,7 +96,15 @@ test('packaged app ships every native addon outside the asar', () => {
   const executablePath = process.env.SIM_DESKTOP_EXECUTABLE
   if (!executablePath) throw new Error('SIM_DESKTOP_EXECUTABLE is required')
   const unpacked = join(dirname(executablePath), '..', 'Resources', 'app.asar.unpacked')
-  for (const addon of ['directory', 'help-search', 'keychain', 'audio-use', 'meeting-speakers']) {
+  const addons = [
+    'directory',
+    'help-search',
+    'keychain',
+    'audio-use',
+    'meeting-speakers',
+    'call-notice',
+  ]
+  for (const addon of addons) {
     expect(existsSync(join(unpacked, 'dist', 'native', `${addon}.node`)), addon).toBe(true)
   }
 })
@@ -138,7 +146,7 @@ test('packaged shell records its launch and renders the bundled offline page', a
       .toBe(true)
     const offline = findPage('sim-shell://pages/offline.html?')
     if (!offline) throw new Error('offline page disappeared')
-    await expect(offline.locator('#title')).toHaveText('Can’t connect to Sim')
+    await expect(offline.locator('#title')).toHaveText("Can't connect to Sim")
     await expect(offline.locator('#server')).toBeVisible()
     await expect.poll(() => hasRecorded(userDataPath, 'app_launch')).toBe(true)
 

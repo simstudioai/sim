@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
-import { Checkbox, Label, Tooltip } from '@sim/emcn'
-import { CircleInfo } from '@sim/emcn/icons'
+import { CheckboxRow, Info } from '@sim/emcn'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
@@ -71,7 +70,7 @@ export function CheckboxList({
   )
 
   return (
-    <div className='flex flex-col gap-y-2.5 pt-1'>
+    <div className='flex flex-col'>
       {options.map((option, index) => {
         // A `null`/absent entry means the user has never toggled this option, so the
         // declared default decides. An explicit `false` always wins over the default.
@@ -85,30 +84,23 @@ export function CheckboxList({
         })
 
         return (
-          <div key={option.id} className='flex items-center gap-2'>
-            <Checkbox
-              id={`${blockId}-${subBlockId}-${option.id}`}
-              checked={Boolean(checked)}
-              onCheckedChange={(next) => handleChange(option.id, Boolean(next))}
-              disabled={isPreview || disabled}
-            />
-            <Label
-              htmlFor={`${blockId}-${subBlockId}-${option.id}`}
-              className='cursor-pointer font-sans text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-50'
-            >
+          <CheckboxRow
+            bleed
+            key={option.id}
+            id={`${blockId}-${subBlockId}-${option.id}`}
+            checked={Boolean(checked)}
+            onCheckedChange={(next) => handleChange(option.id, Boolean(next))}
+            disabled={isPreview || disabled}
+            trailing={
+              option.description && (
+                <Info label={`About ${option.label}`}>{option.description}</Info>
+              )
+            }
+          >
+            <span className='text-sm'>
               {formatDisplayText(option.label, { workflowSearchHighlight })}
-            </Label>
-            {option.description && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <CircleInfo className='size-[14px] cursor-default text-[var(--text-muted)]' />
-                </Tooltip.Trigger>
-                <Tooltip.Content side='top' align='start' className='max-w-xs'>
-                  <p>{option.description}</p>
-                </Tooltip.Content>
-              </Tooltip.Root>
-            )}
-          </div>
+            </span>
+          </CheckboxRow>
         )
       })}
     </div>

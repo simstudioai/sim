@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getChildFolders, getFolderById } from '@/lib/folders/tree'
 import type { FailedItem } from '@/lib/workflows/operations/import-export'
 import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
@@ -99,7 +99,10 @@ export function useDuplicateSelection({ workspaceId, onSuccess }: UseDuplicateSe
             duplicatedFolderIds.push(result.id)
           } catch (error) {
             logger.error('Failed to duplicate folder', { folderId, error })
-            failed.push({ name: folder.name, reason: getErrorMessage(error, 'Try again.') })
+            failed.push({
+              name: folder.name,
+              reason: getUserFacingErrorMessage(error, 'Try again'),
+            })
           }
         }
 
@@ -122,7 +125,10 @@ export function useDuplicateSelection({ workspaceId, onSuccess }: UseDuplicateSe
             duplicatedWorkflowIds.push(result.id)
           } catch (error) {
             logger.error('Failed to duplicate workflow', { workflowId, error })
-            failed.push({ name: workflow.name, reason: getErrorMessage(error, 'Try again.') })
+            failed.push({
+              name: workflow.name,
+              reason: getUserFacingErrorMessage(error, 'Try again'),
+            })
           }
         }
 

@@ -15,8 +15,9 @@ export const MAX_INLINE_TOTAL_BYTES = 32 * 1024 * 1024
 /** Bounds metadata reads even when the page references many missing or empty images. */
 export const MAX_INLINE_IMAGE_REFERENCES = 256
 
+/** The lookahead requires the closing quote first; without one, each path would scan to the end. */
 const IMAGE_SRC =
-  /src="[^"]*\/api\/(?:files\/view\/([^"]+)|projects\/([^/"]+)\/files\/([^/"]+)\/content)"/g
+  /src="(?=[^"]*")[^"]*\/api\/(?:files\/view\/([^"]+)|projects\/([^/"]+)\/files\/([^/"]+)\/content)"/g
 
 /**
  * The full pdf model for the standalone document: like a pdf carrying its

@@ -14,6 +14,7 @@ export const discordConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'Bot Token',
     placeholder: 'Enter your Discord bot token',
+    keyDestination: 'fixed',
   },
 
   configFields: [

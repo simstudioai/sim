@@ -34,7 +34,7 @@
  *         >
  *           {workflows.map(wf => (
  *             <PopoverItem key={wf.id} onClick={() => selectWorkflow(wf)}>
- *               <Workflow className="size-[14px] text-[var(--text-icon)]" />
+ *               <Workflow className="size-3.5 text-[var(--text-icon)]" />
  *               <span>{wf.name}</span>
  *             </PopoverItem>
  *           ))}
@@ -49,17 +49,17 @@
 'use client'
 
 import * as React from 'react'
-import { DismissableLayerBranch } from '@radix-ui/react-dismissable-layer'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
-import { createPortal } from 'react-dom'
 import { MENU_STYLES } from '#menu-styles'
-import { Check, ChevronRight } from '../../icons'
+import { OverlayPresence } from '../../hooks/use-overlay-presence'
+import { ChevronRight } from '../../icons'
 import { cn } from '../../lib/cn'
-import { chipActiveSurfaceClass, chipHoverSurfaceClass } from '../chip/chrome'
+import { assignRef } from '../../lib/ref'
+import { chipHoverSurfaceClass, forcedColorsCursorClass } from '../chip/chrome'
 import { InsideModalContext } from '../modal/modal'
-import { TOOLTIP_MAX_WIDTH_PX, TOOLTIP_SURFACE_CLASS } from '../tooltip/styles'
+import { isClearingSearchField } from '../search-field/search-field'
+import { TOOLTIP_MAX_WIDTH_PX, TOOLTIP_PANEL_SURFACE_CLASS } from '../tooltip/styles'
 
-type PopoverSize = 'sm' | 'md'
 type PopoverColorScheme = 'default' | 'inverted'
 
 /**
@@ -68,20 +68,10 @@ type PopoverColorScheme = 'default' | 'inverted'
  */
 const STYLES = {
   /** Base classes shared by all interactive items */
-  itemBase: `${MENU_STYLES.rowLayout} cursor-pointer disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed`,
+  itemBase: `${MENU_STYLES.rowLayout} cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed`,
 
   /** Content container */
   content: `${MENU_STYLES.surface} ${MENU_STYLES.padding}`,
-
-  /** Size variants */
-  size: {
-    sm: { item: MENU_STYLES.sizes.sm.className, icon: 'size-3', section: MENU_STYLES.heading },
-    md: {
-      item: MENU_STYLES.sizes.md.className,
-      icon: 'size-[14px]',
-      section: MENU_STYLES.heading,
-    },
-  } satisfies Record<PopoverSize, { item: string; icon: string; section: string }>,
 
   /** Color scheme variants */
   colorScheme: {
@@ -95,7 +85,7 @@ const STYLES = {
       text: 'text-white dark:text-[var(--text-primary)]',
       section: 'text-[var(--text-muted-inverse)]',
       content:
-        'border-[var(--border-inverted)] bg-[var(--surface-inverted)] text-white dark:text-foreground',
+        'border-[var(--border-inverted)] bg-[var(--surface-inverted)] text-white dark:text-[var(--text-primary)]',
       divider: 'border-[var(--border-inverted)]',
     },
   } satisfies Record<
@@ -112,11 +102,13 @@ const STYLES = {
   states: {
     default: {
       /**
-       * The shared row-state pair — see {@link chipHoverSurfaceClass}.
-       * `getItemStateClasses` returns active OR hover and never both, which is
-       * what holds a checked item's surface through hover.
+       * The keyboard cursor paints the hover surface, never `--surface-active` (the
+       * selected surface), so the arrowed row and the hovered row read the same and a
+       * list never shows two selections; forced colours outline it in `Highlight`,
+       * like `DropdownMenu` rows and `Combobox` options. A checked item marks itself
+       * with its check glyph.
        */
-      active: chipActiveSurfaceClass,
+      active: `bg-[var(--surface-hover)] ${forcedColorsCursorClass}`,
       hover: chipHoverSurfaceClass,
     },
     inverted: {
@@ -139,11 +131,7 @@ interface PopoverContextValue {
   closeFolder: () => void
   currentFolder: string | null
   isInFolder: boolean
-  size: PopoverSize
   colorScheme: PopoverColorScheme
-  /** ID of the last hovered item (for hover submenus) */
-  lastHoveredItem: string | null
-  setLastHoveredItem: (id: string | null) => void
   /** Whether keyboard navigation is active. When true, hover styles are suppressed. */
   isKeyboardNav: boolean
   setKeyboardNav: (value: boolean) => void
@@ -164,16 +152,9 @@ const usePopoverContext = () => {
 
 interface PopoverProps extends PopoverPrimitive.PopoverProps {
   /**
-   * Size variant of the popover
-   * - sm: 12px text, compact spacing (for logs, notifications, context menus)
-   * - md: 13px text, default spacing
-   * @default 'md'
-   */
-  size?: PopoverSize
-  /**
    * Color scheme for the popover
    * - default: light background in light mode, dark in dark mode
-   * - inverted: dark background (#1b1b1b) in light mode, matches tooltip styling
+   * - inverted: the `--surface-inverted` dark surface in light mode, like a tooltip
    * @default 'default'
    */
   colorScheme?: PopoverColorScheme
@@ -184,7 +165,6 @@ interface PopoverProps extends PopoverPrimitive.PopoverProps {
  */
 const Popover: React.FC<PopoverProps> = ({
   children,
-  size = 'md',
   colorScheme = 'default',
   open,
   onOpenChange,
@@ -193,14 +173,12 @@ const Popover: React.FC<PopoverProps> = ({
 }) => {
   const insideModal = React.useContext(InsideModalContext)
   const [currentFolder, setCurrentFolder] = React.useState<string | null>(null)
-  const [lastHoveredItem, setLastHoveredItem] = React.useState<string | null>(null)
   const [isKeyboardNav, setIsKeyboardNav] = React.useState(false)
   const [selectedIndex, setSelectedIndex] = React.useState(-1)
 
   /** Resets all navigation state to initial values */
   const resetState = React.useCallback(() => {
     setCurrentFolder(null)
-    setLastHoveredItem(null)
     setIsKeyboardNav(false)
     setSelectedIndex(-1)
   }, [])
@@ -210,16 +188,6 @@ const Popover: React.FC<PopoverProps> = ({
       resetState()
     }
   }, [open, resetState])
-
-  const handleOpenChange = React.useCallback(
-    (nextOpen: boolean) => {
-      if (nextOpen) {
-        setLastHoveredItem(null)
-      }
-      onOpenChange?.(nextOpen)
-    },
-    [onOpenChange]
-  )
 
   const openFolder = React.useCallback((id: string, onLoad?: () => void | Promise<void>) => {
     setCurrentFolder(id)
@@ -242,10 +210,7 @@ const Popover: React.FC<PopoverProps> = ({
       closeFolder,
       currentFolder,
       isInFolder: currentFolder !== null,
-      size,
       colorScheme,
-      lastHoveredItem,
-      setLastHoveredItem,
       isKeyboardNav,
       setKeyboardNav,
       selectedIndex,
@@ -255,9 +220,7 @@ const Popover: React.FC<PopoverProps> = ({
       openFolder,
       closeFolder,
       currentFolder,
-      size,
       colorScheme,
-      lastHoveredItem,
       isKeyboardNav,
       setKeyboardNav,
       selectedIndex,
@@ -268,7 +231,7 @@ const Popover: React.FC<PopoverProps> = ({
     <PopoverContext.Provider value={contextValue}>
       <PopoverPrimitive.Root
         open={open}
-        onOpenChange={handleOpenChange}
+        onOpenChange={onOpenChange}
         modal={insideModal ? true : modal}
         {...props}
       >
@@ -294,7 +257,7 @@ const PopoverAnchor = PopoverPrimitive.Anchor
 
 interface PopoverContentProps extends Omit<
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>,
-  'side' | 'align' | 'sideOffset' | 'alignOffset' | 'collisionPadding'
+  'side' | 'align' | 'sideOffset' | 'collisionPadding'
 > {
   /**
    * Renders content inline instead of in a portal.
@@ -326,32 +289,13 @@ interface PopoverContentProps extends Omit<
    */
   collisionPadding?: number
   /**
-   * Adds border to content
-   * @default true
-   */
-  border?: boolean
-  /**
-   * Applies a semantic platform surface treatment.
+   * Applies a semantic platform surface treatment. `panel` is the menu surface sized by its
+   * content, for a form such as a list's filters: no inset, size props or scrolling, no menu-row
+   * arrow keys, and Radix's own focus handling (into the panel on open, back to the trigger on
+   * close) so its fields are reachable by Tab.
    * @default 'default'
    */
-  appearance?: 'default' | 'tooltip'
-  /**
-   * Flip to avoid viewport collisions
-   * @default true
-   */
-  avoidCollisions?: boolean
-  /**
-   * Show an arrow pointing toward the anchor element.
-   * The arrow color matches the popover background based on the current color scheme.
-   * @default false
-   */
-  showArrow?: boolean
-  /**
-   * Custom className for the arrow element.
-   * Overrides the default color-scheme-based fill when provided.
-   * Useful when the popover background is overridden via className.
-   */
-  arrowClassName?: string
+  appearance?: 'default' | 'tooltip' | 'panel'
 }
 
 /**
@@ -374,22 +318,19 @@ const PopoverContent = React.forwardRef<
       align = 'start',
       sideOffset,
       collisionPadding = 8,
-      border = true,
       appearance = 'default',
-      avoidCollisions = true,
-      showArrow = false,
-      arrowClassName,
       onOpenAutoFocus,
       onCloseAutoFocus,
+      onEscapeKeyDown,
       ...restProps
     },
     ref
   ) => {
     const context = React.useContext(PopoverContext)
-    const size = context?.size || 'md'
     const colorScheme = context?.colorScheme || 'default'
 
     const effectiveSideOffset = sideOffset ?? (side === 'top' ? 20 : 14)
+    const isPanel = appearance === 'panel'
 
     const handleMouseMove = React.useCallback(() => {
       if (context?.isKeyboardNav) {
@@ -398,25 +339,41 @@ const PopoverContent = React.forwardRef<
     }, [context])
 
     const contentRef = React.useRef<HTMLDivElement>(null)
+    /** Where focus sat before ArrowRight opened a row's `⋯`, to take back when that menu closes. */
+    const returnFocusRef = React.useRef<Element | null>(null)
 
     const mergedRef = React.useCallback(
       (node: HTMLDivElement | null) => {
         contentRef.current = node
-        if (typeof ref === 'function') {
-          ref(node)
-        } else if (ref) {
-          ref.current = node
-        }
+        assignRef(ref, node)
       },
       [ref]
     )
 
     React.useEffect(() => {
-      if (!context) return
+      if (!context || isPanel) return
+
+      let forwarding = false
 
       const handleKeyDown = (e: KeyboardEvent) => {
         const content = contentRef.current
-        if (!content) return
+        if (!content || forwarding) return
+        // Another open menu, such as a row's `⋯` opened from inside this popover, owns its own keys;
+        // ArrowLeft closes a `⋯` opened from here, as it closes a submenu.
+        const target = e.target instanceof Element ? e.target : null
+        const otherMenu =
+          target && !content.contains(target) ? target.closest('[role="menu"]') : null
+        if (otherMenu) {
+          const opener = document.getElementById(otherMenu.getAttribute('aria-labelledby') ?? '')
+          if (e.key === 'ArrowLeft' && opener && content.contains(opener)) {
+            e.preventDefault()
+            e.stopPropagation()
+            target?.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+            )
+          }
+          return
+        }
 
         const activeElement = document.activeElement
         const isInputFocused =
@@ -426,7 +383,7 @@ const PopoverContent = React.forwardRef<
         if (isInputFocused) return
 
         const items = content.querySelectorAll<HTMLElement>(
-          '[role="menuitem"]:not([aria-disabled="true"])'
+          '[role^="menuitem"]:not([aria-disabled="true"])'
         )
         if (items.length === 0) return
 
@@ -464,12 +421,46 @@ const PopoverContent = React.forwardRef<
               }
             }
             break
+          case 'ArrowRight': {
+            const highlighted = items[currentIndex]
+            const rowMenuTrigger = highlighted ? findRowActionsTrigger(highlighted) : null
+            if (!rowMenuTrigger) break
+            e.preventDefault()
+            e.stopPropagation()
+            returnFocusRef.current = document.activeElement
+            // The `⋯` trigger opens on Enter; this handler must not take that Enter as a selection.
+            forwarding = true
+            rowMenuTrigger.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+            )
+            forwarding = false
+            break
+          }
         }
       }
 
+      // The closing `⋯` focuses its trigger; hand focus back to where the popover's keys came from.
+      const handleFocusIn = (e: FocusEvent) => {
+        const returnTo = returnFocusRef.current
+        if (
+          !returnTo ||
+          !(e.target instanceof Element) ||
+          !e.target.closest('[data-row-actions]')
+        ) {
+          return
+        }
+        returnFocusRef.current = null
+        if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus()
+      }
+
+      const content = contentRef.current
       window.addEventListener('keydown', handleKeyDown, true)
-      return () => window.removeEventListener('keydown', handleKeyDown, true)
-    }, [context])
+      content?.addEventListener('focusin', handleFocusIn)
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown, true)
+        content?.removeEventListener('focusin', handleFocusIn)
+      }
+    }, [context, isPanel])
 
     // Note: scrollIntoView for keyboard navigation is intentionally disabled here.
     // Components using Popover (like TagDropdown) should handle their own scroll
@@ -511,18 +502,18 @@ const PopoverContent = React.forwardRef<
 
     const handleOpenAutoFocus = React.useCallback(
       (e: Event) => {
-        e.preventDefault()
+        if (!isPanel) e.preventDefault()
         onOpenAutoFocus?.(e)
       },
-      [onOpenAutoFocus]
+      [isPanel, onOpenAutoFocus]
     )
 
     const handleCloseAutoFocus = React.useCallback(
       (e: Event) => {
-        e.preventDefault()
+        if (!isPanel) e.preventDefault()
         onCloseAutoFocus?.(e)
       },
-      [onCloseAutoFocus]
+      [isPanel, onCloseAutoFocus]
     )
 
     const content = (
@@ -532,71 +523,47 @@ const PopoverContent = React.forwardRef<
         align={align}
         sideOffset={effectiveSideOffset}
         collisionPadding={collisionPadding}
-        avoidCollisions={avoidCollisions}
         sticky='partial'
         hideWhenDetached={false}
         onWheel={handleWheel}
         onMouseMove={handleMouseMove}
         onOpenAutoFocus={handleOpenAutoFocus}
         onCloseAutoFocus={handleCloseAutoFocus}
+        onEscapeKeyDown={(event) => {
+          if (isClearingSearchField(event.target)) event.preventDefault()
+          onEscapeKeyDown?.(event)
+        }}
         {...restProps}
         data-native-surface-overlay=''
         className={cn(
-          'z-[var(--z-popover)] flex flex-col outline-hidden max-md:max-h-[min(var(--radix-popover-content-available-height),calc(100dvh-1rem))]! max-md:max-w-[calc(100vw-1rem)]!',
-          showArrow ? 'overflow-visible' : 'overflow-auto',
-          STYLES.content,
+          isPanel
+            ? 'z-[var(--z-popover)] w-fit origin-[var(--radix-popover-content-transform-origin)] outline-hidden'
+            : 'z-[var(--z-popover)] flex origin-[var(--radix-popover-content-transform-origin)] flex-col overflow-auto outline-hidden max-md:max-h-[min(var(--radix-popover-content-available-height),calc(100dvh-1rem))]! max-md:max-w-[calc(100vw-1rem)]!',
+          isPanel ? MENU_STYLES.surface : STYLES.content,
           STYLES.colorScheme[colorScheme].content,
-          appearance === 'tooltip' && cn(TOOLTIP_SURFACE_CLASS, 'p-1.5'),
+          appearance === 'tooltip' && cn(TOOLTIP_PANEL_SURFACE_CLASS, 'p-1.5'),
           hasUserWidthConstraint &&
             '[&_.flex-1:not([data-popover-scroll])]:truncate [&_[data-popover-section]]:truncate',
-          !border && appearance !== 'tooltip' && 'border-0',
           className
         )}
-        style={{
-          maxHeight: `${maxHeight || 400}px`,
-          maxWidth: effectiveMaxWidth ?? 'calc(100vw - 16px)',
-          minWidth:
-            minWidth !== undefined
-              ? `${minWidth}px`
-              : hasUserWidthConstraint
-                ? undefined
-                : size === 'sm'
-                  ? '140px'
-                  : '160px',
-          ...style,
-        }}
-      >
-        {showArrow ? (
-          <div
-            className='flex flex-1 flex-col overflow-auto'
-            style={{ maxHeight: `${maxHeight || 400}px` }}
-          >
-            {children}
-          </div>
-        ) : (
-          children
-        )}
-        {showArrow && (
-          <PopoverPrimitive.Arrow width={14} height={7} asChild>
-            <svg
-              width={14}
-              height={7}
-              viewBox='0 0 14 7'
-              preserveAspectRatio='none'
-              className={
-                arrowClassName ??
-                cn(
-                  colorScheme === 'inverted'
-                    ? 'fill-[var(--surface-inverted)] stroke-[var(--border-inverted)]'
-                    : 'fill-[var(--bg)] stroke-[var(--border)]'
-                )
+        style={
+          isPanel
+            ? style
+            : {
+                maxHeight: `${maxHeight || 400}px`,
+                maxWidth: effectiveMaxWidth ?? 'calc(100vw - 16px)',
+                minWidth:
+                  minWidth !== undefined
+                    ? `${minWidth}px`
+                    : hasUserWidthConstraint
+                      ? undefined
+                      : '160px',
+                ...style,
               }
-            >
-              <polygon points='0,0 14,0 7,7' className='stroke-none' />
-              <polyline points='0,0 7,7 14,0' fill='none' strokeWidth={1} />
-            </svg>
-          </PopoverPrimitive.Arrow>
-        )}
+        }
+      >
+        {appearance !== 'tooltip' && <OverlayPresence />}
+        {children}
       </PopoverPrimitive.Content>
     )
 
@@ -607,6 +574,16 @@ const PopoverContent = React.forwardRef<
 )
 
 PopoverContent.displayName = 'PopoverContent'
+
+/**
+ * The `⋯` trigger in a row that holds this one item alongside its `RowActions` slot, which
+ * ArrowRight opens as WAI-ARIA opens a submenu.
+ */
+function findRowActionsTrigger(item: HTMLElement): HTMLElement | null {
+  const row = item.parentElement
+  if (!row || row.querySelectorAll('[role^="menuitem"]').length !== 1) return null
+  return row.querySelector<HTMLElement>('[data-row-actions] [aria-haspopup="menu"]')
+}
 
 interface PopoverScrollAreaProps extends React.HTMLAttributes<HTMLDivElement> {}
 
@@ -631,44 +608,23 @@ PopoverScrollArea.displayName = 'PopoverScrollArea'
 
 interface PopoverItemProps extends React.HTMLAttributes<HTMLDivElement> {
   /**
-   * Whether this item has active/highlighted background styling.
-   * Use for keyboard navigation focus or persistent highlight states.
+   * Whether this item is the list's keyboard cursor. Omit it to let the popover's own
+   * arrow-key cursor decide; pass it when the caller drives the cursor (a combobox-style
+   * suggestion list). Painted as the hover surface, not as a selection.
    */
   active?: boolean
   /** Only show when not inside any folder */
   rootOnly?: boolean
   /** Whether this item is disabled */
   disabled?: boolean
-  /**
-   * Show a checkmark to indicate selection/checked state.
-   * Unlike `active`, this only shows the checkmark without background highlight,
-   * following the pattern where hover provides interaction feedback
-   * and checkmarks indicate current value.
-   * @default false
-   */
-  showCheck?: boolean
 }
 
 /**
  * Individual popover item with hover and active states.
  */
 const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
-  (
-    {
-      className,
-      active,
-      rootOnly,
-      disabled,
-      showCheck = false,
-      children,
-      onClick,
-      onMouseEnter,
-      ...props
-    },
-    ref
-  ) => {
+  ({ className, active, rootOnly, disabled, children, onClick, onMouseEnter, ...props }, ref) => {
     const context = React.useContext(PopoverContext)
-    const size = context?.size || 'md'
     const colorScheme = context?.colorScheme || 'default'
     const itemRef = React.useRef<HTMLDivElement>(null)
     const [itemIndex, setItemIndex] = React.useState(-1)
@@ -676,11 +632,7 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
     const mergedRef = React.useCallback(
       (node: HTMLDivElement | null) => {
         itemRef.current = node
-        if (typeof ref === 'function') {
-          ref(node)
-        } else if (ref) {
-          ref.current = node
-        }
+        assignRef(ref, node)
       },
       [ref]
     )
@@ -689,7 +641,7 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
       if (!itemRef.current) return
       const content = itemRef.current.closest('[data-radix-popper-content-wrapper]')
       if (!content) return
-      const items = content.querySelectorAll('[role="menuitem"]:not([aria-disabled="true"])')
+      const items = content.querySelectorAll('[role^="menuitem"]:not([aria-disabled="true"])')
       const index = Array.from(items).indexOf(itemRef.current)
       setItemIndex(index)
     }, [])
@@ -705,9 +657,8 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
     }
 
     const handleMouseEnter = (e: React.MouseEvent<HTMLDivElement>) => {
-      context?.setLastHoveredItem(null)
       // Don't update selection during keyboard navigation to prevent scroll jumps
-      if (itemIndex >= 0 && context && !context.isKeyboardNav) {
+      if (!disabled && itemIndex >= 0 && context && !context.isKeyboardNav) {
         context.setSelectedIndex(itemIndex)
       }
       onMouseEnter?.(e)
@@ -725,17 +676,17 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
     return (
       <div
         ref={mergedRef}
+        data-keyboard-highlighted={context?.isKeyboardNav && isActive ? '' : undefined}
         className={cn(
           STYLES.itemBase,
           STYLES.colorScheme[colorScheme].text,
-          STYLES.size[size].item,
+          MENU_STYLES.sizes.md.className,
           getItemStateClasses(colorScheme, !!isActive),
           suppressHover && 'hover-hover:bg-transparent!',
-          disabled && 'pointer-events-none cursor-not-allowed opacity-50',
+          disabled && 'cursor-not-allowed opacity-40',
           className
         )}
         role='menuitem'
-        aria-selected={isActive}
         aria-disabled={disabled}
         onClick={handleClick}
         onKeyDown={(e) => {
@@ -745,7 +696,6 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
         {...props}
       >
         {children}
-        {showCheck && <Check className={cn('ml-auto', STYLES.size[size].icon)} />}
       </div>
     )
   }
@@ -764,7 +714,6 @@ interface PopoverSectionProps extends React.HTMLAttributes<HTMLDivElement> {
 const PopoverSection = React.forwardRef<HTMLDivElement, PopoverSectionProps>(
   ({ className, rootOnly, ...props }, ref) => {
     const context = React.useContext(PopoverContext)
-    const size = context?.size || 'md'
     const colorScheme = context?.colorScheme || 'default'
 
     if (rootOnly && context?.isInFolder) return null
@@ -773,7 +722,7 @@ const PopoverSection = React.forwardRef<HTMLDivElement, PopoverSectionProps>(
       <div
         className={cn(
           'mt-1.5 min-w-0 first:mt-0 first:pt-0',
-          STYLES.size[size].section,
+          MENU_STYLES.heading,
           STYLES.colorScheme[colorScheme].section,
           className
         )}
@@ -798,56 +747,29 @@ interface PopoverFolderProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 
   onOpen?: () => void | Promise<void>
   /** Folder contents */
   children?: React.ReactNode
-  /** Whether currently active/selected */
+  /** Whether this folder row is the keyboard cursor; see `PopoverItem`'s `active`. */
   active?: boolean
-  /**
-   * Expand folder on hover to show submenu alongside parent
-   * When true, hovering shows a floating submenu; clicking still uses inline navigation
-   * @default false
-   */
-  expandOnHover?: boolean
 }
 
-/**
- * Expandable folder that shows nested content.
- * Supports two modes:
- * - Click mode (default): Replaces parent content
- * - Hover mode (expandOnHover): Shows floating submenu alongside parent
- */
+/** Expandable folder: opening it replaces the popover's content with the folder's. */
 const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
-  (
-    { className, id, title, icon, onOpen, children, active, expandOnHover = false, ...props },
-    ref
-  ) => {
+  ({ className, id, title, icon, onOpen, children, active, ...props }, ref) => {
     const {
       openFolder,
       currentFolder,
       isInFolder,
-      size,
       colorScheme,
-      lastHoveredItem,
-      setLastHoveredItem,
       isKeyboardNav,
       selectedIndex,
       setSelectedIndex,
     } = usePopoverContext()
-    const [submenuPosition, setSubmenuPosition] = React.useState<{ top: number; left: number }>({
-      top: 0,
-      left: 0,
-    })
     const triggerRef = React.useRef<HTMLDivElement>(null)
     const [itemIndex, setItemIndex] = React.useState(-1)
-
-    const isHoverOpen = expandOnHover && lastHoveredItem === id
 
     const mergedRef = React.useCallback(
       (node: HTMLDivElement | null) => {
         triggerRef.current = node
-        if (typeof ref === 'function') {
-          ref(node)
-        } else if (ref) {
-          ref.current = node
-        }
+        assignRef(ref, node)
       },
       [ref]
     )
@@ -856,7 +778,7 @@ const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
       if (!triggerRef.current) return
       const content = triggerRef.current.closest('[data-radix-popper-content-wrapper]')
       if (!content) return
-      const items = content.querySelectorAll('[role="menuitem"]:not([aria-disabled="true"])')
+      const items = content.querySelectorAll('[role^="menuitem"]:not([aria-disabled="true"])')
       const index = Array.from(items).indexOf(triggerRef.current)
       setItemIndex(index)
     }, [])
@@ -864,16 +786,9 @@ const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
     if (isInFolder && currentFolder !== id) return null
     if (currentFolder === id) return <>{children}</>
 
-    const handleClickOpen = () => {
-      openFolder(id, onOpen)
-    }
-
     const handleClick = (e: React.MouseEvent) => {
       e.stopPropagation()
-      if (expandOnHover) {
-        setLastHoveredItem(null)
-      }
-      handleClickOpen()
+      openFolder(id, onOpen)
     }
 
     const handleMouseEnter = () => {
@@ -881,28 +796,12 @@ const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
       if (itemIndex >= 0 && !isKeyboardNav) {
         setSelectedIndex(itemIndex)
       }
-
-      if (!expandOnHover) return
-
-      if (triggerRef.current) {
-        const rect = triggerRef.current.getBoundingClientRect()
-        const parentPopover = triggerRef.current.closest('[data-radix-popper-content-wrapper]')
-        const parentRect = parentPopover?.getBoundingClientRect()
-
-        setSubmenuPosition({
-          top: rect.top,
-          left: parentRect ? parentRect.right + 4 : rect.right + 4,
-        })
-      }
-
-      setLastHoveredItem(id)
-      onOpen?.()
     }
 
     const isActive = active !== undefined ? active : itemIndex >= 0 && selectedIndex === itemIndex
 
     // Suppress hover when in keyboard mode to prevent dual highlights
-    const suppressHover = isKeyboardNav && !isActive && !isHoverOpen
+    const suppressHover = isKeyboardNav && !isActive
 
     return (
       <>
@@ -911,15 +810,13 @@ const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
           className={cn(
             STYLES.itemBase,
             STYLES.colorScheme[colorScheme].text,
-            STYLES.size[size].item,
-            getItemStateClasses(colorScheme, isActive || isHoverOpen),
+            MENU_STYLES.sizes.md.className,
+            getItemStateClasses(colorScheme, isActive),
             suppressHover && 'hover-hover:bg-transparent!',
             className
           )}
           role='menuitem'
           aria-haspopup='true'
-          aria-expanded={isHoverOpen}
-          aria-selected={isActive}
           onClick={handleClick}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') (e.currentTarget as HTMLElement).click()
@@ -929,30 +826,8 @@ const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
         >
           {icon}
           <span className='flex-1'>{title}</span>
-          <ChevronRight className={STYLES.size[size].icon} />
+          <ChevronRight className='size-4' />
         </div>
-
-        {/* Hover submenu - rendered as a portal to escape overflow clipping */}
-        {isHoverOpen &&
-          typeof document !== 'undefined' &&
-          createPortal(
-            <DismissableLayerBranch
-              data-native-surface-overlay=''
-              className={cn(
-                'fixed z-[calc(var(--z-popover)+1)] min-w-[120px]',
-                STYLES.content,
-                STYLES.colorScheme[colorScheme].content
-              )}
-              style={{
-                top: submenuPosition.top,
-                left: submenuPosition.left,
-                pointerEvents: 'auto',
-              }}
-            >
-              {children}
-            </DismissableLayerBranch>,
-            document.body
-          )}
       </>
     )
   }
