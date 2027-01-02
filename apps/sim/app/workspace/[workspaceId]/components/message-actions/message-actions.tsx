@@ -149,7 +149,7 @@ export const MessageActions = memo(function MessageActions({
 
   return (
     <>
-      <div className='flex items-center gap-1 max-md:pointer-coarse:gap-3.5'>
+      <div className='flex items-center gap-1 max-md:pointer-coarse:gap-4'>
         {canCopyContent && (
           <CopyButton
             value={getClipboardContent}
