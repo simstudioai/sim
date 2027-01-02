@@ -11,15 +11,16 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Banner, ChipLink, cn, FieldError, isImeKeyEvent, SecretReveal, toast } from '@sim/emcn'
 import {
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  Lock,
-  TerminalWindow,
-  TriangleAlert,
-} from '@sim/emcn/icons'
+  Banner,
+  ChipLink,
+  cn,
+  FieldError,
+  isImeKeyEvent,
+  SecretReveal,
+  toast,
+} from '@sim/emcn'
+import { ArrowRight, ArrowUpRight, Check, Lock, TriangleAlert } from '@sim/emcn/icons'
 import { isRecordLike, omit } from '@sim/utils/object'
 import { useParams } from 'next/navigation'
 import {
@@ -30,11 +31,9 @@ import { TurnNotice } from '@/components/chat/turn-notice'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
 import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
-import { isBrowserAgentAvailable, sendBrowserPanelAction } from '@/lib/browser-agent/transport'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { readLatestOAuthChatAttempt } from '@/lib/credentials/oauth-chat-attempt'
 import { getDesktopBridge } from '@/lib/desktop'
-import { desktopChatScopeId } from '@/lib/desktop/chat-scope'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import {
   resolveOAuthServiceForSlug,
@@ -53,7 +52,6 @@ import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
 import { OAUTH_PROVIDERS } from '@/lib/oauth/oauth'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
 import { organizationSecretNameSchema } from '@/lib/organization-secrets/validation'
-import { finishTerminalHandoff, isTerminalAvailable } from '@/lib/terminal/transport'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
 import {
@@ -65,10 +63,7 @@ import {
   InteractionCardRecap,
   InteractionCardSubmitButton,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
-import {
-  parseQuestionAnswerMessage,
-  QuestionDisplay,
-} from '@/app/workspace/[workspaceId]/home/components/message-content/components/question'
+import { QuestionDisplay } from '@/app/workspace/[workspaceId]/home/components/message-content/components/question'
 import { ResourceMention } from '@/app/workspace/[workspaceId]/home/components/message-content/components/resource-mention'
 import {
   CredentialWorkspaceHost,
@@ -168,8 +163,6 @@ const CREDENTIAL_TAG_TYPES = [
   'link',
   'secret_input',
   'folder_access',
-  'browser_takeover',
-  'terminal_handoff',
   'service_account',
 ] as const
 
@@ -187,8 +180,7 @@ export interface CredentialItemData {
   provider?: string
   /**
    * Env-var key name to save the pasted secret under (secret_input), e.g.
-   * "OPENAI_API_KEY"; the folder hint for folder_access; the takeover reason
-   * for browser_takeover; what the user needs to do for terminal_handoff.
+   * "OPENAI_API_KEY"; the folder hint for folder_access.
    */
   name?: string
   /** Defaults to workspace; organization uses the current org's Generic Secrets source. */
@@ -556,13 +548,8 @@ function isCredentialItemData(value: unknown): value is CredentialItemData {
       )
     return typeof value.name === 'string' && value.name.trim().length > 0
   }
-  // folder_access, browser_takeover and terminal_handoff are value-less action
-  // chips (optional `name` carries the folder hint / reason).
-  if (
-    value.type === 'folder_access' ||
-    value.type === 'browser_takeover' ||
-    value.type === 'terminal_handoff'
-  ) {
+  // folder_access is a value-less action chip (optional `name` carries the folder hint).
+  if (value.type === 'folder_access') {
     return value.name === undefined || typeof value.name === 'string'
   }
 
@@ -2297,69 +2284,6 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
   )
 }
 
-/**
- * Shared browser hand-back question. While active it reports the selected
- * answer; after completion the same component renders its answered recap.
- */
-export function BrowserTakeoverQuestion({
-  reason,
-  answer,
-  onAnswer,
-}: {
-  reason?: string
-  answer?: string
-  onAnswer?: (answer: string) => void
-}) {
-  const normalizedReason = reason?.trim() ?? ''
-  const normalizedAnswer = answer?.trim() ?? ''
-  const prompt = normalizedReason || 'Finish in the browser'
-  const questions: QuestionItem[] = [
-    {
-      type: 'single_select',
-      prompt,
-      options: [{ id: 'continue', label: 'Continue' }],
-    },
-  ]
-
-  return (
-    <QuestionDisplay
-      data={questions}
-      answers={normalizedAnswer ? [normalizedAnswer] : undefined}
-      dismissible={false}
-      onSelect={
-        onAnswer
-          ? (message) => {
-              const answer = parseQuestionAnswerMessage(questions, message)?.[0]?.trim()
-              if (answer) onAnswer(answer)
-            }
-          : undefined
-      }
-    />
-  )
-}
-
-/** Connects the active browser question to the desktop panel action. */
-function BrowserTakeoverDisplay({ data }: { data: CredentialItemData }) {
-  const { workspaceId } = useParams<{ workspaceId: string }>()
-  const { chatId } = useChatSurface()
-
-  if (!isBrowserAgentAvailable()) return null
-
-  return (
-    <BrowserTakeoverQuestion
-      reason={data.name}
-      onAnswer={(answer) => {
-        const takeoverResponse = answer !== 'Continue' ? answer : undefined
-        sendBrowserPanelAction(
-          'takeover-done',
-          takeoverResponse ? { takeoverResponse } : {},
-          desktopChatScopeId(workspaceId, chatId)
-        )
-      }}
-    />
-  )
-}
-
 /** A credential control standing alone in the transcript, or as a row inside a credential card. */
 function credentialControlClass(embedded: boolean, divided: boolean) {
   return cn(
@@ -2614,44 +2538,6 @@ function PersonalCredentialLinkDisplay({
 }
 
 /**
- * Inline hand-back chip rendered while a terminal handoff waits on the user —
- * a command sitting on a prompt only they can answer. Without it the tool row
- * just spins: the command is blocked in a panel the user may not even be
- * looking at, with nothing saying it wants them. Clicking tells the waiting
- * handoff they are done; the terminal id rides in `value` so the click reaches
- * the right shell. Renders nothing outside the desktop app.
- */
-function TerminalHandoffDisplay({ data }: { data: CredentialItemData }) {
-  const { workspaceId } = useParams<{ workspaceId: string }>()
-  const { chatId } = useChatSurface()
-  const [handedBack, setHandedBack] = useState(false)
-
-  if (!isTerminalAvailable()) return null
-
-  const reason = (data.name ?? '').trim()
-  const label = handedBack
-    ? 'Handed control back to Sim'
-    : reason || 'Finish in the terminal, then hand control back'
-
-  return (
-    <button
-      type='button'
-      onClick={() => {
-        if (handedBack) return
-        setHandedBack(true)
-        finishTerminalHandoff(data.value ?? '', desktopChatScopeId(workspaceId, chatId))
-      }}
-      disabled={handedBack}
-      className={cn(INTERACTION_CARD_BUTTON_CLASSES, !handedBack && 'hover-hover:tint-hover')}
-    >
-      <TerminalWindow className='size-4 shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-primary)]'>{label}</span>
-      {!handedBack && <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />}
-    </button>
-  )
-}
-
-/**
  * sim_key stays in the routing set so a payload carrying one still takes the
  * card path (CredentialDisplay renders its reveal separately), but it is an
  * output, so the card itself never shows it as a row.
@@ -2721,13 +2607,7 @@ function CredentialItemDisplay({
   const { SearchConnectionComponent } = useChatSurface()
   const { data: session } = useSession()
   const organizationSecretInput = useOrganizationSecretInput()
-  if (
-    requestMode === 'assistant' &&
-    data.type !== 'link' &&
-    data.type !== 'browser_takeover' &&
-    data.type !== 'terminal_handoff'
-  )
-    return null
+  if (requestMode === 'assistant' && data.type !== 'link') return null
   if (data.type === 'secret_input') {
     const secretName = data.name?.trim()
     if (embedded) {
@@ -2755,14 +2635,6 @@ function CredentialItemDisplay({
 
   if (data.type === 'folder_access') {
     return <FolderAccessDisplay data={data} />
-  }
-
-  if (data.type === 'browser_takeover') {
-    return <BrowserTakeoverDisplay data={data} />
-  }
-
-  if (data.type === 'terminal_handoff') {
-    return <TerminalHandoffDisplay data={data} />
   }
 
   if (data.type === 'link') {

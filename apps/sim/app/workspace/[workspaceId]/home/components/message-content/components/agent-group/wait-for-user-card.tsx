@@ -1,6 +1,6 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Chip, OverflowText } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -10,6 +10,12 @@ import {
   readWaitForUserOutcome,
   subscribeWaitForUserAnswers,
 } from '@/lib/mothership/tools/wait-for-user'
+import { requestTerminalFocus } from '@/lib/terminal/focus'
+import {
+  finishTerminalHandoff,
+  isTerminalAvailable,
+  switchTerminal,
+} from '@/lib/terminal/transport'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 
 const logger = createLogger('WaitForUserCard')
@@ -20,6 +26,52 @@ function recap(output: unknown): string | null {
   if (outcome?.outcome === 'message') return outcome.userMessage
   if (outcome?.outcome === 'timeout') return 'No response'
   return outcome ? 'Done' : null
+}
+
+interface HandoffCardProps {
+  /** What the user has to do, as the agent put it. */
+  title: string
+  /** Still waiting; otherwise the card recaps how the wait ended. */
+  waiting: boolean
+  /** How the wait ended, shown once it has. */
+  recap: string | null
+  /** Ends the wait; disabled once it has been sent. */
+  onDone: () => void
+  doneSent: boolean
+  /** A secondary action that takes the user to where the work is. */
+  reveal?: { label: string; onClick: () => void }
+}
+
+/**
+ * The one card for a turn that waits on the user: the agent's reason, a Done that hands control
+ * back, and, where the work happens in a panel, a way to get there. Once the wait ends it recaps
+ * the outcome in place.
+ */
+function HandoffCard({ title, waiting, recap, onDone, doneSent, reveal }: HandoffCardProps) {
+  return (
+    <InteractionCard
+      title={title}
+      actions={
+        waiting ? (
+          <>
+            {reveal && <Chip onClick={reveal.onClick}>{reveal.label}</Chip>}
+            <Chip
+              variant='primary'
+              disabled={doneSent}
+              disabledReason='Waiting for Sim to continue'
+              onClick={onDone}
+            >
+              Done
+            </Chip>
+          </>
+        ) : recap ? (
+          <OverflowText label={recap} className='max-w-[50%] text-sm text-[var(--text-muted)]' />
+        ) : null
+      }
+    >
+      {null}
+    </InteractionCard>
+  )
 }
 
 interface WaitForUserCardProps {
@@ -42,7 +94,6 @@ export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitFor
     () => isWaitForUserAnswered(toolCallId),
     () => false
   )
-  const settled = waiting ? null : recap(output)
 
   const finish = async () => {
     try {
@@ -54,24 +105,49 @@ export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitFor
   }
 
   return (
-    <InteractionCard
+    <HandoffCard
       title={reason}
-      actions={
-        waiting ? (
-          <Chip
-            variant='primary'
-            disabled={answered}
-            disabledReason='Waiting for Sim to continue'
-            onClick={() => void finish()}
-          >
-            Done
-          </Chip>
-        ) : settled ? (
-          <OverflowText label={settled} className='max-w-[50%] text-sm text-[var(--text-muted)]' />
-        ) : null
-      }
-    >
-      {null}
-    </InteractionCard>
+      waiting={waiting}
+      recap={waiting ? null : recap(output)}
+      onDone={() => void finish()}
+      doneSent={answered}
+    />
+  )
+}
+
+interface TerminalHandoffCardProps {
+  terminalId: string
+  reason: string
+  waiting: boolean
+}
+
+/**
+ * A terminal handoff: a command waits on a prompt only the user can answer (a password, a
+ * confirmation). Open terminal shows that shell and gives it the keyboard; Done hands control
+ * back. Both act on the chat the user is looking at, which is the one whose shell is waiting.
+ */
+export function TerminalHandoffCard({ terminalId, reason, waiting }: TerminalHandoffCardProps) {
+  const [handedBack, setHandedBack] = useState(false)
+  // Outside the desktop app there is no shell to hand back; history still recaps.
+  if (waiting && !isTerminalAvailable()) return null
+
+  return (
+    <HandoffCard
+      title={reason || 'Finish in the terminal'}
+      waiting={waiting && !handedBack}
+      recap='Done'
+      onDone={() => {
+        setHandedBack(true)
+        finishTerminalHandoff(terminalId)
+      }}
+      doneSent={handedBack}
+      reveal={{
+        label: 'Open terminal',
+        onClick: () => {
+          void switchTerminal(terminalId)
+          requestTerminalFocus(terminalId)
+        },
+      }}
+    />
   )
 }

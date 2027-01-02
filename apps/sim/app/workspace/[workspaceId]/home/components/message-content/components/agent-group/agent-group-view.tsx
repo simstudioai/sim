@@ -1,13 +1,11 @@
 'use client'
 
-import { type ComponentType, type ReactNode, useState } from 'react'
+import { type ComponentType, useState } from 'react'
 import { Spinner } from '@sim/emcn'
 import { ActivityTextColumn } from '@/components/ui/activity-status'
-import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
 import { getToolDisplayTitle } from '@/lib/mothership/tools/display'
-import { RETIRED_BROWSER_REQUEST_TAKEOVER_ID } from '@/lib/mothership/tools/retired-tools'
 import { ActivityStream } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/activity-stream'
 import {
   collectGroupTools,
@@ -16,7 +14,6 @@ import {
 import { BrowserAgentIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/browser-agent-icon'
 import { renderInlineMarkdown } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/inline-markdown'
 import {
-  getActiveBrowserTakeover,
   getLaneLiveIndicator,
   hasPendingInteraction,
   isLaneWorking,
@@ -86,23 +83,11 @@ export interface AgentGroupProps {
   liveIndicator?: LaneLiveIndicator | null
 }
 
-/** True when a nested group owns a browser hand-back question. */
-function hasNestedBrowserTakeover(items: AgentGroupItem[]): boolean {
-  return items.some(
-    (item) =>
-      item.type === 'agent_group' &&
-      item.group.isOpen &&
-      (getActiveBrowserTakeover(item.group.items) !== null ||
-        hasNestedBrowserTakeover(item.group.items))
-  )
-}
-
 interface AgentGroupViewProps extends AgentGroupProps {
   standaloneToolIds?: ReadonlySet<string>
   reviewedToolIds?: ReadonlySet<string>
   /** Supplies tool behavior without coupling the group layout to the block registry. */
   ToolCallComponent: ComponentType<ToolCallItemProps>
-  renderBrowserTakeover?: (reason: string) => ReactNode
 }
 
 export function AgentGroupView({
@@ -117,7 +102,6 @@ export function AgentGroupView({
   defaultExpanded = false,
   autoScrollActivity = true,
   ToolCallComponent,
-  renderBrowserTakeover,
   liveIndicator,
   standaloneToolIds,
   reviewedToolIds,
@@ -142,22 +126,12 @@ export function AgentGroupView({
       .map(readCallActivity)
       .reverse()
       .find((entry) => entry?.title || entry?.completedTitle)
-  const browserAgentAvailable = isBrowserAgentAvailable()
-  const activeBrowserTakeover =
-    browserAgentAvailable && isLaneOpen ? getActiveBrowserTakeover(items) : null
-  const nestedBrowserTakeover = browserAgentAvailable && hasNestedBrowserTakeover(items)
-  const isWorking =
-    !activeBrowserTakeover &&
-    isLaneWorking({ error, isDelegating, isOpen: isLaneOpen, items }, isStreaming)
+  const isWorking = isLaneWorking({ error, isDelegating, isOpen: isLaneOpen, items }, isStreaming)
 
   const [manualExpanded, setManualExpanded] = useState(defaultExpanded)
-  const [expandedTakeoverId, setExpandedTakeoverId] = useState<string | null>(null)
-  const pendingInteraction = hasPendingInteraction(items, false, reviewedToolIds)
+  const pendingInteraction = hasPendingInteraction(items, reviewedToolIds)
   /** Blocking interactions override manual collapse so the user can resume the turn. */
-  const expanded =
-    pendingInteraction ||
-    nestedBrowserTakeover ||
-    (activeBrowserTakeover ? expandedTakeoverId === activeBrowserTakeover.id : manualExpanded)
+  const expanded = pendingInteraction || manualExpanded
 
   const live =
     liveIndicator !== undefined
@@ -220,13 +194,7 @@ export function AgentGroupView({
   const meaningfulItems = items.filter(hasAgentGroupItemContent)
   if (meaningfulItems.length === 0 && !error) return null
 
-  const toggleExpanded = () => {
-    if (activeBrowserTakeover) {
-      setExpandedTakeoverId(expanded ? null : activeBrowserTakeover.id)
-      return
-    }
-    setManualExpanded(!expanded)
-  }
+  const toggleExpanded = () => setManualExpanded(!expanded)
 
   /**
    * Main lanes hold only calls, so every nested lane and narration row here
@@ -257,7 +225,6 @@ export function AgentGroupView({
             standaloneToolIds={standaloneToolIds}
             reviewedToolIds={reviewedToolIds}
             ToolCallComponent={ToolCallComponent}
-            renderBrowserTakeover={renderBrowserTakeover}
             agentName={item.group.agentName}
             agentLabel={item.group.agentLabel}
             items={item.group.items}
@@ -318,8 +285,7 @@ export function AgentGroupView({
         item.type !== 'tool' ||
         item.data.status === ToolCallStatus.error ||
         item.data.status === ToolCallStatus.rejected ||
-        needsToolInput(item.data) ||
-        item.data.toolName === RETIRED_BROWSER_REQUEST_TAKEOVER_ID
+        needsToolInput(item.data)
     )
 
   return (
@@ -332,12 +298,12 @@ export function AgentGroupView({
           activityKey={headerTool?.id}
           placeholder={inProgress && !error && (!headerTool || isAwaitingTitle(headerTool))}
           expandedLabel={pendingInteraction ? undefined : activityDescriptor?.title}
-          attentionKey={`${getActivityAttentionKey(tools)}:${activeBrowserTakeover?.id ?? ''}`}
+          attentionKey={getActivityAttentionKey(tools)}
           collapsible={collapsible}
           expanded={expanded}
           onToggle={toggleExpanded}
           isStreaming={isStreaming && autoScrollActivity}
-          unbounded={pendingInteraction || nestedBrowserTakeover}
+          unbounded={pendingInteraction}
         >
           {activity}
         </ActivityStream>
@@ -347,11 +313,6 @@ export function AgentGroupView({
         <ActivityTextColumn>
           <p className='text-sm text-[var(--text-error)]'>Couldn't finish task</p>
         </ActivityTextColumn>
-      )}
-      {activeBrowserTakeover && (
-        <div key={activeBrowserTakeover.id} className='animate-stream-fade-in'>
-          {renderBrowserTakeover?.(activeBrowserTakeover.reason)}
-        </div>
       )}
     </div>
   )
