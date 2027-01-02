@@ -720,7 +720,7 @@ const TerminalView = memo(function TerminalView({
           data-paste-max-bytes={PASTE_LIMITS.TERMINAL_BYTES}
           onPointerDown={() => terminalRef.current?.focus()}
           onContextMenu={openContextMenu}
-          className='absolute inset-0 p-2'
+          className='absolute inset-0 py-2 pr-2 pl-4.5'
           style={{ backgroundColor: terminalTheme.background }}
         />
       </div>
