@@ -707,6 +707,37 @@ async function run() {
           await page.getByRole('link', { name: 'Back', exact: true }).click()
           await cardShows(page, 'Felix Ward')
 
+          // A link followed while a pick's URL write is still pending keeps its route: the
+          // write once landed mid-navigation and Next took it for a Back to the chart. Both
+          // clicks run in one task, and the profile is held so its navigation is still open.
+          const profilePath = `${path}/${felix.memberId}`
+          const toProfile = (url: URL) => url.pathname === profilePath
+          await page.route(toProfile, async (route) => {
+            await sleep(1_000)
+            await route.continue()
+          })
+          await page.evaluate(() => {
+            const card = document.querySelector('[aria-label="Person details"]')
+            const links = Array.from(card?.querySelectorAll('a') ?? [])
+            const manager = links.find((link) => link.textContent?.trim() === 'Maya Chen')
+            const open = links.find((link) => link.getAttribute('aria-label') === 'Open profile')
+            if (!manager || !open) throw new Error('The card shows a manager and an Open link')
+            manager.click()
+            open.click()
+          })
+          const profileHeading = page.getByRole('heading', {
+            level: 1,
+            name: 'Felix Ward',
+            exact: true,
+          })
+          await expect(profileHeading).toBeVisible()
+          await page.waitForTimeout(1_500)
+          assert.equal(new URL(page.url()).pathname, profilePath, 'The profile stays open')
+          await expect(profileHeading).toBeVisible()
+          await page.unroute(toProfile)
+          await page.goBack()
+          await cardShows(page, 'Felix Ward')
+
           // Dragging the chart pans it without picking anyone; closing the card picks no one.
           const felixInChart = inChart(page, 'Felix Ward')
           const before = await felixInChart.boundingBox()
