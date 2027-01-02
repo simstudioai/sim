@@ -95,6 +95,7 @@ export function OrganizationAccessRequests({
             options={STATUS_OPTIONS}
             aria-label='Filter request status'
             variant='ghost'
+            edge='end'
           />
         ),
       }}

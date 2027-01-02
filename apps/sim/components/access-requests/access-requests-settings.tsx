@@ -152,6 +152,7 @@ export function AccessRequestsSettings({
                   options={CATALOG_KIND_OPTIONS}
                   aria-label='Filter access kind'
                   variant='ghost'
+                  edge='end'
                 />
               ),
             }

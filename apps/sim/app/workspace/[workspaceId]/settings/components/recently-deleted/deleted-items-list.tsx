@@ -155,6 +155,7 @@ export function DeletedItemsList<Item extends DeletedResource, Tab extends strin
         ...search,
         trailing: (
           <SortDropdown
+            edge='end'
             config={{
               ...sort,
               options: tabs ? SORT_OPTIONS : SORT_OPTIONS.filter((option) => option.id !== 'type'),

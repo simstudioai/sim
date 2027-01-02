@@ -415,19 +415,22 @@ interface SortDropdownProps {
   open?: boolean
   /** Controlled open-change handler, paired with {@link SortDropdownProps.open}. */
   onOpenChange?: (open: boolean) => void
+  /** The trigger ends its row: its label sits on the content edge and its hover pill reaches past. */
+  edge?: 'end'
 }
 
 export const SortDropdown = memo(function SortDropdown({
   config,
   open,
   onOpenChange,
+  edge,
 }: SortDropdownProps) {
   const { options, active, onSort, onClear, keepOpenOnSelect = false } = config
 
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
-        <Chip active={Boolean(active)} leftIcon={ArrowUpDown} mobileIconOnly>
+        <Chip active={Boolean(active)} leftIcon={ArrowUpDown} mobileIconOnly edge={edge}>
           Sort
         </Chip>
       </DropdownMenuTrigger>
