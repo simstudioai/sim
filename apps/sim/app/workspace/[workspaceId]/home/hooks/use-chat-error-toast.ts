@@ -19,9 +19,7 @@ export function useChatErrorToast({ error }: UseChatErrorToastProps) {
   const description = error?.description?.replace(/\.$/, '')
   useEffect(() => {
     if (shownRef.current) toast.dismiss(shownRef.current)
-    shownRef.current = title
-      ? toast.error(title, description ? { description } : undefined)
-      : null
+    shownRef.current = title ? toast.error(title, description ? { description } : undefined) : null
   }, [title, description])
   useEffect(
     () => () => {

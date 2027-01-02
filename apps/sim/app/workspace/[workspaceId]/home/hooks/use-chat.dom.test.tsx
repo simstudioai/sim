@@ -2747,7 +2747,9 @@ describe('useChat remount send recovery', () => {
       id: 'chat-ended-in-batch',
       mode: 'agent',
       title: 'Ended',
-      messages: [{ id: streamId, role: 'user', content: 'Go', timestamp: new Date().toISOString() }],
+      messages: [
+        { id: streamId, role: 'user', content: 'Go', timestamp: new Date().toISOString() },
+      ],
       activeStreamId: streamId,
       resources: [],
     }
@@ -2792,7 +2794,9 @@ describe('useChat remount send recovery', () => {
       id: 'chat-left-mid-turn',
       mode: 'agent',
       title: 'Left',
-      messages: [{ id: streamId, role: 'user', content: 'Go', timestamp: new Date().toISOString() }],
+      messages: [
+        { id: streamId, role: 'user', content: 'Go', timestamp: new Date().toISOString() },
+      ],
       activeStreamId: streamId,
       resources: [],
     }
