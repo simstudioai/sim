@@ -162,15 +162,25 @@ const isFieldRequired = (config: SubBlockConfig, values?: Record<string, any>): 
   return evalCond(condition, values || {})
 }
 
-/** The flat sibling values a field's `required` and `missingWhen` are evaluated against. */
-const getRequiredValues = ({
-  isPreview,
-  subBlockValues,
-  dependencyContext,
-}: Pick<SubBlockProps, 'isPreview' | 'subBlockValues' | 'dependencyContext'>):
-  Record<string, unknown> | undefined => {
-  if (!isPreview && dependencyContext) return dependencyContext
-  return subBlockValues ? buildSubBlockValues(subBlockValues) : undefined
+/**
+ * Whether the label marks the field required: its `required` rule, or `missingWhen`, holds for
+ * the flat sibling values the props carry.
+ */
+const isMarkedRequired = (
+  config: SubBlockConfig,
+  {
+    isPreview,
+    subBlockValues,
+    dependencyContext,
+  }: Pick<SubBlockProps, 'isPreview' | 'subBlockValues' | 'dependencyContext'>
+): boolean => {
+  const values =
+    !isPreview && dependencyContext
+      ? dependencyContext
+      : subBlockValues
+        ? buildSubBlockValues(subBlockValues)
+        : undefined
+  return isFieldRequired(config, values) || config.missingWhen?.(values ?? {}) === true
 }
 
 /**
@@ -321,17 +331,16 @@ const arePropsEqual = (prevProps: SubBlockProps, nextProps: SubBlockProps): bool
     prevProps.canonicalToggle?.mode === nextProps.canonicalToggle?.mode &&
     prevProps.canonicalToggle?.disabled === nextProps.canonicalToggle?.disabled
 
-  /** A sibling's value can change whether the label marks this field as missing. */
-  const { missingWhen } = nextProps.config
-  const missingEqual =
-    !missingWhen ||
-    missingWhen(getRequiredValues(prevProps) ?? {}) ===
-      missingWhen(getRequiredValues(nextProps) ?? {})
+  /** A sibling's value can change whether a conditionally required field is required. */
+  const { required, missingWhen } = nextProps.config
+  const requiredEqual =
+    (!missingWhen && typeof required !== 'object' && typeof required !== 'function') ||
+    isMarkedRequired(nextProps.config, prevProps) === isMarkedRequired(nextProps.config, nextProps)
 
   return (
     prevProps.blockId === nextProps.blockId &&
     configEqual &&
-    missingEqual &&
+    requiredEqual &&
     prevProps.isPreview === nextProps.isPreview &&
     valueEqual &&
     prevProps.disabled === nextProps.disabled &&
@@ -437,9 +446,7 @@ function SubBlockComponent({
   const previewValue = getPreviewValue(config, isPreview, subBlockValues) as
     string | string[] | null | undefined
 
-  const requiredValues = getRequiredValues({ isPreview, subBlockValues, dependencyContext })
-  const required =
-    isFieldRequired(config, requiredValues) || config.missingWhen?.(requiredValues ?? {}) === true
+  const required = isMarkedRequired(config, { isPreview, subBlockValues, dependencyContext })
   const contextValues = dependencyContext ?? (isPreview ? subBlockValues : undefined)
 
   const enclosingReadOnlyReason = useContext(ReadOnlyReasonContext)
