@@ -22,6 +22,7 @@ import {
   textLinkClass,
 } from '@sim/emcn'
 import { ArrowUpRight, Check, Plus, Server } from '@sim/emcn/icons'
+import { isRecordLike } from '@sim/utils/object'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
@@ -84,6 +85,17 @@ const ACCESS_OPTIONS = [
 ]
 
 /** A published server's editable settings. */
+interface ToolParameter {
+  type?: string
+  description?: string
+}
+
+/** The parameters a workflow tool's schema declares, by name; none without a `properties` object. */
+function toolParameters(tool: WorkflowMcpTool | null): Record<string, ToolParameter> {
+  const properties = tool?.parameterSchema.properties
+  return isRecordLike(properties) ? (properties as Record<string, ToolParameter>) : {}
+}
+
 interface ServerDraft {
   name: string
   description: string
@@ -174,18 +186,11 @@ function ServerDetailView({
   const handleOpenToolEdit = (tool: WorkflowMcpTool) => {
     setToolToView(tool)
     setEditingDescription(tool.toolDescription || '')
-    const schema = tool.parameterSchema as
-      { properties?: Record<string, { type?: string; description?: string }> } | undefined
-    const properties = schema?.properties
-    if (properties) {
-      const descriptions: Record<string, string> = {}
-      for (const [name, prop] of Object.entries(properties)) {
-        descriptions[name] = prop.description || ''
-      }
-      setEditingParameterDescriptions(descriptions)
-    } else {
-      setEditingParameterDescriptions({})
+    const descriptions: Record<string, string> = {}
+    for (const [name, prop] of Object.entries(toolParameters(tool))) {
+      descriptions[name] = prop.description || ''
     }
+    setEditingParameterDescriptions(descriptions)
   }
 
   const handleDeleteTool = async () => {
@@ -209,14 +214,8 @@ function ServerDetailView({
 
   const handleSaveToolEdit = async () => {
     if (!toolToView) return
-    const currentSchema = toolToView.parameterSchema as Record<string, unknown>
-    const currentProperties = (currentSchema?.properties || {}) as Record<
-      string,
-      { type?: string; description?: string }
-    >
-    const updatedProperties: Record<string, { type?: string; description?: string }> = {}
-
-    for (const [name, prop] of Object.entries(currentProperties)) {
+    const updatedProperties: Record<string, ToolParameter> = {}
+    for (const [name, prop] of Object.entries(toolParameters(toolToView))) {
       updatedProperties[name] = {
         ...prop,
         description: editingParameterDescriptions[name]?.trim() || undefined,
@@ -228,7 +227,7 @@ function ServerDetailView({
       serverId,
       toolId: toolToView.id,
       toolDescription: editingDescription.trim(),
-      parameterSchema: { ...currentSchema, properties: updatedProperties },
+      parameterSchema: { ...toolToView.parameterSchema, properties: updatedProperties },
     })
   }
 
@@ -237,9 +236,7 @@ function ServerDetailView({
 
     const descriptionChanged = editingDescription.trim() !== (toolToView.toolDescription || '')
 
-    const schema = toolToView.parameterSchema as
-      { properties?: Record<string, { type?: string; description?: string }> } | undefined
-    const properties = schema?.properties || {}
+    const properties = toolParameters(toolToView)
     const paramDescriptionsChanged = Object.keys(properties).some((name) => {
       const original = properties[name]?.description || ''
       const edited = editingParameterDescriptions[name]?.trim() || ''
@@ -699,11 +696,8 @@ function ServerDetailView({
 
             <ChipModalField type='custom' title='Parameters'>
               {(() => {
-                const schema = toolToView?.parameterSchema as
-                  | { properties?: Record<string, { type?: string; description?: string }> }
-                  | undefined
-                const properties = schema?.properties
-                const hasParams = properties && Object.keys(properties).length > 0
+                const properties = toolParameters(toolToView)
+                const hasParams = Object.keys(properties).length > 0
                 return hasParams ? (
                   <div className='flex flex-col gap-3'>
                     {Object.entries(properties).map(([name, prop]) => (
