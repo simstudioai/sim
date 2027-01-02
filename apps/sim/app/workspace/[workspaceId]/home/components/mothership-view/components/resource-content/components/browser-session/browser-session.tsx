@@ -368,16 +368,20 @@ const PANEL_HEARTBEAT_INTERVAL_MS = 1_000
  * re-derive the rect during a live window resize instead of holding one that is
  * a frame stale (which shows as a gap along the panel's left edge).
  *
- * Only the width rule has to cross the bridge: the panel is half the chat area,
- * or all of it when expanded or on a phone. The shell works the fixed chrome
- * beside it out from the rect reported alongside this.
+ * Only the width rule has to cross the bridge: the panel takes the share of the
+ * chat area the user resized it to (`data-share`, half by default), or all of it
+ * when expanded. The ratio is approximate while the panel's minimum width binds;
+ * only live-resize frames read it. The shell works the fixed chrome beside it out
+ * from the rect reported alongside this.
  */
 function describeAnchor(panel: HTMLElement | null): BrowserPanelAnchor | null {
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
   if (viewportWidth <= 0 || viewportHeight <= 0) return null
-  const full = panel?.dataset.expanded !== undefined
-  return { viewportWidth, viewportHeight, widthRatio: full ? 1 : 0.5 }
+  if (panel?.dataset.expanded !== undefined) return { viewportWidth, viewportHeight, widthRatio: 1 }
+  const share = Number(panel?.dataset.share)
+  const widthRatio = Number.isFinite(share) && share > 0 && share <= 1 ? share : 0.5
+  return { viewportWidth, viewportHeight, widthRatio }
 }
 
 interface BrowserSessionProps {
