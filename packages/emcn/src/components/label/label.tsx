@@ -6,8 +6,8 @@ import { cn } from '../../lib/cn'
 interface LabelProps extends React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> {
   /**
    * Marks a field the form can't submit without: a muted `*` after the text, hidden from screen
-   * readers. The caller sets `aria-required` on the control. Pass it only in a form that mixes
-   * required and optional fields; a form whose every field is required marks none. Not combinable
+   * readers. The caller sets `aria-required` on the control. Pass it on every field the form can't
+   * submit without, even when every field is required; never on an optional one. Not combinable
    * with `asChild`, whose one child the marker would join.
    * @default false
    */

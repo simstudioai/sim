@@ -12,8 +12,8 @@ interface SettingsFieldProps {
   /** Wraps long unbroken values (a URL, a key) instead of overflowing. */
   breakAll?: boolean
   /**
-   * Marks a field the form can't save without with the label's muted `*`, only in a form that
-   * mixes required and optional fields. The caller sets `aria-required` on its control (not native
+   * Marks a field the form can't save without with the label's muted `*`, even when every field is
+   * required; never an optional one. The caller sets `aria-required` on its control (not native
    * `required`, which would raise the browser's own validation bubble).
    */
   required?: boolean

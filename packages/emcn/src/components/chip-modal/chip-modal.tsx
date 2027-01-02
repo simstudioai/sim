@@ -551,7 +551,8 @@ interface ChipModalFieldBaseProps {
   titleActions?: React.ReactNode
   /**
    * Renders the {@link Label} `required` marker after the title and sets `aria-required` on the
-   * underlying control. Pass it only in a form that mixes required and optional fields.
+   * underlying control. Pass it on every field the form can't submit without, even when every
+   * field is required; never on an optional one.
    * @default false
    */
   required?: boolean
