@@ -120,10 +120,10 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
     ],
   },
   {
-    title: 'Execution concurrency',
+    title: 'Run concurrency',
     rows: [
       {
-        label: 'Concurrent executions',
+        label: 'Concurrent runs',
         values: [
           formatCount(DEFAULT_BILLING_CONCURRENCY_LIMITS.free),
           formatCount(DEFAULT_BILLING_CONCURRENCY_LIMITS.pro),
@@ -137,11 +137,11 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
     title: 'Rate limits (runs/min)',
     rows: [
       {
-        label: 'Sync executions',
+        label: 'Sync runs',
         values: ['50', '150', '300', '600'],
       },
       {
-        label: 'Async executions',
+        label: 'Async runs',
         values: ['200', '1,000', '2,500', '5,000'],
       },
       {
@@ -151,7 +151,7 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
     ],
   },
   {
-    title: 'Execution timeouts',
+    title: 'Run timeouts',
     rows: [
       {
         label: 'Sync timeout',

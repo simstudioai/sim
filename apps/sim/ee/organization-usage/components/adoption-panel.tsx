@@ -21,7 +21,7 @@ import {
   TableRow,
   useScrollEdges,
 } from '@sim/emcn'
-import { formatCount } from '@sim/utils/formatting'
+import { formatCount, formatPercent } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -35,7 +35,6 @@ import {
   type OrganizationAdoptionMembers,
 } from '@/lib/api/contracts/organization-adoption'
 import { formatDateShort } from '@/lib/core/utils/date-display'
-import { formatPercent } from '@/ee/organization-usage/components/activity-summary'
 import { USAGE_CHAT_COLOR } from '@/ee/organization-usage/constants'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import {

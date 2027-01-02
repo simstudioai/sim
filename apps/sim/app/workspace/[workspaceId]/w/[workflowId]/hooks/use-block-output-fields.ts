@@ -118,7 +118,7 @@ export function useBlockOutputFields({
         {
           name: 'results',
           type: 'array',
-          description: 'Array of results from the loop/parallel execution',
+          description: 'Array of results from the loop/parallel run',
         },
       ]
     }

@@ -553,7 +553,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
 
             if (event === 'final' && eventData) {
               if ('success' in eventData && !eventData.success) {
-                finalError = eventData.error || 'Workflow execution failed'
+                finalError = eventData.error || 'Workflow run failed'
               }
               return true
             }
@@ -664,7 +664,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
         const errorMessage =
           'error' in result && typeof result.error === 'string'
             ? result.error
-            : 'Workflow execution failed'
+            : 'Workflow run failed'
         addMessage({
           content: `Error: ${errorMessage}`,
           workflowId: activeWorkflowId,

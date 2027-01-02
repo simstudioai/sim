@@ -10,7 +10,7 @@ import {
   DashboardMetric,
   formatChartLatency,
 } from '@sim/emcn'
-import { formatCount } from '@sim/utils/formatting'
+import { formatCount, formatPercent } from '@sim/utils/formatting'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
@@ -50,14 +50,6 @@ interface ActivitySummaryProps {
   onRetry: () => void
 }
 
-export function formatPercent(rate: number | null): string {
-  return rate === null
-    ? '—'
-    : new Intl.NumberFormat(undefined, {
-        style: 'percent',
-        maximumFractionDigits: 1,
-      }).format(rate)
-}
 
 export function ActivitySummary({
   summary: loaded,

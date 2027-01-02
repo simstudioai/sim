@@ -12,10 +12,9 @@ import {
   TableHeader,
   TableRow,
 } from '@sim/emcn'
-import { formatCount, formatDuration } from '@sim/utils/formatting'
+import { formatCount, formatDuration, formatPercent } from '@sim/utils/formatting'
 import type { OrganizationActivityBreakdown } from '@/lib/api/contracts/organization-activity'
 import type { ActivityDimension } from '@/lib/billing/core/organization-activity'
-import { formatPercent } from '@/ee/organization-usage/components/activity-summary'
 
 interface ActivityTableProps {
   rows: OrganizationActivityBreakdown['rows']

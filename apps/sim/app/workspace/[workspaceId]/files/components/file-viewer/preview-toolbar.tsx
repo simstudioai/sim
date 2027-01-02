@@ -88,7 +88,7 @@ function PreviewNavigationControls({
         disabledReason={`Already on first ${label}`}
         aria-label={`Previous ${label}`}
       />
-      <span className='min-w-[4.5rem] text-center text-sm text-[var(--text-primary)]'>
+      <span className='min-w-18 text-center text-sm text-[var(--text-primary)]'>
         {current} / {total}
       </span>
       <Chip

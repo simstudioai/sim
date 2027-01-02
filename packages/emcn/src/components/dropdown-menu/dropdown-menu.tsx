@@ -144,7 +144,7 @@ const MENU_MAX_HEIGHT_CLASS = 'max-h-[min(420px,var(--radix-popper-available-hei
  * gutter around the chip-radius rows, and the standard medium elevation. The open
  * animation grows from the trigger (Radix's transform origin), not the menu's center.
  */
-const CONTENT_BASE_CLASSES = `z-[var(--z-popover)] ${MENU_MAX_HEIGHT_CLASS} min-w-[8rem] origin-[var(--radix-dropdown-menu-content-transform-origin)] overflow-y-auto overflow-x-hidden overscroll-none ${MENU_STYLES.surface} ${MENU_STYLES.padding} max-md:min-w-0! max-md:max-w-[calc(100vw-1rem)]!`
+const CONTENT_BASE_CLASSES = `z-[var(--z-popover)] ${MENU_MAX_HEIGHT_CLASS} min-w-32 origin-[var(--radix-dropdown-menu-content-transform-origin)] overflow-y-auto overflow-x-hidden overscroll-none ${MENU_STYLES.surface} ${MENU_STYLES.padding} max-md:min-w-0! max-md:max-w-[calc(100vw-1rem)]!`
 
 /**
  * Menu root. Inside a `ModalContent` (Radix modal dialog) the menu is forced

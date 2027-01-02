@@ -175,7 +175,7 @@ export function BlockTileView({
         />
       ) : (
         fallbackLabel && (
-          <span className={cn('text-micro font-bold', foregroundClass)}>{fallbackLabel}</span>
+          <span className={cn('text-micro font-semibold', foregroundClass)}>{fallbackLabel}</span>
         )
       )}
     </Element>
