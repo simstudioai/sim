@@ -4,9 +4,9 @@ import { act } from 'react'
 import mermaid from 'mermaid'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
-import { MermaidDiagram } from '@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram'
+import { MermaidDiagram } from '@/components/mermaid/mermaid-diagram'
 
-vi.mock('@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-theme', () => ({
+vi.mock('@/components/mermaid/mermaid-theme', () => ({
   mermaidWorkflowCss: () => '',
   readMermaidThemeVariables: () => ({}),
 }))

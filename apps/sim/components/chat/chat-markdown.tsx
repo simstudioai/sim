@@ -35,11 +35,11 @@ const HighlightedCode = lazy(() =>
   }))
 )
 
-/** The Files viewer's Mermaid renderer, loaded with the first finished ```mermaid block. */
+/** The shared Mermaid renderer, loaded with the first finished ```mermaid block. */
 const MermaidDiagram = lazy(() =>
-  import('@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram').then(
-    ({ MermaidDiagram }) => ({ default: MermaidDiagram })
-  )
+  import('@/components/mermaid/mermaid-diagram').then(({ MermaidDiagram }) => ({
+    default: MermaidDiagram,
+  }))
 )
 
 export const MARKDOWN_REMARK_PLUGINS = [

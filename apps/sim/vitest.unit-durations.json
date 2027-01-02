@@ -440,7 +440,7 @@
   "apps/sim/app/workspace/[workspaceId]/components/resource/resource-table-paging.test.tsx": 0.72,
   "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/file-category.test.ts": 0.03,
   "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/html-preview-navigation.test.ts": 1.09,
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram.test.ts": 0.25,
+  "apps/sim/components/mermaid/mermaid-diagram.test.ts": 0.25,
   "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/block-image-paragraph.test.ts": 0.38,
   "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/block-mover.test.ts": 0.95,
   "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/bullet-list.test.ts": 0.44,
