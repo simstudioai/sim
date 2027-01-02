@@ -3,6 +3,7 @@
 import { cn, RowActionsMenu, toast } from '@sim/emcn'
 import { isOrganizationSettingsSectionAvailable } from '@/components/settings/navigation'
 import {
+  ACCOUNT_WIDGETS,
   type AccountWidget,
   type AccountWidgetConnection,
   useAccountWidgetConnections,
@@ -17,6 +18,7 @@ import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organ
 import { useOrganizationHomeRefusals } from '@/hooks/queries/organization-home'
 import { useHydrated } from '@/hooks/use-hydrated'
 import {
+  ORGANIZATION_HOME_WIDGETS,
   type OrganizationHomeWidget,
   useOrganizationHomeStore,
 } from '@/stores/organization-home/store'
@@ -69,7 +71,7 @@ export function useHomeWidgetChoices(onHome: boolean): HomeWidgetChoices {
     userId: viewer.userId,
   })
   const connections: HomeWidgetChoices['connections'] = {}
-  for (const widget of ['Email', 'Calendar'] as const) {
+  for (const widget of ACCOUNT_WIDGETS) {
     const connection = accountConnections?.[widget]
     if (connection && !refused[widget] && (connection.connected || connection.targets.length > 0))
       connections[widget] = connection
@@ -77,7 +79,7 @@ export function useHomeWidgetChoices(onHome: boolean): HomeWidgetChoices {
   const available =
     accountConnections === undefined
       ? []
-      : (['Activity', 'Email', 'Calendar'] as const).filter((widget) =>
+      : ORGANIZATION_HOME_WIDGETS.filter((widget) =>
           widget === 'Activity'
             ? canReadActivity && !activity.refused
             : connections[widget] !== undefined

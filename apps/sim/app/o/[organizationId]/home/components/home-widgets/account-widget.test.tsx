@@ -42,7 +42,6 @@ it('offers Try again when the read succeeds but every provider was unreachable',
     root.render(
       <AccountWidgetFrame
         label='Email'
-        noun='email'
         connection={{
           targets: [],
           credentialIds: ['cred-1'],

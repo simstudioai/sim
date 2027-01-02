@@ -188,7 +188,6 @@ export function CalendarWidget({
   return (
     <AccountWidgetFrame
       label='Calendar'
-      noun='calendar'
       connection={connection}
       onHide={onHide}
       read={{
