@@ -509,6 +509,49 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   )
 })
 
+type TurnAnnouncement = { phase: 'quiet' } | { phase: 'responding' } | { phase: 'ended'; messageId?: string }
+
+/** What a finished turn says: stopped, replied, or nothing when it failed, as its notification speaks. */
+function turnOutcome(message: ChatMessage | undefined): string {
+  if (message?.role !== 'assistant') return ''
+  const blocks = message.contentBlocks ?? EMPTY_BLOCKS
+  if (blocks.at(-1)?.type === 'stopped') return 'Response stopped'
+  return assistantMessageHasRenderableContent(blocks, message.content ?? '') ? 'Sim replied' : ''
+}
+
+/**
+ * The chat's one status region. It is mounted empty and only speaks on a turn's start and end, so
+ * a screen reader hears when Sim starts responding and how the turn ended, never the streamed
+ * text. The outcome is read from the live last message, because a stop marks it a render later.
+ */
+function TurnStatus({
+  isSending,
+  lastMessage,
+}: {
+  isSending: boolean
+  lastMessage: ChatMessage | undefined
+}) {
+  const [wasSending, setWasSending] = useState(isSending)
+  const [announcement, setAnnouncement] = useState<TurnAnnouncement>({ phase: 'quiet' })
+  if (isSending !== wasSending) {
+    setWasSending(isSending)
+    setAnnouncement(
+      isSending ? { phase: 'responding' } : { phase: 'ended', messageId: lastMessage?.id }
+    )
+  }
+  const text =
+    announcement.phase === 'responding'
+      ? 'Sim is responding'
+      : announcement.phase === 'ended' && announcement.messageId === lastMessage?.id
+        ? turnOutcome(lastMessage)
+        : ''
+  return (
+    <div role='status' className='sr-only'>
+      {text}
+    </div>
+  )
+}
+
 export function MothershipChat({
   SearchConnectionComponent,
   workspaceId,
@@ -1088,6 +1131,7 @@ export function MothershipChat({
           className
         )}
       >
+        <TurnStatus isSending={isSending} lastMessage={messagesProp.at(-1)} />
         {find.isOpen && (
           <FindBar
             ariaLabel='Find in chat'
