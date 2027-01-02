@@ -334,6 +334,11 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
   const { title, meta: dataLine, back, actions, search } = config
   const [searchTrailingSlot, setSearchTrailingSlot] = useState<HTMLDivElement | null>(null)
   const [tabsSlot, setTabsSlot] = useState<HTMLDivElement | null>(null)
+  const hasSearch = Boolean(search)
+  const slots = useMemo<SettingsHeaderSlots>(
+    () => ({ tabs: tabsSlot, searchTrailing: hasSearch ? searchTrailingSlot : null }),
+    [tabsSlot, hasSearch, searchTrailingSlot]
+  )
 
   /** Mod+S runs the page's Save, and stops the browser's "Save page as" wherever the page has one. */
   useEffect(() => {
@@ -460,9 +465,7 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
               />
             </div>
           )}
-          <HeaderSlotsContext.Provider
-            value={{ tabs: tabsSlot, searchTrailing: search ? searchTrailingSlot : null }}
-          >
+          <HeaderSlotsContext.Provider value={slots}>
             {children}
           </HeaderSlotsContext.Provider>
         </div>

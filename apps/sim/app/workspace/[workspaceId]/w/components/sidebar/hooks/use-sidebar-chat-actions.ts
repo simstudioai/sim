@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useChatSelection } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-chat-selection'
@@ -105,13 +105,20 @@ export function useSidebarChatActions<T extends SidebarChat>({
     [captureSelection, hover.setLocked, menu.preventDismiss, menu.handleContextMenu]
   )
 
+  const menuOpenChatId = menu.isOpen ? (menuSelection?.chatId ?? null) : null
+  /** Read through a ref so the row handlers stay stable and memoized rows skip menu toggles. */
+  const menuOpenChatIdRef = useRef(menuOpenChatId)
+  useEffect(() => {
+    menuOpenChatIdRef.current = menuOpenChatId
+  }, [menuOpenChatId])
+
   const onMorePointerDown = useCallback(() => {
-    if (menu.isOpen) menu.preventDismiss()
-  }, [menu.isOpen, menu.preventDismiss])
+    if (menuOpenChatIdRef.current !== null) menu.preventDismiss()
+  }, [menu.preventDismiss])
 
   const onMoreClick = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>, chatId: string) => {
-      if (menu.isOpen && menuSelection?.chatId === chatId) {
+      if (menuOpenChatIdRef.current === chatId) {
         menu.closeMenu()
         return
       }
@@ -120,7 +127,7 @@ export function useSidebarChatActions<T extends SidebarChat>({
       hover.setLocked(true)
       menu.openMenuAt({ x: rect.right, y: rect.top })
     },
-    [menu.isOpen, menu.closeMenu, menu.openMenuAt, hover.setLocked, menuSelection, captureSelection]
+    [menu.closeMenu, menu.openMenuAt, hover.setLocked, captureSelection]
   )
 
   const chatId = selectedChat?.id
@@ -221,7 +228,7 @@ export function useSidebarChatActions<T extends SidebarChat>({
     selectedChat,
     selectedChats,
     handleChatClick,
-    menuOpenChatId: menu.isOpen ? menuSelection?.chatId : null,
+    menuOpenChatId,
     selectedCount: menuSelection?.chatIds.length ?? 0,
     onContextMenu,
     onMorePointerDown,
