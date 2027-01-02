@@ -1130,9 +1130,13 @@ html[data-sim-desktop-title-bar="inset"]
     cursor: pointer;
   }
 
-  /* v3's companion rule: "Make sure disabled buttons don't get the pointer cursor." */
-  :disabled {
-    cursor: default;
+  /**
+   * v3's companion rule, with the design system's disabled cursor: a disabled control says so. A
+   * disabled fieldset's controls match `:disabled` themselves, so the fieldset is left out and its
+   * labels and text keep their own cursor instead of inheriting this one.
+   */
+  :disabled:not(fieldset) {
+    cursor: not-allowed;
   }
 
   /**
