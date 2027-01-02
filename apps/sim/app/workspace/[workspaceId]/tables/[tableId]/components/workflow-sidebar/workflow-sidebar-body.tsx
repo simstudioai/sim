@@ -664,15 +664,9 @@ export function WorkflowSidebarBody({
                   onChange: (v: string) => setSelectedOutputs(v ? [v] : []),
                 }
               : {
+                  placeholder: 'Select outputs',
                   multiSelectValues: selectedOutputs,
                   onMultiSelectChange: setSelectedOutputs,
-                  overlayContent: (
-                    <span className='truncate text-[var(--text-primary)]'>
-                      {selectedOutputs.length === 0
-                        ? 'Select outputs'
-                        : `${selectedOutputs.length} selected`}
-                    </span>
-                  ),
                 })}
           />
           {showValidation && selectedWorkflowId && selectedOutputs.length === 0 && (

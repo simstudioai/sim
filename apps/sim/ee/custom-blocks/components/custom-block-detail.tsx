@@ -636,15 +636,9 @@ export function CustomBlockDetail({
               emptyMessage='No outputs'
               options={[]}
               groups={outputGroups}
+              placeholder='Select outputs'
               multiSelectValues={selectedOutputKeys}
               onMultiSelectChange={handleOutputsChange}
-              overlayContent={
-                <span className='truncate text-[var(--text-primary)]'>
-                  {visibleOutputs.length === 0
-                    ? 'Select outputs'
-                    : `${visibleOutputs.length} selected`}
-                </span>
-              }
             />
             {visibleOutputs.length > 0 && (
               <div className='flex flex-col gap-2'>
