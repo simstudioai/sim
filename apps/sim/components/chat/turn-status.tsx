@@ -16,8 +16,9 @@ interface TurnStatusProps {
    */
   outcome: string
   /**
-   * What the turn is waiting on the user for (`Sim needs your permission to continue`), or `null`.
-   * It takes the region's place while it lasts and never moves focus.
+   * What the turn is waiting on the user for (a permission, a terminal handoff, a question, an input
+   * card), or `null`. While set it replaces whatever the region would otherwise say; it never moves
+   * focus.
    */
   awaiting: string | null
   /** Who replies, as the surface names it: Sim in the app, the chat's own title when deployed. */
