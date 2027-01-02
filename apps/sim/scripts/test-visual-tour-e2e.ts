@@ -76,6 +76,12 @@ import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
  * sidebar's menus and collapsed rail, more dialogs, the auth pages past sign-in, and the deployed
  * chat and invite on a phone. Captures are named `<area>-<page>-<state>-<theme>-<width>`.
  *
+ * The chat's own states are captured too: a stopped turn, a failed turn, sources, an attached
+ * image, an open question card, the usage-limit card, Jump to latest on a long thread, the
+ * working line and a queued message (the send held open), the agent turn's activity collapsed and
+ * expanded, and, in the desktop lane, the agent browser and terminal beside a chat, played by a
+ * stand-in desktop bridge.
+ *
  * It also opens the chat resource panel in Home chat and organization chat with each kind of tab
  * (workflow, table, every file viewer, knowledge base, folder, log, test), expanded, closed, its +
  * menu, loading, failed, missing records, a record out of reach and long titles, at 1440, at
@@ -217,6 +223,26 @@ const resourceChatIds = {
   missing: generateId(),
   organization: generateId(),
 }
+/** Workspace chats with one transcript state each, seeded by {@link seedChatStates}. */
+const stateChatIds = {
+  stopped: generateId(),
+  failed: generateId(),
+  sources: generateId(),
+  image: generateId(),
+  question: generateId(),
+  usage: generateId(),
+  long: generateId(),
+  live: generateId(),
+  desktop: generateId(),
+}
+const FAILED_TURN_ERROR = 'The CRM connection timed out after 30 seconds.'
+const SOURCES_ANSWER_START = 'Annual plans can be refunded within 30 days of purchase.'
+const IMAGE_QUESTION = 'Does this logo work on a dark background?'
+const QUESTION_PROMPT = 'Where should the report go?'
+const USAGE_LIMIT_MESSAGE = "You have used all of this month's credits."
+const LONG_THREAD_LAST_QUESTION = 'Which launch risks are still open? (part 6)'
+const LIVE_CHAT_ANSWER = 'The launch checklist is on track for Friday.'
+const DESKTOP_CHAT_ANSWER = 'Running the build in a terminal and opening the docs in the browser.'
 /** A workflow folder holding one workflow, for the panel's folder tab and the sidebar's folder row. */
 const workflowFolderId = generateId()
 const WORKFLOW_FOLDER_NAME = 'Finance automations'
@@ -897,6 +923,22 @@ async function chatReady(page: Page) {
   await expect(page.getByText(/Paragraph 8\./).first()).toBeAttached()
 }
 
+/**
+ * Opens or closes the seeded agent turn's activity disclosure, scrolled into view. Scoped to the
+ * turn's `[data-agent-group]`: the chrome's mobile navigation toggle, hidden at desktop widths,
+ * carries the same `aria-expanded` and `aria-controls`.
+ */
+async function setActivityExpanded(page: Page, expanded: boolean) {
+  const disclosure = page.locator('[data-agent-group] button[aria-expanded]').first()
+  await expect(disclosure).toBeAttached({ timeout: 60_000 })
+  await disclosure.scrollIntoViewIfNeeded()
+  if ((await disclosure.getAttribute('aria-expanded')) !== String(expanded)) {
+    await disclosure.click()
+  }
+  await expect(disclosure).toHaveAttribute('aria-expanded', String(expanded))
+  await disclosure.scrollIntoViewIfNeeded()
+}
+
 /** A page whose list must show `text`, as rendered text or a field's value, before capture. */
 function shows(text: string) {
   return async (page: Page) => {
@@ -1332,130 +1374,460 @@ async function installMeetingWindowBridge(page: Page) {
 /** A saved password's username on the Browser settings' Passwords list, which marks it loaded. */
 const SAVED_LOGIN = 'averyc-github'
 
+/** The cookie a desktop step sets to pick the scene {@link installDesktopBridge} plays. */
+const DESKTOP_SCENE_COOKIE = 'visual-tour-desktop-scene'
+
+/** What the stand-in agent browser and terminal show in a chat: see {@link installDesktopBridge}. */
+type DesktopScene =
+  | 'browser-start'
+  | 'browser-page'
+  | 'browser-suggestions'
+  | 'browser-error'
+  | 'browser-downloads'
+  | 'browser-permission'
+  | 'browser-sign-in'
+  | 'terminal'
+  | 'terminal-running'
+
+/** A desktop step's setup: the page it opens gets `scene` from the bridge. */
+function desktopScene(scene: DesktopScene) {
+  return (page: Page) =>
+    page.context().addCookies([
+      {
+        name: DESKTOP_SCENE_COOKIE,
+        value: scene,
+        domain: baseUrl.hostname,
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: 'Lax' as const,
+      },
+    ])
+}
+
 /**
  * Opens every page as a current Sim Desktop on a Mac does: the Desktop and Browser settings read
  * the device's preferences, saved passwords and allowed folders from `window.simDesktop`, and send
- * a browser without it to General. The agent browser and terminal, which no settings page opens,
- * answer each subscription with an unsubscribe and every call with nothing.
+ * a browser without it to General.
+ *
+ * The agent browser and terminal play the scene a step names in {@link DESKTOP_SCENE_COOKIE}: a
+ * chat's browser on its start page, on a loaded page (with the omnibox's suggestions, a failed
+ * load, recent downloads, a camera and microphone request or a sign-in brought back from Chrome),
+ * or two shells with coloured output, one running a build. The real pages sit in a native view
+ * the web app never draws, so a loaded page shows the toolbar over an empty panel, and a captured
+ * frame of a stand-in page under a popover. With no scene they have no tabs and no shells, and
+ * answer each subscription with an unsubscribe and every other call with nothing.
  */
 async function installDesktopBridge(context: BrowserContext) {
-  await context.addInitScript((savedLogin) => {
-    let preferences = {
-      fullFileAccess: false,
-      notificationsEnabled: true,
-      notificationSounds: true,
-      notificationsOnlyWhenUnfocused: false,
-      launchAtLogin: true,
-      autoDownloadUpdates: true,
-      trayEnabled: true,
-      browserEnabled: true,
-      browserSearchSuggestionsEnabled: true,
-      terminalEnabled: true,
-      preventSleepWhileRunning: true,
-      quickChatShortcut: 'Alt+Space',
-      quickChatShortcutAvailable: true,
-      meetingShortcuts: {
-        record: { shortcut: 'Control+Alt+R', available: true },
-        hide: { shortcut: null, available: true },
-      },
-      meetingSpeakerNames: { enabled: true, allowed: true },
-      browserDownloadDirectory: '/Users/avery/Downloads',
-    }
-    const update = async (change: Partial<typeof preferences>) => {
-      preferences = { ...preferences, ...change }
-      return preferences
-    }
-    const credentials = [
-      'https://github.com',
-      'https://linear.app',
-      'https://accounts.google.com',
-    ].map((origin, index) => ({
-      id: `saved-login-${index}`,
-      origin,
-      username: index === 0 ? savedLogin : 'avery@northwind.example',
-      createdAt: '2026-11-02T17:00:00.000Z',
-      updatedAt: '2026-11-02T17:00:00.000Z',
-      source: 'chrome',
-    }))
-    const unsubscribe = () => () => {}
-    const inert = new Proxy(
-      {},
-      {
-        get: (_target, key) =>
-          typeof key === 'string' && key.startsWith('on') ? unsubscribe : async () => undefined,
+  await context.addInitScript(
+    ({ savedLogin, sceneCookie }) => {
+      let preferences = {
+        fullFileAccess: false,
+        notificationsEnabled: true,
+        notificationSounds: true,
+        notificationsOnlyWhenUnfocused: false,
+        launchAtLogin: true,
+        autoDownloadUpdates: true,
+        trayEnabled: true,
+        browserEnabled: true,
+        browserSearchSuggestionsEnabled: true,
+        terminalEnabled: true,
+        preventSleepWhileRunning: true,
+        quickChatShortcut: 'Alt+Space',
+        quickChatShortcutAvailable: true,
+        meetingShortcuts: {
+          record: { shortcut: 'Control+Alt+R', available: true },
+          hide: { shortcut: null, available: true },
+        },
+        meetingSpeakerNames: { enabled: true, allowed: true },
+        browserDownloadDirectory: '/Users/avery/Downloads',
       }
-    )
-    Object.assign(window, {
-      simDesktop: {
-        version: '1.4.0',
-        platform: 'darwin',
-        openExternal: async () => true,
-        beginOAuthConnect: async () => false,
-        onOAuthConnectComplete: unsubscribe,
-        offlineRetry() {},
-        localFilesystem: async () => ({
-          ok: true,
-          data: {
-            mounts: [
-              {
-                id: 'mount-projects',
-                name: 'Projects',
-                uri: 'sim-local://mount-projects/',
-                remembered: true,
-              },
-              {
-                id: 'mount-contracts',
-                name: 'Contracts',
-                uri: 'sim-local://mount-contracts/',
-                remembered: true,
-              },
-            ],
-            unavailableMounts: [],
+      const update = async (change: Partial<typeof preferences>) => {
+        preferences = { ...preferences, ...change }
+        return preferences
+      }
+      const credentials = [
+        'https://github.com',
+        'https://linear.app',
+        'https://accounts.google.com',
+      ].map((origin, index) => ({
+        id: `saved-login-${index}`,
+        origin,
+        username: index === 0 ? savedLogin : 'avery@northwind.example',
+        createdAt: '2026-11-02T17:00:00.000Z',
+        updatedAt: '2026-11-02T17:00:00.000Z',
+        source: 'chrome',
+      }))
+      const unsubscribe = () => () => {}
+
+      type Listener = (...args: unknown[]) => void
+      const listeners = new Map<string, Set<Listener>>()
+      const emit = (event: string, ...args: unknown[]) => {
+        for (const listener of listeners.get(event) ?? []) listener(...args)
+      }
+      const absentProperties = new Set([
+        'then',
+        'supportsAtomicPanelOcclusion',
+        'optionalPanelActions',
+        'savedLoginFill',
+      ])
+      /**
+       * One surface of the bridge: `methods` answer their calls, an `on…` subscription records
+       * its listener for {@link emit}, and every other call resolves with nothing. Optional
+       * properties a shell may lack stay undefined, and so does `then`, so the surface is never
+       * mistaken for a promise.
+       */
+      const surface = (name: string, methods: Record<string, unknown>) =>
+        new Proxy(methods, {
+          get: (target, key) => {
+            if (typeof key !== 'string' || absentProperties.has(key)) return undefined
+            if (key in target) return target[key]
+            if (!key.startsWith('on')) return async () => undefined
+            return (listener: Listener) => {
+              const event = `${name}.${key}`
+              const set = listeners.get(event) ?? new Set<Listener>()
+              set.add(listener)
+              listeners.set(event, set)
+              return () => set.delete(listener)
+            }
           },
+        })
+
+      const scene =
+        new RegExp(`(?:^|;\\s*)${sceneCookie}=([^;]+)`).exec(document.cookie)?.[1] ?? null
+      const showsBrowser = scene?.startsWith('browser-') ?? false
+      const showsTerminal = scene?.startsWith('terminal') ?? false
+      const startPage = { url: '', title: 'New tab' }
+      const scenePages: Record<
+        string,
+        {
+          url: string
+          title: string
+          issue?: Record<string, unknown>
+          mediaPermissionRequest?: Record<string, unknown>
+        }
+      > = {
+        'browser-start': startPage,
+        'browser-suggestions': startPage,
+        'browser-error': {
+          url: 'https://status.northwind.example/',
+          title: 'status.northwind.example',
+          issue: {
+            kind: 'load-error',
+            code: -105,
+            description: 'ERR_NAME_NOT_RESOLVED',
+            url: 'https://status.northwind.example/',
+          },
+        },
+        'browser-permission': {
+          url: 'https://meet.northwind.example/standup',
+          title: 'Standup · Northwind Meet',
+          mediaPermissionRequest: {
+            requestId: 'media-request-1',
+            origin: 'https://meet.northwind.example',
+            devices: ['camera', 'microphone'],
+          },
+        },
+        'browser-sign-in': { url: 'https://linear.app/login', title: 'Log in to Linear' },
+      }
+      const page = (scene ? scenePages[scene] : undefined) ?? {
+        url: 'https://docs.northwind.example/launch/checklist',
+        title: 'Launch checklist · Northwind docs',
+      }
+      const browserTabs = showsBrowser
+        ? [
+            { tabId: 'tab-1', url: page.url, title: page.title, loading: false },
+            {
+              tabId: 'tab-2',
+              url: 'https://github.com/northwind/launch',
+              title: 'northwind/launch · GitHub',
+              loading: false,
+            },
+          ]
+        : []
+      let activeTabId = showsBrowser ? 'tab-1' : null
+      const tabsState = (scopeId: string) => ({
+        scopeId,
+        activeTabId,
+        tabs: browserTabs.map((tab) => ({
+          ...tab,
+          active: tab.tabId === activeTabId,
+          ...(tab.tabId === 'tab-1' && page.issue ? { issue: page.issue } : {}),
+        })),
+      })
+      const pageState = (scopeId: string) => {
+        const tab = browserTabs.find((entry) => entry.tabId === activeTabId)
+        if (!tab) return null
+        return {
+          ...(tab.tabId === 'tab-1' ? page : {}),
+          tabId: tab.tabId,
+          scopeId,
+          url: tab.url,
+          title: tab.title,
+          loading: false,
+          canGoBack: tab.url !== '',
+          canGoForward: false,
+        }
+      }
+      /** Pushes the live page after the renderer has applied the tab list it asked for. */
+      const publishBrowser = (scopeId: string) => {
+        const state = tabsState(scopeId)
+        setTimeout(() => {
+          emit('browserAgent.onTabsState', state)
+          const current = pageState(scopeId)
+          if (current) emit('browserAgent.onPageState', current)
+        }, 0)
+        return state
+      }
+      const downloads = (scopeId: string) => ({
+        scopeId,
+        downloads:
+          scene === 'browser-downloads'
+            ? [
+                {
+                  id: 'download-1',
+                  filename: 'launch-checklist.pdf',
+                  state: 'progressing',
+                  receivedBytes: 3_400_000,
+                  totalBytes: 5_200_000,
+                  startedAt: '2027-01-02T17:04:00.000Z',
+                },
+                {
+                  id: 'download-2',
+                  filename: 'q4-renewals.csv',
+                  state: 'completed',
+                  receivedBytes: 48_200,
+                  totalBytes: 48_200,
+                  startedAt: '2027-01-02T16:58:00.000Z',
+                },
+                {
+                  id: 'download-3',
+                  filename: 'brand-assets.zip',
+                  state: 'interrupted',
+                  receivedBytes: 1_100_000,
+                  totalBytes: 9_800_000,
+                  startedAt: '2027-01-02T16:40:00.000Z',
+                },
+              ]
+            : [],
+      })
+      /** A stand-in for the native page, drawn under a popover as the shell's captured frame. */
+      const pageFrame = `data:image/svg+xml,${encodeURIComponent(
+        [
+          '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900">',
+          '<rect width="1200" height="900" fill="#ffffff"/>',
+          '<rect x="64" y="64" width="520" height="36" rx="6" fill="#1f2937"/>',
+          '<rect x="64" y="132" width="880" height="14" rx="7" fill="#d1d5db"/>',
+          '<rect x="64" y="162" width="800" height="14" rx="7" fill="#d1d5db"/>',
+          '<rect x="64" y="192" width="840" height="14" rx="7" fill="#d1d5db"/>',
+          '</svg>',
+        ].join('')
+      )}`
+      const browserAgent = surface('browserAgent', {
+        activateScope: async (scopeId: string) => publishBrowser(scopeId),
+        restoreScope: async (scopeId: string) => publishBrowser(scopeId),
+        getTabsState: async (scopeId: string) => tabsState(scopeId),
+        panelAction: (action: { action: string; tabId?: unknown }, scopeId: string) => {
+          if (action.action !== 'switch-tab' || typeof action.tabId !== 'string') return
+          if (!browserTabs.some((tab) => tab.tabId === action.tabId)) return
+          activeTabId = action.tabId
+          publishBrowser(scopeId)
+        },
+        setPanelBounds: () => {},
+        setPanelFocused: () => {},
+        setTheme: () => {},
+        find: () => {},
+        stopFind: () => {},
+        reorderTab: () => {},
+        capturePanelSnapshot: async (scopeId: string) =>
+          activeTabId
+            ? { dataUrl: pageFrame, tabId: activeTabId, zoomPercent: 100, scopeId }
+            : null,
+        setPanelOccluded: async () => true,
+        getKnownSessions: async () => ({ sessions: [] }),
+        getRecentSites: async () => ({
+          sites: [
+            { hostname: 'linear.app', lastVisitedAt: '2027-01-02T16:30:00.000Z' },
+            { hostname: 'launchdarkly.com', lastVisitedAt: '2027-01-01T21:10:00.000Z' },
+          ],
         }),
-        onCommand: unsubscribe,
-        windowState: {
-          getState: async () => ({ isFullScreen: false }),
-          onStateChange: unsubscribe,
+        getSearchSuggestions: async (query: string) => [
+          `${query} launch checklist`,
+          `${query} release notes`,
+          `${query} status page`,
+        ],
+        getDownloadsState: async (scopeId: string) => downloads(scopeId),
+        showDownloadsMenu: async () => false,
+        showToolbarMenu: async () => false,
+      })
+
+      const terminalTabs = showsTerminal
+        ? [
+            {
+              terminalId: '1',
+              title: 'northwind',
+              cwd: '/Users/avery/northwind',
+              running: null,
+              interactive: false,
+              shell: 'zsh',
+            },
+            {
+              terminalId: '2',
+              title: 'docs',
+              cwd: '/Users/avery/northwind/apps/docs',
+              running: scene === 'terminal-running' ? 'bun run build' : null,
+              interactive: false,
+              shell: 'zsh',
+            },
+          ]
+        : []
+      let activeTerminalId = showsTerminal ? (scene === 'terminal-running' ? '2' : '1') : null
+      const terminalState = (scopeId: string) => ({
+        scopeId,
+        activeTerminalId,
+        tabs: terminalTabs.map((tab) => ({ ...tab, active: tab.terminalId === activeTerminalId })),
+      })
+      const publishTerminal = (scopeId: string) => {
+        const state = terminalState(scopeId)
+        setTimeout(() => emit('terminal.onTabs', state), 0)
+        return state
+      }
+      const green = (text: string) => `\u001b[32m${text}\u001b[0m`
+      const red = (text: string) => `\u001b[31m${text}\u001b[0m`
+      const yellow = (text: string) => `\u001b[33m${text}\u001b[0m`
+      const cyan = (text: string) => `\u001b[36m${text}\u001b[0m`
+      const dim = (text: string) => `\u001b[2m${text}\u001b[0m`
+      const prompt = (where: string) => `${cyan(where)} ${green('❯')} `
+      const scrollback: Record<string, string> = {
+        '1': [
+          `${prompt('~/northwind')}git status --short`,
+          `${yellow(' M')} apps/docs/content/launch.mdx`,
+          `${red(' D')} apps/docs/content/legacy.mdx`,
+          `${green('??')} apps/docs/content/checklist.mdx`,
+          `${prompt('~/northwind')}bun test packages/billing`,
+          `${green('✓')} refunds > annual plans refund within 30 days ${dim('[4ms]')}`,
+          `${green('✓')} refunds > unused months become credit ${dim('[2ms]')}`,
+          `${red('✗')} invoices > rounds tax per line ${dim('[7ms]')}`,
+          `  ${red('Expected: 12.40')}`,
+          `  ${green('Received: 12.4')}`,
+          '',
+          ` ${green('41 pass')}  ${red('1 fail')}  ${dim('Ran 42 tests across 6 files. [1.21s]')}`,
+          prompt('~/northwind'),
+        ].join('\r\n'),
+        '2': [
+          `${prompt('~/northwind/apps/docs')}bun run build`,
+          `${dim('$')} next build`,
+          `   ${cyan('▲ Next.js')} 16.0.0`,
+          '',
+          '   Creating an optimized production build ...',
+          ` ${green('✓')} Compiled successfully in 18.4s`,
+          ` ${yellow('⚠')} 2 pages are larger than 250 kB`,
+          `   Collecting page data  ${dim('[=================>   ] 86%')}`,
+        ].join('\r\n'),
+      }
+      const terminal = surface('terminal', {
+        activateScope: async (scopeId: string) => publishTerminal(scopeId),
+        restoreScope: async (scopeId: string) => publishTerminal(scopeId),
+        getTabs: async (scopeId: string) => terminalState(scopeId),
+        switchTerminal: async (terminalId: string, scopeId: string) => {
+          if (terminalTabs.some((tab) => tab.terminalId === terminalId))
+            activeTerminalId = terminalId
+          return publishTerminal(scopeId)
         },
-        settings: {
-          getPreferences: async () => preferences,
-          setPreference: async (key: string, value: unknown) => update({ [key]: value }),
-          setBrowserSearchSuggestionsEnabled: async (enabled: boolean) =>
-            update({ browserSearchSuggestionsEnabled: enabled }),
-          setPreventSleepWhileRunning: async (enabled: boolean) =>
-            update({ preventSleepWhileRunning: enabled }),
-          setQuickChatShortcut: async (shortcut: string | null) =>
-            update({ quickChatShortcut: shortcut ?? undefined }),
-          setMeetingSpeakerNames: async (enabled: boolean) =>
-            update({ meetingSpeakerNames: { enabled, allowed: true } }),
-          setFullFileAccess: async (enabled: boolean) => update({ fullFileAccess: enabled }),
-          onFullFileAccessChanged: unsubscribe,
-          notify: async () => true,
-          chooseBrowserDownloadDirectory: async () => null,
+        getScrollback: async (terminalId: string) => scrollback[terminalId] ?? '',
+        write: () => {},
+        resize: () => {},
+        setFocused: () => {},
+        setVisible: () => {},
+      })
+
+      /** Continuing a sign-in in Chrome, offered only by the sign-in scene's shell. */
+      const browserImport =
+        scene === 'browser-sign-in'
+          ? {
+              listChromeProfiles: async () => [],
+              continueSignIn: async () => ({}),
+              bringSignInBack: async () => ({ cookiesImported: 0, cookiesSkipped: 0 }),
+              cancelSignIn: async () => true,
+              getPendingSignIn: async () => ({ site: 'linear.app', browserLabel: 'Chrome' }),
+            }
+          : undefined
+
+      Object.assign(window, {
+        simDesktop: {
+          version: '1.4.0',
+          platform: 'darwin',
+          openExternal: async () => true,
+          beginOAuthConnect: async () => false,
+          onOAuthConnectComplete: unsubscribe,
+          offlineRetry() {},
+          localFilesystem: async () => ({
+            ok: true,
+            data: {
+              mounts: [
+                {
+                  id: 'mount-projects',
+                  name: 'Projects',
+                  uri: 'sim-local://mount-projects/',
+                  remembered: true,
+                },
+                {
+                  id: 'mount-contracts',
+                  name: 'Contracts',
+                  uri: 'sim-local://mount-contracts/',
+                  remembered: true,
+                },
+              ],
+              unavailableMounts: [],
+            },
+          }),
+          onCommand: unsubscribe,
+          windowState: {
+            getState: async () => ({ isFullScreen: false }),
+            onStateChange: unsubscribe,
+          },
+          settings: {
+            getPreferences: async () => preferences,
+            setPreference: async (key: string, value: unknown) => update({ [key]: value }),
+            setBrowserSearchSuggestionsEnabled: async (enabled: boolean) =>
+              update({ browserSearchSuggestionsEnabled: enabled }),
+            setPreventSleepWhileRunning: async (enabled: boolean) =>
+              update({ preventSleepWhileRunning: enabled }),
+            setQuickChatShortcut: async (shortcut: string | null) =>
+              update({ quickChatShortcut: shortcut ?? undefined }),
+            setMeetingSpeakerNames: async (enabled: boolean) =>
+              update({ meetingSpeakerNames: { enabled, allowed: true } }),
+            setFullFileAccess: async (enabled: boolean) => update({ fullFileAccess: enabled }),
+            onFullFileAccessChanged: unsubscribe,
+            notify: async () => true,
+            chooseBrowserDownloadDirectory: async () => null,
+          },
+          updates: {
+            getState: async () => ({ status: 'idle' }),
+            check() {},
+            install() {},
+            onState: unsubscribe,
+          },
+          browserAgent,
+          browserCredentials: {
+            isAvailable: async () => true,
+            list: async () => credentials,
+            forget: async () => credentials,
+            forgetAll: async () => credentials,
+            reveal: async () => null,
+            showChooser: async () => false,
+            listFillOptions: async () => [],
+            fill: async () => false,
+            onFillAvailability: unsubscribe,
+          },
+          ...(browserImport ? { browserImport } : {}),
+          terminal,
         },
-        updates: {
-          getState: async () => ({ status: 'idle' }),
-          check() {},
-          install() {},
-          onState: unsubscribe,
-        },
-        browserAgent: inert,
-        browserCredentials: {
-          isAvailable: async () => true,
-          list: async () => credentials,
-          forget: async () => credentials,
-          forgetAll: async () => credentials,
-          reveal: async () => null,
-          showChooser: async () => false,
-          listFillOptions: async () => [],
-          fill: async () => false,
-          onFillAvailability: unsubscribe,
-        },
-        terminal: inert,
-      },
-    })
-  }, SAVED_LOGIN)
+      })
+    },
+    { savedLogin: SAVED_LOGIN, sceneCookie: DESKTOP_SCENE_COOKIE }
+  )
 }
 
 /** Opens ⌘K, as the keyboard does everywhere, and waits for its first row to be highlighted. */
@@ -2697,6 +3069,11 @@ async function seedThroughApp(cookie: string): Promise<string | undefined> {
       } catch (error) {
         seedingNotes.push(`resource chats: ${truncate(getErrorMessage(error), 500)}`)
       }
+      try {
+        await seedChatStates()
+      } catch (error) {
+        seedingNotes.push(`chat states: ${truncate(getErrorMessage(error), 500)}`)
+      }
     }
 
     // Every settings section the signed-in owner can open, as their sidebars link them.
@@ -2927,6 +3304,190 @@ async function seedResourceChats(editorWorkflowId: string | undefined) {
         'Launch records review', ${tx.json({ conversationMode: 'agent' })},
         ${JSON.stringify(resources(organizationTabs(editorWorkflowId)))}::jsonb)`
     await insertSeededTurns(tx, resourceChatIds.organization)
+  })
+}
+
+/** One stored turn: a message row as the chat persists it. */
+interface SeededTurn {
+  role: 'user' | 'assistant'
+  content: string
+  contentBlocks?: Record<string, string>[]
+  fileAttachments?: Record<string, string | number>[]
+}
+
+/**
+ * The transcript-state chats, one state each: a turn the user stopped, a failed turn with its
+ * inline error, an answer citing sources, a question with an image attached, an open question
+ * card, the usage-limit card, a thread long enough to scroll away from the latest turn, a short
+ * chat the live steps send into, and the chat the desktop steps open the browser and terminal
+ * beside. Runs after {@link seedThroughApp} uploaded the image the attachment points at.
+ */
+async function seedChatStates() {
+  const [image] = viewerFileIds.image
+    ? await sql<{ id: string; key: string; size: number }[]>`
+        select id, key, coalesce(size_bytes, 0)::int as size
+        from workspace_files where id = ${viewerFileIds.image}`
+    : []
+  const source = (data: Record<string, string>) => `<source>${JSON.stringify(data)}</source>`
+  const chats: [string, string, SeededTurn[]][] = [
+    [
+      stateChatIds.stopped,
+      'Launch announcement',
+      [
+        { role: 'user', content: 'Draft the launch announcement' },
+        {
+          role: 'assistant',
+          content: 'Here is a first draft:\n\nNorthwind 3.0 ships on Friday with',
+          contentBlocks: [
+            {
+              type: 'text',
+              channel: 'assistant',
+              content: 'Here is a first draft:\n\nNorthwind 3.0 ships on Friday with',
+            },
+            { type: 'complete', status: 'cancelled' },
+          ],
+        },
+      ],
+    ],
+    [
+      stateChatIds.failed,
+      'Renewal risks',
+      [
+        { role: 'user', content: 'Summarize the renewal risks in the CRM' },
+        {
+          role: 'assistant',
+          content: 'Reading the renewal pipeline.',
+          contentBlocks: [
+            { type: 'text', channel: 'assistant', content: 'Reading the renewal pipeline.' },
+            {
+              type: 'error',
+              content: `<mothership-error>${JSON.stringify({ message: FAILED_TURN_ERROR })}</mothership-error>`,
+            },
+          ],
+        },
+      ],
+    ],
+    [
+      stateChatIds.sources,
+      'Refund policy',
+      [
+        { role: 'user', content: 'What is our refund policy for annual plans?' },
+        {
+          role: 'assistant',
+          content: [
+            SOURCES_ANSWER_START,
+            source({
+              url: 'https://docs.northwind.example/billing/refunds',
+              title: 'Refund policy',
+              siteName: 'Northwind docs',
+              snippet: 'Annual plans are refundable within 30 days of purchase.',
+            }),
+            ' After that, unused months are credited to the account.',
+            source({
+              url: 'https://wiki.northwind.example/support/escalations',
+              title: 'Support escalations',
+              siteName: 'Confluence',
+              connectorType: 'confluence',
+              snippet: 'Credits for unused months are issued by the billing team.',
+            }),
+          ].join(''),
+        },
+      ],
+    ],
+    [
+      stateChatIds.image,
+      'Logo check',
+      [
+        {
+          role: 'user',
+          content: IMAGE_QUESTION,
+          fileAttachments: image
+            ? [
+                {
+                  id: image.id,
+                  key: image.key,
+                  filename: 'brand-logo.png',
+                  media_type: 'image/png',
+                  size: image.size,
+                },
+              ]
+            : undefined,
+        },
+        {
+          role: 'assistant',
+          content: 'It holds up: the mark keeps its contrast on dark surfaces.',
+        },
+      ],
+    ],
+    [
+      stateChatIds.question,
+      'Weekly launch report',
+      [
+        { role: 'user', content: 'Set up the weekly launch report' },
+        {
+          role: 'assistant',
+          content: `I can build that report. One thing first:<question>${JSON.stringify({
+            type: 'single_select',
+            prompt: QUESTION_PROMPT,
+            options: [
+              { id: 'slack', label: 'Slack #launch' },
+              { id: 'email', label: 'Email the launch team' },
+            ],
+          })}</question>`,
+        },
+      ],
+    ],
+    [
+      stateChatIds.usage,
+      'Customer health dashboard',
+      [
+        { role: 'user', content: 'Build the customer health dashboard' },
+        {
+          role: 'assistant',
+          content: `<usage_upgrade>${JSON.stringify({
+            reason: 'usage_limit',
+            action: 'upgrade_plan',
+            message: USAGE_LIMIT_MESSAGE,
+          })}</usage_upgrade>`,
+        },
+      ],
+    ],
+    [
+      stateChatIds.long,
+      'Launch risk review',
+      Array.from({ length: 6 }, (_, index): SeededTurn[] => [
+        { role: 'user', content: `Which launch risks are still open? (part ${index + 1})` },
+        { role: 'assistant', content: LONG_ANSWER },
+      ]).flat(),
+    ],
+    [
+      stateChatIds.live,
+      'Launch status',
+      [
+        { role: 'user', content: 'Where does the launch stand?' },
+        { role: 'assistant', content: LIVE_CHAT_ANSWER },
+      ],
+    ],
+    [
+      stateChatIds.desktop,
+      'Docs site build',
+      [
+        { role: 'user', content: 'Build the docs site and open it' },
+        { role: 'assistant', content: DESKTOP_CHAT_ANSWER },
+      ],
+    ],
+  ]
+  await sql.begin(async (tx) => {
+    for (const [chatId, title, turns] of chats) {
+      await tx`insert into copilot_chats (id, user_id, workspace_id, type, title)
+        values (${chatId}, ${ownerId}, ${workspaceId}, 'mothership', ${title})`
+      for (const [index, turn] of turns.entries()) {
+        const messageId = generateId()
+        await tx`insert into copilot_messages (id, chat_id, message_id, role, content, seq)
+          values (${generateId()}, ${chatId}, ${messageId}, ${turn.role},
+            ${tx.json({ id: messageId, ...turn, timestamp: new Date().toISOString() })}, ${index + 1})`
+      }
+    }
   })
 }
 
@@ -4080,26 +4641,14 @@ function buildSteps(editorWorkflowId: string | undefined) {
           ).toBeVisible()
         },
       },
-      {
+      ...(['collapsed', 'expanded'] as const).map((state) => ({
         area: 'org',
         page: 'agent-chat-activity',
-        state: 'expanded',
+        state,
         path: `${org}/chat/${organizationAgentChatId}`,
         ready: chatReady,
-        act: async (page) => {
-          await page
-            .getByText('Where does the launch stand', { exact: false })
-            .first()
-            .scrollIntoViewIfNeeded()
-          const activity = page
-            .locator('button[aria-expanded][aria-controls][aria-labelledby]')
-            .filter({ visible: true })
-            .first()
-          await expect(activity).toBeVisible()
-          if ((await activity.getAttribute('aria-expanded')) === 'false') await activity.click()
-          await expect(activity).toHaveAttribute('aria-expanded', 'true')
-        },
-      },
+        act: (page: Page) => setActivityExpanded(page, state === 'expanded'),
+      })),
       {
         area: 'workspace',
         page: 'table-new-rename',
@@ -4652,6 +5201,8 @@ function buildSteps(editorWorkflowId: string | undefined) {
     pages: [...inState('data', [...workspace, ...organization]), ...states, ...errors],
     panel: panelSteps(editorWorkflowId),
     panelSizes: panelSizeSteps(editorWorkflowId),
+    chatStates: chatStateSteps(),
+    desktopChat: desktopChatSteps(),
     elsewhere: elsewhereSteps(),
     settings: [
       ...inState('data', [
@@ -4859,6 +5410,8 @@ function panelSteps(editorWorkflowId: string | undefined): {
   const every = everyKindTabs(editorWorkflowId)
   const table = every.find((tab) => tab.kind === 'table')
   assert(table, 'Every panel chat has the table tab')
+  const knowledge = every.find((tab) => tab.kind === 'knowledge-base')
+  assert(knowledge, 'Every panel chat has the knowledge base tab')
   const everyChat = `${ws}/chat/${resourceChatIds.every}`
   const missingChat = `${ws}/chat/${resourceChatIds.missing}`
   const organizationChat = `${org}/chat/${resourceChatIds.organization}`
@@ -4884,6 +5437,25 @@ function panelSteps(editorWorkflowId: string | undefined): {
       path: panelPath(everyChat, tab),
       ready: panelTabReady(tab),
     })),
+    {
+      area: 'workspace',
+      page: 'chat-panel-knowledge-document',
+      state: 'data',
+      // Optional until opening a document inside the panel ships: until then it is a failed
+      // optional capture, reported with what the panel did instead.
+      optional: true,
+      path: panelPath(everyChat, knowledge),
+      ready: panelTabReady(knowledge),
+      act: async (page) => {
+        const chatPath = new URL(page.url()).pathname
+        const panel = resourcePanel(page)
+        await panel.getByText('refund-policy').first().click()
+        await expect(panel.getByRole('button', { name: 'Back', exact: true }), {
+          message: 'the document did not open inside the panel with a Back control',
+        }).toBeVisible()
+        expect(new URL(page.url()).pathname, 'opening the document left the chat').toBe(chatPath)
+      },
+    },
     {
       area: 'workspace',
       page: 'chat-panel-table',
@@ -5145,6 +5717,215 @@ function panelSizeSteps(editorWorkflowId: string | undefined): Step[] {
       },
     ])
     .map((step) => ({ ...step, optional: true }))
+}
+
+/**
+ * The transcript's states, one seeded chat each: a turn the user stopped, a failed turn with its
+ * inline error, an answer citing sources, a question with an image attached, an open question
+ * card, the usage-limit card, a long thread scrolled away from its latest turn (Jump to latest),
+ * and, with the send held open, the working line and a message queued behind it. On a phone, the
+ * states whose rows reflow most.
+ */
+function chatStateSteps(): { wide: Step[]; phone: Step[] } {
+  const chat = (id: string) => `${ws}/chat/${id}`
+  const composer = (page: Page) => page.getByRole('textbox', { name: 'Message', exact: true })
+  const heldSend = stalled(/^\/api\/mothership\/chat$/)
+  const sendWhileHeld = async (page: Page) => {
+    await composer(page).fill('Draft the launch announcement for Friday')
+    await page.keyboard.press('Enter')
+    await stalledRequestPending(page)
+    await expect(page.getByText(/^(Thinking|Working)…$/).first()).toBeVisible()
+  }
+  const turn = (state: string, id: string, ready: Step['ready']): Step => ({
+    area: 'workspace',
+    page: 'chat-turn',
+    state,
+    path: chat(id),
+    ready,
+  })
+  const stopped = turn('stopped', stateChatIds.stopped, shows('Stopped by user'))
+  const failed = turn('failed', stateChatIds.failed, shows(FAILED_TURN_ERROR))
+  const sources = turn('sources', stateChatIds.sources, shows(SOURCES_ANSWER_START))
+  const image = turn('image', stateChatIds.image, async (page) => {
+    await shows(IMAGE_QUESTION)(page)
+    const thumbnail = page.locator('img[src*="/api/files/serve/"]').first()
+    await expect(thumbnail).toBeVisible({ timeout: 60_000 })
+    await expect
+      .poll(
+        () =>
+          thumbnail.evaluate((element) =>
+            element instanceof HTMLImageElement && element.complete ? element.naturalWidth : 0
+          ),
+        { message: 'the attached image never loaded' }
+      )
+      .toBeGreaterThan(0)
+  })
+  const question = turn('question', stateChatIds.question, shows(QUESTION_PROMPT))
+  const usage = turn('usage-limit', stateChatIds.usage, shows(USAGE_LIMIT_MESSAGE))
+  const jumpToLatest: Step = {
+    area: 'workspace',
+    page: 'chat-long',
+    state: 'jump-to-latest',
+    path: chat(stateChatIds.long),
+    ready: shows(LONG_THREAD_LAST_QUESTION),
+    act: async (page) => {
+      const viewport = page.viewportSize()
+      assert(viewport, 'The lane sets a viewport')
+      await page.mouse.move(viewport.width / 2, viewport.height / 2)
+      await page.mouse.wheel(0, -8_000)
+      await expect(page.getByRole('button', { name: 'Jump to latest', exact: true })).toBeVisible()
+    },
+  }
+  const working: Step = {
+    ...turn('working', stateChatIds.live, shows(LIVE_CHAT_ANSWER)),
+    setup: heldSend,
+    loading: true,
+    act: sendWhileHeld,
+  }
+  const queued: Step = {
+    ...turn('queued', stateChatIds.live, shows(LIVE_CHAT_ANSWER)),
+    setup: heldSend,
+    loading: true,
+    act: async (page) => {
+      await sendWhileHeld(page)
+      await composer(page).fill('Also list the owner of each open item')
+      await page.keyboard.press('Enter')
+      await expect(page.getByText('1 queued', { exact: true })).toBeVisible()
+    },
+  }
+  return {
+    wide: [stopped, failed, sources, image, question, usage, jumpToLatest, working, queued],
+    phone: [failed, sources, image, question, queued],
+  }
+}
+
+/**
+ * The agent browser and terminal in a chat's resource panel, in the desktop lane, each from a
+ * scene {@link installDesktopBridge} plays: the browser's start page, a loaded page with its
+ * toolbar, the omnibox's suggestions, a failed load, recent downloads, a camera and microphone
+ * request, and a sign-in waiting in Chrome; two shells with coloured output, one running a build,
+ * and closing the running one.
+ */
+function desktopChatSteps(): Step[] {
+  const tabReady =
+    (tab: RegExp, shown?: (panel: Locator, page: Page) => Promise<void>) => async (page: Page) => {
+      await shows(DESKTOP_CHAT_ANSWER)(page)
+      const panel = resourcePanel(page)
+      await expect(panel.or(panelOpener(page)).first()).toBeVisible({ timeout: 60_000 })
+      if (!(await panel.isVisible())) await panelOpener(page).click()
+      const target = panel.getByRole('tab', { name: tab }).first()
+      await expect(target).toBeVisible({ timeout: 60_000 })
+      if ((await target.getAttribute('aria-selected')) !== 'true') await target.click()
+      await expect(target).toHaveAttribute('aria-selected', 'true')
+      await shown?.(panel, page)
+    }
+  const scene = (
+    page: string,
+    state: string,
+    name: DesktopScene,
+    resourceId: string,
+    ready: Step['ready'],
+    act?: Step['act']
+  ): Step => ({
+    area: 'workspace',
+    page,
+    state,
+    path: `${ws}/chat/${stateChatIds.desktop}?resource=${encodeURIComponent(resourceId)}`,
+    setup: desktopScene(name),
+    ready,
+    act,
+  })
+  const omnibox = (panel: Locator) =>
+    panel.getByRole('combobox', { name: 'Search or enter a URL', exact: true })
+  const loadedPage = tabReady(/Launch checklist/, (panel) => visibleIn(omnibox(panel)))
+  const runningShell = /^(docs|bun run build)$/
+  const openDialog = (page: Page) =>
+    page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ visible: true }).first()
+  return [
+    scene(
+      'chat-browser',
+      'start',
+      'browser-start',
+      'tab-1',
+      tabReady(/New tab/, (panel) => visibleIn(panel.getByText('Browse the web')))
+    ),
+    scene('chat-browser', 'page', 'browser-page', 'tab-1', loadedPage),
+    scene(
+      'chat-browser',
+      'suggestions',
+      'browser-suggestions',
+      'tab-1',
+      tabReady(/New tab/, (panel) => visibleIn(omnibox(panel))),
+      async (page) => {
+        await omnibox(resourcePanel(page)).click()
+        await page.keyboard.type('lin')
+        await expect(page.getByRole('option').first()).toBeVisible()
+      }
+    ),
+    scene(
+      'chat-browser',
+      'error',
+      'browser-error',
+      'tab-1',
+      tabReady(/status\.northwind/, (panel) =>
+        visibleIn(panel.locator('#browser-page-issue-heading'))
+      )
+    ),
+    scene('chat-browser', 'downloads', 'browser-downloads', 'tab-1', loadedPage, async (page) => {
+      await resourcePanel(page)
+        .getByRole('button', { name: /^Downloads/ })
+        .click()
+      await expect(page.getByRole('menu').getByText('q4-renewals.csv')).toBeVisible()
+    }),
+    scene(
+      'chat-browser',
+      'permission',
+      'browser-permission',
+      'tab-1',
+      tabReady(/Standup/, async (_panel, page) => {
+        await expect(openDialog(page)).toBeVisible()
+      })
+    ),
+    scene(
+      'chat-browser',
+      'sign-in',
+      'browser-sign-in',
+      'tab-1',
+      tabReady(/Log in to Linear/, (panel) =>
+        visibleIn(panel.getByText(/^Sign in to linear\.app in Chrome/))
+      )
+    ),
+    scene(
+      'chat-terminal',
+      'output',
+      'terminal',
+      'terminal:1',
+      tabReady(/^northwind$/, (panel) => visibleIn(panel.locator('.xterm')))
+    ),
+    scene(
+      'chat-terminal',
+      'running',
+      'terminal-running',
+      'terminal:2',
+      tabReady(runningShell, (panel) => visibleIn(panel.locator('.xterm')))
+    ),
+    scene(
+      'chat-terminal',
+      'close-confirm',
+      'terminal-running',
+      'terminal:2',
+      tabReady(runningShell, (panel) => visibleIn(panel.locator('.xterm'))),
+      async (page) => {
+        const panel = resourcePanel(page)
+        await panel.getByRole('tab', { name: runningShell }).first().hover()
+        await panel
+          .getByRole('button', { name: /^Close (docs|bun run build)$/ })
+          .first()
+          .click()
+        await expect(openDialog(page).getByText('Close terminal').first()).toBeVisible()
+      }
+    ),
+  ]
 }
 
 /**
@@ -6286,6 +7067,9 @@ async function runPagesTour(
         { lane: { theme, width: 1440, cookie: emptyOwnerCookie }, steps: steps.empty },
         { lane: { theme, width: 1440, cookie }, steps: [...steps.records, ...steps.standalone] },
         { lane: { theme, width: 1440, cookie, desktop: true }, steps: steps.desktop },
+        { lane: { theme, width: 1440, cookie, desktop: true }, steps: steps.desktopChat },
+        { lane: { theme, width: 1440, cookie }, steps: steps.chatStates.wide },
+        { lane: { theme, width: 390, cookie }, steps: steps.chatStates.phone },
         { lane: { theme, width: 1440, cookie }, steps: steps.editor },
         { lane: { theme, width: 500, cookie }, steps: steps.editorNarrow },
         { lane: { theme, width: 390, cookie }, steps: steps.mobile },
