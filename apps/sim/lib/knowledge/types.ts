@@ -6,12 +6,11 @@ import type {
 import type { KbEmbeddingDimensions } from '@/lib/knowledge/embedding-models'
 
 /**
- * Units:
- * - maxSize/overlap: TOKENS (1 token ≈ 4 characters)
- * - minSize: CHARACTERS
+ * Sizes are in tokens (1 token ≈ 4 characters).
  */
 export interface ChunkingConfig {
   maxSize: number
+  /** Has no effect. Stored because the public API still returns it. */
   minSize: number
   overlap: number
   strategy?: ChunkingStrategy
@@ -111,7 +110,6 @@ export interface ProcessedDocumentTags {
 
 interface ExtendedChunkingConfig extends ChunkingConfig {
   chunkSize?: number
-  minCharactersPerChunk?: number
   recipe?: string
   lang?: string
   [key: string]: unknown

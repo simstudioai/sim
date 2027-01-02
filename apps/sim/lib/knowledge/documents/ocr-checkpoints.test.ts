@@ -204,15 +204,10 @@ describe('OCR page-range checkpoints', () => {
     fileUtilsServerMockFns.mockDownloadFileFromUrl.mockResolvedValue(Buffer.from(await pdf.save()))
     mocks.parseBuffer.mockResolvedValue({ content: '', metadata: { pageCount: 90 } })
     const execute = () =>
-      processDocument(
-        'https://example.com/source.pdf',
-        'source.pdf',
-        'application/pdf',
-        1024,
-        0,
-        1,
-        { userId: 'actor', ocrCheckpoint: context }
-      )
+      processDocument('https://example.com/source.pdf', 'source.pdf', 'application/pdf', 1024, 0, {
+        userId: 'actor',
+        ocrCheckpoint: context,
+      })
     const completedResponse = (text: string) => ({
       success: true,
       output: {

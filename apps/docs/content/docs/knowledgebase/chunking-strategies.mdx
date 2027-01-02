@@ -23,10 +23,9 @@ Set these values when creating a base:
 | Setting | Unit | Default | Range | Behavior |
 | --- | --- | --- | --- | --- |
 | **Max chunk size (tokens)** | Estimated tokens | 1,024 | 100–4,000 | Size target before overlap; splitters can append overlapping text afterward. |
-| **Min chunk size (characters)** | Characters | 100 | 1–2,000 | Stored with the base. Splitters do not drop fragments for being shorter than this. |
 | **Overlap (tokens)** | Estimated tokens | 200 | 0–500 | Context repeated between adjacent chunks in strategies that support overlap. |
 
-Overlap must be smaller than max chunk size. Min chunk size must be smaller than max chunk size converted to characters (`maxSize × 4`).
+Overlap must be smaller than max chunk size.
 
 The prose splitters estimate one token as roughly four characters. Tabular chunking uses a denser estimate of roughly three characters per token. These estimates guide splitting; they are not exact model-tokenizer counts.
 

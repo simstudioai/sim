@@ -98,8 +98,8 @@ const v2KnowledgeChunkingConfigSchema = knowledgeBaseDataSchema.shape.chunkingCo
       .describe('Maximum chunk size in tokens.')
       .meta({ examples: [1024] }),
     minSize: knowledgeBaseDataSchema.shape.chunkingConfig.shape.minSize
-      .describe('Minimum chunk size in characters.')
-      .meta({ examples: [100] }),
+      .describe('Deprecated and has no effect. Returned for compatibility.')
+      .meta({ deprecated: true, examples: [100] }),
     overlap: knowledgeBaseDataSchema.shape.chunkingConfig.shape.overlap
       .describe('Requested overlap in tokens between adjacent chunks.')
       .meta({ examples: [200] }),
@@ -644,9 +644,8 @@ const v2KnowledgeChunkingConfigInputSchema = withChunkingConfigRules(
         .describe('Maximum chunk size in tokens.')
         .meta({ examples: [1024] }),
       minSize: chunkingConfigFieldsSchema.shape.minSize
-        .default(DEFAULT_CHUNKING_CONFIG.minSize)
-        .describe('Minimum chunk size in characters.')
-        .meta({ examples: [100] }),
+        .describe('Deprecated and has no effect. Accepted so existing requests keep working.')
+        .meta({ deprecated: true, examples: [100] }),
       overlap: chunkingConfigFieldsSchema.shape.overlap
         .default(DEFAULT_CHUNKING_CONFIG.overlap)
         .describe('Requested overlap in tokens between adjacent chunks.')

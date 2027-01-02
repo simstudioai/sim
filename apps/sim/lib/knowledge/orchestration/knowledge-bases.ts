@@ -45,10 +45,8 @@ export interface PerformCreateKnowledgeBaseParams extends KnowledgeOperationCont
  * Creates a knowledge base on behalf of an actor, as the single implementation
  * behind the UI route, the v1 and v2 public APIs, and the copilot agent tool.
  *
- * The chunking default lives here rather than at each boundary: when every
- * caller carried its own literal the agent's `minSize` was 1 against the API's
- * 100, so identical input produced differently-chunked knowledge bases
- * depending on who created it. The audit likewise lives here rather than in the
+ * The chunking default lives here rather than at each boundary, so identical
+ * input is chunked identically whoever creates the base. The audit likewise lives here rather than in the
  * three HTTP routes that each had their own copy — which is why an
  * agent-created knowledge base used to leave no audit trail at all.
  *
@@ -116,7 +114,6 @@ export async function performCreateKnowledgeBase(
       embeddingDimension,
       chunkingStrategy: chunkingConfig.strategy,
       chunkMaxSize: chunkingConfig.maxSize,
-      chunkMinSize: chunkingConfig.minSize,
       chunkOverlap: chunkingConfig.overlap,
     },
     ...(request ? { request } : {}),
@@ -189,7 +186,6 @@ export async function performUpdateKnowledgeBase(
       ...(updates.description !== undefined && { description: updates.description }),
       ...(updates.chunkingConfig && {
         chunkMaxSize: updates.chunkingConfig.maxSize,
-        chunkMinSize: updates.chunkingConfig.minSize,
         chunkOverlap: updates.chunkingConfig.overlap,
       }),
     },

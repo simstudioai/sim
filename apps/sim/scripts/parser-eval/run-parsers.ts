@@ -87,7 +87,7 @@ const robustness: Array<{ name: string; ext: string; bytes: Buffer }> = [
 ]
 
 const results: unknown[] = []
-const chunker = new TextChunker({ chunkSize: 1024, chunkOverlap: 200, minCharactersPerChunk: 100 })
+const chunker = new TextChunker({ chunkSize: 1024, chunkOverlap: 200 })
 
 async function runOne(label: string, ext: string, bytes: Buffer, meta: Record<string, unknown>) {
   const started = performance.now()

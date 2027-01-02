@@ -287,7 +287,6 @@ describe('knowledge document processing source', () => {
       PERSISTED_CONTEXT.mimeType,
       1024,
       200,
-      100,
       {
         userId: PERSISTED_CONTEXT.uploadedBy,
         knowledgeAccess: undefined,
@@ -331,7 +330,6 @@ describe('knowledge document processing source', () => {
       PERSISTED_CONTEXT.mimeType,
       1024,
       200,
-      100,
       {
         userId: PERSISTED_CONTEXT.uploadedBy,
         knowledgeAccess: SYSTEM_ACCESS_SCOPE,

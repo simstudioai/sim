@@ -52,7 +52,7 @@ function process(policy: ImageExtractionPolicy | undefined, mimeType = 'image/pn
   return runWithKnowledgeModelInputProvenance(
     undefined,
     () =>
-      processDocument(IMAGE_URL, 'Schedule', mimeType, 1024, 200, 1, {
+      processDocument(IMAGE_URL, 'Schedule', mimeType, 1024, 200, {
         userId: 'user-1',
         imageExtraction: policy,
         processingDeadlineAt: Date.now() + 600_000,
@@ -137,7 +137,6 @@ describe('image document routing', () => {
             'image/png',
             1024,
             200,
-            1,
             { userId: 'user-1', processingDeadlineAt: Date.now() + 600_000 },
             'workspace-1'
           ),

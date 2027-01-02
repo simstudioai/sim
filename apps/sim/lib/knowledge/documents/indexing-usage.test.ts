@@ -252,7 +252,7 @@ describe('knowledge document indexing usage', () => {
     )
     const rejected = expect(pending).rejects.toThrow('Document processing timed out')
     await vi.advanceTimersByTimeAsync(0)
-    const signal = mockProcessDocument.mock.calls[0][6].signal as AbortSignal
+    const signal = mockProcessDocument.mock.calls[0][5].signal as AbortSignal
     expect(signal.aborted).toBe(false)
     await vi.advanceTimersByTimeAsync(600_001)
     await rejected
@@ -415,7 +415,7 @@ describe('knowledge image extraction usage', () => {
     settle: () => Promise<{ chunks: unknown[]; metadata: Record<string, number> }>
   ) {
     mockProcessDocument.mockImplementation(async (...args: unknown[]) => {
-      const access = args[6] as { onVisionUsage: (reported: typeof VISION_USAGE) => void }
+      const access = args[5] as { onVisionUsage: (reported: typeof VISION_USAGE) => void }
       access.onVisionUsage(usage)
       return settle()
     })

@@ -29,6 +29,7 @@ import {
 /** Simpler chunking config used by the public API (no `strategy`). */
 const v1ChunkingConfigSchema = z.object({
   maxSize: z.number().min(100).max(4000).default(DEFAULT_CHUNKING_CONFIG.maxSize),
+  /** Has no effect. Accepted so existing callers keep working. */
   minSize: z.number().min(1).max(2000).default(DEFAULT_CHUNKING_CONFIG.minSize),
   overlap: z.number().min(0).max(500).default(DEFAULT_CHUNKING_CONFIG.overlap),
 })
@@ -72,7 +73,7 @@ const v1UpdateKnowledgeBaseBodySchema = z
     chunkingConfig: z
       .object({
         maxSize: z.number().min(100).max(4000),
-        minSize: z.number().min(1).max(2000),
+        minSize: v1ChunkingConfigSchema.shape.minSize,
         overlap: z.number().min(0).max(500),
       })
       .optional(),

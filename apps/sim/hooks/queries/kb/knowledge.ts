@@ -672,7 +672,6 @@ interface CreateKnowledgeBaseParams {
   folderId?: string | null
   chunkingConfig: {
     maxSize: number
-    minSize: number
     overlap: number
     strategy?: ChunkingStrategy
     strategyOptions?: StrategyOptions

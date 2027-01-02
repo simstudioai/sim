@@ -36,7 +36,6 @@ describe('document chunk production ceiling', () => {
       'text/plain',
       1,
       0,
-      1,
       undefined,
       undefined,
       'token'
@@ -60,7 +59,6 @@ describe('document chunk production ceiling', () => {
         'text/plain',
         100,
         0,
-        1,
         undefined,
         undefined,
         'regex',
@@ -84,7 +82,6 @@ describe('document chunk production ceiling', () => {
         'text/plain',
         100,
         0,
-        10,
         undefined,
         undefined,
         'token'
@@ -107,8 +104,7 @@ describe('document chunk production ceiling', () => {
       'large.csv',
       'text/csv',
       100,
-      0,
-      10
+      0
     )
 
     expect(result.chunks.length).toBeGreaterThan(0)
