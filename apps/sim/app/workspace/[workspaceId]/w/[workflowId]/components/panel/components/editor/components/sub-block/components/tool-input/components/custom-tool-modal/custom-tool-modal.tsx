@@ -88,6 +88,7 @@ export function CustomToolModal({
   const createToolMutation = useCreateCustomTool()
   const updateToolMutation = useUpdateCustomTool()
   const deleteToolMutation = useDeleteCustomTool()
+  const isSaving = createToolMutation.isPending || updateToolMutation.isPending
   const { data: customTools = [] } = useCustomTools(workspaceId)
 
   useEffect(() => {
@@ -260,6 +261,7 @@ export function CustomToolModal({
       <ChipModal
         open={open}
         onOpenChange={handleCloseAttempt}
+        dismissDisabled={isSaving}
         srTitle={isEditing ? 'Edit agent tool' : 'Create agent tool'}
         size='xl'
         fixedHeight
@@ -337,13 +339,14 @@ export function CustomToolModal({
                     label: 'Delete',
                     onClick: () => setShowDeleteConfirm(true),
                     destructiveHover: true,
+                    disabled: isSaving,
                   }
-                : { label: 'Back', onClick: () => setActiveSection('schema') },
+                : { label: 'Back', onClick: () => setActiveSection('schema'), disabled: isSaving },
             ]}
             primaryAction={{
-              label: isEditing ? 'Save' : 'Create',
+              label: isEditing ? (isSaving ? 'Saving…' : 'Save') : isSaving ? 'Creating…' : 'Create',
               onClick: () => void handleSave(),
-              disabled: !isSchemaValid || !!schemaError || !canSave,
+              disabled: !isSchemaValid || !!schemaError || !canSave || isSaving,
             }}
           />
         )}
