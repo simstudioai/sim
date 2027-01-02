@@ -230,11 +230,7 @@ function spanMatchesQuery(span: TraceSpan, isRoot: boolean, query: string): bool
  * a matching descendant. Used to show only relevant branches while preserving
  * their parents.
  */
-function collectMatchingIds(
-  spans: TraceSpan[],
-  rootIds: Set<string>,
-  query: string
-): Set<string> {
+function collectMatchingIds(spans: TraceSpan[], rootIds: Set<string>, query: string): Set<string> {
   const matches = new Set<string>()
   const walk = (list: TraceSpan[]): boolean => {
     let anyMatch = false

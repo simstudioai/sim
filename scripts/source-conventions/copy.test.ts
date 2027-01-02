@@ -1517,9 +1517,7 @@ describe('busy-reason-literal', () => {
       'const b = saving ? `Wait for the current change to finish` : undefined',
     ].join('\n')
     expect(lines(COMPONENT, source, 'busy-reason-literal')).toEqual([1, 2, 3])
-    expect(
-      hits(CHIP_MODAL, source, 'busy-reason-literal')
-    ).toHaveLength(3)
+    expect(hits(CHIP_MODAL, source, 'busy-reason-literal')).toHaveLength(3)
   })
 
   it('flags a second exported definition, in its module or any other', () => {
