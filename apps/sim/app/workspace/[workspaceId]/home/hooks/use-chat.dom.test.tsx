@@ -2740,6 +2740,51 @@ describe('useChat remount send recovery', () => {
     })
   })
 
+  /** A replayed batch that already ends the turn needs no live tail, so Stop does not linger. */
+  it('opens no live tail when the replayed batch already holds the end of the turn', async () => {
+    const streamId = 'stream-ended-in-batch'
+    const history: MothershipChatHistory = {
+      id: 'chat-ended-in-batch',
+      mode: 'agent',
+      title: 'Ended',
+      messages: [{ id: streamId, role: 'user', content: 'Go', timestamp: new Date().toISOString() }],
+      activeStreamId: streamId,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() =>
+      Promise.resolve({ chat: { ...history, activeStreamId: null } })
+    )
+    let tailReads = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+      if (!url.includes('batch=true')) {
+        tailReads++
+        return new Response(new ReadableStream<Uint8Array>(), {
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      }
+      const envelope = { v: 1 as const, ts: '', stream: { streamId } }
+      const events: PersistedStreamEventEnvelope[] = [
+        { ...envelope, seq: 1, type: 'text', payload: { channel: 'assistant', text: 'Done.' } },
+        {
+          ...envelope,
+          seq: 2,
+          type: 'complete',
+          payload: { status: MothershipStreamV1CompletionStatus.complete },
+        },
+      ]
+      return Response.json({
+        success: true,
+        events: events.map((event) => ({ eventId: event.seq, streamId, event })),
+        status: 'active',
+      })
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await waitFor(() => !getResult().isSending)
+    expect(tailReads).toBe(0)
+  })
+
   /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
   it('stops reconnecting once the stream refuses the viewer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
