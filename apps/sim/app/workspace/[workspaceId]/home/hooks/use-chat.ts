@@ -1224,6 +1224,18 @@ export function useChat(
     })
   }, [])
 
+  /**
+   * Leaves the running turn's connection without stopping the turn on the server. A send still
+   * waiting on its POST keeps its request, whose answer decides whether it got in.
+   */
+  const detachStreamConnection = useCallback((reason: string) => {
+    const controller = abortControllerRef.current
+    abortControllerRef.current = null
+    if (controller && controller !== pendingChatAdmissionRef.current?.controller) {
+      controller.abort(reason)
+    }
+  }, [])
+
   const resetStreamingBuffers = useCallback(() => {
     streamingContentRef.current = ''
     streamingBlocksRef.current = []
@@ -1343,7 +1355,7 @@ export function useChat(
     clearActiveTurn()
     setResolvedChatId(undefined)
     appliedChatHistoryKeyRef.current = undefined
-    abortControllerRef.current = null
+    detachStreamConnection('detach:new_chat')
     setPendingMessages([])
     setError(null)
     setTransportIdle()
@@ -1368,6 +1380,7 @@ export function useChat(
     cancelActiveStreamRecovery,
     cancelActiveStreamReader,
     clearActiveTurn,
+    detachStreamConnection,
     updateCompletedTurn,
     clearQueueDispatchState,
     resetEphemeralPreviewState,
@@ -2117,7 +2130,7 @@ export function useChat(
         cancelActiveStreamRecovery()
         streamGenRef.current++
         cancelActiveStreamReader()
-        abortControllerRef.current = null
+        detachStreamConnection('detach:chat_switch')
         clearActiveTurn()
         setTransportIdle()
         if (abandonedChatId) {
@@ -2186,6 +2199,7 @@ export function useChat(
     setTransportIdle,
     cancelActiveStreamRecovery,
     cancelActiveStreamReader,
+    detachStreamConnection,
     workspaceId,
     organizationId,
     scopeKey,
@@ -3014,6 +3028,7 @@ export function useChat(
           }
 
           if (isStaleReconnect()) {
+            void sseRes.body.cancel().catch(() => {})
             return { error: false, aborted: true }
           }
 
