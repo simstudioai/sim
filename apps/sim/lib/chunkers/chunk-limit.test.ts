@@ -79,16 +79,6 @@ describe('chunk production ceiling', () => {
     await expect(chunker.chunk('second document')).resolves.toHaveLength(1)
   })
 
-  it('admits the exact limit when a short trailing token chunk is filtered out', async () => {
-    const chunker = new TokenChunker({
-      chunkSize: 1,
-      minCharactersPerChunk: 4,
-      maxChunks: 2,
-    })
-
-    await expect(chunker.chunk('aaaa aaaa x')).resolves.toHaveLength(2)
-  })
-
   it('stops separator-heavy text production at the configured ceiling', async () => {
     const content = Array.from({ length: 50_000 }, () => 'x').join(' ')
     const chunker = new TextChunker({ chunkSize: 1, maxChunks: 2 })

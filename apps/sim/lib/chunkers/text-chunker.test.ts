@@ -16,17 +16,34 @@ describe('TextChunker', () => {
   })
 
   describe('edge cases', () => {
-    it.concurrent('should not lose any content during chunking', async () => {
-      const chunker = new TextChunker({ chunkSize: 30, chunkOverlap: 0 })
-      const originalText =
-        'The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs.'
-      const chunks = await chunker.chunk(originalText)
+    it.concurrent('keeps headings and punctuation when a chunk ends at them', async () => {
+      const text = [
+        '# Guide',
+        'Is the first one here? The second is here! Then a third; and, finally, a fourth.',
+        '## Setup',
+        'Install the tools. Run the command.',
+        '---',
+        '## Usage',
+        'Open the app. Sign in.',
+      ].join('\n\n')
+      const chunks = await new TextChunker({ chunkSize: 8 }).chunk(text)
 
-      const allText = chunks.map((c) => c.text).join(' ')
-      expect(allText).toContain('quick')
-      expect(allText).toContain('fox')
-      expect(allText).toContain('lazy')
-      expect(allText).toContain('dog')
+      expect(chunks.length).toBeGreaterThan(6)
+      expect(chunks.every((chunk) => chunk.tokenCount <= 8)).toBe(true)
+      expect(
+        chunks
+          .map((chunk) => chunk.text)
+          .join(' ')
+          .split(/\s+/)
+      ).toEqual(text.split(/\s+/))
+      expect(chunks.some((chunk) => chunk.text.startsWith('## Usage'))).toBe(true)
+    })
+
+    it.concurrent('keeps a line that exactly fills a chunk whole', async () => {
+      const lines = ['a', 'b', 'c'].map((letter) => `${letter.repeat(19)} ${letter.repeat(20)}`)
+      const chunks = await new TextChunker({ chunkSize: 10 }).chunk(lines.join('\n'))
+
+      expect(chunks.map((chunk) => chunk.text)).toEqual(lines)
     })
   })
 

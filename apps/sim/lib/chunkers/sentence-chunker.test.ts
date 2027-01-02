@@ -64,6 +64,14 @@ describe('SentenceChunker', () => {
     })
   })
 
+  describe('chunk size limit', () => {
+    it.concurrent('counts the spaces that join short sentences', async () => {
+      const chunks = await new SentenceChunker({ chunkSize: 100 }).chunk('Yes! '.repeat(1000))
+
+      expect(Math.max(...chunks.map((chunk) => chunk.tokenCount))).toBe(100)
+    })
+  })
+
   describe('oversized sentence fallback', () => {
     it.concurrent(
       'should chunk a single very long sentence via word-boundary splitting',

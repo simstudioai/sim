@@ -57,4 +57,31 @@ describe('RecursiveChunker', () => {
       }
     })
   })
+
+  describe('recipe separator preservation', () => {
+    it.concurrent('preserves leading keywords in code recipe chunks', async () => {
+      const code = [0, 1, 2]
+        .map((i) => `function load${i}(id) {\n  const row = db.get(id)\n  return row ?? null\n}`)
+        .join('\n\n')
+      const chunks = await new RecursiveChunker({ chunkSize: 25, recipe: 'code' }).chunk(code)
+
+      expect(chunks.map((c) => c.text.split('\n')[0])).toEqual([
+        'function load0(id) {',
+        'function load1(id) {',
+        'function load2(id) {',
+      ])
+    })
+
+    it.concurrent('still drops configured separators where a chunk ends', async () => {
+      const chunks = await new RecursiveChunker({ chunkSize: 5, separators: ['. '] }).chunk(
+        'The first sentence. The second sentence. The third sentence'
+      )
+
+      expect(chunks.map((c) => c.text)).toEqual([
+        'The first sentence',
+        'The second sentence',
+        'The third sentence',
+      ])
+    })
+  })
 })

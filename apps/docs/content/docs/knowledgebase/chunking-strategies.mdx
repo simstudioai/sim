@@ -23,14 +23,14 @@ Set these values when creating a base:
 | Setting | Unit | Default | Range | Behavior |
 | --- | --- | --- | --- | --- |
 | **Max chunk size (tokens)** | Estimated tokens | 1,024 | 100–4,000 | Size target before overlap; splitters can append overlapping text afterward. |
-| **Min chunk size (characters)** | Characters | 100 | 1–2,000 | Minimum fragment size in strategies that apply it; it is not enforced by every splitter. |
+| **Min chunk size (characters)** | Characters | 100 | 1–2,000 | Stored with the base. Splitters do not drop fragments for being shorter than this. |
 | **Overlap (tokens)** | Estimated tokens | 200 | 0–500 | Context repeated between adjacent chunks in strategies that support overlap. |
 
 Overlap must be smaller than max chunk size. Min chunk size must be smaller than max chunk size converted to characters (`maxSize × 4`).
 
 The prose splitters estimate one token as roughly four characters. Tabular chunking uses a denser estimate of roughly three characters per token. These estimates guide splitting; they are not exact model-tokenizer counts.
 
-Text, Recursive, Sentence, and Regex retain small fragments rather than applying the minimum-size filter. Token can filter small windows, with a fallback that retains them when filtering would remove every window. JSON/YAML applies the minimum in some paths; tabular chunking groups rows independently of this setting.
+Every strategy keeps small fragments, such as the last lines of a document, instead of filtering them by the minimum size. The one exception is a JSON/YAML fragment that holds only closing brackets, which is left out.
 
 Overlap increases stored text and can produce similar hits from neighboring chunks. Text, Recursive, and non-strict Regex append overlap after forming chunks, so the final chunk can exceed the base size target. Token uses overlapping windows, and Sentence tries to repeat whole sentences.
 
@@ -59,6 +59,8 @@ It tries larger structural boundaries first and falls back when a piece is too l
 Recursive uses the same approach with a separator hierarchy you provide. For example, split code on `\nclass `, then `\nfunction `, then `\n\n`.
 
 Enter custom separators in the creation form. The v2 API also accepts the built-in `plain`, `markdown`, and `code` recipes through `strategyOptions.recipe` with `strategy: "recursive"`. Use Recursive when your content has markers the Text hierarchy misses.
+
+Text and the built-in recipes keep headings, keywords, and punctuation in the chunks they belong to. Custom separators are delimiters: one that falls between two chunks is removed.
 
 ## Sentence
 
@@ -116,7 +118,7 @@ The prose splitters normalize text before splitting:
 - Three or more newlines become `\n\n`.
 - Tabs become spaces, and repeated spaces collapse to one.
 
-Adjust patterns that depend on the original whitespace. In non-strict mode, content that already fits the size target returns as one chunk without applying the pattern. If an oversized document produces no splits, non-strict mode falls back to word boundaries; strict mode returns it as a single chunk. Fix the pattern before relying on strict record boundaries.
+Adjust patterns that depend on the original whitespace. In non-strict mode, content that already fits the size target returns as one chunk without applying the pattern. If an oversized document produces no splits, non-strict mode falls back to word boundaries; strict mode does the same, without overlap. Fix the pattern before relying on strict record boundaries.
 
 ## One record per chunk
 

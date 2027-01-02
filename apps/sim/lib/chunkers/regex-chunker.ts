@@ -139,9 +139,8 @@ export class RegexChunker {
       const first = segments.next()
       const second = segments.next()
       if (first.done || second.done) {
-        const chunks: string[] = []
-        new ChunkBudget(this.maxChunks).add(chunks, cleaned.trim())
-        logger.info('Regex pattern produced no splits in strict mode, returning single chunk')
+        const chunks = this.expandOversizedSegments([cleaned], new ChunkBudget(this.maxChunks))
+        logger.info('Regex pattern produced no splits in strict mode')
         return buildChunks(chunks, 0)
       }
 

@@ -6,6 +6,7 @@
 export interface ChunkerOptions {
   chunkSize?: number
   chunkOverlap?: number
+  /** The knowledge base's stored minimum. Chunkers keep shorter text rather than drop it. */
   minCharactersPerChunk?: number
   maxChunks?: number
 }

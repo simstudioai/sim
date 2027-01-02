@@ -1,15 +1,12 @@
 import { createLogger } from '@sim/logger'
 import { ChunkBudget } from '@/lib/chunkers/chunk-budget'
 import { MAX_CHUNKING_SEPARATOR_LENGTH, MAX_CHUNKING_SEPARATORS } from '@/lib/chunkers/constants'
+import { splitBySeparators } from '@/lib/chunkers/separator-split'
 import type { Chunk, RecursiveChunkerOptions } from '@/lib/chunkers/types'
 import {
   addOverlap,
   buildChunks,
   cleanText,
-  estimateTokens,
-  hasMultipleNonEmptyLiteralParts,
-  iterateLiteralParts,
-  iterateWordBoundaryChunks,
   resolveChunkerOptions,
   tokensToChars,
 } from '@/lib/chunkers/utils'
@@ -59,7 +56,9 @@ const RECIPES = {
 export class RecursiveChunker {
   private readonly chunkSize: number
   private readonly chunkOverlap: number
-  private readonly separators: string[]
+  private readonly separators: readonly string[]
+  /** Recipe separators are document text; configured ones are delimiters. */
+  private readonly keepSeparators: boolean
   private readonly maxChunks?: number
 
   constructor(options: RecursiveChunkerOptions = {}) {
@@ -89,82 +88,8 @@ export class RecursiveChunker {
       )
     }
 
-    if (usable.length > 0) {
-      this.separators = usable
-    } else {
-      const recipe = options.recipe ?? 'plain'
-      this.separators = [...RECIPES[recipe]]
-    }
-  }
-
-  private splitRecursively(
-    text: string,
-    chunks: string[],
-    budget: ChunkBudget,
-    separatorIndex = 0
-  ): void {
-    const tokenCount = estimateTokens(text)
-
-    if (tokenCount <= this.chunkSize) {
-      if (text.trim()) budget.add(chunks, text)
-      return
-    }
-
-    /**
-     * Advance past separators that do not split this text. Iterating rather
-     * than recursing keeps stack depth independent of the separator count.
-     */
-    let index = separatorIndex
-    let separator = ''
-
-    while (index < this.separators.length) {
-      separator = this.separators[index]
-
-      if (separator === '') {
-        index = this.separators.length
-        break
-      }
-
-      if (hasMultipleNonEmptyLiteralParts(text, separator)) {
-        break
-      }
-
-      index++
-    }
-
-    if (index >= this.separators.length) {
-      const chunkSizeChars = tokensToChars(this.chunkSize)
-      for (const part of iterateWordBoundaryChunks(text, chunkSizeChars)) {
-        budget.add(chunks, part)
-      }
-      return
-    }
-
-    let currentChunk = ''
-
-    for (const part of iterateLiteralParts(text, separator)) {
-      if (!part.trim()) continue
-      const testChunk = currentChunk + (currentChunk ? separator : '') + part
-
-      if (estimateTokens(testChunk) <= this.chunkSize) {
-        currentChunk = testChunk
-      } else {
-        if (currentChunk.trim()) {
-          budget.add(chunks, currentChunk.trim())
-        }
-
-        if (estimateTokens(part) > this.chunkSize) {
-          this.splitRecursively(part, chunks, budget, index + 1)
-          currentChunk = ''
-        } else {
-          currentChunk = part
-        }
-      }
-    }
-
-    if (currentChunk.trim()) {
-      budget.add(chunks, currentChunk.trim())
-    }
+    this.keepSeparators = usable.length === 0
+    this.separators = this.keepSeparators ? RECIPES[options.recipe ?? 'plain'] : usable
   }
 
   async chunk(content: string): Promise<Chunk[]> {
@@ -173,8 +98,12 @@ export class RecursiveChunker {
     }
 
     const cleaned = cleanText(content)
-    let chunks: string[] = []
-    this.splitRecursively(cleaned, chunks, new ChunkBudget(this.maxChunks))
+    let chunks = splitBySeparators(cleaned, {
+      chunkSize: this.chunkSize,
+      separators: this.separators,
+      keepSeparators: this.keepSeparators,
+      budget: new ChunkBudget(this.maxChunks),
+    })
 
     if (this.chunkOverlap > 0) {
       const overlapChars = tokensToChars(this.chunkOverlap)

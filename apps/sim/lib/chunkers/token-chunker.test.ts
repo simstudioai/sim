@@ -16,27 +16,22 @@ describe('TokenChunker', () => {
   })
 
   describe('consistent coverage', () => {
-    it.concurrent('should preserve all words across chunks for longer text', async () => {
-      const chunker = new TokenChunker({ chunkSize: 20, chunkOverlap: 0 })
-      const words = [
-        'alpha',
-        'bravo',
-        'charlie',
-        'delta',
-        'echo',
-        'foxtrot',
-        'golf',
-        'hotel',
-        'india',
-        'juliet',
-      ]
-      const originalText = `${words.join(' is a word and ')} is also a word.`
-      const chunks = await chunker.chunk(originalText)
+    it.concurrent('keeps a short final chunk', async () => {
+      const words = Array.from({ length: 34 }, (_, i) => `word${i}`)
+      const chunks = await new TokenChunker({ chunkSize: 50 }).chunk(words.join(' '))
 
-      const combined = chunks.map((c) => c.text).join(' ')
-      for (const word of words) {
-        expect(combined).toContain(word)
-      }
+      expect(chunks.length).toBeGreaterThan(1)
+      expect(chunks.flatMap((chunk) => chunk.text.split(' '))).toEqual(words)
+    })
+
+    it.concurrent('does not skip text when words are longer than the overlap step', async () => {
+      const words = Array.from({ length: 12 }, (_, i) => `K${i}-${'x'.repeat(300)}-E${i}`)
+      const chunks = await new TokenChunker({ chunkSize: 100, chunkOverlap: 20 }).chunk(
+        words.join(' ')
+      )
+
+      const text = chunks.map((chunk) => chunk.text).join('\n')
+      for (const word of words) expect(text).toContain(word)
     })
   })
 })

@@ -187,6 +187,18 @@ describe('RegexChunker', () => {
       expect(chunks[chunks.length - 1].text).toBe('short')
     })
 
+    it.concurrent('should bound a document the pattern never matches', async () => {
+      const text = Array.from({ length: 100 }, (_, i) => `word${i}`).join(' ')
+      const chunks = await new RegexChunker({
+        pattern: '@@@',
+        chunkSize: 20,
+        strictBoundaries: true,
+      }).chunk(text)
+
+      expect(chunks.every((chunk) => chunk.tokenCount <= 20)).toBe(true)
+      expect(chunks.map((chunk) => chunk.text).join(' ')).toBe(text)
+    })
+
     it.concurrent('should produce non-overlapping startIndex/endIndex metadata', async () => {
       const chunker = new RegexChunker({
         pattern: '\\n\\n',
