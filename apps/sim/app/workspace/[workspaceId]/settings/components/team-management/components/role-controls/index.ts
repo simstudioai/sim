@@ -5,7 +5,7 @@ export {
   SeatClassControl,
   useOrganizationInvitationActions,
   useWorkspaceInvitationActions,
+  removeWorkspaceAccessAction,
   WORKSPACE_ROLE_OPTIONS,
-  workspaceAccessRemovalLockReason,
   WorkspaceRoleControl,
 } from './role-controls'

@@ -21,7 +21,7 @@ import type {
   RosterPendingInvitation,
   RosterWorkspaceAccess,
 } from '@/lib/api/contracts/organization'
-import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { deleteAction, disabledBy } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { RoleSelect } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-select/role-select'
 import {
   useCancelWorkspaceInvitation,
@@ -162,7 +162,7 @@ export function SeatClassControl({ organizationId, member, canManage }: SeatClas
  * Why a person cannot be removed from one workspace, or `null`: their own member workspace goes
  * with the organization membership, and a derived admin stays until its source changes.
  */
-export function workspaceAccessRemovalLockReason(
+function workspaceAccessRemovalLockReason(
   access: RosterWorkspaceAccess,
   isTeamWorkspaceAdmin: boolean | undefined
 ): string | null {
@@ -172,6 +172,18 @@ export function workspaceAccessRemovalLockReason(
   return workspaceMemberRemovalLockReason({
     isOrgAdmin: isTeamWorkspaceAdmin === true,
     isBilledAccount: access.isBilledAccount,
+  })
+}
+
+/** The Remove row action for one workspace access, disabled with the reason when it is locked. */
+export function removeWorkspaceAccessAction(
+  access: RosterWorkspaceAccess,
+  isTeamWorkspaceAdmin: boolean | undefined,
+  onRemove: () => void
+) {
+  return deleteAction(onRemove, {
+    label: 'Remove',
+    ...disabledBy(workspaceAccessRemovalLockReason(access, isTeamWorkspaceAdmin) ?? undefined),
   })
 }
 

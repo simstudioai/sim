@@ -24,13 +24,12 @@ import { rosterMemberWorkspaceAccess } from '@/lib/organizations/application/mem
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
-import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import {
   InvitationGrantControl,
+  removeWorkspaceAccessAction,
   useOrganizationInvitationActions,
   useWorkspaceInvitationActions,
-  workspaceAccessRemovalLockReason,
   WorkspaceRemovalDialog,
   type WorkspaceRemovalTarget,
   WorkspaceRoleControl,
@@ -220,9 +219,6 @@ function PersonRow({
     (entry) => entry.workspaceId === workspaceId
   )
   const status = member.suspendedAt ? 'Deactivated' : member.role === 'external' ? 'External' : null
-  const removalLock = access
-    ? workspaceAccessRemovalLockReason(access, member.isTeamWorkspaceAdmin)
-    : null
 
   return (
     <MemberRow
@@ -246,11 +242,7 @@ function PersonRow({
         isSelf || !access
           ? []
           : [
-              deleteAction(onRemove, {
-                label: 'Remove',
-                disabled: removalLock !== null,
-                disabledReason: removalLock ?? undefined,
-              }),
+              removeWorkspaceAccessAction(access, member.isTeamWorkspaceAdmin, onRemove),
             ]
       }
     />

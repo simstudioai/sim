@@ -43,8 +43,8 @@ import { ManageCreditsModal } from '@/app/workspace/[workspaceId]/settings/compo
 import {
   MemberRemovalDialog,
   OrganizationRoleControl,
+  removeWorkspaceAccessAction,
   SeatClassControl,
-  workspaceAccessRemovalLockReason,
   WorkspaceRemovalDialog,
   type WorkspaceRemovalTarget,
   WorkspaceRoleControl,
@@ -222,80 +222,71 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
               ) : undefined
             }
           >
-            {workspaces.map((access) => {
-              const removalLock = workspaceAccessRemovalLockReason(
-                access,
-                member.isTeamWorkspaceAdmin
-              )
-              return (
-                <ActivityRow
-                  key={access.workspaceId}
-                  readOnly
-                  title={
-                    <Link
-                      href={routes.workspacePeople(access.workspaceId)}
-                      prefetch={false}
-                      className={cn('block min-w-0', titleLinkClass)}
-                    >
-                      <OverflowText
-                        label={access.workspaceName}
-                        focusTarget='nearest-interactive'
-                      />
-                    </Link>
-                  }
-                  actions={
-                    <>
-                      <WorkspaceRoleControl
-                        organizationId={organizationId}
-                        userId={member.userId}
-                        access={access}
-                        canManage={canManage}
-                        isSelf={isSelf}
-                      />
-                      <SettingsRowActions
-                        subject={access.workspaceName}
-                        actions={[
-                          openLinkAction(`/workspace/${access.workspaceId}`, 'Open workspace'),
-                          ...(canViewAccess
-                            ? [
-                                openLinkAction(
-                                  getOrganizationSettingsHref(
-                                    organizationId,
-                                    'grants',
-                                    new URLSearchParams({
-                                      'access-user': member.userId,
-                                      'access-workspace': access.workspaceId,
-                                    })
-                                  ),
-                                  'Check access'
+            {workspaces.map((access) => (
+              <ActivityRow
+                key={access.workspaceId}
+                readOnly
+                title={
+                  <Link
+                    href={routes.workspacePeople(access.workspaceId)}
+                    prefetch={false}
+                    className={cn('block min-w-0', titleLinkClass)}
+                  >
+                    <OverflowText
+                      label={access.workspaceName}
+                      focusTarget='nearest-interactive'
+                    />
+                  </Link>
+                }
+                actions={
+                  <>
+                    <WorkspaceRoleControl
+                      organizationId={organizationId}
+                      userId={member.userId}
+                      access={access}
+                      canManage={canManage}
+                      isSelf={isSelf}
+                    />
+                    <SettingsRowActions
+                      subject={access.workspaceName}
+                      actions={[
+                        openLinkAction(`/workspace/${access.workspaceId}`, 'Open workspace'),
+                        ...(canViewAccess
+                          ? [
+                              openLinkAction(
+                                getOrganizationSettingsHref(
+                                  organizationId,
+                                  'grants',
+                                  new URLSearchParams({
+                                    'access-user': member.userId,
+                                    'access-workspace': access.workspaceId,
+                                  })
                                 ),
-                              ]
-                            : []),
-                          ...(isSelf
-                            ? []
-                            : [
-                                deleteAction(
-                                  () =>
-                                    setRemovingFrom({
-                                      userId: member.userId,
-                                      name: displayName,
-                                      workspaceId: access.workspaceId,
-                                      workspaceName: access.workspaceName,
-                                    }),
-                                  {
-                                    label: 'Remove',
-                                    disabled: removalLock !== null,
-                                    disabledReason: removalLock ?? undefined,
-                                  }
-                                ),
-                              ]),
-                        ]}
-                      />
-                    </>
-                  }
-                />
-              )
-            })}
+                                'Check access'
+                              ),
+                            ]
+                          : []),
+                        ...(isSelf
+                          ? []
+                          : [
+                              removeWorkspaceAccessAction(
+                                access,
+                                member.isTeamWorkspaceAdmin,
+                                () =>
+                                  setRemovingFrom({
+                                    userId: member.userId,
+                                    name: displayName,
+                                    workspaceId: access.workspaceId,
+                                    workspaceName: access.workspaceName,
+                                  })
+                              ),
+                            ]),
+                      ]}
+                    />
+                  </>
+                }
+              />
+            ))}
           </SettingsList>
         )}
 
