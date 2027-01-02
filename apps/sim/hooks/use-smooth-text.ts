@@ -159,6 +159,14 @@ export function useSmoothText(
     }
   }
 
+  // Move the cursor, not just the returned string, so a running frame loop stops and turning reduced
+  // motion off later keeps the text already shown.
+  if (reduceMotion && effectiveRevealed < content.length) {
+    effectiveRevealed = content.length
+    revealedRef.current = content.length
+    setRevealed(content.length)
+  }
+
   if (
     isStreaming &&
     !prevIsStreamingRef.current &&
@@ -259,7 +267,7 @@ export function useSmoothText(
       }
     }
 
-    if (hasBacklog && !reduceMotion && rafRef.current === null) {
+    if (hasBacklog && rafRef.current === null) {
       lastFrameAtRef.current = performance.now()
       publishBudgetMsRef.current = 0
       rafRef.current = requestAnimationFrame(run)
@@ -276,6 +284,6 @@ export function useSmoothText(
     []
   )
 
-  if (reduceMotion || effectiveRevealed >= content.length) return content
+  if (effectiveRevealed >= content.length) return content
   return content.slice(0, effectiveRevealed)
 }
