@@ -509,9 +509,12 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   )
 })
 
-type TurnAnnouncement = { phase: 'quiet' } | { phase: 'responding' } | { phase: 'ended'; messageId?: string }
+type TurnAnnouncement =
+  | { phase: 'quiet' }
+  | { phase: 'responding' }
+  | { phase: 'ended'; messageId?: string }
 
-/** What a finished turn says: stopped, replied, or nothing when it failed, as its notification speaks. */
+/** A finished turn's outcome. A failure says nothing here: its notification already speaks. */
 function turnOutcome(message: ChatMessage | undefined): string {
   if (message?.role !== 'assistant') return ''
   const blocks = message.contentBlocks ?? EMPTY_BLOCKS
@@ -519,18 +522,17 @@ function turnOutcome(message: ChatMessage | undefined): string {
   return assistantMessageHasRenderableContent(blocks, message.content ?? '') ? 'Sim replied' : ''
 }
 
+interface TurnStatusProps {
+  isSending: boolean
+  lastMessage: ChatMessage | undefined
+}
+
 /**
  * The chat's one status region. It is mounted empty and only speaks on a turn's start and end, so
  * a screen reader hears when Sim starts responding and how the turn ended, never the streamed
  * text. The outcome is read from the live last message, because a stop marks it a render later.
  */
-function TurnStatus({
-  isSending,
-  lastMessage,
-}: {
-  isSending: boolean
-  lastMessage: ChatMessage | undefined
-}) {
+function TurnStatus({ isSending, lastMessage }: TurnStatusProps) {
   const [wasSending, setWasSending] = useState(isSending)
   const [announcement, setAnnouncement] = useState<TurnAnnouncement>({ phase: 'quiet' })
   if (isSending !== wasSending) {
