@@ -1274,10 +1274,13 @@ describe('useChat remount send recovery', () => {
       let stopped!: Promise<void>
       await act(async () => {
         stopped = getResult().stopGeneration()
-        void stopped.catch(() => {})
         await vi.advanceTimersByTimeAsync(31_000)
       })
-      await expect(stopped).rejects.toThrow('Operation deadline expired')
+      await expect(stopped).resolves.toBeUndefined()
+      expect(getResult().error).toEqual({
+        title: "Couldn't stop previous response",
+        description: 'Operation deadline expired',
+      })
       await act(async () => {
         await getResult().sendMessage('Do not create a second chat')
       })
@@ -3023,21 +3026,14 @@ describe('useChat remount send recovery', () => {
           message.contentBlocks?.some((block) => block.type === 'task')
         )
       )
-      let stopOutcome: 'pending' | 'success' | 'failed' = 'pending'
-      let stopError: unknown
+      let stopOutcome: 'pending' | 'settled' = 'pending'
       let stopping: Promise<void> = Promise.resolve()
       await act(async () => {
         stopping = getResult()
           .stopGeneration()
-          .then(
-            () => {
-              stopOutcome = 'success'
-            },
-            (error) => {
-              stopOutcome = 'failed'
-              stopError = error
-            }
-          )
+          .then(() => {
+            stopOutcome = 'settled'
+          })
       })
       try {
         await waitFor(() => persistenceStarted && abortAttempts === 1)
@@ -3052,10 +3048,11 @@ describe('useChat remount send recovery', () => {
         })
       }
       expect(abortAttempts).toBe(2)
-      expect(stopOutcome).toBe(retryFails ? 'failed' : 'success')
-      if (retryFails) {
-        expect(stopError).toMatchObject({ message: 'Stop service unavailable' })
-      }
+      /** A failed Stop is reported as the chat's error; the caller's promise never rejects. */
+      expect(stopOutcome).toBe('settled')
+      expect(getResult().error).toEqual(
+        retryFails ? { title: "Couldn't stop previous response" } : null
+      )
     }
   )
 
@@ -3550,9 +3547,11 @@ describe('useChat remount send recovery', () => {
     })
     await waitFor(() => state.postBodies.length === 1)
     await act(async () => {
-      await expect(getResult().stopGeneration()).rejects.toThrow(
-        'The previous response is still stopping'
-      )
+      await getResult().stopGeneration()
+    })
+    expect(getResult().error).toEqual({
+      title: "Couldn't stop previous response",
+      description: 'The previous response is still stopping',
     })
     expect(state.abortBodies).toHaveLength(2)
     expect(state.abortBodies[0]).toEqual({
