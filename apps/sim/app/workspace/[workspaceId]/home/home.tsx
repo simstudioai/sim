@@ -436,6 +436,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
             chatId={resolvedChatId}
             onContextAdd={handleContextAdd}
             onWorkspaceResourceSelect={handleWorkspaceResourceSelect}
+            onShowResource={addResourceFromUser}
             draftScopeKey={draftScopeKey}
             animateInput={isInputEntering}
             onInputAnimationEnd={isInputEntering ? () => setIsInputEntering(false) : undefined}

@@ -99,6 +99,7 @@ import type {
   ChatMessageContext,
   ContentBlock,
   FileAttachmentForApi,
+  MothershipResource,
   QueuedMessage,
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
@@ -157,6 +158,8 @@ interface MothershipChatProps {
   onViewSources?: (messageId: string, requestId?: string) => void
   onNavigateToChat?: (chatId: string) => void
   onWorkspaceResourceSelect?: (resource: WorkspaceResourceRef) => void
+  /** Shows a resource in this chat's resource panel, when it has one. */
+  onShowResource?: (resource: MothershipResource) => void
   draftScopeKey?: string
   /** Keeps the live composer mounted when a pending conversation receives its durable ID. */
   composerKey?: string
@@ -619,6 +622,7 @@ export function MothershipChat({
   onViewSources,
   onNavigateToChat,
   onWorkspaceResourceSelect,
+  onShowResource,
   draftScopeKey,
   composerKey,
   fileDropTarget,
@@ -1178,6 +1182,7 @@ export function MothershipChat({
       onViewSources={onViewSources}
       onNavigateToChat={onNavigateToChat}
       onWorkspaceResourceSelect={onWorkspaceResourceSelect}
+      onShowResource={onShowResource}
     >
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- catches the find shortcuts as they bubble from anywhere in the chat */}
       <div

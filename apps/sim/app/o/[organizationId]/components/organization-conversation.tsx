@@ -557,6 +557,7 @@ function OrganizationConversationContent({
             chatId={chat.resolvedChatId}
             composer={composer}
             onWorkspaceResourceSelect={requestMode !== 'assistant' ? selectResource : undefined}
+            onShowResource={addResource}
             initialScrollBlocked={!panelOptions && panel.initialScrollBlocked}
             active={active && (embedded || !panel.isPanelFullscreen)}
           />

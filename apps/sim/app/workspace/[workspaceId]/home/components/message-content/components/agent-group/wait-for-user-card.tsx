@@ -131,7 +131,19 @@ interface TerminalHandoffCardProps {
  */
 export function TerminalHandoffCard({ terminalId, reason, waiting }: TerminalHandoffCardProps) {
   const [handedBack, setHandedBack] = useState(false)
-  const { onWorkspaceResourceSelect } = useChatSurface()
+  const { onShowResource } = useChatSurface()
+
+  /** The shell may have closed while the card waited, so its tab opens only once it switched. */
+  const openTerminal = async () => {
+    try {
+      await switchTerminal(terminalId)
+    } catch {
+      toast.error("Couldn't open terminal")
+      return
+    }
+    onShowResource?.({ type: 'terminal', id: terminalResourceId(terminalId), title: 'Terminal' })
+    requestTerminalFocus(terminalId)
+  }
   // Outside the desktop app there is no shell to hand back; history still recaps.
   if (waiting && !isTerminalAvailable()) return null
 
@@ -147,15 +159,7 @@ export function TerminalHandoffCard({ terminalId, reason, waiting }: TerminalHan
       doneSent={handedBack}
       reveal={{
         label: 'Open terminal',
-        onClick: () => {
-          void switchTerminal(terminalId).catch(() => toast.error("Couldn't open terminal"))
-          onWorkspaceResourceSelect({
-            type: 'terminal',
-            id: terminalResourceId(terminalId),
-            title: 'Terminal',
-          })
-          requestTerminalFocus(terminalId)
-        },
+        onClick: () => void openTerminal(),
       }}
     />
   )
