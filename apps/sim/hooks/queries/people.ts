@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { isRefusedReadError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getPeopleGraphContract,
@@ -52,12 +52,18 @@ export function usePeople(
   })
 }
 
+/** Retries a failed read once, never one the server refused: retrying can't change the answer. */
+function retryUnlessRefused(failures: number, error: unknown) {
+  return !isRefusedReadError(error) && failures < 1
+}
+
 /** The whole organization's reporting structure, for the People chart. */
 export function usePeopleGraph(organizationId: string) {
   return useQuery({
     queryKey: peopleKeys.graph(organizationId),
     queryFn: ({ signal }) =>
       requestJson(getPeopleGraphContract, { params: { id: organizationId }, signal }),
+    retry: retryUnlessRefused,
     staleTime: PEOPLE_GRAPH_STALE_TIME,
   })
 }
@@ -68,7 +74,7 @@ export function usePerson(organizationId: string, memberId: string) {
     queryFn: ({ signal }) =>
       requestJson(getPersonContract, { params: { id: organizationId, memberId }, signal }),
     refetchInterval: VISIBLE_PROFILE_REFRESH_MS,
-    retry: (failures, error) => !(isApiClientError(error) && error.status === 404) && failures < 1,
+    retry: retryUnlessRefused,
     staleTime: PEOPLE_STALE_TIME,
   })
 }
