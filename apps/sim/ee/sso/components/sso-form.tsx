@@ -309,7 +309,11 @@ function SSOFormContent({
       {emailPasswordEnabled && (
         <>
           <AuthDivider label='Or continue with' />
-          <AuthLinkButton href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} fullWidth>
+          <AuthLinkButton
+            href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`}
+            variant='provider'
+            fullWidth
+          >
             Sign in with email
           </AuthLinkButton>
         </>
