@@ -10,7 +10,8 @@
  *   that binds no such name, anywhere in `apps/sim` outside `scripts/`, and in emcn. A mutation
  *   named `confirm` is a local binding and is not counted.
  * - `clipboard-direct` (`sim-styling.md` "The sanctioned forms"): an `apps/sim` module (outside
- *   `scripts/`) writes with `navigator.clipboard.writeText`/`write` instead of emcn's
+ *   `scripts/`) writes with `navigator.clipboard.writeText`/`write` (or through
+ *   `window.navigator` / `globalThis.navigator`) instead of emcn's
  *   `writeTextToClipboard` / `useCopyToClipboard`, which own the Safari deferred-content path and
  *   the fallback. Reading (`readText`) is not counted.
  * - `blob-download` (`sim-components.md`): an `apps/sim` module other than
@@ -77,6 +78,18 @@ const FIXES = {
 type BrowserRule = keyof typeof FIXES
 type Violation = SourceViolation<BrowserRule>
 
+/** `navigator`, or `window.navigator` / `globalThis.navigator` / `self.navigator`. */
+function isNavigator(node: Node | undefined): boolean {
+  if (node?.type === 'Identifier') return node.name === 'navigator'
+  if (!node || !isMemberExpression(node) || node.computed) return false
+  const owner = unwrap(node.object as Node)
+  return (
+    (node.property as Node).name === 'navigator' &&
+    owner?.type === 'Identifier' &&
+    ['window', 'globalThis', 'self'].includes(owner.name as string)
+  )
+}
+
 function findDirectClipboardWrites(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
@@ -88,8 +101,7 @@ function findDirectClipboardWrites(file: string, program: Node): Violation[] {
       object &&
       isMemberExpression(object) &&
       !object.computed &&
-      (object.object as Node).type === 'Identifier' &&
-      (object.object as Node).name === 'navigator' &&
+      isNavigator(unwrap(object.object as Node)) &&
       (object.property as Node).name === 'clipboard'
     ) {
       violations.push({

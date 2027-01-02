@@ -16,6 +16,16 @@ describe('clipboard-direct', () => {
     expect(lines('apps/sim/components/ui/copy.tsx', source, 'clipboard-direct')).toEqual([1])
   })
 
+  it('reads navigator through window, globalThis and self', () => {
+    const source = [
+      'await window.navigator.clipboard.writeText(id)',
+      'await globalThis.navigator.clipboard.write([item])',
+      'await self.navigator?.clipboard.writeText(id)',
+      'await frame.navigator.clipboard.writeText(id)',
+    ].join('\n')
+    expect(lines('apps/sim/components/ui/copy.tsx', source, 'clipboard-direct')).toEqual([1, 2, 3])
+  })
+
   it('leaves reads, the emcn helper, scripts and tests alone', () => {
     const write = 'await navigator.clipboard.writeText(id)'
     expect(
