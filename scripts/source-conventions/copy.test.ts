@@ -241,6 +241,32 @@ describe('toast-title-only', () => {
   })
 })
 
+describe('toast-duration', () => {
+  const HOOK = 'apps/sim/hooks/queries/tables.ts'
+
+  it('flags a literal duration on any toast form, in either branch of conditional options', () => {
+    const source = [
+      'toastError("Couldn\'t add column", error, { duration: 5000 })',
+      'toast.error("Couldn\'t undo", { description: reason, duration: 10_000 })',
+      "toast.success('Link copied', { duration: 2000 })",
+      "toast({ message: 'Saved', duration: 3000 })",
+      'toastError(title, error, limited ? { action: upgrade } : { duration: 5000 })',
+    ].join('\n')
+    expect(lines(HOOK, source, 'toast-duration')).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('leaves a persistent toast, a named duration, the defaults and non-toast durations alone', () => {
+    const source = [
+      'toastError("Couldn\'t save test", failure, { id, duration: 0 })',
+      'toast.warning(title, { description, action, duration: BLOCKED_TOAST_MS })',
+      "toast.info('Uploading…', { duration: 0 })",
+      'toast.error("Couldn\'t move table", { description })',
+      'fitViewToBounds({ padding: 0.15, duration: 600 })',
+    ].join('\n')
+    expect(hits(HOOK, source, 'toast-duration')).toEqual([])
+  })
+})
+
 describe('ui-copy', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 

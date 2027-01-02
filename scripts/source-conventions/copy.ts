@@ -156,8 +156,11 @@
  *   `countLabel` writes counted nouns.
  * - `toast-shape` (`sim-ui-copy.md` "Toast"), anywhere in `apps/sim`: a toast other than a
  *   warning whose title reports `${a} of ${b}` (a partial result), and a `toast.success`
- *   title that reads as a sentence (`is now`, `has been`, `was`, `is off`). A toast's `duration` is
- *   not read.
+ *   title that reads as a sentence (`is now`, `has been`, `was`, `is off`).
+ * - `toast-duration` (`sim-ui-copy.md` "Toast"), every non-test file: a toast (any form, either
+ *   branch of conditional options) whose `duration` is a number literal other than `0`. The
+ *   provider already times each kind (10s for an error or warning, 5s for the rest), so a literal
+ *   either repeats that default or is a deliberate hold that needs a named constant saying why.
  * - `column-header` (`sim-ui-copy.md` "Wording"): in a `…columns.ts` file under `apps/sim/app`, a
  *   column whose literal `id` is `owner`, `updated` or `name` and whose literal `header` is not
  *   `Owner`, `Last updated` or `Name`, so every list heads the same column the same way.
@@ -236,6 +239,8 @@ const FIXES = {
     'Word a client error\'s message as copy (`Couldn\'t <verb> <noun>`, no trailing period), since `getUserFacingErrorMessage` shows it as written; or drop the message from the UI (.claude/rules/sim-ui-copy.md "Inline error").',
   'count-label':
     'Write a counted noun with `countLabel(count, one, many?)` from `@/lib/core/utils/count-label`, never a hand-rolled plural, `(s)` or a local `plural` helper (.claude/rules/sim-ui-copy.md "Wording").',
+  'toast-duration':
+    'Drop the `duration`: the provider dismisses an error or warning after 10s and any other toast after 5s. Keep `0` for a toast that must stay, and name any other hold as a constant that says why (`BLOCKED_TOAST_MS`) (.claude/rules/sim-ui-copy.md "Toast").',
   'toast-shape':
     'Raise a partial result (`N of M …`) as `toast.warning`, and word a success toast `<Noun> <past participle>` (.claude/rules/sim-ui-copy.md "Toast").',
   'hand-rolled-state':
@@ -364,6 +369,8 @@ interface ToastCall {
   title: Node | undefined
   /** The options object, when written in place (a plain `toast({…})`'s only argument). */
   options: Node | undefined
+  /** The options argument as written, object or not (`cond ? { action } : undefined`). */
+  optionsArg: Node | undefined
 }
 
 function hasProperty(options: Node, name: string): Node | undefined {
@@ -381,12 +388,24 @@ function toastCall(node: Node): ToastCall | undefined {
   const callee = node.callee as Node
   const args = node.arguments as Node[]
   if (callee.type === 'Identifier' && callee.name === 'toastError') {
-    return { callee: 'toastError', variant: 'error', title: args[0], options: undefined }
+    return {
+      callee: 'toastError',
+      variant: 'error',
+      title: args[0],
+      options: undefined,
+      optionsArg: args[2],
+    }
   }
   if (callee.type === 'Identifier' && callee.name === 'toast') {
     const options = unwrap(args[0])
     if (options?.type !== 'ObjectExpression') {
-      return { callee: 'toast', variant: undefined, title: undefined, options: undefined }
+      return {
+        callee: 'toast',
+        variant: undefined,
+        title: undefined,
+        options: undefined,
+        optionsArg: args[0],
+      }
     }
     const variant = hasProperty(options, 'variant')
     return {
@@ -394,6 +413,7 @@ function toastCall(node: Node): ToastCall | undefined {
       variant: variant ? stringValue(unwrap(variant.value as Node)) : 'default',
       title: hasProperty(options, 'message')?.value as Node | undefined,
       options,
+      optionsArg: options,
     }
   }
   if (
@@ -412,6 +432,7 @@ function toastCall(node: Node): ToastCall | undefined {
     variant: method,
     title: args[0],
     options: options?.type === 'ObjectExpression' ? options : undefined,
+    optionsArg: args[1],
   }
 }
 
@@ -2088,6 +2109,39 @@ function findToastShapes(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** The option objects a toast may receive: the argument itself, or each branch of a conditional. */
+function optionObjects(node: Node | undefined): Node[] {
+  const current = unwrap(node)
+  if (current?.type === 'ObjectExpression') return [current]
+  if (current?.type === 'ConditionalExpression') {
+    return [
+      ...optionObjects(current.consequent as Node),
+      ...optionObjects(current.alternate as Node),
+    ]
+  }
+  return []
+}
+
+/** A toast whose `duration` is a number literal other than `0` (a default retyped, or an unnamed hold). */
+function findToastDurations(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    const call = toastCall(node)
+    if (!call) return
+    for (const options of optionObjects(call.optionsArg)) {
+      const duration = unwrap(hasProperty(options, 'duration')?.value as Node | undefined)
+      if (duration?.type !== 'NumericLiteral' || duration.value === 0) continue
+      violations.push({
+        rule: 'toast-duration',
+        file,
+        line: lineOf(node),
+        detail: `${call.callee} duration ${duration.value}`,
+      })
+    }
+  })
+  return violations
+}
+
 /**
  * A query hook's destructured fields by local name, from the hook call (`const { refetch, isFetching }
  * = useThing()`) or from a variable bound to one (`const q = useThing(); const { refetch } = q`).
@@ -2443,6 +2497,10 @@ const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) => f.inSim && !f.test && /\btoast(?:Error)?\b/.test(f.source),
     find: (f, program) => findToastShapes(f.path, program),
+  },
+  {
+    wants: (f) => !f.test && /\btoast(?:Error)?\b/.test(f.source) && f.source.includes('duration'),
+    find: (f, program) => findToastDurations(f.path, program),
   },
   {
     wants: (f) => f.chrome && f.tsx && f.source.includes('<EmptyLine'),
