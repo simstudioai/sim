@@ -3,8 +3,20 @@ import {
   createCredentialGroupMcpConnectorBodySchema,
   credentialGroupOAuthCallbackQuerySchema,
 } from '@/lib/api/contracts/credential-groups'
+import { MANAGED_MCP_CONNECTORS } from '@/lib/credential-groups/managed-mcp-connectors'
 
 describe('credential group contracts', () => {
+  it.each(
+    Object.values(MANAGED_MCP_CONNECTORS)
+      .filter((connector) => 'url' in connector)
+      .map((connector) => connector.id)
+  )('lets the catalog add %s by ID without accepting an endpoint override', (connectorId) => {
+    const body = { connectorId }
+    expect(createCredentialGroupMcpConnectorBodySchema.parse(body)).toEqual(body)
+    const override = { ...body, url: 'https://other.example.com/mcp' }
+    expect(createCredentialGroupMcpConnectorBodySchema.safeParse(override).success).toBe(false)
+  })
+
   it('accepts an Atlassian-sized authorization code', () => {
     const parsed = credentialGroupOAuthCallbackQuerySchema.safeParse({
       state: `cg_${'a'.repeat(36)}`,

@@ -2,6 +2,7 @@ import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-g
 import { DEFAULT_HEX_HOST, normalizeHexHost } from '@/tools/hex/utils'
 
 export const MANAGED_MCP_CONNECTOR_IDS = [
+  'atomicmail',
   'fireflies',
   'granola',
   'hex',
@@ -58,6 +59,13 @@ export type ManagedMcpConnector =
   | FixedPreregisteredManagedMcpConnector
 
 export const MANAGED_MCP_CONNECTORS = {
+  atomicmail: {
+    id: 'atomicmail',
+    name: 'Atomic Mail',
+    description: 'Search your inbox, read email and reply in the same thread',
+    url: 'https://mcp.atomicmail.ai/mcp',
+    oauthClientRegistration: 'dynamic',
+  },
   hex: {
     id: 'hex',
     name: 'Hex',

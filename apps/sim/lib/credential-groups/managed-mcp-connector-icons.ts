@@ -1,4 +1,5 @@
 import {
+  AtomicMailIcon,
   CodaIcon,
   DatabricksIcon,
   FirefliesIcon,
@@ -13,6 +14,7 @@ import {
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
 
 const MANAGED_MCP_CONNECTOR_ICONS = {
+  atomicmail: AtomicMailIcon,
   fireflies: FirefliesIcon,
   granola: GranolaIcon,
   hex: HexIcon,
