@@ -559,6 +559,7 @@ export function WorkflowSidebarBody({
                 autoComplete='off'
                 error={Boolean(nameMessage)}
                 aria-invalid={nameMessage ? true : undefined}
+                aria-required
               />
               <SidebarFieldError>{nameMessage}</SidebarFieldError>
             </div>
@@ -622,6 +623,7 @@ export function WorkflowSidebarBody({
         <div className='flex flex-col gap-2'>
           <RequiredLabel>Workflow</RequiredLabel>
           <ChipCombobox
+            aria-required
             options={
               workflows
                 ?.filter((workflow) => workflow.isDeployed)
@@ -646,6 +648,7 @@ export function WorkflowSidebarBody({
         <div className='flex flex-col gap-2'>
           <RequiredLabel>{isEditOutputMode ? 'Output' : 'Output columns'}</RequiredLabel>
           <ChipCombobox
+            aria-required
             multiSelect={!outputPickerSingleSelect}
             searchable
             searchPlaceholder='Search outputs…'

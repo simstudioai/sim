@@ -5,7 +5,8 @@ import { Chip, FieldError, Label } from '@sim/emcn'
 
 /**
  * Field label with a trailing required marker, matching the sidebar field
- * rhythm shared by the column-config and workflow sidebars.
+ * rhythm shared by the column-config and workflow sidebars. The caller sets
+ * `aria-required` on the paired control.
  */
 export function RequiredLabel({
   htmlFor,

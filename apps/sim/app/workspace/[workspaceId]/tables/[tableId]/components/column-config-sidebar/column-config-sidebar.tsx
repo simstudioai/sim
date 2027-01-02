@@ -283,6 +283,7 @@ function ColumnConfigBody({
               autoComplete='off'
               error={Boolean(nameMessage)}
               aria-invalid={nameMessage ? true : undefined}
+              aria-required
             />
             <SidebarFieldError>{nameMessage}</SidebarFieldError>
           </div>
@@ -309,6 +310,7 @@ function ColumnConfigBody({
                   value={typeInput}
                   onChange={setTypeInput}
                   aria-label='Type'
+                  aria-required
                   align='start'
                   fullWidth
                 />
@@ -327,6 +329,7 @@ function ColumnConfigBody({
                   onChange={setCurrencyInput}
                   placeholder='Select currency'
                   aria-label='Currency'
+                  aria-required
                   searchable
                   searchPlaceholder='Search currencies…'
                   align='start'
