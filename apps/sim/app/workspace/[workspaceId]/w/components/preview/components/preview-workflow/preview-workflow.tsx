@@ -13,7 +13,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
-import { cn } from '@sim/emcn'
+import { cn, prefersReducedMotion } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import {
   BLOCK_Z_BASE,
@@ -135,7 +135,7 @@ function FitViewOnChange({ nodeIds, fitPadding, containerRef }: FitViewOnChangeP
     lastNodeIdsRef.current = nodeIds
 
     const timeoutId = setTimeout(() => {
-      fitView({ padding: fitPadding, duration: 200 })
+      fitView({ padding: fitPadding, duration: prefersReducedMotion() ? 0 : 200 })
     }, 50)
     return () => clearTimeout(timeoutId)
   }, [nodeIds, fitPadding, fitView])
@@ -149,7 +149,7 @@ function FitViewOnChange({ nodeIds, fitPadding, containerRef }: FitViewOnChangeP
     const resizeObserver = new ResizeObserver(() => {
       if (timeoutId) clearTimeout(timeoutId)
       timeoutId = setTimeout(() => {
-        fitView({ padding: fitPadding, duration: 150 })
+        fitView({ padding: fitPadding, duration: prefersReducedMotion() ? 0 : 150 })
       }, 100)
     })
 

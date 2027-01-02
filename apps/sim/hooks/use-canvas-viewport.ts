@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react'
+import { prefersReducedMotion } from '@sim/emcn'
 import { BLOCK_DIMENSIONS } from '@sim/workflow-renderer'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import { getPanelWidth, getTerminalHeight } from '@/lib/workflows/layout'
@@ -208,7 +209,10 @@ export function useCanvasViewport(
       const x = visibleCenterX - contentCenterX * zoom
       const y = visibleCenterY - contentCenterY * zoom
 
-      reactFlowInstance.setViewport({ x, y, zoom }, { duration })
+      reactFlowInstance.setViewport(
+        { x, y, zoom },
+        { duration: prefersReducedMotion() ? 0 : duration }
+      )
     },
     [reactFlowInstance, stableOptions]
   )

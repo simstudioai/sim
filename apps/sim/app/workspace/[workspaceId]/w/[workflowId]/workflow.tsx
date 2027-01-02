@@ -15,7 +15,7 @@ import {
   useReactFlow,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { cn, toast, useToast } from '@sim/emcn'
+import { cn, prefersReducedMotion, toast, useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { omit } from '@sim/utils/object'
@@ -3625,7 +3625,7 @@ const WorkflowContent = React.memo(
               nextPendingConnect.position.y,
               {
                 zoom: currentZoom,
-                duration: CONNECTION_BLOCK_SELECTOR_FOCUS_DURATION_MS,
+                duration: prefersReducedMotion() ? 0 : CONNECTION_BLOCK_SELECTOR_FOCUS_DURATION_MS,
               }
             )
           })
@@ -4388,7 +4388,7 @@ const WorkflowContent = React.memo(
           const targetZoom = Math.max(currentZoom, 1)
           reactFlowInstance.setCenter(position.x + nodeWidth / 2, position.y + nodeHeight / 2, {
             zoom: targetZoom,
-            duration: durationMs,
+            duration: prefersReducedMotion() ? 0 : durationMs,
           })
           onFocusStart?.()
         }
