@@ -765,9 +765,14 @@ describe('touch-size', () => {
     ])
   })
 
+  it('flags a size-11 whose coarse-pointer variant is followed by another variant', () => {
+    const source = "const a = <Button className='pointer-coarse:max-md:size-11' />"
+    expect(hits(FILE, source, 'touch-size')).toEqual(['pointer-coarse:max-md:size-11'])
+  })
+
   it("leaves other touch sizing, plain sizes and emcn's own source alone", () => {
     const source =
-      "const a = 'size-11 max-md:size-11 pointer-coarse:h-11 pointer-coarse:min-h-11 pointer-coarse:size-12'"
+      "const a = 'size-11 max-md:size-11 pointer-coarse:h-11 pointer-coarse:min-h-11 pointer-coarse:size-12 pointer-coarse:after:size-11'"
     expect(hits(FILE, source, 'touch-size')).toEqual([])
     expect(
       hits(

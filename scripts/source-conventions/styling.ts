@@ -95,7 +95,8 @@
  *   `Combobox`) is not a disclosure and is allowed; so are the chevrons in
  *   `CHEVRON_NOT_DISCLOSURE`. UI modules and the shells only; emcn's own source is not read.
  * - `touch-size` (`.claude/rules/emcn-components.md` → touch targets): a `pointer-coarse:size-11`
- *   class, under any other variants. emcn sizes its controls for touch itself: a labelled chip
+ *   class, under any other variants in any order (an `after:`/`before:` one sizes an invisible hit
+ *   area, not the box, and is allowed). emcn sizes its controls for touch itself: a labelled chip
  *   grows to 44px and an icon-only chip or button keeps its box and takes an invisible 44px hit
  *   area, so the `edge` offsets drawn for that box still line its glyph up. A call site growing
  *   the box again moves the glyph off the line and crowds its neighbours. Read in UI modules and
@@ -469,6 +470,8 @@ const COMPOSER_SHELL = /^apps\/sim\/components\/chat\/composer\//
 
 /** A coarse-pointer variant, alone or among others: `pointer-coarse:`, `max-md:pointer-coarse:`. */
 const COARSE_POINTER_VARIANT = /(?:^|:)pointer-coarse:/
+/** An invisible `::before`/`::after` hit area, which is how a control reaches 44px without growing. */
+const PSEUDO_ELEMENT_VARIANT = /(?:^|:)(?:after|before):/
 
 const CHEVRON = /^Chevron(?:Down|Right|Up|Left)$/
 
@@ -770,14 +773,16 @@ const CHECKS: Array<Check<StylingRule>> = [
       ),
   },
   {
-    wants: (f) => f.styled && f.source.includes('pointer-coarse:size-11'),
+    wants: (f) => f.styled && f.source.includes('pointer-coarse:') && /\bsize-11\b/.test(f.source),
     find: (f, program) =>
       findTokens(
         f.path,
         program,
         'touch-size',
         (token) =>
-          utilityOf(token) === 'size-11' && COARSE_POINTER_VARIANT.test(variantPrefixOf(token))
+          utilityOf(token) === 'size-11' &&
+          COARSE_POINTER_VARIANT.test(variantPrefixOf(token)) &&
+          !PSEUDO_ELEMENT_VARIANT.test(variantPrefixOf(token))
       ),
   },
   {
