@@ -39,7 +39,7 @@ import {
   validateToolBindingAuthoring,
 } from '@/lib/workflows/tool-input/authoring'
 import { getBlock } from '@/blocks/registry'
-import { isCatalogModelField } from '@/blocks/utils'
+import { isCatalogModelField, runsModelOnPi } from '@/blocks/utils'
 import { isHiddenUnder } from '@/blocks/visibility/context'
 
 const logger = createLogger('ReplaceWorkflowState')
@@ -177,9 +177,10 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
         )
       }
       /**
-       * The saved state, read once and only for a model field with an allowlist set: a model the
-       * workflow already holds stays writable after `ALLOWED_MODEL_PROVIDERS` hides it, so a
-       * whole-state replace of a saved workflow is not refused for a block it leaves as it was.
+       * The saved state, read once and only for a Pi model field or a model field with an
+       * allowlist set: a model the workflow already holds stays writable after a Pi catalog drops
+       * it or `ALLOWED_MODEL_PROVIDERS` hides it, so a whole-state replace of a saved workflow is
+       * not refused for a block it leaves as it was.
        */
       let saved = previous
       const savedValueOf = async (blockId: string, blockType: string, fieldId: string) => {
@@ -214,8 +215,9 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
             field.id,
             block.type,
             blockId,
-            getAllowedModelProvidersFromEnv() !== null &&
-              (isCatalogModelField(field) || field.type === 'model-fallback-list')
+            runsModelOnPi(field) ||
+              (getAllowedModelProvidersFromEnv() !== null &&
+                (isCatalogModelField(field) || field.type === 'model-fallback-list'))
               ? await savedValueOf(blockId, block.type, fieldId)
               : undefined
           )

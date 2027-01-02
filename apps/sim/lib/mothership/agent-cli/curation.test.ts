@@ -10,7 +10,7 @@ import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
 import { getBlock } from '@/blocks'
 import { AgentBlock } from '@/blocks/blocks/agent'
 import { RouterV2Block } from '@/blocks/blocks/router'
-import { PI_DEFAULT_MODEL } from '@/providers/default-model'
+import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
 import { getEvaluationModels, PROVIDER_DEFINITIONS } from '@/providers/models'
 
 permissionGroupsResolveMockFns.mockGetUserPermissionConfig.mockImplementation(
@@ -352,7 +352,7 @@ describe('curateBlockDetail', () => {
         pi.id = 'pi'
         pi.inputSchema[0].defaultValue = 'claude-sonnet-4-6'
         const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
-        expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe('claude-sonnet-5-5')
+        expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe(DEFAULT_BLOCK_MODEL)
       } finally {
         resetEnvMock()
       }

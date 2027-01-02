@@ -13,13 +13,19 @@ import { VideoGeneratorV3Block } from '@/blocks/blocks/video_generator'
 import { getBlock } from '@/blocks/registry'
 import { normalizeConditionRouterIds } from './builders'
 
-const { mockValidateSelectorIds, mockGetModelOptions, mockGetCustomToolById, mockGetSkillById } =
-  vi.hoisted(() => ({
-    mockValidateSelectorIds: vi.fn(),
-    mockGetModelOptions: vi.fn(() => []),
-    mockGetCustomToolById: vi.fn(),
-    mockGetSkillById: vi.fn(),
-  }))
+const {
+  mockValidateSelectorIds,
+  mockGetModelOptions,
+  mockGetPiModelOptions,
+  mockGetCustomToolById,
+  mockGetSkillById,
+} = vi.hoisted(() => ({
+  mockValidateSelectorIds: vi.fn(),
+  mockGetModelOptions: vi.fn(() => []),
+  mockGetPiModelOptions: vi.fn(() => []),
+  mockGetCustomToolById: vi.fn(),
+  mockGetSkillById: vi.fn(),
+}))
 
 const conditionBlockConfig = {
   type: 'condition',
@@ -94,7 +100,7 @@ const piBlockConfig = {
   outputs: {},
   subBlocks: [
     { id: 'mode', type: 'dropdown' },
-    { id: 'model', type: 'combobox', options: mockGetModelOptions },
+    { id: 'model', type: 'combobox', options: mockGetPiModelOptions },
     { id: 'apiKey', type: 'short-input' },
   ],
   tools: { access: [] },
@@ -279,7 +285,10 @@ const blockConfigsByType: Record<string, unknown> = {
 vi.mock('@/blocks/utils', () => ({
   getModelOptions: mockGetModelOptions,
   getAgentModelOptions: () => [],
-  MODEL_OPTION_SOURCES: new Map([[mockGetModelOptions, { auto: false }]]),
+  MODEL_OPTION_SOURCES: new Map([
+    [mockGetModelOptions, { auto: false }],
+    [mockGetPiModelOptions, { auto: false, runsOnPi: true }],
+  ]),
 }))
 
 vi.mock('@/tools/utils', () => toolsUtilsMock)
@@ -769,6 +778,36 @@ describe('validateInputsForBlock', () => {
     expect(result.errors).toHaveLength(0)
     expect(result.validInputs.model).toBe('mistralai/Mistral-7B-Instruct-v0.3')
   })
+
+  it('refuses a Pi block model that Sim knows but the installed Pi catalog cannot run', () => {
+    const result = validateInputsForBlock('pi', { model: 'azure/my-deployment' }, 'pi-1')
+
+    expect(result.validInputs.model).toBeUndefined()
+    expect(result.errors[0]?.error).toContain('not in the installed Pi catalog')
+  })
+
+  it('keeps a Pi block model Pi cannot run while the write leaves it as saved', () => {
+    const unchanged = validateInputsForBlock('pi', { model: 'azure/my-deployment' }, 'pi-1', {
+      model: 'azure/my-deployment',
+    })
+    expect(unchanged.errors).toHaveLength(0)
+    expect(unchanged.validInputs.model).toBe('azure/my-deployment')
+
+    const changed = validateInputsForBlock('pi', { model: 'azure/other' }, 'pi-1', {
+      model: 'azure/my-deployment',
+    })
+    expect(changed.errors[0]?.error).toContain('not in the installed Pi catalog')
+  })
+
+  it.each(['claude-sonnet-4-6', 'gpt-5'])(
+    'accepts a Pi block model Pi runs directly or through its successor: %s',
+    (model) => {
+      const result = validateInputsForBlock('pi', { model }, 'pi-1')
+
+      expect(result.errors).toHaveLength(0)
+      expect(result.validInputs.model).toBe(model)
+    }
+  )
 
   it('trims whitespace around catalog model ids and stores the trimmed value', () => {
     const result = validateInputsForBlock('agent', { model: '  gpt-5.4  ' }, 'agent-1')

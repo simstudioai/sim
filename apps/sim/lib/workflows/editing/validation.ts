@@ -62,6 +62,7 @@ import {
   suggestModelIdsForUnknownModel,
 } from '@/providers/models'
 import { isPiByokOnlyMode } from '@/providers/pi-providers'
+import { piRunsModel } from '@/providers/pi-successor'
 import { getTool } from '@/tools/utils'
 import {
   TRIGGER_ROUTING_FIELD,
@@ -694,6 +695,14 @@ function hiddenModelError(model: string, savedModels: ReadonlySet<string>): stri
     : null
 }
 
+/** The refusal for a Pi block model Pi's pinned catalog cannot run, with Pi-runnable suggestions. */
+function piModelError(model: string, blockType: string): string {
+  const suggestions = suggestModelIdsForUnknownModel(model, 20).filter(piRunsModel).slice(0, 5)
+  const suggestionText =
+    suggestions.length > 0 ? ` Valid options include: ${suggestions.join(', ')}.` : ''
+  return `Model "${model}" is not in the installed Pi catalog, so block "${blockType}" cannot run it. Read components/blocks/${blockType}.json (the model.options array) for the ids it offers.${suggestionText}`
+}
+
 /** A file object as the file-upload editor stores it: at least its name and serve path. */
 function isStoredFile(value: unknown): boolean {
   return isPlainRecord(value) && Boolean(value.name) && Boolean(value.path)
@@ -1145,6 +1154,19 @@ export function validateValueForSubBlockType(
               error: `Block "${blockType}" does not offer Auto ("sim-auto")${modelSource.auto ? ' on a self-hosted deployment' : ''}; set model to a concrete model id from components/blocks/${blockType}.json (the model.options array).`,
             },
           }
+        }
+        if (modelSource.runsOnPi) {
+          // A value the block already holds stays, so a whole-state write that leaves it as it
+          // was is not refused for a model a later Pi catalog dropped.
+          if (trimmed === '' || (typeof savedValue === 'string' && savedValue.trim() === trimmed)) {
+            return { valid: true, value: trimmed }
+          }
+          const hidden = hiddenModelError(trimmed, savedModels)
+          const error = hidden ?? (piRunsModel(trimmed) ? null : piModelError(trimmed, blockType))
+          if (error) {
+            return { valid: false, error: { blockId, blockType, field: fieldName, value, error } }
+          }
+          return { valid: true, value: trimmed }
         }
         if (trimmed !== '' && !isRunnableModelId(trimmed) && !savedModels.has(trimmed)) {
           const suggestions = suggestModelIdsForUnknownModel(trimmed)
