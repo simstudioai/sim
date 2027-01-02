@@ -3,6 +3,7 @@ import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
 import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { saveBlob } from '@/lib/uploads/client/download'
 import { registerUserDataReset } from '@/stores/user-data-reset-registry'
@@ -237,7 +238,9 @@ export const useChatStore = create<ChatState>()(
          * v0 stored messages newest-first; v1 stores them in insertion
          * (chronological) order, which consumers render without sorting. v2 raised the minimum
          * width, so a narrower stored width grows to it. v3 clears the "Uploaded N files" text a
-         * file-only send used to store in place of a message, which now stores none.
+         * file-only send used to store in place of a message, which now stores none. Only text
+         * naming the message's own attachment count is cleared: the same words typed with those
+         * files said nothing the attachments do not show.
          */
         migrate: (persistedState, version) => {
           let state = persistedState
@@ -256,8 +259,7 @@ export const useChatStore = create<ChatState>()(
               messages: (v2?.messages ?? []).map((message) =>
                 message.type === 'user' &&
                 message.attachments?.length &&
-                typeof message.content === 'string' &&
-                /^Uploaded \d+ files?$/.test(message.content)
+                message.content === `Uploaded ${countLabel(message.attachments.length, 'file')}`
                   ? { ...message, content: '' }
                   : message
               ),

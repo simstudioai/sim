@@ -16,6 +16,14 @@ vi.hoisted(() => {
     state: {
       messages: [
         {
+          id: 'msg-5',
+          content: 'Uploaded 3 files',
+          workflowId: 'wf-1',
+          type: 'user',
+          timestamp: '2026-07-13T00:00:00.000Z',
+          attachments: [{ id: 'c', filename: 'c.txt', media_type: 'text/plain', size: 1 }],
+        },
+        {
           id: 'msg-4',
           content: 'Uploaded 2 files',
           workflowId: 'wf-1',
@@ -76,13 +84,15 @@ describe('chat store message ordering', () => {
       'msg-2',
       'msg-3',
       'msg-4',
+      'msg-5',
     ])
   })
 
-  it('clears the stand-in text of a stored file-only send but keeps the same words typed', () => {
+  it('clears only the stand-in text naming the send’s own file count', () => {
     expect(migratedMessages.slice(2)).toEqual([
       { id: 'msg-3', content: 'Uploaded 3 files' },
       { id: 'msg-4', content: '' },
+      { id: 'msg-5', content: 'Uploaded 3 files' },
     ])
   })
 
