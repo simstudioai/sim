@@ -26,6 +26,11 @@ export const useChatResourcePanelStore = create<ChatResourcePanelState>()(
       }),
       {
         name: 'chat-resource-panel-state',
+        /**
+         * Hydrated from the panel's layout effect, so the server and the first client render both
+         * lay the split out at the default share and the stored one applies before paint.
+         */
+        skipHydration: true,
         partialize: (state) => ({ share: state.share }),
       }
     ),
