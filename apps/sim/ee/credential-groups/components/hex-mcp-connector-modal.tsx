@@ -83,7 +83,7 @@ export function HexMcpConnectorModal({
           label: configured ? 'Save' : 'Add',
           pendingLabel: configured ? 'Saving…' : 'Adding…',
           onClick: handleSubmit,
-          errorFallback: "Couldn't save Hex. Try again",
+          errorFallback: "Couldn't save Hex",
           disabled: !canSave,
         }}
       />

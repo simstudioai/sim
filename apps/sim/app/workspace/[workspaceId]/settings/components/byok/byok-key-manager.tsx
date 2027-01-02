@@ -223,7 +223,7 @@ export function BYOKKeyManager({
       })
       closeEditModal()
     } catch (err) {
-      setError(getUserFacingErrorMessage(err, "Couldn't save API key. Try again"))
+      setError(getUserFacingErrorMessage(err, "Couldn't save API key"))
       logger.error('Failed to save BYOK key', { error: err })
     }
   }

@@ -318,7 +318,7 @@ export function RequestAccessModal({
         <ChipModalError>
           {unavailableReason ??
             (createRequest.error &&
-              getUserFacingErrorMessage(createRequest.error, "Couldn't send request. Try again"))}
+              getUserFacingErrorMessage(createRequest.error, "Couldn't send request"))}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

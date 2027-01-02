@@ -148,7 +148,7 @@ const ATLASSIAN_CLIENT_CREDENTIAL_ERROR_MESSAGES: Record<string, string> = {
 
 type AtlassianAuthMethod = 'api_token' | typeof CLIENT_CREDENTIALS_AUTH_METHOD
 
-const FALLBACK_ERROR_MESSAGE = "Couldn't add service account. Try again"
+const FALLBACK_ERROR_MESSAGE = "Couldn't add service account"
 
 function normalizeAtlassianDomain(raw: string): string {
   return stripTrailingSlashes(raw.trim().replace(/^https?:\/\//i, ''))
@@ -517,7 +517,7 @@ function OciApiKeyServiceAccountModal({
       if (connectedCredentialId) onCreated?.(connectedCredentialId)
       onOpenChange(false)
     } catch (err: unknown) {
-      setError(getUserFacingErrorMessage(err, "Couldn't add OCI API key. Try again"))
+      setError(getUserFacingErrorMessage(err, "Couldn't add OCI API key"))
       logger.error('Failed to add OCI API-key credential', err)
     }
   }
@@ -807,7 +807,7 @@ function GoogleServiceAccountModalForm({
       if (connectedCredentialId) onCreated?.(connectedCredentialId)
       onOpenChange(false)
     } catch (err: unknown) {
-      setError(getUserFacingErrorMessage(err, "Couldn't add service account. Try again"))
+      setError(getUserFacingErrorMessage(err, "Couldn't add service account"))
       logger.error('Failed to add Google service account credential', err)
     }
   }

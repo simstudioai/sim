@@ -197,7 +197,7 @@ export function RowModal({
     } catch (err) {
       const action = isAddMode ? 'add' : 'edit'
       logger.error('Failed to save row', { action, error: err })
-      setError(getUserFacingErrorMessage(err, `Couldn't ${action} row. Try again`))
+      setError(getUserFacingErrorMessage(err, `Couldn't ${action} row`))
     }
   }
 

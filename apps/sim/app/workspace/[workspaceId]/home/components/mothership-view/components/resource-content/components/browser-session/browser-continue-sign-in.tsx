@@ -78,7 +78,7 @@ function pendingMessage(
     return `Couldn't read ${browserLabel}'s sign-ins. Try again and choose Always Allow when macOS asks`
   }
   if (outcome?.error === 'unknown') {
-    return `Couldn't import sign-in from ${browserLabel}. Try again`
+    return `Couldn't import sign-in from ${browserLabel}`
   }
   if (outcome?.error === 'nothing-imported') {
     return `${browserLabel} has no working ${site} sign-in`

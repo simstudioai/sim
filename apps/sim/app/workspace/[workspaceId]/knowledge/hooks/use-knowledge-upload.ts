@@ -252,7 +252,7 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
           : err instanceof MultiFileUploadAdmissionError
             ? { message: err.message, code: err.code, timestamp: Date.now() }
             : {
-                message: getUserFacingErrorMessage(err, "Couldn't upload files. Try again"),
+                message: getUserFacingErrorMessage(err, "Couldn't upload files"),
                 timestamp: Date.now(),
               }
 

@@ -215,7 +215,7 @@ export function KeylessTrustFields({
       )}
       {setup.error && (
         <ChipModalError>
-          {getUserFacingErrorMessage(setup.error, "Couldn't start keyless connection. Try again")}
+          {getUserFacingErrorMessage(setup.error, "Couldn't start keyless connection")}
         </ChipModalError>
       )}
       {setup.trust && (

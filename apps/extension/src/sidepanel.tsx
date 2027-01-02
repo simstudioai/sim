@@ -270,7 +270,7 @@ function SidePanel({ origin }: SidePanelProps) {
           }
         } else await capture(intent.kind, intent)
       } catch {
-        if (!disposed) setStatus("Couldn't attach page. Try again")
+        if (!disposed) setStatus("Couldn't attach page")
       } finally {
         processingManual = false
         consumingIntent = false

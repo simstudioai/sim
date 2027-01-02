@@ -160,7 +160,7 @@ function WorkspaceBudgetForm({
     ? null
     : 'Enter a whole number of credits, or leave blank for no budget'
   const saveError = updateBudget.error
-    ? getUserFacingErrorMessage(updateBudget.error, "Couldn't update budget. Try again")
+    ? getUserFacingErrorMessage(updateBudget.error, "Couldn't update budget")
     : null
 
   const save = (creditLimit: number | null) =>

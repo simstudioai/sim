@@ -247,7 +247,7 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
         logger.error('Could not persist deployment-scoped recovery marker')
         return {
           ok: false,
-          error: "Couldn't safely prepare the server change. Try again",
+          error: "Couldn't safely prepare the server change",
         }
       }
       // Fail closed, and clear BEFORE persisting. If a store cannot be emptied,
@@ -302,7 +302,7 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
           })
           return {
             ok: false,
-            error: "Couldn't save the new server URL. Try again",
+            error: "Couldn't save the new server URL",
           }
         }
       }

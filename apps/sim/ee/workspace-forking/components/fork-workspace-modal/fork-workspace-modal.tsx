@@ -159,7 +159,7 @@ export function ForkWorkspaceModal({
           onOpenChange(false)
         },
         onError: (err) =>
-          setError(getUserFacingErrorMessage(err, "Couldn't fork workspace. Try again")),
+          setError(getUserFacingErrorMessage(err, "Couldn't fork workspace")),
       }
     )
   }

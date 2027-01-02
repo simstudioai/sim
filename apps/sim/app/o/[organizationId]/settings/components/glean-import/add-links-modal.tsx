@@ -91,7 +91,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
           <ChipModalBody>
             <ChipModalError>
               {look.error
-                ? getUserFacingErrorMessage(look.error, "Couldn't look for links. Try again")
+                ? getUserFacingErrorMessage(look.error, "Couldn't look for links")
                 : items.isError
                   ? "Couldn't load links"
                   : LISTING_ERROR_TEXT[listingError ?? 'stalled']}
@@ -218,7 +218,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
             : isTooMany
               ? `Max ${formatCount(GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS)} changed selections at once. Select fewer, add them, then look again for the rest`
               : start.error &&
-                getUserFacingErrorMessage(start.error, "Couldn't add links. Try again")}
+                getUserFacingErrorMessage(start.error, "Couldn't add links")}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

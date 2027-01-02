@@ -113,7 +113,7 @@ export function TransferWorkspaceModal({
         </ChipModalField>
         <ChipModalError>
           {transfer.error &&
-            getUserFacingErrorMessage(transfer.error, "Couldn't transfer workspace. Try again")}
+            getUserFacingErrorMessage(transfer.error, "Couldn't transfer workspace")}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

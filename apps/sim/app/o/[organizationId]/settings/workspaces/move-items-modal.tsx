@@ -289,7 +289,7 @@ export function MoveItemsModal({
           </ChipModalField>
         ) : (
           <ChipModalError>
-            {move.error && getUserFacingErrorMessage(move.error, "Couldn't move items. Try again")}
+            {move.error && getUserFacingErrorMessage(move.error, "Couldn't move items")}
           </ChipModalError>
         )}
       </ChipModalBody>

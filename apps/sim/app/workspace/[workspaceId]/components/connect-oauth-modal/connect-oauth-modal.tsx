@@ -479,7 +479,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       handleClose()
     } catch (err: unknown) {
       if (returnContextWritten) clearOAuthReturnContext()
-      setSubmitError(getUserFacingErrorMessage(err, "Couldn't connect. Try again"))
+      setSubmitError(getUserFacingErrorMessage(err, "Couldn't connect"))
       logger.error('Failed to connect OAuth service', err)
     }
   }

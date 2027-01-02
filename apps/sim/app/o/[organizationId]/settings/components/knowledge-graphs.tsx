@@ -121,7 +121,7 @@ function CreateKnowledgeGraph({ organizationId, onClose }: CreateKnowledgeGraphP
         />
         <ChipModalError>
           {create.error &&
-            getUserFacingErrorMessage(create.error, "Couldn't create knowledge graph. Try again")}
+            getUserFacingErrorMessage(create.error, "Couldn't create knowledge graph")}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

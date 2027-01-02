@@ -70,7 +70,7 @@ export function OrganizationAccountInviteModal({
       error={
         deliveryError ??
         (invite.error
-          ? getUserFacingErrorMessage(invite.error, "Couldn't send requests. Try again")
+          ? getUserFacingErrorMessage(invite.error, "Couldn't send requests")
           : null)
       }
       pending={invite.isPending}

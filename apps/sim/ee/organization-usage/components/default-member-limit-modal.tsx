@@ -142,7 +142,7 @@ function DefaultMemberLimitForm({
       {
         onSuccess: onClose,
         onError: (err) =>
-          setError(getUserFacingErrorMessage(err, "Couldn't update default limit. Try again")),
+          setError(getUserFacingErrorMessage(err, "Couldn't update default limit")),
       }
     )
   }

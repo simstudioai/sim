@@ -115,7 +115,7 @@ export function ManageCreditsModal({
       {
         onSuccess: () => onOpenChange(false),
         onError: (err) =>
-          setError(getUserFacingErrorMessage(err, "Couldn't update credit limit. Try again")),
+          setError(getUserFacingErrorMessage(err, "Couldn't update credit limit")),
       }
     )
   }

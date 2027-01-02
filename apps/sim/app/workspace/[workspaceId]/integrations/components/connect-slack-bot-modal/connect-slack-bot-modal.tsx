@@ -250,7 +250,7 @@ export function ConnectSlackBotModal({
       setCreated(true)
       onCreated?.(credentialId)
     } catch (err: unknown) {
-      setCreateError(getUserFacingErrorMessage(err, "Couldn't connect Slack bot. Try again"))
+      setCreateError(getUserFacingErrorMessage(err, "Couldn't connect Slack bot"))
       logger.error('Failed to add custom Slack bot credential', err)
     }
   }
