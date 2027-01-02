@@ -3083,7 +3083,7 @@ function CredentialInputCard({
 }
 
 /** Workspace credential controls in organization chat require one explicit, authorized target. */
-export function CredentialDisplay(props: Parameters<typeof CredentialDisplayContent>[0]) {
+function CredentialDisplay(props: Parameters<typeof CredentialDisplayContent>[0]) {
   const { organizationId, workspaceId } = useParams<{
     organizationId?: string
     workspaceId?: string

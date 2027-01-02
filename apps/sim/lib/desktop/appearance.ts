@@ -14,7 +14,7 @@ export function browserThemeFor(appTheme: string): BrowserTheme {
 }
 
 /** The terminal's look: its palette and the typeface its cells are measured in. */
-export interface TerminalAppearance {
+interface TerminalAppearance {
   palette: TerminalThemePalette
   fontFamily: string
 }
