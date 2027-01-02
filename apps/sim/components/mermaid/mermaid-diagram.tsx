@@ -48,7 +48,11 @@ interface MermaidSourcePreviewProps {
 }
 
 /** A definition's source under a `mermaid` header, with the parser's message when it was refused. */
-export function MermaidSourcePreview({ definition, isRendering, error }: MermaidSourcePreviewProps) {
+export function MermaidSourcePreview({
+  definition,
+  isRendering,
+  error,
+}: MermaidSourcePreviewProps) {
   return (
     <div className='my-4 overflow-hidden rounded-lg border border-[var(--border)]'>
       <div className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-3)] px-3 py-1.5'>
