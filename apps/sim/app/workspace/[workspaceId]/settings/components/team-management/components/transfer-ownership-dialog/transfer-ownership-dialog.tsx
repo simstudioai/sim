@@ -198,7 +198,7 @@ export function TransferOwnershipDialog({
               />
             )}
 
-            <ChipModalField type='custom' title='New owner' required submitOnEnter={false}>
+            <ChipModalField type='custom' title='New owner' submitOnEnter={false}>
               {(aria) => (
                 <ChipCombobox
                   {...aria}

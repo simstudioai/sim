@@ -196,7 +196,6 @@ export function MoveItemsModal({
               .filter(Boolean)
               .join('. ') || undefined
           }
-          required
           submitOnEnter={false}
         >
           {(aria) => (
