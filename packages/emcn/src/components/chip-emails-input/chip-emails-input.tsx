@@ -4,8 +4,10 @@ import * as React from 'react'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { TagInput, type TagItem } from '../tag-input/tag-input'
 
-export interface ChipEmailsInputProps
-  extends Pick<React.AriaAttributes, 'aria-required' | 'aria-invalid' | 'aria-describedby'> {
+export interface ChipEmailsInputProps extends Pick<
+  React.AriaAttributes,
+  'aria-required' | 'aria-invalid' | 'aria-describedby'
+> {
   /** Current list of accepted entries. */
   value: string[]
   /** Called with the next list when valid items are added or removed. */

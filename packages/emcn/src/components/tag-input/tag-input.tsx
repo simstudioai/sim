@@ -79,7 +79,8 @@ export interface TagItem {
  * Props for the TagInput component.
  */
 interface TagInputProps
-  extends VariantProps<typeof tagInputVariants>,
+  extends
+    VariantProps<typeof tagInputVariants>,
     Pick<React.AriaAttributes, 'aria-required' | 'aria-invalid' | 'aria-describedby'> {
   /** Array of tag items with value and validity status */
   items: TagItem[]

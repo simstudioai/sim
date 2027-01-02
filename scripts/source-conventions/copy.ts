@@ -2557,7 +2557,8 @@ function scopeBindings(scope: Node): Map<string, Node | undefined> {
   else if (scope.type === 'ForInStatement' || scope.type === 'ForOfStatement') {
     declare(scope.left as Node)
   } else if (scope.type === 'SwitchStatement') {
-    for (const branch of scope.cases as Node[]) for (const statement of branch.consequent as Node[]) declare(statement)
+    for (const branch of scope.cases as Node[])
+      for (const statement of branch.consequent as Node[]) declare(statement)
   } else {
     for (const statement of scope.body as Node[]) declare(statement)
   }

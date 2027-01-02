@@ -137,10 +137,14 @@ describe('SubBlock conditional requirement', () => {
     const requiredState = () =>
       container.querySelector('[data-input="short-input"]')?.getAttribute('data-required')
 
-    act(() => root.render(subBlockTree(config, { mode: { value: 'default' }, endpoint: { value: '' } })))
+    act(() =>
+      root.render(subBlockTree(config, { mode: { value: 'default' }, endpoint: { value: '' } }))
+    )
     expect(requiredState()).toBe('off')
 
-    act(() => root.render(subBlockTree(config, { mode: { value: 'custom' }, endpoint: { value: '' } })))
+    act(() =>
+      root.render(subBlockTree(config, { mode: { value: 'custom' }, endpoint: { value: '' } }))
+    )
     expect(requiredState()).toBe('on')
 
     act(() => root.unmount())
