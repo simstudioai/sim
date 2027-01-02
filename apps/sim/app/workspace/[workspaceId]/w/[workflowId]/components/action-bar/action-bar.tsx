@@ -9,7 +9,6 @@ import {
   DropdownMenuTrigger,
   Duplicate,
   PlayOutline,
-  pressScaleClass,
   Spinner,
   toast,
   Tooltip,
@@ -43,8 +42,7 @@ const ACTION_BUTTON_STYLES = [
   'border-none bg-transparent text-[var(--text-icon)]',
   'hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-primary)]!',
   'dark:hover-hover:bg-[var(--surface-4)]',
-  'transition-[background-color,color,opacity,scale] duration-150 ease-out',
-  pressScaleClass,
+  'transition-[background-color,color,opacity] duration-150 ease-out',
 ].join(' ')
 
 /**

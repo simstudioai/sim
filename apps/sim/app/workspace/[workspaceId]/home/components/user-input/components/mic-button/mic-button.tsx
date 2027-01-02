@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useEffect, useRef } from 'react'
-import { Button, cn, pressScaleClass, Tooltip, usePrefersReducedMotion } from '@sim/emcn'
+import { Button, cn, Tooltip, usePrefersReducedMotion } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 
 const WAVEFORM_BAR_COUNT = 5
@@ -93,7 +93,6 @@ export const MicButton = memo(function MicButton({
           aria-pressed={isListening}
           className={cn(
             'relative size-7.5 overflow-hidden rounded-full p-0 transition-[background-color,color,scale] duration-150 ease-out motion-reduce:transition-none',
-            pressScaleClass,
             !isListening &&
               'text-[var(--text-icon)] hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-icon)]'
           )}
