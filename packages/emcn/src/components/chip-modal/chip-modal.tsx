@@ -1760,11 +1760,14 @@ function ChipConfirmModalFooter({
 /**
  * The message for a rejected confirm: the message a 4xx response body carries
  * (a name already taken, a limit reached) or a client-side error raised on
- * purpose, and `fallback` otherwise: a server fault, a dropped connection, or a
- * response with no message, whose text is not written for people.
+ * purpose, and `fallback` otherwise: a server fault, a dropped connection, a
+ * response with no message, or a request body that failed its schema (an error
+ * with an `issues` array, such as a `ZodError`, whose message is the issues as
+ * JSON), whose text is not written for people.
  */
 function getConfirmErrorMessage(error: unknown, fallback: string): string {
   if (!(error instanceof Error) || error instanceof TypeError) return fallback
+  if ('issues' in error && Array.isArray(error.issues)) return fallback
   if (!('status' in error) || typeof error.status !== 'number') return error.message || fallback
   if (error.status < 400 || error.status >= 500 || !('body' in error)) return fallback
   return readErrorBodyMessage(error.body) ?? fallback
