@@ -312,6 +312,8 @@ interface PendingChatAdmission {
   settled: Promise<string | undefined>
   /** What an unmount would withdraw, if it ran before the server answered. */
   send: WithdrawnSend
+  /** The user stopped this send before the server answered, so a refusal drops it. */
+  stopped?: boolean
 }
 
 /** A send an unmount cleanup withdrew, as handed to the next chat surface. */
@@ -4201,7 +4203,7 @@ export function useChat(
           await response.body?.cancel()
           if (response.ok || !requestChatId) return consumedByTranscript
           rollbackOptimisticSend()
-          return refusedSend(response.status)
+          return admission?.stopped ? consumedByTranscript : refusedSend(response.status)
         }
         if (admittedChatId && !requestChatId) {
           adoptNewChatEffort(admittedChatId, true)
@@ -4297,6 +4299,8 @@ export function useChat(
                  queue drains only while the chat is idle, so the chat records the turn
                  the refusal names before the message is handed back. */
               releaseRefusedSend('send_conflict:chat_busy')
+              /* A send the user stopped before it got in is done: it is not retried. */
+              if (admission?.stopped) return consumedByTranscript
               if (requestChatId && conflictStreamId) {
                 upsertChatHistory(requestChatId, (current) => ({
                   ...current,
@@ -4338,6 +4342,7 @@ export function useChat(
             )
             if (!dedupedStreamExists) {
               releaseRefusedSend('send_conflict:chat_busy')
+              if (admission?.stopped) return consumedByTranscript
               return { userMessageId, reason: 'busy', admissionUnknown }
             }
             /** The user may have moved on (another chat, another send) during the check. */
@@ -4482,6 +4487,8 @@ export function useChat(
             clearActiveTurn()
             setTransportIdle()
           }
+          /* The user stopped it before any answer came; the Stop recorded it, so it is not retried. */
+          if (admission?.stopped) return consumedByTranscript
           /* Read now, not at send time: a browser that has gone offline fires
              `online` once it returns, and one that is online already never will.
              Only a network failure is retried on a timer; any other error would
@@ -4937,6 +4944,7 @@ export function useChat(
       pendingStopModeRef.current = mode
 
       const pendingAdmission = hasPendingChatAdmission() ? pendingChatAdmissionRef.current : null
+      if (pendingAdmission) pendingAdmission.stopped = true
       const wasSending = sendingRef.current || Boolean(pendingAdmission)
       let activeChatId = chatIdRef.current ?? selectedChatIdRef.current
       const sid =

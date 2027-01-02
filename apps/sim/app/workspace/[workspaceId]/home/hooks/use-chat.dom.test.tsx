@@ -2680,6 +2680,42 @@ describe('useChat remount send recovery', () => {
     expect(useMothershipQueueStore.getState().queues[otherChat.id] ?? []).toEqual([])
   })
 
+  /** The user stopped a send the server had not answered yet; when it is then refused, it is done. */
+  it.each([
+    ['a server error', () => Response.json({ error: 'Unavailable' }, { status: 503 })],
+    [
+      'a busy chat',
+      () => Response.json({ error: 'A response is already in progress' }, { status: 409 }),
+    ],
+  ] as const)('does not re-queue a send stopped before %s refused it', async (_, refusal) => {
+    const history: MothershipChatHistory = {
+      id: 'chat-stopped-then-refused',
+      mode: 'agent',
+      title: 'Stopped',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
+    const post = holdFirstSend()
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      void getResult().sendMessage('Never mind')
+    })
+    await waitFor(() => state.postBodies.length === 1)
+    let stopping: Promise<void> = Promise.resolve()
+    await act(async () => {
+      stopping = getResult().stopGeneration()
+    })
+    await act(async () => {
+      post.resolve(refusal())
+      await stopping
+      await sleep(50)
+    })
+    expect(allQueuedMessages()).toEqual([])
+    expect(state.postBodies).toHaveLength(1)
+  })
+
   /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
   it('stops reconnecting once the stream refuses the viewer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
