@@ -160,7 +160,6 @@ export function getActionGroupLabel(action: ActionItem): ActionGroupLabel {
 }
 
 export interface SearchModalProps {
-  open: boolean
   onOpenChange: (open: boolean) => void
   workflows?: WorkflowItem[]
   workspaces?: WorkspaceItem[]

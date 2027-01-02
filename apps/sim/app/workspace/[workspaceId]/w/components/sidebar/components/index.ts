@@ -8,7 +8,7 @@ export {
 export { HelpModal } from './help-modal'
 export { NavItemContextMenu } from './nav-item-context-menu'
 export { FilesRailFlyout, TablesRailFlyout } from './rail-resource-flyout'
-export { SearchDialog, SearchModal } from './search-modal'
+export { prefetchSearchModal, SearchModal } from './search-modal'
 export { SettingsSidebar } from './settings-sidebar'
 export { SidebarChatMenus } from './sidebar-chat-menus'
 export { SidebarEdge } from './sidebar-edge'

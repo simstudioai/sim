@@ -49,16 +49,14 @@ import { useSession } from '@/lib/auth/client'
 import { focusVisibleBrowserOmnibox } from '@/lib/browser-agent/renderer-shortcuts'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { formatDayTime } from '@/lib/core/utils/date-display'
-import { buildFolderTree, getFolderPathNames } from '@/lib/folders/tree'
+import { buildFolderTree } from '@/lib/folders/tree'
 import { DOCS_URL, SLACK_COMMUNITY_URL } from '@/lib/help-links'
-import { isIntegrationUsable } from '@/lib/integrations/access'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { captureEvent } from '@/lib/posthog/client'
 import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
 import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
-import { CONNECT_MODE } from '@/app/workspace/[workspaceId]/integrations/connect-route'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
@@ -75,6 +73,7 @@ import {
   HelpModal,
   isNavItemActive,
   NavItemContextMenu,
+  prefetchSearchModal,
   SearchModal,
   SettingsSidebar,
   SidebarChatMenus,
@@ -88,15 +87,6 @@ import {
   WorkflowList,
   WorkspaceHeader,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
-import {
-  buildConnectedAccountSearchItems,
-  buildIntegrationSearchItems,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/integration-search-items'
-import type {
-  LogItem,
-  PageActionContext,
-  PageItem,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import {
   SIDEBAR_EDGE_PAD_ABOVE_CLASS,
@@ -123,10 +113,8 @@ import {
   isWorkflowSectionEmpty,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useImportWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
-import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import { useDesktopActivity, watchesDesktopActivity } from '@/hooks/queries/desktop-activity'
 import { useFolderMap, useFolders } from '@/hooks/queries/folders'
-import { type LogFilters, useLogsList } from '@/hooks/queries/logs'
 import type { MothershipChatMetadata } from '@/hooks/queries/mothership-chats'
 import { useMothershipChats } from '@/hooks/queries/mothership-chats'
 import { isFolderOrAncestorLocked } from '@/hooks/queries/utils/folder-tree'
@@ -134,7 +122,6 @@ import { useUpdateWorkflow } from '@/hooks/queries/workflows'
 import type { WorkspaceSummary } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { useInlineRename } from '@/hooks/use-inline-rename'
-import { useIntegrationAccess } from '@/hooks/use-integration-access'
 import { useMothershipChatEvents } from '@/hooks/use-mothership-chat-events'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { usePostHog } from '@/hooks/use-posthog'
@@ -155,19 +142,6 @@ import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 const EMPTY_CHATS: MothershipChatMetadata[] = []
 /** Stable identity while a folder list loads, so the search-row memos don't churn. */
 const EMPTY_FOLDER_MAP: Record<string, WorkflowFolder> = {}
-
-/** Recent runs shown in the palette's Logs section on the logs pages. */
-const SEARCH_MODAL_LOG_FILTERS: LogFilters = {
-  timeRange: 'All time',
-  level: 'all',
-  workflowIds: [],
-  folderIds: [],
-  triggers: [],
-  searchQuery: '',
-  limit: 50,
-  sortBy: 'date',
-  sortOrder: 'desc',
-}
 
 const DESKTOP_ACTIVITY_COLOR_CLASS: Record<
   Exclude<DesktopChatActivity['state'], 'running'>,
@@ -393,10 +367,9 @@ export const Sidebar = memo(function Sidebar({
   const hostContext = useWorkspaceHostContext()
   const { workspace: routeWorkspace } = hostContext
   const { chatEnabled } = useDeploymentShape()
-  const { hasEditRole, hasAdminRole } = useUserPermissionsContext()
-  const { config: permissionConfig, integrationAvailability } = usePermissionConfig()
+  const { hasEditRole } = useUserPermissionsContext()
+  const { config: permissionConfig } = usePermissionConfig()
   useSearchData()
-  const { getAccess: getIntegrationAccess } = useIntegrationAccess(workspaceId)
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const { getSettingsHref, navigateToSettings } = useSettingsNavigation()
@@ -447,8 +420,8 @@ export const Sidebar = memo(function Sidebar({
   }, [])
 
   const isSearchModalOpen = useSearchModalStore((state) => state.isOpen)
-  const setIsSearchModalOpen = useSearchModalStore((state) => state.setOpen)
   const openSearchModal = useSearchModalStore((state) => state.open)
+  useEffect(prefetchSearchModal, [])
 
   const {
     workspaces,
@@ -563,30 +536,6 @@ export const Sidebar = memo(function Sidebar({
   const workflowsHover = useHoverMenu()
   const tablesHover = useHoverMenu()
   const filesHover = useHoverMenu()
-
-  const searchModalWorkflows = useMemo(
-    () =>
-      regularWorkflows.map((workflow) => ({
-        id: workflow.id,
-        name: workflow.name,
-        href: `/workspace/${workspaceId}/w/${workflow.id}`,
-        folderPath: getFolderPathNames(folderMap, workflow.folderId),
-        isCurrent: workflow.id === workflowId,
-      })),
-    [regularWorkflows, folderMap, workspaceId, workflowId]
-  )
-
-  const searchModalWorkspaces = useMemo(
-    () =>
-      workspaces.map((workspace) => ({
-        id: workspace.id,
-        name: workspace.name,
-        href: `/workspace/${workspace.id}/w`,
-        isCurrent: workspace.id === workspaceId,
-        logoUrl: workspace.logoUrl,
-      })),
-    [workspaces, workspaceId]
-  )
 
   const dashboardsEnabled = useFeatureFlag('dashboards')
   const testsEnabled = useFeatureFlag('workflow-tests')
@@ -834,103 +783,6 @@ export const Sidebar = memo(function Sidebar({
 
   const isOnSettingsPage = pathname?.startsWith(`/workspace/${workspaceId}/settings`) ?? false
 
-  /** The palette opens on the sidebar's own destinations, Home first; a button-only entry is left out. */
-  const searchModalDestinations = useMemo(
-    (): PageItem[] =>
-      [...topNavItems, ...workspaceNavItems].flatMap((item) =>
-        item.href
-          ? [
-              {
-                id: item.id,
-                name: item.label,
-                icon: item.icon,
-                href: item.href,
-                shortcut: item.id === 'logs' ? formatCommandShortcut('goto-logs') : undefined,
-              },
-            ]
-          : []
-      ),
-    [topNavItems, workspaceNavItems]
-  )
-
-  /**
-   * Page whose registered palette commands are currently invocable. Matches
-   * only routes that mount the registering component: list pages exactly, and
-   * detail roots as a single path segment (deeper routes don't mount them).
-   */
-  const searchModalPageContext = useMemo((): PageActionContext | null => {
-    if (!pathname) return null
-    if (workflowId) return 'workflow'
-    const base = `/workspace/${workspaceId}`
-    const detailSegment = (prefix: string): string | null => {
-      if (!pathname.startsWith(prefix)) return null
-      const rest = pathname.slice(prefix.length)
-      return rest && !rest.includes('/') ? rest : null
-    }
-    if (pathname === `${base}/tables`) return 'tables'
-    if (detailSegment(`${base}/tables/`)) return 'tableDetail'
-    if (pathname === `${base}/files`) return 'files'
-    if (detailSegment(`${base}/files/`)) return 'fileDetail'
-    if (pathname === `${base}/knowledge`) return 'knowledge'
-    if (detailSegment(`${base}/knowledge/`)) return 'knowledgeBase'
-    if (pathname === `${base}/logs`) return 'logs'
-    return null
-  }, [pathname, workspaceId, workflowId])
-
-  const { data: fetchedCredentials = [] } = useWorkspaceCredentials({
-    workspaceId,
-    enabled:
-      isSearchModalOpen &&
-      !permissionConfig.hideIntegrationsTab &&
-      searchModalPageContext !== 'workflow',
-  })
-
-  const isOnLogsPage = searchModalPageContext === 'logs'
-  const logsPages = useLogsList(workspaceId, SEARCH_MODAL_LOG_FILTERS, {
-    enabled: isSearchModalOpen && isOnLogsPage,
-  })
-  const searchModalLogs = useMemo((): LogItem[] => {
-    const rows = logsPages.data?.pages[0]?.logs ?? []
-    return rows.map((log) => ({
-      id: log.id,
-      name: log.workflow?.name || log.jobTitle || 'Unknown workflow',
-      href: log.executionId
-        ? `/workspace/${workspaceId}/logs?executionId=${log.executionId}`
-        : `/workspace/${workspaceId}/logs`,
-      date: formatDayTime(log.createdAt),
-    }))
-  }, [logsPages.data, workspaceId])
-
-  const searchModalIntegrations = useMemo(
-    () =>
-      permissionConfig.hideIntegrationsTab
-        ? []
-        : buildIntegrationSearchItems(
-            workspaceId,
-            (blockType) => isIntegrationUsable(getIntegrationAccess(blockType)),
-            (blockType) => {
-              const availability = integrationAvailability.get(blockType.toLowerCase())
-              if (!availability || availability.oauthAvailable) return CONNECT_MODE.oauth
-              if (availability.state === 'limited') return CONNECT_MODE.serviceAccount
-              return null
-            }
-          ),
-    [
-      workspaceId,
-      permissionConfig.hideIntegrationsTab,
-      getIntegrationAccess,
-      integrationAvailability,
-    ]
-  )
-
-  const searchModalConnectedAccounts = useMemo(
-    () =>
-      permissionConfig.hideIntegrationsTab
-        ? []
-        : buildConnectedAccountSearchItems(fetchedCredentials, workspaceId),
-    [fetchedCredentials, workspaceId, permissionConfig.hideIntegrationsTab]
-  )
-
   const isLoading = workflowsLoading || sessionLoading
   const initialScrollDoneRef = useRef(false)
 
@@ -979,14 +831,6 @@ export const Sidebar = memo(function Sidebar({
       })
     },
     [workspaceId, switchWorkspace, requestLeave]
-  )
-
-  const handleSearchWorkspaceSwitch = useCallback(
-    (targetWorkspaceId: string) => {
-      const workspace = workspaces.find((candidate) => candidate.id === targetWorkspaceId)
-      if (workspace) handleWorkspaceSwitch(workspace)
-    },
-    [workspaces, handleWorkspaceSwitch]
   )
 
   const resetSelection = () => {
@@ -1567,24 +1411,22 @@ export const Sidebar = memo(function Sidebar({
         {!isPeeking && <SidebarEdge collapsed={isCollapsed} onExpand={toggleCollapsed} />}
       </div>
 
-      <SearchModal
-        open={isSearchModalOpen}
-        onOpenChange={setIsSearchModalOpen}
-        workflows={searchModalWorkflows}
-        workspaces={searchModalWorkspaces}
-        chats={chats}
-        logs={searchModalLogs}
-        integrations={searchModalIntegrations}
-        connectedAccounts={searchModalConnectedAccounts}
-        destinations={searchModalDestinations}
-        pageContext={searchModalPageContext}
-        hasEditRole={hasEditRole}
-        hasAdminRole={hasAdminRole}
-        onCreateWorkflow={handleCreateWorkflow}
-        onCreateFolder={handleCreateFolder}
-        onImportWorkflow={handleImportWorkflow}
-        onSwitchWorkspace={handleSearchWorkspaceSwitch}
-      />
+      {isSearchModalOpen && (
+        <SearchModal
+          workspaceId={workspaceId}
+          workflowId={workflowId}
+          workflows={regularWorkflows}
+          folderMap={folderMap}
+          workspaces={workspaces}
+          chats={chats}
+          topNavItems={topNavItems}
+          workspaceNavItems={workspaceNavItems}
+          onCreateWorkflow={handleCreateWorkflow}
+          onCreateFolder={handleCreateFolder}
+          onImportWorkflow={handleImportWorkflow}
+          onSwitchWorkspace={handleWorkspaceSwitch}
+        />
+      )}
 
       <HelpModal
         open={isHelpModalOpen}

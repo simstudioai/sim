@@ -1,1 +1,1 @@
-export { SearchDialog, SearchModal } from './search-modal'
+export { prefetchSearchModal, SearchModal } from './lazy'

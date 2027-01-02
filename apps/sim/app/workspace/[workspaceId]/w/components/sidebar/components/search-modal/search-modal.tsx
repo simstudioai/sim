@@ -115,10 +115,6 @@ const MAX_SEARCH_RESULTS = 50
 /** Stable empty default so a pending folder map does not remount the memos below. */
 const EMPTY_FOLDER_MAP: Record<string, WorkflowFolder> = {}
 
-export type { SearchModalProps } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
-
-type SearchModalContentProps = Omit<SearchModalProps, 'open'>
-
 /** Every palette navigation asks first when a settings page has unsaved edits. */
 function navigateAfterLeave(router: { push: (href: string) => void }, href: string) {
   useSettingsDirtyStore.getState().requestLeave(() => router.push(href))
@@ -135,11 +131,6 @@ interface ResultListProps {
   busy?: boolean
 }
 
-export function SearchModal({ open, ...props }: SearchModalProps) {
-  if (!open) return null
-  return <SearchModalContent {...props} />
-}
-
 /** The module a page belongs to. Withholding it blocks the page, so its commands go too. */
 const MODULE_BY_CONTEXT: Partial<Record<ActionItem['context'], StaticPermissionGroupCapability>> = {
   tables: 'tables.use',
@@ -150,7 +141,8 @@ const MODULE_BY_CONTEXT: Partial<Record<ActionItem['context'], StaticPermissionG
   knowledgeBase: 'knowledge.use',
 }
 
-function SearchModalContent({
+/** The workspace command palette's rows and actions, in {@link SearchDialog}. Mounted while open. */
+export function SearchModal({
   onOpenChange,
   workflows = [],
   workspaces = [],
@@ -166,7 +158,7 @@ function SearchModalContent({
   onCreateFolder,
   onImportWorkflow,
   onSwitchWorkspace,
-}: SearchModalContentProps) {
+}: SearchModalProps) {
   const params = useParams()
   const router = useRouter()
   const deployment = useDeploymentShape()
