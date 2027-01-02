@@ -43,14 +43,19 @@ export function TurnStatus({
   awaiting,
   name = 'Sim',
 }: TurnStatusProps) {
-  const [wasResponding, setWasResponding] = useState(isResponding)
+  // Responding reads false until the empty region has committed, so a chat opened mid-turn still
+  // announces it: a live region mounted with its text already in it is not spoken.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  const responding = mounted && isResponding
+  const [wasResponding, setWasResponding] = useState(false)
   const [announcement, setAnnouncement] = useState<TurnAnnouncement>({ phase: 'quiet' })
   const [settled, setSettled] = useState(false)
-  if (isResponding !== wasResponding) {
-    setWasResponding(isResponding)
+  if (responding !== wasResponding) {
+    setWasResponding(responding)
     setSettled(false)
     setAnnouncement(
-      isResponding ? { phase: 'responding' } : { phase: 'ended', turnId: lastMessageId }
+      responding ? { phase: 'responding' } : { phase: 'ended', turnId: lastMessageId }
     )
   }
   useEffect(() => {

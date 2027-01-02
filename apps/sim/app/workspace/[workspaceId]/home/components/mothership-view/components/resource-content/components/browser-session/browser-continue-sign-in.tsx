@@ -158,6 +158,7 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
             <Chip
               disabled={starting}
               disabledReason={BUSY_DISABLED_REASON}
+              aria-busy={starting}
               leftAdornment={starting ? <Spinner /> : undefined}
               onClick={() => void continueIn(onlyChoice)}
             >
@@ -170,6 +171,7 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
                   rightIcon={ChevronDown}
                   disabled={starting}
                   disabledReason={BUSY_DISABLED_REASON}
+                  aria-busy={starting}
                   leftAdornment={starting ? <Spinner /> : undefined}
                 >
                   Choose browser

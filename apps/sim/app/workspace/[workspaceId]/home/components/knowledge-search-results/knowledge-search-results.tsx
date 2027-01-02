@@ -138,7 +138,7 @@ function LiveSearchResults({
     <div aria-busy={searching} className='flex flex-col'>
       {searching && (
         <div className='py-2'>
-          <ActivityStatus label={isPending ? 'Searching' : 'Updating results'} isActive />
+          <ActivityStatus label={isPending ? 'Searching' : 'Updating results'} isActive announce />
         </div>
       )}
       {awaitingRange && <EmptyLine>Select date range</EmptyLine>}

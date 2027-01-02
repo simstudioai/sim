@@ -800,7 +800,7 @@ function ReviewBatchActions({ review }: ReviewBatchActionsProps) {
         </div>
       )}
       {review.submitting ? (
-        <ActivityStatus label='Saving review' isActive />
+        <ActivityStatus label='Saving review' isActive announce />
       ) : (
         hasMore && (
           <p className='text-caption leading-4.5 text-[var(--text-muted)]'>
