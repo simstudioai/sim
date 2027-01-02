@@ -45,10 +45,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
 
 RUN npm install -g \
     bun@1.5.0 \
-    @earendil-works/pi-coding-agent@1.10.0 \
-    @earendil-works/pi-agent-core@1.10.0 \
-    @earendil-works/pi-ai@1.10.0 \
-    @earendil-works/pi-tui@1.10.0
+    @earendil-works/pi-coding-agent@1.12.0 \
+    @earendil-works/pi-agent-core@1.12.0 \
+    @earendil-works/pi-ai@1.12.0 \
+    @earendil-works/pi-tui@1.12.0
 
 RUN test "$(bun --version)" = "1.5.0"
 

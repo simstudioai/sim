@@ -277,17 +277,20 @@ export function getAgentModelOptions() {
 
 /**
  * The model-option sources whose values editing validation checks against Sim's model
- * catalog, and whether each offers Auto (so accepts sim-auto on hosted Sim).
+ * catalog, whether each offers Auto (so accepts sim-auto on hosted Sim), and whether its
+ * block runs the model on Pi (so the value must also be one Pi's pinned catalog runs).
  *
  * {@link getAgentModelOptions} is deliberately absent: the agent's model field also takes
  * free-typed ids (Bedrock inference profiles, fine-tunes) and retired ids, so validation
  * passes its values through unchanged.
  */
-export const MODEL_OPTION_SOURCES: ReadonlyMap<unknown, { auto: boolean }> = new Map([
-  [getModelOptions, { auto: false }],
-  [getModelOptionsWithAuto, { auto: true }],
-  [getDecisionModelOptions, { auto: true }],
-])
+export const MODEL_OPTION_SOURCES: ReadonlyMap<unknown, { auto: boolean; runsOnPi?: true }> =
+  new Map([
+    [getModelOptions, { auto: false }],
+    [getModelOptionsWithAuto, { auto: true }],
+    [getDecisionModelOptions, { auto: true }],
+    [getPiModelOptions, { auto: false, runsOnPi: true }],
+  ])
 
 /**
  * A model picker option. `label` stays the exact model id, which is what the block catalog
@@ -311,6 +314,11 @@ export function isCatalogModelField(subBlock: Pick<SubBlockConfig, 'id' | 'optio
     subBlock.id === 'model' &&
     (MODEL_OPTION_SOURCES.has(subBlock.options) || subBlock.options === getAgentModelOptions)
   )
+}
+
+/** Whether a sub-block is a model field whose block runs the model on Pi. */
+export function runsModelOnPi(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
+  return subBlock.id === 'model' && MODEL_OPTION_SOURCES.get(subBlock.options)?.runsOnPi === true
 }
 
 /** Whether a sub-block is a model field whose options offer Auto (Agent, Router, Evaluator). */
