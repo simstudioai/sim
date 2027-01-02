@@ -132,8 +132,10 @@ export function ConnectorConfigFields({
               ) : undefined
             }
           >
-            {field.type === 'selector' && field.selectorKey ? (
+            {({ 'aria-labelledby': labelledBy, ...fieldAria }) =>
+              field.type === 'selector' && field.selectorKey ? (
               <ConnectorSelectorField
+                controlAria={fieldAria}
                 scope={scope}
                 field={field as ConnectorConfigField & { selectorKey: SelectorKey }}
                 value={sourceConfig[field.id] ?? (field.multi ? [] : '')}
@@ -154,6 +156,7 @@ export function ConnectorConfigFields({
               />
             ) : field.type === 'dropdown' && field.options ? (
               <ChipDropdown
+                {...fieldAria}
                 disabled={disabled}
                 options={field.options.map((opt) => ({
                   label: opt.label,
@@ -171,6 +174,8 @@ export function ConnectorConfigFields({
               />
             ) : field.id === multiLineFieldId ? (
               <ChipTextarea
+                {...fieldAria}
+                aria-labelledby={labelledBy}
                 disabled={disabled}
                 rows={4}
                 value={sourceConfig[field.id]?.toString() ?? ''}
@@ -181,6 +186,8 @@ export function ConnectorConfigFields({
               />
             ) : (
               <ChipInput
+                {...fieldAria}
+                aria-labelledby={labelledBy}
                 disabled={disabled}
                 value={
                   Array.isArray(sourceConfig[field.id])
@@ -190,7 +197,8 @@ export function ConnectorConfigFields({
                 onChange={(e) => onFieldChange(field.id, e.target.value)}
                 placeholder={field.placeholder}
               />
-            )}
+            )
+            }
           </ChipModalField>
         )
       })}
