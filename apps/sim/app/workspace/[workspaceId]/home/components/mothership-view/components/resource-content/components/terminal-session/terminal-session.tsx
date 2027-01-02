@@ -17,8 +17,8 @@ import {
   OverflowText,
   PositionedMenu,
   prefersReducedMotion,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { Blimp, MoreHorizontal } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -678,7 +678,7 @@ const TerminalView = memo(function TerminalView({
       <div className='flex min-h-12 shrink-0 items-center gap-0.5 border-b border-[var(--border)] bg-[var(--bg)] px-3'>
         <OverflowText
           label={cwd ?? title}
-          className='min-w-0 flex-1 px-1.5 text-[var(--text-muted)] text-sm'
+          className='min-w-0 flex-1 px-1.5 text-sm text-[var(--text-muted)]'
         />
         {addsToChat && (
           <Button

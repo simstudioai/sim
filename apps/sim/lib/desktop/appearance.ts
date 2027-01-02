@@ -41,8 +41,7 @@ export function terminalAppearanceFor(resolvedTheme: string | undefined): Termin
   probe.hidden = true
   document.body.appendChild(probe)
   const style = getComputedStyle(probe)
-  const token = (name: string, fallback: string) =>
-    style.getPropertyValue(name).trim() || fallback
+  const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
   const foreground = token('--text-primary', palette.foreground)
   const appearance = {
     palette: {

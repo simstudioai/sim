@@ -301,7 +301,12 @@ export class TerminalRegistry {
       if (
         entry.service.handleFocusedShortcut(shortcut, ownerWindow, (command, terminalId) => {
           if (!ownerWindow || ownerWindow.webContents.isDestroyed()) return
-          ownerWindow.webContents.send('terminal:shortcut-command', command, entry.scope, terminalId)
+          ownerWindow.webContents.send(
+            'terminal:shortcut-command',
+            command,
+            entry.scope,
+            terminalId
+          )
         })
       ) {
         return true
@@ -317,7 +322,6 @@ export class TerminalRegistry {
     }
     return false
   }
-
 
   /** Abandons one provisional chat, including its shells and saved descriptor. */
   disposeScope(scope: string): void {

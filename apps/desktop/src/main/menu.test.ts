@@ -122,7 +122,9 @@ describe('buildMenuTemplate', () => {
     const deps = makeDeps('darwin')
     deps.forwardReadlineKey = vi.fn(() => true)
     const win = new BrowserWindow()
-    const item = flatten(buildMenuTemplate(deps)).find((entry) => entry.accelerator === 'CmdOrCtrl+W')
+    const item = flatten(buildMenuTemplate(deps)).find(
+      (entry) => entry.accelerator === 'CmdOrCtrl+W'
+    )
     item?.click?.(item as never, win as never, {} as never)
 
     expect(deps.forwardReadlineKey).not.toHaveBeenCalled()
