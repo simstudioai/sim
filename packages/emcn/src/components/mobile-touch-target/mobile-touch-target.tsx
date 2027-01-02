@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 
+/**
+ * Grows a compact control's hit area to 44px on a touch phone with an invisible `::after`, so its
+ * visible box, and every `edge` offset drawn for that box, stay as they are. Chip and the icon
+ * Button sizes carry it; a call site never sizes a control up for touch itself.
+ */
+export const touchHitAreaClass =
+  "relative max-md:pointer-coarse:after:absolute max-md:pointer-coarse:after:top-1/2 max-md:pointer-coarse:after:left-1/2 max-md:pointer-coarse:after:h-11 max-md:pointer-coarse:after:w-full max-md:pointer-coarse:after:min-w-11 max-md:pointer-coarse:after:-translate-x-1/2 max-md:pointer-coarse:after:-translate-y-1/2 max-md:pointer-coarse:after:content-['']"
+
 /** Expands a compact control's hit area into the space reserved by MobileTouchTarget. */
 export const mobileTouchTargetClass =
   "max-md:relative max-md:shrink-0 max-md:pointer-coarse:min-h-0 max-md:pointer-coarse:min-w-0 max-md:after:absolute max-md:after:top-1/2 max-md:after:left-1/2 max-md:after:h-11 max-md:after:w-full max-md:after:min-w-11 max-md:after:-translate-x-1/2 max-md:after:-translate-y-1/2 max-md:after:content-['']"

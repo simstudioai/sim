@@ -31,9 +31,6 @@ export function SidebarFieldError({ children }: SidebarFieldErrorProps) {
   return <FieldError>{children}</FieldError>
 }
 
-/** Touch-size floor for the footer's chips on coarse pointers. */
-const FOOTER_CHIP_TOUCH = 'max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
-
 interface SidebarFooterProps {
   onCancel: () => void
   /** `Close` when the sidebar is read-only. */
@@ -63,7 +60,7 @@ export function SidebarFooter({
 }: SidebarFooterProps) {
   return (
     <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-3 py-3'>
-      <Chip size='md' onClick={onCancel} className={FOOTER_CHIP_TOUCH}>
+      <Chip size='md' onClick={onCancel}>
         {cancelLabel}
       </Chip>
       <Chip
@@ -71,7 +68,6 @@ export function SidebarFooter({
         onClick={onSave}
         disabled={saving || disabled}
         disabledReason={disabledReason}
-        className={FOOTER_CHIP_TOUCH}
       >
         {saving ? pendingLabel : submitLabel}
       </Chip>

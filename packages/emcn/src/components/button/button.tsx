@@ -11,6 +11,7 @@ import {
 import {
   MobileTouchTarget,
   mobileTouchTargetClass,
+  touchHitAreaClass,
 } from '../mobile-touch-target/mobile-touch-target'
 import { useControlTooltip } from '../tooltip/tooltip'
 
@@ -21,7 +22,9 @@ import { useControlTooltip } from '../tooltip/tooltip'
  * `size='icon'` is the 28px one (toolbars, headers, a dialog's close) and
  * `size='icon-sm'` the 24px compact one (a field's trailing affordance, a toast
  * dismiss, a section-header action). Both drop the text padding and never shrink.
- * The glyph is sized at the call site.
+ * The glyph is sized at the call site. On a touch phone an icon-only button keeps its visible
+ * size and reaches 44px through an invisible hit area (`touchHitAreaClass`), so a call site never
+ * sizes it up for touch.
  *
  * Glyphs also draw one step thinner than the 1.55 the icon set ships, so a lone
  * icon reads as a secondary affordance rather than a piece of UI text.
@@ -58,12 +61,12 @@ const buttonVariants = cva(
       size: {
         sm: 'h-6 gap-1 px-1.5 text-caption',
         md: 'h-8 gap-1.5 px-2.5 text-control',
-        icon: 'size-7 shrink-0 rounded-full p-0 [&_svg]:[stroke-width:1.25]',
-        'icon-sm': 'size-6 shrink-0 rounded-full p-0 [&_svg]:[stroke-width:1.25]',
+        icon: `size-7 shrink-0 rounded-full p-0 [&_svg]:[stroke-width:1.25] ${touchHitAreaClass}`,
+        'icon-sm': `size-6 shrink-0 rounded-full p-0 [&_svg]:[stroke-width:1.25] ${touchHitAreaClass}`,
       },
       iconPadding: {
-        sm: 'p-1',
-        md: 'p-1.5',
+        sm: `p-1 ${touchHitAreaClass}`,
+        md: `p-1.5 ${touchHitAreaClass}`,
       },
       /** Which side sits on the content edge; see the component docs. */
       edge: { none: '', start: '', end: '' },

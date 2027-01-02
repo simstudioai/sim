@@ -15,16 +15,7 @@ interface SidebarRowActionProps extends Omit<
  * handling.
  */
 export const SidebarRowAction = forwardRef<HTMLButtonElement, SidebarRowActionProps>(
-  (props, ref) => (
-    <Button
-      {...props}
-      ref={ref}
-      type='button'
-      variant='quiet'
-      size='icon-sm'
-      className='max-md:pointer-coarse:size-11'
-    />
-  )
+  (props, ref) => <Button {...props} ref={ref} type='button' variant='quiet' size='icon-sm' />
 )
 
 SidebarRowAction.displayName = 'SidebarRowAction'
