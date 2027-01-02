@@ -7,11 +7,9 @@ import {
   useRef,
   useState,
 } from 'react'
-import { isCurrentBrowserToolName } from '@sim/browser-protocol'
 import { isPendingDesktopScopeId } from '@sim/desktop-bridge'
 import { useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { isTerminalToolName } from '@sim/terminal-protocol'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
@@ -91,27 +89,28 @@ import {
   reorderStoredChatResources,
   sanitizeChatResources,
 } from '@/lib/mothership/resources/types'
-import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
-import { executeBrowserToolOnClient } from '@/lib/mothership/tools/client/browser-tool-execution'
 import { executeComputerToolOnClient } from '@/lib/mothership/tools/client/computer-tool-execution'
-import {
-  bindRunToolToExecution,
-  executeRunToolOnClient,
-  stopRunToolExecutions,
-} from '@/lib/mothership/tools/client/run-tool-execution'
-import { executeTerminalToolOnClient } from '@/lib/mothership/tools/client/terminal-tool-execution'
+import { stopRunToolExecutions } from '@/lib/mothership/tools/client/run-tool-execution'
 import { setCurrentChatTraceparent } from '@/lib/mothership/tools/client/trace-context'
-import { isNativeFileTool, isUserLocalVfsToolCall } from '@/lib/mothership/tools/local-filesystem'
 import { answerWaitForUser, isWaitForUserAnswered } from '@/lib/mothership/tools/wait-for-user'
 import { initTerminalTransport } from '@/lib/terminal/transport'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
+import {
+  combineAbortSignals,
+  createAbortError,
+  createTimeoutSignal,
+  sleepWithAbort,
+} from '@/app/workspace/[workspaceId]/home/hooks/abort-signals'
 import { chatUrl } from '@/app/workspace/[workspaceId]/home/hooks/chat-url'
 import {
   type DesktopToolSession,
   desktopToolSession,
-  type DesktopToolTurn,
   stopDesktopTools,
 } from '@/app/workspace/[workspaceId]/home/hooks/desktop-tool-lifetimes'
+import {
+  type DetachedChatResolution,
+  waitForDetachedChatResolution,
+} from '@/app/workspace/[workspaceId]/home/hooks/detached-chat-resolution'
 import { useFilePreviewController } from '@/app/workspace/[workspaceId]/home/hooks/preview'
 import {
   captureResourceActivityScope,
@@ -140,6 +139,11 @@ import {
   finalizeResidualToolCalls,
 } from '@/app/workspace/[workspaceId]/home/hooks/stream'
 import { useChatPlanRequired } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-plan-required'
+import {
+  startClientBrowserTool,
+  startClientTerminalTool,
+  useClientToolRunners,
+} from '@/app/workspace/[workspaceId]/home/hooks/use-client-tool-runners'
 import { useNativeActiveTabIds } from '@/app/workspace/[workspaceId]/home/hooks/use-desktop-tab-resources'
 import { useMothershipChatOlderMessages } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-chat-older-messages'
 import { resolveEffectiveResourceId } from '@/app/workspace/[workspaceId]/home/resource-view-policy'
@@ -158,7 +162,7 @@ import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-enve
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import { invalidateWorkflowSelectors } from '@/hooks/queries/utils/invalidate-workflow-lists'
 import { getTopInsertionSortOrder } from '@/hooks/queries/utils/top-insertion-sort-order'
-import { getWorkflowById, getWorkflows } from '@/hooks/queries/utils/workflow-cache'
+import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
 import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
 import { workflowKeys } from '@/hooks/queries/workflows'
 import { snapAllSmoothText } from '@/hooks/use-smooth-text'
@@ -175,7 +179,6 @@ import type {
 } from '@/stores/mothership-queue/types'
 import type { ChatContext } from '@/stores/panel'
 import { useTableViewPinStore } from '@/stores/table/view-pin/store'
-import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import type {
   ChatError,
@@ -187,7 +190,6 @@ import type {
   MothershipResource,
   QueuedMessage,
   SendPayload,
-  ToolCallInfo,
 } from '../types'
 import {
   buildAssistantSnapshotMessage,
@@ -391,8 +393,6 @@ const PERSISTED_TURN_REFETCH_MAX_DELAY_MS = 5_000
 const PERSISTED_TURN_WAIT_MS = 120_000
 /** How long a Stop's abort request may take before the Stop counts as failed. */
 const STOP_REQUEST_TIMEOUT_MS = 15_000
-const DETACHED_CHAT_RETRY_BASE_MS = 1000
-const DETACHED_CHAT_RETRY_MAX_MS = 30_000
 
 /** Bounds the transcript read an applied steer's shown copy waits on before it goes. */
 const TRANSCRIPT_READ_TIMEOUT_MS = 10_000
@@ -481,155 +481,13 @@ function retainCompletedTurn(
   })
 }
 
-interface DetachedChatResolution {
-  chatId?: string
-  terminal: boolean
-}
-
 interface ActiveQueuedSendHandoffRecovery {
   id: string
   ownerId: string
 }
 
-function createTimeoutSignal(ms: number): AbortSignal | undefined {
-  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-    return AbortSignal.timeout(ms)
-  }
-  if (typeof AbortController === 'undefined') return undefined
-
-  const controller = new AbortController()
-  const timeout = setTimeout(() => {
-    controller.abort(new Error(`Operation timed out after ${ms}ms`))
-  }, ms)
-  controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true })
-  return controller.signal
-}
-
-function combineAbortSignals(...signals: (AbortSignal | undefined)[]): AbortSignal | undefined {
-  const activeSignals = signals.filter((signal): signal is AbortSignal => Boolean(signal))
-  if (activeSignals.length === 0) return undefined
-  if (activeSignals.length === 1) return activeSignals[0]
-  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.any === 'function') {
-    return AbortSignal.any(activeSignals)
-  }
-  if (typeof AbortController === 'undefined') return activeSignals[0]
-
-  const controller = new AbortController()
-  const abortFromSource = (source: AbortSignal) => {
-    cleanup()
-    controller.abort(source.reason)
-  }
-  const listeners = activeSignals.map((signal) => {
-    const listener = () => abortFromSource(signal)
-    signal.addEventListener('abort', listener, { once: true })
-    return { signal, listener }
-  })
-  function cleanup() {
-    for (const { signal, listener } of listeners) {
-      signal.removeEventListener('abort', listener)
-    }
-  }
-  for (const signal of activeSignals) {
-    if (signal.aborted) {
-      abortFromSource(signal)
-      break
-    }
-  }
-  controller.signal.addEventListener('abort', cleanup, { once: true })
-  return controller.signal
-}
-
-function createAbortError(signal: AbortSignal): Error {
-  const error = new Error(signal.reason ? String(signal.reason) : 'Operation aborted')
-  error.name = 'AbortError'
-  return error
-}
-
-async function sleepWithAbort(ms: number, signal?: AbortSignal) {
-  if (!signal) {
-    await sleep(ms)
-    return
-  }
-  if (signal.aborted) throw createAbortError(signal)
-
-  let cleanup: (() => void) | undefined
-  await Promise.race([
-    sleep(ms),
-    new Promise<never>((_, reject) => {
-      const onAbort = () => reject(createAbortError(signal))
-      cleanup = () => signal.removeEventListener('abort', onAbort)
-      signal.addEventListener('abort', onAbort, { once: true })
-    }),
-  ]).finally(() => cleanup?.())
-}
-
-/** Resolves a detached stream until it has a durable chat owner or reaches a terminal state. */
-export async function waitForDetachedChatResolution(
-  resolve: () => Promise<DetachedChatResolution>,
-  signal: AbortSignal
-): Promise<DetachedChatResolution> {
-  let attempt = 1
-  while (true) {
-    if (signal.aborted) throw createAbortError(signal)
-    const resolution = await resolve()
-    if (signal.aborted) throw createAbortError(signal)
-    if (resolution.chatId || resolution.terminal) return resolution
-    await sleepWithAbort(
-      backoffWithJitter(attempt, null, {
-        baseMs: DETACHED_CHAT_RETRY_BASE_MS,
-        maxMs: DETACHED_CHAT_RETRY_MAX_MS,
-      }),
-      signal
-    )
-    attempt++
-  }
-}
-
 /** The abort reason of the user's Stop. */
 const USER_STOP_ABORT_REASON = 'user_stop:client_stopGeneration'
-
-/**
- * Runs a browser tool on the desktop client. The agent's tab reaches the
- * resource strip through the desktop tab list, so nothing is opened here.
- * Replay/exactly-once guarding lives in executeBrowserToolOnClient
- * (sessionStorage-backed, so reloads cannot re-run an action).
- */
-function startClientBrowserTool(
-  toolCallId: string,
-  toolName: string,
-  toolArgs: Record<string, unknown>,
-  scopeId: string,
-  eventTs?: string,
-  desktopTurn?: DesktopToolTurn
-): void {
-  if (!isCurrentBrowserToolName(toolName)) return
-  const lease = desktopTurn?.lease()
-  void executeBrowserToolOnClient(
-    toolCallId,
-    toolName,
-    toolArgs,
-    scopeId,
-    eventTs,
-    lease?.signal
-  ).finally(() => lease?.release())
-}
-
-/**
- * Runs a terminal tool on the desktop client. The agent's shell reaches the
- * resource strip through the desktop tab list, so nothing is opened here.
- * Replay/exactly-once guarding lives in executeTerminalToolOnClient
- * (sessionStorage-backed, so reloads cannot re-run a command).
- */
-function startClientTerminalTool(
-  toolCallId: string,
-  toolName: string,
-  toolArgs: Record<string, unknown>,
-  scopeId: string,
-  eventTs?: string
-): void {
-  if (!isTerminalToolName(toolName)) return
-  executeTerminalToolOnClient(toolCallId, toolArgs, scopeId, eventTs)
-}
 
 function buildRecoverySubjectKey(
   chatId: string | undefined,
@@ -1181,13 +1039,6 @@ export function useChat(
   const resourceActivityTrackerRef = useRef<ResourceActivityTracker | null>(null)
   const streamingContentRef = useRef('')
   const streamingBlocksRef = useRef<ContentBlock[]>([])
-  const handledClientWorkflowToolIdsRef = useRef<Set<string> | null>(null)
-  const handledClientWorkflowToolIds = (handledClientWorkflowToolIdsRef.current ??= new Set())
-  const handledClientLocalFilesystemToolIdsRef = useRef<Set<string> | null>(null)
-  const handledClientLocalFilesystemToolIds = (handledClientLocalFilesystemToolIdsRef.current ??=
-    new Set())
-  const recoveringClientWorkflowToolIdsRef = useRef<Set<string> | null>(null)
-  const recoveringClientWorkflowToolIds = (recoveringClientWorkflowToolIdsRef.current ??= new Set())
   const isHomePage = pathname.endsWith('/home')
 
   const setTransportIdle = useCallback(() => {
@@ -1836,124 +1687,18 @@ export function useChat(
     [flushPendingResourceReorder]
   )
 
-  const ensureWorkflowToolResource = useCallback(
-    (toolArgs: Record<string, unknown>): string | undefined => {
-      const targetWorkspaceId =
-        typeof toolArgs.workspaceId === 'string' ? toolArgs.workspaceId : workspaceId
-      if (!targetWorkspaceId) return undefined
-      const targetWorkflowId =
-        typeof toolArgs.workflowId === 'string'
-          ? toolArgs.workflowId
-          : workspaceId
-            ? useWorkflowRegistry.getState().activeWorkflowId
-            : undefined
-
-      if (!targetWorkflowId) {
-        return undefined
-      }
-
-      const meta = getWorkflowById(targetWorkspaceId, targetWorkflowId)
-      addResource({
-        type: 'workflow',
-        ...(organizationId ? { workspaceId: targetWorkspaceId } : {}),
-        id: targetWorkflowId,
-        title: meta?.name ?? 'Workflow',
-      })
-      onResourceEventRef.current?.(targetWorkflowId)
-
-      return targetWorkflowId
-    },
-    [addResource, workspaceId, organizationId, scopeKey]
-  )
-
-  const startClientWorkflowTool = useCallback(
-    (toolCallId: string, toolName: string, toolArgs: Record<string, unknown>) => {
-      if (!isWorkflowToolName(toolName)) {
-        return
-      }
-      if (handledClientWorkflowToolIds.has(toolCallId)) {
-        return
-      }
-      if (recoveringClientWorkflowToolIds.has(toolCallId)) {
-        return
-      }
-      handledClientWorkflowToolIds.add(toolCallId)
-
-      ensureWorkflowToolResource(toolArgs)
-      executeRunToolOnClient(toolCallId, toolName, toolArgs)
-    },
-    [ensureWorkflowToolResource]
-  )
-
-  const startClientLocalFilesystemTool = useCallback(
-    (
-      toolCallId: string,
-      toolName: string,
-      toolArgs: Record<string, unknown>,
-      desktopTurn: DesktopToolTurn | undefined
-    ) => {
-      if (
-        !isNativeFileTool(toolName) &&
-        (!workspaceId || !isUserLocalVfsToolCall(toolName, toolArgs))
-      ) {
-        return
-      }
-      if (handledClientLocalFilesystemToolIds.has(toolCallId)) {
-        return
-      }
-      handledClientLocalFilesystemToolIds.add(toolCallId)
-      const lease = desktopTurn?.lease()
-      const options = {
-        workspaceId,
-        chatId: chatIdRef.current ?? selectedChatIdRef.current,
-        signal: lease?.signal,
-      }
-      /**
-       * Dynamic on purpose: the local-filesystem executor only runs for desktop-local
-       * VFS tool calls, and a static import kept it in the shared chat chunk on every
-       * surface that mounts the composer. The guard, the dedupe add, and the option
-       * capture above stay synchronous, so re-entrancy behaviour is unchanged. If the
-       * chunk fails to load (deploy skew), the server-side tool call must still settle:
-       * report an error completion rather than leaving it hanging with the dedupe ref
-       * already marked handled.
-       */
-      import('@/lib/mothership/tools/client/local-filesystem')
-        .then(
-          (m) => m.executeLocalFilesystemTool(toolCallId, toolName, toolArgs, options),
-          async (error) => {
-            logger.error('Failed to load local filesystem tool executor', { error })
-            /**
-             * The recovery itself can reject (the helper chunks or the completion POST can
-             * fail for the same reason the executor chunk did). Contain it: an unhandled
-             * rejection here would settle nothing and surface as a console error, exactly
-             * like the executor's own report-failure path, which also degrades to a log.
-             */
-            try {
-              const [{ reportClientToolCompletion }, { ASYNC_TOOL_CONFIRMATION_STATUS }] =
-                await Promise.all([
-                  import('@/lib/mothership/tools/client/completion'),
-                  import('@/lib/mothership/async-runs/lifecycle'),
-                ])
-              await reportClientToolCompletion(
-                toolCallId,
-                ASYNC_TOOL_CONFIRMATION_STATUS.error,
-                'Local filesystem tool failed to load'
-              )
-            } catch (reportError) {
-              logger.error('Failed to report local filesystem tool load failure', {
-                toolCallId,
-                error: reportError,
-              })
-            }
-          }
-        )
-        .catch((error) => {
-          logger.error('Local filesystem tool execution failed unexpectedly', { toolCallId, error })
-        })
-        .finally(() => lease?.release())
-    },
-    [workspaceId, organizationId, scopeKey]
-  )
+  const {
+    startClientWorkflowTool,
+    startClientLocalFilesystemTool,
+    recoverPendingClientWorkflowTools,
+  } = useClientToolRunners({
+    workspaceId,
+    organizationId,
+    addResource,
+    onResourceEventRef,
+    chatIdRef,
+    selectedChatIdRef,
+  })
 
   const getResourceActivityTracker = useCallback(
     (generation: number, targetChatId?: string) => {
@@ -2015,49 +1760,6 @@ export function useChat(
       }
     },
     [workspaceId, organizationId, scopeKey]
-  )
-
-  const recoverPendingClientWorkflowTools = useCallback(
-    async (nextMessages: ChatMessage[]) => {
-      const pending: ToolCallInfo[] = []
-
-      for (const message of nextMessages) {
-        for (const block of message.contentBlocks ?? []) {
-          const toolCall = block.toolCall
-          if (!toolCall || !isWorkflowToolName(toolCall.name)) continue
-          if (toolCall.status !== 'executing') continue
-          if (
-            handledClientWorkflowToolIds.has(toolCall.id) ||
-            recoveringClientWorkflowToolIds.has(toolCall.id)
-          ) {
-            continue
-          }
-          recoveringClientWorkflowToolIds.add(toolCall.id)
-          pending.push(toolCall)
-        }
-      }
-
-      for (const toolCall of pending) {
-        try {
-          const toolArgs = toolCall.params ?? {}
-          const targetWorkflowId = ensureWorkflowToolResource(toolArgs)
-
-          if (targetWorkflowId) {
-            const rebound = await bindRunToolToExecution(toolCall.id, targetWorkflowId)
-            if (rebound) {
-              handledClientWorkflowToolIds.add(toolCall.id)
-              continue
-            }
-          }
-
-          recoveringClientWorkflowToolIds.delete(toolCall.id)
-          startClientWorkflowTool(toolCall.id, toolCall.name, toolArgs)
-        } finally {
-          recoveringClientWorkflowToolIds.delete(toolCall.id)
-        }
-      }
-    },
-    [ensureWorkflowToolResource, startClientWorkflowTool]
   )
 
   useEffect(() => {
@@ -2763,7 +2465,6 @@ export function useChat(
       discardPendingResourceUpsert,
       startClientWorkflowTool,
       startClientLocalFilesystemTool,
-      startClientTerminalTool,
       getResourceActivityTracker,
       clearResourceActivity,
       adoptResolvedChatId,
@@ -3215,8 +2916,14 @@ export function useChat(
 
   const retryReconnect = useCallback(
     async (opts: RetryReconnectOptions): Promise<boolean> => {
-      const { streamId, assistantId, gen, targetChatId, shouldContinue, recheckWhenExhausted = true } =
-        opts
+      const {
+        streamId,
+        assistantId,
+        gen,
+        targetChatId,
+        shouldContinue,
+        recheckWhenExhausted = true,
+      } = opts
 
       const isStaleReconnect = () =>
         streamGenRef.current !== gen ||
