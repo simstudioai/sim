@@ -3,7 +3,7 @@
 import type { MouseEvent } from 'react'
 import { type ClipboardContent, useCopyToClipboard } from '../../hooks/use-copy-to-clipboard'
 import { Check, Duplicate } from '../../icons'
-import { Button } from '../button/button'
+import { Button, type ButtonProps } from '../button/button'
 import { toast } from '../toast/toast'
 
 interface CopyButtonProps {
@@ -26,6 +26,10 @@ interface CopyButtonProps {
   disabled?: boolean
   /** Why it is disabled, shown as its tooltip. @default 'Nothing to copy' */
   disabledReason?: string
+  /** Puts the glyph on the content edge of the row it leads or ends; see `Button`. */
+  edge?: ButtonProps['edge']
+  /** Reserves a 44px touch target on a phone without enlarging the button; see `Button`. */
+  mobileCompact?: boolean
   /** Layout only. */
   className?: string
 }
@@ -52,6 +56,8 @@ export function CopyButton({
   edge,
   disabled,
   disabledReason = 'Nothing to copy',
+  edge,
+  mobileCompact,
   className,
 }: CopyButtonProps) {
   const { copied, copy } = useCopyToClipboard()
@@ -67,6 +73,8 @@ export function CopyButton({
       aria-label={text}
       disabled={disabled}
       disabledReason={disabledReason}
+      edge={edge}
+      mobileCompact={mobileCompact}
       className={className}
       onClick={(event: MouseEvent) => {
         event.stopPropagation()
