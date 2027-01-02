@@ -501,7 +501,7 @@ export function CustomBlockDetail({
         </SettingsSection>
 
         <SettingsSection label='Block'>
-          <SettingsField label='Icon (optional)' hint='Square PNG, JPEG, SVG, or WebP image'>
+          <SettingsField label='Icon' hint='Square PNG, JPEG, SVG, or WebP image'>
             <div className='flex items-center gap-2'>
               <DropZone
                 onDrop={(event) => {

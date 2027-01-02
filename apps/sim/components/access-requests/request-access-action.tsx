@@ -305,7 +305,7 @@ export function RequestAccessModal({
         {canRequest && (
           <ChipModalField
             type='textarea'
-            title={openEntry ? 'Your reason (optional)' : 'Reason (optional)'}
+            title={openEntry ? 'Your reason' : 'Reason'}
             value={reason}
             onChange={setReason}
             maxLength={1000}

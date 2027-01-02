@@ -816,7 +816,7 @@ export function SsoProviderSettings({
                   error={showErrors && errors.scopes.length > 0}
                 />
               </SettingsField>
-              <SettingsField label='Authorization endpoint (optional)' htmlFor='sso-authorization'>
+              <SettingsField label='Authorization endpoint' htmlFor='sso-authorization'>
                 <ChipInput
                   id='sso-authorization'
                   type='url'
@@ -829,7 +829,7 @@ export function SsoProviderSettings({
                 />
               </SettingsField>
 
-              <SettingsField label='Token endpoint (optional)' htmlFor='sso-token'>
+              <SettingsField label='Token endpoint' htmlFor='sso-token'>
                 <ChipInput
                   id='sso-token'
                   type='url'
@@ -842,7 +842,7 @@ export function SsoProviderSettings({
                 />
               </SettingsField>
 
-              <SettingsField label='UserInfo endpoint (optional)' htmlFor='sso-userinfo'>
+              <SettingsField label='UserInfo endpoint' htmlFor='sso-userinfo'>
                 <ChipInput
                   id='sso-userinfo'
                   type='url'
@@ -857,7 +857,7 @@ export function SsoProviderSettings({
                 />
               </SettingsField>
 
-              <SettingsField label='JWKS endpoint (optional)' htmlFor='sso-jwks'>
+              <SettingsField label='JWKS endpoint' htmlFor='sso-jwks'>
                 <ChipInput
                   id='sso-jwks'
                   type='url'
@@ -913,7 +913,7 @@ export function SsoProviderSettings({
                 />
               </SettingsField>
 
-              <SettingsField label='Audience entity ID (optional)' htmlFor='sso-audience'>
+              <SettingsField label='Audience entity ID' htmlFor='sso-audience'>
                 <ChipInput
                   id='sso-audience'
                   type='text'
@@ -926,7 +926,7 @@ export function SsoProviderSettings({
               </SettingsField>
 
               <SettingsField
-                label='Callback URL override (optional)'
+                label='Callback URL override'
                 htmlFor='sso-callback-override'
               >
                 <ChipInput
@@ -968,7 +968,7 @@ export function SsoProviderSettings({
                 </div>
               </SettingsRow>
 
-              <SettingsField label='IdP metadata XML (optional)' htmlFor='sso-metadata'>
+              <SettingsField label='IdP metadata XML' htmlFor='sso-metadata'>
                 <ChipTextarea
                   id='sso-metadata'
                   value={formData.idpMetadata}
@@ -1029,7 +1029,7 @@ export function SsoProviderSettings({
             </SettingsField>
           )}
 
-          <SettingsField label='Email attribute (optional)' htmlFor='sso-email-attribute'>
+          <SettingsField label='Email attribute' htmlFor='sso-email-attribute'>
             <ChipInput
               id='sso-email-attribute'
               type='text'
@@ -1042,7 +1042,7 @@ export function SsoProviderSettings({
             />
           </SettingsField>
 
-          <SettingsField label='Name attribute (optional)' htmlFor='sso-name-attribute'>
+          <SettingsField label='Name attribute' htmlFor='sso-name-attribute'>
             <ChipInput
               id='sso-name-attribute'
               type='text'
@@ -1056,7 +1056,7 @@ export function SsoProviderSettings({
           </SettingsField>
 
           <SettingsField
-            label='User ID attribute (optional)'
+            label='User ID attribute'
             htmlFor='sso-id-attribute'
             hint='Must be stable and unique per user. Changing it later re-links accounts'
           >

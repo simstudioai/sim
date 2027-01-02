@@ -608,7 +608,7 @@ function GrantForm({
               rows={2}
             />
           </SettingsField>
-          <SettingsField label='Ends (optional)'>
+          <SettingsField label='Ends'>
             <EndDateField value={draft.endsAt} onChange={(endsAt) => update({ endsAt })} />
           </SettingsField>
           {grant && grant.requestedBy.length > 0 && (

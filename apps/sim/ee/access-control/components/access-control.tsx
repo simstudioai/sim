@@ -243,7 +243,7 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
           />
           <ChipModalField
             type='input'
-            title='Description (optional)'
+            title='Description'
             value={newGroupDescription}
             onChange={(value) => setNewGroupDescription(value)}
           />

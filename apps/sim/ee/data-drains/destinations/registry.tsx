@@ -62,7 +62,7 @@ const s3FormSpec: DestinationFormSpec<S3State> = {
           placeholder='us-east-1'
         />
       </SettingsField>
-      <SettingsField label='Prefix (optional)' htmlFor='drain-s3-prefix-optional'>
+      <SettingsField label='Prefix' htmlFor='drain-s3-prefix-optional'>
         <ChipInput
           id='drain-s3-prefix-optional'
           value={state.prefix}
@@ -149,7 +149,7 @@ const gcsFormSpec: DestinationFormSpec<GCSState> = {
           placeholder='my-logs-bucket'
         />
       </SettingsField>
-      <SettingsField label='Prefix (optional)' htmlFor='drain-gcs-prefix-optional'>
+      <SettingsField label='Prefix' htmlFor='drain-gcs-prefix-optional'>
         <ChipInput
           id='drain-gcs-prefix-optional'
           value={state.prefix}
@@ -211,7 +211,7 @@ const azureBlobFormSpec: DestinationFormSpec<AzureBlobState> = {
           placeholder='sim-exports'
         />
       </SettingsField>
-      <SettingsField label='Prefix (optional)' htmlFor='drain-azure-blob-prefix-optional'>
+      <SettingsField label='Prefix' htmlFor='drain-azure-blob-prefix-optional'>
         <ChipInput
           id='drain-azure-blob-prefix-optional'
           value={state.prefix}
@@ -220,7 +220,7 @@ const azureBlobFormSpec: DestinationFormSpec<AzureBlobState> = {
         />
       </SettingsField>
       <SettingsField
-        label='Endpoint suffix (optional)'
+        label='Endpoint suffix'
         htmlFor='drain-azure-blob-endpoint-suffix-optional'
       >
         <ChipInput
@@ -358,7 +358,7 @@ const datadogFormSpec: DestinationFormSpec<DatadogState> = {
           />
         </div>
       </SettingsRow>
-      <SettingsField label='Service (optional)' htmlFor='drain-datadog-service-optional'>
+      <SettingsField label='Service' htmlFor='drain-datadog-service-optional'>
         <ChipInput
           id='drain-datadog-service-optional'
           value={state.service}
@@ -418,7 +418,7 @@ const splunkFormSpec: DestinationFormSpec<SplunkState> = {
           placeholder='https://http-inputs-acme.splunkcloud.com'
         />
       </SettingsField>
-      <SettingsField label='Index (optional)' htmlFor='drain-splunk-index-optional'>
+      <SettingsField label='Index' htmlFor='drain-splunk-index-optional'>
         <ChipInput
           id='drain-splunk-index-optional'
           value={state.index}
@@ -426,7 +426,7 @@ const splunkFormSpec: DestinationFormSpec<SplunkState> = {
           placeholder="Token's default index"
         />
       </SettingsField>
-      <SettingsField label='Source type (optional)' htmlFor='drain-splunk-sourcetype-optional'>
+      <SettingsField label='Source type' htmlFor='drain-splunk-sourcetype-optional'>
         <ChipInput
           id='drain-splunk-sourcetype-optional'
           value={state.sourcetype}
@@ -603,7 +603,7 @@ const snowflakeFormSpec: DestinationFormSpec<SnowflakeState> = {
           placeholder='DATA'
         />
       </SettingsField>
-      <SettingsField label='Role (optional)' htmlFor='drain-snowflake-role-optional'>
+      <SettingsField label='Role' htmlFor='drain-snowflake-role-optional'>
         <ChipInput
           id='drain-snowflake-role-optional'
           value={state.role}
@@ -670,7 +670,7 @@ const webhookFormSpec: DestinationFormSpec<WebhookState> = {
         />
       </SettingsField>
       <SettingsField
-        label='Signature header (optional)'
+        label='Signature header'
         htmlFor='drain-webhook-signature-header-optional'
       >
         <ChipInput
@@ -688,7 +688,7 @@ const webhookFormSpec: DestinationFormSpec<WebhookState> = {
           placeholder='At least 32 characters'
         />
       </SettingsField>
-      <SettingsField label='Bearer token (optional)' htmlFor='drain-webhook-bearer-token-optional'>
+      <SettingsField label='Bearer token' htmlFor='drain-webhook-bearer-token-optional'>
         <SecretInput
           id='drain-webhook-bearer-token-optional'
           value={state.bearerToken}
