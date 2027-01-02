@@ -39,13 +39,18 @@ interface FindButtonProps {
   onOpen: () => void
 }
 
+interface FindChipProps extends FindButtonProps {
+  /** Another control comes before Find in the host's bar, so that control takes the edge. */
+  follows?: boolean
+}
+
 /** Opens the open file's find, as Cmd/Ctrl+F does. It leads the host's bar when the slot does. */
-export function FindChip({ onOpen }: FindButtonProps) {
-  const edge = useFileControlsEdge()
+export function FindChip({ onOpen, follows = false }: FindChipProps) {
+  const hostEdge = useFileControlsEdge()
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <Chip leftIcon={Search} mobileIconOnly edge={edge} onClick={onOpen}>
+        <Chip leftIcon={Search} mobileIconOnly edge={follows ? undefined : hostEdge} onClick={onOpen}>
           Find
         </Chip>
       </Tooltip.Trigger>

@@ -32,7 +32,7 @@ import { FileControls } from '@/app/workspace/[workspaceId]/files/components/fil
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
 import {
   FileFindBar,
-  FindButton,
+  FindChip,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 import {
   FILE_LOAD_FAILED,
@@ -1408,14 +1408,18 @@ export function LoadedRichMarkdownEditor({
     ]
   )
 
+  const showFind = enableFind && !showPlaceholder
+  // One set of controls, so Insert leads the bar in a fixed order and takes its edge.
+  const showInsert = canEdit && editor !== null && settled?.verdict !== false
+
   return (
     // The find bar is a sibling of the scroller, not a child: pinned inside `containerRef` it would
     // scroll away with the document the moment stepping moved the view.
     <div ref={surfaceRef} className='relative flex min-h-0 flex-1 flex-col'>
-      {enableFind && !showPlaceholder && <FindButton onOpen={find.open} />}
-      {canEdit && editor && settled?.verdict !== false && (
+      {(showFind || showInsert) && (
         <FileControls>
-          <InsertMenu editor={editor} disabled={!isEditable} />
+          {showInsert && <InsertMenu editor={editor} disabled={!isEditable} />}
+          {showFind && <FindChip onOpen={find.open} follows={showInsert} />}
         </FileControls>
       )}
       {canEdit && !isStreaming && settled?.verdict === false && onEditSource && (

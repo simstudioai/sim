@@ -16,6 +16,7 @@ import {
   filterSlashCommands,
   insertBlock,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/slash-command/commands'
+import { useFileControlsEdge } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
 
 interface InsertMenuProps {
   editor: Editor
@@ -23,12 +24,16 @@ interface InsertMenuProps {
   disabled: boolean
 }
 
-/** Every block the `/` menu offers, in the file's control bar, so a writer need not know the key. */
+/**
+ * Every block the `/` menu offers, in the file's control bar, so a writer need not know the key.
+ * It leads the host's bar when the slot does.
+ */
 export function InsertMenu({ editor, disabled }: InsertMenuProps) {
+  const edge = useFileControlsEdge()
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild disabled={disabled}>
-        <Chip leftIcon={Plus} mobileIconOnly disabledReason='File is read-only for now'>
+        <Chip leftIcon={Plus} mobileIconOnly edge={edge} disabledReason='File is read-only for now'>
           Insert
         </Chip>
       </DropdownMenuTrigger>
