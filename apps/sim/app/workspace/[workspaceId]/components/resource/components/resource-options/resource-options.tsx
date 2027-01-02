@@ -173,10 +173,11 @@ export const ResourceOptions = memo(function ResourceOptions({
       inert={inert}
       className='@container/toolbar shrink-0 px-4 pb-4 first:pt-2.5 md:px-page-inline'
     >
-      <div className='flex flex-wrap items-center gap-x-2 gap-y-2 @4xl/toolbar:flex-nowrap'>
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-2'>
         {/* One wrap rule on a narrow bar: the search keeps Filter and Sort on its row, and the
             page's actions and an aside wrap to the rows below, so the field keeps its
-            placeholder and the filters sit in one place on every page. */}
+            placeholder and the filters sit in one place on every page. A wide bar stays one row
+            while its groups fit beside the search's floor, then the trailing groups wrap. */}
         {search && <SearchSection search={search} />}
         {/* What is applied leads the bar, after the search. A rule chip removes its rule; the
             compound chip opens the filter panel. */}
@@ -339,10 +340,12 @@ interface SearchSectionProps {
 
 const SearchSection = memo(function SearchSection({ search }: SearchSectionProps) {
   const clearSearch = search.onClearAll ?? (() => search.onChange(''))
+  // The box keeps its content's minimum, the input's `min-w-20` (`w-0` keeps the input's native
+  // width out of it), so a crowded bar wraps its other groups rather than drawing them over the field.
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-1 max-md:pointer-coarse:min-h-11',
+        'flex flex-1 max-md:pointer-coarse:min-h-11',
         chipGeometryClass,
         chipFieldSurfaceClass
       )}
@@ -368,7 +371,7 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
           clearSearch()
         }}
         placeholder={search.placeholder ?? 'Search…'}
-        className={cn(chipFieldTextClass, 'min-w-20 flex-1 bg-transparent')}
+        className={cn(chipFieldTextClass, 'w-0 min-w-20 flex-1 bg-transparent')}
       />
       {search.value ? (
         <button
