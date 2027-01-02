@@ -2,11 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Avatar,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
-  type ChipDropdownOption,
   Plus,
   PositionedMenu,
   toast,
@@ -54,6 +52,11 @@ import {
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
+import {
+  OwnerFilterSection,
+  ownerFilterLabel,
+  useWorkspaceOwners,
+} from '@/app/workspace/[workspaceId]/components/resource/components/owner-filter'
 import type {
   FilterTag,
   SearchConfig,
@@ -114,7 +117,6 @@ import {
   useTablesList,
 } from '@/hooks/queries/tables'
 import { getCanonicalFolderPath } from '@/hooks/queries/utils/folder-tree'
-import { useWorkspaceMembersQuery, type WorkspaceMember } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useInlineRename } from '@/hooks/use-inline-rename'
@@ -173,7 +175,8 @@ function TablesContent() {
   const { isLoading, isPlaceholderData, error } = tablesQuery
   const tablesBlocked = isBlockingQueryError(tablesQuery)
   const tables = readableData(tablesQuery) ?? EMPTY_TABLES
-  const { data: members, isError: membersFailed } = useWorkspaceMembersQuery(workspaceId)
+  const owners = useWorkspaceOwners(workspaceId)
+  const { membersById } = owners
   const pinnedTableIds = usePinnedIds(workspaceId, 'table')
   // Folder pins live in their own `resourceType` namespace, so a page listing
   // folders alongside tables resolves two sets.
@@ -216,12 +219,6 @@ function TablesContent() {
   const createFolder = useCreateFolder()
   const updateFolder = useUpdateFolder()
   const deleteFolder = useDeleteFolderMutation()
-
-  const membersById = useMemo(() => {
-    const map = new Map<string, WorkspaceMember>()
-    for (const member of members ?? []) map.set(member.userId, member)
-    return map
-  }, [members])
 
   /**
    * One rename session multiplexed over both row kinds — the shared `Resource`
@@ -685,22 +682,6 @@ function TablesContent() {
     [activeSort, setListSort, clearListSort]
   )
 
-  const ownerDisplayLabel = useMemo(() => {
-    if (ownerFilter.length === 0) return 'All'
-    if (ownerFilter.length === 1) return membersById.get(ownerFilter[0])?.name ?? '1 member'
-    return `${ownerFilter.length} members`
-  }, [ownerFilter, membersById])
-
-  const memberOptions: ChipDropdownOption[] = useMemo(
-    () =>
-      (members ?? []).map((m) => ({
-        value: m.userId,
-        label: m.name,
-        iconElement: <Avatar size='xs' name={m.name} src={m.image} aria-hidden />,
-      })),
-    [members]
-  )
-
   const hasActiveFilters = rowCountFilter.length > 0 || ownerFilter.length > 0
 
   const filterContent = useMemo(
@@ -722,26 +703,7 @@ function TablesContent() {
             fullWidth
           />
         </ResourceFilterSection>
-        {(memberOptions.length > 0 || membersFailed) && (
-          <ResourceFilterSection
-            label='Owner'
-            unavailableReason={membersFailed ? "Couldn't load members" : undefined}
-          >
-            <ChipDropdown
-              aria-label='Owner'
-              disabled={membersFailed}
-              options={memberOptions}
-              multiple
-              value={ownerFilter}
-              onChange={setOwnerFilter}
-              displayLabel={ownerDisplayLabel}
-              searchable
-              searchPlaceholder='Search members…'
-              align='start'
-              fullWidth
-            />
-          </ResourceFilterSection>
-        )}
+        <OwnerFilterSection owners={owners} value={ownerFilter} onChange={setOwnerFilter} />
         {hasActiveFilters && (
           <Chip fullWidth className='justify-center' onClick={clearTableFilters}>
             Clear filters
@@ -752,8 +714,7 @@ function TablesContent() {
     [
       rowCountFilter,
       ownerFilter,
-      memberOptions,
-      ownerDisplayLabel,
+      owners,
       hasActiveFilters,
       setRowCountFilter,
       setOwnerFilter,
@@ -772,11 +733,10 @@ function TablesContent() {
       tags.push({ label, onRemove: () => setRowCountFilter([]) })
     }
     if (ownerFilter.length > 0) {
-      const label =
-        ownerFilter.length === 1
-          ? `Owner: ${membersById.get(ownerFilter[0])?.name ?? '1 member'}`
-          : `Owner: ${ownerFilter.length} members`
-      tags.push({ label, onRemove: () => setOwnerFilter([]) })
+      tags.push({
+        label: `Owner: ${ownerFilterLabel(ownerFilter, membersById)}`,
+        onRemove: () => setOwnerFilter([]),
+      })
     }
     return tags
   }, [rowCountFilter, ownerFilter, membersById, setRowCountFilter, setOwnerFilter])

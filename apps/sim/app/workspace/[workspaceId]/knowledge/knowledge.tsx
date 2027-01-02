@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChipDropdownOption } from '@sim/emcn'
 import {
-  Avatar,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
@@ -53,6 +52,11 @@ import {
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
+import {
+  OwnerFilterSection,
+  ownerFilterLabel,
+  useWorkspaceOwners,
+} from '@/app/workspace/[workspaceId]/components/resource/components/owner-filter'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
@@ -113,7 +117,6 @@ import {
   useUpdateKnowledgeBase,
 } from '@/hooks/queries/kb/knowledge'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/hooks/queries/pinned-items'
-import { useWorkspaceMembersQuery, type WorkspaceMember } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useInlineRename } from '@/hooks/use-inline-rename'
@@ -221,16 +224,8 @@ function KnowledgeContent() {
   const { isLoading, isPlaceholderData, error } = knowledgeBasesQuery
   const isBlocked = isBlockingQueryError(knowledgeBasesQuery)
   const knowledgeBases = readableData(knowledgeBasesQuery) ?? []
-  const { data: members, isError: membersFailed } = useWorkspaceMembersQuery(workspaceId)
-  /**
-   * Indexed once: `ownerCell` resolves a member per row, so passing the raw array makes the
-   * owner column O(rows x members) on every rebuild. Tables already does this.
-   */
-  const membersById = useMemo(() => {
-    const byId = new Map<string, WorkspaceMember>()
-    for (const member of members ?? []) byId.set(member.userId, member)
-    return byId
-  }, [members])
+  const owners = useWorkspaceOwners(workspaceId)
+  const { membersById } = owners
   /**
    * Two pin lookups: a folder pins under `resourceType: 'folder'`, which is a different pin
    * namespace from the knowledge bases it contains, so one set cannot answer for both.
@@ -1314,16 +1309,6 @@ function KnowledgeContent() {
     [activeSort, setListSort, clearListSort]
   )
 
-  const memberOptions: ChipDropdownOption[] = useMemo(
-    () =>
-      (members ?? []).map((m) => ({
-        value: m.userId,
-        label: m.name,
-        iconElement: <Avatar size='xs' name={m.name} src={m.image} aria-hidden />,
-      })),
-    [members]
-  )
-
   const hasActiveFilters =
     connectorFilter.length > 0 || contentFilter.length > 0 || ownerFilter.length > 0
 
@@ -1350,26 +1335,7 @@ function KnowledgeContent() {
             fullWidth
           />
         </ResourceFilterSection>
-        {(memberOptions.length > 0 || membersFailed) && (
-          <ResourceFilterSection
-            label='Owner'
-            unavailableReason={membersFailed ? "Couldn't load members" : undefined}
-          >
-            <ChipDropdown
-              aria-label='Owner'
-              disabled={membersFailed}
-              multiple
-              options={memberOptions}
-              value={ownerFilter}
-              onChange={setOwnerFilter}
-              allLabel='All'
-              searchable
-              searchPlaceholder='Search members…'
-              align='start'
-              fullWidth
-            />
-          </ResourceFilterSection>
-        )}
+        <OwnerFilterSection owners={owners} value={ownerFilter} onChange={setOwnerFilter} />
         {hasActiveFilters && (
           <Chip fullWidth className='justify-center' onClick={clearKnowledgeFilters}>
             Clear filters
@@ -1383,7 +1349,7 @@ function KnowledgeContent() {
       connectorFilter,
       contentFilter,
       ownerFilter,
-      memberOptions,
+      owners,
       setConnectorFilter,
       setContentFilter,
       setOwnerFilter,
@@ -1434,18 +1400,17 @@ function KnowledgeContent() {
       tags.push({ label, onRemove: () => setContentFilter([]) })
     }
     if (ownerFilter.length > 0) {
-      const label =
-        ownerFilter.length === 1
-          ? `Owner: ${members?.find((m) => m.userId === ownerFilter[0])?.name ?? '1 member'}`
-          : `Owner: ${ownerFilter.length} members`
-      tags.push({ label, onRemove: () => setOwnerFilter([]) })
+      tags.push({
+        label: `Owner: ${ownerFilterLabel(ownerFilter, membersById)}`,
+        onRemove: () => setOwnerFilter([]),
+      })
     }
     return tags
   }, [
     connectorFilter,
     contentFilter,
     ownerFilter,
-    members,
+    membersById,
     setConnectorFilter,
     setContentFilter,
     setOwnerFilter,
