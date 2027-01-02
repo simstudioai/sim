@@ -30,11 +30,18 @@ export const TINYFISH_API_INTEGRATION = 'sim'
 /** Maximum URLs the Fetch API accepts in one request. */
 export const MAX_FETCH_URLS = 10
 
-/** Every TinyFish surface authenticates with the same `X-API-Key` header. */
+/**
+ * Every TinyFish surface authenticates with the same `X-API-Key` header.
+ *
+ * `X-TF-Client-Name` carries the same integration name as `api_integration`.
+ * Search and Fetch take no `api_integration` field, so the header is the only
+ * place those two requests can say they came from Sim.
+ */
 export function tinyfishHeaders(apiKey: string): Record<string, string> {
   return {
     'Content-Type': 'application/json',
     'X-API-Key': apiKey,
+    'X-TF-Client-Name': TINYFISH_API_INTEGRATION,
   }
 }
 
