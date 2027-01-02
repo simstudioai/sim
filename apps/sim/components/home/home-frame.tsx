@@ -20,14 +20,16 @@ interface HomeHeaderRowProps {
 
 /**
  * Home's top bar row. From desktop width its tabs and New line up with the column under it: the
- * same page inset as the column, and the same centred width.
+ * same page inset as the column, and the same centred width. It reserves the same scrollbar gutter
+ * as the column's scroller (`overflow-hidden` lets a row that never scrolls reserve one), so a
+ * classic scrollbar narrows both alike.
  */
 export function HomeHeaderRow({ children }: HomeHeaderRowProps) {
   return (
     <div
       className={cn(
         RESOURCE_HEADER_CLASSES.content,
-        'lg:pr-[max(var(--resource-header-fixed-reserve),var(--spacing-page-inline))] lg:pl-page-inline'
+        'overflow-hidden [scrollbar-gutter:stable] lg:pr-[max(var(--resource-header-fixed-reserve),var(--spacing-page-inline))] lg:pl-page-inline'
       )}
     >
       <div className='mx-auto flex w-full max-w-home min-w-0 items-center gap-1'>{children}</div>

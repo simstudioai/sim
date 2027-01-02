@@ -200,7 +200,7 @@ const UNSCROLLED = Symbol('unscrolled')
 const LAYOUT_STYLES = {
   'mothership-view': {
     scrollContainer:
-      'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 md:px-6 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]',
+      'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 md:px-6 [overflow-anchor:none] [scrollbar-gutter:stable]',
     sizer: 'relative mx-auto w-full max-w-thread',
     rowGap: 'pb-6',
     userRow: 'group/user flex flex-col items-end gap-2',
@@ -208,7 +208,7 @@ const LAYOUT_STYLES = {
     userBubble: THREAD_USER_BUBBLE_CLASS,
     assistantRow: 'group/msg',
     footer:
-      'px-4 pb-[max(12px,env(safe-area-inset-bottom))] max-md:[@media(max-height:500px)]:pb-[max(8px,env(safe-area-inset-bottom))] md:px-6 md:pb-[max(28px,env(safe-area-inset-bottom))]',
+      '[scrollbar-gutter:stable] px-4 pb-[max(12px,env(safe-area-inset-bottom))] max-md:[@media(max-height:500px)]:pb-[max(8px,env(safe-area-inset-bottom))] md:px-6 md:pb-[max(28px,env(safe-area-inset-bottom))]',
     footerInner: 'mx-auto max-w-thread',
   },
   'copilot-view': {
