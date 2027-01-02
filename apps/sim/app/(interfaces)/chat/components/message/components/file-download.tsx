@@ -133,10 +133,9 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
     setDownloadError(null)
 
     try {
-      logger.info(`Initiating download for file: ${file.name}`)
       await triggerDownload(file)
     } catch (error) {
-      logger.error(`Failed to download file ${file.name}:`, error)
+      logger.error('File download failed', { fileId: file.id, error })
       setDownloadError(error instanceof DirectDownloadRequiredError ? { directUrl: error.url } : {})
     } finally {
       setIsDownloading(false)
@@ -222,19 +221,16 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
     let failures = 0
 
     try {
-      logger.info(`Initiating download for ${files.length} files`)
-
       for (let i = 0; i < files.length; i++) {
         const file = files[i]
         try {
           await triggerDownload(file)
-          logger.info(`Downloaded file ${i + 1}/${files.length}: ${file.name}`)
 
           if (i < files.length - 1) {
             await sleep(150)
           }
         } catch (error) {
-          logger.error(`Failed to download file ${file.name}:`, error)
+          logger.error('File download failed', { fileId: file.id, error })
           failures++
         }
       }

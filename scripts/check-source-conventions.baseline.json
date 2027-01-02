@@ -625,7 +625,6 @@
     "apps/sim/app/workspace/[workspaceId]/tables/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/upgrade/components/comparison-table/comparison-table.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/upgrade/page.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/chat/components/chat-message/chat-message.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/mcp/mcp.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown.tsx": 3,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tool-input/tool-input.tsx": 3,
@@ -635,7 +634,6 @@
     "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-footer/sidebar-footer.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/workflow-list.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/sidebar.tsx": 2,
-    "apps/sim/components/agent-stream/agent-stream-chrome.tsx": 1,
     "apps/sim/components/emails/agent/inbox-response-email.tsx": 3,
     "apps/sim/components/settings/settings-header.tsx": 2,
     "apps/sim/ee/workspace-forking/components/fork-sync/use-fork-sync.ts": 1,
@@ -690,7 +688,6 @@
   "hand-rolled-progress": {},
   "log-message-static": {
     "apps/sim/app/(auth)/components/social-login-buttons.tsx": 1,
-    "apps/sim/app/(interfaces)/chat/components/message/components/file-download.tsx": 5,
     "apps/sim/app/api/auth/oauth/credentials/route.ts": 1,
     "apps/sim/app/api/billing/update-cost/route.ts": 1,
     "apps/sim/app/api/chat/[identifier]/otp/route.ts": 6,
@@ -1200,5 +1197,6 @@
   "active-aria-current": {},
   "busy-reason-literal": {},
   "negative-spacing": {},
-  "optional-marker": {}
+  "optional-marker": {},
+  "log-visitor-text": {}
 }

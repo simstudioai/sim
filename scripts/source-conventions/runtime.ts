@@ -14,6 +14,13 @@
  *   directly or in either arm of a ternary. A message is static text so every occurrence groups
  *   under one string; the values go in metadata (`logger.info('Synced rows', { count })`). A call
  *   `log-message-tag` already reports is not counted twice.
+ * - `log-visitor-text` (CLAUDE.md "Logging"): a `@sim/logger` call in a public visitor page under
+ *   `apps/sim/app/(interfaces)/` (the deployed chat, the resume page) whose metadata object carries
+ *   what a visitor wrote or a reply to them: a key named `message`, `content`, `text`, `prompt`,
+ *   `query`, `input` or `chunk`, alone or with a suffix that is not a measure (`messageToSend`
+ *   counts; `messageId`, `contentLength` and `textCount` do not), or a spread, which can carry any of
+ *   them unseen (`{ ...payload }`). Browser logs leave the page through the log drain, and a
+ *   visitor never agreed to have their words kept there. Log lengths and counts instead.
  * - `lru-cache-ceiling` (`.claude/rules/sim-caching.md`): a `new LRUCache(…)` in any `apps/*` or
  *   `packages/*` module whose options object does not set `max` or `maxSize` as its own literal
  *   key. `ttl` alone does not bound memory: an expired entry lingers until its key is touched or a
@@ -41,6 +48,8 @@ const FIXES = {
     'Keep the message static and move the id into metadata: `logger.info(\'Started\', { requestId })`. Inside `withRouteHandler`, a `generateRequestId()` id is already on every line, so drop it (CLAUDE.md "Logging").',
   'log-message-static':
     "Make the message static text and move each interpolated value into the metadata object: `logger.info('Synced rows', { count, workspaceId })`, `logger.error('Sync failed', { error })` (CLAUDE.md \"Logging\").",
+  'log-visitor-text':
+    "Log what the visitor's text measures, never the text: `logger.info('Sending message', { length: message.length, filesCount })`, and name spread fields one by one (CLAUDE.md \"Logging\").",
   'lru-cache-ceiling':
     'Set `max` (or `maxSize` with `sizeCalculation`) as a literal key of the options object; `ttl` alone does not bound memory (.claude/rules/sim-caching.md).',
 }
@@ -300,6 +309,34 @@ function findLogMessageTags(file: string, source: string, program: Node): Violat
   return violations
 }
 
+/** A public page a visitor types into. */
+const VISITOR_PAGE = /^apps\/sim\/app\/\(interfaces\)\//
+
+/**
+ * A metadata key that holds a visitor's words or a reply to them: the bare word, or the word with
+ * a suffix that does not measure it (`messageToSend`, not `messageId` or `contentLength`).
+ */
+const VISITOR_TEXT_KEY =
+  /^(?:message|content|text|prompt|query|input|chunk)(?!(?:Id|Ids|Count|Length|Size|Type|Kind)$)(?:[A-Z]\w*)?$/
+
+function findVisitorTextLogs(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (!isCallExpression(node) || !loggedMessage(node)) return
+    for (const argument of (node.arguments as Node[]).slice(1)) {
+      const metadata = unwrap(argument)
+      if (metadata?.type !== 'ObjectExpression') continue
+      for (const property of metadata.properties as Node[]) {
+        const key = property.type === 'SpreadElement' ? '...' : propertyKeyName(property)
+        if (key === '...' || (key !== undefined && VISITOR_TEXT_KEY.test(key))) {
+          violations.push({ rule: 'log-visitor-text', file, line: lineOf(property), detail: key })
+        }
+      }
+    }
+  })
+  return violations
+}
+
 /** Every `new LRUCache(…)` whose options object does not set `max` or `maxSize` as its own key. */
 function findUnboundedLruCaches(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
@@ -326,6 +363,10 @@ const CHECKS: Array<Check<RuntimeRule>> = [
   {
     wants: (f) => !f.test && f.source.includes('@sim/logger'),
     find: (f, program) => findLogMessageTags(f.path, f.source, program),
+  },
+  {
+    wants: (f) => !f.test && VISITOR_PAGE.test(f.path) && f.source.includes('@sim/logger'),
+    find: (f, program) => findVisitorTextLogs(f.path, program),
   },
   {
     wants: (f) => !f.test && f.source.includes('LRUCache'),
