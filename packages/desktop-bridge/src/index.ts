@@ -1103,7 +1103,11 @@ export function isQuickChatShortcut(value: unknown): value is QuickChatShortcut 
 
 export type DesktopZoomAction = 'in' | 'out' | 'reset'
 
-export type TerminalShortcutCommand = 'clear' | `zoom-${DesktopZoomAction}`
+/**
+ * A terminal command the desktop app's menu hands back to the renderer. `close` asks the
+ * renderer to confirm closing a terminal whose command is still running.
+ */
+export type TerminalShortcutCommand = 'clear' | 'close' | `zoom-${DesktopZoomAction}`
 
 const DESKTOP_ZOOM_STEP_RATIO = 1.1
 

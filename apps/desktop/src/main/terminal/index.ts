@@ -35,6 +35,7 @@ import type { BrowserWindow, WebContents } from 'electron'
 import {
   type FocusedResourceShortcut,
   isResourceTabSelectionShortcut,
+  type ReadlineMenuKey,
   resourceTabTargetIndex,
 } from '@/main/resource-shortcuts'
 import { osProcessGroups, type TerminalProcessGroups } from '@/main/terminal/process-group'
@@ -134,6 +135,13 @@ function requestedKeys(args: TerminalToolArgs): TerminalControlKey[] {
 }
 
 const EMPTY_TABS: TerminalTabsState = { tabs: [], activeTerminalId: null }
+
+/** What each readline key types into a shell: its Ctrl control byte. */
+const READLINE_CONTROL_BYTES: Record<ReadlineMenuKey, string> = {
+  r: '\x12',
+  t: '\x14',
+  w: '\x17',
+}
 
 export class TerminalError extends Error {
   constructor(
@@ -250,7 +258,6 @@ export class TerminalService {
   /** Insertion-ordered, which is also the tab order the user sees. */
   private readonly sessions = new Map<string, TerminalSession>()
   private activeId: string | null = null
-  private readonly pendingCloseConfirmations = new Set<string>()
   private agentActiveId: string | null = null
   private activeTerminalUserSelected = false
   /** True while tearing every shell down, so an exit does not respawn one. */
@@ -659,15 +666,16 @@ export class TerminalService {
    *
    * Main-owned tab operations happen here. Canvas operations are emitted back
    * to the renderer that made the focus claim, so the same xterm action serves
-   * native accelerators and the terminal's own menu. Reopening creates a fresh
-   * shell in the last closed terminal's directory; a dead process itself cannot
-   * be restored.
+   * native accelerators and the terminal's own menu. Closing a terminal with a
+   * command still running goes to the renderer too, so the keyboard and the
+   * tab's close button ask through the same in-app confirmation. Reopening
+   * creates a fresh shell in the last closed terminal's directory; a dead
+   * process itself cannot be restored.
    */
   handleFocusedShortcut(
     shortcut: FocusedResourceShortcut,
     ownerWindow: BrowserWindow | null,
-    emitRendererCommand: (command: TerminalShortcutCommand, terminalId: string) => void,
-    confirmCloseRunning?: (running: string, shell: string) => boolean | Promise<boolean>
+    emitRendererCommand: (command: TerminalShortcutCommand, terminalId: string) => void
   ): boolean {
     // Hard reload and history have no terminal meaning — leave them to the Browser or shell.
     if (shortcut === 'hard-reload' || shortcut === 'back' || shortcut === 'forward') {
@@ -702,13 +710,8 @@ export class TerminalService {
       }
       case 'close-tab':
         if (this.activeId) {
-          const active = this.sessions.get(this.activeId)
-          const running = active?.isBusy ? (active.foreground ?? 'A process') : null
-          if (running && active && confirmCloseRunning) {
-            void this.confirmCloseRunningTerminal(active, running, confirmCloseRunning)
-            return true
-          }
-          this.closeTerminal(this.activeId)
+          if (this.sessions.get(this.activeId)?.isBusy) emitRendererCommand('close', this.activeId)
+          else this.closeTerminal(this.activeId)
         }
         return true
       case 'reload-or-clear':
@@ -723,25 +726,16 @@ export class TerminalService {
     return true
   }
 
-  /** Revalidates the captured terminal after an asynchronous native-window confirmation. */
-  private async confirmCloseRunningTerminal(
-    terminal: TerminalSession,
-    running: string,
-    confirm: (running: string, shell: string) => boolean | Promise<boolean>
-  ): Promise<void> {
-    const id = this.activeId
-    if (!id || this.pendingCloseConfirmations.has(id)) return
-    this.pendingCloseConfirmations.add(id)
-    try {
-      if (!(await confirm(running, terminal.shellProgram))) return
-      if (this.sessions.get(id) !== terminal) return
-      if (terminal.isBusy && (terminal.foreground ?? 'A process') !== running) return
-      this.closeTerminal(id)
-    } catch {
-      logger.warn('Could not confirm closing the running terminal')
-    } finally {
-      this.pendingCloseConfirmations.delete(id)
-    }
+  /**
+   * Off macOS, bare Ctrl+R, Ctrl+T and Ctrl+W are readline keys (reverse
+   * search, transpose, delete word), but the application menu claims them
+   * before xterm sees them. While a terminal holds the keyboard it takes them
+   * back here and hands its shell the control byte the key would have typed.
+   */
+  forwardReadlineKey(ownerWindow: BrowserWindow | null, key: ReadlineMenuKey): boolean {
+    if (!this.activeId || !this.ownsInteraction(ownerWindow)) return false
+    this.write(this.activeId, READLINE_CONTROL_BYTES[key])
+    return true
   }
 
   /**

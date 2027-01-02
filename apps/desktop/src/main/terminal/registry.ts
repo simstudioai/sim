@@ -1,6 +1,5 @@
 import { statSync } from 'node:fs'
 import {
-  describeRunningCommand,
   type TerminalCommandEvent,
   type TerminalOperation,
   type TerminalStartOptions,
@@ -10,8 +9,7 @@ import {
 } from '@sim/terminal-protocol'
 import type { BrowserWindow, WebContents } from 'electron'
 import type { TerminalSessionSnapshot } from '@/main/desktop-chat-session-store'
-import { showShellDialog } from '@/main/dialogs'
-import type { FocusedResourceShortcut } from '@/main/resource-shortcuts'
+import type { FocusedResourceShortcut, ReadlineMenuKey } from '@/main/resource-shortcuts'
 import {
   MAX_TERMINALS_PER_SCOPE,
   TerminalError,
@@ -301,38 +299,25 @@ export class TerminalRegistry {
   ): boolean {
     for (const entry of this.entries.values()) {
       if (
-        entry.service.handleFocusedShortcut(
-          shortcut,
-          ownerWindow,
-          (command, terminalId) => {
-            if (!ownerWindow || ownerWindow.webContents.isDestroyed()) return
-            ownerWindow.webContents.send(
-              'terminal:shortcut-command',
-              command,
-              entry.scope,
-              terminalId
-            )
-          },
-          async (running, shell) => {
-            if (!ownerWindow || ownerWindow.isDestroyed()) return false
-            const { response } = await showShellDialog(ownerWindow, {
-              type: 'warning',
-              title: 'Close terminal',
-              message: `${describeRunningCommand(running, shell)} is still running. Closing the terminal stops it`,
-              buttons: ['Close terminal', 'Cancel'],
-              primaryVariant: 'destructive',
-              defaultId: 1,
-              cancelId: 1,
-            })
-            return response === 0 && !ownerWindow.isDestroyed()
-          }
-        )
+        entry.service.handleFocusedShortcut(shortcut, ownerWindow, (command, terminalId) => {
+          if (!ownerWindow || ownerWindow.webContents.isDestroyed()) return
+          ownerWindow.webContents.send('terminal:shortcut-command', command, entry.scope, terminalId)
+        })
       ) {
         return true
       }
     }
     return false
   }
+
+  /** Hands a readline key the Windows menu claimed back to the focused terminal's shell. */
+  forwardReadlineKey(ownerWindow: BrowserWindow | null, key: ReadlineMenuKey): boolean {
+    for (const entry of this.entries.values()) {
+      if (entry.service.forwardReadlineKey(ownerWindow, key)) return true
+    }
+    return false
+  }
+
 
   /** Abandons one provisional chat, including its shells and saved descriptor. */
   disposeScope(scope: string): void {
