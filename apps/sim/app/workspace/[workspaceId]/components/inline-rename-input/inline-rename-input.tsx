@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { cn, isImeKeyEvent } from '@sim/emcn'
+import { useRenameFocusReturn } from '@/app/workspace/[workspaceId]/components/inline-rename-input/use-rename-focus-return'
 
 /** The bare rename text field, shared by resource renames and the sidebar's own rows. */
 export const INLINE_RENAME_INPUT_CLASS =
@@ -13,10 +14,10 @@ interface InlineRenameInputProps {
   onSubmit: () => void
   onCancel: () => void
   /**
-   * Disables the field while the rename is in flight, mirroring the sidebar's
-   * `disabled={isRenaming}`. Threaded from `useInlineRename`'s `isSaving`.
+   * The rename is being saved (`useInlineRename`'s `isSaving`): the field turns read-only and busy
+   * but keeps focus, as the sidebar's does, so a refused save leaves the person in the field.
    */
-  disabled?: boolean
+  saving?: boolean
   /** Layout and type size only, to match the row the field replaces. */
   className?: string
 }
@@ -26,7 +27,7 @@ interface InlineRenameInputProps {
  * knowledge), triggered from a context menu. Matches the sidebar's rename field
  * (`SidebarRenameRow`): same focus-reset className and attribute set
  * (`maxLength`, autocomplete/correct/capitalize off, spellCheck off), focus +
- * select on mount, commit on blur, Enter to submit, Escape to cancel, disabled
+ * select on mount, commit on blur, Enter to submit, Escape to cancel, read-only
  * while saving. The only intentional delta is the table-cell `size={...}`
  * auto-width, which the sidebar (full-width row) does not need.
  *
@@ -41,34 +42,25 @@ interface InlineRenameInputProps {
  * focuses itself and the rename goes on.
  *
  * Enter and Escape end the rename from the keyboard, so focus goes back to the list row the field
- * sat in once the field is gone, rather than dropping to the page.
+ * sat in once the field is gone, rather than dropping to the page (`useRenameFocusReturn`, shared
+ * with the sidebar's field).
  */
 export function InlineRenameInput({
   value,
   onChange,
   onSubmit,
   onCancel,
-  disabled = false,
+  saving = false,
   className,
 }: InlineRenameInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const unmountingRef = useRef(false)
-  /** The `data-row-id` of the list row to refocus after a rename ended from the keyboard. */
-  const returnFocusRowIdRef = useRef<string | null>(null)
+  const rememberReturnRow = useRenameFocusReturn('data-row-id')
 
   useLayoutEffect(() => {
     unmountingRef.current = false
     return () => {
       unmountingRef.current = true
-      const rowId = returnFocusRowIdRef.current
-      if (rowId === null) return
-      requestAnimationFrame(() => {
-        const active = document.activeElement
-        if (active && active !== document.body) return
-        document
-          .querySelector<HTMLElement>(`[data-resource-row][data-row-id="${CSS.escape(rowId)}"]`)
-          ?.focus()
-      })
     }
   }, [])
 
@@ -91,10 +83,7 @@ export function InlineRenameInput({
       }}
       onKeyDown={(e) => {
         if (isImeKeyEvent(e)) return
-        if (e.key === 'Enter' || e.key === 'Escape') {
-          returnFocusRowIdRef.current =
-            e.currentTarget.closest('[data-resource-row]')?.getAttribute('data-row-id') ?? null
-        }
+        rememberReturnRow(e)
         if (e.key === 'Enter') {
           e.preventDefault()
           onSubmit()
@@ -106,7 +95,8 @@ export function InlineRenameInput({
       onClick={(e) => e.stopPropagation()}
       className={cn(INLINE_RENAME_INPUT_CLASS, 'text-[var(--text-primary)]', className)}
       maxLength={100}
-      disabled={disabled}
+      readOnly={saving}
+      aria-busy={saving}
       autoComplete='off'
       autoCorrect='off'
       autoCapitalize='off'

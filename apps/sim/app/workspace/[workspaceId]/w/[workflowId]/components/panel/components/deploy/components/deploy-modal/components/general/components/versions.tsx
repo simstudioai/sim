@@ -207,7 +207,7 @@ export function Versions({
                       onChange={setEditValue}
                       onSubmit={() => handleSaveRename(v.version)}
                       onCancel={handleCancelRename}
-                      disabled={renameMutation.isPending}
+                      saving={renameMutation.isPending}
                       className='text-caption'
                     />
                   ) : (

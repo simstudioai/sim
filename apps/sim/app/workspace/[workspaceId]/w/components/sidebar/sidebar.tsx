@@ -1496,6 +1496,7 @@ export const Sidebar = memo(function Sidebar({
                                     return (
                                       <SidebarRenameRow
                                         key={chat.id}
+                                        itemId={chat.id}
                                         aria-label={`Rename chat ${chat.name}`}
                                         ref={chatFlyoutRename.inputRef}
                                         value={chatFlyoutRename.editValue}
@@ -1504,7 +1505,7 @@ export const Sidebar = memo(function Sidebar({
                                         }
                                         onKeyDown={chatFlyoutRename.handleKeyDown}
                                         onBlur={handleChatRenameBlur}
-                                        disabled={chatFlyoutRename.isSaving}
+                                        saving={chatFlyoutRename.isSaving}
                                       />
                                     )
                                   }

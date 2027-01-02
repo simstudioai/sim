@@ -30,6 +30,7 @@ function isUnmodifiedPrimaryPointer(event: ReactPointerEvent<HTMLAnchorElement>)
 }
 
 interface ChatNavigationLinkProps extends Omit<ComponentProps<typeof Link>, 'href' | 'prefetch'> {
+  /** Also the link's `data-item-id`, the sidebar row identity a finished rename refocuses. */
   chatId: string
   href: string
   isCurrentRoute?: boolean
@@ -101,6 +102,7 @@ function IntentAwareChatNavigationLink({
   return (
     <Link
       {...props}
+      data-item-id={chatId}
       href={href}
       prefetch={!isCurrentRoute && shouldPrefetchRoute}
       onMouseEnter={(event) => {

@@ -61,9 +61,8 @@ interface ResourceCellEditing {
   onSubmit: () => void
   onCancel: () => void
   /**
-   * Disables the rename field while the save is in flight, mirroring the
-   * sidebar's `disabled={isRenaming}`. Threaded from `useInlineRename`'s
-   * `isSaving`.
+   * Makes the rename field read-only while the save is in flight. Threaded from
+   * `useInlineRename`'s `isSaving`.
    */
   disabled?: boolean
 }
@@ -891,7 +890,7 @@ const CellContent = memo(function CellContent({
           onChange={editing.onChange}
           onSubmit={editing.onSubmit}
           onCancel={editing.onCancel}
-          disabled={editing.disabled}
+          saving={editing.disabled}
         />
       </span>
     )
