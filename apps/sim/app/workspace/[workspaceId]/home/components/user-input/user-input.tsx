@@ -658,12 +658,13 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
   }, [chatPlanRequired, workspaceId, assistant, onSubmit, clearComposer, acceptSubmission])
 
   /**
-   * Enter policy for the editor: mirror the submit button's uploading hold (Enter
-   * reads refs, not rendered state), queue the head message when Enter lands
-   * on an empty input mid-stream, and otherwise submit.
+   * Enter policy for the editor: mirror the submit button's holds (uploads, skills still loading;
+   * Enter reads refs, not rendered state), queue the head message when Enter lands on an empty
+   * input mid-stream, and otherwise submit.
    */
   const handleEnterSubmit = useCallback(() => {
     if (filesRef.current.attachedFiles.some((f) => f.uploading)) return
+    if (editorRef.current.skillsResolving) return
     const hasPayload =
       editorRef.current.getValue().trim().length > 0 ||
       hasAdditionalAttachments ||
