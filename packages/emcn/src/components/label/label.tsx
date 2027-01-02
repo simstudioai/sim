@@ -3,7 +3,15 @@
 import * as LabelPrimitive from '@radix-ui/react-label'
 import { cn } from '../../lib/cn'
 
-interface LabelProps extends React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> {}
+interface LabelProps extends React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> {
+  /**
+   * Marks a field the form can't submit without: a muted `*` after the text, hidden from screen
+   * readers. The caller sets `aria-required` on the control. Pass it only in a form that mixes
+   * required and optional fields; a form whose every field is required marks none.
+   * @default false
+   */
+  required?: boolean
+}
 
 /**
  * EMCN Label component built on Radix UI Label primitive.
@@ -12,6 +20,7 @@ interface LabelProps extends React.ComponentPropsWithoutRef<typeof LabelPrimitiv
  * Provides consistent typography and styling for form labels.
  * Automatically handles disabled states through peer-disabled CSS.
  *
+ * @param required - Appends the muted required-field `*`
  * @param className - Additional CSS classes to apply
  * @param props - Additional props passed to the Radix Label primitive
  * @returns The styled label element
@@ -21,7 +30,7 @@ interface LabelProps extends React.ComponentPropsWithoutRef<typeof LabelPrimitiv
  * <Label htmlFor="email">Email Address</Label>
  * ```
  */
-function Label({ className, ...props }: LabelProps) {
+function Label({ className, required = false, children, ...props }: LabelProps) {
   return (
     <LabelPrimitive.Root
       className={cn(
@@ -29,7 +38,14 @@ function Label({ className, ...props }: LabelProps) {
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      {required && (
+        <span aria-hidden className='ml-0.5 text-[var(--text-muted)]'>
+          *
+        </span>
+      )}
+    </LabelPrimitive.Root>
   )
 }
 

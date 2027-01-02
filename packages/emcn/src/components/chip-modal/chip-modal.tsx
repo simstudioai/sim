@@ -550,8 +550,8 @@ interface ChipModalFieldBaseProps {
   /** Optional field actions beside the title, outside its label. */
   titleActions?: React.ReactNode
   /**
-   * Renders a `*` marker after the title, in the label's ink as every required label in the app
-   * does, and sets `aria-required` on the underlying control.
+   * Renders the {@link Label} `required` marker after the title and sets `aria-required` on the
+   * underlying control. Pass it only in a form that mixes required and optional fields.
    * @default false
    */
   required?: boolean
@@ -812,13 +812,9 @@ function ChipModalField<T extends string = string>(props: ChipModalFieldProps<T>
       id={labelId}
       htmlFor={associatesLabel ? id : undefined}
       className='text-control font-medium'
+      required={required}
     >
       {title}
-      {required && (
-        <span aria-hidden className='ml-0.5'>
-          *
-        </span>
-      )}
     </Label>
   )
 
