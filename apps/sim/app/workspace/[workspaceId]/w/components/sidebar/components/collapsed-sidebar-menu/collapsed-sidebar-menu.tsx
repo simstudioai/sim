@@ -460,6 +460,7 @@ export function CollapsedWorkflowFlyoutItem({
     >
       <Link
         href={href}
+        aria-current={isCurrentRoute ? 'page' : undefined}
         data-item-id={workflow.id}
         onContextMenu={
           hasActions

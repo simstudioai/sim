@@ -102,6 +102,7 @@ function IntentAwareChatNavigationLink({
   return (
     <Link
       {...props}
+      aria-current={isCurrentRoute ? 'page' : undefined}
       data-item-id={chatId}
       href={href}
       prefetch={!isCurrentRoute && shouldPrefetchRoute}

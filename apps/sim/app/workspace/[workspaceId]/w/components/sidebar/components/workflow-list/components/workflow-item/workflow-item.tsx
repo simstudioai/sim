@@ -413,6 +413,7 @@ export const WorkflowItem = memo(function WorkflowItem({
     <>
       <Link
         href={`/workspace/${workspaceId}/w/${workflow.id}`}
+        aria-current={active ? 'page' : undefined}
         data-item-id={workflow.id}
         className={cn(
           chipVariants({

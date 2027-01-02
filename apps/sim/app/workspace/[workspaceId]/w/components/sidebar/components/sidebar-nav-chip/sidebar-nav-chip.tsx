@@ -65,6 +65,7 @@ export const SidebarNavChip = forwardRef<HTMLElement, SidebarNavChipProps>(funct
           ) : undefined
         }
         aria-label={item.restricted ? `${item.label}: access required` : undefined}
+        aria-current={active ? 'page' : undefined}
         active={active}
         fullWidth
         className={chipClassName}
