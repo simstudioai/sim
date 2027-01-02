@@ -127,6 +127,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
   const [initialPrompt, setInitialPrompt] = useState('')
   const hasCheckedLandingStorageRef = useRef(false)
   const initialViewInputRef = useRef<HTMLDivElement>(null)
+  const chatColumnRef = useRef<HTMLDivElement>(null)
 
   const [isInputEntering, setIsInputEntering] = useState(false)
 
@@ -355,7 +356,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
       }
       headerEnd={showEmptyState && <CreditsChip />}
     >
-      <div className='relative flex min-h-0 min-w-0 flex-1 flex-col'>
+      <div ref={chatColumnRef} className='relative flex min-h-0 min-w-0 flex-1 flex-col'>
         {showEmptyState ? (
           <HomeFrame
             firstName={firstName || undefined}
@@ -437,6 +438,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
             initialScrollBlocked={panel.initialScrollBlocked}
             reserveResourceHeader={false}
             active={!panel.isPanelFullscreen}
+            fileDropTarget={chatColumnRef}
           />
         )}
       </div>

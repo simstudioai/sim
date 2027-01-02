@@ -84,7 +84,7 @@ export function ChatMessageContainer({
         )}
         {...scrollFadeAttributes(edges)}
       >
-        <div ref={contentRef} className='mx-auto w-full max-w-thread pt-4 pb-4 md:pt-10 md:pb-20'>
+        <div ref={contentRef} className='mx-auto w-full max-w-thread pt-4 pb-4 md:pt-10'>
           {messages.length === 0 ? (
             <p className='pb-6 text-sm text-[var(--text-muted)]'>
               {description || 'Ask me anything.'}
