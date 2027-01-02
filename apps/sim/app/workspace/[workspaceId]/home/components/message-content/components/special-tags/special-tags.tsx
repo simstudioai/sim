@@ -2,6 +2,7 @@
 
 import {
   lazy,
+  type ReactNode,
   Suspense,
   useCallback,
   useEffect,
@@ -11,6 +12,7 @@ import {
   useState,
 } from 'react'
 import {
+  Banner,
   ChipLink,
   cn,
   FieldError,
@@ -3351,8 +3353,25 @@ function MothershipErrorDisplay({ data }: { data: MothershipErrorTagData }) {
   return <TurnNotice tone='error'>{data.message}</TurnNotice>
 }
 
-/** Warning notice over the shared card shell: the amber badge tint, control radius and padding. */
-const WARNING_NOTICE_CLASSES = 'rounded-lg bg-[var(--badge-amber-bg)] p-2'
+interface WarningNoticeProps {
+  title: string
+  children: ReactNode
+}
+
+/** A limit the turn ran into, in the chat: emcn's warning `Banner` set as a card in the reply. */
+function WarningNotice({ title, children }: WarningNoticeProps) {
+  return (
+    <Banner variant='warning' className='rounded-lg px-3 py-2'>
+      <div className='flex flex-col items-start gap-2 text-sm'>
+        <p className='inline-flex items-center gap-2'>
+          <TriangleAlert aria-hidden className='size-4 shrink-0' />
+          {title}
+        </p>
+        {children}
+      </div>
+    </Banner>
+  )
+}
 
 function UsageUpgradeDisplay({ data }: { data: UsageUpgradeTagData }) {
   return data.reason === 'job_run_budget' ? (
@@ -3372,17 +3391,9 @@ interface JobRunBudgetDisplayProps {
 
 function JobRunBudgetDisplay({ message }: JobRunBudgetDisplayProps) {
   return (
-    <InteractionCard
-      className={WARNING_NOTICE_CLASSES}
-      title={
-        <span className='inline-flex items-center gap-2 text-[var(--badge-amber-text)]'>
-          <TriangleAlert aria-hidden className='size-4 shrink-0' />
-          Run spend limit reached
-        </span>
-      }
-    >
-      <p className='text-sm text-[var(--badge-amber-text)]'>{message}</p>
-    </InteractionCard>
+    <WarningNotice title='Run spend limit reached'>
+      <p>{message}</p>
+    </WarningNotice>
   )
 }
 
@@ -3405,42 +3416,32 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
   const creditLimitKind = usageGate.isSuccess ? creditLimitTargetKind(usageGate.data.scope) : null
 
   return (
-    <InteractionCard
-      className={WARNING_NOTICE_CLASSES}
-      title={
-        <span className='inline-flex items-center gap-2 text-[var(--badge-amber-text)]'>
-          <TriangleAlert aria-hidden className='size-4 shrink-0' />
-          {planRequired ? 'Paid plan required' : 'Usage limit reached'}
-        </span>
-      }
-    >
-      <div className='flex flex-col items-start gap-2'>
-        <p className='text-sm text-[var(--badge-amber-text)]'>{data.message}</p>
-        {canManageBilling ? (
-          <ChipLink
-            href={href}
-            onNavigate={() => rememberSettingsReturnUrl(href)}
-            variant='border-shadow'
-            size='sm'
-            rightIcon={opensInNewTab ? ArrowUpRight : ArrowRight}
-            target={opensInNewTab ? '_blank' : undefined}
-            rel={opensInNewTab ? 'noopener noreferrer' : undefined}
-            aria-label={opensInNewTab ? `${buttonLabel} (opens in a new tab)` : undefined}
-          >
-            {buttonLabel}
-          </ChipLink>
-        ) : (
-          <div className='flex flex-col items-start gap-2'>
-            <p className='text-sm text-[var(--text-muted)]'>{unavailableMessage}</p>
-            {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
-              <CreditLimitRequestAction
-                scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
-                targetKind={creditLimitKind}
-              />
-            )}
-          </div>
-        )}
-      </div>
-    </InteractionCard>
+    <WarningNotice title={planRequired ? 'Paid plan required' : 'Usage limit reached'}>
+      <p>{data.message}</p>
+      {canManageBilling ? (
+        <ChipLink
+          href={href}
+          onNavigate={() => rememberSettingsReturnUrl(href)}
+          variant='border-shadow'
+          size='sm'
+          rightIcon={opensInNewTab ? ArrowUpRight : ArrowRight}
+          target={opensInNewTab ? '_blank' : undefined}
+          rel={opensInNewTab ? 'noopener noreferrer' : undefined}
+          aria-label={opensInNewTab ? `${buttonLabel} (opens in a new tab)` : undefined}
+        >
+          {buttonLabel}
+        </ChipLink>
+      ) : (
+        <div className='flex flex-col items-start gap-2'>
+          <p className='text-sm text-[var(--text-muted)]'>{unavailableMessage}</p>
+          {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
+            <CreditLimitRequestAction
+              scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
+              targetKind={creditLimitKind}
+            />
+          )}
+        </div>
+      )}
+    </WarningNotice>
   )
 }
