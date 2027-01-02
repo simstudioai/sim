@@ -2586,14 +2586,11 @@ describe('useChat remount send recovery', () => {
       await stopping
     })
     await waitFor(() => state.postBodies.length >= 2)
-    await act(async () => {
-      await sleep(100)
-    })
+    await waitFor(() => getResult().isSending)
     expect(state.postBodies.map((body) => body.message)).toEqual([
       'Long task',
       'Queued during the Stop',
     ])
-    expect(getResult().isSending).toBe(true)
   })
 
   /**
@@ -2665,8 +2662,8 @@ describe('useChat remount send recovery', () => {
     await act(async () => {
       releaseAbort()
       await sendingNow
-      await sleep(50)
     })
+    await waitFor(() => getResult().dispatchingHeadId === null)
 
     expect(state.postBodies.map((body) => body.message)).toEqual(['First message'])
     expect(allQueuedMessages().map((message) => message.content)).toEqual([
@@ -2694,8 +2691,9 @@ describe('useChat remount send recovery', () => {
     mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
     const post = holdFirstSend()
     const { getResult } = renderUseChatInChat(history.id, history)
+    let sending: Promise<void> = Promise.resolve()
     await act(async () => {
-      void getResult().sendMessage('Never mind')
+      sending = getResult().sendMessage('Never mind')
     })
     await waitFor(() => state.postBodies.length === 1)
     let stopping: Promise<void> = Promise.resolve()
@@ -2705,7 +2703,7 @@ describe('useChat remount send recovery', () => {
     await act(async () => {
       post.resolve(refusal())
       await stopping
-      await sleep(50)
+      await sending
     })
     expect(allQueuedMessages()).toEqual([])
     expect(state.postBodies).toHaveLength(1)
