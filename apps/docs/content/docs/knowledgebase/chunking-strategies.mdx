@@ -23,14 +23,14 @@ Set these values when creating a base:
 | Setting | Unit | Default | Range | Behavior |
 | --- | --- | --- | --- | --- |
 | **Max chunk size (tokens)** | Estimated tokens | 1,024 | 100–4,000 | Size target before overlap; splitters can append overlapping text afterward. |
-| **Min chunk size (characters)** | Characters | 100 | 1–2,000 | Stored with the base. Splitters keep fragments shorter than this, so no text is lost. |
+| **Min chunk size (characters)** | Characters | 100 | 1–2,000 | Stored with the base. Splitters do not drop fragments for being shorter than this. |
 | **Overlap (tokens)** | Estimated tokens | 200 | 0–500 | Context repeated between adjacent chunks in strategies that support overlap. |
 
 Overlap must be smaller than max chunk size. Min chunk size must be smaller than max chunk size converted to characters (`maxSize × 4`).
 
 The prose splitters estimate one token as roughly four characters. Tabular chunking uses a denser estimate of roughly three characters per token. These estimates guide splitting; they are not exact model-tokenizer counts.
 
-Every strategy keeps small fragments, such as the last lines of a document, instead of filtering them by the minimum size.
+Every strategy keeps small fragments, such as the last lines of a document, instead of filtering them by the minimum size. The one exception is a JSON/YAML fragment that holds only closing brackets, which is left out.
 
 Overlap increases stored text and can produce similar hits from neighboring chunks. Text, Recursive, and non-strict Regex append overlap after forming chunks, so the final chunk can exceed the base size target. Token uses overlapping windows, and Sentence tries to repeat whole sentences.
 

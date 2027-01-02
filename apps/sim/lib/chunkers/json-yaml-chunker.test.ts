@@ -158,10 +158,13 @@ describe('JsonYamlChunker', () => {
       expect(chunks.length).toBeLessThan(100)
     })
 
-    it('keeps an empty object whose key is longer than a chunk', async () => {
+    it.each([
+      ['object', {}],
+      ['array', []],
+    ])('keeps an empty %s whose key is longer than a chunk', async (_, empty) => {
       const key = 'k'.repeat(500)
       const chunks = await new JsonYamlChunker({ chunkSize: 100 }).chunk(
-        JSON.stringify({ [key]: {} })
+        JSON.stringify({ [key]: empty })
       )
 
       expect(chunks.map((chunk) => chunk.text).join('')).toContain(key)

@@ -233,6 +233,12 @@ export class JsonYamlChunker {
     const { contextHeader, headerTokens } = this.describePath(path)
     let currentTokens = headerTokens
 
+    /** The path is the only content here, as with an empty object. */
+    if (arr.length === 0 && path.length > 0) {
+      this.addBoundedChunk(chunks, budget, this.buildBatchChunk(contextHeader, [], 0, 0))
+      return
+    }
+
     for (let i = 0; i < arr.length; i++) {
       const item = arr[i]
       /** Measured as the batch renders it: wrapping the item in an array indents every line. */
