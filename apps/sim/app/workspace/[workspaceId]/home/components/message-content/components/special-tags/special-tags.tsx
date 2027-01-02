@@ -11,15 +11,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  Banner,
-  ChipLink,
-  cn,
-  FieldError,
-  isImeKeyEvent,
-  SecretReveal,
-  toast,
-} from '@sim/emcn'
+import { Banner, ChipLink, cn, FieldError, isImeKeyEvent, SecretReveal, toast } from '@sim/emcn'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -78,7 +70,6 @@ import {
   QuestionDisplay,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/question'
 import { ResourceMention } from '@/app/workspace/[workspaceId]/home/components/message-content/components/resource-mention'
-import { SuggestedFollowUps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/suggested-follow-ups'
 import {
   CredentialWorkspaceHost,
   useCredentialWorkspaceId,
@@ -92,6 +83,7 @@ import {
   useOAuthChipConnection,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/use-oauth-chip-connection'
 import { usePersonalCredentialConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/use-personal-credential-connection'
+import { SuggestedFollowUps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/suggested-follow-ups'
 import {
   InlineResourceUnavailable,
   ResourceWorkspaceHost,
