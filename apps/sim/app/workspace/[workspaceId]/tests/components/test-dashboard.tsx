@@ -17,19 +17,19 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { formatDuration, formatRelativeTime } from '@sim/utils/formatting'
-import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { LoadingStatus } from '@/components/ui'
 import { Progress } from '@/components/ui/progress'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
+import { workspaceResourcePath } from '@/lib/resources'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import {
   StatusText,
   type StatusTone,
 } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
-import { workflowEditorPath } from '@/app/workspace/[workspaceId]/logs/utils'
+import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { TestRunPicker } from '@/app/workspace/[workspaceId]/tests/components/test-run-picker'
 import { useWorkflowTestRun } from '@/hooks/queries/workflow-tests'
 import { testRunSelectionKey, useTestRunSelectionStore } from '@/stores/workflow-tests/store'
@@ -244,7 +244,7 @@ interface Previewing {
  * the workflow as it ran, or the workflow's editor when the run has no log.
  */
 function WorkflowsSection({ workspaceId, workflows }: WorkflowsSectionProps) {
-  const router = useRouter()
+  const router = useResourceRouter()
   const [previewing, setPreviewing] = useState<Previewing | null>(null)
   return (
     <SettingsSection label='Ran against'>
@@ -259,9 +259,11 @@ function WorkflowsSection({ workspaceId, workflows }: WorkflowsSectionProps) {
                 : workflow.draft
                   ? () =>
                       router.push(
-                        workflow.executionId
-                          ? `/workspace/${workspaceId}/logs?executionId=${workflow.executionId}`
-                          : workflowEditorPath(workspaceId, workflow.workflowId)
+                        workspaceResourcePath(
+                          workflow.executionId
+                            ? { workspaceId, type: 'log', id: workflow.executionId }
+                            : { workspaceId, type: 'workflow', id: workflow.workflowId }
+                        )
                       )
                   : version !== null
                     ? () =>

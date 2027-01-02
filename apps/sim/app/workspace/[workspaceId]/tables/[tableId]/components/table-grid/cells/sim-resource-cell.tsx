@@ -2,6 +2,8 @@
 
 import { useMemo } from 'react'
 import { cn, textLinkClass } from '@sim/emcn'
+import { workspaceResourcePath, type WorkspaceResourceType } from '@/lib/resources'
+import { ResourceLink } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
 import type { ChatMessageContext } from '@/app/workspace/[workspaceId]/home/types'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
@@ -9,14 +11,19 @@ import { useTablesList } from '@/hooks/queries/tables'
 import { useWorkflows } from '@/hooks/queries/workflows'
 import { useWorkspaceFileLookup } from '@/hooks/queries/workspace-files'
 
-/** Sim resource kinds a table cell URL can point to within the current workspace. */
-export type SimResourceType = 'workflow' | 'table' | 'knowledge' | 'file'
-
-const FALLBACK_LABEL: Record<SimResourceType, string> = {
+const FALLBACK_LABEL = {
   workflow: 'Workflow',
   table: 'Table',
-  knowledge: 'Knowledge base',
+  knowledgebase: 'Knowledge base',
   file: 'File',
+} as const satisfies Partial<Record<WorkspaceResourceType, string>>
+
+/** Sim resource kinds a table cell URL can point to within the current workspace. */
+export type SimResourceType = keyof typeof FALLBACK_LABEL
+
+/** Whether a resource a cell URL names is one the cell shows as a tagged chip. */
+export function isSimResourceType(type: WorkspaceResourceType): type is SimResourceType {
+  return Object.hasOwn(FALLBACK_LABEL, type)
 }
 
 interface SimResourceCellProps {
@@ -24,8 +31,6 @@ interface SimResourceCellProps {
   workspaceId: string
   resourceType: SimResourceType
   resourceId: string
-  /** In-app pathname the resource link navigates to. */
-  href: string
   isEditing: boolean
 }
 
@@ -41,7 +46,6 @@ export function SimResourceCell({
   workspaceId,
   resourceType,
   resourceId,
-  href,
   isEditing,
 }: SimResourceCellProps) {
   const { data: workflows = [] } = useWorkflows(
@@ -49,7 +53,7 @@ export function SimResourceCell({
   )
   const { data: tables = [] } = useTablesList(resourceType === 'table' ? workspaceId : undefined)
   const { data: knowledgeBases = [] } = useKnowledgeBasesQuery(workspaceId, {
-    enabled: resourceType === 'knowledge',
+    enabled: resourceType === 'knowledgebase',
   })
   const { data: file } = useWorkspaceFileLookup(workspaceId, 'id', resourceId, {
     enabled: resourceType === 'file',
@@ -64,7 +68,7 @@ export function SimResourceCell({
         return workflow?.name
       case 'table':
         return tables.find((t) => t.id === resourceId)?.name
-      case 'knowledge':
+      case 'knowledgebase':
         return knowledgeBases.find((kb) => kb.id === resourceId)?.name
       case 'file':
         return file?.name
@@ -78,15 +82,15 @@ export function SimResourceCell({
       ? { kind: 'workflow', label, workflowId: resourceId }
       : resourceType === 'table'
         ? { kind: 'table', label, tableId: resourceId }
-        : resourceType === 'knowledge'
+        : resourceType === 'knowledgebase'
           ? { kind: 'knowledge', label, knowledgeId: resourceId }
           : { kind: 'file', label, fileId: resourceId }
 
   return (
     <span className={cn('flex min-w-0 items-center gap-1.5', isEditing && 'invisible')}>
       <ContextMentionIcon context={context} className='size-3.5 shrink-0 text-[var(--text-icon)]' />
-      <a
-        href={href}
+      <ResourceLink
+        href={workspaceResourcePath({ workspaceId, type: resourceType, id: resourceId })}
         className={cn(
           'min-w-0 overflow-clip text-ellipsis',
           textLinkClass,
@@ -96,7 +100,7 @@ export function SimResourceCell({
         onDoubleClick={(e) => e.stopPropagation()}
       >
         {label}
-      </a>
+      </ResourceLink>
     </span>
   )
 }

@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { ChipSwitch, toast } from '@sim/emcn'
 import { PlayOutline } from '@sim/emcn/icons'
-import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
@@ -13,6 +12,7 @@ import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { PENDING_CRUMB_LABEL } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import {
   FileViewer,
   type PreviewMode,
@@ -46,7 +46,7 @@ interface TestDetailProps extends TestTarget {
 
 /** The test's page: the shared view under a control bar that switches its mode and runs it. */
 export function TestDetail({ workspaceId, name, embedded = false }: TestDetailProps) {
-  const router = useRouter()
+  const router = useResourceRouter()
   const query = useWorkflowTest(workspaceId, name)
   const run = useTestRunAction({ workspaceId, name, running: isRunning(query.data) })
   const [previewMode, setPreviewMode] = useState<PreviewMode>('preview')

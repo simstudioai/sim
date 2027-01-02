@@ -6,6 +6,7 @@ import DocumentLoading from '@/app/workspace/[workspaceId]/knowledge/[id]/[docum
 
 interface DocumentPageProps {
   params: Promise<{
+    workspaceId: string
     id: string
     documentId: string
   }>
@@ -21,12 +22,16 @@ export async function generateMetadata({ searchParams }: DocumentPageProps): Pro
 }
 
 export default async function DocumentChunksPage({ params, searchParams }: DocumentPageProps) {
-  const [{ id, documentId }, { kbName, docName }] = await Promise.all([params, searchParams])
+  const [{ workspaceId, id, documentId }, { kbName, docName }] = await Promise.all([
+    params,
+    searchParams,
+  ])
 
   return (
     <Suspense fallback={<DocumentLoading />}>
       <PermissionAccessBoundary configKey='hideKnowledgeBaseTab'>
         <Document
+          workspaceId={workspaceId}
           knowledgeBaseId={id}
           documentId={documentId}
           knowledgeBaseName={kbName}

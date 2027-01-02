@@ -93,7 +93,15 @@ export function useWorkflowState(workflowId: string | undefined) {
  * organization-scoped list instead.
  */
 export function useOwnerWorkflowLists(owners: readonly string[]) {
-  return useQueries({ queries: owners.map((owner) => getWorkflowListQueryOptions(owner)) })
+  return useQueries({
+    queries: owners.map((owner) => getWorkflowListQueryOptions(owner)),
+    combine: workflowListData,
+  })
+}
+
+/** Keeps one owner's list per entry; the combined array is structurally shared across renders. */
+function workflowListData<T>(results: readonly { data?: T }[]): (T | undefined)[] {
+  return results.map((result) => result.data)
 }
 
 /**

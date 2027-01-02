@@ -25,6 +25,7 @@ import {
 } from '@/components/settings/settings-header'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
+import { useInResourcePane } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { useRecordTitle } from '@/hooks/use-record-title'
 
 export interface BreadcrumbEditing {
@@ -103,7 +104,9 @@ export const ResourceHeader = memo(function ResourceHeader({
   const hasBreadcrumbs = breadcrumbs != null && breadcrumbs.length > 1
   const leaf = breadcrumbs ? breadcrumbs[breadcrumbs.length - 1] : undefined
   const leafPending = leaf?.label === PENDING_CRUMB_LABEL
-  useRecordTitle(hasBreadcrumbs && !leafPending ? leaf?.label : undefined)
+  // A page in the chat's resource panel is not what the browser tab is showing.
+  const inPane = useInResourcePane()
+  useRecordTitle(hasBreadcrumbs && !leafPending && !inPane ? leaf?.label : undefined)
   /**
    * A pending leaf is held back, so the trail lands in one piece once the record is read. On a
    * phone the top bar already names the record, so the trail keeps only the way back, until a
@@ -211,12 +214,13 @@ interface BreadcrumbTrailProps {
   leafHidden: boolean
   keepLast: number
   minFolded: number
-  dragFor: (crumb: BreadcrumbItem, index: number) => BreadcrumbSegmentProps['drag']
+  /** Makes a crumb a drag destination; omit where nothing is dragged onto the trail. */
+  dragFor?: (crumb: BreadcrumbItem, index: number) => BreadcrumbSegmentProps['drag']
   className: string
 }
 
 /** One "Location" trail: the crumbs separated by `/`, a deep middle folded into one "…" menu. */
-function BreadcrumbTrail({
+export function BreadcrumbTrail({
   breadcrumbs,
   leafHidden,
   keepLast,
@@ -252,7 +256,7 @@ function BreadcrumbTrail({
               className={
                 index === 0 ? 'shrink-0' : 'max-w-[min(20rem,40vw)] min-w-0 flex-[0_1_auto]'
               }
-              drag={dragFor(crumb, index)}
+              drag={dragFor?.(crumb, index)}
             />
           </Fragment>
         )

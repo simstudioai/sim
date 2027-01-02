@@ -5,8 +5,6 @@ import { ChipConfirmModal, toast } from '@sim/emcn'
 import { Download, Lock, Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isEqual } from 'es-toolkit'
-import { useParams, useRouter } from 'next/navigation'
-import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
@@ -30,6 +28,7 @@ import type {
 import { getColumnId } from '@/lib/table/column-keys'
 import { withCellValueFilter } from '@/lib/table/query-builder/cell-filter'
 import { resolveWorkflowGroupDeploymentMode } from '@/lib/table/workflow-groups/deployment-mode'
+import { useScopedQueryStates } from '@/lib/url-state'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import {
   folderBreadcrumbItems,
@@ -48,6 +47,7 @@ import type {
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import {
   deleteAction,
   disabledBy,
@@ -137,9 +137,8 @@ interface TableProps {
   /** When set, the table renders without its page header / breadcrumbs / page-level
    *  options bar. Used by the mothership chat panel to embed a table inline. */
   embedded?: boolean
-  /** Identifiers — only set in embedded mode. Page mode reads from `useParams()`. */
-  workspaceId?: string
-  tableId?: string
+  workspaceId: string
+  tableId: string
   /**
    * Saved view to adopt on first seed instead of the table's default —
    * embedded mode only, set when the agent opened this table pinned to a
@@ -217,13 +216,10 @@ export function Table({
   embedded,
   initialViewId,
   onViewContextChange,
-  workspaceId: propWorkspaceId,
-  tableId: propTableId,
-}: TableProps = {}) {
-  const params = useParams()
-  const router = useRouter()
-  const workspaceId = propWorkspaceId || (params.workspaceId as string)
-  const tableId = propTableId || (params.tableId as string)
+  workspaceId,
+  tableId,
+}: TableProps) {
+  const router = useResourceRouter()
 
   const posthog = usePostHog()
   const posthogRef = useRef(posthog)
@@ -280,8 +276,11 @@ export function Table({
   const [hiddenColumns, setHiddenColumns] = useState<string[]>([])
 
   const [{ sort: sortColumn, dir: sortDirection, view: activeViewId }, setTableParams] =
-    useQueryStates(tableDetailParsers, tableDetailUrlKeys)
-  const [{ new: isNewTable }, setNewTableParams] = useQueryStates(newTableParsers, newTableUrlKeys)
+    useScopedQueryStates(tableDetailParsers, tableDetailUrlKeys)
+  const [{ new: isNewTable }, setNewTableParams] = useScopedQueryStates(
+    newTableParsers,
+    newTableUrlKeys
+  )
 
   // Read-only mirrors for the resolve effect and replaceFilter's echo check:
   // both must read the current values without re-running when they change.
