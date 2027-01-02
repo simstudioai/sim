@@ -563,6 +563,21 @@ export function mothershipChatHistoryQueryOptions(chatId: string | undefined) {
   })
 }
 
+/**
+ * Where a chat's older messages stand, for the row above its first loaded message: `loading` while
+ * pages are still arriving, `failed` once one failed for good, `null` when the whole transcript is in.
+ */
+export function useOlderMessagesStatus(chatId: string | undefined): 'loading' | 'failed' | null {
+  const { data } = useQuery({
+    ...mothershipChatHistoryQueryOptions(chatId),
+    /** Reads what the chat's own query loaded; it never fetches on its own. */
+    enabled: false,
+    select: (history) =>
+      history.olderMessagesFailed ? 'failed' : history.olderCursor ? 'loading' : null,
+  })
+  return data ?? null
+}
+
 /** A failed page is tried again while the chat stays open, at most every 30 s. */
 const OLDER_MESSAGES_BACKOFF = { baseMs: 1000, maxMs: 30 * 1000 }
 

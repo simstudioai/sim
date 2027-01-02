@@ -88,10 +88,7 @@ import {
   type UserInputHandle,
 } from '@/app/workspace/[workspaceId]/home/components/user-input'
 import { UserMessageContent } from '@/app/workspace/[workspaceId]/home/components/user-message-content'
-import {
-  retryOlderMothershipChatMessages,
-  useOlderMessagesStatus,
-} from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-chat-older-messages'
+import { retryOlderMothershipChatMessages } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-chat-older-messages'
 import { useResourceNameRevision } from '@/app/workspace/[workspaceId]/home/hooks/use-tool-resource-titles'
 import {
   fetchWorkspaceResourceRef,
@@ -107,6 +104,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
+import { useOlderMessagesStatus } from '@/hooks/queries/mothership-chats'
 import { COMPOSER_PROMPT_PLACEHOLDER } from '@/hooks/use-animated-placeholder'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 import type { ChatContext } from '@/stores/panel'
