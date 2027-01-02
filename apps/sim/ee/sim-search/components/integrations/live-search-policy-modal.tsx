@@ -100,7 +100,7 @@ export function LiveSearchPolicyModal({
       error={
         error ||
         (update.error
-          ? getUserFacingErrorMessage(update.error, "Couldn't save source settings. Try again")
+          ? getUserFacingErrorMessage(update.error, "Couldn't save source settings")
           : undefined)
       }
       primaryAction={{

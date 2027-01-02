@@ -195,7 +195,7 @@ export function McpServerFormModal({
 
       onOpenChange(false)
     } catch (error) {
-      setSubmitError(getUserFacingErrorMessage(error, "Couldn't save server. Try again"))
+      setSubmitError(getUserFacingErrorMessage(error, "Couldn't save server"))
       logger.error('Failed to save MCP server:', error)
     } finally {
       setIsSubmitting(false)

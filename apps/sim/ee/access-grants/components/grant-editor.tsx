@@ -502,7 +502,7 @@ function GrantForm({
         )
     } catch (error) {
       logger.error('Failed to add people to access grant', error)
-      setAddPeopleError(getUserFacingErrorMessage(error, "Couldn't add people. Try again"))
+      setAddPeopleError(getUserFacingErrorMessage(error, "Couldn't add people"))
     }
   }
 

@@ -288,7 +288,7 @@ export function ChatDeploy({
       await onRefetchChat()
       setFormInitCounter((c) => c + 1)
     } catch (error: unknown) {
-      const message = getUserFacingErrorMessage(error, "Couldn't save chat. Try again")
+      const message = getUserFacingErrorMessage(error, "Couldn't save chat")
       newTab?.close()
       if (message.includes('identifier')) {
         setError('identifier', message)

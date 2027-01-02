@@ -741,7 +741,7 @@ function ServerDetailView({
               label: 'Save',
               pendingLabel: 'Saving…',
               onClick: handleSaveToolEdit,
-              errorFallback: "Couldn't save workflow. Try again",
+              errorFallback: "Couldn't save workflow",
               disabled: isSaveToolDisabled,
             }}
           />
@@ -793,7 +793,7 @@ function ServerDetailView({
               label: 'Add workflow',
               pendingLabel: 'Adding…',
               onClick: handleAddWorkflow,
-              errorFallback: "Couldn't add workflow. Try again",
+              errorFallback: "Couldn't add workflow",
               disabled: !selectedWorkflowId,
             }}
           />

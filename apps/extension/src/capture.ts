@@ -15,7 +15,7 @@ export class PageCaptureError extends Error {}
 
 /** Chrome scripting failures may contain the full private URL of the tab. */
 export function captureErrorMessage(error: unknown): string {
-  return error instanceof PageCaptureError ? error.message : "Couldn't read page. Try again"
+  return error instanceof PageCaptureError ? error.message : "Couldn't read page"
 }
 
 /** Only emitted after verifying the selected document is still active. */

@@ -80,7 +80,7 @@ export function InboxSettingsTab() {
       setIsEditAddressOpen(false)
       setNewUsername('')
     } catch (error) {
-      setEditAddressError(getUserFacingErrorMessage(error, "Couldn't change address. Try again"))
+      setEditAddressError(getUserFacingErrorMessage(error, "Couldn't change address"))
     }
   }, [workspaceId, newUsername, updateAddress.mutateAsync])
 
@@ -97,7 +97,7 @@ export function InboxSettingsTab() {
       setNewSenderEmail('')
       setNewSenderLabel('')
     } catch (error) {
-      setAddSenderError(getUserFacingErrorMessage(error, "Couldn't add sender. Try again"))
+      setAddSenderError(getUserFacingErrorMessage(error, "Couldn't add sender"))
     }
   }, [workspaceId, newSenderEmail, newSenderLabel, addSender.mutateAsync])
 

@@ -139,7 +139,7 @@ export function DatabricksMcpConnectorModal({
           label: adding ? 'Add' : 'Save',
           pendingLabel: adding ? 'Adding…' : 'Saving…',
           onClick: handleSubmit,
-          errorFallback: "Couldn't save Databricks. Try again",
+          errorFallback: "Couldn't save Databricks",
           disabled: !canSave,
         }}
       />

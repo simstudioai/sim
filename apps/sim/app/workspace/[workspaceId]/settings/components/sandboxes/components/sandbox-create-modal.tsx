@@ -121,7 +121,7 @@ export function SandboxCreateModal({
         setSystemPackageIssues(lineIssues.field === 'systemPackages' ? lineIssues.issues : [])
         return
       }
-      setError(getUserFacingErrorMessage(caught, "Couldn't create sandbox. Try again"))
+      setError(getUserFacingErrorMessage(caught, "Couldn't create sandbox"))
     }
   }
 

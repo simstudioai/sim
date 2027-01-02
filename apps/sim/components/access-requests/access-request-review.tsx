@@ -569,7 +569,7 @@ export function AccessRequestReview({
         )}
         <ChipModalError>
           {resolveRequest.error &&
-            getUserFacingErrorMessage(resolveRequest.error, "Couldn't update request. Try again")}
+            getUserFacingErrorMessage(resolveRequest.error, "Couldn't update request")}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

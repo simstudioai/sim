@@ -102,7 +102,7 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
         return
       }
       logger.error('Error processing files:', error)
-      setFileError("Couldn't process files. Try again")
+      setFileError("Couldn't process files")
     }
   }
 

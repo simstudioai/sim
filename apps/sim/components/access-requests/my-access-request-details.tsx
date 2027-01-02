@@ -186,7 +186,7 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
         )}
         <ChipModalError>
           {cancelRequest.error &&
-            getUserFacingErrorMessage(cancelRequest.error, "Couldn't cancel request. Try again")}
+            getUserFacingErrorMessage(cancelRequest.error, "Couldn't cancel request")}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

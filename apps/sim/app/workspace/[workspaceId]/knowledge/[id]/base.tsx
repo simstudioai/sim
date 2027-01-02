@@ -636,7 +636,7 @@ export function KnowledgeBase({
           logger.error('Error retrying document:', err)
           updateDocument(docId, {
             processingStatus: 'failed',
-            processingError: getUserFacingErrorMessage(err, "Couldn't retry processing. Try again"),
+            processingError: getUserFacingErrorMessage(err, "Couldn't retry processing"),
           })
         },
       }

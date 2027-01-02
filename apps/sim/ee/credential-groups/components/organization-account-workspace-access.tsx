@@ -197,7 +197,7 @@ function WorkspaceAccessForm({ organizationId, access, search, tabs }: Workspace
           disabled={update.isPending}
           error={
             update.error
-              ? getUserFacingErrorMessage(update.error, "Couldn't save workspace access. Try again")
+              ? getUserFacingErrorMessage(update.error, "Couldn't save workspace access")
               : undefined
           }
           onClose={() => setEditor(null)}

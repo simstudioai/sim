@@ -271,7 +271,7 @@ export function OrganizationAccountProviders({
           pending={pending}
           error={
             error
-              ? getUserFacingErrorMessage(error, "Couldn't update integrations. Try again")
+              ? getUserFacingErrorMessage(error, "Couldn't update integrations")
               : undefined
           }
           onClose={() => setCatalogOpen(false)}

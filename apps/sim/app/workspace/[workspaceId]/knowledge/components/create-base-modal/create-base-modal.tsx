@@ -260,7 +260,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
         return
       }
       logger.error('Error processing files:', error)
-      setFileError("Couldn't process files. Try again")
+      setFileError("Couldn't process files")
     }
   }
 
@@ -348,7 +348,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
       logger.error('Error creating knowledge base:', error)
       setSubmitStatus({
         type: 'error',
-        message: getUserFacingErrorMessage(error, "Couldn't create knowledge base. Try again"),
+        message: getUserFacingErrorMessage(error, "Couldn't create knowledge base"),
       })
     }
   }
