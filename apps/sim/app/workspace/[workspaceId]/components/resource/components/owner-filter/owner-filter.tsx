@@ -36,7 +36,7 @@ export function useWorkspaceOwners(workspaceId: string): WorkspaceOwners {
 }
 
 /** One picked owner reads as their name, several as a count of members. */
-export function ownerFilterLabel(
+function ownerFilterLabel(
   selected: string[],
   membersById: Map<string, WorkspaceMember>
 ): string {

@@ -36,6 +36,7 @@ import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import {
   type FilterTag,
+  filterTagLabel,
   ResourceFilterPanel,
   ResourceFilterSection,
   type SearchConfig,
@@ -691,14 +692,16 @@ export default function Logs() {
   const panelFilterTags = useMemo(() => {
     const tags: FilterTag[] = []
     if (folderIds.length > 0) {
-      const names = folderIds.map((id) => folders[id]?.name ?? id.slice(0, 8))
-      tags.push({ label: `Folder: ${names.join(', ')}`, onRemove: () => setFolderIds([]) })
+      tags.push({
+        label: filterTagLabel('Folder', folderIds, (id) => folders[id]?.name),
+        onRemove: () => setFolderIds([]),
+      })
     }
     if (triggers.length > 0) {
-      const labels = triggers.map(
-        (value) => TRIGGER_OPTIONS.find((option) => option.value === value)?.label ?? value
-      )
-      tags.push({ label: `Trigger: ${labels.join(', ')}`, onRemove: () => setTriggers([]) })
+      tags.push({
+        label: filterTagLabel('Trigger', triggers, TRIGGER_OPTIONS),
+        onRemove: () => setTriggers([]),
+      })
     }
     return tags
   }, [folderIds, setFolderIds, folders, triggers, setTriggers])
@@ -952,7 +955,6 @@ function LogsFilterPanel() {
           multiple
           value={folderIds}
           onChange={setFolderIds}
-          allLabel='All folders'
           searchable
           searchPlaceholder='Search folders…'
           align='start'
@@ -966,7 +968,6 @@ function LogsFilterPanel() {
           multiple
           value={triggers}
           onChange={setTriggers}
-          allLabel='All triggers'
           searchable
           searchPlaceholder='Search triggers…'
           align='start'

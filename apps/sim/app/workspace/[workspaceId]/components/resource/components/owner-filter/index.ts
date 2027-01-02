@@ -1,1 +1,1 @@
-export { OwnerFilterSection, ownerFilterLabel, useWorkspaceOwners } from './owner-filter'
+export { OwnerFilterSection, useWorkspaceOwners } from './owner-filter'

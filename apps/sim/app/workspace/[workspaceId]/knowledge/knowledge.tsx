@@ -46,7 +46,6 @@ import {
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import {
-  ownerFilterLabel,
   OwnerFilterSection,
   useWorkspaceOwners,
 } from '@/app/workspace/[workspaceId]/components/resource/components/owner-filter'
@@ -57,6 +56,7 @@ import type {
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import {
+  filterTagLabel,
   ResourceFilterPanel,
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
@@ -1396,7 +1396,7 @@ function KnowledgeContent() {
     }
     if (ownerFilter.length > 0) {
       tags.push({
-        label: `Owner: ${ownerFilterLabel(ownerFilter, membersById)}`,
+        label: filterTagLabel('Owner', ownerFilter, (id) => membersById.get(id)?.name),
         onRemove: () => setOwnerFilter([]),
       })
     }

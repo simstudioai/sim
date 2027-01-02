@@ -53,7 +53,6 @@ import {
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import {
-  ownerFilterLabel,
   OwnerFilterSection,
   useWorkspaceOwners,
 } from '@/app/workspace/[workspaceId]/components/resource/components/owner-filter'
@@ -63,6 +62,7 @@ import type {
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import {
+  filterTagLabel,
   ResourceFilterPanel,
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
@@ -143,6 +143,12 @@ const TABLE_ROW_DRAG_MIME = 'application/x-sim-workspace-table-rows'
 const ROOT_LABEL = FOLDERED_RESOURCE_HEADERS.table.rootLabel
 
 const EMPTY_TABLES: TableDefinition[] = []
+
+const ROW_COUNT_OPTIONS = [
+  { value: 'empty', label: 'Empty' },
+  { value: 'small', label: 'Small (1–100 rows)' },
+  { value: 'large', label: 'Large (101+ rows)' },
+]
 
 /** A list row (and the right-clicked row), resolved to the entity it refers to. */
 type TableResourceItem =
@@ -689,15 +695,10 @@ function TablesContent() {
         <ResourceFilterSection label='Row count'>
           <ChipDropdown
             aria-label='Row count'
-            options={[
-              { value: 'empty', label: 'Empty' },
-              { value: 'small', label: 'Small (1–100 rows)' },
-              { value: 'large', label: 'Large (101+ rows)' },
-            ]}
+            options={ROW_COUNT_OPTIONS}
             multiple
             value={rowCountFilter}
             onChange={setRowCountFilter}
-            allLabel='All'
             align='start'
             fullWidth
           />
@@ -724,16 +725,14 @@ function TablesContent() {
   const filterTags: FilterTag[] = useMemo(() => {
     const tags: FilterTag[] = []
     if (rowCountFilter.length > 0) {
-      const rowLabels: Record<string, string> = { empty: 'Empty', small: 'Small', large: 'Large' }
-      const label =
-        rowCountFilter.length === 1
-          ? `Row count: ${rowLabels[rowCountFilter[0]]}`
-          : `Row count: ${rowCountFilter.length} selected`
-      tags.push({ label, onRemove: () => setRowCountFilter([]) })
+      tags.push({
+        label: filterTagLabel('Row count', rowCountFilter, ROW_COUNT_OPTIONS),
+        onRemove: () => setRowCountFilter([]),
+      })
     }
     if (ownerFilter.length > 0) {
       tags.push({
-        label: `Owner: ${ownerFilterLabel(ownerFilter, membersById)}`,
+        label: filterTagLabel('Owner', ownerFilter, (id) => membersById.get(id)?.name),
         onRemove: () => setOwnerFilter([]),
       })
     }

@@ -77,7 +77,6 @@ import {
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import {
-  ownerFilterLabel,
   OwnerFilterSection,
   useWorkspaceOwners,
 } from '@/app/workspace/[workspaceId]/components/resource/components/owner-filter'
@@ -92,6 +91,7 @@ import type {
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import {
+  filterTagLabel,
   ResourceFilterPanel,
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
@@ -232,6 +232,13 @@ const FOLDER_TYPE_LABEL = 'Folder' as const
  * itself stays instant. Intentionally shorter than the shared `SEARCH_DEBOUNCE_MS` (300).
  */
 const FILES_SEARCH_DEBOUNCE_MS = 200 as const
+
+const FILE_TYPE_OPTIONS = [
+  { value: 'document', label: 'Documents' },
+  { value: 'image', label: 'Images' },
+  { value: 'audio', label: 'Audio' },
+  { value: 'video', label: 'Video' },
+]
 
 /** The Size filter's trigger and tag name a pick without its range. */
 const SIZE_SHORT_LABELS: Record<FileBrowserSize, string> = {
@@ -1900,12 +1907,7 @@ function FilesContent() {
           <ChipDropdown
             aria-label='File type'
             align='start'
-            options={[
-              { value: 'document', label: 'Documents' },
-              { value: 'image', label: 'Images' },
-              { value: 'audio', label: 'Audio' },
-              { value: 'video', label: 'Video' },
-            ]}
+            options={FILE_TYPE_OPTIONS}
             multiple
             value={typeFilter}
             onChange={setTypeFilter}
@@ -1959,28 +1961,20 @@ function FilesContent() {
   const filterTags: FilterTag[] = useMemo(() => {
     const tags: FilterTag[] = []
     if (typeFilter.length > 0) {
-      const typeLabels: Record<string, string> = {
-        document: 'Documents',
-        image: 'Images',
-        audio: 'Audio',
-        video: 'Video',
-      }
-      const label =
-        typeFilter.length === 1
-          ? `Type: ${typeLabels[typeFilter[0]]}`
-          : `Type: ${typeFilter.length} selected`
-      tags.push({ label, onRemove: () => setTypeFilter([]) })
+      tags.push({
+        label: filterTagLabel('File type', typeFilter, FILE_TYPE_OPTIONS),
+        onRemove: () => setTypeFilter([]),
+      })
     }
     if (sizeFilter.length > 0) {
-      const label =
-        sizeFilter.length === 1
-          ? `Size: ${SIZE_SHORT_LABELS[sizeFilter[0]]}`
-          : `Size: ${sizeFilter.length} selected`
-      tags.push({ label, onRemove: () => setSizeFilter([]) })
+      tags.push({
+        label: filterTagLabel('Size', sizeFilter, (size) => SIZE_SHORT_LABELS[size]),
+        onRemove: () => setSizeFilter([]),
+      })
     }
     if (uploadedByFilter.length > 0) {
       tags.push({
-        label: `Owner: ${ownerFilterLabel(uploadedByFilter, membersById)}`,
+        label: filterTagLabel('Owner', uploadedByFilter, (id) => membersById.get(id)?.name),
         onRemove: () => setUploadedByFilter([]),
       })
     }
