@@ -128,7 +128,7 @@ export const KNOWN_FAILURES = new Set([
   'canvas light: --badge-orange-text on --badge-orange-bg',
 ])
 
-/** The declarations of the block that opens with `selector` (comments dropped, whitespace folded). */
+/** The declarations of the block that opens with `selector`, comments dropped and spaces folded. */
 export function blockDeclarations(css: string, selector: string): Map<string, string> {
   const source = css.replace(/\/\*[\s\S]*?\*\//g, '')
   const fold = (text: string) => text.replace(/\s+/g, ' ').trim()

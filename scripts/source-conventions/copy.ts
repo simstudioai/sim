@@ -28,9 +28,9 @@
  *   and `will be` in a `ChipConfirmModal`'s `text` (a confirm body is present tense); in UI modules,
  *   hooks and stores outside public pages, an error fallback (the second argument of
  *   `getUserFacingErrorMessage`, `getErrorMessage` or a `describe…Error` helper, or an
- *   `errorFallback` prop or key) that ends `. Try again` or `. Try again.` (the fallback stands alone; the retry is
- *   the control's); and `Re-run`/`Rerun` in any sink `copy-period` reads, JSX text or a toast
- *   title (a domain re-run is `Run again`). A `Plus`-led control (`leftIcon={Plus}`, `icon={Plus}`,
+ *   `errorFallback` prop or key) that ends `. Try again` or `. Try again.` (the fallback stands
+ *   alone; the retry is the control's); and `Re-run`/`Rerun` in any sink `copy-period` reads,
+ *   JSX text or a toast title (a domain re-run is `Run again`). A `Plus`-led control (`leftIcon={Plus}`, `icon={Plus}`,
  *   a menu item's `icon: Plus`) whose literal label opens `Create ` reads `New …`. Product copy
  *   (UI modules outside the email templates) also never ends in `!`, says `successfully`, opens
  *   `Are you sure`, reads `Go back` or `Create new …`/`Add new …` (a create command is `New …`),
@@ -1829,9 +1829,10 @@ function findCopyWording(
 const FALLBACK_HELPER = /^(?:getUserFacingErrorMessage|getErrorMessage|describe[A-Z]\w*Error)$/
 
 /**
- * An error fallback that ends `. Try again` (with or without a period): the second argument of `getUserFacingErrorMessage`,
- * `getErrorMessage` or a `describe…Error` helper, or an `errorFallback` prop or key. The fallback
- * is `Couldn't <verb> <noun>` on its own, the same as `ChipConfirmModal`'s default.
+ * An error fallback that ends `. Try again` (with or without a period): the second argument of
+ * `getUserFacingErrorMessage`, `getErrorMessage` or a `describe…Error` helper, or an
+ * `errorFallback` prop or key. The fallback is `Couldn't <verb> <noun>` on its own, the same as
+ * `ChipConfirmModal`'s default.
  */
 function findFallbackRetries(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
