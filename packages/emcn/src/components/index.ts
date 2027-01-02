@@ -167,6 +167,7 @@ export {
   type TabStripItem,
   type TabStripSelectionSource,
   tabStripItemSelector,
+  tabStripTabId,
 } from './tab-strip/tab-strip'
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table/table'
 export { TagInput } from './tag-input/tag-input'

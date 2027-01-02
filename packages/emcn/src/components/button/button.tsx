@@ -200,4 +200,4 @@ export function blockDisabledControl<P extends ButtonHTMLAttributes<HTMLButtonEl
   }
 }
 
-export { Button }
+export { Button, buttonVariants }
