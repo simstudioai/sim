@@ -83,6 +83,7 @@ import {
   BillingLimitError,
   CopilotBackendError,
   runStreamLoop,
+  workerFailureCopy,
 } from '@/lib/mothership/request/worker/stream'
 import {
   createProviderToolCallIdentity,
@@ -704,6 +705,9 @@ export async function runCopilotLifecycle(
         !turnWasAborted &&
         context.completionStatus === MothershipStreamV1CompletionStatus.error &&
         context.errors.length === 0
+      const displayError = succeeded
+        ? undefined
+        : (failure?.userMessage ?? (endedWithoutReason ? ENDED_RUN_MESSAGE : context.displayError))
 
       /** The worker ends a run at its usage limit with the upgrade card as its answer. */
       if (
@@ -733,6 +737,7 @@ export async function runCopilotLifecycle(
         requestId: context.requestId,
         ...(endedWithoutReason ? { error: ENDED_RUN_MESSAGE } : {}),
         ...(failure ? { error: failure.userMessage, errorCode: failure.code } : {}),
+        ...(displayError ? { displayError } : {}),
         errors: !succeeded && context.errors.length ? context.errors : undefined,
         usage: context.usage,
         cost: context.cost,
@@ -791,6 +796,7 @@ export async function runCopilotLifecycle(
         chatId: context.chatId,
         requestId: context.requestId,
         error: failure?.userMessage ?? err.message,
+        displayError: failure?.userMessage ?? workerFailureCopy(error) ?? context.displayError,
         ...(failure ? { errorCode: failure.code } : {}),
         errors: context.errors.length ? context.errors : undefined,
         usage: context.usage,
@@ -997,6 +1003,7 @@ async function runCheckpointLoop(
     // errors (e.g. the 5xx the backend refused the leg with) and get
     // mis-finalized as `error`.
     const errorsBeforeAttempt = context.errors.length
+    const displayErrorBeforeAttempt = context.displayError
 
     try {
       await runStreamLoop(
@@ -1027,6 +1034,7 @@ async function runCheckpointLoop(
       if (backoff !== null) {
         /** A recovered connection must not finalize with an earlier transport failure. */
         context.errors.length = errorsBeforeAttempt
+        context.displayError = displayErrorBeforeAttempt
         logger.warn(
           isResume ? 'Resume stream failed, retrying' : 'Initial stream failed, retrying',
           {

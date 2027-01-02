@@ -281,6 +281,7 @@ export function createSSEStream(params: StreamingOrchestrationParams): ReadableS
         success: false,
         cancelled: false,
         error: failure.userMessage,
+        displayError: failure.userMessage,
         errorCode: failure.code,
       },
       publisher,

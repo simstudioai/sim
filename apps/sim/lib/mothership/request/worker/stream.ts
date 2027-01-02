@@ -127,6 +127,18 @@ function backendErrorMessage(status: number, body: string): string {
   return userFacingRejection(reason) ?? BACKEND_REJECTED_MESSAGE
 }
 
+/**
+ * The copy for people a failed worker leg carries: these errors are only ever raised with a
+ * message written for the user, while the upstream detail stays on `body` or `cause` for logs.
+ */
+export function workerFailureCopy(error: unknown): string | undefined {
+  return error instanceof CopilotBackendError ||
+    error instanceof WorkerUnreachableError ||
+    error instanceof WorkerStreamInterruptedError
+    ? error.message
+    : undefined
+}
+
 export class BillingLimitError extends Error {
   /**
    * `member` when the actor hit the cap their organization set, or `workspace` when the workspace
@@ -260,7 +272,7 @@ export async function runStreamLoop(
   }
 
   if (!response.body) {
-    throw new CopilotBackendError('Copilot backend response missing body')
+    throw new CopilotBackendError(BACKEND_UNAVAILABLE_MESSAGE, { status: response.status })
   }
 
   // Aggregate counters populated inline by the reader wrapper + onEvent

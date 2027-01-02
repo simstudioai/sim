@@ -1369,7 +1369,7 @@ describe('handleUnifiedChatPost', () => {
           contentBlocks: expect.arrayContaining([
             expect.objectContaining({
               type: 'error',
-              content: '<mothership-error>{"message":"bedrock overloaded"}</mothership-error>',
+              content: `<mothership-error>{"message":"Couldn't get response"}</mothership-error>`,
             }),
           ]),
         }),
@@ -1417,7 +1417,7 @@ describe('handleUnifiedChatPost', () => {
       })
       expect(lastCall?.assistantMessage?.contentBlocks).toContainEqual({
         type: 'error',
-        content: '<mothership-error>{"message":"immediate failure"}</mothership-error>',
+        content: `<mothership-error>{"message":"Couldn't get response"}</mothership-error>`,
       })
     }
   )

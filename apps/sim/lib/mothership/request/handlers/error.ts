@@ -13,5 +13,6 @@ export const handleErrorEvent: StreamHandler = (event, context) => {
   if (message) {
     context.errors.push(message)
   }
+  if (event.payload.displayMessage) context.displayError = event.payload.displayMessage
   context.streamComplete = true
 }
