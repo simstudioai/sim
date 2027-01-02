@@ -19,6 +19,7 @@ interface ComposerToolbarProps {
 /**
  * The control row every composer shares: leading controls, then the trailing ones and the submit
  * button at the end. Its `input-toolbar` container lets a control collapse in a narrow composer.
+ * On a touch phone the controls space out so each invisible 44px hit area stays off its neighbour.
  */
 export function ComposerToolbar({
   leading,
@@ -40,7 +41,7 @@ export function ComposerToolbar({
       <div
         ref={leadingRef}
         className={cn(
-          'flex min-h-7.5 shrink-0 items-center gap-0.5',
+          'flex min-h-7.5 shrink-0 items-center gap-0.5 max-md:pointer-coarse:gap-3.5',
           editor && 'col-start-1',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}
@@ -57,7 +58,7 @@ export function ComposerToolbar({
       <div
         ref={trailingRef}
         className={cn(
-          'ml-auto flex min-h-7.5 shrink-0 items-center gap-0.5 @max-[280px]/input-toolbar:gap-0',
+          'ml-auto flex min-h-7.5 shrink-0 items-center gap-0.5 @max-[280px]/input-toolbar:gap-0 max-md:pointer-coarse:gap-3.5',
           editor && 'col-start-3',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}

@@ -757,7 +757,8 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
   /**
    * Handles keyboard input for chat: Enter sends, and ArrowUp/Down step through prompt history
    * while the input is empty or still shows an unedited recalled prompt (even after the history
-   * changed under it), so typed text is never replaced.
+   * changed under it), so typed text is never replaced. In a multi-line prompt the arrows move the
+   * caret until it reaches the first (ArrowUp) or last (ArrowDown) line.
    * @param e - Keyboard event from the input field
    */
   const handleKeyPress = useCallback(
@@ -770,6 +771,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
         }
       } else if (
         e.key === 'ArrowUp' &&
+        !chatMessage.slice(0, e.currentTarget.selectionStart).includes('\n') &&
         (chatMessage === '' || historyIndex >= 0 || chatMessage === lastRecalledRef.current)
       ) {
         e.preventDefault()
@@ -780,7 +782,11 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
           setChatMessage(promptHistory[newIndex])
           lastRecalledRef.current = promptHistory[newIndex]
         }
-      } else if (e.key === 'ArrowDown' && historyIndex >= 0) {
+      } else if (
+        e.key === 'ArrowDown' &&
+        historyIndex >= 0 &&
+        !chatMessage.slice(e.currentTarget.selectionEnd).includes('\n')
+      ) {
         e.preventDefault()
         const newIndex = historyIndex + 1
         if (newIndex >= promptHistory.length) {
