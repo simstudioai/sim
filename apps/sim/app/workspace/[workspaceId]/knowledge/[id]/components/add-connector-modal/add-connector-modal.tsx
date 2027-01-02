@@ -897,13 +897,20 @@ export function AddConnectorModal({
                       </ChipModalField>
                     )}
                   {isApiKeyMode ? (
-                    <ChipModalField type='custom' title={apiKeyConfig?.label || 'API key'}>
-                      <ConnectorApiKeyInput
-                        value={apiKeyValue}
-                        onChange={setApiKeyValue}
-                        workspaceId={owner.workspaceId}
-                        placeholder={apiKeyConfig?.placeholder}
-                      />
+                    <ChipModalField
+                      type='custom'
+                      title={apiKeyConfig?.label || 'API key'}
+                      required={!isApiKeyOptional}
+                    >
+                      {(aria) => (
+                        <ConnectorApiKeyInput
+                          {...aria}
+                          value={apiKeyValue}
+                          onChange={setApiKeyValue}
+                          workspaceId={owner.workspaceId}
+                          placeholder={apiKeyConfig?.placeholder}
+                        />
+                      )}
                     </ChipModalField>
                   ) : showCredentialPicker ? (
                     <ChipModalField
@@ -915,7 +922,10 @@ export function AddConnectorModal({
                             ? 'Account'
                             : (savedCredentialConfig?.label ?? 'Service account')
                       }
+                      required={!isMembersMode}
                     >
+                      {(aria) => (
+                      <>
                       {credentialsError && (
                         <QueryLoadError
                           query={credentialsQuery}
@@ -924,6 +934,7 @@ export function AddConnectorModal({
                       )}
                       {!credentialsBlocked && (
                         <ChipCombobox
+                          {...aria}
                           options={[
                             ...credentials.map((cred): ComboboxOption => ({
                               label: cred.name || cred.provider,
@@ -969,6 +980,8 @@ export function AddConnectorModal({
                           isLoading={credentialsLoading || isIntegrationAvailabilityLoading}
                           disabled={isCreating || !isIntegrationAvailabilityReady}
                         />
+                      )}
+                      </>
                       )}
                     </ChipModalField>
                   ) : null}

@@ -29,6 +29,7 @@ import { BrowserNotice } from '@/app/workspace/[workspaceId]/home/components/mot
 
 /** Keeps a click or keystroke aimed at the page from answering a prompt as it appears. */
 const ACTIVATION_DELAY_MS = 500
+const CHOICE_TRIGGER_ID = 'browser-choice-trigger'
 
 type RespondToPrompt = (requestId: string, response: BrowserPagePromptResponse) => void
 
@@ -162,10 +163,15 @@ function ChoicePromptModal({
         <ChipModalField
           type='custom'
           title={fieldTitle}
+          required
           hint={choiceId ? hintFor?.(choiceId) : undefined}
           submitOnEnter={false}
         >
+          {(aria) => (
           <ChipDropdown
+            {...aria}
+            id={CHOICE_TRIGGER_ID}
+            aria-labelledby={`${aria['aria-labelledby']} ${CHOICE_TRIGGER_ID}`}
             options={options}
             value={choiceId || undefined}
             onChange={setChoiceId}
@@ -173,6 +179,7 @@ function ChoicePromptModal({
             fullWidth
             align='start'
           />
+          )}
         </ChipModalField>
       </ChipModalBody>
       <ChipModalFooter

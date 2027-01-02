@@ -57,9 +57,10 @@ export function SandboxEditor({
   return (
     <>
       <SettingsSection label='Details'>
-        <SettingsField label='Name' htmlFor={nameId}>
+        <SettingsField label='Name' htmlFor={nameId} required>
           <ChipInput
             id={nameId}
+            aria-required
             value={draft.name}
             onChange={(event) => onChange({ ...draft, name: event.target.value })}
             placeholder='bigquery-etl'

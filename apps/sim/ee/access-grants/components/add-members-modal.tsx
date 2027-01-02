@@ -138,7 +138,7 @@ export function AddMembersModal({
         {everyoneAdded ? (
           <EmptyLine inset='row'>{everyoneAddedLabel}</EmptyLine>
         ) : (
-          <ChipModalField type='custom' title='Members' submitOnEnter={false}>
+          <ChipModalField type='custom' title='Members' required submitOnEnter={false}>
             <div className='flex flex-col gap-3'>
               <div className='flex flex-wrap items-center gap-2'>
                 <SearchField

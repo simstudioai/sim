@@ -114,6 +114,7 @@ function CreateKnowledgeGraph({ organizationId, onClose }: CreateKnowledgeGraphP
         <ChipModalField
           type='input'
           title='Name'
+          required
           hint='Starts empty and is used for new chats. Your other graphs are kept'
           value={name}
           onChange={setName}

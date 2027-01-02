@@ -238,6 +238,7 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
           <ChipModalField
             type='input'
             title='Name'
+            required
             value={newGroupName}
             onChange={setNewGroupName}
           />

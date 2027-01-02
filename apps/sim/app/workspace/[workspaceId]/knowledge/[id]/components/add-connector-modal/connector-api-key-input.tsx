@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { SecretInput } from '@sim/emcn'
+import { type ChipModalFieldAria, SecretInput } from '@sim/emcn'
 import {
   checkEnvVarTrigger,
   EnvVarDropdown,
@@ -11,7 +11,8 @@ import { useAvailableEnvVarKeys } from '@/hooks/use-available-env-vars'
 
 const NO_ENV_VARS = new Set<string>()
 
-interface ConnectorApiKeyInputProps {
+interface ConnectorApiKeyInputProps extends ChipModalFieldAria {
+  'aria-labelledby'?: string
   value: string
   onChange: (value: string) => void
   placeholder?: string
@@ -23,6 +24,7 @@ export function ConnectorApiKeyInput({
   onChange,
   placeholder,
   workspaceId,
+  ...aria
 }: ConnectorApiKeyInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
@@ -36,6 +38,7 @@ export function ConnectorApiKeyInput({
   return (
     <div className='relative' data-chip-modal-enter-owner={visible ? '' : undefined}>
       <SecretInput
+        {...aria}
         ref={inputRef}
         value={value}
         onChange={(next) => {

@@ -147,6 +147,7 @@ export function AddPeopleModal({
     >
       <ShareDialogAddPeople
         type='emails'
+        required
         value={emailsToAdd}
         onChange={setEmailsToAdd}
         validate={validateAddEmail}

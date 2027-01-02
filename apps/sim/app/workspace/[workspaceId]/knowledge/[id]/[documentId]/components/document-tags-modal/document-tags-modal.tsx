@@ -409,6 +409,7 @@ export function DocumentTagsModal({
         <ChipModalField
           type='custom'
           title='Tag name'
+          required
           flush
           error={tagNameConflict ? 'A tag with this name already exists' : undefined}
         >
@@ -435,7 +436,7 @@ export function DocumentTagsModal({
           }
         </ChipModalField>
 
-        <ChipModalField type='custom' title='Value' flush>
+        <ChipModalField type='custom' title='Value' required flush>
           {(aria) =>
             editTagForm.fieldType === 'boolean' ? (
               <ChipDropdown

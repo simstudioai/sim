@@ -42,6 +42,7 @@ const MEMBERSHIP_HINTS: Partial<Record<Membership, string>> = {
 }
 
 const EMPTY_WORKSPACE_IDS: string[] = []
+const WORKSPACES_TRIGGER_ID = 'invite-workspaces-trigger'
 
 interface InviteModalProps {
   open: boolean
@@ -307,8 +308,12 @@ export function InviteModal({
     >
       {!organizationOnly && (
         <>
-          <ChipModalField type='custom' title='Workspaces'>
+          <ChipModalField type='custom' title='Workspaces' required>
+            {(aria) => (
             <ChipDropdown
+              {...aria}
+              id={WORKSPACES_TRIGGER_ID}
+              aria-labelledby={`${aria['aria-labelledby']} ${WORKSPACES_TRIGGER_ID}`}
               multiple
               value={selectedWorkspaceIds}
               onChange={setSelectedWorkspaceIds}
@@ -320,6 +325,7 @@ export function InviteModal({
               fullWidth
               disabled={isSubmitting || !canInvite || workspaceOptions.length <= 1}
             />
+            )}
           </ChipModalField>
           <ChipModalField
             type='dropdown'

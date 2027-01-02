@@ -47,6 +47,7 @@ export function DeleteWorkspaceConfirm({
     >
       <ChipModalField
         type='input'
+        required
         title={
           <span>
             Type&nbsp;

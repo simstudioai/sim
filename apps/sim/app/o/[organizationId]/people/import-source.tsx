@@ -87,6 +87,7 @@ export function ProviderFields({
         <ChipModalField
           type='input'
           title='Okta domain'
+          required
           placeholder='company.okta.com'
           value={domain}
           autoComplete='off'
@@ -97,6 +98,7 @@ export function ProviderFields({
       <ChipModalField
         type='input'
         title={okta ? 'API token' : 'Access token'}
+        required
         inputType='password'
         hint={okta ? 'Without the SSWS prefix' : 'Without the Bearer prefix'}
         autoComplete='off'

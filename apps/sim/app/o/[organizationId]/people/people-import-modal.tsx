@@ -284,6 +284,7 @@ function SourceImportModal({
           <ChipModalField
             type='file'
             title='File'
+            required
             accept={ACCEPTED_FILES}
             loading={pending}
             label={

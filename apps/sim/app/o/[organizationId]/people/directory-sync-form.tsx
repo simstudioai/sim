@@ -98,6 +98,7 @@ export function DirectorySyncForm({
             <ChipModalField
               type='input'
               title='Okta domain'
+              required
               error={fieldErrors.domain}
               placeholder='company.okta.com'
               value={domain}
@@ -108,6 +109,7 @@ export function DirectorySyncForm({
             <ChipModalField
               type='input'
               title='API token'
+              required
               hint='Without the SSWS prefix'
               error={fieldErrors.token}
               inputType='password'
@@ -132,6 +134,7 @@ export function DirectorySyncForm({
             <ChipModalField
               type='input'
               title='Tenant ID'
+              required
               error={fieldErrors.tenantId}
               placeholder='00000000-0000-0000-0000-000000000000'
               value={tenantId}
@@ -142,6 +145,7 @@ export function DirectorySyncForm({
             <ChipModalField
               type='input'
               title='Client ID'
+              required
               error={fieldErrors.clientId}
               placeholder='00000000-0000-0000-0000-000000000000'
               value={clientId}
@@ -152,6 +156,7 @@ export function DirectorySyncForm({
             <ChipModalField
               type='input'
               title='Client secret'
+              required
               error={fieldErrors.clientSecret}
               inputType='password'
               value={secret}
