@@ -862,7 +862,7 @@ export class PauseResumeManager {
 
     await releaseExecutionSlot(reservationId)
     if (shouldProcessQueuedResumes) {
-      await PauseResumeManager.processQueuedResumes(executionId, workflowId)
+      await PauseResumeManager.dispatchQueuedResumesAfterCommit(executionId, workflowId)
     }
   }
 
@@ -1192,7 +1192,7 @@ export class PauseResumeManager {
         })
       }
 
-      await PauseResumeManager.processQueuedResumes(
+      await PauseResumeManager.dispatchQueuedResumesAfterCommit(
         pausedExecution.executionId,
         pausedExecution.workflowId
       )
@@ -3911,6 +3911,26 @@ export class PauseResumeManager {
       pausePoint,
       queue: view.queue,
       activeResumeEntry,
+    }
+  }
+
+  private static async dispatchQueuedResumesAfterCommit(
+    executionId: string,
+    workflowId: string
+  ): Promise<void> {
+    // Keep the committed result. A second dispatch locks the pause and skips a claimed resume.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await PauseResumeManager.processQueuedResumes(executionId, workflowId)
+        return
+      } catch (error) {
+        logger.warn('Failed to dispatch queued resumes after commit', {
+          executionId,
+          workflowId,
+          attempt,
+          ...projectResolvedSecretDiagnosticError(error, undefined),
+        })
+      }
     }
   }
 
