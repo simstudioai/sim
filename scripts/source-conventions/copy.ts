@@ -247,7 +247,7 @@ const FIXES = {
   'locale-format':
     'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat`/`NumberFormat`/`RelativeTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
   'optional-marker':
-    'Drop `(optional)` from the field\'s title or label: an optional field carries no marker, and a field the form can\'t submit without passes `required` (the title\'s `*` and `aria-required`) (.claude/rules/sim-styling.md "Chip Components (consumer usage)").',
+    "Drop `(optional)` from the field's title or label: an optional field carries no marker, and a field the form can't submit without passes `required` (the title's `*` and `aria-required`) (.claude/rules/sim-styling.md \"Chip Components (consumer usage)\").",
   'busy-reason-literal':
     'Import `BUSY_DISABLED_REASON` from `@sim/emcn` instead of retyping `\'Wait for the current change to finish\'` (.claude/rules/sim-ui-copy.md "Tooltip").',
 }

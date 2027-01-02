@@ -544,9 +544,7 @@ export function AccessRequestReview({
             {pending && !declining && data.canApply && (
               <ChipModalField
                 type='textarea'
-                title={
-                  shared ? 'Note to requesters' : `Note to ${requesterName}`
-                }
+                title={shared ? 'Note to requesters' : `Note to ${requesterName}`}
                 hint={permission && outcomeDiffers ? 'Say why you changed it' : undefined}
                 value={note}
                 onChange={setNote}

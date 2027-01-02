@@ -925,10 +925,7 @@ export function SsoProviderSettings({
                 />
               </SettingsField>
 
-              <SettingsField
-                label='Callback URL override'
-                htmlFor='sso-callback-override'
-              >
+              <SettingsField label='Callback URL override' htmlFor='sso-callback-override'>
                 <ChipInput
                   id='sso-callback-override'
                   type='url'

@@ -219,10 +219,7 @@ const azureBlobFormSpec: DestinationFormSpec<AzureBlobState> = {
           placeholder='exports/sim'
         />
       </SettingsField>
-      <SettingsField
-        label='Endpoint suffix'
-        htmlFor='drain-azure-blob-endpoint-suffix-optional'
-      >
+      <SettingsField label='Endpoint suffix' htmlFor='drain-azure-blob-endpoint-suffix-optional'>
         <ChipInput
           id='drain-azure-blob-endpoint-suffix-optional'
           value={state.endpointSuffix}
@@ -669,10 +666,7 @@ const webhookFormSpec: DestinationFormSpec<WebhookState> = {
           placeholder='https://example.com/sim-drain'
         />
       </SettingsField>
-      <SettingsField
-        label='Signature header'
-        htmlFor='drain-webhook-signature-header-optional'
-      >
+      <SettingsField label='Signature header' htmlFor='drain-webhook-signature-header-optional'>
         <ChipInput
           id='drain-webhook-signature-header-optional'
           value={state.signatureHeader}
