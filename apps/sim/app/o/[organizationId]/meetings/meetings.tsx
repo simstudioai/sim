@@ -79,6 +79,16 @@ export function Meetings({ organizationId }: MeetingsProps) {
       ),
   })
 
+  /** A meeting's page, carrying the list's view and search so Back returns to them. */
+  const meetingHref = useCallback(
+    (meetingId: string) =>
+      serializeMeetingsView(organizationRoutes(organizationId).meeting(meetingId), {
+        view,
+        search: query,
+      }),
+    [organizationId, view, query]
+  )
+
   const loadBlocked = isBlockingQueryError(meetings)
   const pages = loadBlocked ? undefined : meetings.data?.pages
   const meetingsById = useMemo(
@@ -89,17 +99,11 @@ export function Meetings({ organizationId }: MeetingsProps) {
   // A meeting can leave the list while its menu is open; forgetting it keeps the menu from
   // reappearing at the old position.
   if (menuMeetingId && !menuMeeting) setMenuMeetingId(null)
-  const menuPath =
-    menuMeeting &&
-    serializeMeetingsView(organizationRoutes(organizationId).meeting(menuMeeting.id), {
-      view,
-      search: query,
-    })
+  const menuPath = menuMeeting && meetingHref(menuMeeting.id)
   /** Rename works mid-recording, as on the meeting's page; Share and Delete wait until it stops. */
   const canManageMenuMeeting =
     menuMeeting !== undefined && view === 'mine' && !isRecording(menuMeeting.status)
   const baseRows: ResourceRow[] = useMemo(() => {
-    const { meeting: meetingPath } = organizationRoutes(organizationId)
     return (pages ?? []).flatMap((page) =>
       page.meetings.map((meeting) => ({
         id: meeting.id,
@@ -109,7 +113,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
             label: meeting.title,
             content: (
               <Link
-                href={serializeMeetingsView(meetingPath(meeting.id), { view, search: query })}
+                href={meetingHref(meeting.id)}
                 prefetch={false}
                 onClick={(event) => event.stopPropagation()}
                 className={cn(
@@ -142,7 +146,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
         },
       }))
     )
-  }, [pages, organizationId, view, query])
+  }, [pages, meetingHref])
   /** Layered on {@link baseRows}, so a keystroke in the rename field rebuilds one cell. */
   const rows: ResourceRow[] = useMemo(() => {
     if (!listRename.editingId) return baseRows
@@ -180,14 +184,8 @@ export function Meetings({ organizationId }: MeetingsProps) {
   const { handleContextMenu } = contextMenu
   // Rows are memoized, so stable handlers keep a keystroke from re-rendering every row.
   const openRow = useCallback(
-    (meetingId: string) =>
-      router.push(
-        serializeMeetingsView(organizationRoutes(organizationId).meeting(meetingId), {
-          view,
-          search: query,
-        })
-      ),
-    [router, organizationId, view, query]
+    (meetingId: string) => router.push(meetingHref(meetingId)),
+    [router, meetingHref]
   )
   const openRowMenu = useCallback(
     (event: MouseEvent, meetingId: string) => {
