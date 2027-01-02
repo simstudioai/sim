@@ -14,7 +14,18 @@ export const SearchModal = dynamic(() => loadSearchModal().then((m) => m.Sidebar
   ssr: false,
 })
 
-/** Starts the palette's download; the sidebar calls it once it mounts. */
+/**
+ * Starts the palette's download once the browser is idle, so it never competes with the page's
+ * first data fetches. The sidebar calls it once it mounts; the returned cancel is its cleanup.
+ */
 export function prefetchSearchModal() {
-  loadSearchModal().catch(() => {})
+  const load = () => {
+    loadSearchModal().catch(() => {})
+  }
+  if (typeof window.requestIdleCallback === 'function') {
+    const handle = window.requestIdleCallback(load, { timeout: 5000 })
+    return () => window.cancelIdleCallback(handle)
+  }
+  const handle = window.setTimeout(load, 2000)
+  return () => window.clearTimeout(handle)
 }
