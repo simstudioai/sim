@@ -537,7 +537,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
             onBlur={() => void submitRename()}
             className='flex-1'
             maxLength={50}
-            disabled={isRenaming}
+            saving={isRenaming}
           />
         ) : (
           <div className='flex min-w-0 flex-1 items-center gap-2'>

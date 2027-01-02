@@ -53,7 +53,10 @@ export function ChatHeader({ owner, chatId }: ChatHeaderProps) {
   const renamingChat = listedChat?.id === rename.editingId ? listedChat : undefined
 
   return (
-    <div className='flex min-h-5 min-w-0 flex-1 items-center gap-1 px-2'>
+    <div
+      data-item-id={listedChat?.id}
+      className='flex min-h-5 min-w-0 flex-1 items-center gap-1 px-2'
+    >
       <h1
         className={cn('flex min-w-0 text-sm text-[var(--text-primary)]', renamingChat && 'flex-1')}
       >
@@ -65,7 +68,7 @@ export function ChatHeader({ owner, chatId }: ChatHeaderProps) {
             onChange={(event) => rename.setEditValue(event.target.value)}
             onKeyDown={rename.handleKeyDown}
             onBlur={() => void rename.submitRename()}
-            disabled={rename.isSaving}
+            saving={rename.isSaving}
           />
         ) : (
           name && <OverflowText label={name} />

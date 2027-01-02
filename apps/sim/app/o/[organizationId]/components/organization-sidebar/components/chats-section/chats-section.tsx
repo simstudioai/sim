@@ -223,13 +223,14 @@ export function ChatsSection({
                   rename.editingId === chat.id ? (
                     <SidebarRenameRow
                       key={chat.id}
+                      itemId={chat.id}
                       ref={rename.inputRef}
                       aria-label={`Rename chat ${chat.name}`}
                       value={rename.editValue}
                       onChange={(event) => rename.setEditValue(event.target.value)}
                       onKeyDown={rename.handleKeyDown}
                       onBlur={saveRename}
-                      disabled={rename.isSaving}
+                      saving={rename.isSaving}
                     />
                   ) : (
                     <ChatRow

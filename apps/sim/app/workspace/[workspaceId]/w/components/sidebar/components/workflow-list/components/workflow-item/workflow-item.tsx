@@ -437,7 +437,7 @@ export const WorkflowItem = memo(function WorkflowItem({
                 onChange={(e) => setEditValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 onBlur={() => void submitRename()}
-                disabled={isRenaming}
+                saving={isRenaming}
               />
             ) : (
               <div className='min-w-0' onDoubleClick={handleDoubleClick}>

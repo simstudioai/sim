@@ -325,13 +325,14 @@ export function CollapsedChatFlyoutItem({
   if (isEditing) {
     return (
       <SidebarRenameRow
+        itemId={chat.id}
         aria-label={`Rename chat ${chat.name}`}
         ref={inputRef}
         value={editValue ?? chat.name}
         onChange={(e) => onEditValueChange?.(e.target.value)}
         onKeyDown={onEditKeyDown}
         onBlur={onEditBlur}
-        disabled={isRenaming}
+        saving={isRenaming}
       />
     )
   }
@@ -392,13 +393,14 @@ export function CollapsedWorkflowFlyoutItem({
   if (isEditing) {
     return (
       <SidebarRenameRow
+        itemId={workflow.id}
         aria-label={`Rename workflow ${workflow.name}`}
         ref={inputRef}
         value={editValue ?? workflow.name}
         onChange={(e) => onEditValueChange?.(e.target.value)}
         onKeyDown={onEditKeyDown}
         onBlur={onEditBlur}
-        disabled={isRenaming}
+        saving={isRenaming}
       />
     )
   }
@@ -458,6 +460,7 @@ export function CollapsedWorkflowFlyoutItem({
     >
       <Link
         href={href}
+        data-item-id={workflow.id}
         onContextMenu={
           hasActions
             ? (e) => {

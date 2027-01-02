@@ -210,7 +210,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                 onChange={setEditValue}
                 onSubmit={submitRename}
                 onCancel={cancelRename}
-                disabled={isSaving}
+                saving={isSaving}
               />
             ) : undefined,
           leading: <Mic />,
