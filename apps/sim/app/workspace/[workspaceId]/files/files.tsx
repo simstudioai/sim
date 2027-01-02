@@ -100,7 +100,6 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
-import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import {
   copyRecordId,
@@ -583,7 +582,8 @@ function FilesContent() {
   const [deleteTarget, setDeleteTarget] = useState<{
     fileIds: string[]
     folderIds: string[]
-    name: string
+    /** The single item's name; the dialog counts a larger selection instead. */
+    name?: string
   } | null>(null)
 
   const listRename = useInlineRename({
@@ -1252,10 +1252,7 @@ function FilesContent() {
     setDeleteTarget({
       fileIds: selectedFileIds,
       folderIds: selectedFolderIds,
-      name: selectionLabel(
-        selectedFileIds.length + selectedFolderIds.length,
-        fileById.get(selectedFileIds[0])?.name ?? folderById.get(selectedFolderIds[0])?.name
-      ),
+      name: fileById.get(selectedFileIds[0])?.name ?? folderById.get(selectedFolderIds[0])?.name,
     })
     setShowDeleteConfirm(true)
   }, [selectedFileIds, selectedFolderIds, fileById, folderById])
