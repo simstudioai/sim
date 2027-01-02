@@ -34,7 +34,11 @@ function serializeV2File(
 
   return {
     id: record.id,
-    webUrl: workspaceResourceWebUrl(baseUrl, record.workspaceId, 'file', record.id),
+    webUrl: workspaceResourceWebUrl(baseUrl, {
+      workspaceId: record.workspaceId,
+      type: 'file',
+      id: record.id,
+    }),
     name: record.name,
     size: record.size,
     type: record.type,

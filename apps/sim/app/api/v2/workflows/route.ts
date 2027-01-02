@@ -67,7 +67,11 @@ export const GET = defineV2JsonRoute({
     return {
       data: workflows.map((workflow): V2WorkflowListItem => ({
         id: workflow.id,
-        webUrl: workspaceResourceWebUrl(baseUrl, workflow.workspaceId, 'workflow', workflow.id),
+        webUrl: workspaceResourceWebUrl(baseUrl, {
+          workspaceId: workflow.workspaceId,
+          type: 'workflow',
+          id: workflow.id,
+        }),
         name: workflow.name,
         description: workflow.description,
         folderPath: workflow.folderPath,
@@ -105,7 +109,11 @@ export const POST = defineV2JsonRoute({
         name: block.name,
       })),
       id: workflow.id,
-      webUrl: workspaceResourceWebUrl(getBaseUrl(), workflow.workspaceId, 'workflow', workflow.id),
+      webUrl: workspaceResourceWebUrl(getBaseUrl(), {
+        workspaceId: workflow.workspaceId,
+        type: 'workflow',
+        id: workflow.id,
+      }),
       name: workflow.name,
       description: workflow.description ?? null,
       folderPath,

@@ -22,9 +22,10 @@ import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
 import { BrowserStorage } from '@/lib/core/utils/browser-storage'
+import { chatResourceLocation } from '@/lib/mothership/resources/location'
 import { createSearchResource } from '@/lib/mothership/resources/search'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
+import { workspaceResourcePath } from '@/lib/resources'
 import { assertMultiFileUploadAdmission } from '@/lib/uploads/client/admission'
 import {
   ASSISTANT_IMAGE_MAX_BYTES,
@@ -325,15 +326,10 @@ function OrganizationConversationContent({
         return
       }
       if (destination) {
-        const kind =
-          resource.type === 'knowledgebase'
-            ? 'knowledge'
-            : resource.type === 'filefolder'
-              ? 'folder'
-              : resource.type
+        const location = chatResourceLocation(resource, ref.workspaceId)
         destination.location.replace(
-          isWorkspaceResourceKind(kind)
-            ? workspaceResourcePath(ref.workspaceId, kind, resource.id)
+          location
+            ? workspaceResourcePath(location)
             : `/workspace/${encodeURIComponent(ref.workspaceId)}/home?resource=${encodeURIComponent(resource.id)}`
         )
       } else addResource({ ...resource, workspaceId: ref.workspaceId })

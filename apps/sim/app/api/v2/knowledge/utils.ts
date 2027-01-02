@@ -141,12 +141,11 @@ function serializeV2KnowledgeBase(
 
   return {
     id: knowledgeBase.id,
-    webUrl: workspaceResourceWebUrl(
-      baseUrl,
-      knowledgeBase.workspaceId,
-      'knowledge',
-      knowledgeBase.id
-    ),
+    webUrl: workspaceResourceWebUrl(baseUrl, {
+      workspaceId: knowledgeBase.workspaceId,
+      type: 'knowledgebase',
+      id: knowledgeBase.id,
+    }),
     name: knowledgeBase.name,
     description: knowledgeBase.description,
     ownerEmail,
