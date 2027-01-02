@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/activity-status'
 import { ScrollableValue } from '@/components/ui/scrollable-value'
 import { requestJson } from '@/lib/api/client/request'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { copilotToolPermissionContract } from '@/lib/api/contracts/copilot'
 import { toolApprovalFields } from '@/lib/mothership/tools/approval'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
@@ -139,7 +140,7 @@ export function ToolPermissionCard({
           <ShieldCheck className='size-full' />
         </span>
         <span className='truncate text-sm text-[var(--text-muted)]'>
-          {displayTitle} — this request is no longer active
+          {displayTitle} · Request expired
         </span>
       </div>
     )
@@ -220,7 +221,7 @@ export function ToolPermissionCard({
         <ActivityTextColumn>
           <div className='flex flex-wrap items-center gap-1'>
             <span className='mr-1 text-caption leading-4.5 text-[var(--text-muted)]'>
-              {outstandingIds.length} tools need permission
+              {countLabel(outstandingIds.length, 'tool')} need permission
             </span>
             <Chip
               size='sm'

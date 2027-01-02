@@ -29,7 +29,7 @@ describe('display-message', () => {
             id: 'tool-1',
             name: 'read',
             state: 'cancelled',
-            display: { title: 'Stopped by user' },
+            display: { title: 'Reading file' },
           },
         },
         {
@@ -52,7 +52,7 @@ describe('display-message', () => {
           id: 'tool-1',
           name: 'read',
           status: 'cancelled',
-          displayTitle: 'Stopped by user',
+          displayTitle: 'Reading file',
           params: undefined,
           calledBy: undefined,
           result: undefined,

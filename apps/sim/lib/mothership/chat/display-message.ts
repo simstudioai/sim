@@ -54,7 +54,7 @@ function toToolCallInfo(block: PersistedContentBlock, stored: boolean): ToolCall
     id: tc.id,
     name: tc.name,
     status,
-    displayTitle: status === ToolCallStatus.cancelled ? 'Stopped by user' : tc.display?.title,
+    displayTitle: tc.display?.title,
     ...(activityDescription ? { activityDescription } : {}),
     ...(tc.activity ? { activity: tc.activity } : {}),
     params: tc.params,

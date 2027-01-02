@@ -998,31 +998,6 @@ function shouldSmoothTextSegment({
   return isStreaming && segmentIndex === segmentCount - 1
 }
 
-const DISPATCH_TOOL_NAMES = new Set([...SUBAGENT_KEYS, ...Object.values(SUBAGENT_DISPATCH_TOOLS)])
-
-/**
- * Activity phrase for the turn-level shimmer, derived from the most recent
- * stream block. The shimmer only shows in quiet gaps (see showShimmer), so the
- * phrase describes the wait, not the output: a stall after streamed text is
- * the agent deciding what's next — Thinking — never "Generating" (while text
- * actually generates the shimmer is hidden). Dispatching covers only the
- * dispatch call itself (whose tool row the parser absorbs). Empty agent lanes
- * share this indicator until a visible activity row takes over.
- */
-function deriveThinkingLabel(blocks: ContentBlock[]): string {
-  const last = blocks[blocks.length - 1]
-  switch (last?.type) {
-    case 'subagent_end':
-      return 'Returning'
-    case 'tool_call':
-      return last.toolCall && DISPATCH_TOOL_NAMES.has(last.toolCall.name)
-        ? 'Dispatching'
-        : THINKING_LABEL
-    default:
-      return THINKING_LABEL
-  }
-}
-
 interface MessageContentProps {
   blocks: ContentBlock[]
   fallbackContent: string
@@ -1190,7 +1165,6 @@ function MessageContentInner({
 
   // A mid-stream special tag renders nothing until complete, so its bytes are a
   // wait, not output — the shimmer bridges it without the quiet-period delay.
-  const thinkingLabel = deriveThinkingLabel(blocks)
   const hasActivityIndicator = ownsTurnWait(liveIndicators)
   const hasPendingAgents =
     isStreaming &&
@@ -1313,7 +1287,7 @@ function MessageContentInner({
               showShimmer ? 'opacity-100' : 'opacity-0'
             )}
           >
-            <WorkingIndicator label={thinkingLabel} timed={false} />
+            <WorkingIndicator label={THINKING_LABEL} timed={false} />
           </div>
         </div>
       ) : // The settled tail takes the slot's place in the SAME render and at the
