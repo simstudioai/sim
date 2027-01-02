@@ -7,6 +7,7 @@ import {
   Combobox,
   type ComboboxOption,
   type ComboboxOptionGroup,
+  selectionSummary,
 } from '@sim/emcn'
 import { ArrowLeft, ChevronRight } from '@sim/emcn/icons'
 import type { BlockState } from '@sim/workflow-types/workflow'
@@ -271,23 +272,16 @@ function OutputSelectMenu({
   const [menuPath, setMenuPath] = useState<string[]>([])
   const activeMenuNode = resolveOutputMenuNode(outputMenu, menuPath)
 
-  const validOutputCount = selectedOutputs.filter((val) =>
-    workflowOutputs.some((output) => output.id === val || output.label === val)
-  ).length
-  let selectedDisplayText = placeholder
-  if (validOutputCount === 1) {
-    selectedDisplayText = '1 output'
-  } else if (validOutputCount > 1) {
-    selectedDisplayText = `${validOutputCount} outputs`
-  }
-
-  const normalizedSelectedValues = selectedOutputs
-    .map((val) => {
-      const output = workflowOutputs.find((item) => item.id === val || item.label === val)
-      if (!output) return null
-      return getOutputValue(output, valueMode)
-    })
-    .filter((value): value is string => value !== null)
+  const validOutputs = selectedOutputs.flatMap((val) => {
+    const output = workflowOutputs.find((item) => item.id === val || item.label === val)
+    return output ? [output] : []
+  })
+  // The drill-down menu holds one level's options, so the trigger can't look the pick up itself.
+  const selectedDisplayText =
+    validOutputs.length === 0
+      ? placeholder
+      : selectionSummary(validOutputs.length, validOutputs[0].label)
+  const normalizedSelectedValues = validOutputs.map((output) => getOutputValue(output, valueMode))
 
   const folderOption = (node: WorkflowOutputMenuNode): ComboboxOption => ({
     label: 'Outputs',
