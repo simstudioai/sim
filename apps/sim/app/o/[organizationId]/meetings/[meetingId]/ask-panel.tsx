@@ -174,6 +174,9 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
         isLoading={messages.length === 0 && chat.isChatHistoryPending}
         onRetryLoad={chat.retryChatHistory}
         isRetryingLoad={chat.isRetryingChatHistory}
+        chatUnavailable={
+          chat.isChatUnavailable ? { newChatHref: organizationRoutes(organizationId).home } : undefined
+        }
         onSubmit={(text) => void ask(text)}
         onStopGeneration={() => void chat.stopGeneration()}
         messageQueue={messageQueue}

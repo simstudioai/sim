@@ -538,6 +538,11 @@ function OrganizationConversationContent({
             isLoading={Boolean(chatId) && !chat.messages.length && chat.isChatHistoryPending}
             onRetryLoad={chat.retryChatHistory}
             isRetryingLoad={chat.isRetryingChatHistory}
+            chatUnavailable={
+              chat.isChatUnavailable
+                ? { newChatHref: organizationRoutes(organization.id).home }
+                : undefined
+            }
             onSubmit={send}
             onStopGeneration={handleStopGeneration}
             messageQueue={chat.messageQueue}
