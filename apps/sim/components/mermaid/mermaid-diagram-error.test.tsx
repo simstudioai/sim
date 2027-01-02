@@ -3,12 +3,12 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
-import { MermaidDiagram } from '@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram'
+import { MermaidDiagram } from '@/components/mermaid/mermaid-diagram'
 
 const { parse } = vi.hoisted(() => ({ parse: vi.fn() }))
 
 vi.mock('mermaid', () => ({ default: { initialize: () => {}, parse } }))
-vi.mock('@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-theme', () => ({
+vi.mock('@/components/mermaid/mermaid-theme', () => ({
   mermaidWorkflowCss: () => '',
   readMermaidThemeVariables: () => ({}),
 }))
