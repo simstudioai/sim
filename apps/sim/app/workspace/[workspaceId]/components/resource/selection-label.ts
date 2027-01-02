@@ -9,6 +9,31 @@ export function deleteTitle(count: number, name: string, nouns: string): string 
   return count === 1 ? `Delete ${name}` : `Delete ${formatCount(count)} ${nouns}`
 }
 
+interface DeleteFolderedTitleOptions {
+  itemCount: number
+  folderCount: number
+  /** The one selected row's name, when known. */
+  firstName: string | undefined
+  /** The list's resource kind, such as `{ one: 'table', many: 'tables' }`. */
+  noun: { one: string; many: string }
+}
+
+/**
+ * {@link deleteTitle} for a list of one resource kind and its folders. Several rows count as the
+ * kind, `folders`, or `items` when both are picked; one row without a known name reads as its
+ * kind (`Delete table`, `Delete folder`).
+ */
+export function deleteFolderedTitle({
+  itemCount,
+  folderCount,
+  firstName,
+  noun,
+}: DeleteFolderedTitleOptions): string {
+  const nouns = folderCount === 0 ? noun.many : itemCount === 0 ? 'folders' : 'items'
+  const name = firstName ?? (itemCount > 0 ? noun.one : 'folder')
+  return deleteTitle(itemCount + folderCount, name, nouns)
+}
+
 export function selectionActionLabel(
   action: string,
   selectedCount: number,

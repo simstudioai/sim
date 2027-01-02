@@ -74,7 +74,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
-import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import { deleteFolderedTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import {
   copyRecordId,
@@ -593,14 +593,13 @@ function TablesContent() {
       selectedTableIds.length > 0
         ? tables.find((table) => table.id === selectedTableIds[0])?.name
         : folderById.get(selectedFolderIds[0])?.name
-    const nouns =
-      selectedFolderIds.length === 0
-        ? 'tables'
-        : selectedTableIds.length === 0
-          ? 'folders'
-          : 'items'
-    return deleteTitle(bulkDeleteCount, firstName ?? 'item', nouns)
-  }, [bulkDeleteCount, selectedTableIds, selectedFolderIds, tables, folderById])
+    return deleteFolderedTitle({
+      itemCount: selectedTableIds.length,
+      folderCount: selectedFolderIds.length,
+      firstName,
+      noun: { one: 'table', many: 'tables' },
+    })
+  }, [selectedTableIds, selectedFolderIds, tables, folderById])
 
   const selectedTableRowCount = useMemo(() => {
     const selected = new Set(selectedTableIds)

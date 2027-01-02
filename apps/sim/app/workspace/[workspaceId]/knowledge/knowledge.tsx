@@ -69,7 +69,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
-import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import { deleteFolderedTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import {
   copyRecordId,
@@ -783,15 +783,12 @@ function KnowledgeContent() {
 
   const bulkDeleteCount =
     bulkDeleteTarget.knowledgeBaseIds.length + bulkDeleteTarget.folderIds.length
-  const bulkDeleteTitle = deleteTitle(
-    bulkDeleteCount,
-    bulkDeleteTarget.firstName ?? 'item',
-    bulkDeleteTarget.folderIds.length === 0
-      ? 'knowledge bases'
-      : bulkDeleteTarget.knowledgeBaseIds.length === 0
-        ? 'folders'
-        : 'items'
-  )
+  const bulkDeleteTitle = deleteFolderedTitle({
+    itemCount: bulkDeleteTarget.knowledgeBaseIds.length,
+    folderCount: bulkDeleteTarget.folderIds.length,
+    firstName: bulkDeleteTarget.firstName,
+    noun: { one: 'knowledge base', many: 'knowledge bases' },
+  })
 
   const handleRowClick = useCallback(
     (rowId: string) => {
