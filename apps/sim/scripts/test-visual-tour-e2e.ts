@@ -4743,7 +4743,8 @@ function selectionSteps(): Step[] {
         await boxes.nth(1).check()
         const group = page.getByRole('group', { name: 'Selection actions' })
         await expect(group).toBeVisible()
-        await expect(group.getByRole('status')).toHaveText('2 selected')
+        // The count is announced from the toolbar's always-mounted live region, not inside the group.
+        await expect(page.getByRole('status').filter({ hasText: /^2 selected$/ })).toHaveCount(1)
       },
     },
   ]
