@@ -9,7 +9,11 @@ interface HomeHeaderProps {
   /** Replaces the time-of-day greeting, as on Search and in plan mode. */
   heading?: string
   firstName?: string
-  /** The viewer's hour as the server read it from their time zone cookie; null when unknown. */
+  /**
+   * The viewer's hour as the server read it from their time zone cookie; null when unknown. Only
+   * workspace Home passes it: the organization view renders a fallback until hydration, so its
+   * greeting always comes from the browser.
+   */
   initialHour?: number | null
   /** One control on the greeting's right, such as Customize Home. */
   action?: ReactNode
