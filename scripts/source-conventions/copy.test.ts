@@ -846,8 +846,9 @@ describe('ui-copy: fallbacks, re-runs, create starters and search placeholders',
       'const b = describeTwoFactorError(error, done ? "Couldn\'t verify code. Try again" : "Couldn\'t start setup")',
       'const c = { errorFallback: "Couldn\'t create server. Try again" }',
       'const d = <Panel errorFallback="Couldn\'t load runs. Try again" />',
+      'const e = getUserFacingErrorMessage(error, "Couldn\'t verify code. Try again.")',
     ].join('\n')
-    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4])
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4, 5])
     expect(
       hits('apps/sim/hooks/use-github-installation-setup.ts', source.split('\n')[0], 'ui-copy')
     ).toHaveLength(1)
@@ -858,7 +859,6 @@ describe('ui-copy: fallbacks, re-runs, create starters and search placeholders',
       'const a = getUserFacingErrorMessage(error, "Couldn\'t save workflow")',
       "const b = <span>{failed ? \"Couldn't load chats. Try again\" : 'More chats'}</span>",
       "const c = { reason: 'Try again' }",
-      'const d = getUserFacingErrorMessage(error, "Couldn\'t verify code. Try again.")',
     ].join('\n')
     expect(hits(COMPONENT, source, 'ui-copy')).toEqual([])
     const retry = 'const a = getUserFacingErrorMessage(error, "Couldn\'t save. Try again")'
