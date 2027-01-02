@@ -128,7 +128,7 @@ interface ChipDropdownBaseProps<T extends string> extends Pick<
    * Forwarded to the inner `DropdownMenuContent`. Use this as the shadcn-style
    * escape hatch when neither `matchTriggerWidth` value fits (e.g. a fixed
    * pixel width, a different `max-width`, a wider `min-width` floor than the
-   * `min-w-[8rem]` baked into `DropdownMenuContent`).
+   * `min-w-32` baked into `DropdownMenuContent`).
    */
   contentClassName?: string
   /** Disables the trigger. */
