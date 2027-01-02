@@ -173,6 +173,11 @@
  *   `Spinner` and an `sr-only` label (a `LoadingStatus`, `inline` inside a line or row); and a
  *   `DropdownMenuItem` with a literal `disabled`, no `onSelect`, `onClick`, `asChild` or spread, and
  *   only text or a non-JSX expression inside (a menu's empty line, `DropdownMenuEmpty`).
+ * - `optional-marker` (`sim-styling.md` "Chip Components (consumer usage)"): in a UI module outside the public pages,
+ *   a field's `title` or `label` (a JSX attribute or object key; each outcome of a conditional or
+ *   `??`/`||`, a template's static tail) that ends in `(optional)`. A required field passes
+ *   `required` (the title's `*` and `aria-required`); an optional one carries no marker. The
+ *   public pages are `@sim/auth-ui`, whose `AuthField` has no `required` mark to set against.
  * - `busy-reason-literal` (`sim-ui-copy.md` "Tooltip"): the string `'Wait for the current change to
  *   finish'` in an `apps/sim` or emcn module anywhere but its one definition, emcn's
  *   `export const BUSY_DISABLED_REASON` in `chip-modal.tsx`. Every control paused by a change in flight gives the same reason, so the copies
@@ -241,6 +246,8 @@ const FIXES = {
     "Head the column as every other list does: `owner` is 'Owner', `updated` is 'Last updated', `name` is 'Name' (.claude/rules/sim-ui-copy.md \"Wording\").",
   'locale-format':
     'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat`/`NumberFormat`/`RelativeTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
+  'optional-marker':
+    'Drop `(optional)` from the field\'s title or label: an optional field carries no marker, and a field the form can\'t submit without passes `required` (the title\'s `*` and `aria-required`) (.claude/rules/sim-styling.md "Chip Components (consumer usage)").',
   'busy-reason-literal':
     'Import `BUSY_DISABLED_REASON` from `@sim/emcn` instead of retyping `\'Wait for the current change to finish\'` (.claude/rules/sim-ui-copy.md "Tooltip").',
 }
@@ -2329,6 +2336,30 @@ function isProductCopy(f: { path: string; test: boolean; ui: boolean; shell: boo
   return f.ui || isClientState(f.path, f.test) || (f.shell && !f.test)
 }
 
+/** A field title or label that marks the field optional in its own text. */
+const OPTIONAL_MARKER = /\(optional\)\s*$/i
+
+/** Props and keys that title a field. */
+const FIELD_TITLE_PROPS = new Set(['title', 'label'])
+
+function findOptionalMarkers(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    const value =
+      node.type === 'JSXAttribute' && FIELD_TITLE_PROPS.has(jsxAttributeName(node) ?? '')
+        ? attributeExpression(node)
+        : node.type === 'ObjectProperty' && FIELD_TITLE_PROPS.has(propertyKeyName(node) ?? '')
+          ? (node.value as Node)
+          : undefined
+    for (const text of copyEnds(value)) {
+      if (OPTIONAL_MARKER.test(text)) {
+        violations.push({ rule: 'optional-marker', file, line: lineOf(node), detail: text })
+      }
+    }
+  })
+  return violations
+}
+
 /** The reason every control paused by a change in flight gives. */
 const BUSY_REASON = 'Wait for the current change to finish'
 /** The module that holds the busy reason's one definition. */
@@ -2520,6 +2551,10 @@ const CHECKS: Array<Check<CopyRule>> = [
     wants: (f) =>
       !f.ui && (f.chrome || f.styled) && /toLocale(?:Date|Time)?String\(\s*\)/.test(f.source),
     find: (f, program) => findLocaleFormatting(f.path, program, { hostLocaleOnly: true }),
+  },
+  {
+    wants: (f) => f.ui && !isPublicPage(f.path, f.source) && /\(optional\)/i.test(f.source),
+    find: (f, program) => findOptionalMarkers(f.path, program),
   },
   {
     wants: (f) =>

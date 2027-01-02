@@ -1200,5 +1200,6 @@
   "viewport-motion": {},
   "active-aria-current": {},
   "busy-reason-literal": {},
-  "negative-spacing": {}
+  "negative-spacing": {},
+  "optional-marker": {}
 }

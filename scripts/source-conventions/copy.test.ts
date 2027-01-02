@@ -589,6 +589,47 @@ describe('pending-label', () => {
   })
 })
 
+describe('optional-marker', () => {
+  const COMPONENT = 'apps/sim/ee/data-drains/destinations/registry.tsx'
+
+  it('flags a field title or label that ends in (optional), in every outcome', () => {
+    const source = [
+      "const a = <SettingsField label='Prefix (optional)' htmlFor='drain-s3-prefix-optional' />",
+      "const b = <ChipModalField title={open ? 'Your reason (optional)' : 'Reason'} />",
+      'const c = <ChipModalField title={`Note to ${name} (optional)`} />',
+      "const d = { label: 'Description (Optional)' }",
+      "const e = <SettingsField label={custom ?? 'Ends (optional)'} />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'optional-marker')).toEqual([
+      'Prefix (optional)',
+      'Your reason (optional)',
+      ' (optional)',
+      'Description (Optional)',
+      'Ends (optional)',
+    ])
+  })
+
+  it('leaves placeholders, ids, mid-title mentions and computed titles alone', () => {
+    const source = [
+      "const a = <ChipInput placeholder='Select one or more folders (optional)' />",
+      "const b = <SettingsField label='Prefix' htmlFor='drain-s3-prefix-optional' />",
+      "const c = <ChipModalField title='Optional (beta) settings' />",
+      'const d = <ChipModalField title={label} required />',
+      "const e = { description: 'Leave blank to skip (optional)' }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'optional-marker')).toEqual([])
+  })
+
+  it('reads only UI modules outside the public pages', () => {
+    const source = "const a = <AuthField htmlFor='company' label='Company (optional)' />"
+    expect(hits('apps/sim/app/marketplace/aws/onboarding.tsx', source, 'optional-marker')).toEqual(
+      []
+    )
+    const block = "const b = { title: 'Monitor ID (optional)' }"
+    expect(hits('apps/sim/blocks/blocks/datadog.ts', block, 'optional-marker')).toEqual([])
+  })
+})
+
 describe('copy-period', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 
