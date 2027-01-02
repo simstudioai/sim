@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button, cn, Download, FieldError, focusRingClass, Spinner, textLinkClass } from '@sim/emcn'
 import { DefaultFileIcon, Music } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import {
   ATTACHMENT_CARD_CLASS,
@@ -135,7 +136,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
     try {
       await triggerDownload(file)
     } catch (error) {
-      logger.error('File download failed', { fileId: file.id, error })
+      logger.error('File download failed', { fileId: file.id, errorName: toError(error).name })
       setDownloadError(error instanceof DirectDownloadRequiredError ? { directUrl: error.url } : {})
     } finally {
       setIsDownloading(false)
@@ -230,7 +231,7 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
             await sleep(150)
           }
         } catch (error) {
-          logger.error('File download failed', { fileId: file.id, error })
+          logger.error('File download failed', { fileId: file.id, errorName: toError(error).name })
           failures++
         }
       }

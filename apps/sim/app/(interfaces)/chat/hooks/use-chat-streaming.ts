@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { filterUndefined } from '@sim/utils/object'
 import {
@@ -279,7 +280,7 @@ export function useChatStreaming() {
       await readSSEEvents<Record<string, unknown>>(response.body, {
         signal: streamAbortSignal,
         onParseError: (_data, parseError) => {
-          logger.error('Error parsing stream data:', parseError)
+          logger.error('Stream data unreadable', { errorName: toError(parseError).name })
         },
         onEvent: async (json) => {
           if (isChatErrorFrame(json)) {
@@ -585,7 +586,7 @@ export function useChatStreaming() {
         logger.info('Stream aborted by user')
         settleRunningToolCalls(toolCallsMap, 'cancelled')
       } else {
-        logger.error('Error processing stream:', error)
+        logger.error('Stream failed', { errorName: toError(error).name })
         settleRunningToolCalls(toolCallsMap, 'error')
       }
       syncToolCallsRef()

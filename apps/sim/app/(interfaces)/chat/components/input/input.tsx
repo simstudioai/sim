@@ -4,6 +4,7 @@ import type React from 'react'
 import { useRef, useState } from 'react'
 import { ComposerSubmitButton, isImeKeyEvent, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { AttachedFilesList } from '@/components/chat/attached-files-list'
 import {
@@ -59,7 +60,7 @@ export const ChatInput: React.FC<{
       const dataUrl = await readFileAsDataUrl(file)
       setAttachedFiles((prev) => prev.map((f) => (f.id === id ? { ...f, dataUrl } : f)))
     } catch (error) {
-      logger.error('Error reading file:', error)
+      logger.error('File read failed', { errorName: toError(error).name })
     }
   }
 

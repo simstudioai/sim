@@ -2,6 +2,7 @@
 
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
 import { ApiClientError } from '@/lib/api/client/errors'
@@ -229,7 +230,7 @@ export default function ChatClient({ identifier }: ChatClientProps) {
         return true
       }
 
-      logger.error('Error sending message:', error)
+      logger.error('Send failed', { errorName: toError(error).name })
       /** `fetch` rejects with a TypeError when the connection fails. */
       showError(
         error instanceof TypeError
@@ -241,11 +242,9 @@ export default function ChatClient({ identifier }: ChatClientProps) {
   }
 
   if (chatConfigError && !chatConfigResult) {
-    logger.error('Error fetching chat config:', chatConfigError)
-    const refusal =
-      chatConfigError instanceof ApiClientError
-        ? CHAT_REFUSAL_MESSAGES[chatConfigError.status]
-        : undefined
+    const status = chatConfigError instanceof ApiClientError ? chatConfigError.status : undefined
+    logger.error('Chat config load failed', { status, errorName: toError(chatConfigError).name })
+    const refusal = status === undefined ? undefined : CHAT_REFUSAL_MESSAGES[status]
     return <ChatErrorState error={refusal ?? CHAT_ERROR_MESSAGES.CHAT_UNAVAILABLE} />
   }
 

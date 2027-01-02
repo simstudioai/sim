@@ -206,12 +206,33 @@ describe('log-visitor-text', () => {
     ])
   })
 
-  it('leaves measures, ids, errors, other folders and tests alone', () => {
-    const fine = withLogger(
-      "logger.info('Sending message', { messageId, contentLength, textCount, inputType })",
+  it('flags a caught error passed whole in the browser, since a parse error quotes its input', () => {
+    const source = `'use client'\n${withLogger(
       "logger.error('Send failed', error)",
       "logger.error('Parse failed', parseError)",
-      "logger.error('Read failed', err)",
+      "logger.error('Read failed', { fileId, err })",
+      "logger.error('Download failed', { cause: error.message })",
+      "logger.error('Stream failed', { reason: getErrorMessage(streamError) })"
+    )}`
+    expect(hits(MODULE, source, 'log-visitor-text')).toEqual([
+      'error',
+      'parseError',
+      'err',
+      'cause',
+      'reason',
+    ])
+    const server = withLogger(
+      "logger.error('Lookup failed', error)",
+      "logger.error('Lookup failed', { identifier, error: getErrorMessage(error) })"
+    )
+    expect(hits(MODULE, server, 'log-visitor-text')).toEqual([])
+  })
+
+  it('leaves measures, ids, error names, other folders and tests alone', () => {
+    const fine = withLogger(
+      "logger.info('Sending message', { messageId, contentLength, textCount, inputType })",
+      "logger.error('Send failed', { errorName: toError(error).name })",
+      "logger.error('Parse failed', { errorName: parseError.name, status: response.status })",
       "logger.warn('Refused', { status: response.status })"
     )
     expect(hits(MODULE, fine, 'log-visitor-text')).toEqual([])
