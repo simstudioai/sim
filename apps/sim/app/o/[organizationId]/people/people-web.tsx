@@ -191,18 +191,29 @@ function createWebView(
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   // A name reserves the width its text takes in the font it renders in, so it hides only where it
-  // would meet another; each person's is measured once, and again once the font has loaded.
+  // would meet another; each person's is measured once, and again once the font has loaded. The
+  // ruler's font is compared against the string last assigned, as its getter hands back a
+  // normalized form that never matches.
   const ruler = document.createElement('canvas').getContext('2d')
+  let rulerFont = ''
+  let fontFamily: string | null = null
   let measured: { people: readonly GraphPerson[]; names: Float32Array } | null = null
+  const headcountWidths = new Map<number, number>()
   void document.fonts.ready.then(() => {
     measured = null
+    fontFamily = null
+    headcountWidths.clear()
     if (live) schedule()
   })
   const ink = getComputedStyle(host)
   function textWidth(text: string, size: number) {
     if (!ruler) return Number.POSITIVE_INFINITY
-    const font = `400 ${size}px ${ink.getPropertyValue('--font-sans').trim() || 'sans-serif'}`
-    if (ruler.font !== font) ruler.font = font
+    fontFamily ??= ink.getPropertyValue('--font-sans').trim() || 'sans-serif'
+    const font = `400 ${size}px ${fontFamily}`
+    if (rulerFont !== font) {
+      ruler.font = font
+      rulerFont = font
+    }
     return ruler.measureText(text).width
   }
   function nameWidth(people: readonly GraphPerson[], index: number) {
@@ -211,6 +222,14 @@ function createWebView(
     const { names } = measured
     if (Number.isNaN(names[index])) names[index] = textWidth(people[index].name, NAME_SIZE)
     return names[index]
+  }
+  function headcountWidth(folded: number) {
+    let width = headcountWidths.get(folded)
+    if (width === undefined) {
+      width = textWidth(headcount(folded), NAME_SIZE)
+      headcountWidths.set(folded, width)
+    }
+    return width
   }
 
   function draw() {
@@ -233,8 +252,7 @@ function createWebView(
       const person = people[index]
       const parts = [focused ? textWidth(person.name, FOCUS_NAME_SIZE) : nameWidth(people, index)]
       if (focused && person.title) parts.push(textWidth(person.title, NAME_SIZE))
-      if (layout.folded[index] > 0)
-        parts.push(textWidth(headcount(layout.folded[index]), NAME_SIZE))
+      if (layout.folded[index] > 0) parts.push(headcountWidth(layout.folded[index]))
       const across = row
         ? parts.reduce((sum, part) => sum + part, 0) + GAP_ICON * (parts.length - 1)
         : Math.max(...parts)
