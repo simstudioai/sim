@@ -729,9 +729,10 @@ export function MothershipChat({
           return
         }
         // Instant-clear when the whole remaining debt sits BELOW the
-        // viewport (debt ≤ distance-from-bottom) — then the shrink is
-        // invisible — or under reduced motion. A merely-unpinned viewport with debt larger than its
-        // slack would still clamp, so it keeps the eased drain instead.
+        // viewport (debt ≤ distance-from-bottom), where the shrink is
+        // invisible, or under reduced motion. A merely-unpinned viewport with
+        // debt larger than its slack would still clamp, so it keeps the eased
+        // drain instead.
         const distance = el.scrollHeight - el.scrollTop - el.clientHeight
         const debt = current - target
         if (debt <= 1 || debt <= distance || prefersReducedMotion()) {

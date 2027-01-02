@@ -1293,8 +1293,8 @@ function MessageContentInner({
       ) : // The settled tail takes the slot's place in the SAME render and at the
       // SAME extent (TAIL_REGION_CLASSES), so the swap is height-neutral by
       // construction — no reflow for the pinned scroller to absorb. A stopped
-      // or failed turn instead stacks compact natural rows (8px gaps, no 24px boxes):
-      // its extra height is glided-in growth either way, so only the
+      // or failed turn instead stacks compact natural rows (8px gaps, no 24px
+      // boxes): its extra height is glided-in growth either way, so only the
       // shimmer-swap occupant needs the fixed extent.
       lastSegment?.type === 'stopped' || turnError ? (
         <>
