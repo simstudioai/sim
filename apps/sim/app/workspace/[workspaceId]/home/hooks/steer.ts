@@ -29,12 +29,6 @@ const DISPOSITION_READ_ATTEMPTS = 3
  * steeringId, which admission refuses as `input_applied` if a run did apply it.
  */
 export const STEER_RESOLUTION_ATTEMPTS = 3
-/**
- * The error code turn admission answers when a turn's id names an input a run of the chat already
- * applied as a steer: the message is in that run, so the refused turn is no failure.
- */
-export const INPUT_APPLIED_CODE = 'input_applied'
-
 /** The turn a Send now would steer: its stream, chat, and the mode it runs in. */
 export interface LiveRun {
   streamId: string

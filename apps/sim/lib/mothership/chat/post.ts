@@ -51,6 +51,7 @@ import {
   DESKTOP_TERMINAL_HINT_SHELL_MAX_LENGTH,
   DESKTOP_TERMINAL_HINT_TEXT_MAX_LENGTH,
 } from '@/lib/mothership/chat/desktop-capabilities'
+import { INPUT_APPLIED_CODE } from '@/lib/mothership/chat/error-tag'
 import {
   type ChatLoadResult,
   loadChatMcpServerIds,
@@ -1490,7 +1491,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
        client treats it as sent whichever of the two refused it. */
     if (applicationError instanceof SteerAlreadyAppliedError) {
       return NextResponse.json(
-        { error: applicationError.message, code: 'input_applied' },
+        { error: applicationError.message, code: INPUT_APPLIED_CODE },
         { status: 409 }
       )
     }

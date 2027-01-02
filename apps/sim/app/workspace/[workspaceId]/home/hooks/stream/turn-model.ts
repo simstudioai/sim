@@ -1,5 +1,9 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
-import { buildMothershipErrorTag } from '@/lib/mothership/chat/error-tag'
+import {
+  buildMothershipErrorTag,
+  failedTurnNotice,
+  INPUT_APPLIED_CODE,
+} from '@/lib/mothership/chat/error-tag'
 import { resolveStreamToolOutcome } from '@/lib/mothership/chat/stream-tool-outcome'
 import { reduceTaskState } from '@/lib/mothership/chat/task-state'
 import {
@@ -24,7 +28,6 @@ import {
   refineStreamingCliToolName,
 } from '@/lib/mothership/tools/display'
 import { extractStreamingStringArgument } from '@/lib/mothership/tools/streaming-args'
-import { INPUT_APPLIED_CODE } from '@/app/workspace/[workspaceId]/home/hooks/steer'
 
 /**
  * The single deterministic model of one assistant turn, derived purely from the
@@ -811,9 +814,6 @@ export function applyTurnTerminal(model: TurnModel, turn: Exclude<TurnStatus, 's
   if (turn === 'error') endMainLaneOnError(model)
 }
 
-const ERROR_TAG_OPEN = '<mothership-error>'
-const ERROR_TAG_CLOSE = '</mothership-error>'
-
 /**
  * The node the serialized turn ends on: the entry with the highest seq, later entries winning ties
  * as the serializer's stable sort does (an agent's close marker sits at its `endSeq`).
@@ -835,33 +835,25 @@ function lastSerializedNode(model: TurnModel): LifecycleNode | undefined {
   return last
 }
 
-/** The latest error tag the turn carried, in any lane. */
-function latestErrorTag(model: TurnModel): string | undefined {
-  for (let i = model.order.length - 1; i >= 0; i--) {
-    const node = model.nodes.get(model.order[i])
-    if (node?.kind !== 'text') continue
-    const end = node.text.lastIndexOf(ERROR_TAG_CLOSE)
-    const start = end < 0 ? -1 : node.text.lastIndexOf(ERROR_TAG_OPEN, end)
-    if (start >= 0) return node.text.slice(start, end + ERROR_TAG_CLOSE.length)
+function* nodeTexts(model: TurnModel): Generator<string> {
+  for (const id of model.order) {
+    const node = model.nodes.get(id)
+    if (node?.kind === 'text') yield node.text
   }
-  return undefined
 }
 
-/**
- * A failed turn always ends on an error tag in the main lane, which the transcript shows as the
- * turn's failure notice with `Try again`. Without this, an error raised inside a subagent lane, or a
- * failure reported only by `complete{status: error}`, left the turn ending on no notice at all.
- * Reuses the latest error the turn carried, else the generic fallback.
- */
+/** Ends a failed turn on its failure notice in the main lane (see {@link failedTurnNotice}). */
 function endMainLaneOnError(model: TurnModel): void {
   if (model.inputApplied) return
   const last = lastSerializedNode(model)
-  const endsOnMainText =
+  const lastMain =
     last?.kind === 'text' && last.spanId === MAIN_SPAN && last.channel === 'assistant'
-  if (endsOnMainText && last.text.trimEnd().endsWith(ERROR_TAG_CLOSE)) return
-  const tag = latestErrorTag(model) ?? buildMothershipErrorTag({})
-  if (endsOnMainText) {
-    last.text += (last.text.endsWith('\n') ? '' : '\n') + tag
+      ? last
+      : undefined
+  const tag = failedTurnNotice(lastMain?.text, nodeTexts(model))
+  if (!tag) return
+  if (lastMain) {
+    lastMain.text += (lastMain.text.endsWith('\n') ? '' : '\n') + tag
     return
   }
   breakLane(model, MAIN_SPAN)

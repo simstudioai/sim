@@ -3,6 +3,7 @@ import {
   buildEffectiveChatTranscript,
   buildLiveAssistantMessage,
 } from '@/lib/mothership/chat/effective-transcript'
+import { INPUT_APPLIED_CODE, MOTHERSHIP_ERROR_FALLBACK } from '@/lib/mothership/chat/error-tag'
 import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { normalizeMessage } from '@/lib/mothership/chat/persisted-message'
 import {
@@ -17,6 +18,7 @@ import {
 } from '@/lib/mothership/generated/mothership-stream-v1'
 import type { StreamBatchEvent } from '@/lib/mothership/request/session/types'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
+import { splitTrailingTurnError } from '@/app/workspace/[workspaceId]/home/components/message-content/turn-error'
 
 function toBatchEvent(eventId: number, event: StreamBatchEvent['event']): StreamBatchEvent {
   return {
@@ -568,5 +570,70 @@ describe('user aborts are not rendered as errors', () => {
 
   it('still renders a genuine failure', () => {
     expect(renderedContent(transcriptWithErrorEvent('api_error'))).toContain('mothership-error')
+  })
+})
+
+describe('a failed turn ends on its failure notice in the main lane', () => {
+  const subagentScope = {
+    lane: 'subagent' as const,
+    agentId: 'research',
+    spanId: 'research-span',
+    parentSpanId: 'main',
+    parentToolCallId: 'dispatch-1',
+  }
+  const at = (seq: number) => ({
+    v: 1 as const,
+    seq,
+    ts: new Date(seq * 1000).toISOString(),
+    stream: { streamId: 'stream-1' },
+  })
+  const mainText = toBatchEvent(1, {
+    ...at(1),
+    type: MothershipStreamV1EventType.text,
+    payload: { channel: MothershipStreamV1TextChannel.assistant, text: 'Looking into it.' },
+  })
+  const subagentError = toBatchEvent(2, {
+    ...at(2),
+    type: MothershipStreamV1EventType.error,
+    scope: subagentScope,
+    payload: { message: 'upstream 529', displayMessage: 'The model is overloaded' },
+  })
+  const failedComplete = (seq: number) =>
+    toBatchEvent(seq, {
+      ...at(seq),
+      type: MothershipStreamV1EventType.complete,
+      payload: { status: MothershipStreamV1CompletionStatus.error },
+    })
+
+  function trailingNotice(events: StreamBatchEvent[], status = 'error') {
+    const message = buildLiveAssistantMessage({ streamId: 'stream-1', events, status })
+    const last = message?.contentBlocks?.at(-1)
+    if (last?.type !== MothershipStreamV1EventType.text || last.lane) return null
+    return splitTrailingTurnError(last.content)?.message ?? null
+  }
+
+  it('reuses an error raised only inside a subagent lane', () => {
+    expect(trailingNotice([mainText, subagentError, failedComplete(3)])).toBe(
+      'The model is overloaded'
+    )
+  })
+
+  it('falls back when only the completion reports the failure', () => {
+    expect(trailingNotice([mainText, failedComplete(2)])).toBe(MOTHERSHIP_ERROR_FALLBACK)
+  })
+
+  it('treats a stream that ended in error without a completion as failed', () => {
+    expect(trailingNotice([mainText, subagentError])).toBe('The model is overloaded')
+  })
+
+  it('adds no notice for a turn refused because its steer was already applied', () => {
+    const refused = toBatchEvent(1, {
+      ...at(1),
+      type: MothershipStreamV1EventType.error,
+      payload: { code: INPUT_APPLIED_CODE, message: 'Already applied' },
+    })
+    expect(
+      buildLiveAssistantMessage({ streamId: 'stream-1', events: [refused], status: 'error' })
+    ).toBeNull()
   })
 })

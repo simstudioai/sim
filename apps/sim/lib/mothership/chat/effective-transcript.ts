@@ -1,5 +1,9 @@
 import { isRecordLike } from '@sim/utils/object'
-import { buildMothershipErrorTag } from '@/lib/mothership/chat/error-tag'
+import {
+  buildMothershipErrorTag,
+  failedTurnNotice,
+  INPUT_APPLIED_CODE,
+} from '@/lib/mothership/chat/error-tag'
 import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { normalizeMessage, type PersistedMessage } from '@/lib/mothership/chat/persisted-message'
 import { resolveStreamToolOutcome } from '@/lib/mothership/chat/stream-tool-outcome'
@@ -116,6 +120,8 @@ export function buildLiveAssistantMessage(params: {
   let lastContentSource: 'main' | 'subagent' | null = null
   let requestId: string | undefined
   let lastTimestamp: string | undefined
+  let completionStatus: string | undefined
+  let inputApplied = false
 
   // Scope-only resolution (mirrors the live browser stream loop): with
   // concurrent subagents the legacy name-match scan would mis-attribute
@@ -489,6 +495,10 @@ export function buildLiveAssistantMessage(params: {
         if (isUserAbortError(parsed.payload)) {
           continue
         }
+        if (parsed.payload.code === INPUT_APPLIED_CODE) {
+          inputApplied = true
+          continue
+        }
         const tag = buildMothershipErrorTag(parsed.payload)
         if (runningText.includes(tag)) {
           continue
@@ -505,6 +515,7 @@ export function buildLiveAssistantMessage(params: {
         continue
       }
       case MothershipStreamV1EventType.complete: {
+        completionStatus = parsed.payload.status
         if (parsed.payload.status === MothershipStreamV1CompletionStatus.cancelled) {
           blocks.push({
             type: MothershipStreamV1EventType.complete,
@@ -519,6 +530,31 @@ export function buildLiveAssistantMessage(params: {
       default: {
         continue
       }
+    }
+  }
+
+  const failed =
+    completionStatus === MothershipStreamV1CompletionStatus.error ||
+    (completionStatus === undefined && status === MothershipStreamV1CompletionStatus.error)
+  if (failed && !inputApplied) {
+    const last = blocks[blocks.length - 1]
+    const lastMainText =
+      last?.type === MothershipStreamV1EventType.text &&
+      last.lane === undefined &&
+      typeof last.content === 'string'
+        ? last.content
+        : undefined
+    const texts = blocks.flatMap((block) =>
+      block.type === MothershipStreamV1EventType.text && typeof block.content === 'string'
+        ? [block.content]
+        : []
+    )
+    const tag = failedTurnNotice(lastMainText, texts)
+    if (tag) {
+      const content = `${runningText && !runningText.endsWith('\n') ? '\n' : ''}${tag}`
+      if (last && lastMainText !== undefined) last.content = `${lastMainText}${content}`
+      else appendTextBlock(blocks, tag, {})
+      runningText += content
     }
   }
 

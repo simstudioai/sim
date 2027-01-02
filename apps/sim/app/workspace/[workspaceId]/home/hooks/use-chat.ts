@@ -50,6 +50,7 @@ import {
 import { getMothershipAttachmentPreviewUrl } from '@/lib/mothership/chat/attachment-preview'
 import { UNAVAILABLE_CONTEXT_NOTICE } from '@/lib/mothership/chat/context'
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
+import { INPUT_APPLIED_CODE } from '@/lib/mothership/chat/error-tag'
 import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import {
   isUnsettledToolState,
@@ -118,7 +119,6 @@ import {
   trackTerminalToolCall,
 } from '@/app/workspace/[workspaceId]/home/hooks/resource-activity'
 import {
-  INPUT_APPLIED_CODE,
   type LiveRun,
   readSteerDisposition,
   shouldSteer,
