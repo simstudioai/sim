@@ -11,7 +11,7 @@ import {
 } from '@sim/desktop-bridge'
 import type { BrowserWindow } from 'electron'
 import { app, Notification } from 'electron'
-import type { ConfigStore, DesktopSettings } from '@/main/config'
+import type { ConfigStore, DesktopSettings, RetiredSettingsKey } from '@/main/config'
 import { isSafeInternalPath } from '@/main/config'
 
 const PREFERENCE_KEYS: ReadonlySet<string> = new Set<DesktopPreferenceKey>([
@@ -191,13 +191,16 @@ function showsRoute(window: BrowserWindow, route: string | undefined): boolean {
   }
 }
 
-/** The inert values a web build older than this shell still reads; see `DesktopPreferences`. */
+/**
+ * The inert values a web build older than this shell still reads; see `DesktopPreferences`. One
+ * per retired settings key, so removing the keys means removing both lists together.
+ */
 const RETIRED_PREFERENCES = {
   browserTheme: 'app',
   browserDefaultZoom: 100,
   terminalTheme: 'app',
   terminalDefaultZoom: 100,
-} as const
+} as const satisfies Record<RetiredSettingsKey, string | number>
 
 /**
  * Owns device preferences and their native side effects. Renderer code can

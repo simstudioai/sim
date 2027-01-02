@@ -235,8 +235,7 @@ export class BrowserKnownSessionRegistry {
         .map(({ hostname, lastVisitedAt, insecure, port }) => ({
           hostname,
           lastVisitedAt,
-          ...(insecure ? { insecure } : {}),
-          ...(port ? { port } : {}),
+          ...siteAddress({ insecure: insecure === true, port: port ?? null }),
         })),
     }
   }

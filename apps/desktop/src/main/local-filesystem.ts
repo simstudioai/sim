@@ -1162,10 +1162,9 @@ export class LocalFilesystemService {
   }
 
   private async forgetMount(uri: string): Promise<LocalFilesystemData> {
-    const parsed = URL.canParse(uri) ? new URL(uri) : null
-    const unavailableId = parsed?.protocol === 'localfs:' ? parsed.hostname : ''
-    if (this.unavailable.has(unavailableId)) {
-      await this.forgetUnavailableGrant(unavailableId)
+    const mountId = this.parseLocalfsUrl(uri).hostname
+    if (this.unavailable.has(mountId)) {
+      await this.forgetUnavailableGrant(mountId)
       return { forgotten: true }
     }
     const generation = captureAccountDataGeneration()
@@ -1277,7 +1276,8 @@ export class LocalFilesystemService {
     return null
   }
 
-  private parseUri(uri: string): { mount: GrantedMount; relativePath: string } {
+  /** A well-formed `localfs://` URI, whose hostname is the mount id; throws for any other URI. */
+  private parseLocalfsUrl(uri: string): URL {
     if (!uri.startsWith('localfs://')) {
       throw new LocalFilesystemError('INVALID_URI', 'The localfs URI is invalid.')
     }
@@ -1314,7 +1314,11 @@ export class LocalFilesystemService {
     ) {
       throw new LocalFilesystemError('INVALID_URI', 'The localfs URI is invalid.')
     }
+    return parsed
+  }
 
+  private parseUri(uri: string): { mount: GrantedMount; relativePath: string } {
+    const parsed = this.parseLocalfsUrl(uri)
     const mount = this.mounts.get(parsed.hostname)
     if (!mount) {
       if (!this.unavailable.has(parsed.hostname)) throw mountNotFound()

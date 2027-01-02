@@ -270,6 +270,8 @@ const RETIRED_SETTINGS_KEYS = [
   'terminalDefaultZoom',
 ] as const
 
+export type RetiredSettingsKey = (typeof RETIRED_SETTINGS_KEYS)[number]
+
 /**
  * Why the settings file on disk was not used.
  *
