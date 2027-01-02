@@ -183,6 +183,21 @@ describe('stock-leading', () => {
     ).toEqual(['leading-normal'])
   })
 
+  it('flags a pixel line height the scale names', () => {
+    const source = "const a = 'leading-[20px] md:leading-[22px] leading-[28px]!'"
+    expect(hits(COMPONENT, source, 'stock-leading')).toEqual([
+      'leading-[20px]',
+      'md:leading-[22px]',
+      'leading-[28px]!',
+    ])
+  })
+
+  it('leaves a pixel line height off the scale alone', () => {
+    expect(hits(COMPONENT, "const a = 'leading-[26px] leading-[15px]'", 'stock-leading')).toEqual(
+      []
+    )
+  })
+
   it('leaves the scale, a glyph box, a token and the mention chip alone', () => {
     const source =
       "const a = 'leading-4.5 leading-5.25 leading-body leading-none leading-[var(--x)]'"
@@ -355,6 +370,19 @@ describe('transition-all', () => {
     ).toHaveLength(2)
   })
 
+  it('flags a bare transition class, which animates a list nobody named', () => {
+    const source = "const a = cn('transition duration-150', 'hover:transition')"
+    expect(hits('apps/sim/app/workspace/row.tsx', source, 'transition-all')).toEqual([
+      'transition',
+      'hover:transition',
+    ])
+  })
+
+  it("leaves a string that is just 'transition' (a value, not a class list) alone", () => {
+    const source = "const a = <Field name='transition' />\nconst b = { property: 'transition' }"
+    expect(hits('apps/sim/app/workspace/row.tsx', source, 'transition-all')).toEqual([])
+  })
+
   it('leaves an explicit property list, a look-alike and tests alone', () => {
     const source = "const a = 'transition-colors transition-[opacity,scale] transition-allowed'"
     expect(hits('apps/sim/app/workspace/row.tsx', source, 'transition-all')).toEqual([])
@@ -387,6 +415,24 @@ describe('raw-easing', () => {
     expect(lines('packages/emcn/src/components/toast/toast.tsx', source, 'raw-easing')).toEqual([
       1, 2,
     ])
+  })
+
+  it('flags a framer ease bound to a curve array the file declares', () => {
+    const source = [
+      'const CURVE = [0.4, 0, 0.2, 1] as const',
+      'const a = { duration: 0.2, ease: CURVE }',
+    ].join('\n')
+    expect(hits('apps/sim/app/workspace/row.tsx', source, 'raw-easing')).toEqual(['ease: CURVE'])
+  })
+
+  it('leaves an ease bound to an imported or non-array constant alone', () => {
+    const source = [
+      "import { EASE_IN_OUT } from '@sim/emcn'",
+      "const SPRING = 'spring'",
+      'const a = { ease: EASE_IN_OUT }',
+      'const b = { ease: SPRING }',
+    ].join('\n')
+    expect(hits('apps/sim/app/workspace/row.tsx', source, 'raw-easing')).toEqual([])
   })
 
   it('leaves the tokens, a linear ease, look-alikes, plain CSS and tests alone', () => {
@@ -425,6 +471,60 @@ describe('press-scale', () => {
         'apps/sim/app/workspace/row.tsx',
         "const a = 'scale-95 active:opacity-80'",
         'press-scale'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('press-scale-bare', () => {
+  const FILE = 'apps/sim/app/workspace/[workspaceId]/home/mic.tsx'
+
+  it('flags the press beside bg-transparent in a call, an array or a template', () => {
+    const source = [
+      "const a = cn('size-6 bg-transparent p-0', pressScaleClass)",
+      "const b = ['border-none bg-transparent', pressScaleClass].join(' ')",
+      'const c = `bg-transparent ${open && pressScaleClass}`',
+    ].join('\n')
+    expect(lines(FILE, source, 'press-scale-bare')).toEqual([1, 2, 3])
+    expect(
+      hits('packages/workflow-renderer/src/note/block-view.tsx', source, 'press-scale-bare')
+    ).toHaveLength(3)
+  })
+
+  it('flags a ghost or quiet Button, a conditional branch included, with no fill at rest', () => {
+    const source = [
+      "const a = <Button variant={on ? 'active' : 'ghost'} className={cn('size-7', pressScaleClass)} />",
+      "const b = <Button variant='quiet' className={cn('hover-hover:bg-[var(--surface-hover)]', pressScaleClass)} />",
+    ].join('\n')
+    expect(hits(FILE, source, 'press-scale-bare')).toEqual([
+      "Button variant 'ghost' with pressScaleClass",
+      "Button variant 'quiet' with pressScaleClass",
+    ])
+  })
+
+  it('reports a Button that is both bare and bg-transparent once', () => {
+    const source =
+      "const a = <Button variant='ghost' className={cn('bg-transparent', pressScaleClass)} />"
+    expect(hits(FILE, source, 'press-scale-bare')).toEqual([
+      "Button variant 'ghost' with pressScaleClass",
+    ])
+  })
+
+  it('leaves filled controls, a tinted ghost Button, other files and emcn alone', () => {
+    const source = [
+      "const a = <Button className={cn('size-6', pressScaleClass)} />",
+      "const b = <Button variant='active' className={pressScaleClass} />",
+      "const c = <Button variant='ghost' className={cn('bg-[var(--surface-2)]! hover-hover:bg-transparent', pressScaleClass)} />",
+      "const d = cn('bg-[var(--surface-5)] hover-hover:bg-transparent', pressScaleClass)",
+      "const e = <Chip variant='ghost' className={cn('bg-transparent')} />",
+      "const f = cn('bg-transparent', other)",
+    ].join('\n')
+    expect(hits(FILE, source, 'press-scale-bare')).toEqual([])
+    expect(
+      hits(
+        'packages/emcn/src/components/chip/chip.tsx',
+        "const a = cn('bg-transparent', pressScaleClass)",
+        'press-scale-bare'
       )
     ).toEqual([])
   })
@@ -507,6 +607,19 @@ describe('arbitrary-spacing', () => {
     expect(
       hits('packages/emcn/src/components/x/x.tsx', "const a = 'p-[6px]'", 'arbitrary-spacing')
     ).toEqual(['p-[6px] → p-1.5'])
+  })
+
+  it('flags a rem value that is a whole number of pixels, naming the scale class', () => {
+    const source = "const a = 'min-w-[4.5rem] md:min-w-[8rem] p-[.25rem]'"
+    expect(hits(COMPONENT, source, 'arbitrary-spacing')).toEqual([
+      'min-w-[4.5rem] → min-w-18',
+      'md:min-w-[8rem] → md:min-w-32',
+      'p-[.25rem] → p-1',
+    ])
+  })
+
+  it('leaves a rem value that is a fractional pixel alone', () => {
+    expect(hits(COMPONENT, "const a = 'px-[0.2rem] w-[0.03rem]'", 'arbitrary-spacing')).toEqual([])
   })
 
   it('leaves the scale, tokens, calcs, other units, other utilities and non-UI code alone', () => {
