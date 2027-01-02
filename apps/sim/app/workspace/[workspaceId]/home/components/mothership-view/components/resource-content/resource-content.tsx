@@ -721,7 +721,7 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
   return (
     <div className='flex h-full flex-col overflow-y-auto px-4 py-2.5 md:px-page-inline'>
       {loadErrors}
-      <Section label={folder.name} size='sm' empty='No workflows in this folder'>
+      <Section label={folder.name} size='sm' bleed empty='No workflows in this folder'>
         {folderWorkflows.map((w) => (
           <ActivityRow
             density='regular'
