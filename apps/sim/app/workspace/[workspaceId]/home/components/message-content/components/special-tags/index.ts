@@ -6,7 +6,6 @@ export type {
   WorkspaceResourceTagData,
 } from './special-tags'
 export {
-  CredentialDisplay,
   credentialTagHasVisibleCard,
   isHttpUrl,
   parseCredentialSubmissionProgress,
