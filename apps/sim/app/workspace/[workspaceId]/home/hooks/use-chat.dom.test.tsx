@@ -2055,6 +2055,10 @@ describe('useChat remount send recovery', () => {
     expect(
       (useMothershipQueueStore.getState().queues['chat-a'] ?? []).map((message) => message.content)
     ).toEqual(['Use the latest report'])
+    /* The Stop settled, so the message must not stop whatever runs when it goes out. */
+    expect(
+      useMothershipQueueStore.getState().queues['chat-a']?.[0]?.queuedSendHandoff
+    ).not.toHaveProperty('stopRequired', true)
   })
 
   it('surfaces an explicit admission rejection without reconnecting or marking the user turn stopped', async () => {
@@ -2672,14 +2676,17 @@ describe('useChat remount send recovery', () => {
     expect(useMothershipQueueStore.getState().queues[otherChat.id] ?? []).toEqual([])
   })
 
-  /** The user stopped a send the server had not answered yet; when it is then refused, it is done. */
+  /**
+   * The user stopped a send the server had not answered yet, and the server then refused it: the
+   * message is in no transcript, so it goes back to the queue for the user instead of vanishing.
+   */
   it.each([
     ['a server error', () => Response.json({ error: 'Unavailable' }, { status: 503 })],
     [
       'a busy chat',
       () => Response.json({ error: 'A response is already in progress' }, { status: 409 }),
     ],
-  ] as const)('does not re-queue a send stopped before %s refused it', async (_, refusal) => {
+  ] as const)('returns a send stopped before %s refused it to the user', async (_, refusal) => {
     const history: MothershipChatHistory = {
       id: 'chat-stopped-then-refused',
       mode: 'agent',
@@ -2705,7 +2712,32 @@ describe('useChat remount send recovery', () => {
       await stopping
       await sending
     })
-    expect(allQueuedMessages()).toEqual([])
+    expect(allQueuedMessages()).toEqual([
+      expect.objectContaining({ content: 'Never mind', hold: 'refused' }),
+    ])
+    expect(state.postBodies).toHaveLength(1)
+  })
+
+  /** The first message of a new chat, refused after the user moved on from it, is not lost. */
+  it('returns a first message refused after the user moved on from its new chat', async () => {
+    const post = holdFirstSend()
+    const { getResult } = renderUseChat()
+    let sending: Promise<void> = Promise.resolve()
+    await act(async () => {
+      sending = getResult().sendMessage('Draft the plan')
+    })
+    await waitFor(() => state.postBodies.length === 1)
+    await act(async () => {
+      void getResult().stopGeneration()
+    })
+    await act(async () => {
+      post.resolve(Response.json({ error: 'That file type is not supported' }, { status: 400 }))
+      await sending
+    })
+
+    expect(allQueuedMessages()).toEqual([
+      expect.objectContaining({ content: 'Draft the plan', hold: 'refused' }),
+    ])
     expect(state.postBodies).toHaveLength(1)
   })
 
@@ -3036,6 +3068,52 @@ describe('useChat remount send recovery', () => {
     await waitFor(() => !getResult().isSending)
 
     expect(state.postBodies).toHaveLength(1)
+  })
+
+  /** The chat was deleted while its turn ran: a return that finds it gone settles the turn. */
+  it('settles a running turn when the user returns to find its chat gone', async () => {
+    const history: MothershipChatHistory = {
+      id: 'chat-deleted-while-away',
+      mode: 'agent',
+      title: 'Deleted while away',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    let chatDeleted = false
+    mockRequestJson.mockImplementation(() =>
+      chatDeleted
+        ? Promise.reject(new ApiClientError({ status: 404, message: 'Not found', body: null }))
+        : Promise.resolve({
+            chat: { ...history, activeStreamId: state.postBodies[0]?.userMessageId ?? null },
+          })
+    )
+    state.postBehavior = 'accept'
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+      if (url.includes('batch=true')) {
+        return Response.json({ success: true, events: [], status: 'streaming' })
+      }
+      return new Response(new ReadableStream<Uint8Array>(), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      void getResult().sendMessage('Keep going while I am away')
+    })
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'))
+      await sleep(100)
+    })
+    expect(getResult().isSending).toBe(true)
+
+    chatDeleted = true
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await waitFor(() => !getResult().isSending)
   })
 
   /**

@@ -2748,7 +2748,19 @@ export function useChat(
         const fallbackStreamId =
           streamIdRef.current ?? activeTurnRef.current?.userMessageId ?? cached?.activeStreamId
         const loadedStream = await getActiveStreamIdForChat(chatId, recoveryController.signal)
-        if (loadedStream.refused) return
+        if (loadedStream.refused) {
+          /* The chat is gone or no longer this viewer's: a turn still shown here settles
+             instead of spinning, unless a send still waiting on its POST owns the surface. */
+          if (
+            isSameRecoverySubject() &&
+            streamGenRef.current === observedGeneration &&
+            !pendingChatAdmissionRef.current &&
+            activeTurnRef.current
+          ) {
+            finalizeRef.current({ error: true, targetChatId: chatId })
+          }
+          return
+        }
         /* The chat no longer lists a running turn, but this surface is still showing
            one: it ended while nothing here was listening (its reader went silent, or a
            recovery it superseded was attached). Resolve that stream instead of
@@ -3449,15 +3461,17 @@ export function useChat(
               })
               if (!stopped.settled) throw new Error('The previous response is still stopping')
             }
-            /* The user left this chat, or the surface, while the Stop settled. The message
-               goes back to its own chat's queue rather than out into whatever is shown now. */
-            if (!surfaceMountedRef.current || liveQueueKey(entryChatKey) !== chatKeyRef.current) {
-              rollbackOptimisticSend()
-              return { userMessageId, reason: 'stop-failed', admissionUnknown }
-            }
+            /* The Stop settled: a retained handoff must not stop whatever runs next. */
             if (queuedSendHandoff) {
               queuedSendHandoff = { ...queuedSendHandoff, stopRequired: false }
               writeQueuedSendHandoff(requestChatId)
+            }
+            /* The user left this chat, or the surface, while the Stop settled. The message
+               goes back to its own chat's queue, to go out from there, rather than out into
+               whatever is shown now. */
+            if (!surfaceMountedRef.current || liveQueueKey(entryChatKey) !== chatKeyRef.current) {
+              rollbackOptimisticSend()
+              return { userMessageId, reason: 'after-stop', admissionUnknown }
             }
             if (!requestChatId) {
               requestChatId =
@@ -3510,7 +3524,7 @@ export function useChat(
             setError(chatErrorFrom("Couldn't stop previous response", err))
             /* Nothing was sent. Hand the message back so it stays in its chat's queue
                even if the user has switched chats since the Stop began. */
-            return { userMessageId, reason: 'stop-failed', admissionUnknown }
+            return { userMessageId, reason: 'after-stop', admissionUnknown }
           }
         }
 
@@ -3579,9 +3593,11 @@ export function useChat(
            in its own chat rather than read as a turn this view no longer shows. */
         if (streamGenRef.current !== gen && response.status !== 409) {
           await response.body?.cancel()
-          if (response.ok || !requestChatId) return consumedByTranscript
+          if (response.ok) return consumedByTranscript
           rollbackOptimisticSend()
-          return admission?.stopped ? consumedByTranscript : refusedSend(response.status)
+          /* Refused, so not in any transcript: even a send the user stopped, or one whose new
+             chat they left, goes back to its queue rather than vanishing. */
+          return refusedSend(response.status)
         }
         if (admittedChatId && !requestChatId) {
           adoptNewChatEffort(admittedChatId, true)
@@ -3669,7 +3685,7 @@ export function useChat(
                   description:
                     'The previous response is still stopping. Your message is back in the queue',
                 })
-              return { userMessageId, reason: 'stop-failed', admissionUnknown: false }
+              return { userMessageId, reason: 'after-stop', admissionUnknown: false }
             }
             /** Withdraws this refused send so the queue retries it, under the same id, later. */
             const releaseRefusedSend = () => {
@@ -3689,8 +3705,8 @@ export function useChat(
                  queue drains only while the chat is idle, so the chat records the turn
                  the refusal names before the message is handed back. */
               releaseRefusedSend()
-              /* A send the user stopped before it got in is done: it is not retried. */
-              if (admission?.stopped) return consumedByTranscript
+              /* A send the user stopped before it got in is not retried: it waits for them. */
+              if (admission?.stopped) return refusedSend(response.status)
               if (requestChatId && conflictStreamId) {
                 upsertChatHistory(requestChatId, (current) => ({
                   ...current,
@@ -4710,7 +4726,7 @@ export function useChat(
         const epochMoved = options.epoch !== queueDispatchEpochRef.current
         if (
           epochMoved &&
-          (!withdrawn || (withdrawn.reason === 'stop-failed' && !surfaceMountedRef.current))
+          (!withdrawn || (withdrawn.reason === 'after-stop' && !surfaceMountedRef.current))
         ) {
           return
         }
@@ -4742,7 +4758,7 @@ export function useChat(
           ...requeuedFields(
             /* Only the user's own Send now waits on them after a failed Stop. A message the
                drain sent behind a Stop retries like a busy chat, so the queue never stalls. */
-            withdrawn?.reason === 'stop-failed' && !options.sentByUser
+            withdrawn?.reason === 'after-stop' && !options.sentByUser
               ? 'busy'
               : (withdrawn?.reason ?? 'failed'),
             dispatched.retry?.attempt ?? 0,

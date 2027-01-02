@@ -10,9 +10,10 @@ import type { QueuedMothershipMessage, SendRetry } from '@/stores/mothership-que
  * - `unreachable`: its POST failed at the network while the browser reports
  *   itself online (a dropped connection), so no `online` event will come;
  * - `busy`: the server refused it because another turn held the chat;
- * - `stop-failed`: the Stop it waited on did not settle, so it was not sent.
+ * - `after-stop`: it did not go out after the Stop it waited on, because the Stop did not settle
+ *   or the user left its chat while it did.
  */
-type WithdrawalReason = 'withdrawn' | 'offline' | 'unreachable' | 'busy' | 'stop-failed'
+type WithdrawalReason = 'withdrawn' | 'offline' | 'unreachable' | 'busy' | 'after-stop'
 
 /** A withdrawal, or `failed`: the send failed outright and the user decides what next. */
 export type RequeueReason = WithdrawalReason | 'failed'
@@ -37,8 +38,8 @@ export function sendRetry(attempt: number): SendRetry {
  * The one re-queue policy, for a message going back to its queue:
  * - `offline` waits for the browser to come back online (or the user);
  * - `unreachable` and `busy` retry on a growing delay after `previousAttempts`;
- * - `stop-failed` (a Send now whose Stop did not settle) waits for the user and keeps its place,
- *   since it answers the response it stops;
+ * - `after-stop` (a Send now that did not go out after its Stop) waits for the user and keeps
+ *   its place, since it answers the response it stops;
  * - `failed` waits for the user without holding back later messages;
  * - `withdrawn` goes out again as soon as the queue drains.
  *
@@ -59,7 +60,7 @@ export function requeuedFields(
     case 'unreachable':
     case 'busy':
       return { retry: sendRetry(previousAttempts + 1), ...surface }
-    case 'stop-failed':
+    case 'after-stop':
       return { hold: 'user', ...surface }
     case 'failed':
       return { hold: 'refused', ...surface }

@@ -25,7 +25,7 @@ describe('requeuedFields', () => {
   })
 
   it.each([
-    ['stop-failed', 'user'],
+    ['after-stop', 'user'],
     ['failed', 'refused'],
   ] as const)(
     'leaves a %s send for the user, adoptable by its chatless surface',
@@ -39,7 +39,7 @@ describe('requeuedFields', () => {
     const correction = {
       id: 'c',
       content: 'use the second table',
-      ...requeuedFields('stop-failed', 0, undefined),
+      ...requeuedFields('after-stop', 0, undefined),
     }
     const refused = { id: 'r', content: 'compare them', ...requeuedFields('failed', 0, undefined) }
 
