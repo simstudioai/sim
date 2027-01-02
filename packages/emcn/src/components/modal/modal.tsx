@@ -25,6 +25,7 @@ import { cn } from '../../lib/cn'
 import { assignRef } from '../../lib/ref'
 import { isClearingSearchField, isSearchFieldTarget } from '../search-field/search-field'
 import { focusFirstTextInput, focusFirstTextInputIn } from './auto-focus'
+import { ModalEditContext } from './edits'
 
 /** Portal geometry follows the visible mobile viewport while the keyboard is open. */
 function attachModalViewport(element: HTMLDivElement | null) {
@@ -681,7 +682,7 @@ const ModalContent = React.forwardRef<
             ) : null}
             <InsideModalContext.Provider value={true}>
               <ModalDismissDisabledContext.Provider value={dismissDisabled}>
-                {children}
+                <ModalEditContext.Provider value={null}>{children}</ModalEditContext.Provider>
               </ModalDismissDisabledContext.Provider>
             </InsideModalContext.Provider>
           </DialogPrimitive.Content>

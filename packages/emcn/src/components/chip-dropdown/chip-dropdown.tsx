@@ -31,6 +31,7 @@ import {
   MobileTouchTarget,
   mobileTouchTargetClass,
 } from '../mobile-touch-target/mobile-touch-target'
+import { useNotifyModalEdit } from '../modal/edits'
 import { InsideModalContext } from '../modal/modal'
 import { OverflowText, overflowTextClipClass } from '../overflow-text/overflow-text'
 
@@ -298,6 +299,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
    * stay non-modal so filter chips don't lock page scroll while open.
    */
   const insideModal = useContext(InsideModalContext)
+  const notifyModalEdit = useNotifyModalEdit()
 
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -399,6 +401,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
           } else {
             props.onChange?.(option.value)
           }
+          notifyModalEdit()
         }}
       >
         {leading != null && <div className={OPTION_ICON_SLOT_CLASS}>{leading}</div>}
@@ -488,7 +491,9 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
             aria-checked={selectedValues.length === 0}
             onSelect={(event) => {
               event.preventDefault()
-              if (isMultiple) props.onChange?.([])
+              if (!isMultiple) return
+              props.onChange?.([])
+              notifyModalEdit()
             }}
           >
             {optionsHaveIcons && <div aria-hidden className={OPTION_ICON_SLOT_CLASS} />}

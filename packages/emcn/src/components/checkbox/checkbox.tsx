@@ -6,6 +6,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { Check, Minus } from '../../icons'
 import { cn } from '../../lib/cn'
 import { focusRingOutsetClass } from '../chip/chrome'
+import { useNotifyModalEdit } from '../modal/edits'
 
 /**
  * Variant styles for the Checkbox component.
@@ -88,26 +89,33 @@ interface CheckboxProps
  */
 const Checkbox = React.memo(
   React.forwardRef<React.ElementRef<typeof CheckboxPrimitive.Root>, CheckboxProps>(
-    ({ className, size, readOnly, disabled, ...props }, ref) => (
-      <CheckboxPrimitive.Root
-        ref={ref}
-        className={cn(
-          checkboxVariants({ size }),
-          readOnly && 'data-[disabled]:cursor-default data-[disabled]:opacity-100',
-          className
-        )}
-        disabled={disabled || readOnly}
-        {...props}
-      >
-        <CheckboxPrimitive.Indicator className='flex items-center justify-center text-[var(--text-inverse)] forced-colors:text-[HighlightText] forced-colors:data-[disabled]:text-[Canvas]'>
-          {props.checked === 'indeterminate' ? (
-            <Minus className={cn(checkboxIconVariants({ size }))} />
-          ) : (
-            <Check className={cn(checkboxIconVariants({ size }))} />
+    ({ className, size, readOnly, disabled, onCheckedChange, ...props }, ref) => {
+      const notifyModalEdit = useNotifyModalEdit()
+      return (
+        <CheckboxPrimitive.Root
+          ref={ref}
+          className={cn(
+            checkboxVariants({ size }),
+            readOnly && 'data-[disabled]:cursor-default data-[disabled]:opacity-100',
+            className
           )}
-        </CheckboxPrimitive.Indicator>
-      </CheckboxPrimitive.Root>
-    )
+          disabled={disabled || readOnly}
+          onCheckedChange={(checked) => {
+            onCheckedChange?.(checked)
+            notifyModalEdit()
+          }}
+          {...props}
+        >
+          <CheckboxPrimitive.Indicator className='flex items-center justify-center text-[var(--text-inverse)] forced-colors:text-[HighlightText] forced-colors:data-[disabled]:text-[Canvas]'>
+            {props.checked === 'indeterminate' ? (
+              <Minus className={cn(checkboxIconVariants({ size }))} />
+            ) : (
+              <Check className={cn(checkboxIconVariants({ size }))} />
+            )}
+          </CheckboxPrimitive.Indicator>
+        </CheckboxPrimitive.Root>
+      )
+    }
   )
 )
 Checkbox.displayName = CheckboxPrimitive.Root.displayName

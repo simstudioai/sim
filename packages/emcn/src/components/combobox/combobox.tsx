@@ -34,6 +34,7 @@ import {
   MenuRetryRow,
 } from '../dropdown-menu/menu-status'
 import { Input } from '../input/input'
+import { useNotifyModalEdit } from '../modal/edits'
 import { OverflowText } from '../overflow-text/overflow-text'
 import { Popover, PopoverAnchor, PopoverContent, PopoverScrollArea } from '../popover/popover'
 import { Spinner } from '../spinner/spinner'
@@ -284,6 +285,7 @@ const Combobox = memo(
     ) => {
       const listboxId = useId()
       const selectedDetailId = useId()
+      const notifyModalEdit = useNotifyModalEdit()
       const [open, setOpen] = useState(false)
       const [highlightedIndex, setHighlightedIndex] = useState(-1)
       const [searchQuery, setSearchQueryState] = useState('')
@@ -517,6 +519,7 @@ const Combobox = memo(
             return
           }
 
+          notifyModalEdit()
           if (multiSelect && onMultiSelectChange) {
             const currentValues = multiSelectValues || []
             const newValues = currentValues.includes(selectedValue)
@@ -545,6 +548,7 @@ const Combobox = memo(
           inputRef,
           changeOpen,
           updateSearchQuery,
+          notifyModalEdit,
         ]
       )
 
@@ -1172,6 +1176,7 @@ const Combobox = memo(
                             e.preventDefault()
                             e.stopPropagation()
                             onMultiSelectChange?.([])
+                            notifyModalEdit()
                           }}
                           onMouseEnter={() => setHighlightedIndex(-1)}
                           className={cn(

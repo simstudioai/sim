@@ -53,6 +53,7 @@ import { chipContentIconClass, chipContentLabelClass, focusRingClass } from '../
 import { FieldError } from '../field-error/field-error'
 import { Label } from '../label/label'
 import { focusFirstTextInputIn, isElementVisible } from '../modal/auto-focus'
+import { ModalEditContext } from '../modal/edits'
 import { Modal, ModalContent, useModalDismissDisabled } from '../modal/modal'
 import { OverflowText } from '../overflow-text/overflow-text'
 import { sectionTitleClassName } from '../page-heading/page-heading'
@@ -291,7 +292,10 @@ interface ChipModalControl {
   setBusy: (busy: boolean) => void
   /** Bumped on close, so work that settles after the dialog closed (or reopened) is ignored. */
   session: React.RefObject<number>
-  /** Calls `listener` whenever the person edits a field in the modal; returns the unsubscribe. */
+  /**
+   * Calls `listener` whenever the person types in one of the modal's own fields or picks a value in
+   * an emcn checkbox, switch, dropdown or combobox inside it; returns the unsubscribe.
+   */
   subscribeToEdits: (listener: () => void) => () => void
 }
 
@@ -324,6 +328,9 @@ function ChipModal({
     if (!open) session.current += 1
   }, [open])
   if (!open && busy) setBusy(false)
+  const notifyEdit = React.useCallback(() => {
+    for (const listener of editListeners) listener()
+  }, [editListeners])
   const control = React.useMemo<ChipModalControl>(
     () => ({
       open,
@@ -350,14 +357,19 @@ function ChipModal({
         aria-describedby={ariaDescribedBy}
       >
         <ChipModalControlContext.Provider value={control}>
-          <ChipModalSurface
-            className={cn(fixedHeight && 'h-[84vh]', className)}
-            onInput={() => {
-              for (const listener of editListeners) listener()
-            }}
-          >
-            {children}
-          </ChipModalSurface>
+          <ModalEditContext.Provider value={notifyEdit}>
+            <ChipModalSurface
+              className={cn(fixedHeight && 'h-[84vh]', className)}
+              onInput={(event) => {
+                // React bubbles events through portals: typing in a nested dialog or a menu's
+                // search box is not an edit of this modal's fields.
+                if (event.target instanceof Node && event.currentTarget.contains(event.target))
+                  notifyEdit()
+              }}
+            >
+              {children}
+            </ChipModalSurface>
+          </ModalEditContext.Provider>
         </ChipModalControlContext.Provider>
       </ModalContent>
     </Modal>
@@ -1365,7 +1377,10 @@ function couldNot(action: string): string {
  * Runs a footer's confirming work. A returned promise keeps the action pending and locks the
  * modal's dismiss paths until it settles, closes the modal on resolve, and on reject leaves it
  * open with the error (`fallback` when the failure has no message written for people) until the
- * person edits a field or submits again. Work that settles after the modal closed or reopened is
+ * person changes a value in the modal or submits again: typing in one of its own fields (a native
+ * `input` event whose target is inside the modal's surface, so not in a nested dialog or a
+ * portalled menu's search box), or picking a value in an emcn `Checkbox`, `Switch`,
+ * `ChipDropdown` or `Combobox` that renders inside it. Work that settles after the modal closed or reopened is
  * ignored. A sync handler leaves all of that to the caller. Outside a {@link ChipModal} a promise
  * drives only pending and the error.
  */
