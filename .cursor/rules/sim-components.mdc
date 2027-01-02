@@ -27,7 +27,7 @@ export function Component({ requiredProp, optionalProp = false }: ComponentProps
 - Every component has a props interface.
 - Extract a piece into its own component when it is 50+ lines, used in 2+ files, or has its own state/logic. Keep it inline when it is under 10 lines, single-use, and purely presentational.
 - Prefer semantic HTML (`aside`, `nav`, `article`).
-- **Landmarks**: every workspace and organization page has exactly one `main`, `WorkspaceChrome`'s content pane; a page, layout or overlay inside those routes renders a `div`, and only the access-denied shells that replace the chrome own a `main` of their own. A standalone page outside the chrome (a public page, the extension, the standalone settings shell) is its own shell and owns its `main` (`check:source-conventions` `main-landmark` fails a `<main>` or `role='main'` elsewhere under `app/workspace/[workspaceId]/` and `app/o/[organizationId]/`).
+- **Landmarks**: every workspace and organization page has exactly one `main`, `WorkspaceChrome`'s content pane; a page, layout or overlay inside those routes renders a `div`, and only the access-denied shells that replace the chrome and `StandaloneConversationMain` (the extension's standalone quick chat, which renders outside the chrome) own a `main` of their own. A standalone page outside the chrome (a public page, the extension, the standalone settings shell) is its own shell and owns its `main` (`check:source-conventions` `main-landmark` fails a `<main>` or `role='main'` elsewhere under `app/workspace/[workspaceId]/` and `app/o/[organizationId]/`).
 - Optional-chain callbacks: `onAction?.(id)`.
 
 ## Shared UI before new UI
