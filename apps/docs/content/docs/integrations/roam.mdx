@@ -1,0 +1,452 @@
+---
+title: Roam
+description: Search Roam meetings and chat, read transcripts, and post messages
+integration:
+  type: "roam"
+  color: "#1E1D24"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Roam](https://ro.am/) is a virtual office for teams, with chat, meetings, and AI meeting notes in one app. It is not Roam Research.
+
+With the Roam block, you can:
+
+- **Find meetings**: search meeting transcripts and summaries, list your recent meetings, and read a meeting's AI summary, action items, chapters, and participants
+- **Read transcripts**: get a meeting's transcript as timed cues with speaker IDs, plus the full text
+- **Work with chat**: search messages across your chats, read a chat's history or one thread, and post markdown messages to a chat, group, or DM, now or scheduled
+- **Schedule meetings**: create a calendar event with a Roam meeting link on your connected Google or Microsoft calendar, and create or update meeting links
+
+Create a personal access token in Roam under **User Settings > Developer** (it starts with `rmp-`), choosing the scopes your workflows need, then add it as a Roam credential from the block's **Roam Account** field. The token reads and acts as you: it sees the meetings and chats you can see, and messages post as your personal bot. If your workspace requires admin approval for personal access, the token works once an admin approves it.
+
+In Sim, the Roam block lets your agents send weekly meeting digests, track action items, keep a decision log, recap chat you missed, and post alerts from other systems into Roam.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Integrate Roam, the virtual office for teams, into your workflow. Search and list meetings, read their AI summaries, action items, and transcripts, search chat and read chat history, post messages to chats, groups, and DMs, create calendar events with a Roam meeting link, and create or update meeting links. Connects with a Roam personal access token.
+
+## Actions
+
+### Roam Search Meetings
+
+Search the transcripts and summaries of the token owner's Roam meetings with AI-powered search, returning matching meetings with highlighted excerpts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Keywords or a natural-language question to search meetings for |
+| `after` | string | No | Only return meetings after this date \(YYYY-MM-DD\) |
+| `before` | string | No | Only return meetings before this date \(YYYY-MM-DD\) |
+| `timezone` | string | No | IANA timezone the dates are read in \(e.g. America/New_York\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `results` | array | Meetings matching the search |
+|   ↳ `meetingId` | string | Meeting ID |
+|   ↳ `meetingName` | string | Meeting title |
+|   ↳ `meetingDate` | string | Meeting date \(RFC 3339\) |
+|   ↳ `participants` | array | Participant names |
+|   ↳ `highlightedSummary` | string | Relevant summary excerpt, with matches in **bold** |
+|   ↳ `highlightedTranscript` | string | Relevant transcript excerpt, with matches in **bold** |
+| `inferredQuery` | string | The search query as Roam refined it |
+| `inferredFilter` | object | Filters Roam inferred from the query |
+|   ↳ `after` | string | Inferred start date \(YYYY-MM-DD\) |
+|   ↳ `before` | string | Inferred end date \(YYYY-MM-DD\) |
+|   ↳ `attendees` | array | Inferred attendee filter |
+
+</ReferenceDetails>
+
+### Roam List Meetings
+
+List Roam meetings the token owner took part in, newest first, optionally with each meeting's AI summary, action items, and chapters.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `after` | string | No | Only return meetings that started after this time \(RFC 3339\) |
+| `before` | string | No | Only return meetings that started before this time \(RFC 3339\) |
+| `limit` | number | No | Meetings per page, 1 to 100 \(default 10\). Roam caps it at 10 when expand includes summary, actionItems, or chapters. |
+| `cursor` | string | No | Pagination cursor from a previous response |
+| `expand` | string | No | Comma-separated fields to include on each meeting: summary, actionItems, chapters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `meetings` | array | Meetings on this page, newest first |
+|   ↳ `id` | string | Meeting ID |
+|   ↳ `title` | string | Meeting title |
+|   ↳ `subtitle` | string | Meeting subtitle |
+|   ↳ `start` | string | Meeting start time \(RFC 3339\) |
+|   ↳ `participantCount` | number | Total number of participants |
+|   ↳ `hasVideo` | boolean | Whether the meeting was video recorded |
+|   ↳ `videoStatus` | string | Video recording status: none, processing, or available |
+|   ↳ `host` | object | The meeting host |
+|     ↳ `type` | string | Whether the participant is a workspace member or a guest |
+|     ↳ `id` | string | The participant's address ID |
+|     ↳ `name` | string | Display name of the participant |
+|     ↳ `email` | string | Email address \(needs the user:read.email scope\) |
+|   ↳ `summary` | string | AI-generated meeting summary, when requested or available |
+|   ↳ `actionItems` | array | AI-extracted action items, when requested or available |
+|     ↳ `id` | string | Action item ID |
+|     ↳ `title` | string | Action item title |
+|     ↳ `description` | string | Longer description |
+|     ↳ `complete` | boolean | Whether the action item is marked complete |
+|     ↳ `assigneeId` | string | User ID the item was explicitly assigned to |
+|     ↳ `suggestedAssigneeId` | string | AI-suggested assignee user ID |
+|     ↳ `suggestedAssigneeName` | string | Display name of the assignee, or of the AI-suggested assignee |
+|     ↳ `assignedToMe` | boolean | Whether the item is assigned to the token owner |
+|     ↳ `suggestedForMe` | boolean | Whether the item is AI-suggested for the token owner |
+|   ↳ `chapters` | array | Meeting chapters, when requested or available |
+|     ↳ `name` | string | Chapter name |
+|     ↳ `start` | number | Chapter start, in milliseconds after the meeting's start |
+|     ↳ `synopsis` | string | Brief synopsis of the chapter |
+| `nextCursor` | string | Cursor for the next page; absent on the last page |
+
+</ReferenceDetails>
+
+### Roam Get Meeting
+
+Get a Roam meeting's details, including its AI-generated summary, action items, chapters, and participants.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `meetingId` | string | Yes | The meeting ID \(a UUID, as List Meetings or Search Meetings returns it\) |
+| `maxParticipants` | number | No | Maximum number of participants to include \(default 10\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `meeting` | object | The meeting |
+|   ↳ `id` | string | Meeting ID |
+|   ↳ `title` | string | Meeting title |
+|   ↳ `subtitle` | string | Meeting subtitle |
+|   ↳ `start` | string | Meeting start time \(RFC 3339\) |
+|   ↳ `participantCount` | number | Total number of participants |
+|   ↳ `hasVideo` | boolean | Whether the meeting was video recorded |
+|   ↳ `videoStatus` | string | Video recording status: none, processing, or available |
+|   ↳ `host` | object | The meeting host |
+|     ↳ `type` | string | Whether the participant is a workspace member or a guest |
+|     ↳ `id` | string | The participant's address ID |
+|     ↳ `name` | string | Display name of the participant |
+|     ↳ `email` | string | Email address \(needs the user:read.email scope\) |
+|   ↳ `summary` | string | AI-generated meeting summary, when requested or available |
+|   ↳ `actionItems` | array | AI-extracted action items, when requested or available |
+|     ↳ `id` | string | Action item ID |
+|     ↳ `title` | string | Action item title |
+|     ↳ `description` | string | Longer description |
+|     ↳ `complete` | boolean | Whether the action item is marked complete |
+|     ↳ `assigneeId` | string | User ID the item was explicitly assigned to |
+|     ↳ `suggestedAssigneeId` | string | AI-suggested assignee user ID |
+|     ↳ `suggestedAssigneeName` | string | Display name of the assignee, or of the AI-suggested assignee |
+|     ↳ `assignedToMe` | boolean | Whether the item is assigned to the token owner |
+|     ↳ `suggestedForMe` | boolean | Whether the item is AI-suggested for the token owner |
+|   ↳ `chapters` | array | Meeting chapters, when requested or available |
+|     ↳ `name` | string | Chapter name |
+|     ↳ `start` | number | Chapter start, in milliseconds after the meeting's start |
+|     ↳ `synopsis` | string | Brief synopsis of the chapter |
+|   ↳ `end` | string | Meeting end time \(RFC 3339\); null while the meeting is in progress |
+|   ↳ `participants` | array | Resolved participants, up to the requested maximum \(needs the user:read scope\) |
+|     ↳ `type` | string | Whether the participant is a workspace member or a guest |
+|     ↳ `id` | string | The participant's address ID |
+|     ↳ `name` | string | Display name of the participant |
+|     ↳ `email` | string | Email address \(needs the user:read.email scope\) |
+|   ↳ `participantsOmitted` | boolean | Whether there are more participants than were resolved |
+
+</ReferenceDetails>
+
+### Roam Get Meeting Transcript
+
+Get a Roam meeting's transcript as timed cues with speaker IDs, plus the spoken text joined in order.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `meetingId` | string | Yes | The meeting ID \(a UUID, as List Meetings or Search Meetings returns it\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `meetingId` | string | Meeting ID |
+| `cues` | array | Transcript cues in chronological order |
+|   ↳ `speakerId` | string | Address ID of the speaker |
+|   ↳ `text` | string | Spoken text |
+|   ↳ `start` | number | Start, in milliseconds from the meeting start |
+|   ↳ `end` | number | End, in milliseconds from the meeting start |
+| `transcript` | string | The text of every cue, one per line, in order |
+
+</ReferenceDetails>
+
+### Roam Search Chat
+
+Full-text search over the Roam chat messages the token owner can read, across DMs, group chats, and channels. With no query, returns the most recent messages.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | No | Free-text search query; empty matches every message |
+| `groupNames` | string | No | Comma-separated group names to search within |
+| `fromEmails` | string | No | Comma-separated email addresses; only messages sent by these people |
+| `withEmails` | string | No | Comma-separated email addresses; only chats that include these people |
+| `after` | string | No | Only messages on or after this date \(YYYY-MM-DD, in the token owner's timezone\) |
+| `before` | string | No | Only messages before this date \(YYYY-MM-DD, in the token owner's timezone\) |
+| `chatTypes` | string | No | Comma-separated chat types to search: channel, teamRoam, address \(DMs\). Defaults to all. |
+| `sort` | string | No | relevant \(default\) ranks by relevance to the query; recent sorts newest first. An empty query always sorts newest first. |
+| `limit` | number | No | Messages per page \(max 200\) |
+| `cursor` | string | No | Pagination cursor from a previous response |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `messages` | array | Matching messages |
+|   ↳ `userId` | string | Principal ID of the sender |
+|   ↳ `userType` | string | Sender type: user or bot |
+|   ↳ `chatId` | string | ID of the chat the message belongs to |
+|   ↳ `timestamp` | number | Message key, in Unix microseconds |
+|   ↳ `threadTimestamp` | number | Timestamp of the thread parent, for thread replies |
+|   ↳ `replyTimestamp` | number | Timestamp of the message this one quotes |
+|   ↳ `text` | string | Message text as GitHub-flavored markdown, with &lt;@ID&gt; mention tokens |
+|   ↳ `contentType` | string | Content type: text, voice, block, or poll |
+|   ↳ `replyCount` | number | Number of replies in the message's thread |
+|   ↳ `mentions` | array | IDs referenced by mention tokens in the text, plus "all" for a broadcast |
+|   ↳ `items` | array | Files attached to the message |
+|     ↳ `id` | string | Item ID |
+|     ↳ `type` | string | Item type: photo or blob |
+|     ↳ `mime` | string | MIME type |
+|     ↳ `name` | string | File name |
+|     ↳ `url` | string | URL of the uploaded item |
+|     ↳ `thumbnail` | string | Thumbnail URL \(photos only\) |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `width` | number | Width in pixels \(images only\) |
+|     ↳ `height` | number | Height in pixels \(images only\) |
+|     ↳ `created` | string | When the item was created |
+|   ↳ `voice` | object | Voice note, when contentType is voice |
+|     ↳ `audioUrl` | string | URL of the voice-note audio \(m4a\) |
+|     ↳ `duration` | number | Duration in milliseconds |
+|     ↳ `transcript` | string | Transcript of the voice note |
+|   ↳ `poll` | object | Poll, when contentType is poll |
+|     ↳ `question` | string | Poll question |
+|     ↳ `options` | array | Poll answer options |
+|       ↳ `id` | string | Option ID |
+|       ↳ `text` | string | Option text |
+|     ↳ `allowMultipleAnswers` | boolean | Whether voters can pick several options |
+|     ↳ `closesAt` | string | When the poll closes |
+|   ↳ `sender` | object | Per-message sender display override, when the message carries one |
+|     ↳ `name` | string | Display name override |
+|     ↳ `imageUrl` | string | Avatar URL override |
+| `nextCursor` | string | Cursor for the next page; absent when there are no more results |
+
+</ReferenceDetails>
+
+### Roam Get Chat History
+
+Read messages from one Roam chat, given by chat ID, group ID, or the user IDs of a DM, or the replies in one of its threads. Newest first unless a start time is given.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `chatId` | string | No | The chat to read. Give exactly one of chat ID, group ID, or user IDs. |
+| `groupId` | string | No | The group whose chat to read. Give exactly one of chat ID, group ID, or user IDs. |
+| `userIds` | string | No | Comma-separated user IDs of a DM or multi-person DM to read. Give exactly one of chat ID, group ID, or user IDs. |
+| `threadTimestamp` | number | No | Read the replies to the message with this timestamp \(Unix microseconds\) |
+| `after` | string | No | Only messages after this time \(YYYY-MM-DD or RFC 3339; dates are in the token owner's timezone\) |
+| `before` | string | No | Only messages before this time \(YYYY-MM-DD or RFC 3339\). Defaults to now. |
+| `ascending` | boolean | No | true returns oldest first, false newest first. When omitted, oldest first if after is set and newest first otherwise. Send the same value on every page. |
+| `limit` | number | No | Messages per page \(default 10, max 200\) |
+| `cursor` | string | No | Pagination cursor from a previous response |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `chatId` | string | The chat ID |
+| `messages` | array | Messages on this page |
+|   ↳ `userId` | string | Principal ID of the sender |
+|   ↳ `userType` | string | Sender type: user or bot |
+|   ↳ `chatId` | string | ID of the chat the message belongs to |
+|   ↳ `timestamp` | number | Message key, in Unix microseconds |
+|   ↳ `threadTimestamp` | number | Timestamp of the thread parent, for thread replies |
+|   ↳ `replyTimestamp` | number | Timestamp of the message this one quotes |
+|   ↳ `text` | string | Message text as GitHub-flavored markdown, with &lt;@ID&gt; mention tokens |
+|   ↳ `contentType` | string | Content type: text, voice, block, or poll |
+|   ↳ `replyCount` | number | Number of replies in the message's thread |
+|   ↳ `mentions` | array | IDs referenced by mention tokens in the text, plus "all" for a broadcast |
+|   ↳ `items` | array | Files attached to the message |
+|     ↳ `id` | string | Item ID |
+|     ↳ `type` | string | Item type: photo or blob |
+|     ↳ `mime` | string | MIME type |
+|     ↳ `name` | string | File name |
+|     ↳ `url` | string | URL of the uploaded item |
+|     ↳ `thumbnail` | string | Thumbnail URL \(photos only\) |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `width` | number | Width in pixels \(images only\) |
+|     ↳ `height` | number | Height in pixels \(images only\) |
+|     ↳ `created` | string | When the item was created |
+|   ↳ `voice` | object | Voice note, when contentType is voice |
+|     ↳ `audioUrl` | string | URL of the voice-note audio \(m4a\) |
+|     ↳ `duration` | number | Duration in milliseconds |
+|     ↳ `transcript` | string | Transcript of the voice note |
+|   ↳ `poll` | object | Poll, when contentType is poll |
+|     ↳ `question` | string | Poll question |
+|     ↳ `options` | array | Poll answer options |
+|       ↳ `id` | string | Option ID |
+|       ↳ `text` | string | Option text |
+|     ↳ `allowMultipleAnswers` | boolean | Whether voters can pick several options |
+|     ↳ `closesAt` | string | When the poll closes |
+|   ↳ `sender` | object | Per-message sender display override, when the message carries one |
+|     ↳ `name` | string | Display name override |
+|     ↳ `imageUrl` | string | Avatar URL override |
+| `nextCursor` | string | Cursor for the next page; absent on the last page |
+| `threadTimestamp` | number | The thread being read, when reading a thread |
+
+</ReferenceDetails>
+
+### Roam Send Message
+
+Post a markdown message to a Roam chat, group, or DM as the token owner's personal bot, optionally as a thread reply or scheduled for later.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `chatId` | string | No | Post to this existing chat. Give exactly one of chat ID, group ID, or user IDs. |
+| `groupId` | string | No | Post to this group's chat. Give exactly one of chat ID, group ID, or user IDs. |
+| `userIds` | string | No | Comma-separated user IDs to DM \(one\) or group-DM \(several\). Give exactly one of chat ID, group ID, or user IDs. |
+| `text` | string | Yes | Message text in GitHub-flavored markdown. Mention people with &lt;@USER_ID&gt; and everyone in the chat with &lt;!channel&gt;. |
+| `threadTimestamp` | number | No | Reply in the thread of the message with this timestamp \(Unix microseconds\) |
+| `sendAt` | string | No | Schedule the message for this time \(RFC 3339\): in the future, within 30 days, and on a 15-minute UTC boundary \(:00, :15, :30, or :45\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `chatId` | string | ID of the chat the message was \(or will be\) posted to |
+| `timestamp` | number | Timestamp of the posted message; absent for a scheduled message |
+| `threadTimestamp` | number | Thread timestamp, when replying in a thread |
+| `scheduledMessageId` | string | ID of the scheduled message, when Send At was given |
+| `sendAt` | string | When the scheduled message will be sent |
+
+</ReferenceDetails>
+
+### Roam Create Calendar Event
+
+Create an event on the host's connected calendar (Google or Microsoft) with a Roam meeting link attached. Roam emails the attendees.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `title` | string | Yes | Event title |
+| `start` | string | Yes | Event start time \(RFC 3339\). For an all-day event only the date is used. |
+| `end` | string | Yes | Event end time \(RFC 3339\). For an all-day event only the date is used. |
+| `description` | string | No | Event description |
+| `attendees` | string | No | Comma-separated attendee emails, each a plain address or "Name &lt;user@example.com&gt;" |
+| `timeZone` | string | No | IANA timezone, e.g. America/New_York. Required for recurring events; defaults to UTC. |
+| `allDay` | boolean | No | Whether this is an all-day event \(default false\) |
+| `rrule` | string | No | RFC 5545 recurrence rule for a recurring series, e.g. FREQ=WEEKLY;COUNT=10 |
+| `host` | string | No | Calendar host email. With a personal access token it defaults to the token owner and must match the owner's email if given. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `event` | object | The created calendar event |
+|   ↳ `id` | string | Calendar event ID \(provider-specific\) |
+|   ↳ `title` | string | Event title |
+|   ↳ `description` | string | Event description |
+|   ↳ `start` | string | Event start time |
+|   ↳ `end` | string | Event end time |
+|   ↳ `allDay` | boolean | Whether this is an all-day event |
+|   ↳ `attendees` | array | Attendees as stored on the calendar event |
+|     ↳ `name` | string | Attendee name |
+|     ↳ `email` | string | Attendee email |
+|     ↳ `status` | string | RSVP status, if provided |
+|   ↳ `meetingLink` | object | The Roam meeting link attached to the event |
+|     ↳ `id` | string | Meeting link ID |
+|     ↳ `url` | string | Meeting link URL |
+
+</ReferenceDetails>
+
+### Roam Create Meeting Link
+
+Create a Roam meeting link that guests can use to join a meeting.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Meeting name |
+| `host` | string | No | Host email, a member of your Roam. With a personal access token it defaults to the token owner and must match the owner's email if given. |
+| `start` | string | No | Meeting start time \(RFC 3339\) |
+| `end` | string | No | Meeting end time \(RFC 3339\) |
+| `requireUnconfirmedEmail` | boolean | No | Whether guests must verify they own their email address before joining |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `meetingLinkId` | string | Meeting link ID |
+| `url` | string | Meeting link URL |
+
+</ReferenceDetails>
+
+### Roam Update Meeting Link
+
+Update the name, times, or guest email verification of a Roam meeting link the token owner hosts. The host cannot change, and Roam needs the name on every update.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `meetingLinkId` | string | Yes | The meeting link ID |
+| `name` | string | Yes | Meeting name |
+| `host` | string | No | Host email. The host cannot change, so if given it must match the current host. |
+| `start` | string | No | Meeting start time \(RFC 3339\) |
+| `end` | string | No | Meeting end time \(RFC 3339\) |
+| `requireUnconfirmedEmail` | boolean | No | Whether guests must verify they own their email address before joining |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `meetingLinkId` | string | ID of the updated meeting link |
+| `updated` | boolean | Whether Roam accepted the update |
+
+</ReferenceDetails>
+
+
