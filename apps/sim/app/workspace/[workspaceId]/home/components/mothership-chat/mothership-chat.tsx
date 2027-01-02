@@ -19,6 +19,7 @@ import {
   CopyButton,
   focusRingOutsetClass,
   overflowFadeSizeClass,
+  prefersReducedMotion,
   scrollFadeAttributes,
   scrollFadeClass,
   Tooltip,
@@ -727,13 +728,13 @@ export function MothershipChat({
           floorDrainRafRef.current = 0
           return
         }
-        // Instant-clear only when the whole remaining debt sits BELOW the
+        // Instant-clear when the whole remaining debt sits BELOW the
         // viewport (debt ≤ distance-from-bottom) — then the shrink is
-        // invisible. A merely-unpinned viewport with debt larger than its
+        // invisible — or under reduced motion. A merely-unpinned viewport with debt larger than its
         // slack would still clamp, so it keeps the eased drain instead.
         const distance = el.scrollHeight - el.scrollTop - el.clientHeight
         const debt = current - target
-        if (debt <= 1 || debt <= distance) {
+        if (debt <= 1 || debt <= distance || prefersReducedMotion()) {
           sizerFloorAppliedRef.current = 0
           floorDrainRafRef.current = 0
           sizer.style.minHeight = ''

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { usePrefersReducedMotion } from '@sim/emcn'
 
 /**
  * Global snap signal: bumping the epoch makes every mounted smooth-text reveal
@@ -124,6 +125,8 @@ export function useSmoothText(
   options?: SmoothTextOptions
 ): string {
   const snapOnNonAppend = options?.snapOnNonAppend ?? false
+  /** Reduced motion shows the text as it arrives: no paced reveal. */
+  const reduceMotion = usePrefersReducedMotion()
 
   const [revealed, setRevealed] = useState(() =>
     isStreaming && content.length <= RESUME_SKIP_THRESHOLD ? 0 : content.length
@@ -256,7 +259,7 @@ export function useSmoothText(
       }
     }
 
-    if (hasBacklog && rafRef.current === null) {
+    if (hasBacklog && !reduceMotion && rafRef.current === null) {
       lastFrameAtRef.current = performance.now()
       publishBudgetMsRef.current = 0
       rafRef.current = requestAnimationFrame(run)
@@ -273,6 +276,6 @@ export function useSmoothText(
     []
   )
 
-  if (effectiveRevealed >= content.length) return content
+  if (reduceMotion || effectiveRevealed >= content.length) return content
   return content.slice(0, effectiveRevealed)
 }
