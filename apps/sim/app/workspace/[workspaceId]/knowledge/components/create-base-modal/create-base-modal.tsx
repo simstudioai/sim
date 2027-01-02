@@ -85,10 +85,6 @@ const FormSchema = z
         `Description must be ${KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH} characters or less`
       )
       .optional(),
-    minChunkSize: z
-      .number()
-      .min(1, 'Min chunk size must be at least 1 character')
-      .max(2000, 'Min chunk size must be less than 2000 characters'),
     maxChunkSize: z
       .number()
       .min(100, 'Max chunk size must be at least 100 tokens')
@@ -102,16 +98,6 @@ const FormSchema = z
     regexStrictBoundaries: z.boolean().default(false),
     customSeparators: z.string().optional(),
   })
-  .refine(
-    (data) => {
-      const maxChunkSizeInChars = data.maxChunkSize * 4
-      return data.minChunkSize < maxChunkSizeInChars
-    },
-    {
-      message: 'Min chunk size (characters) must be less than max chunk size (tokens × 4)',
-      path: ['minChunkSize'],
-    }
-  )
   .refine(
     (data) => {
       return data.overlapSize < data.maxChunkSize
@@ -197,7 +183,6 @@ export const CreateBaseModal = memo(function CreateBaseModal({
     defaultValues: {
       name: '',
       description: '',
-      minChunkSize: 100,
       maxChunkSize: 1024,
       overlapSize: 200,
       strategy: 'auto',
@@ -220,7 +205,6 @@ export const CreateBaseModal = memo(function CreateBaseModal({
       reset({
         name: '',
         description: '',
-        minChunkSize: 100,
         maxChunkSize: 1024,
         overlapSize: 200,
         strategy: 'auto',
@@ -301,7 +285,6 @@ export const CreateBaseModal = memo(function CreateBaseModal({
         folderId,
         chunkingConfig: {
           maxSize: data.maxChunkSize,
-          minSize: data.minChunkSize,
           overlap: data.overlapSize,
           ...(data.strategy !== 'auto' && { strategy: data.strategy }),
           ...(strategyOptions && { strategyOptions }),
@@ -395,24 +378,12 @@ export const CreateBaseModal = memo(function CreateBaseModal({
           </ChipModalField>
 
           <div className='flex gap-3'>
-            <ChipModalField type='custom' title='Min chunk size (characters)' className='flex-1'>
-              {(aria) => (
-                <ChipInput
-                  {...aria}
-                  type='number'
-                  min={1}
-                  max={2000}
-                  step={1}
-                  placeholder='100'
-                  {...register('minChunkSize', { valueAsNumber: true })}
-                  error={Boolean(errors.minChunkSize)}
-                  autoComplete='off'
-                  data-form-type='other'
-                />
-              )}
-            </ChipModalField>
-
-            <ChipModalField type='custom' title='Max chunk size (tokens)' className='flex-1'>
+            <ChipModalField
+              type='custom'
+              title='Max chunk size (tokens)'
+              required
+              className='flex-1'
+            >
               {(aria) => (
                 <ChipInput
                   {...aria}
@@ -428,24 +399,30 @@ export const CreateBaseModal = memo(function CreateBaseModal({
                 />
               )}
             </ChipModalField>
-          </div>
 
-          <ChipModalField type='custom' title='Overlap (tokens)' hint='1 token ≈ 4 characters'>
-            {(aria) => (
-              <ChipInput
-                {...aria}
-                type='number'
-                min={0}
-                max={500}
-                step={1}
-                placeholder='200'
-                {...register('overlapSize', { valueAsNumber: true })}
-                error={Boolean(errors.overlapSize)}
-                autoComplete='off'
-                data-form-type='other'
-              />
-            )}
-          </ChipModalField>
+            <ChipModalField
+              type='custom'
+              title='Overlap (tokens)'
+              required
+              hint='1 token ≈ 4 characters'
+              className='flex-1'
+            >
+              {(aria) => (
+                <ChipInput
+                  {...aria}
+                  type='number'
+                  min={0}
+                  max={500}
+                  step={1}
+                  placeholder='200'
+                  {...register('overlapSize', { valueAsNumber: true })}
+                  error={Boolean(errors.overlapSize)}
+                  autoComplete='off'
+                  data-form-type='other'
+                />
+              )}
+            </ChipModalField>
+          </div>
 
           <ChipModalField type='custom' title='Chunking strategy'>
             {(aria) => (

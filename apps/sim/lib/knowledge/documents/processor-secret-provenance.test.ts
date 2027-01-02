@@ -94,7 +94,6 @@ describe('knowledge document model-input provenance', () => {
             'application/pdf',
             1024,
             200,
-            100,
             { userId: 'user-1' }
           ),
         { opaqueInputSafe: false }
@@ -120,7 +119,6 @@ describe('knowledge document model-input provenance', () => {
           'application/pdf',
           1024,
           200,
-          1,
           { userId: 'user-1' }
         ),
       { opaqueInputSafe: true }
@@ -156,15 +154,9 @@ describe('knowledge document model-input provenance', () => {
     const pending = runWithKnowledgeModelInputProvenance(
       undefined,
       () =>
-        processDocument(
-          'https://example.com/fixture.png',
-          'fixture.png',
-          'image/png',
-          1024,
-          200,
-          1,
-          { userId: 'user-1' }
-        ),
+        processDocument('https://example.com/fixture.png', 'fixture.png', 'image/png', 1024, 200, {
+          userId: 'user-1',
+        }),
       { opaqueInputSafe: true }
     )
     const rejected = expect(pending).rejects.toMatchObject({ name: 'TimeoutError' })

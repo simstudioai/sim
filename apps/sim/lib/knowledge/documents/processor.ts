@@ -178,13 +178,11 @@ async function applyStrategy(
   content: string,
   chunkSize: number,
   chunkOverlap: number,
-  minCharactersPerChunk: number,
   strategyOptions?: StrategyOptions
 ): Promise<Chunk[]> {
   const baseOptions = {
     chunkSize,
     chunkOverlap,
-    minCharactersPerChunk,
     maxChunks: MAX_DOCUMENT_CHUNKS,
   }
 
@@ -252,7 +250,6 @@ export async function processDocument(
   mimeType: string,
   chunkSize = 1024,
   chunkOverlap = 200,
-  minCharactersPerChunk = 100,
   access: SourceFileAccess = {},
   workspaceId?: string | null,
   strategy?: ChunkingStrategy,
@@ -339,14 +336,7 @@ export async function processDocument(
     try {
       if (strategy && strategy !== 'auto') {
         logger.info(`Using explicit chunking strategy: ${strategy}`)
-        chunks = await applyStrategy(
-          strategy,
-          content,
-          chunkSize,
-          chunkOverlap,
-          minCharactersPerChunk,
-          strategyOptions
-        )
+        chunks = await applyStrategy(strategy, content, chunkSize, chunkOverlap, strategyOptions)
       } else {
         const isJsonYaml =
           metadata.type === 'json' ||
@@ -357,7 +347,6 @@ export async function processDocument(
         const jsonYamlChunks = isJsonYaml
           ? await JsonYamlChunker.chunkStructured(content, {
               chunkSize,
-              minCharactersPerChunk,
               maxChunks: MAX_DOCUMENT_CHUNKS,
             })
           : null
@@ -379,7 +368,6 @@ export async function processDocument(
           const chunker = new TextChunker({
             chunkSize,
             chunkOverlap,
-            minCharactersPerChunk,
             maxChunks: MAX_DOCUMENT_CHUNKS,
           })
           chunks = await chunker.chunk(content)

@@ -1896,14 +1896,12 @@ export async function processDocumentAsync(
 
       const rawConfig = ctx.chunkingConfig as {
         maxSize?: number
-        minSize?: number
         overlap?: number
         strategy?: ChunkingStrategy
         strategyOptions?: StrategyOptions
       } | null
       const kbConfig = {
         maxSize: rawConfig?.maxSize ?? 1024,
-        minSize: rawConfig?.minSize ?? 100,
         overlap: rawConfig?.overlap ?? 200,
       }
 
@@ -2030,7 +2028,6 @@ export async function processDocumentAsync(
                     persistedDocData.mimeType,
                     kbConfig.maxSize,
                     kbConfig.overlap,
-                    kbConfig.minSize,
                     {
                       ...sourceFileAccessFor(ctx.connectorId, documentActorUserId),
                       signal,

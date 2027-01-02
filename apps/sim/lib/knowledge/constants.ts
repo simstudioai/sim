@@ -37,9 +37,7 @@ export const SEARCH_SOURCE_CANDIDATE_PAGE_SIZE = 100
  * Chunking a knowledge base gets when its creator names no configuration.
  *
  * Applied in `lib/knowledge/orchestration` so the UI, the v1 and v2 APIs, and
- * the copilot agent all index identical input identically. Previously each
- * caller carried its own literal and the agent's `minSize` was 1, so the same
- * document chunked differently depending on who uploaded it.
+ * the copilot agent all index identical input identically.
  */
 export const DEFAULT_CHUNKING_CONFIG = {
   maxSize: 1024,

@@ -51,7 +51,6 @@ describe('JsonYamlChunker', () => {
 
       const chunks = await JsonYamlChunker.chunkStructured(bomb, {
         chunkSize: 1024,
-        minCharactersPerChunk: 1,
         maxChunks: 5000,
       })
 
@@ -66,7 +65,6 @@ describe('JsonYamlChunker', () => {
         await expect(
           JsonYamlChunker.chunkStructured(oversized, {
             chunkSize: 1024,
-            minCharactersPerChunk: 1,
             maxChunks: 1024,
           })
         ).resolves.toBeNull()
@@ -79,7 +77,7 @@ describe('JsonYamlChunker', () => {
 
   describe('edge cases', () => {
     it('should fall back to bounded text chunking when YAML traversal fails', async () => {
-      const chunker = new JsonYamlChunker({ chunkSize: 1000, minCharactersPerChunk: 1 })
+      const chunker = new JsonYamlChunker({ chunkSize: 1000 })
       const cyclicYaml = ['root: &root', '  value: readable', '  self: *root'].join('\n')
 
       const chunks = await chunker.chunk(cyclicYaml)
@@ -92,7 +90,7 @@ describe('JsonYamlChunker', () => {
 
   describe('large inputs', () => {
     it('splits a long single-line scalar to the configured chunk size', async () => {
-      const chunker = new JsonYamlChunker({ chunkSize: 1024, minCharactersPerChunk: 1 })
+      const chunker = new JsonYamlChunker({ chunkSize: 1024 })
       const json = JSON.stringify({ value: `START-${'x'.repeat(32_755)}-END` })
 
       const chunks = await chunker.chunk(json)
@@ -104,7 +102,7 @@ describe('JsonYamlChunker', () => {
     })
 
     it('splits a long scalar nested beyond the structured traversal depth', async () => {
-      const chunker = new JsonYamlChunker({ chunkSize: 1024, minCharactersPerChunk: 1 })
+      const chunker = new JsonYamlChunker({ chunkSize: 1024 })
       let nested: unknown = `START-${'x'.repeat(40_000)}-END`
       for (let depth = 0; depth < 6; depth++) nested = [nested]
 
@@ -198,7 +196,7 @@ describe('JsonYamlChunker', () => {
       const key = 'p'.repeat(80)
       const value = { value: 'alpha beta gamma' }
       const expectedText = `// ${key}\n${JSON.stringify(value, null, 2)}`
-      const chunker = new JsonYamlChunker({ chunkSize: 10, minCharactersPerChunk: 1 })
+      const chunker = new JsonYamlChunker({ chunkSize: 10 })
 
       const chunks = await chunker.chunk(JSON.stringify({ [key]: value }))
 
@@ -213,7 +211,7 @@ describe('JsonYamlChunker', () => {
 
     it('preserves array item ranges when batch formatting requires bounded splits', async () => {
       const values = ['x0', 'x1', 'x2', 'x3']
-      const chunker = new JsonYamlChunker({ chunkSize: 2, minCharactersPerChunk: 1 })
+      const chunker = new JsonYamlChunker({ chunkSize: 2 })
 
       const chunks = await chunker.chunk(JSON.stringify(values))
 

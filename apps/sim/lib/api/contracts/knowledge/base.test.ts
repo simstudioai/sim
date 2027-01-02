@@ -23,6 +23,16 @@ describe('chunkingStrategyOptionsSchema.separators', () => {
   })
 })
 
+describe('the deprecated minSize', () => {
+  const parse = (chunkingConfig: object) =>
+    createKnowledgeBaseBodySchema.safeParse({ name: 'kb', workspaceId: 'ws', chunkingConfig })
+
+  it('can be left out, and never refuses a request that still sends it', () => {
+    expect(parse({ maxSize: 1024, overlap: 200 }).success).toBe(true)
+    expect(parse({ maxSize: 100, minSize: 2000, overlap: 50 }).success).toBe(true)
+  })
+})
+
 describe('knowledgeBaseDataSchema.chunkingConfig', () => {
   it('still reads a stored config written before the separator bound', () => {
     const result = knowledgeBaseDataSchema.safeParse({

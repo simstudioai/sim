@@ -70,20 +70,19 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
         />
         {chunkingConfig && (
           <ChipModalField type='custom' title='Chunking'>
-            <div className='grid grid-cols-3 gap-2'>
+            <div className='grid grid-cols-2 gap-2'>
               {(
                 [
-                  ['Min chunk size', chunkingConfig.minSize, 'character'],
-                  ['Max chunk size', chunkingConfig.maxSize, 'token'],
-                  ['Overlap', chunkingConfig.overlap, 'token'],
+                  ['Max chunk size', chunkingConfig.maxSize],
+                  ['Overlap', chunkingConfig.overlap],
                 ] as const
-              ).map(([label, value, unit]) => (
+              ).map(([label, value]) => (
                 <div
                   key={label}
                   className='rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2'
                 >
                   <p className='text-caption text-[var(--text-muted)]'>{label}</p>
-                  <p className='text-sm text-[var(--text-primary)]'>{countLabel(value, unit)}</p>
+                  <p className='text-sm text-[var(--text-primary)]'>{countLabel(value, 'token')}</p>
                 </div>
               ))}
             </div>

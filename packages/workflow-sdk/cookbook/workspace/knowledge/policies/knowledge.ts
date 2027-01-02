@@ -6,5 +6,5 @@ import { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'
 export default defineKnowledgeBase({
   name: 'Policies',
   description: 'Refund and shipping policies',
-  chunking: { maxSize: 1024, minSize: 100, overlap: 200 },
+  chunking: { maxSize: 1024, overlap: 200 },
 })

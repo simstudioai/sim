@@ -101,7 +101,8 @@ export const chunkingStrategySchema = z.enum([
  */
 export const chunkingConfigFieldsSchema = z.object({
   maxSize: z.number().min(100).max(4000),
-  minSize: z.number().min(1).max(2000),
+  /** Has no effect. Accepted so existing callers and exported bundles keep working. */
+  minSize: z.number().min(1).max(2000).default(DEFAULT_CHUNKING_CONFIG.minSize),
   overlap: z.number().min(0).max(500),
   strategy: chunkingStrategySchema.optional(),
   strategyOptions: chunkingStrategyOptionsSchema.optional(),
@@ -110,7 +111,7 @@ export const chunkingConfigFieldsSchema = z.object({
 export type ChunkingConfigFields = z.output<typeof chunkingConfigFieldsSchema>
 
 /**
- * The four cross-field rules every chunking-config write must satisfy.
+ * The cross-field rules every chunking-config write must satisfy.
  *
  * Applied through a function rather than baked into one schema because the
  * refinements make the result unextendable: a surface that needs its own
@@ -124,9 +125,6 @@ export function withChunkingConfigRules<T extends ChunkingConfigFields>(
   schema: z.ZodType<T>
 ): z.ZodType<T> {
   return schema
-    .refine((data) => data.minSize < data.maxSize * 4, {
-      message: 'Min chunk size (characters) must be less than max chunk size (tokens × 4)',
-    })
     .refine((data) => data.overlap < data.maxSize, {
       message: 'Overlap must be less than max chunk size',
     })

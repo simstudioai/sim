@@ -7,7 +7,7 @@
  * ```ts
  * export default defineKnowledgeBase({
  *   name: 'Policies',
- *   chunking: { maxSize: 1024, minSize: 100, overlap: 200 },
+ *   chunking: { maxSize: 1024, overlap: 200 },
  * })
  * ```
  */
@@ -65,7 +65,7 @@ export const RECURSIVE_RECIPES = ['plain', 'markdown', 'code'] as const
 export interface KnowledgeChunkingDecl {
   /** Largest chunk, in tokens. */
   maxSize?: number
-  /** Smallest chunk, in characters. */
+  /** @deprecated Has no effect on chunking. Accepted so existing declarations keep working. */
   minSize?: number
   /** Tokens shared by neighbouring chunks. */
   overlap?: number

@@ -14,7 +14,7 @@ import { FileParserError } from '@/lib/file-parsers/errors'
 const BENCH = process.argv[2]
 const OUT = process.argv[3]
 mkdirSync(OUT, { recursive: true })
-const chunker = new TextChunker({ chunkSize: 1024, chunkOverlap: 200, minCharactersPerChunk: 100 })
+const chunker = new TextChunker({ chunkSize: 1024, chunkOverlap: 200 })
 const filesRoot = path.join(BENCH, 'files')
 const summary: Record<string, { ok: number; error: number; typed: number }> = {}
 

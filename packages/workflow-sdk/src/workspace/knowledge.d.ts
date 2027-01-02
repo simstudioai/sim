@@ -9,7 +9,7 @@
  * export default defineKnowledgeBase({
  *   name: 'Policies',
  *   description: 'Refund and shipping policies',
- *   chunking: { maxSize: 1024, minSize: 100, overlap: 200 },
+ *   chunking: { maxSize: 1024, overlap: 200 },
  * })
  * ```
  *
@@ -23,7 +23,7 @@
 export interface KnowledgeChunking {
   /** Largest chunk, in tokens (100–4000; 1024 when omitted). */
   maxSize?: number
-  /** Smallest chunk, in characters (1–2000; 100 when omitted). */
+  /** @deprecated Has no effect on chunking. Accepted so existing declarations keep working. */
   minSize?: number
   /** Tokens neighbouring chunks share (0–500; 200 when omitted). */
   overlap?: number

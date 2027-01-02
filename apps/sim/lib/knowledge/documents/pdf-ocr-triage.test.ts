@@ -79,7 +79,6 @@ function parse(signal?: AbortSignal, workspaceId?: string) {
         'application/pdf',
         1024,
         200,
-        1,
         { userId: 'user-1', signal },
         workspaceId
       ),
@@ -126,7 +125,7 @@ describe('PDF OCR triage', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       await expect(
-        processDocument('https://example.com/image.png', 'image.png', 'image/png', 1024, 0, 1, {
+        processDocument('https://example.com/image.png', 'image.png', 'image/png', 1024, 0, {
           userId: 'user-1',
         })
       ).rejects.toMatchObject({

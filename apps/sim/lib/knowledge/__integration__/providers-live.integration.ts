@@ -1219,7 +1219,6 @@ Show a banner in the deployment UI while an Aster production change freeze is ac
           'application/pdf',
           1024,
           0,
-          1,
           { userId: ids.aliceId },
           ids.workspaceId
         ),
@@ -1248,7 +1247,6 @@ Show a banner in the deployment UI while an Aster production change freeze is ac
           'image/png',
           1024,
           0,
-          1,
           { userId: ids.aliceId },
           ids.workspaceId
         ),

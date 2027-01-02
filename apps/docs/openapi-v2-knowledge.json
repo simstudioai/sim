@@ -6471,7 +6471,8 @@
           },
           "minSize": {
             "type": "number",
-            "description": "Minimum chunk size in characters.",
+            "description": "Deprecated and has no effect. Returned for compatibility.",
+            "deprecated": true,
             "examples": [100]
           },
           "overlap": {
@@ -6573,7 +6574,8 @@
           },
           "minSize": {
             "default": 100,
-            "description": "Minimum chunk size in characters.",
+            "description": "Deprecated and has no effect. Accepted so existing requests keep working.",
+            "deprecated": true,
             "examples": [100],
             "type": "number",
             "minimum": 1,
