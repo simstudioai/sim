@@ -110,9 +110,13 @@ export function duration(ms: number | null | undefined): string {
   // The API measures runs with a high-resolution clock, so a duration arrives as
   // `9.145596999907866`. Sub-millisecond precision is noise in a terminal and
   // the raw float is wider than every other cell in the row.
-  if (ms < 1000) return `${Math.round(ms)}ms`
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
-  return `${Math.floor(ms / 60_000)}m${Math.round((ms % 60_000) / 1000)}s`
+  // Round to the precision each form shows before picking the form, so a value just
+  // under a boundary carries over instead of printing `1000ms`, `60.0s` or `1m60s`.
+  if (Math.round(ms) < 1000) return `${Math.round(ms)}ms`
+  const tenths = Math.round(ms / 100)
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)}s`
+  const seconds = Math.round(ms / 1000)
+  return `${Math.floor(seconds / 60)}m${seconds % 60}s`
 }
 
 /**
