@@ -8,6 +8,7 @@ import {
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
+import { TurnStatus } from '@/components/chat/turn-status'
 import { WorkingIndicator } from '@/components/chat/working-indicator'
 import {
   type ChatMessage,
@@ -23,6 +24,8 @@ interface ChatMessageContainerProps {
   isReplying: boolean
   /** The request is out but no reply has started. */
   isLoading: boolean
+  /** The chat's title, which the status region names as the one replying. */
+  name: string
   description?: string
 }
 
@@ -34,6 +37,7 @@ export function ChatMessageContainer({
   messages,
   isReplying,
   isLoading,
+  name,
   description,
 }: ChatMessageContainerProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -74,6 +78,13 @@ export function ChatMessageContainer({
 
   return (
     <>
+      <TurnStatus
+        isResponding={isReplying}
+        lastMessageId={lastMessage?.id}
+        outcome={turnOutcome(lastMessage, name)}
+        awaiting={null}
+        name={name}
+      />
       <div
         ref={setScroller}
         tabIndex={-1}
@@ -110,4 +121,11 @@ export function ChatMessageContainer({
       />
     </>
   )
+}
+
+/** What the status region says as a reply ends: its notice, or that it replied. */
+function turnOutcome(message: ChatMessage | undefined, name: string): string {
+  if (message?.type !== 'assistant') return ''
+  if (message.notice) return message.notice.text
+  return isMessageVisible(message) ? `${name} replied` : ''
 }

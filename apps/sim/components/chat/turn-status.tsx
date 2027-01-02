@@ -11,8 +11,8 @@ interface TurnStatusProps {
   /** The transcript's last message, so an outcome is only read for the turn that ended. */
   lastMessageId: string | undefined
   /**
-   * How the last turn ended, read live from its message (a stop marks it a render later), or `''`
-   * to say nothing (a failure, whose notice in the transcript already speaks).
+   * How the last turn ended (replied, stopped, or its failure), read live from its message (a stop
+   * marks it a render later), or `''` to say nothing.
    */
   outcome: string
   /**
@@ -20,6 +20,8 @@ interface TurnStatusProps {
    * It takes the region's place while it lasts and never moves focus.
    */
   awaiting: string | null
+  /** Who replies, as the surface names it: Sim in the app, the chat's own title when deployed. */
+  name?: string
 }
 
 /**
@@ -27,7 +29,13 @@ interface TurnStatusProps {
  * to wait for the user, and when it ends, so a screen reader hears where the turn stands and never
  * the streamed text or per-tool progress. Shared by every chat surface.
  */
-export function TurnStatus({ isResponding, lastMessageId, outcome, awaiting }: TurnStatusProps) {
+export function TurnStatus({
+  isResponding,
+  lastMessageId,
+  outcome,
+  awaiting,
+  name = 'Sim',
+}: TurnStatusProps) {
   const [wasResponding, setWasResponding] = useState(isResponding)
   const [announcement, setAnnouncement] = useState<TurnAnnouncement>({ phase: 'quiet' })
   if (isResponding !== wasResponding) {
@@ -39,7 +47,7 @@ export function TurnStatus({ isResponding, lastMessageId, outcome, awaiting }: T
   const text =
     awaiting ??
     (announcement.phase === 'responding'
-      ? 'Sim is responding'
+      ? `${name} is responding`
       : announcement.phase === 'ended' && announcement.turnId === lastMessageId
         ? outcome
         : '')

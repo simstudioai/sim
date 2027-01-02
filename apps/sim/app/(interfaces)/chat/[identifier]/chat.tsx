@@ -269,16 +269,22 @@ export default function ChatClient({ identifier }: ChatClientProps) {
     return <ChatLoadingState />
   }
 
+  const chatTitle = chatConfig.customizations?.headerText || chatConfig.title || 'Chat'
+
   return (
     <ChatViewport>
       <DesktopTitleBarLane />
-      <ChatHeader chatConfig={chatConfig} />
+      <ChatHeader
+        title={chatTitle}
+        imageUrl={chatConfig.customizations?.imageUrl || chatConfig.customizations?.logoUrl}
+      />
 
       <main className='flex min-h-0 flex-1 flex-col'>
         <ChatMessageContainer
           messages={displayMessages}
           isReplying={isBusy}
           isLoading={isLoading}
+          name={chatTitle}
           description={chatConfig.description}
         />
 

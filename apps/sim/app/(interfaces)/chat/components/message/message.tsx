@@ -1,8 +1,7 @@
 'use client'
 
 import { memo } from 'react'
-import { cn, CopyButton, FieldError } from '@sim/emcn'
-import { CircleStop } from '@sim/emcn/icons'
+import { cn, CopyButton } from '@sim/emcn'
 import { AgentStreamThinkingChrome } from '@/components/agent-stream/agent-stream-chrome'
 import type { AgentStreamToolCall } from '@/components/agent-stream/tool-call-lifecycle'
 import { ChatMarkdown } from '@/components/chat/chat-markdown'
@@ -11,6 +10,7 @@ import {
   ChatMessageAttachments,
 } from '@/components/chat/chat-message-attachments'
 import { THREAD_USER_BUBBLE_CLASS, USER_MESSAGE_TEXT_CLASS } from '@/components/chat/thread-classes'
+import { TurnNotice } from '@/components/chat/turn-notice'
 import {
   ChatFileDownload,
   ChatFileDownloadAll,
@@ -163,13 +163,10 @@ export const ClientChatMessage = memo(function ClientChatMessage({
             <ChatMarkdown content={message.content} isStreaming={message.isStreaming} />
           </div>
         )}
-        {message.notice?.kind === 'stopped' ? (
-          <div role='status' className={cn('flex items-center gap-2', hasContent && 'mt-3')}>
-            <CircleStop className='size-4 shrink-0 text-[var(--text-icon)]' />
-            <span className='text-sm text-[var(--text-muted)]'>{message.notice.text}</span>
+        {message.notice && (
+          <div className={cn(hasContent && 'mt-3')}>
+            <TurnNotice tone={message.notice.kind}>{message.notice.text}</TurnNotice>
           </div>
-        ) : (
-          <FieldError className={cn(hasContent && 'mt-3')}>{message.notice?.text}</FieldError>
         )}
       </div>
       {files.length > 0 && (
