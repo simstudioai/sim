@@ -110,8 +110,8 @@ export function ChatResourcePanel({
   const wasCollapsedRef = useRef(isResourceCollapsed)
   /**
    * Runs as the panel closes, before the browser moves focus out of the now inert panel to the
-   * page itself. Focus already on the page counts as the panel's: closing the last tab removes the
-   * focused control before this runs.
+   * page itself. Focus already on the page counts as the panel's, since closing the last tab removes
+   * the focused control before this runs, but goes only to the opener.
    */
   useLayoutEffect(() => {
     const wasCollapsed = wasCollapsedRef.current
@@ -123,11 +123,13 @@ export function ChatResourcePanel({
     const focusWasLost = !focused || focused === document.body
     if (!focusWasLost && !panelElement?.contains(focused)) return
     const opener = openerRef.current
-    const target =
-      opener && opener.getClientRects().length > 0
-        ? opener
-        : chatAreaElement?.querySelector<HTMLElement>('textarea:not([data-mothership-panel] *)')
-    target?.focus()
+    if (opener && opener.getClientRects().length > 0) {
+      opener.focus()
+      return
+    }
+    // Lost focus may not have been in the panel (a chat switch), so it never raises a keyboard.
+    if (focusWasLost) return
+    chatAreaElement?.querySelector<HTMLElement>('textarea:not([data-mothership-panel] *)')?.focus()
   }, [isResourceCollapsed])
   const summarize = useCallback(
     (message: string, filters: WorkspaceSearchFilters) => {
