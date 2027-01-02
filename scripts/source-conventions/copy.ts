@@ -158,7 +158,8 @@
  *   warning whose title reports `${a} of ${b}` (a partial result), and a `toast.success`
  *   title that reads as a sentence (`is now`, `has been`, `was`, `is off`).
  * - `toast-duration` (`sim-ui-copy.md` "Toast"), every non-test file: a toast (any form, either
- *   branch of conditional options) whose `duration` is a number literal other than `0`. The
+ *   branch of conditional options, options a local `const` holds) whose `duration` is a number
+ *   literal other than `0`. The
  *   provider already times each kind (10s for an error or warning, 5s for the rest), so a literal
  *   either repeats that default or is a deliberate hold that needs a named constant saying why.
  * - `column-header` (`sim-ui-copy.md` "Wording"): in a `…columns.ts` file under `apps/sim/app`, a
@@ -2124,15 +2125,43 @@ function findToastShapes(file: string, program: Node): Violation[] {
   return violations
 }
 
-/** The option objects a toast may receive: the argument itself, or each branch of a conditional. */
-function optionObjects(node: Node | undefined): Node[] {
+/** Each `const` initializer in the file by its local name (a name bound in several scopes keeps them all). */
+function constInitializers(program: Node): Map<string, Node[]> {
+  const bindings = new Map<string, Node[]>()
+  walk(program, (node) => {
+    if (node.type !== 'VariableDeclaration' || node.kind !== 'const') return
+    for (const declarator of node.declarations as Node[]) {
+      const id = declarator.id as Node
+      if (id.type !== 'Identifier' || !declarator.init) continue
+      const name = id.name as string
+      bindings.set(name, [...(bindings.get(name) ?? []), declarator.init as Node])
+    }
+  })
+  return bindings
+}
+
+/**
+ * The option objects a toast may receive: the argument itself, each branch of a conditional, or
+ * what a local `const` it names holds.
+ */
+function optionObjects(
+  node: Node | undefined,
+  bindings: Map<string, Node[]>,
+  seen: ReadonlySet<string> = new Set()
+): Node[] {
   const current = unwrap(node)
   if (current?.type === 'ObjectExpression') return [current]
   if (current?.type === 'ConditionalExpression') {
     return [
-      ...optionObjects(current.consequent as Node),
-      ...optionObjects(current.alternate as Node),
+      ...optionObjects(current.consequent as Node, bindings, seen),
+      ...optionObjects(current.alternate as Node, bindings, seen),
     ]
+  }
+  if (current?.type === 'Identifier') {
+    const name = current.name as string
+    if (seen.has(name)) return []
+    const next = new Set(seen).add(name)
+    return (bindings.get(name) ?? []).flatMap((init) => optionObjects(init, bindings, next))
   }
   return []
 }
@@ -2140,10 +2169,11 @@ function optionObjects(node: Node | undefined): Node[] {
 /** A toast whose `duration` is a number literal other than `0` (a default retyped, or an unnamed hold). */
 function findToastDurations(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
+  const bindings = constInitializers(program)
   walk(program, (node) => {
     const call = toastCall(node)
     if (!call) return
-    for (const options of optionObjects(call.optionsArg)) {
+    for (const options of optionObjects(call.optionsArg, bindings)) {
       const duration = unwrap(hasProperty(options, 'duration')?.value as Node | undefined)
       if (duration?.type !== 'NumericLiteral' || duration.value === 0) continue
       violations.push({

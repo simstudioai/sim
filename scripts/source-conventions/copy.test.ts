@@ -255,6 +255,18 @@ describe('toast-duration', () => {
     expect(lines(HOOK, source, 'toast-duration')).toEqual([1, 2, 3, 4, 5])
   })
 
+  it('reads options bound to a local first, including the third argument of toastError', () => {
+    const source = [
+      'const held = { duration: 5000 }',
+      'toastError("Couldn\'t add column", error, held)',
+      "const opts = { message: 'Saved', duration: 3000 }",
+      'toast(opts)',
+      'const copied = limited ? { action: upgrade } : { duration: 2000 }',
+      "toast.success('Link copied', copied)",
+    ].join('\n')
+    expect(lines(HOOK, source, 'toast-duration')).toEqual([2, 4, 6])
+  })
+
   it('leaves a persistent toast, a named duration, the defaults and non-toast durations alone', () => {
     const source = [
       'toastError("Couldn\'t save test", failure, { id, duration: 0 })',
@@ -262,6 +274,10 @@ describe('toast-duration', () => {
       "toast.info('Uploading…', { duration: 0 })",
       'toast.error("Couldn\'t move table", { description })',
       'fitViewToBounds({ padding: 0.15, duration: 600 })',
+      'const persistent = { id, duration: 0 }',
+      'toastError("Couldn\'t save test", failure, persistent)',
+      'const fit = { duration: 600 }',
+      'fitViewToBounds(fit)',
     ].join('\n')
     expect(hits(HOOK, source, 'toast-duration')).toEqual([])
   })
