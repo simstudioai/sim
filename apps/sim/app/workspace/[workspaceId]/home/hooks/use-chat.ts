@@ -324,8 +324,13 @@ interface WithdrawnSend extends SendPayload {
 export interface UseChatReturn {
   messages: ChatMessage[]
   isChatHistoryPending: boolean
-  /** Present while the chat's first read has failed, so its transcript is unknown rather than empty. */
+  /**
+   * Present while the chat's read has failed for a reason a retry can fix, so its transcript is
+   * unknown rather than empty. Absent when the server refused the read (`isChatUnavailable`).
+   */
   retryChatHistory?: () => void
+  /** The server refused the chat's read: deleted, no longer the viewer's, or signed out. */
+  isChatUnavailable: boolean
   /** The failed first read is running again. */
   isRetryingChatHistory: boolean
   isSending: boolean
@@ -1559,7 +1564,9 @@ export function useChat(
   const chatHistoryQuery = useMothershipChatHistory(resolvedChatId)
   const chatHistory = readableData(chatHistoryQuery)
   const isChatHistoryPending = chatHistoryQuery.isPending
-  const isChatHistoryLoadError = isBlockingQueryError(chatHistoryQuery)
+  const isChatHistoryBlocked = isBlockingQueryError(chatHistoryQuery)
+  const isChatUnavailable = isChatHistoryBlocked && isRefusedReadError(chatHistoryQuery.error)
+  const isChatHistoryLoadError = isChatHistoryBlocked && !isChatUnavailable
   const isChatHistoryFetching = chatHistoryQuery.isFetching
   const refetchChatHistory = chatHistoryQuery.refetch
   useMothershipChatOlderMessages(resolvedChatId, chatHistory)
@@ -6089,6 +6096,7 @@ export function useChat(
     messages,
     isChatHistoryPending,
     retryChatHistory: isChatHistoryLoadError ? retryChatHistory : undefined,
+    isChatUnavailable,
     isRetryingChatHistory: isChatHistoryLoadError && isChatHistoryFetching,
     isSending,
     error:

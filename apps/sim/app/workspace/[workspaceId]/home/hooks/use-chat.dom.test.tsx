@@ -2824,6 +2824,31 @@ describe('useChat remount send recovery', () => {
     expect(tailSignal?.aborted).toBe(true)
   })
 
+  /** A chat deleted or no longer the viewer's cannot load on a retry, so none is offered. */
+  it.each([401, 403, 404])(
+    'reports a chat whose read is refused (%s) as unavailable, with no retry',
+    async (status) => {
+      mockRequestJson.mockRejectedValue(
+        new ApiClientError({ status, message: 'Chat not found', body: null })
+      )
+      const { getResult } = renderUseChatInChat('chat-refused')
+      await waitFor(() => !getResult().isChatHistoryPending)
+      expect(getResult().isChatUnavailable).toBe(true)
+      expect(getResult().retryChatHistory).toBeUndefined()
+      expect(getResult().error).toBeNull()
+    }
+  )
+
+  it('offers a retry for a chat whose read failed for another reason', async () => {
+    mockRequestJson.mockRejectedValue(
+      new ApiClientError({ status: 503, message: 'Unavailable', body: null })
+    )
+    const { getResult } = renderUseChatInChat('chat-read-failed')
+    await waitFor(() => !getResult().isChatHistoryPending)
+    expect(getResult().isChatUnavailable).toBe(false)
+    expect(getResult().retryChatHistory).toBeDefined()
+  })
+
   /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
   it('stops reconnecting once the stream refuses the viewer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })

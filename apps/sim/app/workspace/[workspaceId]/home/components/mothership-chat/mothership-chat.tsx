@@ -14,6 +14,7 @@ import {
 } from 'react'
 import {
   Chip,
+  ChipLink,
   type ClipboardContent,
   cn,
   CopyButton,
@@ -25,7 +26,7 @@ import {
   Tooltip,
   useScrollEdges,
 } from '@sim/emcn'
-import { Calendar, Clock, TextQuote } from '@sim/emcn/icons'
+import { Calendar, Clock, Plus, TextQuote } from '@sim/emcn/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual'
 import { useParams } from 'next/navigation'
@@ -39,6 +40,7 @@ import {
 } from '@/components/chat/chat-message-attachments'
 import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
 import { TurnStatus } from '@/components/chat/turn-status'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
@@ -122,6 +124,8 @@ interface MothershipChatProps {
   /** Set when the transcript failed to load, which shows a retry in place of messages and composer. */
   onRetryLoad?: () => void
   isRetryingLoad?: boolean
+  /** Set when the chat was deleted or the viewer lost access, which shows that in place of messages and composer. */
+  chatUnavailable?: { newChatHref: string }
   isLoading?: boolean
   /** Returning false synchronously preserves the composer draft. */
   onComposerSubmit?: MothershipChatProps['onSubmit']
@@ -594,6 +598,7 @@ export function MothershipChat({
   isSending,
   onRetryLoad,
   isRetryingLoad = false,
+  chatUnavailable,
   isLoading = false,
   onSubmit,
   onComposerSubmit,
@@ -790,7 +795,7 @@ export function MothershipChat({
   })
 
   const hasMessages = messages.length > 0
-  const showsLoadError = Boolean(onRetryLoad) && !hasMessages
+  const showsLoadError = Boolean(onRetryLoad || chatUnavailable) && !hasMessages
   const scrollEdges = useScrollEdges(scrollElementRef, {
     contentRef: sizerRef,
     enabled: (!isLoading && !showsLoadError) || hasMessages,
@@ -1234,6 +1239,16 @@ export function MothershipChat({
             <div className='flex h-full'>
               <LoadingStatus>Loading chat…</LoadingStatus>
             </div>
+          ) : chatUnavailable && showsLoadError ? (
+            <EmptyState
+              title='This chat is unavailable'
+              inset='page'
+              action={
+                <ChipLink href={chatUnavailable.newChatHref} leftIcon={Plus}>
+                  New chat
+                </ChipLink>
+              }
+            />
           ) : onRetryLoad && showsLoadError ? (
             <ResourceLoadError
               message="Couldn't load chat"
