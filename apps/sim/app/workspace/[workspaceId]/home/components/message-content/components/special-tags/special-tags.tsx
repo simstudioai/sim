@@ -13,11 +13,7 @@ import {
 import {
   ChipLink,
   cn,
-  DisclosureChevron,
-  Expandable,
-  ExpandableContent,
   FieldError,
-  focusRingOutsetClass,
   isImeKeyEvent,
   SecretReveal,
   toast,
@@ -79,6 +75,7 @@ import {
   QuestionDisplay,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/question'
 import { ResourceMention } from '@/app/workspace/[workspaceId]/home/components/message-content/components/resource-mention'
+import { SuggestedFollowUps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/suggested-follow-ups'
 import {
   CredentialWorkspaceHost,
   useCredentialWorkspaceId,
@@ -1799,7 +1796,12 @@ export function SpecialTags({
     case 'thinking':
       return null
     case 'options':
-      return <OptionsDisplay data={segment.data} onSelect={onOptionSelect} />
+      return (
+        <SuggestedFollowUps
+          items={Object.values(segment.data).map(({ title }) => ({ value: title, label: title }))}
+          onSelect={onOptionSelect}
+        />
+      )
     case 'usage_upgrade':
       return <UsageUpgradeDisplay data={segment.data} />
     case 'credential':
@@ -1831,72 +1833,6 @@ export function SpecialTags({
     default:
       return null
   }
-}
-
-interface OptionsDisplayProps {
-  data: OptionsTagData
-  onSelect?: (id: string) => void
-}
-
-function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
-  const disabled = !onSelect
-  const [collapsedByUser, setCollapsedByUser] = useState(false)
-  // When interactive (not disabled), always expanded. When disabled, the user can toggle.
-  const expanded = !disabled || !collapsedByUser
-  const entries = Object.entries(data)
-
-  if (entries.length === 0) return null
-
-  return (
-    <div>
-      {disabled ? (
-        <button
-          type='button'
-          onClick={() => setCollapsedByUser((prev) => !prev)}
-          aria-expanded={expanded}
-          className={cn('flex items-center gap-2 rounded-sm', focusRingOutsetClass)}
-        >
-          <span className='text-caption leading-4.5 text-[var(--text-muted)]'>
-            Suggested follow-ups
-          </span>
-          <DisclosureChevron expanded={expanded} />
-        </button>
-      ) : (
-        <span className='block text-caption leading-4.5 text-[var(--text-muted)]'>
-          Suggested follow-ups
-        </span>
-      )}
-      <Expandable expanded={expanded}>
-        <ExpandableContent className='mt-2'>
-          <div className='flex flex-col'>
-            {entries.map(([key, value], i) => {
-              const title = value.title
-
-              return (
-                <button
-                  key={key}
-                  type='button'
-                  disabled={disabled}
-                  onClick={() => onSelect?.(title)}
-                  className={cn(
-                    INTERACTION_CARD_ROW_CLASSES,
-                    disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-hover)]',
-                    i > 0 && 'mt-0.5'
-                  )}
-                >
-                  <div className='flex size-4 shrink-0 items-center justify-center'>
-                    <span className='text-sm text-[var(--text-icon)]'>{i + 1}</span>
-                  </div>
-                  <span className='flex-1 text-sm text-[var(--text-primary)]'>{title}</span>
-                  <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
-                </button>
-              )
-            })}
-          </div>
-        </ExpandableContent>
-      </Expandable>
-    </div>
-  )
 }
 
 function fallbackWorkspaceResourceTitle(type: WorkspaceResourceTagType): string {
