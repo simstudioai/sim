@@ -32,17 +32,26 @@
  * - `hover-scale` (`sim-styling.md` "Tailwind" 4): a hover variant (`hover:`, `hover-hover:`,
  *   `group-hover…:`) that scales, translates or blurs. Hover feedback is a tint, not motion; `active:scale-`
  *   press feedback is not counted.
- * - `transition-all` (`sim-styling.md` "Tailwind" 4): the `transition-all` class, under any
+ * - `transition-all` (`sim-styling.md` "Tailwind" 4): the `transition-all` class, or the bare
+ *   `transition` class (colours, opacity, shadow, transform and filter at once), under any
  *   variant. It animates whatever else changes on the element (a border width, a layout size, a
- *   colour set by another state), so a transition names its properties. Read in UI modules, the
+ *   colour set by another state), so a transition names its properties. A string that is just
+ *   `'transition'` is a value (a prop or a CSS property name), not a class list. Read in UI modules, the
  *   shells, emcn's own source and the canvas renderer.
  * - `press-scale` (`sim-styling.md` "Tailwind" 4): a scale behind an `active:` variant outside
  *   emcn. Press feedback is emcn's `pressScaleClass` (97%, never while disabled, none under reduced
  *   motion), so every pressable control sinks the same way. Read in UI modules, the shells and the
  *   canvas renderer.
+ * - `press-scale-bare` (`sim-styling.md` "Tailwind" 4): `pressScaleClass` on a bare control: in a
+ *   class list (the arguments of one call such as `cn(…)`, one array, or one template) that also
+ *   says `bg-transparent`, or on an emcn `Button` whose literal `variant` (or any branch of a
+ *   conditional one) is `ghost` or `quiet` and whose class gives it no fill at rest. Only a filled
+ *   control sinks when pressed; a bare one answers with its tint, as emcn's own `ghost` and `quiet`
+ *   do. Read where `press-scale` reads.
  * - `raw-easing` (`sim-styling.md` "Tailwind" 5): the `ease-in` class, a class token whose
  *   arbitrary value holds a `cubic-bezier(` (`ease-[…]`, `[transition-timing-function:…]`), or a
- *   framer-motion `ease:` written as an array or a named curve. Motion takes one of two curves,
+ *   framer-motion `ease:` written as an array, a named curve, or a curve array the file declares
+ *   itself (`const E = [0.4, 0, 0.2, 1]`; `ease: E`). Motion takes one of two curves,
  *   `--ease-out`/`EASE_OUT` and `--ease-in-out`/`EASE_IN_OUT`, so every surface moves alike;
  *   `ease-in` starts slow and makes a response feel late. A constant-speed `ease: 'linear'` (a
  *   loop) and plain CSS text in a string are not counted. Read in UI modules, the shells, emcn's
@@ -56,9 +65,11 @@
  *   (translucent, no ink override), so a second selection colour is deleted, not re-tokened. Read
  *   in UI modules, the shells and emcn's own source.
  * - `arbitrary-spacing` (`sim-styling.md` "Never"; ratcheted): a spacing or size utility with an
- *   arbitrary pixel value (`gap-[8px]`, `w-[354px]`, `-mt-[2px]`, `max-h-[320px]`). Tailwind v4's
- *   spacing scale has a step for every multiple of 0.25 (4px per unit), so each whole-pixel value
- *   is a scale class (`w-[354px]` → `w-88.5`, `1px` → `px`). Read in UI modules, the shells and
+ *   arbitrary whole-pixel value (`gap-[8px]`, `w-[354px]`, `-mt-[2px]`, `max-h-[320px]`), or a rem
+ *   value that is a whole number of pixels at 16px (`min-w-[4.5rem]`). Tailwind v4's spacing scale
+ *   has a step for every multiple of 0.25 (4px per unit), so each whole-pixel value is a scale
+ *   class (`w-[354px]` → `w-88.5`, `min-w-[4.5rem]` → `min-w-18`, `1px` → `px`); a fractional
+ *   pixel (`px-[0.2rem]`) has no step and is left alone. Read in UI modules, the shells and
  *   emcn's own source.
  * - `inline-link` (`sim-styling.md` "Color Tokens"): a class token `underline`, at rest or behind
  *   a hover variant. An inline link is emcn's `textLinkClass` (a row's title link
@@ -66,7 +77,8 @@
  *   (`[&_a]:underline` in a markdown renderer, `[&::highlight(…)]:underline` on a find mark) and
  *   a `focus-visible:underline` focus mark are not counted. UI modules and the shells only.
  * - `stock-leading` (`sim-styling.md` "Type, spacing, radii, shadows"): Tailwind's stock
- *   `leading-tight|snug|normal|relaxed|loose` or a unitless `leading-[1.5]`. Line height is on the
+ *   `leading-tight|snug|normal|relaxed|loose`, a unitless `leading-[1.5]`, or a pixel value the
+ *   scale names (`leading-[20px]`: 20, 21, 22, 24 and 28px; `check:source-text` owns 18px). Line height is on the
  *   scale (`leading-4.5`, `leading-5`, `leading-5.25`, `leading-6`, `leading-7`, `leading-body`);
  *   `leading-none` (a glyph's box) is allowed. A mention chip that must scale with the heading it
  *   sits in keeps its unitless leading (`STOCK_LEADING_EXEMPT`). Read in UI modules, the shells
@@ -84,6 +96,7 @@
  *   modules, the shells and emcn's own source.
  */
 import {
+  attributeExpression,
   attributeNamed,
   type Check,
   classTokens,
@@ -118,11 +131,13 @@ const FIXES = {
   'hover-scale':
     'Hover feedback is the `--surface-hover` tint with `transition-colors`; drop the hover scale, translate or blur (.claude/rules/sim-styling.md "Tailwind" 4).',
   'transition-all':
-    'Name the properties that change: `transition-colors`, `transition-opacity`, `transition-[opacity,scale]` (Tailwind v4 `scale-*`/`translate-*` write `scale`/`translate`, not `transform`). `transition-all` also animates a border width or a layout size that should jump (.claude/rules/sim-styling.md "Tailwind" 4).',
+    'Name the properties that change (never `transition-all` or a bare `transition`): `transition-colors`, `transition-opacity`, `transition-[opacity,scale]` (Tailwind v4 `scale-*`/`translate-*` write `scale`/`translate`, not `transform`). `transition-all` also animates a border width or a layout size that should jump (.claude/rules/sim-styling.md "Tailwind" 4).',
   'raw-easing':
     'Use `ease-out` / `EASE_OUT` for a surface entering or leaving, `ease-in-out` / `EASE_IN_OUT` for something moving on screen; never a literal curve or `ease-in` (.claude/rules/sim-styling.md "Tailwind" 5).',
   'press-scale':
     'Use `pressScaleClass` from `@sim/emcn` (with `scale` in the transition list), or a `Chip`/`Button` variant that already takes it; a bare or full-width control answers a press with its tint (.claude/rules/sim-styling.md "Tailwind" 4).',
+  'press-scale-bare':
+    'Drop `pressScaleClass` (and `scale` from the transition list): a bare control (`bg-transparent`, a `ghost` or `quiet` Button) answers a press with its tint; only a filled control sinks (.claude/rules/sim-styling.md "Tailwind" 4).',
   'selection-colour':
     'Delete the selection override: text selection is the global `::selection` (`--selection-muted`, no ink override) in apps/sim/app/_styles/globals.css, the same on every surface (.claude/rules/sim-styling.md "Color Tokens").',
   'arbitrary-spacing':
@@ -130,7 +145,7 @@ const FIXES = {
   'inline-link':
     'Use `textLinkClass` from `@sim/emcn` for a link in text (blue, underlined on hover, the outset focus ring), or `titleLinkClass` for a row\'s title that opens its page (.claude/rules/sim-styling.md "Color Tokens").',
   'stock-leading':
-    'Use the line-height scale: `leading-4.5` (12px captions), `leading-5`, `leading-5.25`, `leading-6`, `leading-7`, `leading-body` (14px prose); `leading-none` for a glyph box (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+    'Use the line-height scale: `leading-4.5` (12px captions, 18px), `leading-5` (20px), `leading-5.25` (21px), `leading-6` (24px), `leading-7` (28px), `leading-body` (14px prose, 22px); `leading-none` for a glyph box (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
   'scrim-colour':
     'A backdrop dims with `bg-[var(--scrim)]` (`bg-[var(--scrim-media)]` behind a photo or video), never a raw `bg-black/…` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
   'disclosure-chevron':
@@ -322,7 +337,7 @@ const ARBITRARY_RADIUS_SHADOW =
 
 /** Spacing and size utilities: padding, margin, gap, space, inset and the box dimensions. */
 const ARBITRARY_SPACING =
-  /^-?(?:[pm][trblxyse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|start|end|size|(?:min-|max-)?[wh]|basis|scroll-[pm][trblxyse]?)-\[(\d+)px\]$/
+  /^-?(?:[pm][trblxyse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|start|end|size|(?:min-|max-)?[wh]|basis|scroll-[pm][trblxyse]?)-\[(\d*\.?\d+)(px|rem)\]$/
 
 /** The scale class for an arbitrary pixel value: `w-[354px]` → `w-88.5`, `h-[1px]` → `h-px`. */
 function spacingStep(utility: string, pixels: string): string {
@@ -330,14 +345,17 @@ function spacingStep(utility: string, pixels: string): string {
   return utility.replace(/\[[^\]]+\]$/, step === 0.25 ? 'px' : String(step))
 }
 
-/** Spacing and size utilities set to a whole-pixel literal, each with its scale class. */
+/** Spacing and size utilities set to a whole-pixel literal (`Npx`, or `Nrem` at 16px), each with its scale class. */
 function findArbitrarySpacing(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   for (const { text, line } of stringChunks(program)) {
     for (const { token, line: tokenLine } of classTokens(text, line)) {
       const utility = utilityOf(token)
-      const pixels = ARBITRARY_SPACING.exec(utility)?.[1]
-      if (!pixels) continue
+      const match = ARBITRARY_SPACING.exec(utility)
+      if (!match) continue
+      const pixels = String(Number(match[1]) * (match[2] === 'rem' ? 16 : 1))
+      // A fractional pixel (`px-[0.2rem]` is 3.2px) has no step on the scale.
+      if (!Number.isInteger(Number(pixels))) continue
       violations.push({
         rule: 'arbitrary-spacing',
         file,
@@ -397,6 +415,18 @@ function findClassTokenRules(file: string, program: Node): Violation[] {
 const AT_REST_OR_HOVER = /^(?:(?:hover|hover-hover|group-hover(?:\/[\w-]+)?):)*$/
 
 const STOCK_LEADING = /^leading-(?:tight|snug|normal|relaxed|loose|\[\d*\.?\d+\])$/
+
+/**
+ * Pixel line heights the scale names: `leading-[20px]` is `leading-5`. `leading-[18px]` is
+ * `check:source-text`'s, everywhere, so a line fails one audit, not two.
+ */
+const SCALE_LEADING_PIXELS = new Set(['20', '21', '22', '24', '28'])
+
+const isOffScaleLeading = (token: string) => {
+  const utility = utilityOf(token)
+  const pixels = /^leading-\[(\d+)px\]$/.exec(utility)?.[1]
+  return STOCK_LEADING.test(utility) || (pixels !== undefined && SCALE_LEADING_PIXELS.has(pixels))
+}
 
 /** An inline mention chip in the rich markdown editor sizes with the heading or paragraph it sits in. */
 const STOCK_LEADING_EXEMPT = new Set([
@@ -507,18 +537,135 @@ const isRawEasingClass = (token: string) => {
   return utility === 'ease-in' || ARBITRARY_CURVE.test(utility)
 }
 
-/** A framer-motion `ease:` written as a curve array or a named curve instead of a shared constant. */
+/**
+ * A framer-motion `ease:` written as a curve array or a named curve instead of a shared constant,
+ * or bound to a curve array the file declares itself (`const E = [0.4, 0, 0.2, 1]`; `ease: E`).
+ */
 function findRawFramerEases(file: string, program: Node): Violation[] {
+  const localCurves = new Set<string>()
+  walk(program, (node) => {
+    const id = node.id as Node | undefined
+    if (
+      node.type === 'VariableDeclarator' &&
+      id?.type === 'Identifier' &&
+      unwrap(node.init as Node)?.type === 'ArrayExpression'
+    ) {
+      localCurves.add(id.name as string)
+    }
+  })
   const violations: Violation[] = []
   walk(program, (node) => {
     if (node.type !== 'ObjectProperty' || propertyKeyName(node) !== 'ease') return
     const value = unwrap(node.value as Node)
+    if (value?.type === 'Identifier' && localCurves.has(value.name as string)) {
+      violations.push({
+        rule: 'raw-easing',
+        file,
+        line: lineOf(node),
+        detail: `ease: ${value.name}`,
+      })
+      return
+    }
     const name = stringValue(value)
     if (value?.type !== 'ArrayExpression' && (name === undefined || name === 'linear')) return
     const detail = name === undefined ? 'ease: […]' : `ease: '${name}'`
     violations.push({ rule: 'raw-easing', file, line: lineOf(node), detail })
   })
   return violations
+}
+
+const PRESS_SCALE_CLASS = 'pressScaleClass'
+
+/** The emcn `Button` variants that draw no fill of their own. */
+const BARE_BUTTON_VARIANTS = new Set(['ghost', 'quiet'])
+
+/** `pressScaleClass` as the value itself or one outcome of `a && b` / `a ? b : c`. */
+function yieldsPressScale(node: Node | undefined): boolean {
+  const current = unwrap(node)
+  if (!current) return false
+  if (current.type === 'Identifier') return current.name === PRESS_SCALE_CLASS
+  if (current.type === 'LogicalExpression') return yieldsPressScale(current.right as Node)
+  if (current.type === 'ConditionalExpression') {
+    return (
+      yieldsPressScale(current.consequent as Node) || yieldsPressScale(current.alternate as Node)
+    )
+  }
+  return false
+}
+
+/** The class tokens of a class list that apply at rest, with no variant. */
+function restingUtilities(container: Node): string[] {
+  return stringChunks(container)
+    .flatMap(({ text, line }) => classTokens(text, line))
+    .filter(({ token }) => variantPrefixOf(token) === '')
+    .map(({ token }) => utilityOf(token))
+}
+
+/** The literal values a `variant` can take: a string, or each literal branch of a conditional. */
+function variantOutcomes(node: Node | undefined): string[] {
+  const current = unwrap(node)
+  if (!current) return []
+  if (current.type === 'ConditionalExpression') {
+    return [
+      ...variantOutcomes(current.consequent as Node),
+      ...variantOutcomes(current.alternate as Node),
+    ]
+  }
+  if (current.type === 'LogicalExpression') {
+    return [...variantOutcomes(current.left as Node), ...variantOutcomes(current.right as Node)]
+  }
+  const text = stringValue(current)
+  return text === undefined ? [] : [text]
+}
+
+/**
+ * `pressScaleClass` on a bare control: beside `bg-transparent` in one class list, or on a `ghost`
+ * or `quiet` Button whose class sets no fill at rest (a tinted close button keeps its press).
+ */
+function findBarePressScales(file: string, program: Node): Violation[] {
+  const violations = new Map<number, Violation>()
+  const flag = (line: number, detail: string) => {
+    if (!violations.has(line)) {
+      violations.set(line, { rule: 'press-scale-bare', file, line, detail })
+    }
+  }
+  walk(program, (node) => {
+    const members =
+      node.type === 'CallExpression'
+        ? (node.arguments as Node[])
+        : node.type === 'ArrayExpression'
+          ? (node.elements as Node[])
+          : node.type === 'TemplateLiteral'
+            ? (node.expressions as Node[])
+            : undefined
+    const press = members?.find(yieldsPressScale)
+    if (press && restingUtilities(node).includes('bg-transparent')) {
+      flag(lineOf(press), 'pressScaleClass with bg-transparent')
+      return
+    }
+    if (node.type !== 'JSXElement' || jsxElementName(node) !== 'Button') return
+    const className = attributeNamed(node, 'className')
+    let pressLine: number | undefined
+    walk(className, (part) => {
+      if (
+        pressLine === undefined &&
+        part.type === 'Identifier' &&
+        part.name === PRESS_SCALE_CLASS
+      ) {
+        pressLine = lineOf(part)
+      }
+    })
+    if (pressLine === undefined || !className) return
+    const variant = attributeExpression(attributeNamed(node, 'variant'))
+    const bare = variantOutcomes(variant).find((outcome) => BARE_BUTTON_VARIANTS.has(outcome))
+    if (!bare) return
+    const filled = restingUtilities(className).some(
+      (utility) =>
+        utility.startsWith('bg-') && utility !== 'bg-transparent' && utility !== 'bg-none'
+    )
+    if (!filled) flag(pressLine, `Button variant '${bare}' with pressScaleClass`)
+  })
+  return [...violations.values()].sort((a, b) => a.line - b.line)
 }
 
 const CHECKS: Array<Check<StylingRule>> = [
@@ -555,7 +702,7 @@ const CHECKS: Array<Check<StylingRule>> = [
     find: (f, program) => findSelectionColours(f.path, program),
   },
   {
-    wants: (f) => (f.styled || f.chrome) && /-\[\d+px\]/.test(f.source),
+    wants: (f) => (f.styled || f.chrome) && /-\[\d*\.?\d+(?:px|rem)\]/.test(f.source),
     find: (f, program) => findArbitrarySpacing(f.path, program),
   },
   {
@@ -567,8 +714,7 @@ const CHECKS: Array<Check<StylingRule>> = [
       (f.styled || f.chrome) &&
       !STOCK_LEADING_EXEMPT.has(f.path) &&
       /leading-(?:tight|snug|normal|relaxed|loose|\[\d*\.?\d)/.test(f.source),
-    find: (f, program) =>
-      findTokens(f.path, program, 'stock-leading', (token) => STOCK_LEADING.test(utilityOf(token))),
+    find: (f, program) => findTokens(f.path, program, 'stock-leading', isOffScaleLeading),
   },
   {
     wants: (f) =>
@@ -589,13 +735,15 @@ const CHECKS: Array<Check<StylingRule>> = [
   {
     wants: (f) =>
       (f.styled || f.chrome || (RENDERER_MODULE.test(f.path) && !f.test)) &&
-      f.source.includes('transition-all'),
+      /\btransition(?:-all)?\b(?!-)/.test(f.source),
     find: (f, program) =>
       findTokens(
         f.path,
         program,
         'transition-all',
-        (token) => utilityOf(token) === 'transition-all'
+        (token, text) =>
+          utilityOf(token) === 'transition-all' ||
+          (utilityOf(token) === 'transition' && text.trim() !== 'transition')
       ),
   },
   {
@@ -618,6 +766,12 @@ const CHECKS: Array<Check<StylingRule>> = [
         (token) =>
           PRESS_VARIANT.test(variantPrefixOf(token)) && SCALE_UTILITY.test(utilityOf(token))
       ),
+  },
+  {
+    wants: (f) =>
+      (f.styled || (RENDERER_MODULE.test(f.path) && !f.test)) &&
+      f.source.includes(PRESS_SCALE_CLASS),
+    find: (f, program) => findBarePressScales(f.path, program),
   },
 ]
 

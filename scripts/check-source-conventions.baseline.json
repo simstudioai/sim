@@ -1193,6 +1193,7 @@
   "ime-key-guard": {},
   "transition-all": {},
   "press-scale": {},
+  "press-scale-bare": {},
   "raw-easing": {},
   "disclosure-chevron": {},
   "smooth-scroll": {}
