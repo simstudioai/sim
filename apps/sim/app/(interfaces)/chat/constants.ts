@@ -1,3 +1,5 @@
+import { RESPONSE_STOPPED } from '@/components/chat/turn-notice'
+
 /**
  * Combined size of one message's attachments. They are sent as base64, which adds a third, inside
  * a request body the server caps at 10 MB (`PROXY_CLIENT_MAX_BODY_BYTES`). Encoded, 7 MB leaves
@@ -13,7 +15,7 @@ export const CHAT_ERROR_MESSAGES = {
 } as const
 
 /** The one notice that is not a failure: the visitor stopped the reply themselves. */
-export const CHAT_STOPPED_NOTICE = { kind: 'stopped', text: 'Stopped by user' } as const
+export const CHAT_STOPPED_NOTICE = { kind: 'stopped', text: RESPONSE_STOPPED } as const
 
 /** The notice on a reply that broke off partway. */
 export const CHAT_INCOMPLETE_NOTICE = {
