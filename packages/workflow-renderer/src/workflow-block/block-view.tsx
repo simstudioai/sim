@@ -35,7 +35,8 @@ import {
   type WorkflowBorderCursorHandle,
   type WorkflowBorderPort,
 } from './border'
-import { BADGE_BUTTON_CLASS, ChildWorkflowDeployBadge } from './child-deploy-badge'
+import { BadgeButton } from './badge-button'
+import { ChildWorkflowDeployBadge } from './child-deploy-badge'
 import {
   getCursorBranchSourceHandleId,
   getCursorSourceHandleId,
@@ -799,19 +800,11 @@ export function WorkflowBlockView({
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
                   {canFixSunset ? (
-                    <button
-                      type='button'
-                      className={BADGE_BUTTON_CLASS}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onFixSunset?.()
-                      }}
-                      onKeyDown={(e) => e.stopPropagation()}
-                    >
+                    <BadgeButton onClick={() => onFixSunset?.()}>
                       <Badge variant={sunsetStatus === 'deprecated' ? 'red' : 'amber'} dot>
                         {sunsetStatus}
                       </Badge>
-                    </button>
+                    </BadgeButton>
                   ) : (
                     <Badge
                       variant={sunsetStatus === 'deprecated' ? 'red' : 'amber'}
@@ -844,19 +837,11 @@ export function WorkflowBlockView({
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
                   {onReactivateSchedule ? (
-                    <button
-                      type='button'
-                      className={BADGE_BUTTON_CLASS}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onReactivateSchedule()
-                      }}
-                      onKeyDown={(e) => e.stopPropagation()}
-                    >
+                    <BadgeButton onClick={() => onReactivateSchedule()}>
                       <Badge variant='amber' dot>
                         disabled
                       </Badge>
-                    </button>
+                    </BadgeButton>
                   ) : (
                     <Badge variant='amber' dot>
                       disabled
@@ -896,19 +881,11 @@ export function WorkflowBlockView({
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
                   {onReactivateWebhook ? (
-                    <button
-                      type='button'
-                      className={BADGE_BUTTON_CLASS}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onReactivateWebhook()
-                      }}
-                      onKeyDown={(e) => e.stopPropagation()}
-                    >
+                    <BadgeButton onClick={() => onReactivateWebhook()}>
                       <Badge variant='amber' dot>
                         disabled
                       </Badge>
-                    </button>
+                    </BadgeButton>
                   ) : (
                     <Badge variant='amber' dot>
                       disabled
