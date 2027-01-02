@@ -681,22 +681,17 @@ const TerminalView = memo(function TerminalView({
           className='min-w-0 flex-1 px-1.5 text-[var(--text-muted)] text-sm'
         />
         {addsToChat && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                type='button'
-                variant='quiet'
-                size='icon'
-                aria-label='Add selection to chat'
-                disabled={!hasSelection}
-                disabledReason={SELECT_TEXT_FIRST}
-                onClick={() => addToChat(readSelection())}
-              >
-                <Blimp className='size-4' />
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content>Add selection to chat</Tooltip.Content>
-          </Tooltip.Root>
+          <Button
+            type='button'
+            variant='quiet'
+            size='icon'
+            aria-label='Add selection to chat'
+            disabled={!hasSelection}
+            disabledReason={SELECT_TEXT_FIRST}
+            onClick={() => addToChat(readSelection())}
+          >
+            <Blimp className='size-4' />
+          </Button>
         )}
         <DropdownMenu
           open={toolbarMenuOpen}
