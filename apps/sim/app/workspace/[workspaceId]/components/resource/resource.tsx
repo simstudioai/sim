@@ -506,8 +506,14 @@ const ResourceTable = memo(function ResourceTable({
 
   const showEmptyState = rows.length === 0 && Boolean(emptyState)
 
-  /** Known only once every page is in and an empty list shows its line rather than loading. */
-  const resultCount = hasMore || (rows.length === 0 && !emptyState) ? null : rows.length
+  /**
+   * Known only when every result is on screen: no more pages to load, not split across numbered
+   * pages (whose total this table never sees), and an empty list showing its line rather than loading.
+   */
+  const resultCount =
+    hasMore || (pagination && pagination.totalPages > 1) || (rows.length === 0 && !emptyState)
+      ? null
+      : rows.length
   const setResultCount = useContext(SetResultCountContext)
   useEffect(() => {
     setResultCount?.(resultCount)
