@@ -77,10 +77,12 @@ interface MessageSourcesProps {
   sources: readonly SourceTagData[]
   /** Opens the chat's Sources tab; surfaces without a resource panel leave it out. */
   onViewAll?: () => void
+  /** The chip leads the actions row, so its mark sits on the reply's text edge. */
+  leading: boolean
 }
 
 /** The reply's cited documents behind one chip in its action row, on every chat surface. */
-function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
+function MessageSources({ sources, onViewAll, leading }: MessageSourcesProps) {
   const [open, setOpen] = useState(false)
   const label = countLabel(sources.length, 'source')
   return (
@@ -88,7 +90,12 @@ function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
           <PopoverTrigger asChild>
-            <Chip size='sm' leftIcon={BookOpen} aria-label={label}>
+            <Chip
+              size='sm'
+              leftIcon={BookOpen}
+              aria-label={label}
+              edge={leading ? 'start' : undefined}
+            >
               {sources.length}
             </Chip>
           </PopoverTrigger>
@@ -1181,10 +1188,11 @@ function MessageContentInner({
         !hasActivityIndicator))
 
   const actionsRow = (
-    <div className='-ml-1.5 flex items-center gap-0.5'>
+    <div className='flex items-center gap-0.5'>
       {actions}
       {sources.length > 0 && (
         <MessageSources
+          leading={!actions}
           sources={sources}
           onViewAll={
             messageId && onViewSources ? () => onViewSources(messageId, imageRequestId) : undefined
