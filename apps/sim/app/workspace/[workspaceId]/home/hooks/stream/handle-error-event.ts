@@ -1,20 +1,13 @@
-import { mothershipErrorText } from '@/lib/mothership/chat/error-tag'
-import type { PersistedStreamEventEnvelope } from '@/lib/mothership/request/session/contract'
 import type { StreamLoopContext } from '@/app/workspace/[workspaceId]/home/hooks/stream/stream-context'
 
-type ErrorEvent = Extract<PersistedStreamEventEnvelope, { type: 'error' }>
-
 /**
- * The inline error tag is folded into the model by `reduceEvent` (scoped to the
- * erroring lane). This handler owns the side effects: flag the stream error and
- * surface the message, then flush the serialized snapshot.
+ * The inline error tag is folded into the model by `reduceEvent` (scoped to the erroring lane), and
+ * the transcript shows it as the turn's failure notice, with `Try again`. This handler owns the side
+ * effects: flag the stream error, then flush the serialized snapshot. It raises no toast: the
+ * failure is already on screen where it happened.
  */
-export function handleErrorEvent(ctx: StreamLoopContext, parsed: ErrorEvent): void {
-  const { state, ops, deps } = ctx
+export function handleErrorEvent(ctx: StreamLoopContext): void {
+  const { state, ops } = ctx
   state.sawStreamError = true
-  deps.setError({
-    title: "Couldn't get response",
-    description: mothershipErrorText(parsed.payload),
-  })
   ops.flush()
 }

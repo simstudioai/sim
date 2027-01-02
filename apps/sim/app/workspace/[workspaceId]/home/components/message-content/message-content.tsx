@@ -19,9 +19,10 @@ import {
   PopoverTrigger,
   Tooltip,
 } from '@sim/emcn'
-import { BookOpen, CircleStop, Eye } from '@sim/emcn/icons'
+import { BookOpen, Eye, RefreshCw } from '@sim/emcn/icons'
 import { isPlainRecord } from '@sim/utils/object'
 import { useAssistantActionLayout } from '@/components/assistant-actions'
+import { RESPONSE_STOPPED, TurnNotice } from '@/components/chat/turn-notice'
 import { WorkingIndicator } from '@/components/chat/working-indicator'
 import { countLabel } from '@/lib/core/utils/count-label'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
@@ -59,6 +60,7 @@ import { WatchActivity } from '@/app/workspace/[workspaceId]/home/components/mes
 import { collectMessageSources } from '@/app/workspace/[workspaceId]/home/components/message-content/message-sources'
 import { resolveMessageCitations } from '@/app/workspace/[workspaceId]/home/components/message-content/resolve-citations'
 import { indexSourcesByUrl } from '@/app/workspace/[workspaceId]/home/components/message-content/sources-by-url'
+import { splitTrailingTurnError } from '@/app/workspace/[workspaceId]/home/components/message-content/turn-error'
 import { resolveToolDisplayTitle } from '@/app/workspace/[workspaceId]/home/hooks/stream/stream-helpers'
 import { useToolResourceTitles } from '@/app/workspace/[workspaceId]/home/hooks/use-tool-resource-titles'
 import type {
@@ -1045,6 +1047,8 @@ interface MessageContentProps {
   onOptionSelect?: (id: string) => void
   onQuestionDismiss?: () => void
   onPhaseChange?: (phase: MessagePhase) => void
+  /** Resends the turn's question; the latest turn passes it, shown only when the turn failed. */
+  onRetry?: () => void
   /**
    * The message's actions row (copy/thumbs). Rendered here, in the thinking
    * slot's position, so at settle the shimmer and the actions trade places in
@@ -1070,6 +1074,7 @@ function MessageContentInner({
   onOptionSelect,
   onQuestionDismiss,
   onPhaseChange,
+  onRetry,
   actions,
 }: MessageContentProps) {
   const { onWorkspaceResourceSelect, onViewSources } = useChatSurface()
@@ -1099,15 +1104,26 @@ function MessageContentInner({
   }, [])
   const [isStreamIdle, setIsStreamIdle] = useState(false)
 
-  const segments = useMemo<MessageSegment[]>(
-    () =>
+  /**
+   * A failure the turn ended on leaves its text for the tail, where it reads as the turn's outcome
+   * and can offer `Try again`.
+   */
+  const { segments, turnError } = useMemo(() => {
+    const all: MessageSegment[] =
       parsed.length > 0
         ? parsed
         : cited.fallbackContent?.trim()
           ? [{ type: 'text', id: 'text-fallback', content: cited.fallbackContent }]
-          : [],
-    [parsed, cited.fallbackContent]
-  )
+          : []
+    const last = all.at(-1)
+    const error = last?.type === 'text' ? splitTrailingTurnError(last.content) : null
+    if (!last || !error) return { segments: all, turnError: null }
+    const before = all.slice(0, -1)
+    return {
+      segments: error.content.trim() ? [...before, { ...last, content: error.content }] : before,
+      turnError: error.message,
+    }
+  }, [parsed, cited.fallbackContent])
   /**
    * Collected from the segments that render, not the raw blocks: that is the
    * same text the inline chips come from, so the footer agrees with them — it
@@ -1170,7 +1186,7 @@ function MessageContentInner({
   const thinkingExpanded =
     !awaitingInteraction && phase !== 'settled' && lastSegment?.type !== 'stopped'
 
-  if (segments.length === 0 && !isLast) return null
+  if (segments.length === 0 && !isLast && !turnError) return null
 
   // A mid-stream special tag renders nothing until complete, so its bytes are a
   // wait, not output — the shimmer bridges it without the quiet-period delay.
@@ -1303,14 +1319,28 @@ function MessageContentInner({
       ) : // The settled tail takes the slot's place in the SAME render and at the
       // SAME extent (TAIL_REGION_CLASSES), so the swap is height-neutral by
       // construction — no reflow for the pinned scroller to absorb. A stopped
-      // turn instead stacks compact natural rows (8px gaps, no 24px boxes):
+      // or failed turn instead stacks compact natural rows (8px gaps, no 24px boxes):
       // its extra height is glided-in growth either way, so only the
       // shimmer-swap occupant needs the fixed extent.
-      lastSegment?.type === 'stopped' ? (
+      lastSegment?.type === 'stopped' || turnError ? (
         <>
-          <div className='mt-2 flex items-center gap-2'>
-            <CircleStop className='size-4 shrink-0 text-[var(--text-icon)]' />
-            <span className='text-sm text-[var(--text-muted)]'>Stopped by user</span>
+          <div className='mt-2'>
+            {turnError ? (
+              <TurnNotice
+                tone='error'
+                action={
+                  onRetry && (
+                    <Chip size='sm' leftIcon={RefreshCw} onClick={onRetry}>
+                      Try again
+                    </Chip>
+                  )
+                }
+              >
+                {turnError}
+              </TurnNotice>
+            ) : (
+              <TurnNotice tone='stopped'>{RESPONSE_STOPPED}</TurnNotice>
+            )}
           </div>
           {actions && <div className='mt-2'>{actionsRow}</div>}
         </>

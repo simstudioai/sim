@@ -32,6 +32,7 @@ import {
   CreditLimitRequestAction,
   creditLimitTargetKind,
 } from '@/components/access-requests/credit-limit-request-action'
+import { TurnNotice } from '@/components/chat/turn-notice'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
 import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
@@ -3342,13 +3343,12 @@ function CredentialDisplayContent({
 }
 
 /**
- * The message is the whole user-facing story. The raw `code` is an internal
- * identifier ("async_resume_aborted") that means nothing to a reader and made
- * every error line end in parenthesized jargon; it stays in the tag payload for
- * logs and support, just not on screen.
+ * An error inside the reply (a subagent lane's, or one the turn went on past), in the same notice
+ * as a failed turn's tail. The message is the whole user-facing story: the raw `code` is an
+ * internal identifier that stays in the tag payload for logs and support, not on screen.
  */
 function MothershipErrorDisplay({ data }: { data: MothershipErrorTagData }) {
-  return <p className='text-sm text-[var(--text-muted)]'>{data.message}</p>
+  return <TurnNotice tone='error'>{data.message}</TurnNotice>
 }
 
 /** Warning notice over the shared card shell: the amber badge tint, control radius and padding. */

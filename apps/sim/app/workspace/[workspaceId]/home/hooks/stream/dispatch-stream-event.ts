@@ -70,7 +70,7 @@ export function dispatchStreamEvent(
       handleSpanEvent(ctx, parsed, computeEventScope(parsed))
       break
     case MothershipStreamV1EventType.error:
-      handleErrorEvent(ctx, parsed)
+      handleErrorEvent(ctx)
       break
     case MothershipStreamV1EventType.complete:
       handleCompleteEvent(ctx, parsed)
