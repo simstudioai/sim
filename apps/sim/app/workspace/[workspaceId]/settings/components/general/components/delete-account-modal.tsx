@@ -158,7 +158,6 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
           placeholder={email}
           autoComplete='off'
           disabled={isPending || isPlanFetching}
-          required
         />
       )}
     </ChipConfirmModal>

@@ -100,7 +100,6 @@ function InviteDialogContent({
         <ChipModalField
           type='emails'
           title='Emails'
-          required
           value={emails}
           onChange={onEmailsChange}
           validate={validate}

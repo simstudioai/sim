@@ -69,7 +69,6 @@ export function HexMcpConnectorModal({
             placeholder={DEFAULT_HEX_HOST}
             disabled={pending}
             maxLength={2048}
-            required
             hint={
               configured ? 'Changing it requires people to reconnect their Hex accounts' : undefined
             }
