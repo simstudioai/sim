@@ -670,6 +670,38 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Sync Bitbucket Delivery to Jira\n\n## Steps\n1. Read the pull request, source branch, head commit, and pipeline status.\n2. Extract Jira keys conservatively and verify the intended Jira issue.\n3. Summarize implementation, review state, and CI status.\n4. Add a Jira update only when a unique issue match is established.\n5. Never transition or close the Jira issue unless explicitly requested.\n\n## Output\nReport the matched issue, linked pull request, delivery state, and any ambiguity that blocked an update.',
     },
   ],
+  bitpont: [
+    {
+      name: 'review-solana-quote',
+      description: 'Read an estimate for SOL or USDC before manual wallet review.',
+      content:
+        'Ask which asset the user wants to sell and the decimal amount. Use Get Solana Swap Quote. Report the estimated and minimum output with units, the output fee and the UTC quote time. If the quote is unavailable, stop. Explain that reviewUrl opens a fresh quote and no trade has been placed.',
+    },
+    {
+      name: 'check-usdc-payment-total',
+      description: 'Compare the number and total of USDC payments with an approved run.',
+      content:
+        'Ask the user to configure Review Solana USDC Payouts with a public sender, run ID and an approved address,amount CSV. Omit payroll notes. Compare recipients and totalUsdc with the approved figures using exact decimal arithmetic. Show discrepancies without repeating addresses. A plan does not send funds.',
+    },
+    {
+      name: 'summarize-payment-batches',
+      description: 'Turn a verified Solana payment plan into a batch checklist.',
+      content:
+        'Use Review Solana USDC Payouts with the configured inputs. List each batch number, count and USDC total. Confirm the counts add up to recipients. Stop on any mismatch. Explain that the user must import the original CSV again for manual wallet review.',
+    },
+    {
+      name: 'measure-quote-range',
+      description: 'Measure the gap between estimated output and minimum output.',
+      content:
+        'Use Get Solana Swap Quote once for the requested amount. Subtract minimum from estimated in the same output asset using exact decimals. Report the gap separately from outputFee and show the time and slippage tolerance. Do not treat the estimate as a guaranteed fill.',
+    },
+    {
+      name: 'estimate-usdc-funding-gap',
+      description: 'Check whether a proposed SOL sale could cover a USDC payment shortfall.',
+      content:
+        'Use Review Solana USDC Payouts with the configured inputs. Compare totalUsdc to the available USDC supplied by the user. For a shortfall, quote only a SOL amount the user specifies. Compare the minimum USDC output with the shortfall. Report both times and remind the user to reserve SOL for fees. Do not execute a transfer.',
+    },
+  ],
   box: [
     {
       name: 'send-document-for-signature',

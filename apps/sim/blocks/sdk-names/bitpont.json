@@ -1,0 +1,7 @@
+{
+  "namespace": "bitpont",
+  "methods": {
+    "plan": "reviewSolanaUsdcPayouts",
+    "quote": "getSolanaSwapQuote"
+  }
+}

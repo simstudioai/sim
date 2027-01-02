@@ -1210,6 +1210,10 @@ const toolIds: string[] = JSON.parse(
 ,\
 "bitbucket_trigger_pipeline"\
 ,\
+"bitpont_plan"\
+,\
+"bitpont_quote"\
+,\
 "box_copy_file"\
 ,\
 "box_create_folder"\

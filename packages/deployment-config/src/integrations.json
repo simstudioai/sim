@@ -4017,6 +4017,34 @@
       "updatedAt": "2027-01-01"
     },
     {
+      "type": "bitpont",
+      "slug": "bitpont",
+      "name": "Bitpont",
+      "description": "Quote Solana swaps and review USDC payouts",
+      "longDescription": "Get a SOL or USDC swap estimate or compare a payment CSV with an unsigned Solana USDC plan. This block never signs or submits a transaction.",
+      "bgColor": "#072E2C",
+      "iconName": "BitpontIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/bitpont",
+      "operations": [
+        {
+          "name": "Get Solana Swap Quote",
+          "description": "Estimate a SOL to USDC or USDC to SOL swap with 50 basis points of slippage tolerance. No trade is submitted."
+        },
+        {
+          "name": "Review Solana USDC Payouts",
+          "description": "Check a CSV against an unsigned Solana USDC payment plan. Public addresses and amounts go to Bitpont. No funds are transferred."
+        }
+      ],
+      "operationCount": 2,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "none",
+      "category": "tools",
+      "integrationType": "commerce",
+      "tags": ["payments"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "box_v2",
       "slug": "box",
       "name": "Box",

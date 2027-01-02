@@ -945,6 +945,21 @@ export function GithubIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function BitpontIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'>
+      <path
+        fill='none'
+        stroke='currentColor'
+        strokeWidth='14'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+        d='M37 60h84l-22-22M123 100H39l22 22'
+      />
+    </svg>
+  )
+}
+
 export function BitbucketIcon(props: SVGProps<SVGSVGElement>) {
   const id = useId()
   const gradientId = `bitbucket_original_a_${id}`

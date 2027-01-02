@@ -33,6 +33,7 @@ import {
 } from '@/blocks/blocks/azure_devops'
 import { BambooHRBlock, BambooHRBlockMeta } from '@/blocks/blocks/bamboohr'
 import { BitbucketBlock, BitbucketBlockMeta } from '@/blocks/blocks/bitbucket'
+import { BitpontBlock, BitpontBlockMeta } from '@/blocks/blocks/bitpont'
 import { BoxBlock, BoxBlockMeta, BoxV2Block } from '@/blocks/blocks/box'
 import { BrandfetchBlock, BrandfetchBlockMeta } from '@/blocks/blocks/brandfetch'
 import { BrevoBlock, BrevoBlockMeta } from '@/blocks/blocks/brevo'
@@ -552,6 +553,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   azure_devops_v2: AzureDevOpsV2Block,
   bamboohr: BambooHRBlock,
   bitbucket: BitbucketBlock,
+  bitpont: BitpontBlock,
   box: BoxBlock,
   box_v2: BoxV2Block,
   brandfetch: BrandfetchBlock,
@@ -1086,6 +1088,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   azure_devops: AzureDevOpsBlockMeta,
   bamboohr: BambooHRBlockMeta,
   bitbucket: BitbucketBlockMeta,
+  bitpont: BitpontBlockMeta,
   box: BoxBlockMeta,
   brandfetch: BrandfetchBlockMeta,
   brevo: BrevoBlockMeta,
