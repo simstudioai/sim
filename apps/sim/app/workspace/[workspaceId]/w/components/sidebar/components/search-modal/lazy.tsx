@@ -3,9 +3,7 @@
 import dynamic from 'next/dynamic'
 
 const loadSearchModal = () =>
-  import(
-    '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/sidebar-search-modal'
-  )
+  import('@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/sidebar-search-modal')
 
 /**
  * The workspace command palette, loaded on demand. It carries cmdk and the integration catalog

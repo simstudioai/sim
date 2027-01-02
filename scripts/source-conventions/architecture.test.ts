@@ -366,7 +366,11 @@ describe('eager-search-palette', () => {
     ].join('\n')
     expect(lines(SIDEBAR, source, 'eager-search-palette')).toEqual([1, 2, 3])
     expect(
-      lines(`${FOLDER}/index.ts`, "export { SearchModal } from './search-modal'", 'eager-search-palette')
+      lines(
+        `${FOLDER}/index.ts`,
+        "export { SearchModal } from './search-modal'",
+        'eager-search-palette'
+      )
     ).toEqual([1])
   })
 

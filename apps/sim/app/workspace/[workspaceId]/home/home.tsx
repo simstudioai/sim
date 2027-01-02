@@ -116,13 +116,7 @@ export function Home(props: HomeProps) {
   )
 }
 
-function HomeContent({
-  chatId,
-  userName,
-  userId,
-  initialHour,
-  organizationContext,
-}: HomeProps) {
+function HomeContent({ chatId, userName, userId, initialHour, organizationContext }: HomeProps) {
   useOAuthReturnRouter()
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const queryClient = useQueryClient()
