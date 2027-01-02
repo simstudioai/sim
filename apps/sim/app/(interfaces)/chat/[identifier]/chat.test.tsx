@@ -86,6 +86,10 @@ describe('sending a public chat message', () => {
     fetchMock.mockImplementation(respond)
     await type('Where is my order?')
     await pressEnter()
+    /** The status region speaks a turn's outcome once it settles. */
+    await act(async () => {
+      vi.runOnlyPendingTimers()
+    })
 
     expect(container.querySelector('[role="status"]')?.textContent).toBe(notice)
     expect(input().value).toBe('Where is my order?')
