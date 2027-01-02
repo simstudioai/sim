@@ -90,6 +90,8 @@ interface DropdownProps {
   dependsOn?: SubBlockConfig['dependsOn']
   /** Enable search input in dropdown */
   searchable?: boolean
+  /** Sets `aria-required` on the control, for a field the block can't run without. */
+  required?: boolean
 }
 
 /**
@@ -116,6 +118,7 @@ export const Dropdown = memo(function Dropdown({
   selectorExcludeSelf,
   dependsOn,
   searchable = false,
+  required = false,
 }: DropdownProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const { getDeniedOperations, resolveDefaultOperation, isPermissionLoading } = useOperationAccess()
@@ -516,6 +519,7 @@ export const Dropdown = memo(function Dropdown({
 
   return (
     <Combobox
+      aria-required={required || undefined}
       options={comboboxOptions}
       value={multiSelect ? undefined : (singleValue ?? undefined)}
       multiSelectValues={multiSelect ? (multiValues ?? undefined) : undefined}

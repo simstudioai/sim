@@ -100,6 +100,8 @@ interface ComboBoxProps {
   selectorExcludeSelf?: boolean
   /** Field dependencies that trigger option refetch when changed */
   dependsOn?: SubBlockConfig['dependsOn']
+  /** Sets `aria-required` on the control, for a field the block can't run without. */
+  required?: boolean
 }
 
 export const ComboBox = memo(function ComboBox({
@@ -116,6 +118,7 @@ export const ComboBox = memo(function ComboBox({
   selectorKey,
   selectorExcludeSelf,
   dependsOn,
+  required = false,
 }: ComboBoxProps) {
   const activeSearchTarget = useActiveSearchTarget()
   // Hooks and context
@@ -621,6 +624,7 @@ export const ComboBox = memo(function ComboBox({
 
           return (
             <Combobox
+              aria-required={required || undefined}
               options={comboboxOptions}
               value={inputValue}
               selectedValue={value ?? ''}

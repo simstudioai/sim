@@ -55,6 +55,8 @@ interface LongInputProps {
   onChange?: (value: string) => void
   /** Whether the input is disabled */
   disabled?: boolean
+  /** Sets `aria-required` on the control, for a field the block can't run without. */
+  required?: boolean
   workflowSearchValuePath?: Array<string | number>
 }
 
@@ -81,6 +83,7 @@ export function LongInput({
   onChange,
   disabled,
   workflowSearchValuePath = [],
+  required = false,
 }: LongInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const [isFocused, setIsFocused] = useState(false)
@@ -210,6 +213,7 @@ export function LongInput({
               rows={rows ?? DEFAULT_ROWS}
               placeholder={placeholder ?? ''}
               aria-label={config.title || undefined}
+              aria-required={required || undefined}
               value={displayValue}
               onChange={handleChange as (e: React.ChangeEvent<HTMLTextAreaElement>) => void}
               onDrop={onDrop as (e: React.DragEvent<HTMLTextAreaElement>) => void}
