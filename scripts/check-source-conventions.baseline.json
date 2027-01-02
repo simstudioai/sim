@@ -1199,5 +1199,17 @@
   "main-landmark": {},
   "viewport-motion": {},
   "active-aria-current": {},
-  "busy-reason-literal": {}
+  "busy-reason-literal": {},
+  "negative-spacing": {
+    "apps/sim/app/workspace/[workspaceId]/components/resource/resource.tsx": 2,
+    "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/headers/workflow-group-meta-cell.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/general.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow/components/block/block.tsx": 2,
+    "packages/emcn/src/components/badge/badge.tsx": 1,
+    "packages/emcn/src/components/checkbox/checkbox.tsx": 1,
+    "packages/emcn/src/components/code/code.tsx": 1,
+    "packages/emcn/src/components/slider/slider.tsx": 1,
+    "packages/emcn/src/components/switch/switch.tsx": 1,
+    "packages/emcn/src/components/tag-input/tag-input.tsx": 1
+  }
 }

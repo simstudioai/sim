@@ -632,6 +632,28 @@ describe('arbitrary-spacing', () => {
   })
 })
 
+describe('negative-spacing', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/row.tsx'
+
+  it('flags a whole-pixel value signed inside the brackets, naming the signed scale class', () => {
+    const source =
+      "const a = <div className='max-md:before:inset-[-15px] left-[-1px] right-[-7px]! mt-[-0.5rem] -mt-[-4px]' />"
+    expect(hits(COMPONENT, source, 'negative-spacing')).toEqual([
+      'max-md:before:inset-[-15px] → max-md:before:-inset-3.75',
+      'left-[-1px] → -left-px',
+      'right-[-7px]! → -right-1.75!',
+      'mt-[-0.5rem] → -mt-2',
+      '-mt-[-4px] → mt-1',
+    ])
+    expect(hits(COMPONENT, source, 'arbitrary-spacing')).toEqual([])
+  })
+
+  it('leaves a signed fractional pixel and a signed calc alone', () => {
+    const source = "const a = 'mt-[-0.2rem] top-[calc(-1*var(--x))]'"
+    expect(hits(COMPONENT, source, 'negative-spacing')).toEqual([])
+  })
+})
+
 describe('styling rules in the extension and desktop shells', () => {
   it('reads raw colours, raw overlay z-indexes, size pairs and native titles there', () => {
     const source = [

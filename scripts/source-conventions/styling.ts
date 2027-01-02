@@ -71,6 +71,9 @@
  *   class (`w-[354px]` → `w-88.5`, `min-w-[4.5rem]` → `min-w-18`, `1px` → `px`); a fractional
  *   pixel (`px-[0.2rem]`) has no step and is left alone. Read in UI modules, the shells and
  *   emcn's own source.
+ * - `negative-spacing` (`sim-styling.md` "Never"; ratcheted): the same whole-pixel value with its
+ *   sign inside the brackets (`inset-[-15px]`, `mt-[-0.5rem]`). The sign goes before the utility
+ *   and the value onto the scale (`-inset-3.75`, `-mt-2`), as `arbitrary-spacing` would have it.
  * - `inline-link` (`sim-styling.md` "Color Tokens"): a class token `underline`, at rest or behind
  *   a hover variant. An inline link is emcn's `textLinkClass` (a row's title link
  *   `titleLinkClass`), so every link in text looks and hovers the same. A descendant variant
@@ -142,6 +145,8 @@ const FIXES = {
     'Delete the selection override: text selection is the global `::selection` (`--selection-muted`, no ink override) in apps/sim/app/_styles/globals.css, the same on every surface (.claude/rules/sim-styling.md "Color Tokens").',
   'arbitrary-spacing':
     'Use the spacing scale: a step is 4px, so `N` px is `N / 4` (`gap-[8px]` → `gap-2`, `w-[354px]` → `w-88.5`, `h-[1px]` → `h-px`). An arbitrary value is for a token or a calc (`w-[var(--sidebar-width)]`), never a pixel literal (.claude/rules/sim-styling.md "Never").',
+  'negative-spacing':
+    'Put the sign before the utility and use the spacing scale: `inset-[-15px]` → `-inset-3.75`, `left-[-1px]` → `-left-px`, `mt-[-0.5rem]` → `-mt-2` (.claude/rules/sim-styling.md "Never").',
   'inline-link':
     'Use `textLinkClass` from `@sim/emcn` for a link in text (blue, underlined on hover, the outset focus ring), or `titleLinkClass` for a row\'s title that opens its page (.claude/rules/sim-styling.md "Color Tokens").',
   'stock-leading':
@@ -337,7 +342,7 @@ const ARBITRARY_RADIUS_SHADOW =
 
 /** Spacing and size utilities: padding, margin, gap, space, inset and the box dimensions. */
 const ARBITRARY_SPACING =
-  /^-?(?:[pm][trblxyse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|start|end|size|(?:min-|max-)?[wh]|basis|scroll-[pm][trblxyse]?)-\[(\d*\.?\d+)(px|rem)\]$/
+  /^-?(?:[pm][trblxyse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|start|end|size|(?:min-|max-)?[wh]|basis|scroll-[pm][trblxyse]?)-\[(-?)(\d*\.?\d+)(px|rem)\]$/
 
 /** The scale class for an arbitrary pixel value: `w-[354px]` → `w-88.5`, `h-[1px]` → `h-px`. */
 function spacingStep(utility: string, pixels: string): string {
@@ -345,7 +350,11 @@ function spacingStep(utility: string, pixels: string): string {
   return utility.replace(/\[[^\]]+\]$/, step === 0.25 ? 'px' : String(step))
 }
 
-/** Spacing and size utilities set to a whole-pixel literal (`Npx`, or `Nrem` at 16px), each with its scale class. */
+/**
+ * Spacing and size utilities set to a whole-pixel literal (`Npx`, or `Nrem` at 16px), each with
+ * its scale class. A sign inside the brackets (`inset-[-15px]`) is `negative-spacing`, whose
+ * class carries the sign in front (`-inset-3.75`).
+ */
 function findArbitrarySpacing(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   for (const { text, line } of stringChunks(program)) {
@@ -353,14 +362,18 @@ function findArbitrarySpacing(file: string, program: Node): Violation[] {
       const utility = utilityOf(token)
       const match = ARBITRARY_SPACING.exec(utility)
       if (!match) continue
-      const pixels = String(Number(match[1]) * (match[2] === 'rem' ? 16 : 1))
+      const [, innerSign, value, unit] = match
+      const pixels = String(Number(value) * (unit === 'rem' ? 16 : 1))
       // A fractional pixel (`px-[0.2rem]` is 3.2px) has no step on the scale.
       if (!Number.isInteger(Number(pixels))) continue
+      const negative = utility.startsWith('-') !== (innerSign === '-')
+      const unsigned = utility.replace(/^-/, '')
+      const sign = negative && Number(pixels) !== 0 ? '-' : ''
       violations.push({
-        rule: 'arbitrary-spacing',
+        rule: innerSign ? 'negative-spacing' : 'arbitrary-spacing',
         file,
         line: tokenLine,
-        detail: `${token} → ${variantPrefixOf(token)}${spacingStep(utility, pixels)}${token.endsWith('!') ? '!' : ''}`,
+        detail: `${token} → ${variantPrefixOf(token)}${sign}${spacingStep(unsigned, pixels)}${token.endsWith('!') ? '!' : ''}`,
       })
     }
   }
@@ -702,7 +715,7 @@ const CHECKS: Array<Check<StylingRule>> = [
     find: (f, program) => findSelectionColours(f.path, program),
   },
   {
-    wants: (f) => (f.styled || f.chrome) && /-\[\d*\.?\d+(?:px|rem)\]/.test(f.source),
+    wants: (f) => (f.styled || f.chrome) && /-\[-?\d*\.?\d+(?:px|rem)\]/.test(f.source),
     find: (f, program) => findArbitrarySpacing(f.path, program),
   },
   {
