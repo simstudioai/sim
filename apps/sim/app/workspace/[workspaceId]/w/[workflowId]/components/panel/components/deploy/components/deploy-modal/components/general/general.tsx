@@ -260,6 +260,7 @@ export function GeneralDeploy({
         confirm={{
           label: 'Load deployment',
           onClick: confirmLoadDeployment,
+          pendingLabel: 'Loading…',
         }}
       />
 
@@ -279,6 +280,7 @@ export function GeneralDeploy({
         confirm={{
           label: 'Promote to live',
           onClick: confirmPromoteToLive,
+          pendingLabel: 'Promoting…',
           variant: 'primary',
         }}
       />
