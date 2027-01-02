@@ -6,6 +6,7 @@ import {
   ChipConfirmModal,
   chipContentLabelClass,
   ChipDropdown,
+  type ChipDropdownOption,
   cn,
   OverflowText,
   toast,
@@ -81,6 +82,7 @@ import {
   documentChunkSortParams,
   documentParsers,
   documentUrlKeys,
+  type EnabledFilter,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/search-params'
 import { KnowledgeSelectionActions } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/selection-actions'
 import { EnabledStatusText } from '@/app/workspace/[workspaceId]/knowledge/components/enabled-status-text'
@@ -124,6 +126,12 @@ const prefetchChunkEditor = () => {
 const CHUNK_SEARCH_DEBOUNCE_MS = 200 as const
 
 const NO_CHANGES_REASON = 'No changes to save'
+
+const ENABLED_FILTER_OPTIONS: ChipDropdownOption<EnabledFilter>[] = [
+  { value: 'all', label: 'All' },
+  { value: 'enabled', label: 'Enabled' },
+  { value: 'disabled', label: 'Disabled' },
+]
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -224,27 +232,6 @@ export function Document({
     onSort: onSortColumn,
     onClear: onClearSort,
   } = useUrlSort(documentChunkSortParams, documentUrlKeys)
-
-  /** Multi-select UI view of the scalar `enabled` param (`all` ↔ nothing selected). */
-  const enabledFilter = useMemo<string[]>(
-    () => (enabledFilterParam === 'all' ? [] : [enabledFilterParam]),
-    [enabledFilterParam]
-  )
-
-  /**
-   * Collapses the dropdown's multi-select values to the scalar param (one value
-   * filters; none or both mean `all`) and resets `page` in the same write so a
-   * filter change always lands on the first page.
-   */
-  const setEnabledFilter = useCallback(
-    (values: string[]) => {
-      void setDocumentParams({
-        enabled: values.length === 1 ? (values[0] as 'enabled' | 'disabled') : null,
-        page: null,
-      })
-    },
-    [setDocumentParams]
-  )
 
   const {
     chunks: initialChunks,
@@ -732,8 +719,14 @@ export function Document({
       }
     : undefined
 
-  const enabledDisplayLabel =
-    enabledFilter.length === 0 ? 'All' : enabledFilter[0] === 'enabled' ? 'Enabled' : 'Disabled'
+  /** Sets the status filter and returns to the first page in the same write. */
+  const setEnabledFilter = useCallback(
+    (enabled: EnabledFilter) => {
+      void setDocumentParams({ enabled: enabled === 'all' ? null : enabled, page: null })
+      clearSelection()
+    },
+    [setDocumentParams, clearSelection]
+  )
 
   const filterContent = useMemo(
     () => (
@@ -741,49 +734,34 @@ export function Document({
         <ResourceFilterSection label='Status'>
           <ChipDropdown
             aria-label='Status'
-            options={[
-              { value: 'enabled', label: 'Enabled' },
-              { value: 'disabled', label: 'Disabled' },
-            ]}
-            multiple
-            value={enabledFilter}
-            onChange={(values) => {
-              setEnabledFilter(values)
-              clearSelection()
-            }}
-            displayLabel={enabledDisplayLabel}
-            allLabel='All'
+            options={ENABLED_FILTER_OPTIONS}
+            value={enabledFilterParam}
+            onChange={setEnabledFilter}
             align='start'
             fullWidth
           />
         </ResourceFilterSection>
-        {enabledFilter.length > 0 && (
-          <Chip
-            fullWidth
-            className='justify-center'
-            onClick={() => {
-              setEnabledFilter([])
-              clearSelection()
-            }}
-          >
+        {enabledFilterParam !== 'all' && (
+          <Chip fullWidth className='justify-center' onClick={() => setEnabledFilter('all')}>
             Clear filters
           </Chip>
         )}
       </ResourceFilterPanel>
     ),
-    [enabledFilter, setEnabledFilter, clearSelection]
+    [enabledFilterParam, setEnabledFilter]
   )
 
   const filterTags: FilterTag[] = useMemo(
     () =>
-      enabledFilter.map((value) => ({
-        label: `Status: ${value === 'enabled' ? 'Enabled' : 'Disabled'}`,
-        onRemove: () => {
-          setEnabledFilter(enabledFilter.filter((v) => v !== value))
-          clearSelection()
-        },
-      })),
-    [enabledFilter, setEnabledFilter, clearSelection]
+      enabledFilterParam === 'all'
+        ? []
+        : [
+            {
+              label: `Status: ${enabledFilterParam === 'enabled' ? 'Enabled' : 'Disabled'}`,
+              onRemove: () => setEnabledFilter('all'),
+            },
+          ],
+    [enabledFilterParam, setEnabledFilter]
   )
 
   const handleChunkClick = useCallback(
@@ -955,7 +933,7 @@ export function Document({
     isPlaceholderData: showingSearch ? isPlaceholderSearch : isPlaceholderChunks,
     error: chunkError,
     search: showingSearch ? debouncedSearchQuery : '',
-    filterCount: showingSearch ? 0 : enabledFilter.length,
+    filterCount: showingSearch || enabledFilterParam === 'all' ? 0 : 1,
   })
 
   const sortConfig: SortConfig = useMemo(
@@ -1348,7 +1326,7 @@ export function Document({
               <ResourceNoResults
                 noun='chunks'
                 search={showingSearch ? debouncedSearchQuery : ''}
-                filterCount={showingSearch ? 0 : enabledFilter.length}
+                filterCount={showingSearch || enabledFilterParam === 'all' ? 0 : 1}
                 onClear={() => void setDocumentParams({ search: null, enabled: null, page: null })}
               />
             ) : undefined
