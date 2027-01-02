@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
 
-import type { MenuItemConstructorOptions } from 'electron'
+import { BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import type { ConfigStore } from '@/main/config'
 import { buildMenuTemplate, type MenuDeps } from '@/main/menu'
 
@@ -24,6 +24,7 @@ function makeDeps(platform: NodeJS.Platform = 'darwin', origin = 'https://sim.ai
     newChat: vi.fn(),
     openQuickChat: vi.fn(),
     handleFocusedResourceShortcut: vi.fn(() => false),
+    forwardReadlineKey: vi.fn(() => false),
     toggleSidebar: vi.fn(),
     openSearch: vi.fn(),
     signOut: vi.fn(),
@@ -96,5 +97,35 @@ describe('buildMenuTemplate', () => {
       }
     }
     expect([...counts].filter(([, count]) => count > 1)).toEqual([])
+  })
+
+  // On Windows bare Ctrl+R/T/W are the shell's reverse-search, transpose and delete-word. A
+  // focused terminal must get them, not reload the app, open a tab or close the window.
+  it.each([
+    ['CmdOrCtrl+R', 'r'],
+    ['CmdOrCtrl+T', 't'],
+    ['CmdOrCtrl+W', 'w'],
+  ] as const)('hands %s to a focused terminal on Windows', (accelerator, key) => {
+    const deps = makeDeps('win32')
+    deps.forwardReadlineKey = vi.fn(() => true)
+    const win = new BrowserWindow()
+    const item = flatten(buildMenuTemplate(deps)).find((entry) => entry.accelerator === accelerator)
+    item?.click?.(item as never, win as never, {} as never)
+
+    expect(deps.forwardReadlineKey).toHaveBeenCalledWith(win, key)
+    expect(deps.handleFocusedResourceShortcut).not.toHaveBeenCalled()
+    expect(win.close).not.toHaveBeenCalled()
+    expect(win.webContents.reload).not.toHaveBeenCalled()
+  })
+
+  it('keeps Command shortcuts for the menu on macOS', () => {
+    const deps = makeDeps('darwin')
+    deps.forwardReadlineKey = vi.fn(() => true)
+    const win = new BrowserWindow()
+    const item = flatten(buildMenuTemplate(deps)).find((entry) => entry.accelerator === 'CmdOrCtrl+W')
+    item?.click?.(item as never, win as never, {} as never)
+
+    expect(deps.forwardReadlineKey).not.toHaveBeenCalled()
+    expect(win.close).toHaveBeenCalled()
   })
 })

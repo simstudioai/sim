@@ -16,6 +16,13 @@ export type FocusedResourceShortcut =
   | 'forward'
   | `zoom-${DesktopZoomAction}`
 
+/**
+ * The bare Ctrl letters the Windows menu claims that readline also uses: Ctrl+R
+ * reverse-searches, Ctrl+T transposes and Ctrl+W deletes a word. macOS menus
+ * use Command, so there they never collide.
+ */
+export type ReadlineMenuKey = 'r' | 't' | 'w'
+
 export type ResourceTabSelectionShortcut =
   'next-tab' | 'previous-tab' | `select-tab-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`
 
