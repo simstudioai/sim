@@ -120,8 +120,7 @@ function findDataNextScripts(source: string): number[] {
 /**
  * Forms `sim-styling.md` retires, each with the fix its message gives. `needle` is a literal every
  * match contains, so a file without it skips the regex.
- */
-/**
+ *
  * `emailExempt`: React Email templates can't use the app's theme classes, so arbitrary values stay.
  * `styledModuleOwned`: `check:source-conventions` reports it in a styled TS module, so this audit
  * covers only the rest (emcn, the workflow renderer, CSS and MDX).

@@ -1150,11 +1150,6 @@ function findColumnHeaders(file: string, program: Node): Violation[] {
   return violations
 }
 
-/**
- * `x.toLocaleString(…)`, `new Intl.DateTimeFormat(…)` and `date-fns` imports in a UI module. With
- * `hostLocaleOnly` (emcn and the shells), only a `toLocale*String()` with no arguments, which
- * formats in whatever locale the host runs, so the server and the browser can disagree.
- */
 /** `Intl` formatters the shared helpers stand in for (`Intl.ListFormat` has no helper and is fine). */
 const INTL_FORMATTERS = new Set(['DateTimeFormat', 'NumberFormat', 'RelativeTimeFormat'])
 
@@ -1170,6 +1165,11 @@ function isCurrencyFormatter(node: Node): boolean {
   )
 }
 
+/**
+ * `x.toLocaleString(…)`, `new Intl.DateTimeFormat(…)` and `date-fns` imports in a UI module. With
+ * `hostLocaleOnly` (emcn and the shells), only a `toLocale*String()` with no arguments, which
+ * formats in whatever locale the host runs, so the server and the browser can disagree.
+ */
 function findLocaleFormatting(
   file: string,
   program: Node,
