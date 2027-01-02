@@ -359,7 +359,10 @@ describe('focus-gated shortcuts', () => {
     const renderer = rendererStub()
 
     expect(terminal.forwardReadlineKey(renderer.window, 'w')).toBe(false)
+    // The panel's chrome (its tab strip, its menu) holding focus is not the shell holding it.
     terminal.setPanelFocused(true, renderer.contents)
+    expect(terminal.forwardReadlineKey(renderer.window, 'w')).toBe(false)
+    terminal.setPanelFocused(true, renderer.contents, true)
     expect(terminal.forwardReadlineKey(rendererStub().window, 'w')).toBe(false)
     expect(terminal.forwardReadlineKey(renderer.window, 'w')).toBe(true)
 
@@ -379,6 +382,24 @@ describe('focus-gated shortcuts', () => {
     expect(runShortcut(terminal, 'close-tab', null)).toBe(false)
 
     expect(runShortcut(terminal, 'close-tab', renderer.window)).toBe(true)
+  })
+
+  // A web build from before the renderer could confirm a close must still be asked, natively.
+  it('confirms closing a running terminal with the shell dialog for a renderer that cannot', async () => {
+    const terminal = service()
+    const started = terminal.start({ cols: 80, rows: 24 })
+    const activeId = started.activeTerminalId as string
+    stubSessions.get(activeId)?.setBusy(true)
+    const renderer = rendererStub()
+    const emit = vi.fn()
+    const confirm = vi.fn(async () => true)
+    terminal.setPanelFocused(true, renderer.contents)
+
+    expect(terminal.handleFocusedShortcut('close-tab', renderer.window, emit, confirm)).toBe(true)
+    await vi.waitFor(() => expect(terminal.getTabs().tabs).toHaveLength(0))
+
+    expect(emit).not.toHaveBeenCalled()
+    expect(confirm).toHaveBeenCalledOnce()
   })
 
   it('fails cleanly instead of opening a seventeenth terminal', () => {

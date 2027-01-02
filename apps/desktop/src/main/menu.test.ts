@@ -25,6 +25,7 @@ function makeDeps(platform: NodeJS.Platform = 'darwin', origin = 'https://sim.ai
     openQuickChat: vi.fn(),
     handleFocusedResourceShortcut: vi.fn(() => false),
     forwardReadlineKey: vi.fn(() => false),
+    shellHasKeyboard: vi.fn(() => false),
     toggleSidebar: vi.fn(),
     openSearch: vi.fn(),
     signOut: vi.fn(),
@@ -116,6 +117,23 @@ describe('buildMenuTemplate', () => {
     expect(deps.handleFocusedResourceShortcut).not.toHaveBeenCalled()
     expect(win.close).not.toHaveBeenCalled()
     expect(win.webContents.reload).not.toHaveBeenCalled()
+  })
+
+  // With bare Ctrl+T/W going to the shell, Windows needs another way to open and close terminals.
+  it.each([
+    ['CmdOrCtrl+Shift+T', 'new-tab'],
+    ['Ctrl+Shift+W', 'close-tab'],
+  ] as const)('opens or closes a terminal with %s while its shell has the keyboard on Windows', (
+    accelerator,
+    shortcut
+  ) => {
+    const deps = makeDeps('win32')
+    deps.shellHasKeyboard = vi.fn(() => true)
+    const win = new BrowserWindow()
+    const item = flatten(buildMenuTemplate(deps)).find((entry) => entry.accelerator === accelerator)
+    item?.click?.(item as never, win as never, {} as never)
+
+    expect(deps.handleFocusedResourceShortcut).toHaveBeenCalledWith(win, shortcut)
   })
 
   it('keeps Command shortcuts for the menu on macOS', () => {

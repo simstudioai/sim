@@ -244,8 +244,10 @@ export interface SimDesktopTerminalApi {
   /**
    * Reports whether the visible terminal panel owns resource shortcuts, so a
    * transient DOM blur cannot turn Cmd-W into a window-level command.
+   * `shellFocused` says whether a shell itself has the keyboard (not the panel's chrome): only
+   * then does a Windows readline key the menu claims (Ctrl+R, Ctrl+T, Ctrl+W) go to the shell.
    */
-  setFocused(focused: boolean, scopeId: string): void
+  setFocused(focused: boolean, scopeId: string, shellFocused?: boolean): void
   /** Reports whether this renderer is currently displaying the terminal resource. */
   setVisible?(visible: boolean, scopeId: string): void
   /**
@@ -256,9 +258,14 @@ export interface SimDesktopTerminalApi {
   onTabs(callback: (state: ScopedTerminalTabsState) => void): () => void
   /** Subscribe to command start/end, used for agent attribution in the panel. */
   onCommand(callback: (event: ScopedTerminalCommandEvent) => void): () => void
-  /** Subscribe to focus-routed terminal commands from desktop menu accelerators. */
+  /**
+   * Subscribe to focus-routed terminal commands from desktop menu accelerators. `handles` lists
+   * the commands the subscriber acts on; the shell does a command no subscriber lists itself (a
+   * web build from before `close` lists nothing, so its shell confirms a close natively).
+   */
   onShortcutCommand(
-    callback: (command: TerminalShortcutCommand, scopeId: string, terminalId?: string) => void
+    callback: (command: TerminalShortcutCommand, scopeId: string, terminalId?: string) => void,
+    handles?: readonly TerminalShortcutCommand[]
   ): () => void
   /** Subscribe when a task's live PTYs are stopped but its restart descriptor is retained. */
   onScopeSuspended(callback: (scopeId: string) => void): () => void

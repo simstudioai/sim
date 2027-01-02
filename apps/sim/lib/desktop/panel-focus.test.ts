@@ -20,16 +20,16 @@ describe('trackPanelFocus', () => {
     expect(reportFocus).not.toHaveBeenCalled()
 
     panelButton.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
-    expect(reportFocus).toHaveBeenLastCalledWith(true)
+    expect(reportFocus).toHaveBeenLastCalledWith(true, false)
 
     outsideButton.dispatchEvent(new Event('pointerdown', { bubbles: true }))
-    expect(reportFocus).toHaveBeenLastCalledWith(false)
+    expect(reportFocus).toHaveBeenLastCalledWith(false, false)
 
     panelButton.dispatchEvent(new Event('pointerdown', { bubbles: true }))
-    expect(reportFocus).toHaveBeenLastCalledWith(true)
+    expect(reportFocus).toHaveBeenLastCalledWith(true, false)
 
     cleanup()
-    expect(reportFocus).toHaveBeenLastCalledWith(false)
+    expect(reportFocus).toHaveBeenLastCalledWith(false, false)
     reportFocus.mockClear()
     panelButton.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     expect(reportFocus).not.toHaveBeenCalled()
@@ -41,22 +41,31 @@ describe('trackPanelFocus', () => {
   it('reclaims a focused panel after its window loses and regains focus', () => {
     const panel = document.createElement('div')
     const terminalInput = document.createElement('textarea')
-    panel.appendChild(terminalInput)
+    const panelButton = document.createElement('button')
+    panel.append(terminalInput, panelButton)
     document.body.append(panel)
     const reportFocus = vi.fn()
 
-    const cleanup = trackPanelFocus(panel, reportFocus)
+    const cleanup = trackPanelFocus(panel, reportFocus, (target) => target === terminalInput)
     terminalInput.focus()
     expect(document.activeElement).toBe(terminalInput)
-    expect(reportFocus).toHaveBeenLastCalledWith(true)
+    expect(reportFocus).toHaveBeenLastCalledWith(true, true)
 
     window.dispatchEvent(new Event('blur'))
     expect(document.activeElement).toBe(terminalInput)
-    expect(reportFocus).toHaveBeenLastCalledWith(false)
+    expect(reportFocus).toHaveBeenLastCalledWith(false, false)
 
     window.dispatchEvent(new Event('focus'))
-    expect(reportFocus).toHaveBeenLastCalledWith(true)
-    expect(reportFocus.mock.calls).toEqual([[true], [false], [true]])
+    expect(reportFocus).toHaveBeenLastCalledWith(true, true)
+
+    // The panel's chrome keeps the panel's claim, but not the shell's keyboard.
+    panelButton.focus()
+    expect(reportFocus.mock.calls).toEqual([
+      [true, true],
+      [false, false],
+      [true, true],
+      [true, false],
+    ])
 
     cleanup()
     panel.remove()
