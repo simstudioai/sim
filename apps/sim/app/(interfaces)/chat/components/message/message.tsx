@@ -130,11 +130,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
             </div>
             {/* Copy sits in the turn gap: the 8px gap and its 16px lane are the space a reply leaves. */}
             <div className='flex h-4 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
-              <CopyButton
-                value={message.content}
-                label='Copy message'
-                size='md'
-              />
+              <CopyButton value={message.content} label='Copy message' size='md' />
             </div>
           </>
         )}
@@ -186,12 +182,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
       {showsActions && (hasContent || files.length > 1) && (
         <div className='flex items-start gap-1 max-md:pointer-coarse:gap-3.5'>
           {hasContent && (
-            <CopyButton
-              value={message.content}
-              label='Copy response'
-              size='md'
-              edge='start'
-            />
+            <CopyButton value={message.content} label='Copy response' size='md' edge='start' />
           )}
           {files.length > 1 && <ChatFileDownloadAll files={files} />}
         </div>
