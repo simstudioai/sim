@@ -47,6 +47,7 @@ export function ReleaseDetailsModal({ workspaceId, release, onClose }: ReleaseDe
           value={title}
           onChange={setTitle}
           maxLength={200}
+          required
           disabled={update.isPending}
         />
         <ChipModalField
@@ -57,6 +58,7 @@ export function ReleaseDetailsModal({ workspaceId, release, onClose }: ReleaseDe
           placeholder='1.4.0'
           maxLength={40}
           autoComplete='off'
+          required
           disabled={update.isPending}
         />
         <ChipModalField
@@ -66,6 +68,7 @@ export function ReleaseDetailsModal({ workspaceId, release, onClose }: ReleaseDe
           onChange={setBumpReason}
           rows={3}
           maxLength={500}
+          required
           disabled={update.isPending}
         />
       </ChipModalBody>

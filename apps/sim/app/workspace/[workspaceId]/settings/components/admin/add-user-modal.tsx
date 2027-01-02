@@ -130,6 +130,7 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
           maxLength={100}
           autoComplete='off'
           disabled={isSubmissionPending}
+          required
         />
         <ChipModalField
           type='email'
@@ -143,6 +144,7 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
           placeholder='writer@synthetics.example.com'
           autoComplete='off'
           disabled={isSubmissionPending}
+          required
         />
         <ChipModalField
           type='dropdown'
@@ -156,6 +158,7 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
           align='start'
           hint={setsPassword ? undefined : 'They set a password from the emailed reset link'}
           disabled={isSubmissionPending}
+          required
         />
         {setsPassword && (
           <ChipModalField
@@ -171,6 +174,7 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
             placeholder='At least 8 characters'
             autoComplete='new-password'
             disabled={isSubmissionPending}
+            required
           />
         )}
         <ChipModalField
@@ -185,6 +189,7 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
           align='start'
           hint='Verified users can sign in when email verification is required'
           disabled={isSubmissionPending}
+          required
         />
         <ChipModalError>
           {addUser.error ? getUserFacingErrorMessage(addUser.error, "Couldn't add user") : null}

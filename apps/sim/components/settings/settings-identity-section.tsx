@@ -177,6 +177,7 @@ export function RenameModal({
           onChange={setName}
           maxLength={100}
           autoComplete='off'
+          required
         />
       </ChipModalBody>
       <ChipModalFooter

@@ -85,7 +85,7 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
       </ChipModalHeader>
       <ChipModalBody>
         {props.mode === 'create' && (
-          <ChipModalField type='custom' title='Workspace' submitOnEnter={false}>
+          <ChipModalField type='custom' title='Workspace' required submitOnEnter={false}>
             {(aria) => (
               <WorkspaceSearchSelect
                 organizationId={props.organizationId}
@@ -101,6 +101,7 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
         <ChipModalField
           type='custom'
           title='Integrations'
+          required
           submitOnEnter={false}
           hint={access.mode === 'all' ? 'Includes integrations added in the future' : undefined}
         >

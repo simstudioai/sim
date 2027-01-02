@@ -64,6 +64,7 @@ export function AddToWorkspaceModal({
           options={workspaces.map((workspace) => ({ value: workspace.id, label: workspace.name }))}
           align='start'
           disabled={addToWorkspace.isPending}
+          required
         />
         <ChipModalField
           type='dropdown'
@@ -73,6 +74,7 @@ export function AddToWorkspaceModal({
           options={WORKSPACE_ROLE_OPTIONS}
           align='start'
           disabled={addToWorkspace.isPending}
+          required
         />
       </ChipModalBody>
       <ChipModalFooter

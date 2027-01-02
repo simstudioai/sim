@@ -53,6 +53,7 @@ export function CreateWorkspaceModal({
           maxLength={100}
           autoComplete='off'
           disabled={isCreating}
+          required
         />
       </ChipModalBody>
       <ChipModalFooter
