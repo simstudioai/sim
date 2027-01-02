@@ -2700,15 +2700,15 @@ export function MistralIcon(props: SVGProps<SVGSVGElement>) {
       preserveAspectRatio='xMidYMid meet'
     >
       <g clipPath={`url(#${clipId})`}>
-        <path d='M17.45 0H21.82V4.39H17.45V0Z' fill='black' />
+        <path d='M17.45 0H21.82V4.39H17.45V0Z' fill='currentColor' />
         <path d='M19.64 0H24V4.39H19.64V0Z' fill='#F7D046' />
         <path
           d='M0 0H4.36V4.39H0V0ZM0 4.39H4.36V8.79H0V4.39ZM0 8.79H4.36V13.18H0V8.79ZM0 13.18H4.36V17.58H0V13.18ZM0 17.58H4.36V21.97H0V17.58Z'
-          fill='black'
+          fill='currentColor'
         />
         <path d='M2.18 0H6.55V4.39H2.18V0Z' fill='#F7D046' />
         <path d='M19.64 4.39H24V8.79H19.64V4.39ZM2.18 4.39H6.55V8.79H2.18V4.39Z' fill='#F2A73B' />
-        <path d='M13.09 4.39H17.45V8.79H13.09V4.39Z' fill='black' />
+        <path d='M13.09 4.39H17.45V8.79H13.09V4.39Z' fill='currentColor' />
         <path
           d='M15.27 4.39H19.64V8.79H15.27V4.39ZM6.55 4.39H10.91V8.79H6.55V4.39Z'
           fill='#F2A73B'
@@ -2717,12 +2717,12 @@ export function MistralIcon(props: SVGProps<SVGSVGElement>) {
           d='M10.91 8.79H15.27V13.18H10.91V8.79ZM15.27 8.79H19.64V13.18H15.27V8.79ZM6.55 8.79H10.91V13.18H6.55V8.79Z'
           fill='#EE792F'
         />
-        <path d='M8.73 13.18H13.09V17.58H8.73V13.18Z' fill='black' />
+        <path d='M8.73 13.18H13.09V17.58H8.73V13.18Z' fill='currentColor' />
         <path d='M10.91 13.18H15.27V17.58H10.91V13.18Z' fill='#EB5829' />
         <path d='M19.64 8.79H24V13.18H19.64V8.79ZM2.18 8.79H6.55V13.18H2.18V8.79Z' fill='#EE792F' />
-        <path d='M17.45 13.18H21.82V17.58H17.45V13.18Z' fill='black' />
+        <path d='M17.45 13.18H21.82V17.58H17.45V13.18Z' fill='currentColor' />
         <path d='M19.64 13.18H24V17.58H19.64V13.18Z' fill='#EB5829' />
-        <path d='M17.45 17.58H21.82V21.97H17.45V17.58Z' fill='black' />
+        <path d='M17.45 17.58H21.82V21.97H17.45V17.58Z' fill='currentColor' />
         <path d='M2.18 13.18H6.55V17.58H2.18V13.18Z' fill='#EB5829' />
         <path
           d='M19.64 17.58H24V21.97H19.64V17.58ZM2.18 17.58H6.55V21.97H2.18V17.58Z'
