@@ -133,7 +133,8 @@ Tailwind's stock `text-xl` and `text-3xl` … `text-9xl` are off the scale (`che
 | `gap-2` | 8px | icon ↔ label in a menu row or list row, a header ↔ its content, labelled buttons side by side, a field's label ↔ control |
 | `gap-4` | 16px | between sections (settings pages: `sim-settings-pages.md` → "The frame") |
 | `gap-5` | 20px | between fields in a `ChipModalBody` |
-| `gap-8` | 32px | between page blocks (header, tabs, content) and chat turns (settings pages: `sim-settings-pages.md` → "The frame") |
+| `gap-6` | 24px | between chat turns (`pb-6` on a row; a user bubble's 16px Copy lane plus the row's 8px gap makes the same 24px) |
+| `gap-8` | 32px | between page blocks (header, tabs, content) (settings pages: `sim-settings-pages.md` → "The frame") |
 | `p-2` / `px-2` | 8px | inside a chip, row or menu item; `px-2.5` (10px) inside a 32px button |
 | `p-1` | 4px | inside menus and popovers |
 | `p-6` | 24px | dialogs (header, body and footer inset, owned by `ChipModal`) |
