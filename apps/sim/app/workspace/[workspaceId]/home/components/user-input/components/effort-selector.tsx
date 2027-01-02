@@ -58,8 +58,7 @@ export function EffortSelector({ plan = false }: EffortSelectorProps) {
           <DropdownMenuTrigger asChild>
             <Chip
               shape='round'
-              aria-label='Reasoning effort'
-              aria-description={effortLabel}
+              aria-label={`${effortLabel} reasoning effort`}
               leftAdornment={
                 <>
                   <Brain className='hidden size-4 text-[var(--text-icon)] @max-[320px]/input-toolbar:block' />

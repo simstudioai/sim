@@ -1780,8 +1780,8 @@ try {
     'Voice input cancels startup, recovers permission, and preserves drafts through Send or restart',
     async () => {
       const input = frame().getByRole('textbox', { name: 'Message', exact: true })
-      const mic = frame().getByRole('button', { name: 'Voice input', exact: true })
-      const stop = frame().getByRole('button', { name: 'Stop listening', exact: true })
+      const mic = frame().getByRole('button', { name: 'Voice input', exact: true, pressed: false })
+      const stop = frame().getByRole('button', { name: 'Voice input', exact: true, pressed: true })
       const sessions: { socket: WebSocketRoute; chunks: number; closed: boolean }[] = []
       const connectionGate = createDeferred<void>()
       const tokenGate = createDeferred<void>()
@@ -1909,9 +1909,7 @@ try {
         await expect.poll(() => sessions.length).toBe(1)
         await expect.poll(captureState).toEqual({ tracks: ['live'], sockets: [0] })
         await screenshot('microphone-connecting')
-        await frame()
-          .getByRole('button', { name: /^(Voice input|Stop listening)$/ })
-          .click()
+        await frame().getByRole('button', { name: 'Voice input', exact: true }).click()
         await expect.poll(captureState).toEqual({ tracks: ['ended'], sockets: [3] })
         await expect.poll(() => sessions[0].closed).toBe(true)
         voiceDiagnostics.push({ event: 'cancel-connecting', ...(await captureState()) })
@@ -2157,7 +2155,7 @@ try {
     const input = frame().getByLabel(scope.inputLabel, { exact: true })
     await expect(input).toBeVisible()
     await expect(
-      frame().getByRole('button', { name: 'Reasoning effort', exact: true })
+      frame().getByRole('button', { name: / reasoning effort$/ })
     ).toBeVisible()
 
     await expect(frame().getByRole('button', { name: 'Model', exact: true })).toHaveCount(0)
@@ -2169,7 +2167,7 @@ try {
       await fastMode.press('Enter')
       await expect(fastMode).toHaveAttribute('aria-pressed', 'false')
     }
-    await frame().getByRole('button', { name: 'Reasoning effort', exact: true }).press('Enter')
+    await frame().getByRole('button', { name: / reasoning effort$/ }).press('Enter')
     await captureScreenshot('reasoning-menu')
     await frame().getByRole('menuitemradio', { name: 'Low', exact: true }).press('Enter')
     await capture()

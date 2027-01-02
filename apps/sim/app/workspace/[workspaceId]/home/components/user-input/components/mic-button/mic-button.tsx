@@ -89,7 +89,7 @@ export const MicButton = memo(function MicButton({
           type='button'
           variant={isListening ? 'active' : 'ghost'}
           onClick={onToggle}
-          aria-label={isListening ? 'Stop listening' : 'Voice input'}
+          aria-label='Voice input'
           aria-pressed={isListening}
           className={cn(
             'relative size-7.5 overflow-hidden rounded-full p-0 transition-[background-color,color,scale] duration-150 ease-out motion-reduce:transition-none',

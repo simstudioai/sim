@@ -613,7 +613,10 @@ function renderComposerSwap(): {
       return result
     },
     shownEffort: () =>
-      container.querySelector('[aria-label="Reasoning effort"]')?.getAttribute('aria-description'),
+      container
+        .querySelector('[aria-label$=" reasoning effort"]')
+        ?.getAttribute('aria-label')
+        ?.replace(/ reasoning effort$/, ''),
     visit: (pathname) => {
       mockUsePathname.mockReturnValue(pathname)
       render()
