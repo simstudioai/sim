@@ -552,7 +552,7 @@ function PolicyDetail({
           <SettingsSection label='Retention'>
             <SettingsRow
               label='Log retention'
-              description='Delete execution and job logs after this period'
+              description='Delete run and job logs after this period'
             >
               <RetentionSelect
                 aria-label='Log retention'

@@ -158,7 +158,7 @@ export interface SelectionSnapshot {
   /**
    * When the highlight resolves to exactly one workflow-group execution —
    * same row, every highlighted column in the same workflow group — describe
-   * it so the selection commands can offer "View execution". Covers both the 1×1
+   * it so the selection commands can offer "View run". Covers both the 1×1
    * single-cell case and 1 row × N cols highlights within one group. `null`
    * for multi-row, cross-group, or plain-column selections.
    */
@@ -167,10 +167,10 @@ export interface SelectionSnapshot {
     groupId: string
     executionId: string | null
     /** True iff the exec is in a state that produced a server log
-     *  (completed / error / running). Drives the View execution button. */
+     *  (completed / error / running). Drives the View run button. */
     canViewExecution: boolean
     /** True iff this is an enrichment group with a terminal run (completed /
-     *  error) — drives "View execution" opening the enrichment details panel
+     *  error) — drives "View run" opening the enrichment details panel
      *  instead of a workflow execution log. */
     canViewEnrichment: boolean
   } | null
@@ -1666,7 +1666,7 @@ export function TableGrid({
   let contextMenuIsWorkflowColumn = false
   let contextMenuHasStartedRun = false
   // The (rowId, groupId) of the right-clicked enrichment cell when it has a
-  // terminal run — drives "View execution" opening the enrichment details panel.
+  // terminal run — drives "View run" opening the enrichment details panel.
   let contextMenuEnrichment: { rowId: string; groupId: string } | null = null
   // The workflow group of the right-clicked cell, when it's a workflow-output
   // column. Scopes the run/re-run menu items to just that cell's group (the
@@ -4493,7 +4493,7 @@ export function TableGrid({
   /**
    * Selection that resolves to exactly one workflow-group execution — same
    * row, every highlighted column belonging to the same workflow group. Drives
-   * the selection commands' per-execution mode (View execution / Run cell / Stop
+   * the selection commands' per-execution mode (View run / Run cell / Stop
    * cell). Includes the single-cell case (1×1) and the "highlight a row's
    * workflow outputs" case (1 row × N cols, all in one group). Null for
    * multi-row selections, plain columns, or no selection.
@@ -4528,7 +4528,7 @@ export function TableGrid({
       executionId: exec?.executionId ?? null,
       // Requires a real executionId: an error that never produced an execution
       // (e.g. enqueue failure → status 'error' with executionId null) has no
-      // trace to open, so "View execution" must not offer it.
+      // trace to open, so "View run" must not offer it.
       canViewExecution:
         !isEnrichmentGroup &&
         Boolean(exec?.executionId) &&
