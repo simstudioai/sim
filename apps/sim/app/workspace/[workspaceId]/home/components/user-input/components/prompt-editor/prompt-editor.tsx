@@ -3,12 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@sim/emcn'
 import { PASTE_LIMITS, PASTE_RENDER_THRESHOLDS } from '@sim/utils/paste'
+import { GrowingTextarea, OVERLAY_CLASSES, SCROLLER_CLASSES } from '@/components/chat/composer'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
-import {
-  OVERLAY_CLASSES,
-  SCROLLER_CLASSES,
-} from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
-import { GrowingTextarea } from '@/app/workspace/[workspaceId]/home/components/user-input/components/growing-textarea'
 import { PlusMenuDropdown } from '@/app/workspace/[workspaceId]/home/components/user-input/components/plus-menu-dropdown/plus-menu-dropdown'
 import type {
   PromptEditorInstance,
@@ -50,7 +46,8 @@ export interface PromptEditorProps extends PromptEditorKeyPolicy {
 /**
  * The rendered face of {@link usePromptEditor}: a transparent-text textarea
  * under a mirror overlay that paints mention chips (icon + label) in place of
- * their tokens, plus the caret-anchored `@`-resource and `/`-skill menus. The
+ * their tokens, plus the caret-anchored `@`-resource and `/`-skill menus, which
+ * the textarea drives as an autocomplete (`useCaretListbox`). The
  * textarea grows to its content height inside a single scroller, so overlay
  * and caret co-scroll natively and never drift.
  *
@@ -76,6 +73,7 @@ export function PromptEditor({
   onNavigateHistory,
 }: PromptEditorProps) {
   const { textareaRef, value } = editor
+  const autocompletes = !readOnly && editor.contextsEnabled
   const scrollerRef = useRef<HTMLDivElement>(null)
   /**
    * Latched on first focus and never cleared: it only starts the resource
@@ -214,6 +212,8 @@ export function PromptEditor({
           onMouseUp={readOnly ? undefined : editor.handleSelectAdjust}
           placeholder={placeholder}
           aria-label={ariaLabel}
+          aria-autocomplete={autocompletes ? 'list' : undefined}
+          aria-haspopup={autocompletes ? 'listbox' : undefined}
           className={cn(
             !usePlainTextMode && 'text-transparent',
             readOnly && 'cursor-default caret-transparent'
@@ -221,7 +221,7 @@ export function PromptEditor({
         />
       </div>
 
-      {!readOnly && editor.contextsEnabled && (
+      {autocompletes && (
         <>
           <PlusMenuDropdown
             ref={editor.plusMenuRef}

@@ -368,7 +368,7 @@ it('holds a skill in restored text until the organization skills it triggered lo
   const skills = await renderWhileSkillsLoad()
   await skills.restore('/review the draft')
 
-  expect(sendButton().disabled).toBe(true)
+  expect(sendButton().getAttribute('aria-disabled')).toBe('true')
   await pressEnter()
   expect(mocks.submit).not.toHaveBeenCalled()
 
@@ -390,8 +390,10 @@ it('sends restored text whose slashes are a link while the organization skills l
 it('shows global built-ins once with no workspace label and submits no invented workspace', async () => {
   mocks.organizationSkills.mockReturnValue({ data: [], isLoading: false })
   await render(true, '', 'agent')
-  await act(async () => element<HTMLButtonElement>('button[aria-label="Skills"]').click())
-  const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  await act(async () =>
+    element<HTMLButtonElement>('button[aria-label="Skills and MCP servers"]').click()
+  )
+  const rows = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
   const research = rows.filter((row) => row.textContent === 'research')
   expect(research).toHaveLength(1)
   await act(async () => research[0].click())

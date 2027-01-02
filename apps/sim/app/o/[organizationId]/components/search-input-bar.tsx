@@ -8,9 +8,12 @@ import {
 } from 'react'
 import { cn, isImeKeyEvent } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
-import { PROMPT_TEXT_CLASSES } from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
-import { GrowingTextarea } from '@/app/workspace/[workspaceId]/home/components/user-input/components/growing-textarea'
-import { InputToolbar } from '@/app/workspace/[workspaceId]/home/components/user-input/components/input-toolbar'
+import {
+  ComposerFrame,
+  ComposerToolbar,
+  GrowingTextarea,
+  PROMPT_TEXT_CLASSES,
+} from '@/components/chat/composer'
 
 interface SearchInputBarProps {
   inputRef: RefObject<HTMLTextAreaElement | null>
@@ -83,23 +86,23 @@ export function SearchInputBar({
   }, [])
 
   return (
-    <div
+    <ComposerFrame
       ref={scrollerRef}
-      className='relative min-h-11.5 w-full rounded-composer border border-[var(--border)] bg-[var(--surface-popup)] px-3 py-2 shadow-ambient'
+      focusTargetRef={inputRef}
+      className='min-h-11.5 w-full px-3 py-2 max-md:px-3'
     >
-      <InputToolbar
+      <ComposerToolbar
         leadingRef={leadingRef}
         trailingRef={trailingRef}
-        leadingControls={
+        leading={
           leadingControls === undefined ? (
             <Search className='size-4 shrink-0 text-[var(--text-icon)]' />
           ) : (
             leadingControls
           )
         }
-        showEffortSelector={false}
-        voiceControl={voiceControl}
-        submitControl={submitControl}
+        trailing={voiceControl}
+        submit={submitControl}
         expanded={expanded}
         editor={
           <GrowingTextarea
@@ -128,6 +131,6 @@ export function SearchInputBar({
           {value}
         </span>
       </div>
-    </div>
+    </ComposerFrame>
   )
 }
