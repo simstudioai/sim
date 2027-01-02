@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { Chip, useInsideModal } from '@sim/emcn'
 import { RefreshCw } from '@sim/emcn/icons'
 import { useLoadFailureNotices } from '@/components/resource-states/load-failure-notices'
@@ -28,15 +28,11 @@ export function ResourceLoadError({
   const notices = useLoadFailureNotices()
   const insideModal = useInsideModal()
   const sink = inline || insideModal ? null : notices
-  const onRetryRef = useRef(onRetry)
-
-  useEffect(() => {
-    onRetryRef.current = onRetry
-  }, [onRetry])
+  const retry = useEffectEvent(onRetry)
 
   useEffect(() => {
     if (!sink) return
-    return sink.raise(message, () => onRetryRef.current())
+    return sink.raise(message, () => retry())
   }, [sink, message])
 
   useEffect(() => {
