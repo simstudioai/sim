@@ -1,15 +1,12 @@
 import { createLogger } from '@sim/logger'
 import { ChunkBudget } from '@/lib/chunkers/chunk-budget'
 import { MAX_CHUNKING_SEPARATOR_LENGTH, MAX_CHUNKING_SEPARATORS } from '@/lib/chunkers/constants'
+import { splitBySeparators } from '@/lib/chunkers/separator-split'
 import type { Chunk, RecursiveChunkerOptions } from '@/lib/chunkers/types'
 import {
   addOverlap,
   buildChunks,
   cleanText,
-  estimateTokens,
-  hasMultipleNonEmptyLiteralParts,
-  iterateLiteralParts,
-  iterateWordBoundaryChunks,
   resolveChunkerOptions,
   tokensToChars,
 } from '@/lib/chunkers/utils'
@@ -56,45 +53,12 @@ const RECIPES = {
   ],
 } as const
 
-type SeparatorKeep = 'none' | 'prefix' | 'suffix'
-
-interface SeparatorSpec {
-  value: string
-  keep: SeparatorKeep
-}
-
-const SUFFIX_RECIPE_SEPARATORS = new Set(['. ', '; '])
-const PREFIX_RECIPE_SEPARATORS = new Set([
-  '\n# ',
-  '\n## ',
-  '\n### ',
-  '\n#### ',
-  '\n##### ',
-  '\n###### ',
-  '\n> ',
-  '\nfunction ',
-  '\nclass ',
-  '\nexport ',
-  '\nconst ',
-  '\nlet ',
-  '\nvar ',
-  '\nif ',
-  '\nfor ',
-  '\nwhile ',
-  '\nswitch ',
-  '\nreturn ',
-])
-
-function toRecipeSeparatorSpec(value: string): SeparatorSpec {
-  if (SUFFIX_RECIPE_SEPARATORS.has(value)) return { value, keep: 'suffix' }
-  if (PREFIX_RECIPE_SEPARATORS.has(value)) return { value, keep: 'prefix' }
-  return { value, keep: 'none' }
-}
-
 export class RecursiveChunker {
   private readonly chunkSize: number
   private readonly chunkOverlap: number
-  private readonly separators: SeparatorSpec[]
+  private readonly separators: readonly string[]
+  /** Recipe separators are document text; configured ones are delimiters. */
+  private readonly keepSeparators: boolean
   private readonly maxChunks?: number
 
   constructor(options: RecursiveChunkerOptions = {}) {
@@ -124,104 +88,8 @@ export class RecursiveChunker {
       )
     }
 
-    if (usable.length > 0) {
-      this.separators = usable.map((value) => ({ value, keep: 'none' as const }))
-    } else {
-      const recipe = options.recipe ?? 'plain'
-      this.separators = RECIPES[recipe].map(toRecipeSeparatorSpec)
-    }
-  }
-
-  private splitRecursively(
-    text: string,
-    chunks: string[],
-    budget: ChunkBudget,
-    separatorIndex = 0
-  ): void {
-    const tokenCount = estimateTokens(text)
-
-    if (tokenCount <= this.chunkSize) {
-      if (text.trim()) budget.add(chunks, text)
-      return
-    }
-
-    /**
-     * Advance past separators that do not split this text. Iterating rather
-     * than recursing keeps stack depth independent of the separator count.
-     */
-    let index = separatorIndex
-    let separatorSpec: SeparatorSpec = { value: '', keep: 'none' }
-
-    while (index < this.separators.length) {
-      separatorSpec = this.separators[index]
-
-      if (separatorSpec.value === '') {
-        index = this.separators.length
-        break
-      }
-
-      if (hasMultipleNonEmptyLiteralParts(text, separatorSpec.value)) {
-        break
-      }
-
-      index++
-    }
-
-    if (index >= this.separators.length) {
-      const chunkSizeChars = tokensToChars(this.chunkSize)
-      for (const part of iterateWordBoundaryChunks(text, chunkSizeChars)) {
-        budget.add(chunks, part)
-      }
-      return
-    }
-
-    const { value: separator, keep } = separatorSpec
-    const joiner = keep === 'prefix' ? '\n' : keep === 'suffix' ? ' ' : separator
-    const prefixToken = keep === 'prefix' ? separator.slice(1) : ''
-    const suffixToken = keep === 'suffix' ? separator.trimEnd() : ''
-
-    const iterator = iterateLiteralParts(text, separator)
-    let current = iterator.next()
-    let partIndex = 0
-    let currentChunk = ''
-
-    while (!current.done) {
-      const next = iterator.next()
-      let part = current.value
-      const isFirst = partIndex === 0
-      const isLast = next.done === true
-      partIndex++
-      current = next
-
-      if (!part.trim()) continue
-
-      if (keep === 'prefix' && !isFirst) {
-        part = prefixToken + part
-      } else if (keep === 'suffix' && !isLast) {
-        part = part + suffixToken
-      }
-
-      const testChunk = currentChunk + (currentChunk ? joiner : '') + part
-
-      if (estimateTokens(testChunk) <= this.chunkSize) {
-        currentChunk = testChunk
-      } else {
-        if (currentChunk.trim()) {
-          budget.add(chunks, currentChunk.trim())
-        }
-
-        if (estimateTokens(part) > this.chunkSize) {
-          this.splitRecursively(part, chunks, budget, index + 1)
-          currentChunk = ''
-        } else {
-          currentChunk = part
-        }
-      }
-    }
-
-    if (currentChunk.trim()) {
-      budget.add(chunks, currentChunk.trim())
-    }
+    this.keepSeparators = usable.length === 0
+    this.separators = this.keepSeparators ? RECIPES[options.recipe ?? 'plain'] : usable
   }
 
   async chunk(content: string): Promise<Chunk[]> {
@@ -230,8 +98,12 @@ export class RecursiveChunker {
     }
 
     const cleaned = cleanText(content)
-    let chunks: string[] = []
-    this.splitRecursively(cleaned, chunks, new ChunkBudget(this.maxChunks))
+    let chunks = splitBySeparators(cleaned, {
+      chunkSize: this.chunkSize,
+      separators: this.separators,
+      keepSeparators: this.keepSeparators,
+      budget: new ChunkBudget(this.maxChunks),
+    })
 
     if (this.chunkOverlap > 0) {
       const overlapChars = tokensToChars(this.chunkOverlap)

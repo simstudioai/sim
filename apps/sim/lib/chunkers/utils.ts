@@ -83,8 +83,8 @@ export function* iterateLosslessWordBoundaryChunkSpans(
   while (startIndex < text.length) {
     let endIndex = Math.min(startIndex + chunkSizeChars, text.length)
     if (endIndex < text.length) {
-      const lastSpace = text.lastIndexOf(' ', endIndex - 1)
-      if (lastSpace > startIndex) endIndex = lastSpace + 1
+      const lastSpace = text.slice(startIndex, endIndex).lastIndexOf(' ')
+      if (lastSpace > 0) endIndex = startIndex + lastSpace + 1
     }
     yield { text: text.slice(startIndex, endIndex), startIndex, endIndex }
     startIndex = endIndex
@@ -95,7 +95,7 @@ export function* iterateLosslessWordBoundaryChunkSpans(
 function* iterateWordBoundaryChunkSpans(
   text: string,
   chunkSizeChars: number,
-  stepChars?: number
+  stepChars = chunkSizeChars
 ): Generator<WordBoundaryChunkSpan> {
   assertPositiveSafeInteger(chunkSizeChars, 'Word-boundary chunk size')
 
@@ -105,8 +105,9 @@ function* iterateWordBoundaryChunkSpans(
     let end = Math.min(pos + chunkSizeChars, text.length)
 
     if (end < text.length) {
-      const lastSpace = text.lastIndexOf(' ', end)
-      if (lastSpace > pos) end = lastSpace
+      /** Searching the window alone keeps text without spaces linear. */
+      const lastSpace = text.slice(pos, end + 1).lastIndexOf(' ')
+      if (lastSpace > 0) end = pos + lastSpace
     }
 
     const rawPart = text.slice(pos, end)
@@ -116,14 +117,9 @@ function* iterateWordBoundaryChunkSpans(
       yield { text: text.slice(startIndex, endIndex), startIndex, endIndex }
     }
 
-    if (stepChars !== undefined) {
-      const nextPos = pos + Math.max(1, stepChars)
-      if (nextPos >= text.length) break
-      pos = nextPos
-    } else {
-      if (end >= text.length) break
-      pos = end
-    }
+    if (end >= text.length) break
+    /** `end` can snap back past the step; resuming beyond it would skip text. */
+    pos = Math.min(pos + Math.max(1, stepChars), end)
     while (pos < text.length && text[pos] === ' ') pos++
   }
 }
@@ -131,7 +127,7 @@ function* iterateWordBoundaryChunkSpans(
 export function* iterateWordBoundaryChunks(
   text: string,
   chunkSizeChars: number,
-  stepChars?: number
+  stepChars = chunkSizeChars
 ): Generator<string> {
   for (const span of iterateWordBoundaryChunkSpans(text, chunkSizeChars, stepChars)) {
     yield span.text
@@ -215,16 +211,14 @@ export function buildChunks(texts: string[], overlapTokens: number): Chunk[] {
   })
 }
 
-export function resolveChunkerOptions(options: {
-  chunkSize?: number
-  chunkOverlap?: number
-  minCharactersPerChunk?: number
-}): { chunkSize: number; chunkOverlap: number; minCharactersPerChunk: number } {
+export function resolveChunkerOptions(options: { chunkSize?: number; chunkOverlap?: number }): {
+  chunkSize: number
+  chunkOverlap: number
+} {
   const chunkSize = normalizeTokenChunkSize(options.chunkSize ?? 1024, 'Chunk size')
   const maxOverlap = Math.floor(chunkSize * 0.5)
   return {
     chunkSize,
     chunkOverlap: Math.min(options.chunkOverlap ?? 0, maxOverlap),
-    minCharactersPerChunk: options.minCharactersPerChunk ?? 100,
   }
 }

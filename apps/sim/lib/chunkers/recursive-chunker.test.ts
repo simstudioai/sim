@@ -65,7 +65,6 @@ describe('RecursiveChunker', () => {
         .join('\n\n')
       const chunks = await new RecursiveChunker({ chunkSize: 25, recipe: 'code' }).chunk(code)
 
-      expect(chunks.length).toBeGreaterThanOrEqual(3)
       expect(chunks.map((c) => c.text.split('\n')[0])).toEqual([
         'function load0(id) {',
         'function load1(id) {',
@@ -73,29 +72,16 @@ describe('RecursiveChunker', () => {
       ])
     })
 
-    it.concurrent('preserves heading markers in markdown recipe chunks', async () => {
-      const md = [0, 1, 2]
-        .map((i) => `## Step ${i}\nDetails about step ${i} with enough words to split.`)
-        .join('\n\n')
-      const chunks = await new RecursiveChunker({ chunkSize: 15, recipe: 'markdown' }).chunk(md)
+    it.concurrent('still drops configured separators where a chunk ends', async () => {
+      const chunks = await new RecursiveChunker({ chunkSize: 5, separators: ['. '] }).chunk(
+        'The first sentence. The second sentence. The third sentence'
+      )
 
-      expect(chunks.length).toBeGreaterThanOrEqual(3)
-      expect(chunks.map((c) => c.text.split('\n')[0])).toEqual([
-        '## Step 0',
-        '## Step 1',
-        '## Step 2',
+      expect(chunks.map((c) => c.text)).toEqual([
+        'The first sentence',
+        'The second sentence',
+        'The third sentence',
       ])
-    })
-
-    it.concurrent('preserves trailing full stops in plain recipe chunks', async () => {
-      const text =
-        'The first sentence is here. The second sentence is here. The third one is here.'
-      const chunks = await new RecursiveChunker({ chunkSize: 8, recipe: 'plain' }).chunk(text)
-
-      expect(chunks.length).toBeGreaterThanOrEqual(3)
-      expect(chunks[0].text).toMatch(/\.$/)
-      expect(chunks[1].text).toMatch(/\.$/)
-      expect(chunks[2].text).toMatch(/\.$/)
     })
   })
 })

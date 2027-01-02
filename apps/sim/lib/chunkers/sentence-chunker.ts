@@ -59,17 +59,15 @@ export class SentenceChunker {
     const budget = new ChunkBudget(this.maxChunks)
     const chunkSentenceGroups: string[][] = []
     let currentGroup: string[] = []
-    let currentTokens = 0
+    let currentLength = 0
     const chunkSizeChars = tokensToChars(this.chunkSize)
 
     for (const sentence of this.splitSentences(cleaned)) {
-      const sentenceTokens = estimateTokens(sentence)
-
-      if (sentenceTokens > this.chunkSize) {
+      if (sentence.length > chunkSizeChars) {
         if (currentGroup.length > 0) {
           budget.add(chunkSentenceGroups, currentGroup)
           currentGroup = []
-          currentTokens = 0
+          currentLength = 0
         }
         for (const part of iterateWordBoundaryChunks(sentence, chunkSizeChars)) {
           budget.add(chunkSentenceGroups, [part])
@@ -77,16 +75,17 @@ export class SentenceChunker {
         continue
       }
 
-      const wouldExceed = currentTokens + sentenceTokens > this.chunkSize
+      const joinedLength = currentLength + (currentGroup.length > 0 ? 1 : 0) + sentence.length
+      const wouldExceed = joinedLength > chunkSizeChars
       const hasMinSentences = currentGroup.length >= this.minSentencesPerChunk
 
       if (wouldExceed && hasMinSentences) {
         budget.add(chunkSentenceGroups, currentGroup)
         currentGroup = [sentence]
-        currentTokens = sentenceTokens
+        currentLength = sentence.length
       } else {
         currentGroup.push(sentence)
-        currentTokens += sentenceTokens
+        currentLength = joinedLength
       }
     }
 

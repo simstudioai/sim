@@ -216,6 +216,17 @@ export class JsonYamlChunker {
     })
   }
 
+  /**
+   * The path line that opens a nested chunk, and the tokens to reserve for it. A path
+   * too long to leave room for content reserves nothing: reserving it would give every
+   * item its own copy, so those chunks are split to size afterwards instead.
+   */
+  private describePath(path: string[]): { contextHeader: string; headerTokens: number } {
+    const contextHeader = path.length > 0 ? `// ${path.join('.')}\n` : ''
+    const tokens = estimateTokens(contextHeader)
+    return { contextHeader, headerTokens: tokens <= this.chunkSize / 2 ? tokens : 0 }
+  }
+
   private chunkArray(
     arr: JsonArray,
     path: string[],
@@ -224,14 +235,14 @@ export class JsonYamlChunker {
     budget: ChunkBudget
   ): void {
     let currentBatch: JsonValue[] = []
-    let currentTokens = 0
 
-    const contextHeader = path.length > 0 ? `// ${path.join('.')}\n` : ''
+    const { contextHeader, headerTokens } = this.describePath(path)
+    let currentTokens = headerTokens
 
     for (let i = 0; i < arr.length; i++) {
       const item = arr[i]
-      const itemStr = JSON.stringify(item, null, 2)
-      const itemTokens = estimateTokens(itemStr)
+      /** Measured as the batch renders it: wrapping the item in an array indents every line. */
+      const itemTokens = estimateTokens(JSON.stringify([item], null, 2))
 
       if (itemTokens > this.chunkSize) {
         if (currentBatch.length > 0) {
@@ -242,13 +253,13 @@ export class JsonYamlChunker {
             'preserve-range'
           )
           currentBatch = []
-          currentTokens = 0
+          currentTokens = headerTokens
         }
 
         if (depth < MAX_DEPTH && typeof item === 'object' && item !== null) {
           this.chunkStructuredData(item, [...path, `[${i}]`], depth + 1, chunks, budget)
         } else {
-          const text = contextHeader + itemStr
+          const text = contextHeader + JSON.stringify(item, null, 2)
           this.addBoundedChunk(
             chunks,
             budget,
@@ -268,7 +279,7 @@ export class JsonYamlChunker {
           'preserve-range'
         )
         currentBatch = [item]
-        currentTokens = itemTokens
+        currentTokens = headerTokens + itemTokens
       } else {
         currentBatch.push(item)
         currentTokens += itemTokens
@@ -299,23 +310,21 @@ export class JsonYamlChunker {
   ): void {
     const entries = Object.entries(obj)
 
-    const fullContent = JSON.stringify(obj, null, 2)
-    const fullTokens = estimateTokens(fullContent)
+    const { contextHeader, headerTokens } = this.describePath(path)
+    const text = contextHeader + JSON.stringify(obj, null, 2)
+    const tokenCount = estimateTokens(text)
 
-    if (fullTokens <= this.chunkSize) {
-      const contextHeader = path.length > 0 ? `// ${path.join('.')}\n` : ''
-      const text = contextHeader + fullContent
+    if (tokenCount <= this.chunkSize || entries.length === 0) {
       this.addBoundedChunk(chunks, budget, {
         text,
-        tokenCount: estimateTokens(text),
+        tokenCount,
         metadata: { startIndex: 0, endIndex: text.length },
       })
       return
     }
 
-    const contextHeader = path.length > 0 ? `// ${path.join('.')}\n` : ''
     let currentObj: JsonObject = {}
-    let currentTokens = 0
+    let currentTokens = headerTokens
 
     for (const [key, value] of entries) {
       const valueStr = JSON.stringify({ [key]: value }, null, 2)
@@ -330,7 +339,7 @@ export class JsonYamlChunker {
             metadata: { startIndex: 0, endIndex: objContent.length },
           })
           currentObj = {}
-          currentTokens = 0
+          currentTokens = headerTokens
         }
 
         if (depth < MAX_DEPTH && typeof value === 'object' && value !== null) {
@@ -349,7 +358,7 @@ export class JsonYamlChunker {
           metadata: { startIndex: 0, endIndex: objContent.length },
         })
         currentObj = { [key]: value }
-        currentTokens = valueTokens
+        currentTokens = headerTokens + valueTokens
       } else {
         currentObj[key] = value
         currentTokens += valueTokens
@@ -415,22 +424,18 @@ export class JsonYamlChunker {
     chunks: Chunk[] = []
   ): Chunk[] {
     let currentChunk = ''
-    let currentTokens = 0
     let startIndex = 0
 
     for (const line of iterateLines(content)) {
-      const lineTokens = estimateTokens(line)
-
-      if (lineTokens > this.chunkSize) {
+      if (estimateTokens(line) > this.chunkSize) {
         if (currentChunk) {
           budget.add(chunks, {
             text: currentChunk,
-            tokenCount: currentTokens,
+            tokenCount: estimateTokens(currentChunk),
             metadata: { startIndex, endIndex: startIndex + currentChunk.length },
           })
           startIndex += currentChunk.length + 1
           currentChunk = ''
-          currentTokens = 0
         }
         const lineStartIndex = startIndex
         for (const segment of iterateLosslessWordBoundaryChunkSpans(
@@ -450,26 +455,26 @@ export class JsonYamlChunker {
         continue
       }
 
-      if (currentTokens + lineTokens > this.chunkSize && currentChunk) {
+      const merged = currentChunk ? `${currentChunk}\n${line}` : line
+      if (estimateTokens(merged) > this.chunkSize && currentChunk) {
         budget.add(chunks, {
           text: currentChunk,
-          tokenCount: currentTokens,
+          tokenCount: estimateTokens(currentChunk),
           metadata: { startIndex, endIndex: startIndex + currentChunk.length },
         })
 
         startIndex += currentChunk.length + 1
         currentChunk = line
-        currentTokens = lineTokens
       } else {
-        currentChunk = currentChunk ? `${currentChunk}\n${line}` : line
-        currentTokens += lineTokens
+        currentChunk = merged
       }
     }
 
-    if (currentChunk && currentChunk.length >= this.minCharactersPerChunk) {
+    const hasContentBesidesClosingBrackets = /[^\s\]}]/.test(currentChunk)
+    if (hasContentBesidesClosingBrackets) {
       budget.add(chunks, {
         text: currentChunk,
-        tokenCount: currentTokens,
+        tokenCount: estimateTokens(currentChunk),
         metadata: { startIndex, endIndex: startIndex + currentChunk.length },
       })
     }

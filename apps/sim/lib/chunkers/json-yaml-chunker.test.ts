@@ -117,6 +117,66 @@ describe('JsonYamlChunker', () => {
     })
   })
 
+  describe('content preservation', () => {
+    it('keeps the last lines of an object nested beyond the traversal depth', async () => {
+      let nested: unknown = {
+        ...Object.fromEntries(Array.from({ length: 24 }, (_, i) => [`field${i}`, `value ${i}`])),
+        last: 'THE_END',
+      }
+      for (let depth = 0; depth < 7; depth++) nested = { child: nested }
+
+      for (let chunkSize = 50; chunkSize <= 150; chunkSize += 10) {
+        const chunks = await new JsonYamlChunker({ chunkSize }).chunk(JSON.stringify(nested))
+        expect(chunks.some((chunk) => chunk.text.includes('THE_END'))).toBe(true)
+      }
+    })
+
+    it.each([
+      ['top-level', (items: unknown[]) => items],
+      ['keyed', (items: unknown[]) => ({ organizationMembers: items })],
+    ])('batches %s array items into chunks that each hold whole items', async (_, wrap) => {
+      const items = Array.from({ length: 40 }, (_, id) => ({
+        id,
+        name: `user ${id}`,
+        city: 'Oslo',
+      }))
+
+      for (let chunkSize = 100; chunkSize <= 200; chunkSize += 5) {
+        const chunks = await new JsonYamlChunker({ chunkSize }).chunk(JSON.stringify(wrap(items)))
+
+        expect(chunks.every((chunk) => chunk.tokenCount <= chunkSize)).toBe(true)
+        expect(chunks.flatMap((chunk) => JSON.parse(chunk.text.replace(/^\/\/.*\n/, '')))).toEqual(
+          items
+        )
+      }
+    })
+
+    it('does not repeat a path that fills the chunk for every item under it', async () => {
+      const data = { ['k'.repeat(390)]: Array.from({ length: 1000 }, (_, i) => i) }
+      const chunks = await new JsonYamlChunker({ chunkSize: 100 }).chunk(JSON.stringify(data))
+
+      expect(chunks.length).toBeLessThan(100)
+    })
+
+    it('keeps an empty object whose key is longer than a chunk', async () => {
+      const key = 'k'.repeat(500)
+      const chunks = await new JsonYamlChunker({ chunkSize: 100 }).chunk(
+        JSON.stringify({ [key]: {} })
+      )
+
+      expect(chunks.map((chunk) => chunk.text).join('')).toContain(key)
+    })
+
+    it('bounds lines nested beyond the traversal depth by their joined length', async () => {
+      let nested: unknown = { v: Array.from({ length: 600 }, (_, i) => 100 + i) }
+      for (let depth = 0; depth < 5; depth++) nested = { c: nested }
+
+      const chunks = await new JsonYamlChunker({ chunkSize: 100 }).chunk(JSON.stringify(nested))
+
+      expect(Math.max(...chunks.map((chunk) => chunk.text.length))).toBeLessThanOrEqual(400)
+    })
+  })
+
   describe('chunk metadata', () => {
     it('preserves every source character and offset when bounding oversized chunks', async () => {
       const key = 'p'.repeat(80)
@@ -142,10 +202,7 @@ describe('JsonYamlChunker', () => {
       const chunks = await chunker.chunk(JSON.stringify(values))
 
       expect(new Set(chunks.map((chunk) => JSON.stringify(chunk.metadata)))).toEqual(
-        new Set([
-          JSON.stringify({ startIndex: 0, endIndex: 1 }),
-          JSON.stringify({ startIndex: 2, endIndex: 3 }),
-        ])
+        new Set(values.map((_, i) => JSON.stringify({ startIndex: i, endIndex: i })))
       )
       for (const chunk of chunks) {
         expect(chunk.tokenCount).toBeLessThanOrEqual(2)
