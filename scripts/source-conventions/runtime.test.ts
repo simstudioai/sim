@@ -164,6 +164,51 @@ describe('log-message-static', () => {
   })
 })
 
+describe('log-visitor-text', () => {
+  const MODULE = 'apps/sim/app/(interfaces)/chat/[identifier]/chat.tsx'
+  const withLogger = (...body: string[]) =>
+    [
+      "import { createLogger } from '@sim/logger'",
+      "const logger = createLogger('ChatClient')",
+      ...body,
+    ].join('\n')
+
+  it("flags metadata that carries a visitor's text, by name, suffix, string key or spread", () => {
+    const source = withLogger(
+      "logger.info('Sending message', { messageToSend, conversationId })",
+      "logger.info('Payload', { ...payload, files: 2 })",
+      "logger.debug('Chunk', { chunk: value.slice(0, 20) })",
+      "logger.warn('Reply', { 'content': reply })",
+      "logger?.info('Asked', { prompt, query, input, text })"
+    )
+    expect(hits(MODULE, source, 'log-visitor-text')).toEqual([
+      'messageToSend',
+      '...',
+      'chunk',
+      'content',
+      'prompt',
+      'query',
+      'input',
+      'text',
+    ])
+  })
+
+  it('leaves measures, ids, errors, other folders and tests alone', () => {
+    const fine = withLogger(
+      "logger.info('Sending message', { messageId, contentLength, textCount, inputType })",
+      "logger.error('Send failed', error)",
+      "logger.warn('Refused', { status: response.status })"
+    )
+    expect(hits(MODULE, fine, 'log-visitor-text')).toEqual([])
+    const leaky = withLogger("logger.info('Sending message', { message })")
+    expect(hits('apps/sim/app/workspace/chat.tsx', leaky, 'log-visitor-text')).toEqual([])
+    expect(
+      hits('apps/sim/app/(interfaces)/chat/[identifier]/chat.test.tsx', leaky, 'log-visitor-text')
+    ).toEqual([])
+    expect(hits(MODULE, leaky, 'log-visitor-text')).toEqual(['message'])
+  })
+})
+
 describe('lru-cache-ceiling', () => {
   const MODULE = 'packages/feature/src/cache.ts'
 
