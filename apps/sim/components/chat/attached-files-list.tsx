@@ -29,12 +29,16 @@ export interface ChatDraftAttachment {
   /** MIME type. */
   type: string
   previewUrl?: string
-  /** Still uploading: the card shows a spinner and can't be removed yet. */
+  /** Still uploading: the card shows a spinner; removing it cancels the upload. */
   uploading?: boolean
 }
 
-/** Remove button in the card's trailing slot. */
-const REMOVE_CLASSES = 'absolute inset-y-0 right-1 my-auto'
+/**
+ * Remove button in the card's trailing slot. A touch screen moves it beside the card, with a
+ * gutter each side that holds its 44px hit area clear of the card and the next one.
+ */
+const REMOVE_CLASSES =
+  'absolute inset-y-0 right-1 my-auto max-md:pointer-coarse:relative max-md:pointer-coarse:inset-auto max-md:pointer-coarse:mx-2.5'
 
 /** Card wrapper: owns the width so the remove button anchors to the card, not the row. */
 const CARD_WRAPPER =
@@ -64,27 +68,20 @@ interface AttachedFilesListProps {
 interface ChipRemoveButtonProps {
   label: string
   onRemove: () => void
-  disabled?: boolean
 }
 
-function ChipRemoveButton({ label, onRemove, disabled = false }: ChipRemoveButtonProps) {
+function ChipRemoveButton({ label, onRemove }: ChipRemoveButtonProps) {
   return (
     <Button
       type='button'
       variant='quiet'
       size='icon-sm'
-      disabled={disabled}
-      disabledReason='Uploading'
       onClick={(e) => {
         e.stopPropagation()
         onRemove()
       }}
       aria-label={label}
-      className={cn(
-        REMOVE_CLASSES,
-        'max-md:pointer-coarse:static max-md:pointer-coarse:size-11',
-        disabled && 'invisible'
-      )}
+      className={REMOVE_CLASSES}
     >
       <X className='size-4' />
     </Button>
@@ -165,6 +162,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
       {file.uploading && (
         <span className='absolute inset-0 flex items-center justify-center rounded-[inherit] bg-[var(--bg)]/70'>
           <Spinner />
+          <span className='sr-only'>Uploading</span>
         </span>
       )}
     </>
@@ -174,7 +172,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
       type='button'
       className={cardClass}
       onClick={lightboxSrc || !onFileClick ? undefined : () => onFileClick(file.id)}
-      aria-label={lightboxSrc ? `Preview ${file.name}` : `Open ${file.name}`}
+      aria-label={`${lightboxSrc ? 'Preview' : 'Open'} ${file.name}${file.uploading ? ', uploading' : ''}`}
     >
       {cardContent}
     </button>
@@ -191,11 +189,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
       ) : (
         card
       )}
-      <ChipRemoveButton
-        label={`Remove ${file.name}`}
-        onRemove={() => onRemoveFile(file.id)}
-        disabled={file.uploading}
-      />
+      <ChipRemoveButton label={`Remove ${file.name}`} onRemove={() => onRemoveFile(file.id)} />
     </div>
   )
 })
