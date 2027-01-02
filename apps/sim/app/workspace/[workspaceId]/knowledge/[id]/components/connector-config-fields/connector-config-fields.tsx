@@ -157,6 +157,8 @@ export function ConnectorConfigFields({
               ) : field.type === 'dropdown' && field.options ? (
                 <ChipDropdown
                   {...fieldAria}
+                  id={`${labelledBy}-trigger`}
+                  aria-labelledby={`${labelledBy} ${labelledBy}-trigger`}
                   disabled={disabled}
                   options={field.options.map((opt) => ({
                     label: opt.label,
