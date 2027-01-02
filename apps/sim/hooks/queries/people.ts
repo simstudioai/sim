@@ -53,7 +53,7 @@ export function usePeople(
 }
 
 /** Retries a failed read once, never one the server refused: retrying can't change the answer. */
-function retryUnlessRefused(failures: number, error: unknown) {
+function retryUnlessRefused(failures: number, error: Error) {
   return !isRefusedReadError(error) && failures < 1
 }
 
