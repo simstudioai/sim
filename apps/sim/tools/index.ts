@@ -70,6 +70,7 @@ import {
   createPrivateSecretProvenanceRequestMetadata,
   markModelInputProjected,
 } from '@/lib/execution/model-input-provenance'
+import { isNonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import {
   inspectPrivateToolMetadataEnvelope,
   inspectPrivateToolMetadataResponseCapability,
@@ -2128,6 +2129,7 @@ async function executeToolImplementation(
   /** Set while fal has charged Sim's key for a job whose cost no result carries yet. */
   let billUndeliveredFalJob: (() => Promise<void>) | undefined
   let settleHostedFalCall: (() => void) | undefined
+  let toolNonRetryable = false
 
   try {
     let tool: ExecutableToolConfig | undefined
@@ -2287,6 +2289,7 @@ async function executeToolImplementation(
     if (!tool) {
       throw new Error(`Tool not found: ${toolId}`)
     }
+    toolNonRetryable = tool.retryable === false
 
     try {
       validateRequiredParametersAfterMerge(toolId, tool, contextParams)
@@ -2829,6 +2832,7 @@ async function executeToolImplementation(
       const endTime = new Date()
       return {
         ...finalResult,
+        ...(!finalResult.success && tool.retryable === false ? { retryable: false } : {}),
         output: postProcessToolOutput(normalizedToolId, finalResult.output ?? {}),
         timing: {
           startTime: startTimeISO,
@@ -2838,7 +2842,8 @@ async function executeToolImplementation(
       }
     }
 
-    const result = hostedKeyInfo.isUsingHostedKey
+    const useHostedKeyRetry = hostedKeyInfo.isUsingHostedKey && tool.retryable !== false
+    const result = useHostedKeyRetry
       ? await executeWithRetry(
           () =>
             executeToolRequest(
@@ -2953,6 +2958,7 @@ async function executeToolImplementation(
 
     return {
       ...finalResult,
+      ...(!finalResult.success && tool.retryable === false ? { retryable: false } : {}),
       output: strippedOutput,
       timing: {
         startTime: startTimeISO,
@@ -3081,7 +3087,11 @@ async function executeToolImplementation(
         ...(functionErrorMessage ? { errorMessage: functionErrorMessage } : {}),
       }),
       error: errorMessage,
-      ...(responseData?.retryable === false ? { retryable: false } : {}),
+      ...(toolNonRetryable ||
+      responseData?.retryable === false ||
+      isNonRetryableExecutionError(error)
+        ? { retryable: false }
+        : {}),
       ...filterUndefined({
         retryAfterMs: getRetryAfterMs(error),
         rateLimitReason: rateLimitReasonOf(error),
@@ -3727,7 +3737,7 @@ async function executeToolRequest(
     })
 
     const retryConfig =
-      context?.requestMode === 'assistant' && tool.effect === 'write'
+      tool.retryable === false || (context?.requestMode === 'assistant' && tool.effect === 'write')
         ? null
         : getRetryConfig(tool.request.retry, params, requestParams.method)
     const maxAttempts = retryConfig ? 1 + retryConfig.maxRetries : 1

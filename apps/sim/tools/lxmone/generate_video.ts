@@ -1,7 +1,6 @@
 import type { LxmoneGenerateVideoParams, LxmoneVideoTaskResponse } from '@/tools/lxmone/types'
 import { LXMONE_VIDEO_TASK_OUTPUTS } from '@/tools/lxmone/types'
 import {
-  extractLxmoneErrorMessage,
   LXMONE_BASE_URL,
   lxmoneApiKeyParam,
   lxmoneHeaders,
@@ -20,6 +19,7 @@ export const lxmoneGenerateVideoTool: ToolConfig<
     'Submit an asynchronous video generation task to lxmone.xyz (single-attempt POST returning the task ID).',
   version: '1.0.0',
   effect: 'write',
+  retryable: false,
   params: {
     ...lxmoneApiKeyParam,
     model: {
@@ -108,29 +108,6 @@ export const lxmoneGenerateVideoTool: ToolConfig<
   },
   transformResponse: async (response) => {
     const payload = await response.json().catch(() => null)
-    if (!response.ok) {
-      return {
-        success: false,
-        retryable: false,
-        output: {
-          taskId: '',
-          status: 'failed',
-          model: null,
-          progress: null,
-          videoUrl: null,
-          contentUrl: '',
-          error: extractLxmoneErrorMessage(
-            payload,
-            `lxmone.xyz video submission failed with status ${response.status}`
-          ),
-        },
-        error: extractLxmoneErrorMessage(
-          payload,
-          `lxmone.xyz video submission failed with status ${response.status}`
-        ),
-      }
-    }
-
     return {
       success: true,
       output: mapLxmoneVideoTask(payload),

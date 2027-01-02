@@ -98,6 +98,7 @@ import { httpRequestTool, webhookRequestTool } from '@/tools/http'
 import { imageGenerateTool } from '@/tools/image/generate'
 import { jamaDeleteItemTool } from '@/tools/jama/delete_item'
 import { jamaDeleteRelationshipTool } from '@/tools/jama/delete_relationship'
+import { lxmoneGenerateImageTool, lxmoneGenerateVideoTool } from '@/tools/lxmone'
 import { memoryAddTool } from '@/tools/memory/add'
 import { dataverseWhoAmITool } from '@/tools/microsoft_dataverse/whoami'
 import { createInternalToolOperationInput } from '@/tools/operation-input'
@@ -9609,6 +9610,92 @@ describe('Vanta saved credential rejection recovery', () => {
       expect(tokens).toEqual(['Bearer old-token', 'Bearer fresh-token'])
     } finally {
       vi.useRealTimers()
+    }
+  })
+})
+
+describe('non-retryable external tools (retryable: false)', () => {
+  beforeEach(() => {
+    inputValidationMockFns.mockValidateUrlWithDNS.mockResolvedValue({
+      isValid: true,
+      resolvedIP: '93.184.216.34',
+    })
+  })
+
+  it('marks non-2xx HTTP failures non-retryable and sends only one POST for lxmone_generate_video', async () => {
+    ;(tools as Record<string, unknown>).lxmone_generate_video = lxmoneGenerateVideoTool
+    const response = jsonResponse({ error: { message: 'Gateway timeout' } }, 504)
+    mockSecureFetchWithPinnedIP.mockResolvedValueOnce({
+      ok: false,
+      status: response.status,
+      statusText: 'Gateway Timeout',
+      headers: {
+        get: (name: string) => response.headers.get(name),
+        toRecord: () => Object.fromEntries(response.headers.entries()),
+      },
+      body: response.body,
+    })
+
+    try {
+      const result = await executeTool(
+        'lxmone_generate_video',
+        {
+          apiKey: 'sk-test-token',
+          model: 'seedance-2.6-flash',
+          prompt: 'Ocean waves at sunset',
+          retries: 3,
+        },
+        {
+          executionContext: createToolExecutionContext({
+            userId: 'user-1',
+            workspaceId: 'workspace-1',
+            workflowId: 'workflow-1',
+          }),
+        }
+      )
+
+      expect(result).toMatchObject({
+        success: false,
+        retryable: false,
+        error: expect.stringContaining('Gateway timeout'),
+      })
+      expect(mockSecureFetchWithPinnedIP).toHaveBeenCalledOnce()
+    } finally {
+      Reflect.deleteProperty(tools, 'lxmone_generate_video')
+    }
+  })
+
+  it('marks post-send timeout failures non-retryable and sends only one POST for lxmone_generate_image', async () => {
+    ;(tools as Record<string, unknown>).lxmone_generate_image = lxmoneGenerateImageTool
+    const timeoutError = Object.assign(new Error('Request timed out'), { code: 'ETIMEDOUT' })
+    mockSecureFetchWithPinnedIP.mockRejectedValueOnce(timeoutError)
+
+    try {
+      const result = await executeTool(
+        'lxmone_generate_image',
+        {
+          apiKey: 'sk-test-token',
+          model: 'gpt-image-2.6',
+          prompt: 'Minimalist ceramic teacup',
+          retries: 3,
+        },
+        {
+          executionContext: createToolExecutionContext({
+            userId: 'user-1',
+            workspaceId: 'workspace-1',
+            workflowId: 'workflow-1',
+          }),
+        }
+      )
+
+      expect(result).toMatchObject({
+        success: false,
+        retryable: false,
+        error: expect.stringContaining('timed out'),
+      })
+      expect(mockSecureFetchWithPinnedIP).toHaveBeenCalledOnce()
+    } finally {
+      Reflect.deleteProperty(tools, 'lxmone_generate_image')
     }
   })
 })

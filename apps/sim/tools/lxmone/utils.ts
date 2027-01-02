@@ -45,7 +45,7 @@ export function extractLxmoneErrorMessage(payload: unknown, fallback: string): s
   return fallback
 }
 
-/** Parses newline- or comma-separated public HTTP(S) reference URLs into a clean array. */
+/** Parses newline-separated public HTTP(S) reference URLs into a clean array. */
 export function parseReferenceImageUrls(
   value: string[] | string | undefined
 ): string[] | undefined {
@@ -53,7 +53,7 @@ export function parseReferenceImageUrls(
   const rawList = Array.isArray(value)
     ? value
     : value
-        .split(/[\r\n,]+/)
+        .split(/\r?\n/)
         .map((item) => item.trim())
         .filter(Boolean)
 

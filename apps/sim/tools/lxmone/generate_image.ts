@@ -4,12 +4,7 @@ import type {
   LxmoneGenerateImageParams,
   LxmoneGenerateImageResponse,
 } from '@/tools/lxmone/types'
-import {
-  extractLxmoneErrorMessage,
-  LXMONE_BASE_URL,
-  lxmoneApiKeyParam,
-  lxmoneHeaders,
-} from '@/tools/lxmone/utils'
+import { LXMONE_BASE_URL, lxmoneApiKeyParam, lxmoneHeaders } from '@/tools/lxmone/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const ALLOWED_RESPONSE_FORMATS = new Set(['url', 'b64_json'])
@@ -24,6 +19,7 @@ export const lxmoneGenerateImageTool: ToolConfig<
     'Generate one or more images via lxmone.xyz OpenAI-compatible image models (single-attempt POST).',
   version: '1.0.0',
   effect: 'write',
+  retryable: false,
   params: {
     ...lxmoneApiKeyParam,
     model: {
@@ -105,22 +101,6 @@ export const lxmoneGenerateImageTool: ToolConfig<
   },
   transformResponse: async (response) => {
     const payload = await response.json().catch(() => null)
-    if (!response.ok) {
-      return {
-        success: false,
-        retryable: false,
-        output: {
-          created: null,
-          imageUrl: null,
-          images: [],
-        },
-        error: extractLxmoneErrorMessage(
-          payload,
-          `lxmone.xyz image generation failed with status ${response.status}`
-        ),
-      }
-    }
-
     const root = toRecord(payload)
     const images: LxmoneGeneratedImage[] = toArray(root.data).map((entry) => {
       const item = toRecord(entry)
