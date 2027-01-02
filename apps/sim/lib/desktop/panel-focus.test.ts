@@ -70,4 +70,28 @@ describe('trackPanelFocus', () => {
     cleanup()
     panel.remove()
   })
+
+  it('keeps the shell keyboard claim when its focused screen is clicked', () => {
+    const panel = document.createElement('div')
+    const terminalInput = document.createElement('textarea')
+    const terminalScreen = document.createElement('div')
+    panel.append(terminalInput, terminalScreen)
+    document.body.append(panel)
+    const reportFocus = vi.fn()
+
+    const cleanup = trackPanelFocus(panel, reportFocus, (target) => target === terminalInput)
+    terminalInput.focus()
+    expect(reportFocus).toHaveBeenLastCalledWith(true, true)
+
+    // The shell already has focus, so the press moves none and no focusin follows.
+    terminalScreen.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(reportFocus).toHaveBeenLastCalledWith(true, true)
+
+    // A press on chrome that takes no focus leaves the shell for nowhere.
+    terminalInput.blur()
+    expect(reportFocus).toHaveBeenLastCalledWith(true, false)
+
+    cleanup()
+    panel.remove()
+  })
 })
