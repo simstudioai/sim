@@ -8,7 +8,7 @@
  *
  * - `architecture.ts`: import paths and the API surface (`relative-import`, `non-barrel-reexport`,
  *   `api-db-import`, `bare-route-handler`, `route-audit`, `v2-raw-response`,
- *   `eager-mothership-chat`).
+ *   `eager-mothership-chat`, `eager-search-palette`).
  * - `runtime.ts`: logging and caching in every app and package (`log-message-tag`,
  *   `log-message-static`, `lru-cache-ceiling`).
  * - `styling.ts`: class strings and inline styles against the design tokens.
