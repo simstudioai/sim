@@ -16,9 +16,24 @@ import type { QueuedMothershipMessage } from '@/stores/mothership-queue/types'
 
 const NARROW_WIDTH_PX = 320
 
+/** Why a queued message is not going out with the rest, shown under it. */
+function queuedStatus(
+  message: Pick<QueuedMothershipMessage, 'hold' | 'retry'>
+): { label: string; isError: boolean } | null {
+  switch (message.hold) {
+    case 'refused':
+      return { label: 'Not delivered', isError: true }
+    case 'user':
+      return { label: 'Not sent', isError: false }
+    case 'online':
+      return { label: 'Sends when back online', isError: false }
+  }
+  return message.retry ? { label: 'Retries automatically', isError: false } : null
+}
+
 interface QueuedMessagesProps {
-  /** `hold` marks a message the server refused, which waits for the user to resend or remove it. */
-  messageQueue: Array<QueuedMessage & Pick<QueuedMothershipMessage, 'hold'>>
+  /** `hold` and `retry` say why a message waits: refused, left for the user, offline, or retrying. */
+  messageQueue: Array<QueuedMessage & Pick<QueuedMothershipMessage, 'hold' | 'retry'>>
   editingQueuedId: string | null
   dispatchingHeadId: string | null
   onRemove: (id: string) => void
@@ -85,6 +100,7 @@ export function QueuedMessages({
             const editBlockedReason = isDispatching
               ? 'Sending now'
               : 'May already be sent. Editing could send it twice'
+            const status = queuedStatus(msg)
             return (
               <div
                 key={msg.id}
@@ -104,9 +120,14 @@ export function QueuedMessages({
 
                 <div className='min-w-0 flex-1 overflow-hidden'>
                   <UserMessageContent content={msg.content} contexts={msg.contexts} compact />
-                  {msg.hold === 'refused' && (
-                    <span className='block text-caption leading-4.5 text-[var(--text-error)]'>
-                      Not delivered
+                  {status && (
+                    <span
+                      className={cn(
+                        'block text-caption leading-4.5',
+                        status.isError ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
+                      )}
+                    >
+                      {status.label}
                     </span>
                   )}
                 </div>
