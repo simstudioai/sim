@@ -84,7 +84,6 @@ const ACCESS_OPTIONS = [
   { value: 'public', label: 'Public' },
 ]
 
-/** A published server's editable settings. */
 interface ToolParameter {
   type?: string
   description?: string
@@ -96,6 +95,7 @@ function toolParameters(tool: WorkflowMcpTool | null): Record<string, ToolParame
   return isRecordLike(properties) ? (properties as Record<string, ToolParameter>) : {}
 }
 
+/** A published server's editable settings. */
 interface ServerDraft {
   name: string
   description: string

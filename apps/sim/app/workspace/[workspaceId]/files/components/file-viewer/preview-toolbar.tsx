@@ -102,15 +102,15 @@ function PreviewNavigationControls({
   )
 }
 
-/**
- * The zoom as one chip naming its level, opening Zoom in, Zoom out and Fit. Stepping keeps the menu
- * open, so the level can be walked without reopening it.
- */
 interface PreviewZoomMenuProps extends PreviewZoomControls {
   /** The chip ends its row, so its chevron sits on the content edge. */
   edge?: 'end'
 }
 
+/**
+ * The zoom as one chip naming its level, opening Zoom in, Zoom out and Fit. Stepping keeps the menu
+ * open, so the level can be walked without reopening it.
+ */
 function PreviewZoomMenu({
   label,
   onZoomOut,
