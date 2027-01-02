@@ -28,7 +28,7 @@ export function ChatHeader({ chatConfig }: ChatHeaderProps) {
           customImage ? (
             <Image
               src={customImage}
-              alt={`${chatConfig?.title || 'Chat'} logo`}
+              alt=''
               width={24}
               height={24}
               unoptimized

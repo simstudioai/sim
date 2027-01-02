@@ -2,19 +2,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cn, DisclosureChevron, focusRingOutsetClass } from '@sim/emcn'
-import { Check, Circle, Square, X } from '@sim/emcn/icons'
-import type {
-  AgentStreamToolCall,
-  AgentStreamToolStatus,
-} from '@/components/agent-stream/tool-call-lifecycle'
 import { ShimmerText } from '@/components/ui'
-import { humanizeToolName } from '@/lib/mothership/tools/display'
 
 /** Distance from bottom (px) within which we keep following new thinking text. */
 const STICK_TO_BOTTOM_THRESHOLD_PX = 24
 
 /**
- * Open / pinned-open / auto-collapse state shared by both chrome panels:
+ * The thinking panel's open / pinned-open / auto-collapse state:
  * streaming forces the panel open, the panel auto-collapses when streaming
  * ends unless the user pinned it open, and manual toggles while idle pin it.
  */
@@ -182,62 +176,6 @@ export function AgentStreamThinkingChrome({
           </div>
         </div>
       </div>
-    </div>
-  )
-}
-
-function ToolStatusIcon({ status }: { status: AgentStreamToolStatus }) {
-  if (status === 'success') {
-    return <Check className='size-3.5 shrink-0' aria-hidden />
-  }
-  if (status === 'error') {
-    return <X className='size-3.5 shrink-0' aria-hidden />
-  }
-  if (status === 'cancelled') {
-    return <Square className='size-3 shrink-0 fill-current' aria-hidden />
-  }
-  return <Circle className='size-3 shrink-0' aria-hidden />
-}
-
-export interface AgentStreamToolCallsChromeProps {
-  toolCalls: AgentStreamToolCall[]
-  isStreaming?: boolean
-}
-
-export function AgentStreamToolCallsChrome({
-  toolCalls,
-  isStreaming,
-}: AgentStreamToolCallsChromeProps) {
-  const { open, toggle } = useAutoCollapseOpen(!!isStreaming)
-
-  return (
-    <div className='mb-3'>
-      <button
-        type='button'
-        className={cn(
-          'flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]',
-          focusRingOutsetClass
-        )}
-        onClick={toggle}
-        aria-expanded={open}
-        data-testid='agent-stream-tools-toggle'
-      >
-        <span>{isStreaming ? 'Using tools…' : 'Tools'}</span>
-        <DisclosureChevron expanded={open} />
-      </button>
-      {open && (
-        <ul className='mt-2 space-y-1.5 text-sm text-[var(--text-muted)]'>
-          {toolCalls.map((tool) => (
-            <li key={tool.key} className='flex items-center gap-2'>
-              <ToolStatusIcon status={tool.status} />
-              <span className='truncate'>
-                {tool.displayName || humanizeToolName(tool.name)}
-                {tool.status === 'running' ? '…' : ''}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   )
 }

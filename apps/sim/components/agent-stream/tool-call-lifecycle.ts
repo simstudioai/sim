@@ -9,7 +9,7 @@
 
 import { getToolDisplayTitle } from '@/lib/mothership/tools/display'
 
-export type AgentStreamToolStatus = 'running' | 'success' | 'error' | 'cancelled'
+type AgentStreamToolStatus = 'running' | 'success' | 'error' | 'cancelled'
 
 export interface AgentStreamToolCall {
   key: string

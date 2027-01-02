@@ -3,21 +3,19 @@
 import { memo } from 'react'
 import { cn, CopyButton, FieldError } from '@sim/emcn'
 import { CircleStop } from '@sim/emcn/icons'
-import {
-  AgentStreamThinkingChrome,
-  AgentStreamToolCallsChrome,
-} from '@/components/agent-stream/agent-stream-chrome'
+import { AgentStreamThinkingChrome } from '@/components/agent-stream/agent-stream-chrome'
 import type { AgentStreamToolCall } from '@/components/agent-stream/tool-call-lifecycle'
 import { ChatMarkdown } from '@/components/chat/chat-markdown'
 import {
   type ChatMessageAttachment,
   ChatMessageAttachments,
 } from '@/components/chat/chat-message-attachments'
-import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
+import { THREAD_USER_BUBBLE_CLASS, USER_MESSAGE_TEXT_CLASS } from '@/components/chat/thread-classes'
 import {
   ChatFileDownload,
   ChatFileDownloadAll,
 } from '@/app/(interfaces)/chat/components/message/components/file-download'
+import { ChatToolActivity } from '@/app/(interfaces)/chat/components/message/components/tool-activity'
 
 interface ChatAttachment {
   id: string
@@ -52,7 +50,7 @@ export interface ChatNotice {
 
 export interface ChatMessage {
   id: string
-  content: string | Record<string, unknown>
+  content: string
   type: 'user' | 'assistant'
   timestamp: Date
   isInitialMessage?: boolean
@@ -72,7 +70,7 @@ export interface ChatMessage {
 }
 
 function hasMessageContent({ content }: ChatMessage): boolean {
-  return Boolean(typeof content === 'string' ? content.trim() : content)
+  return Boolean(content.trim())
 }
 
 /** Whether a message shows anything yet; a reply that has only just started doesn't. */
@@ -110,112 +108,96 @@ interface ClientChatMessageProps {
 export const ClientChatMessage = memo(function ClientChatMessage({
   message,
 }: ClientChatMessageProps) {
-  const text = typeof message.content === 'string' ? message.content : null
   const thinking = message.thinking || null
   const toolCalls = message.toolCalls?.length ? message.toolCalls : null
   const hasContent = hasMessageContent(message)
 
   if (!isMessageVisible(message)) return null
-  const sentCopyText = hasContent ? text : null
 
-  const content =
-    message.type === 'user' ? (
-      <div
-        className={cn(
-          'group/user flex flex-col items-end gap-2',
-          sentCopyText !== null ? 'pb-0' : 'pb-6'
-        )}
-        data-message-id={message.id}
-      >
+  if (message.type === 'user') {
+    return (
+      <div className={cn('group/user flex flex-col items-end gap-2', !hasContent && 'pb-6')}>
         {message.attachments && (
           <ChatMessageAttachments
             attachments={toMessageAttachments(message.attachments)}
             className='max-w-message'
           />
         )}
-
         {hasContent && (
-          <div className={THREAD_USER_BUBBLE_CLASS}>
-            <div className='text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-[var(--text-primary)]'>
-              {text === null ? (
-                <pre className='overflow-x-auto'>{JSON.stringify(message.content, null, 2)}</pre>
-              ) : (
-                <span>{text}</span>
-              )}
+          <>
+            <div className={THREAD_USER_BUBBLE_CLASS}>
+              <div className={USER_MESSAGE_TEXT_CLASS}>{message.content}</div>
             </div>
-          </div>
-        )}
-        {/* Copy sits in the turn gap: the 8px gap and its 16px lane are the space a reply leaves. */}
-        {sentCopyText !== null && (
-          <div className='flex h-4 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
-            <CopyButton
-              value={sentCopyText}
-              label='Copy message'
-              size='md'
-              className='pointer-coarse:size-11'
-            />
-          </div>
-        )}
-      </div>
-    ) : (
-      <div className='flex flex-col space-y-3 pb-6' data-message-id={message.id}>
-        <div>
-          {thinking && (
-            <AgentStreamThinkingChrome
-              thinking={thinking}
-              isStreaming={message.isThinkingStreaming}
-            />
-          )}
-          {toolCalls && (
-            <AgentStreamToolCallsChrome
-              toolCalls={toolCalls}
-              isStreaming={message.isToolStreaming}
-            />
-          )}
-          {hasContent && (
-            <div className='min-w-0 text-sm [overflow-wrap:anywhere]'>
-              {text === null ? (
-                <pre className='overflow-x-auto text-[var(--text-primary)]'>
-                  {JSON.stringify(message.content, null, 2)}
-                </pre>
-              ) : (
-                <ChatMarkdown content={text} isStreaming={message.isStreaming} />
-              )}
-            </div>
-          )}
-          {message.notice?.kind === 'stopped' ? (
-            <div role='status' className={cn('flex items-center gap-2', hasContent && 'mt-3')}>
-              <CircleStop className='size-4 shrink-0 text-[var(--text-icon)]' />
-              <span className='text-sm text-[var(--text-muted)]'>{message.notice.text}</span>
-            </div>
-          ) : (
-            <FieldError className={cn(hasContent && 'mt-3')}>{message.notice?.text}</FieldError>
-          )}
-        </div>
-        {message.files && message.files.length > 0 && (
-          <div className='flex flex-wrap gap-2'>
-            {message.files.map((file) => (
-              <ChatFileDownload key={file.id} file={file} />
-            ))}
-          </div>
-        )}
-        {message.type === 'assistant' && text !== null && !message.isInitialMessage && (
-          <div className='flex items-start gap-1'>
-            {!message.isStreaming && hasContent && (
+            {/* Copy sits in the turn gap: the 8px gap and its 16px lane are the space a reply leaves. */}
+            <div className='flex h-4 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
               <CopyButton
-                value={() => text || null}
-                label='Copy response'
+                value={message.content}
+                label='Copy message'
                 size='md'
                 className='pointer-coarse:size-11'
               />
-            )}
-            {!message.isStreaming && message.files && message.files.length > 1 && (
-              <ChatFileDownloadAll files={message.files} />
-            )}
-          </div>
+            </div>
+          </>
         )}
       </div>
     )
+  }
 
-  return <>{content}</>
+  const files = message.files ?? []
+  const showsActions = !message.isStreaming && !message.isInitialMessage
+
+  return (
+    <div className='flex flex-col space-y-3 pb-6'>
+      <div>
+        {thinking && (
+          <AgentStreamThinkingChrome
+            thinking={thinking}
+            isStreaming={message.isThinkingStreaming}
+          />
+        )}
+        {toolCalls && (
+          <div className='mb-3'>
+            <ChatToolActivity
+              toolCalls={toolCalls}
+              isStreaming={Boolean(message.isToolStreaming)}
+            />
+          </div>
+        )}
+        {hasContent && (
+          <div className='min-w-0 text-sm [overflow-wrap:anywhere]'>
+            <ChatMarkdown content={message.content} isStreaming={message.isStreaming} />
+          </div>
+        )}
+        {message.notice?.kind === 'stopped' ? (
+          <div role='status' className={cn('flex items-center gap-2', hasContent && 'mt-3')}>
+            <CircleStop className='size-4 shrink-0 text-[var(--text-icon)]' />
+            <span className='text-sm text-[var(--text-muted)]'>{message.notice.text}</span>
+          </div>
+        ) : (
+          <FieldError className={cn(hasContent && 'mt-3')}>{message.notice?.text}</FieldError>
+        )}
+      </div>
+      {files.length > 0 && (
+        <div className='flex flex-wrap gap-2'>
+          {files.map((file) => (
+            <ChatFileDownload key={file.id} file={file} />
+          ))}
+        </div>
+      )}
+      {showsActions && (hasContent || files.length > 1) && (
+        <div className='flex items-start gap-1'>
+          {hasContent && (
+            <CopyButton
+              value={message.content}
+              label='Copy response'
+              size='md'
+              edge='start'
+              className='pointer-coarse:size-11'
+            />
+          )}
+          {files.length > 1 && <ChatFileDownloadAll files={files} />}
+        </div>
+      )}
+    </div>
+  )
 })
