@@ -47,7 +47,7 @@ export const SCROLLER_CLASSES = cn(
 
 /**
  * The editor's box inside a composer frame: 4px of inline inset so the text clears the frame's
- * curve, the gap above the toolbar, and the height cap (a quarter of the viewport on a phone).
+ * curve, the gap above the toolbar (room for its controls' hit areas on a touch phone), and the height cap (a quarter of the viewport on a phone).
  */
 export const COMPOSER_EDITOR_CLASSES =
-  'mb-3 max-h-50 px-1 max-md:mb-1 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))]'
+  'mb-3 max-h-50 px-1 max-md:mb-1 max-md:pointer-coarse:mb-2.5 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))]'

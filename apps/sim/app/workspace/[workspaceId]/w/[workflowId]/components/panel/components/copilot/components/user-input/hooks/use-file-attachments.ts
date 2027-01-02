@@ -145,14 +145,11 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
       const files = imagesOnly
         ? offered.filter((file) => isAssistantImageType(resolveFileType(file)))
         : offered
-      if (files.length < offered.length) {
-        const skipped = offered.filter((file) => !files.includes(file)).map((file) => file.name)
-        const description = `Attach PNG, JPEG, GIF, or WebP images. Left out: ${skipped.join(', ')}`
-        if (files.length === 0) {
-          toast.error("Couldn't add files", { description })
-          return
-        }
-        toast.warning(`Added ${files.length} of ${offered.length} files`, { description })
+      const skipped = offered.filter((file) => !files.includes(file)).map((file) => file.name)
+      const skippedDescription = `Attach PNG, JPEG, GIF, or WebP images. Left out: ${skipped.join(', ')}`
+      if (files.length === 0) {
+        toast.error("Couldn't add files", { description: skippedDescription })
+        return
       }
       try {
         assertMultiFileUploadAdmission(files, {
@@ -168,6 +165,11 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
       } catch (error) {
         toastError("Couldn't add files", error)
         return
+      }
+      if (skipped.length > 0) {
+        toast.warning(`Added ${files.length} of ${offered.length} files`, {
+          description: skippedDescription,
+        })
       }
 
       const placeholders: AttachedFile[] = files.map((file) => {

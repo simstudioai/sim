@@ -130,17 +130,20 @@ export const ComposerSubmitButton = forwardRef<HTMLButtonElement, ComposerSubmit
         onClick={() => onStop?.()}
       />
     )
-    if (!queueable || !canSubmit) return stop
+    if (!queueable) return stop
+    /** One wrapper whether or not the arrow shows, so Stop keeps its node (and focus) as it comes and goes. */
     return (
       <span className='flex shrink-0 items-center gap-2'>
-        <CircleButton
-          glyph='send'
-          active
-          aria-label={queueLabel}
-          disabled={disabled}
-          disabledReason={heldReason}
-          onClick={() => onSubmit()}
-        />
+        {canSubmit && (
+          <CircleButton
+            glyph='send'
+            active
+            aria-label={queueLabel}
+            disabled={disabled}
+            disabledReason={heldReason}
+            onClick={() => onSubmit()}
+          />
+        )}
         {stop}
       </span>
     )
