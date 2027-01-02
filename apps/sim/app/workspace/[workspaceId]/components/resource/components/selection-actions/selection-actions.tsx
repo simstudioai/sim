@@ -55,9 +55,10 @@ interface ResourceSelectionActionsProps {
 }
 
 /**
- * A selection's commands, passed to `Resource.Options` as its `selection` so they stand in the
- * control bar's own group, left of the filters and sort, which never move as rows are picked.
- * Files, Tables, Knowledge, documents, chunks and table cells all present the same group.
+ * A selection's commands, passed to `Resource.Options` as its `selection`. While rows are picked
+ * they take the place of the page's `actions` in the control bar's end group; a bar with no
+ * actions puts them in their own group left of the filters and sort. Files, Tables, Knowledge,
+ * documents, chunks and table cells all present the same group.
  *
  * Actions mirror the row menu's order: the list's own actions, then Download, Move to, and
  * Delete last. Each is opt-in: a list that cannot perform one omits its handler, and a reader
