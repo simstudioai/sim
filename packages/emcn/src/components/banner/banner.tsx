@@ -10,6 +10,8 @@ const bannerVariants = cva('shrink-0 px-6 py-2.5', {
     variant: {
       default: 'bg-[var(--surface-active)]',
       destructive: 'bg-[var(--badge-error-bg)]',
+      /** A limit reached or a state to act on that is not a failure: amber tint and ink. */
+      warning: 'bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)]',
     },
   },
   defaultVariants: {
