@@ -1196,7 +1196,7 @@ function MessageContentInner({
 
   return (
     <div>
-      <div className='[&>:empty]:hidden [&>:has(~:not(:empty))]:mb-2'>
+      <div className='[&>:empty]:hidden [&>:has(~:not(:empty))]:mb-3'>
         {segments.map((segment, i) => {
           switch (segment.type) {
             case 'text':

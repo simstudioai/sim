@@ -18,7 +18,7 @@ describe('renderInlineMarkdown', () => {
   it('keeps emphasis markers inside code spans verbatim', () => {
     const parts = renderInlineMarkdown('pass `*args` and `**kwargs` through')
     const codeTexts = parts
-      .filter((p) => isValidElement(p) && p.type === 'span')
+      .filter((p) => isValidElement(p) && p.type === 'code')
       .map((p) => flattenText(p))
     expect(codeTexts).toEqual(['*args', '**kwargs'])
     expect(flattenText(parts)).toBe('pass *args and **kwargs through')

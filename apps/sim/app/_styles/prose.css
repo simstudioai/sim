@@ -40,25 +40,32 @@
     line-height: 26px;
   }
 
+  /*
+   * A chat reply's headings render two levels down (a `#` is an `h3`) and carry their markdown
+   * level as `sim-prose-h1` / `sim-prose-h2`, so they keep the type of the level they were written
+   * at. A third-level heading or lower is body size, so it steps up to semibold to read as a
+   * heading rather than a bold lead-in (`strong` is medium).
+   */
   .sim-prose :is(h1, h2, h3, h4, h5, h6) {
     color: var(--text-primary);
     font-weight: 500;
   }
 
-  .sim-prose h1 {
+  .sim-prose :is(h1, .sim-prose-h1) {
     font-size: 18px;
     line-height: 28px;
     letter-spacing: -0.01em;
   }
 
-  .sim-prose h2 {
+  .sim-prose :is(h2, .sim-prose-h2) {
     font-size: 16px;
     line-height: 24px;
   }
 
-  .sim-prose :is(h3, h4, h5, h6) {
+  .sim-prose :is(h3, h4, h5, h6):not(.sim-prose-h1, .sim-prose-h2) {
     font-size: 14px;
     line-height: 22px;
+    font-weight: 600;
   }
 
   .sim-prose.sim-prose-document h1 {
@@ -250,6 +257,16 @@
     color: var(--text-muted);
     font-size: 12px;
     font-weight: 400;
+  }
+
+  /* A chat table's cells wrap: a long column keeps a readable width and the table fits the thread. */
+  .sim-prose .sim-prose-table td {
+    min-width: 8rem;
+  }
+
+  /* Running text in a chat reply keeps a readable measure; tables, code and embeds keep the thread's width. */
+  .sim-prose.sim-prose-chat > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) {
+    max-width: 72ch;
   }
 
   /* Vertical padding keeps a collaborator's caret label inside the table's scroll clip. */
