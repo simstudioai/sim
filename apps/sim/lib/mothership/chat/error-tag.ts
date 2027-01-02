@@ -1,13 +1,13 @@
 import type { MothershipStreamV1ErrorPayload } from '@/lib/mothership/generated/mothership-stream-v1'
 
 /** What the chat shows when a worker error carries no copy written for people. */
-export const MOTHERSHIP_ERROR_FALLBACK = "Couldn't get response"
+const MOTHERSHIP_ERROR_FALLBACK = "Couldn't get response"
 
 /**
  * The text a user reads for a worker error: `displayMessage`, the worker's copy for people, or
  * nothing. Its `message` and `error` are diagnostics for logs and support, never shown.
  */
-export function mothershipErrorText(payload: MothershipStreamV1ErrorPayload): string | undefined {
+function mothershipErrorText(payload: MothershipStreamV1ErrorPayload): string | undefined {
   return payload.displayMessage || undefined
 }
 
