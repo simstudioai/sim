@@ -50,7 +50,6 @@ interface ActivitySummaryProps {
   onRetry: () => void
 }
 
-
 export function ActivitySummary({
   summary: loaded,
   error,
