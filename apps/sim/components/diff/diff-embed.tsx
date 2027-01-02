@@ -10,6 +10,7 @@ import { useParams } from 'next/navigation'
 import { DiffView } from '@/components/diff/diff-view'
 import { PatchView } from '@/components/diff/patch-view'
 import { EmbedNotice } from '@/components/ui/embed-notice'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { type DiffSource, parseUnifiedDiff, sameSource, type UnifiedDiff } from '@/lib/diff/unified'
 import { workspaceResourcePath } from '@/lib/resources'
 import { useDocumentQuery } from '@/hooks/queries/kb/knowledge'
@@ -69,13 +70,13 @@ function ChangeCounts({ diff }: ChangeCountsProps) {
   return (
     <div className='flex shrink-0 items-center gap-3 font-mono text-caption tabular-nums'>
       <span
-        aria-label={`${added} added ${added === 1 ? 'line' : 'lines'}`}
+        aria-label={countLabel(added, 'added line')}
         className='text-[var(--badge-success-text)]'
       >
         +{added}
       </span>
       <span
-        aria-label={`${removed} removed ${removed === 1 ? 'line' : 'lines'}`}
+        aria-label={countLabel(removed, 'removed line')}
         className='text-[var(--badge-error-text)]'
       >
         −{removed}

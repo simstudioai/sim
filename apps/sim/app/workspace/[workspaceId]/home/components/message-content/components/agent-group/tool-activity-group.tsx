@@ -2,6 +2,7 @@
 
 import { type ComponentType, Fragment, useState } from 'react'
 import { ActivityStatus } from '@/components/ui/activity-status'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import {
   CallIntegrationTool,
@@ -50,7 +51,7 @@ function withoutRetriedSearchFailures(tools: ToolCallData[]): ToolCallData[] {
 }
 
 function toolCountLabel(tools: ToolCallData[]): string {
-  return `${tools.length} tool ${tools.length === 1 ? 'call' : 'calls'}`
+  return countLabel(tools.length, 'tool call')
 }
 
 function getToolTitle(tool: ToolCallData): string {
