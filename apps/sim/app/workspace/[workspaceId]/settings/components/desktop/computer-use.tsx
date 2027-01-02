@@ -6,7 +6,7 @@ import {
   type ComputerUseAppPermission,
   type ComputerUsePermission,
 } from '@sim/desktop-bridge'
-import { ActivityRow, Chip, ChipConfirmModal, Switch, toast } from '@sim/emcn'
+import { ActivityRow, BUSY_DISABLED_REASON, Chip, ChipConfirmModal, Switch, toast } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { ComputerUseActivity } from '@/components/computer-use/activity'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
@@ -23,8 +23,6 @@ import {
   useRevokeComputerUseApp,
 } from '@/hooks/queries/computer-use'
 import { useComputerUseStatus } from '@/hooks/use-computer-use-status'
-
-const SAVING_REASON = 'Another change is saving'
 
 /** Shells without app commands report no app-data permissions, so their rows stay hidden. */
 const PERMISSION_LABELS: Record<ComputerUsePermission, string> = {
@@ -137,7 +135,7 @@ function ComputerUseSettingsControls() {
                       variant='border-shadow'
                       aria-label={`Allow ${label} in System Settings`}
                       disabled={pending}
-                      disabledReason={SAVING_REASON}
+                      disabledReason={BUSY_DISABLED_REASON}
                       onClick={() =>
                         void update(async () =>
                           setStatus(await bridge.requestPermission(permission))
@@ -187,7 +185,7 @@ function ComputerUseSettingsControls() {
                   actions={[
                     deleteAction(() => setRevoking(app), {
                       label: 'Revoke',
-                      ...disabledBy(pending ? SAVING_REASON : undefined),
+                      ...disabledBy(pending ? BUSY_DISABLED_REASON : undefined),
                     }),
                   ]}
                 />

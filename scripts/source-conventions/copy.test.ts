@@ -1601,6 +1601,14 @@ describe('busy-reason-literal', () => {
     expect(lines(CHIP_MODAL, elsewhere, 'busy-reason-literal')).toEqual([1])
   })
 
+  it('flags a reworded busy reason, which the one reason replaces', () => {
+    const source = [
+      "const SAVING_REASON = 'Another change is saving'",
+      "const a = disabledBy(busy ? 'Another action is running' : undefined)",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'busy-reason-literal')).toEqual([1, 2])
+  })
+
   it('leaves its one definition, other reasons and tests alone', () => {
     const source = [
       "export const BUSY_DISABLED_REASON = 'Wait for the current change to finish'",
