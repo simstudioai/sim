@@ -29,7 +29,7 @@ Overlap must be smaller than max chunk size.
 
 The prose splitters estimate one token as roughly four characters. Tabular chunking uses a denser estimate of roughly three characters per token. These estimates guide splitting; they are not exact model-tokenizer counts.
 
-Every strategy keeps small fragments, such as the last lines of a document, instead of filtering them by the minimum size. The one exception is a JSON/YAML fragment that holds only closing brackets, which is left out.
+Every strategy keeps small fragments, such as the last lines of a document. The one exception is a JSON/YAML fragment that holds only closing brackets, which is left out.
 
 Overlap increases stored text and can produce similar hits from neighboring chunks. Text, Recursive, and non-strict Regex append overlap after forming chunks, so the final chunk can exceed the base size target. Token uses overlapping windows, and Sentence tries to repeat whole sentences.
 
