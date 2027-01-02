@@ -3794,6 +3794,8 @@ export function useChat(
           stopRequired: true,
         }
       }
+      /** Whether this send follows a Stop of the turn before it, rather than just queueing behind it. */
+      const followsStop = Boolean(pendingStop || queuedSendHandoff?.stopRequired)
 
       let consumedByTranscript = false
       let sendReachedServer = false
@@ -4257,6 +4259,7 @@ export function useChat(
             const viewOnSend = streamGenRef.current === gen
             const supersededStreamId = queuedSendHandoff?.supersededStreamId ?? pendingStopStreamId
             if (
+              followsStop &&
               supersededStreamId &&
               conflictStreamId === supersededStreamId &&
               conflictStreamId !== userMessageId
