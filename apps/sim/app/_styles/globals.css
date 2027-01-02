@@ -847,7 +847,8 @@ html[data-sim-desktop-title-bar="inset"]
  * The workflow canvas keeps its own palette, as the platform does: the editor
  * and previews read these values, so blocks, edges, run states, diff rings and
  * the agent tile paint exactly as before while the app chrome around them moves
- * to the platform registry. `.workflow-palette` opts in a surface that must match
+ * to the platform registry. Muted text is the one change: darkened to meet AA on
+ * every canvas surface it sits on. `.workflow-palette` opts in a surface that must match
  * the canvas, such as the workflow diff's change list, whose added/modified/
  * removed colors mirror the canvas rings. Menus and popovers portalled out of
  * the canvas take the app values. `--brand-accent` (the canvas's added/success
@@ -878,8 +879,8 @@ html[data-sim-desktop-title-bar="inset"]
     --text-primary: #1a1a1a;
     --text-secondary: #525252;
     --text-tertiary: #5c5c5c;
-    --text-muted: #7a7a7a;
-    --text-subtle: #8c8c8c;
+    --text-muted: #6b6b6b;
+    --text-subtle: var(--text-muted);
     --text-body: #434343;
     --text-icon: #5a5a5a;
     --text-icon-muted: #5c5c5c;
@@ -957,8 +958,8 @@ html[data-sim-desktop-title-bar="inset"]
     --text-primary: #e6e6e6;
     --text-secondary: #cccccc;
     --text-tertiary: #b3b3b3;
-    --text-muted: #6e6e6e;
-    --text-subtle: #7d7d7d;
+    --text-muted: #949494;
+    --text-subtle: var(--text-muted);
     --text-body: #c1c1c1;
     --text-icon: #969696;
     --text-icon-muted: #949494;
