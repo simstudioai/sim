@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { BROWSER_DATA_KINDS, type BrowserDataKind } from '@sim/browser-protocol'
-import { Chip, ChipConfirmModal, OverflowText, Switch } from '@sim/emcn'
+import { Chip, ChipConfirmModal, OverflowText, Spinner, Switch } from '@sim/emcn'
 import { Trash } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
@@ -10,6 +10,7 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { getDesktopBridge } from '@/lib/desktop'
 import {
   browserImportParam,
@@ -161,6 +162,12 @@ export function Browser() {
     getDesktopBridge()?.settings.setBrowserSearchSuggestionsEnabled
   )
   const target = confirming === 'all' ? null : confirming
+  const savedPasswords = credentialsQuery.data?.length
+  /**
+   * Rows that only shape browsing pause while Chat may not browse. Saved passwords stay
+   * manageable: deleting one is always worth doing.
+   */
+  const offReason = enabled ? undefined : 'Turn on web browsing first'
 
   return (
     <>
@@ -188,7 +195,7 @@ export function Browser() {
               <Switch
                 id='browser-search-suggestions'
                 checked={preferences.browserSearchSuggestionsEnabled ?? true}
-                disabled={searchSuggestionsPending}
+                disabled={searchSuggestionsPending || !enabled}
                 onCheckedChange={(checked) => void setSearchSuggestionsEnabled(checked)}
               />
             </SettingsRow>
@@ -202,14 +209,23 @@ export function Browser() {
           >
             <Chip
               variant='border-shadow'
-              disabled={downloadDirectoryPending}
+              disabled={downloadDirectoryPending || !enabled}
+              disabledReason={offReason}
+              leftAdornment={downloadDirectoryPending ? <Spinner /> : undefined}
               onClick={() => void chooseDownloadDirectory()}
             >
-              {downloadDirectoryPending ? 'Choosing…' : 'Change'}
+              Change
             </Chip>
           </SettingsRow>
 
-          <SettingsRow label='Saved passwords'>
+          <SettingsRow
+            label='Saved passwords'
+            description={
+              savedPasswords === undefined
+                ? 'Logins Chat can fill in'
+                : countLabel(savedPasswords, 'saved password')
+            }
+          >
             <Chip variant='border-shadow' onClick={() => passwordsSubview.open(PASSWORDS_VIEW)}>
               Manage
             </Chip>

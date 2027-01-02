@@ -185,7 +185,8 @@
  *   public pages are `@sim/auth-ui`, whose `AuthField` has no `required` mark to set against.
  * - `busy-reason-literal` (`sim-ui-copy.md` "Tooltip"): the string `'Wait for the current change to
  *   finish'` in an `apps/sim` or emcn module anywhere but its one definition, emcn's
- *   `export const BUSY_DISABLED_REASON` in `chip-modal.tsx`. Every control paused by a change in flight gives the same reason, so the copies
+ *   `export const BUSY_DISABLED_REASON` in `chip-modal.tsx`, or a rewording of it (`Another change is
+ *   saving`). Every control paused by a change in flight gives the same reason, so the copies
  *   import it instead of retyping it, and a rewording lands everywhere at once.
  */
 import {
@@ -2395,6 +2396,9 @@ function findOptionalMarkers(file: string, program: Node): Violation[] {
 
 /** The reason every control paused by a change in flight gives. */
 const BUSY_REASON = 'Wait for the current change to finish'
+/** A control paused by a change in flight, reasoned in other words (`Another change is saving`). */
+const REWORDED_BUSY_REASON = /^Another \w+ is (?:saving|running|pending|in progress)$/
+
 /** The module that holds the busy reason's one definition. */
 const BUSY_REASON_MODULE = 'packages/emcn/src/components/chip-modal/chip-modal.tsx'
 /** The name of the busy reason's one definition. */
@@ -2417,7 +2421,9 @@ function findBusyReasonLiterals(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
     if (node.type !== 'StringLiteral' && node.type !== 'TemplateLiteral') return
-    if (stringValue(node) !== BUSY_REASON || definitions.has(node)) return
+    const value = stringValue(node)
+    if (value === undefined || definitions.has(node)) return
+    if (value !== BUSY_REASON && !REWORDED_BUSY_REASON.test(value)) return
     violations.push({ rule: 'busy-reason-literal', file, line: lineOf(node), detail: BUSY_REASON })
   })
   return violations
@@ -2598,7 +2604,7 @@ const CHECKS: Array<Check<CopyRule>> = [
     wants: (f) =>
       (f.inSim || f.path.startsWith('packages/emcn/src/')) &&
       !f.test &&
-      f.source.includes(BUSY_REASON),
+      (f.source.includes(BUSY_REASON) || /\bAnother \w+ is /.test(f.source)),
     find: (f, program) => findBusyReasonLiterals(f.path, program),
   },
 ]
