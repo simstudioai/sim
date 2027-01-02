@@ -108,9 +108,10 @@ interface ResourceOptionsProps {
    */
   asideEnd?: ReactNode
   /**
-   * The selection's commands (`ResourceSelectionActions`), in their own group left of the filters
-   * and sort. It takes no room while nothing is selected, so the filters never move as rows are
-   * picked.
+   * The selection's commands (`ResourceSelectionActions`). While rows are picked they take the
+   * place of `actions`, which stay laid out but hidden, so the bar keeps its rows and nothing moves
+   * unless the selection is the wider of the two; clearing the selection brings the actions back.
+   * A bar with no actions puts them in their own group left of the filters and sort.
    */
   selection?: ReactNode
   /**
@@ -160,7 +161,8 @@ export const ResourceOptions = memo(function ResourceOptions({
       ? { options: sort.options, active: sort.active, onClear: sort.onClear }
       : null
   const hasChips = Boolean(filterTags?.length) || sortChip !== null
-  const hasEnd = Boolean(trailing) || Boolean(actions?.length)
+  const hasActions = Boolean(actions?.length)
+  const hasEnd = Boolean(trailing) || hasActions
   const hasContent =
     search || sort || filter || aside || asideEnd || selection || hasEnd || hasChips
   if (!hasContent) return null
@@ -207,9 +209,10 @@ export const ResourceOptions = memo(function ResourceOptions({
             {sortChip && <SortChip {...sortChip} />}
           </div>
         )}
-        {/* With a search, a narrow bar puts the selection on its own row, pulled out by the count's
+        {/* A bar with page actions shows the selection in their place, in the end group. Without
+            them, a narrow bar with a search puts it on its own row, pulled out by the count's
             padding so the count starts on the search's edge, as the aside does below. */}
-        {selection && (
+        {selection && !hasActions && (
           <div
             className={cn(
               'flex min-w-0 items-center empty:hidden @4xl/toolbar:shrink-0',
@@ -327,9 +330,30 @@ export const ResourceOptions = memo(function ResourceOptions({
             )}
           >
             {trailing}
-            {orderHeaderActions(actions).map(({ action }) => (
-              <SettingsActionChip key={action.id ?? action.label} action={action} mobileIconOnly />
-            ))}
+            {/* The selection and the actions share one grid cell, so picking rows moves nothing
+                while the selection is no wider than the actions. A selection with content hides
+                the actions (`invisible` also takes them out of the tab order). */}
+            {hasActions && (
+              <div className='group/actions grid items-center'>
+                {selection && (
+                  <div
+                    data-selection=''
+                    className='col-start-1 row-start-1 flex min-w-0 items-center justify-self-end empty:hidden'
+                  >
+                    {selection}
+                  </div>
+                )}
+                <div className='col-start-1 row-start-1 flex items-center gap-1 justify-self-end group-has-[[data-selection]>*]/actions:invisible'>
+                  {orderHeaderActions(actions).map(({ action }) => (
+                    <SettingsActionChip
+                      key={action.id ?? action.label}
+                      action={action}
+                      mobileIconOnly
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
