@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import {
   Avatar,
   CheckboxRow,
@@ -65,6 +65,7 @@ export function AddMembersModal({
   errorMessage,
   children,
 }: AddMembersModalProps) {
+  const requiredHintId = useId()
   const [searchTerm, setSearchTerm] = useState('')
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
   const scrollEdges = useScrollEdges(scrollElement)
@@ -139,6 +140,7 @@ export function AddMembersModal({
           <EmptyLine inset='row'>{everyoneAddedLabel}</EmptyLine>
         ) : (
           <ChipModalField type='custom' title='Members' required submitOnEnter={false}>
+            {({ 'aria-labelledby': labelledBy }) => (
             <div className='flex flex-col gap-3'>
               <div className='flex flex-wrap items-center gap-2'>
                 <SearchField
@@ -170,7 +172,13 @@ export function AddMembersModal({
                     0 && !roster.hasNextPage ? (
                   <EmptyLine>No matching members</EmptyLine>
                 ) : (
-                  <div className='flex flex-col'>
+                  // A checkbox group takes no `aria-required`, so a hidden hint describes it instead.
+                  <div
+                    role='group'
+                    aria-labelledby={labelledBy}
+                    aria-describedby={requiredHintId}
+                    className='flex flex-col'
+                  >
                     {filteredMembers.map((member) => {
                       const name = member.user.name || 'Unknown'
                       return (
@@ -203,7 +211,11 @@ export function AddMembersModal({
                   <SettingsListPagination {...roster} fallback="Couldn't load more members" />
                 )}
               </div>
+              <span id={requiredHintId} className='sr-only'>
+                Select at least one member
+              </span>
             </div>
+            )}
           </ChipModalField>
         )}
         {!everyoneAdded && children}
