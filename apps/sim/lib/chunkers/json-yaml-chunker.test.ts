@@ -167,6 +167,19 @@ describe('JsonYamlChunker', () => {
       expect(chunks.map((chunk) => chunk.text).join('')).toContain(key)
     })
 
+    it('keeps a __proto__ key when batching the fields of an object', async () => {
+      const json = `{"__proto__":{"field":"KEEP_ME"},"ok":"${'x'.repeat(300)}"}`
+      const chunks = await new JsonYamlChunker({ chunkSize: 90 }).chunk(json)
+
+      expect(chunks.some((chunk) => chunk.text.includes('KEEP_ME'))).toBe(true)
+    })
+
+    it('keeps a document that is a single short value', async () => {
+      const chunks = await new JsonYamlChunker().chunk('"short note"')
+
+      expect(chunks.map((chunk) => chunk.text)).toEqual(['"short note"'])
+    })
+
     it('bounds lines nested beyond the traversal depth by their joined length', async () => {
       let nested: unknown = { v: Array.from({ length: 600 }, (_, i) => 100 + i) }
       for (let depth = 0; depth < 5; depth++) nested = { c: nested }

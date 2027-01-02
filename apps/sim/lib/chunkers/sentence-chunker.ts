@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { ChunkBudget } from '@/lib/chunkers/chunk-budget'
 import type { Chunk, SentenceChunkerOptions } from '@/lib/chunkers/types'
 import {
+  avoidSplitPair,
   buildChunks,
   cleanText,
   estimateTokens,
@@ -130,7 +131,9 @@ export class SentenceChunker {
       } else {
         // No complete sentence fits — fall back to character-level overlap
         const prevText = prevGroup.join(' ')
-        const tail = prevText.slice(-overlapChars)
+        const tail = prevText.slice(
+          avoidSplitPair(prevText, Math.max(0, prevText.length - overlapChars))
+        )
         const wordMatch = tail.match(/^\s*\S/)
         const cleanTail = wordMatch ? tail.slice(tail.indexOf(wordMatch[0].trim())) : tail
         if (cleanTail.trim()) {

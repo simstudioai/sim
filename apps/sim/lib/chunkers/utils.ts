@@ -35,6 +35,12 @@ export function cleanText(text: string): string {
     .trim()
 }
 
+/** Moves a cut that falls inside a surrogate pair (an emoji, a rare CJK character) to before it. */
+export function avoidSplitPair(text: string, index: number): number {
+  const splitsPair = /^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(text.slice(index - 1, index + 1))
+  return splitsPair ? index - 1 : index
+}
+
 export function addOverlap(chunks: string[], overlapChars: number): string[] {
   if (overlapChars <= 0 || chunks.length <= 1) {
     return chunks
@@ -48,7 +54,9 @@ export function addOverlap(chunks: string[], overlapChars: number): string[] {
     if (i > 0) {
       const prevChunk = chunks[i - 1]
       const overlapLength = Math.min(overlapChars, prevChunk.length)
-      const overlapText = prevChunk.slice(-overlapLength)
+      const overlapText = prevChunk.slice(
+        avoidSplitPair(prevChunk, prevChunk.length - overlapLength)
+      )
 
       const wordBoundaryMatch = overlapText.match(/^\s*\S/)
       const cleanOverlap = wordBoundaryMatch
@@ -85,6 +93,7 @@ export function* iterateLosslessWordBoundaryChunkSpans(
     if (endIndex < text.length) {
       const lastSpace = text.slice(startIndex, endIndex).lastIndexOf(' ')
       if (lastSpace > 0) endIndex = startIndex + lastSpace + 1
+      else endIndex = Math.max(startIndex + 1, avoidSplitPair(text, endIndex))
     }
     yield { text: text.slice(startIndex, endIndex), startIndex, endIndex }
     startIndex = endIndex
@@ -108,6 +117,7 @@ function* iterateWordBoundaryChunkSpans(
       /** Searching the window alone keeps text without spaces linear. */
       const lastSpace = text.slice(pos, end + 1).lastIndexOf(' ')
       if (lastSpace > 0) end = pos + lastSpace
+      else end = Math.max(pos + 1, avoidSplitPair(text, end))
     }
 
     const rawPart = text.slice(pos, end)
@@ -119,7 +129,8 @@ function* iterateWordBoundaryChunkSpans(
 
     if (end >= text.length) break
     /** `end` can snap back past the step; resuming beyond it would skip text. */
-    pos = Math.min(pos + Math.max(1, stepChars), end)
+    const next = Math.min(pos + Math.max(1, stepChars), end)
+    pos = Math.max(pos + 1, avoidSplitPair(text, next))
     while (pos < text.length && text[pos] === ' ') pos++
   }
 }

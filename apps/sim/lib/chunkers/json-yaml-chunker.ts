@@ -83,13 +83,11 @@ function resolveExpansionLimits(sourceBytes: number, maxSourceBytes: number): Ya
 
 export class JsonYamlChunker {
   private chunkSize: number
-  private minCharactersPerChunk: number
   private maxChunks?: number
   private readonly maxSourceBytes: number
 
   constructor(options: ChunkerOptions = {}) {
     this.chunkSize = normalizeTokenChunkSize(options.chunkSize ?? 1024, 'JSON/YAML chunk size')
-    this.minCharactersPerChunk = options.minCharactersPerChunk ?? 100
     this.maxChunks = options.maxChunks
     this.maxSourceBytes = resolveMaxSourceBytes(this.maxChunks, this.chunkSize)
   }
@@ -201,10 +199,6 @@ export class JsonYamlChunker {
 
     if (contentTokens > this.chunkSize) {
       this.chunkAsText(contextHeader + content, budget, chunks)
-      return
-    }
-
-    if (content.length < this.minCharactersPerChunk) {
       return
     }
 
@@ -323,7 +317,7 @@ export class JsonYamlChunker {
       return
     }
 
-    let currentObj: JsonObject = {}
+    let currentEntries: [string, JsonValue][] = []
     let currentTokens = headerTokens
 
     for (const [key, value] of entries) {
@@ -331,14 +325,13 @@ export class JsonYamlChunker {
       const valueTokens = estimateTokens(valueStr)
 
       if (valueTokens > this.chunkSize) {
-        if (Object.keys(currentObj).length > 0) {
-          const objContent = contextHeader + JSON.stringify(currentObj, null, 2)
-          this.addBoundedChunk(chunks, budget, {
-            text: objContent,
-            tokenCount: estimateTokens(objContent),
-            metadata: { startIndex: 0, endIndex: objContent.length },
-          })
-          currentObj = {}
+        if (currentEntries.length > 0) {
+          this.addBoundedChunk(
+            chunks,
+            budget,
+            this.buildEntriesChunk(contextHeader, currentEntries)
+          )
+          currentEntries = []
           currentTokens = headerTokens
         }
 
@@ -347,31 +340,28 @@ export class JsonYamlChunker {
         } else {
           this.chunkAsText(contextHeader + valueStr, budget, chunks)
         }
-      } else if (
-        currentTokens + valueTokens > this.chunkSize &&
-        Object.keys(currentObj).length > 0
-      ) {
-        const objContent = contextHeader + JSON.stringify(currentObj, null, 2)
-        this.addBoundedChunk(chunks, budget, {
-          text: objContent,
-          tokenCount: estimateTokens(objContent),
-          metadata: { startIndex: 0, endIndex: objContent.length },
-        })
-        currentObj = { [key]: value }
+      } else if (currentTokens + valueTokens > this.chunkSize && currentEntries.length > 0) {
+        this.addBoundedChunk(chunks, budget, this.buildEntriesChunk(contextHeader, currentEntries))
+        currentEntries = [[key, value]]
         currentTokens = headerTokens + valueTokens
       } else {
-        currentObj[key] = value
+        currentEntries.push([key, value])
         currentTokens += valueTokens
       }
     }
 
-    if (Object.keys(currentObj).length > 0) {
-      const objContent = contextHeader + JSON.stringify(currentObj, null, 2)
-      this.addBoundedChunk(chunks, budget, {
-        text: objContent,
-        tokenCount: estimateTokens(objContent),
-        metadata: { startIndex: 0, endIndex: objContent.length },
-      })
+    if (currentEntries.length > 0) {
+      this.addBoundedChunk(chunks, budget, this.buildEntriesChunk(contextHeader, currentEntries))
+    }
+  }
+
+  /** `Object.fromEntries` keeps a `__proto__` key, which assignment would lose to the setter. */
+  private buildEntriesChunk(contextHeader: string, entries: [string, JsonValue][]): Chunk {
+    const text = contextHeader + JSON.stringify(Object.fromEntries(entries), null, 2)
+    return {
+      text,
+      tokenCount: estimateTokens(text),
+      metadata: { startIndex: 0, endIndex: text.length },
     }
   }
 

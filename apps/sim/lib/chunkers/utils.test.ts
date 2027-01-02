@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { addOverlap, iterateLosslessWordBoundaryChunkSpans, resolveChunkerOptions } from './utils'
+import {
+  addOverlap,
+  iterateLosslessWordBoundaryChunkSpans,
+  iterateWordBoundaryChunks,
+  resolveChunkerOptions,
+} from './utils'
 
 describe('addOverlap', () => {
   it('snaps overlap to word boundary', () => {
@@ -29,6 +34,25 @@ describe('iterateLosslessWordBoundaryChunkSpans', () => {
       ).toThrow('Lossless word-boundary chunk size must be a positive safe integer')
     }
   )
+})
+
+describe('hard cuts in text without spaces', () => {
+  const text = `a${'😀'.repeat(50)}`
+
+  it.each([
+    ['word-boundary chunks', () => [...iterateWordBoundaryChunks(text, 20)]],
+    ['overlapping windows', () => [...iterateWordBoundaryChunks(text, 20, 15)]],
+    [
+      'lossless spans',
+      () => [...iterateLosslessWordBoundaryChunkSpans(text, 20)].map((s) => s.text),
+    ],
+    ['added overlap', () => addOverlap([text, 'next'], 5)],
+  ])('%s never split an emoji', (_, run) => {
+    const chunks = run()
+
+    expect(chunks.length).toBeGreaterThan(1)
+    expect(chunks.some((chunk) => /\p{Surrogate}/u.test(chunk))).toBe(false)
+  })
 })
 
 describe('resolveChunkerOptions', () => {
