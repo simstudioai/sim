@@ -113,8 +113,12 @@ export interface UseFloatingTooltipOptions {
   getFocusTarget?: () => HTMLElement | null
   /** Semantic value whose changes should revalidate a visible tooltip. */
   revalidateKey?: unknown
-  /** Dismiss visible help with Escape until the next hover or focus gesture. Defaults to false. */
-  dismissOnEscape?: boolean
+  /**
+   * Escape always hides visible help until the next hover or focus gesture, and still reaches
+   * whatever it would otherwise close or clear (a dialog, a search). Set this to keep that Escape
+   * for the help alone. Defaults to false.
+   */
+  consumeEscape?: boolean
 }
 
 export function useFloatingTooltip(
@@ -297,16 +301,19 @@ export function useFloatingTooltip(
   }, [hide, options.revalidateKey, state.visible])
 
   React.useEffect(() => {
-    if (!options.dismissOnEscape || !state.visible) return undefined
+    if (!state.visible) return undefined
+    const consumeEscape = options.consumeEscape === true
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
+      if (consumeEscape) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
       dismiss()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [dismiss, options.dismissOnEscape, state.visible])
+  }, [dismiss, options.consumeEscape, state.visible])
 
   /**
    * A keyboard- or script-driven UI change can hide the trigger with no pointer or focus event —

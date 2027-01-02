@@ -69,7 +69,7 @@ function InteractiveInfo({ children, className, label }: InfoProps) {
   const { state, handlers, dismiss } = useFloatingTooltip(() => !open, {
     preferAbove: true,
     revalidateKey: open,
-    dismissOnEscape: true,
+    consumeEscape: true,
   })
   return (
     <Popover
