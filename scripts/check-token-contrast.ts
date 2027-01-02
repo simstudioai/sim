@@ -171,7 +171,11 @@ export const KNOWN_FAILURES = new Set([
 ])
 
 /** The declarations of the block that opens with `selector`, comments dropped and spaces folded. */
-export function blockDeclarations(css: string, selector: string): Map<string, string> {
+export function blockDeclarations(
+  css: string,
+  selector: string,
+  file: string = GLOBALS
+): Map<string, string> {
   const source = css.replace(/\/\*[\s\S]*?\*\//g, '')
   const fold = (text: string) => text.replace(/\s+/g, ' ').trim()
   let cursor = 0
@@ -190,7 +194,7 @@ export function blockDeclarations(css: string, selector: string): Map<string, st
     }
     cursor = open + 1
   }
-  throw new Error(`${GLOBALS}: no block opens with \`${selector} {\``)
+  throw new Error(`${file}: no block opens with \`${selector} {\``)
 }
 
 type Rgba = [number, number, number, number]
@@ -229,6 +233,12 @@ export function contrast(a: Rgba, b: Rgba): number {
   return (light + 0.05) / (dark + 0.05)
 }
 
+/** The text of every stylesheet a palette block lives in. */
+export interface PaletteSheets {
+  globals: string
+  code: string
+}
+
 export interface Measurement {
   /** `block: --text on --surface`, the form {@link KNOWN_FAILURES} lists. */
   key: string
@@ -240,12 +250,14 @@ export interface Measurement {
  * Every measured pair with its ratio and floor. Throws when a token is undeclared or its value
  * isn't a readable colour, so a pair can never pass by not being measured.
  */
-export function measurePairs(css: string, pairs: Pair[] = PAIRS, codeCss?: string): Measurement[] {
+export function measurePairs(sheets: PaletteSheets, pairs: Pair[] = PAIRS): Measurement[] {
   const declarations = new Map(
-    BLOCKS.flatMap((block) => {
-      const source = block.file === CODE_CSS ? codeCss : css
-      return source === undefined ? [] : [[block.name, blockDeclarations(source, block.selector)]]
-    })
+    BLOCKS.map((block) => [
+      block.name,
+      block.file === CODE_CSS
+        ? blockDeclarations(sheets.code, block.selector, CODE_CSS)
+        : blockDeclarations(sheets.globals, block.selector),
+    ])
   )
   const resolve = (blockName: string, token: string, seen = new Set<string>()): string => {
     const block = BLOCKS.find(({ name }) => name === blockName)
@@ -306,11 +318,10 @@ export function auditContrast(
 
 function main(): void {
   const { failing, fixed } = auditContrast(
-    measurePairs(
-      readFileSync(path.join(ROOT, GLOBALS), 'utf8'),
-      PAIRS,
-      readFileSync(path.join(ROOT, CODE_CSS), 'utf8')
-    )
+    measurePairs({
+      globals: readFileSync(path.join(ROOT, GLOBALS), 'utf8'),
+      code: readFileSync(path.join(ROOT, CODE_CSS), 'utf8'),
+    })
   )
   for (const { key, ratio, min } of failing) {
     console.error(`  ${key} is ${ratio.toFixed(2)}:1 (needs ${min}:1)`)
