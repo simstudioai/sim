@@ -4335,6 +4335,8 @@ export function useChat(
             if (streamGenRef.current === gen) {
               finalize({
                 error: true,
+                /** The deduplicated turn is still running, so a later return must re-attach to it. */
+                streamTerminal: false,
                 ...(streamTargetChatId ? { targetChatId: streamTargetChatId } : {}),
               })
             }

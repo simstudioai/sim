@@ -2278,6 +2278,69 @@ describe('useChat remount send recovery', () => {
   })
 
   /**
+   * A send retried after a network blip comes back as a duplicate of the turn its first attempt
+   * started. When reconnecting to that turn runs out, the turn is still running on the server, so
+   * the next return to the tab must re-attach to it rather than treat it as finished.
+   */
+  it('re-attaches to a deduplicated turn after its reconnect runs out', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let online = true
+      let recoveredTail = false
+      let failedReconnects = 0
+      const history: MothershipChatHistory = {
+        id: 'chat-deduped-exhausted',
+        mode: 'agent',
+        title: 'Deduplicated',
+        messages: [],
+        activeStreamId: null,
+        resources: [],
+      }
+      mockRequestJson.mockImplementation(() =>
+        Promise.resolve({
+          chat: { ...history, activeStreamId: state.postBodies[0]?.userMessageId ?? null },
+        })
+      )
+      state.postBehavior = 'deduped'
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+        if (!online) {
+          failedReconnects++
+          throw new TypeError('Failed to fetch')
+        }
+        if (url.includes('batch=true')) {
+          /** The duplicate check finds the turn; the network drops right after it. */
+          if (!recoveredTail && failedReconnects === 0) online = false
+          return Response.json({ success: true, events: [], status: 'streaming' })
+        }
+        recoveredTail = true
+        return new Response(new ReadableStream<Uint8Array>(), {
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      })
+      const { getResult } = renderUseChatInChat(history.id, history)
+      await act(async () => {
+        void getResult().sendMessage('Sent again after a blip', undefined, undefined, {
+          resumeUserMessageId: 'first-attempt',
+        })
+      })
+      for (let second = 0; second < 240 && failedReconnects < 11; second++) {
+        await act(async () => vi.advanceTimersByTimeAsync(1_000))
+      }
+      expect(failedReconnects).toBeGreaterThanOrEqual(11)
+
+      online = true
+      await act(async () => vi.advanceTimersByTimeAsync(30_000))
+      expect(recoveredTail).toBe(true)
+      expect(getResult().isSending).toBe(true)
+      expect(state.postBodies).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  /**
    * After the user leaves and returns once, the return recovery owns the stream for
    * the rest of the turn. When the network then drops, its tail either goes silent
    * (the socket stalls) or fails into the reconnect backoff, which grows to 30s.
