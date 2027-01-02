@@ -801,8 +801,10 @@ function createWebView(
       state = next
       const rest = next.focusIndex >= 0 ? next.focusIndex : next.homeIndex
       if (!previous) {
-        aim = { index: rest, keepZoom: false }
-        camera = framing(rest, false)
+        // A search typed while the chart loaded, or linked to, opens on its match as one typed after.
+        const first = next.currentMatch >= 0 ? next.currentMatch : rest
+        aim = { index: first, keepZoom: false }
+        camera = framing(first, false)
         schedule()
         return
       }

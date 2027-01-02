@@ -638,6 +638,8 @@ async function run() {
           await page.waitForURL((url) => url.searchParams.get('focus') === teammates[0].memberId)
           await page.goBack()
           await cardShows(page, 'Maya Chen')
+          // Keyboard focus, left in the chart by the click, follows the pick a frame later.
+          await expect(inChart(page, 'Maya Chen')).toBeFocused()
 
           // The keyboard walks the chart: down to a first report, up to the manager, Enter picks.
           await inChart(page, 'Amara Cole').focus()
@@ -665,9 +667,19 @@ async function run() {
           const direct = new URL(path, baseUrl)
           const prefix = 'z'.repeat(199)
           direct.searchParams.set('search', `${prefix}😀legacy`)
+          // The chart is held until the search is typed, so it first draws with a match to frame.
+          let releaseGraph = () => {}
+          const typed = new Promise<void>((resolve) => {
+            releaseGraph = resolve
+          })
+          await page.route('**/people/graph', async (route) => {
+            await typed
+            await route.continue()
+          })
           await page.goto(direct.href)
           await expect(search).toHaveValue(prefix)
           await search.fill('Crew Omega')
+          releaseGraph()
           await expect(page.getByRole('status').filter({ hasText: '1 person' })).toBeAttached()
           await expect(
             inChart(page, 'Crew Omega'),
@@ -680,10 +692,13 @@ async function run() {
           // The card's manager link moves the card; its Open goes to the profile, whose Back returns.
           await cardOf(page).getByRole('link', { name: 'Felix Ward', exact: true }).click()
           await cardShows(page, 'Felix Ward')
+          // The pick's URL write is throttled, and one landing mid-navigation undoes the navigation.
+          await page.waitForURL((url) => url.searchParams.get('focus') === felix.memberId)
           await cardOf(page).getByRole('link', { name: 'Open profile' }).click()
           await page.waitForURL((url) => url.pathname === `${path}/${felix.memberId}`)
+          // The profile's own heading: the card's shares the name, and its manager link Maya's.
           await expect(
-            page.getByRole('heading', { name: 'Felix Ward', exact: true })
+            page.getByRole('heading', { level: 1, name: 'Felix Ward', exact: true })
           ).toBeAttached()
           await expect(page.getByRole('link', { name: 'Maya Chen', exact: true })).toBeVisible()
           await expect(page.getByText('Not recorded')).toHaveCount(0)
