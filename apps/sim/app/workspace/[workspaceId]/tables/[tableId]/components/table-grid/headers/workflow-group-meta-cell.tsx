@@ -538,7 +538,7 @@ export function WorkflowGroupMetaCell({
                   <button
                     type='button'
                     className={cn(
-                      'flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]',
+                      'relative flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors before:absolute before:-inset-1 before:content-[""] hover-hover:bg-[var(--surface-hover)]',
                       focusRingOutsetClass
                     )}
                     onClick={(e) => e.stopPropagation()}

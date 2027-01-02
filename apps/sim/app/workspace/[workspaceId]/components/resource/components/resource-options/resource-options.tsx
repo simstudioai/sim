@@ -410,7 +410,7 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
           type='button'
           aria-label='Clear search'
           className={cn(
-            'mr-0.5 flex size-3.5 shrink-0 items-center justify-center text-[var(--text-muted)] transition-colors max-md:size-11 hover-hover:text-[var(--text-primary)]',
+            'relative mr-0.5 flex size-3.5 shrink-0 items-center justify-center text-[var(--text-muted)] transition-colors before:absolute before:-inset-1.25 before:content-[""] max-md:size-11 max-md:before:hidden hover-hover:text-[var(--text-primary)]',
             focusRingOutsetClass
           )}
           onClick={clearSearch}

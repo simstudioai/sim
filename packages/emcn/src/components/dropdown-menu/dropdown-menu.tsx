@@ -486,7 +486,7 @@ const DropdownMenuItemAction = React.forwardRef<
       onPointerDown?.(e)
     }}
     className={cn(
-      `flex size-4.5 shrink-0 items-center justify-center rounded-sm ${focusRingClass} [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:text-[var(--text-icon)]`,
+      `relative flex size-4.5 shrink-0 items-center justify-center rounded-sm before:absolute before:-inset-0.75 before:content-[""] ${focusRingClass} [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:text-[var(--text-icon)]`,
       className
     )}
     {...props}
