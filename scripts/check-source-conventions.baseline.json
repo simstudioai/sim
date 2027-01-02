@@ -1201,5 +1201,7 @@
   "log-visitor-text": {},
   "touch-size": {},
   "composer-frame": {},
-  "ui-sentence-case": {}
+  "ui-sentence-case": {},
+  "panel-navigation": {},
+  "panel-url-state": {}
 }
