@@ -64,7 +64,7 @@ export function SessionExpired() {
   const subject = wasImpersonation ? 'The impersonation session expired' : 'Your session expired'
 
   return (
-    <main
+    <div
       className='fixed inset-0 z-[var(--z-takeover)] flex flex-col items-center justify-center gap-3 bg-[var(--bg)] p-6 text-center'
       style={{ visibility: nativeSurfaceReady ? undefined : 'hidden' }}
       data-native-surface-occlusion='takeover'
@@ -79,6 +79,6 @@ export function SessionExpired() {
           Try again
         </Chip>
       )}
-    </main>
+    </div>
   )
 }
