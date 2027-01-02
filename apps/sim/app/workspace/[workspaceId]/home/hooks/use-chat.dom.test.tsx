@@ -2785,6 +2785,45 @@ describe('useChat remount send recovery', () => {
     expect(tailReads).toBe(0)
   })
 
+  /** Leaving a chat mid-turn closes its live connection instead of leaving it open, unread. */
+  it('closes the live tail of a chat the user leaves mid-turn', async () => {
+    const streamId = 'stream-left-mid-turn'
+    const history: MothershipChatHistory = {
+      id: 'chat-left-mid-turn',
+      mode: 'agent',
+      title: 'Left',
+      messages: [{ id: streamId, role: 'user', content: 'Go', timestamp: new Date().toISOString() }],
+      activeStreamId: streamId,
+      resources: [],
+    }
+    const nextChat: MothershipChatHistory = {
+      id: 'chat-opened-next',
+      mode: 'agent',
+      title: 'Next',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: nextChat }))
+    let tailSignal: AbortSignal | undefined
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+      if (url.includes('batch=true')) {
+        return Response.json({ success: true, events: [], status: 'active' })
+      }
+      tailSignal = init?.signal ?? undefined
+      return new Response(new ReadableStream<Uint8Array>(), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    })
+    const { navigate } = renderUseChatInChat(history.id, history)
+    await waitFor(() => tailSignal !== undefined)
+    expect(tailSignal?.aborted).toBe(false)
+    navigate(nextChat.id, nextChat)
+    expect(tailSignal?.aborted).toBe(true)
+  })
+
   /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
   it('stops reconnecting once the stream refuses the viewer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
