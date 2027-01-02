@@ -2,18 +2,13 @@ import type { NextRequest } from 'next/server'
 import { copilotChatSteerContract } from '@/lib/api/contracts/copilot'
 import {
   defineInternalJsonRoute,
-  internalErrorResponse,
-  internalOrchestrationErrorPolicy,
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
-import {
-  runControlOperations,
-  SteeringRefusedError,
-  steerRun,
-} from '@/lib/mothership/request/application/controls'
+import { runControlOperations, steerRun } from '@/lib/mothership/request/application/controls'
 import { withIncomingWorkerSpan } from '@/lib/mothership/request/otel'
+import { steeringErrorPolicy } from '@/app/api/copilot/chat/steer/error-policy'
 
 const handler = defineInternalJsonRoute({
   contract: copilotChatSteerContract,
@@ -23,12 +18,7 @@ const handler = defineInternalJsonRoute({
     reason:
       'Authenticated lifecycle control; Stop and steering must remain available while a run is active.',
   }),
-  errorPolicy: {
-    project: (error) =>
-      error instanceof SteeringRefusedError
-        ? internalErrorResponse(error.status, { error: error.message, code: error.code })
-        : internalOrchestrationErrorPolicy.project(error),
-  },
+  errorPolicy: steeringErrorPolicy,
   mapInput: ({ body }) => body,
   useCase: steerRun,
 })

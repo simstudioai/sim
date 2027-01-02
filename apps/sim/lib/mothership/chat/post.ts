@@ -6,6 +6,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { type NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import { INPUT_APPLIED_CODE } from '@/lib/api/contracts/copilot'
 import {
   type WorkspaceSearchFilters,
   workspaceSearchFiltersSchema,
@@ -1490,7 +1491,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
        client treats it as sent whichever of the two refused it. */
     if (applicationError instanceof SteerAlreadyAppliedError) {
       return NextResponse.json(
-        { error: applicationError.message, code: 'input_applied' },
+        { error: applicationError.message, code: INPUT_APPLIED_CODE },
         { status: 409 }
       )
     }

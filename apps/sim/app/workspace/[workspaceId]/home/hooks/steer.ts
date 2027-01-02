@@ -6,6 +6,7 @@ import {
   copilotChatSteerContract,
   copilotChatSteerDispositionContract,
 } from '@/lib/api/contracts/copilot'
+import { startsTurn, turnOf } from '@/lib/mothership/chat/turn-start'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { withoutRequeueFields } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
 import {
@@ -29,12 +30,6 @@ const DISPOSITION_READ_ATTEMPTS = 3
  * steeringId, which admission refuses as `input_applied` if a run did apply it.
  */
 export const STEER_RESOLUTION_ATTEMPTS = 3
-/**
- * The error code turn admission answers when a turn's id names an input a run of the chat already
- * applied as a steer: the message is in that run, so the refused turn is no failure.
- */
-export const INPUT_APPLIED_CODE = 'input_applied'
-
 /** The turn a Send now would steer: its stream, chat, and the mode it runs in. */
 export interface LiveRun {
   streamId: string
@@ -212,7 +207,25 @@ export function withSteer<T extends TranscriptRow>(messages: T[], steer: T): T[]
     (message) => message.role === 'user' && message.id === steer.streamId
   )
   if (ownerIndex === -1) return [...messages, steer]
-  let index = ownerIndex + 1
-  while (messages[index]?.role === 'user' && messages[index].streamId === steer.streamId) index++
+  const index = afterTurnSteers(messages, ownerIndex, messages[ownerIndex].id)
   return [...messages.slice(0, index), steer, ...messages.slice(index)]
+}
+
+/**
+ * The index just past turn `turnId`'s own message, at `ownerIndex`, and the steers stored after
+ * it: where the turn's reply, or its next steer, goes.
+ */
+export function afterTurnSteers(
+  messages: readonly TranscriptRow[],
+  ownerIndex: number,
+  turnId: string
+): number {
+  let index = ownerIndex + 1
+  while (
+    messages[index]?.role === 'user' &&
+    !startsTurn(messages[index]) &&
+    turnOf(messages[index]) === turnId
+  )
+    index++
+  return index
 }

@@ -27,6 +27,7 @@ import {
   readableData,
 } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
+import { INPUT_APPLIED_CODE } from '@/lib/api/contracts/copilot'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge/search'
 import {
   addMothershipChatResourceContract,
@@ -122,7 +123,7 @@ import {
   trackTerminalToolCall,
 } from '@/app/workspace/[workspaceId]/home/hooks/resource-activity'
 import {
-  INPUT_APPLIED_CODE,
+  afterTurnSteers,
   type LiveRun,
   readSteerDisposition,
   shouldSteer,
@@ -218,6 +219,7 @@ import {
   resendVerdict,
   sendPayload,
   sendRetry,
+  steerUndecided,
   withoutRequeueFields,
 } from './send-queue-policy'
 import {
@@ -1560,12 +1562,7 @@ export function useChat(
     if (pendingTurn) {
       const ownerIndex = source.findIndex((message) => message.id === pendingTurn.userMessageId)
       /** The reply follows the turn's own message and any message steered into it. */
-      let replyIndex = ownerIndex + 1
-      while (
-        source[replyIndex]?.role === 'user' &&
-        source[replyIndex].streamId === pendingTurn.userMessageId
-      )
-        replyIndex++
+      const replyIndex = afterTurnSteers(source, ownerIndex, pendingTurn.userMessageId)
       const assistant = source[replyIndex]
       const liveAssistant = {
         ...pendingTurn.optimisticAssistantMessage,
@@ -4194,22 +4191,28 @@ export function useChat(
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}))
+          /**
+           * Withdraws this refused send and, while this view still shows it, ends its transport.
+           * Returns whether the view still showed the send.
+           */
+          const releaseRefusedSend = (reason: string): boolean => {
+            rollbackOptimisticSend()
+            if (streamGenRef.current !== gen) return false
+            streamGenRef.current++
+            abortController.abort(reason)
+            abortControllerRef.current = null
+            clearActiveTurn()
+            setTransportIdle()
+            return true
+          }
           /* Admission refused a turn under a steer a run already applied: the message is in that
              run's turn, so the send is done. Its transcript shows it there once reread. */
           if (
             response.status === 409 &&
             toStringOrNull(toRecordOrNull(errorData)?.code) === INPUT_APPLIED_CODE
           ) {
-            rollbackOptimisticSend()
             if (queuedSendHandoff) clearQueuedSendHandoffState(queuedSendHandoff.id)
-            if (streamGenRef.current === gen) {
-              streamGenRef.current++
-              abortController.abort('send_conflict:input_applied')
-              abortControllerRef.current = null
-              clearActiveTurn()
-              setTransportIdle()
-              notifyTurnEnded({ error: false })
-            }
+            if (releaseRefusedSend('send_conflict:input_applied')) notifyTurnEnded({ error: false })
             if (requestChatId) {
               void queryClient.invalidateQueries({
                 queryKey: mothershipChatKeys.detail(requestChatId),
@@ -4231,14 +4234,7 @@ export function useChat(
               conflictStreamId === supersededStreamId &&
               conflictStreamId !== userMessageId
             ) {
-              rollbackOptimisticSend()
-              if (streamGenRef.current === gen) {
-                streamGenRef.current++
-                abortController.abort('queued_handoff:superseded_conflict')
-                abortControllerRef.current = null
-                clearActiveTurn()
-                setTransportIdle()
-              }
+              releaseRefusedSend('queued_handoff:superseded_conflict')
               if (viewOnSend)
                 setError({
                   title: "Couldn't send queued message",
@@ -4247,24 +4243,13 @@ export function useChat(
                 })
               return { userMessageId, reason: 'stop-failed', admissionUnknown: false }
             }
-            /** Withdraws this refused send so the queue retries it, under the same id, later. */
-            const releaseRefusedSend = () => {
-              rollbackOptimisticSend()
-              if (streamGenRef.current === gen) {
-                streamGenRef.current++
-                abortController.abort('send_conflict:chat_busy')
-                abortControllerRef.current = null
-                clearActiveTurn()
-                setTransportIdle()
-              }
-            }
             if (conflictStreamId !== userMessageId) {
               /* Another turn holds the chat: one started in another tab, or one this
                  surface lost track of. This message was not admitted (the server
                  released its id), so it goes back to the queue under the same id. The
                  queue drains only while the chat is idle, so the chat records the turn
                  the refusal names before the message is handed back. */
-              releaseRefusedSend()
+              releaseRefusedSend('send_conflict:chat_busy')
               if (requestChatId && conflictStreamId) {
                 upsertChatHistory(requestChatId, (current) => ({
                   ...current,
@@ -4305,7 +4290,7 @@ export function useChat(
               (error: unknown) => !isStreamGoneError(error) && abortController.signal.aborted
             )
             if (!dedupedStreamExists) {
-              releaseRefusedSend()
+              releaseRefusedSend('send_conflict:chat_busy')
               return { userMessageId, reason: 'busy', admissionUnknown }
             }
             /** The user may have moved on (another chat, another send) during the check. */
@@ -4622,7 +4607,7 @@ export function useChat(
       // after a turn ends.
       /** A steer whose fate is still unknown keeps its place ahead of a new message. */
       const queuedAheadCount = (queueStore.queues[activeChatKey] ?? EMPTY_MESSAGE_QUEUE).filter(
-        (queued) => holdsPlace(queued) || (queued.steeredInto && !queued.steerApplied)
+        (queued) => holdsPlace(queued) || steerUndecided(queued)
       ).length
       if (
         shouldQueueOutgoingMessage(
@@ -5385,6 +5370,18 @@ export function useChat(
     []
   )
 
+  /**
+   * Whether a steer waits on a run that is no longer live here and is not being sent by hand, so
+   * `resolvePendingSteers` settles it.
+   */
+  const steerAwaitsEndedRun = useCallback(
+    (entry: QueuedMothershipMessage): boolean =>
+      Boolean(entry.steeredInto) &&
+      !queuedMessageDispatchIds.has(entry.id) &&
+      !(sendingRef.current && streamIdRef.current === entry.steeredInto),
+    []
+  )
+
   const runQueueDispatchLoop = useCallback(async () => {
     if (queueDispatchTaskRef.current) {
       return queueDispatchTaskRef.current
@@ -5407,13 +5404,7 @@ export function useChat(
            fate is read off the loop; every decision drains the queue again, so the head waits. */
         const steerAhead = queued
           .slice(0, headIndex === -1 ? undefined : headIndex)
-          .some(
-            (entry) =>
-              entry.steeredInto &&
-              !entry.steerApplied &&
-              !queuedMessageDispatchIds.has(entry.id) &&
-              !(sendingRef.current && streamIdRef.current === entry.steeredInto)
-          )
+          .some((entry) => steerUndecided(entry) && steerAwaitsEndedRun(entry))
         if (steerAhead) {
           void resolvePendingSteersRef.current(activeChatKey)
           continue
@@ -5446,7 +5437,13 @@ export function useChat(
         void queueDispatchLoopRef.current()
       }
     })
-  }, [dispatchQueuedMessage, hasPendingChatAdmission, checkResend, applyResendVerdict])
+  }, [
+    dispatchQueuedMessage,
+    hasPendingChatAdmission,
+    checkResend,
+    applyResendVerdict,
+    steerAwaitsEndedRun,
+  ])
   queueDispatchLoopRef.current = runQueueDispatchLoop
 
   const enqueueQueueDispatch = useCallback((action: QueueDispatchActionInput) => {
@@ -5516,6 +5513,13 @@ export function useChat(
     []
   )
 
+  /** Marks a steer its run confirmed applying: it no longer holds the queue (`steerApplied`). */
+  const markSteerApplied = useCallback(
+    (chatKey: string, id: string) =>
+      replaceQueued(chatKey, id, (entry) => ({ ...entry, steerApplied: true })),
+    [replaceQueued]
+  )
+
   const resolveSteer = useCallback(
     async (chatKey: string, entry: QueuedMothershipMessage) => {
       const { steeredInto, steeringId } = entry
@@ -5570,13 +5574,13 @@ export function useChat(
       }
       const disposition = await readSteerDisposition(chatKey, steeredInto, steeringId)
       if (disposition === 'applied') {
-        replaceQueued(chatKey, entry.id, (current) => ({ ...current, steerApplied: true }))
+        markSteerApplied(chatKey, entry.id)
         kickQueueDispatch()
         await dropOnceRead()
       } else if (disposition === 'not_applied' || disposition === 'gone') sendAsTurn()
       else retryLater(sendAsTurn)
     },
-    [replaceQueued, kickQueueDispatch, queryClient]
+    [replaceQueued, markSteerApplied, kickQueueDispatch, queryClient]
   )
 
   /**
@@ -5592,9 +5596,7 @@ export function useChat(
       const queue = useMothershipQueueStore.getState().queues[liveQueueKey(chatKey)] ?? []
       await Promise.all(
         queue.map((entry) => {
-          if (!entry.steeredInto || queuedMessageDispatchIds.has(entry.id)) return undefined
-          if (sendingRef.current && streamIdRef.current === entry.steeredInto) return undefined
-          if (steerRetryTimers.has(entry.id)) return undefined
+          if (!steerAwaitsEndedRun(entry) || steerRetryTimers.has(entry.id)) return undefined
           const running = steerResolutions.get(entry.id)
           if (running) return running
           const resolution = resolveSteer(chatKey, entry).finally(() =>
@@ -5605,7 +5607,7 @@ export function useChat(
         })
       )
     },
-    [resolveSteer]
+    [resolveSteer, steerAwaitsEndedRun]
   )
   resolvePendingSteersRef.current = resolvePendingSteers
 
@@ -5655,7 +5657,7 @@ export function useChat(
         if (answer.kind === 'unclear') answer = await steerLiveRun(run, steeringId, message.content)
         const runStillLive = sendingRef.current && streamIdRef.current === run.streamId
         if (answer.kind === 'in-run' && answer.settled) {
-          replaceQueued(chatKey, message.id, (entry) => ({ ...entry, steerApplied: true }))
+          markSteerApplied(chatKey, message.id)
         }
         if (answer.kind !== 'refused') {
           /** The run may have ended while the steer was out, past the end that resolves it. */
@@ -5676,7 +5678,13 @@ export function useChat(
         setDispatchingHeadId((current) => (current === message.id ? null : current))
       }
     },
-    [hasPendingChatAdmission, replaceQueued, resolvePendingSteers, kickQueueDispatch]
+    [
+      hasPendingChatAdmission,
+      replaceQueued,
+      markSteerApplied,
+      resolvePendingSteers,
+      kickQueueDispatch,
+    ]
   )
 
   /**
@@ -5690,11 +5698,10 @@ export function useChat(
       const { queues } = useMothershipQueueStore.getState()
       for (const [queueKey, queue] of Object.entries(queues)) {
         const entry = queue.find((queued) => queued.steeringId === steeringId && queued.steeredInto)
-        if (entry)
-          replaceQueued(queueKey, entry.id, (current) => ({ ...current, steerApplied: true }))
+        if (entry) markSteerApplied(queueKey, entry.id)
       }
     },
-    [replaceQueued]
+    [markSteerApplied]
   )
   confirmSteerRef.current = confirmSteer
 
