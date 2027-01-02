@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo } from 'react'
-import { useParams } from 'next/navigation'
 import type { IntegrationAvailabilityResponse } from '@/lib/api/contracts/common'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { resolveIntegrationAccess } from '@/lib/integrations/access'
@@ -17,6 +16,7 @@ import {
 import { createModelAccessGate } from '@/lib/permission-groups/model-access'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
+import { useResourceOwner } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import {
   type IntegrationAccessPolicyState,
@@ -80,9 +80,8 @@ export interface PermissionConfigResult {
 }
 
 export function usePermissionConfig(): PermissionConfigResult {
-  const params = useParams()
+  const { workspaceId } = useResourceOwner()
   const deployment = useDeploymentShape()
-  const workspaceId = typeof params?.workspaceId === 'string' ? params.workspaceId : undefined
 
   const {
     data: permissionData,

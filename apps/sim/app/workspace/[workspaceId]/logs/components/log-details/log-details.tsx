@@ -38,6 +38,7 @@ import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/
 import {
   ResourceLink,
   useInResourcePane,
+  useInternalLinkTarget,
   useResourceWorkspaceId,
 } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { FileCards } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/file-download'
@@ -143,6 +144,8 @@ export function LogDetailsContent({
 
   const workspaceId = useResourceWorkspaceId()
   const inPane = useInResourcePane()
+  const linkTarget = useInternalLinkTarget()
+  const opensNewTab = !inPane && linkTarget === '_blank'
   const { canFixInChat, fixInChat } = useFixRunInChat(workspaceId)
 
   const { isCapabilityAllowed } = usePermissionConfig()
@@ -293,8 +296,8 @@ export function LogDetailsContent({
                       type: 'workflow',
                       id: openableWorkflowId,
                     })}
-                    target='_blank'
-                    rel='noopener noreferrer'
+                    target={linkTarget}
+                    rel={linkTarget ? 'noopener noreferrer' : undefined}
                     prefetch={false}
                     className={cn(
                       'group -my-0.5 -mr-1.5 -ml-1 flex w-fit max-w-[calc(100%+0.625rem)] min-w-0 items-center gap-1.5 rounded-md py-0.5 pr-1.5 pl-1 transition-colors hover-hover:bg-[var(--surface-hover)]',
@@ -305,7 +308,7 @@ export function LogDetailsContent({
                     <span className='min-w-0 truncate text-sm text-[var(--text-muted)] transition-colors group-hover:text-[var(--text-primary)] group-focus-visible:text-[var(--text-primary)]'>
                       {workflowLabel}
                     </span>
-                    {!inPane && <span className='sr-only'>(opens in a new tab)</span>}
+                    {opensNewTab && <span className='sr-only'>(opens in a new tab)</span>}
                   </ResourceLink>
                 ) : (
                   <div className='flex min-w-0 items-center gap-1.5'>

@@ -16,6 +16,7 @@ import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connecto
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { supportsConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
 import { slackSearchSetupHref } from '@/lib/knowledge/connectors/search-setup-navigation'
+import { useResourceLinkProps } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { connectorMemberProvider } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
 import { isConnectorCredentialTypeAllowed } from '@/connectors/auth'
 import type { ConnectorMeta } from '@/connectors/types'
@@ -240,9 +241,6 @@ function SlackMemberSetup({
     scope.kind === 'organization'
       ? slackSearchSetupHref(scope.organizationId, searchSetupSource ?? 'search')
       : `/workspace/${scope.workspaceId}/settings/credential-groups`
-  return (
-    <ChipLink href={href} onClick={onNavigate}>
-      Set up Slack
-    </ChipLink>
-  )
+  const linkProps = useResourceLinkProps({ href, onClick: onNavigate })
+  return <ChipLink {...linkProps}>Set up Slack</ChipLink>
 }
