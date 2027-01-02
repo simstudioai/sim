@@ -291,6 +291,8 @@ interface ChipModalControl {
   setBusy: (busy: boolean) => void
   /** Bumped on close, so work that settles after the dialog closed (or reopened) is ignored. */
   session: React.RefObject<number>
+  /** Calls `listener` whenever the person edits a field in the modal; returns the unsubscribe. */
+  subscribeToEdits: (listener: () => void) => () => void
 }
 
 const ChipModalControlContext = React.createContext<ChipModalControl | null>(null)
@@ -316,14 +318,26 @@ function ChipModal({
 }: ChipModalProps) {
   const [busy, setBusy] = React.useState(false)
   const session = React.useRef(0)
+  const [editListeners] = React.useState(() => new Set<() => void>())
   // In the commit phase, so no settle can land between the closing commit and the bump.
   React.useLayoutEffect(() => {
     if (!open) session.current += 1
   }, [open])
   if (!open && busy) setBusy(false)
   const control = React.useMemo<ChipModalControl>(
-    () => ({ open, close: () => onOpenChange(false), setBusy, session }),
-    [open, onOpenChange]
+    () => ({
+      open,
+      close: () => onOpenChange(false),
+      setBusy,
+      session,
+      subscribeToEdits: (listener) => {
+        editListeners.add(listener)
+        return () => {
+          editListeners.delete(listener)
+        }
+      },
+    }),
+    [open, onOpenChange, editListeners]
   )
 
   return (
@@ -336,7 +350,12 @@ function ChipModal({
         aria-describedby={ariaDescribedBy}
       >
         <ChipModalControlContext.Provider value={control}>
-          <ChipModalSurface className={cn(fixedHeight && 'h-[84vh]', className)}>
+          <ChipModalSurface
+            className={cn(fixedHeight && 'h-[84vh]', className)}
+            onInput={() => {
+              for (const listener of editListeners) listener()
+            }}
+          >
             {children}
           </ChipModalSurface>
         </ChipModalControlContext.Provider>
@@ -1345,9 +1364,10 @@ function couldNot(action: string): string {
 /**
  * Runs a footer's confirming work. A returned promise keeps the action pending and locks the
  * modal's dismiss paths until it settles, closes the modal on resolve, and on reject leaves it
- * open with the error (`fallback` when the failure has no message written for people). Work that
- * settles after the modal closed or reopened is ignored. A sync handler leaves all of that to the
- * caller. Outside a {@link ChipModal} a promise drives only pending and the error.
+ * open with the error (`fallback` when the failure has no message written for people) until the
+ * person edits a field or submits again. Work that settles after the modal closed or reopened is
+ * ignored. A sync handler leaves all of that to the caller. Outside a {@link ChipModal} a promise
+ * drives only pending and the error.
  */
 function useModalOwnedAction() {
   const control = React.useContext(ChipModalControlContext)
@@ -1357,6 +1377,7 @@ function useModalOwnedAction() {
     setError(null)
     setRunning(false)
   }
+  React.useEffect(() => control?.subscribeToEdits(() => setError(null)), [control])
 
   const run = (onClick: () => unknown, fallback: string) => {
     if (running) return
