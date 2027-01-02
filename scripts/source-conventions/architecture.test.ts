@@ -351,3 +351,85 @@ describe('eager-mothership-chat', () => {
     expect(hits(`${FOLDER}/mothership-chat.test.tsx`, eager, 'eager-mothership-chat')).toEqual([])
   })
 })
+
+describe('panel-navigation', () => {
+  const PANEL = 'apps/sim/app/workspace/[workspaceId]/knowledge/[id]/base.tsx'
+
+  it('flags each way a panel module navigates around the pane', () => {
+    const source = [
+      "import { useParams, useRouter } from 'next/navigation'",
+      "import Link from 'next/link'",
+      'const a = <a href={`/workspace/w/tables`}>Tables</a>',
+      "const b = <a href='/workspace/w/knowledge'>Knowledge</a>",
+      "window.open(`/workspace/w/w/wf-1`, '_blank')",
+      "window.open(workspaceResourcePath({ workspaceId, type: 'table', id }), '_blank')",
+    ].join('\n')
+    expect(hits(PANEL, source, 'panel-navigation')).toEqual([
+      'useParams',
+      'useRouter',
+      'next/link',
+      '<a href>',
+      '<a href>',
+      'window.open',
+      'window.open',
+    ])
+  })
+
+  it('allows the seam, external links, other next/navigation hooks and route files', () => {
+    const source = [
+      "import { notFound, usePathname } from 'next/navigation'",
+      "import type { useRouter } from 'next/navigation'",
+      "import { openInNewTab, useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'",
+      "const a = <a href='https://docs.sim.ai'>Docs</a>",
+      "window.open(docsUrl, '_blank', 'noopener,noreferrer')",
+      'openInNewTab(href)',
+    ].join('\n')
+    expect(hits(PANEL, source, 'panel-navigation')).toEqual([])
+    const route = "import { useParams } from 'next/navigation'"
+    for (const file of ['page.tsx', 'error.tsx', 'layout.tsx']) {
+      expect(
+        hits(
+          `apps/sim/app/workspace/[workspaceId]/knowledge/[id]/${file}`,
+          route,
+          'panel-navigation'
+        )
+      ).toEqual([])
+    }
+  })
+
+  it('applies only to directories the panel renders', () => {
+    const source = "import { useRouter } from 'next/navigation'"
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/knowledge/knowledge.tsx',
+        source,
+        'panel-navigation'
+      )
+    ).toEqual([])
+    expect(
+      hits('apps/sim/components/dashboards/dashboard-embed.tsx', source, 'panel-navigation')
+    ).toEqual(['useRouter'])
+  })
+})
+
+describe('panel-url-state', () => {
+  const PANEL = 'apps/sim/app/workspace/[workspaceId]/tables/[tableId]/table.tsx'
+
+  it('flags the nuqs hooks in a panel module, not its parsers', () => {
+    const source = "import { parseAsString, useQueryState, useQueryStates } from 'nuqs'"
+    expect(hits(PANEL, source, 'panel-url-state')).toEqual(['useQueryState', 'useQueryStates'])
+  })
+
+  it('allows the scoped hooks and modules outside the panel', () => {
+    expect(
+      hits(PANEL, "import { useScopedQueryStates } from '@/lib/url-state'", 'panel-url-state')
+    ).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/tables/tables.tsx',
+        "import { useQueryStates } from 'nuqs'",
+        'panel-url-state'
+      )
+    ).toEqual([])
+  })
+})
