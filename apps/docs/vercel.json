@@ -1,4 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "bash scripts/vercel-ignore-build.sh"
+  "ignoreCommand": "bash scripts/vercel-ignore-build.sh",
+  "installCommand": "bash scripts/vercel-bun.sh install",
+  "buildCommand": "bash scripts/vercel-bun.sh run build"
 }
