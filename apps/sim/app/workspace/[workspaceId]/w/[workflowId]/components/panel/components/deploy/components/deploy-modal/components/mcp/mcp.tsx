@@ -568,14 +568,20 @@ export function McpDeploy({
         type='custom'
         flush
         title='Servers'
-        hint={toolNameError ? 'Fix the tool name to select servers' : undefined}
+        hint={
+          toolNameError
+            ? 'Fix the tool name to select servers'
+            : toolName.trim()
+              ? undefined
+              : 'Enter a tool name to select servers'
+        }
       >
         <ChipCombobox
           options={serverOptions}
           multiSelect
           multiSelectValues={selectedServerIdsForForm}
           onMultiSelectChange={handleServerSelectionChange}
-          placeholder={toolName.trim() ? 'Select servers' : 'Enter a tool name to select servers'}
+          placeholder='Select servers'
           searchable
           searchPlaceholder='Search servers…'
           disabled={!toolName.trim() || !!toolNameError || isPending}
