@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useEffect, useRef } from 'react'
-import { Button, cn, Tooltip, usePrefersReducedMotion } from '@sim/emcn'
+import { Chip, cn, usePrefersReducedMotion } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 
 const WAVEFORM_BAR_COUNT = 5
@@ -77,26 +77,25 @@ function VoiceWaveform({ audioLevels, isListening }: VoiceWaveformProps) {
   )
 }
 
+/**
+ * The composer's voice toggle: a round icon chip like its `+` and `/` siblings, selected while
+ * listening, when the mic glyph gives way to the live waveform.
+ */
 export const MicButton = memo(function MicButton({
   isListening,
   audioLevels,
   onToggle,
 }: MicButtonProps) {
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <Button
-          type='button'
-          variant={isListening ? 'active' : 'ghost'}
-          onClick={onToggle}
-          aria-label='Voice input'
-          aria-pressed={isListening}
-          className={cn(
-            'relative size-7.5 overflow-hidden rounded-full p-0 transition-[background-color,color,scale] duration-150 ease-out motion-reduce:transition-none',
-            !isListening &&
-              'text-[var(--text-icon)] hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-icon)]'
-          )}
-        >
+    <Chip
+      shape='round'
+      iconOnly
+      active={isListening}
+      aria-pressed={isListening}
+      aria-label='Voice input'
+      onClick={onToggle}
+      leftAdornment={
+        <span className='relative flex size-4 items-center justify-center text-[var(--text-icon)]'>
           <span
             className={cn(
               'absolute inset-0 flex items-center justify-center transition-[opacity,filter,scale] duration-300 ease-in-out motion-reduce:transition-none',
@@ -106,15 +105,13 @@ export const MicButton = memo(function MicButton({
             <VoiceWaveform audioLevels={audioLevels} isListening={isListening} />
           </span>
           <Mic
-            strokeWidth='1.25'
             className={cn(
               'size-4 transition-[opacity,filter,scale] duration-300 ease-in-out motion-reduce:transition-none',
               isListening ? 'scale-[0.25] opacity-0 blur-[4px]' : 'scale-100 opacity-100 blur-none'
             )}
           />
-        </Button>
-      </Tooltip.Trigger>
-      <Tooltip.Content>{isListening ? 'Stop listening' : 'Voice input'}</Tooltip.Content>
-    </Tooltip.Root>
+        </span>
+      }
+    />
   )
 })

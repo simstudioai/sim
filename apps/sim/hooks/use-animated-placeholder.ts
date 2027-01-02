@@ -24,7 +24,7 @@ const PAUSE_AFTER_DELETING_MS = 400
  * suggestion, and stops on the current one as soon as `held` (the field is focused) or the user
  * prefers reduced motion, so it never moves on its own for long (WCAG 2.2.2).
  */
-export function useAnimatedPlaceholder(enabled = true, held = false): string {
+export function useAnimatedPlaceholder(held = false): string {
   const { prefix, suffixes } = PLACEHOLDER
   const [text, setText] = useState<string>(prefix)
   const reducedMotion = usePrefersReducedMotion()
@@ -35,12 +35,6 @@ export function useAnimatedPlaceholder(enabled = true, held = false): string {
   })
 
   useEffect(() => {
-    stateRef.current = { suffixIndex: 0, charIndex: 0, phase: 'typing' }
-    setText(prefix)
-  }, [enabled, prefix])
-
-  useEffect(() => {
-    if (!enabled) return
     if (held || reducedMotion) {
       setText(prefix + suffixes[stateRef.current.suffixIndex])
       return
@@ -96,7 +90,7 @@ export function useAnimatedPlaceholder(enabled = true, held = false): string {
     timer = setTimeout(schedule, TYPE_SPEED_MS)
 
     return () => clearTimeout(timer)
-  }, [enabled, held, reducedMotion, prefix, suffixes])
+  }, [held, reducedMotion, prefix, suffixes])
 
-  return enabled ? text : prefix
+  return text
 }

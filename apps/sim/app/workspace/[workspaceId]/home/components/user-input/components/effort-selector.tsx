@@ -7,10 +7,8 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-  OverflowText,
-  Tooltip,
 } from '@sim/emcn'
-import { Brain } from '@sim/emcn/icons'
+import { ChevronDown } from '@sim/emcn/icons'
 import {
   MOTHERSHIP_EFFORT_OPTIONS,
   MOTHERSHIP_SIMPLE_EFFORT_OPTIONS,
@@ -28,10 +26,7 @@ interface EffortSelectorProps {
   plan?: boolean
 }
 
-/**
- * Reasoning effort for Build and Plan chat composers. In narrow composers the trigger shows an
- * icon in place of its label and stays one accessible control.
- */
+/** Reasoning effort for Build and Plan chat composers: a picker trigger showing the current level. */
 export function EffortSelector({ plan = false }: EffortSelectorProps) {
   const { chatId } = useChatSurface()
   const { data: chatHistory } = useMothershipChatHistory(chatId)
@@ -53,30 +48,12 @@ export function EffortSelector({ plan = false }: EffortSelectorProps) {
 
   return (
     <DropdownMenu>
-      <Tooltip.Root preferAbove>
-        <Tooltip.Trigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Chip
-              shape='round'
-              aria-label={`${effortLabel} reasoning effort`}
-              leftAdornment={
-                <>
-                  <Brain className='hidden size-4 text-[var(--text-icon)] @max-[320px]/input-toolbar:block' />
-                  <span className='min-w-0 @max-[320px]/input-toolbar:hidden'>
-                    <OverflowText
-                      label={effortLabel}
-                      className='text-control text-[var(--text-muted)]'
-                      focusTarget='nearest-interactive'
-                    />
-                  </span>
-                </>
-              }
-            />
-          </DropdownMenuTrigger>
-        </Tooltip.Trigger>
-        <Tooltip.Content>Reasoning effort: {effortLabel}</Tooltip.Content>
-      </Tooltip.Root>
-      <DropdownMenuContent side='top' align='start'>
+      <DropdownMenuTrigger asChild>
+        <Chip shape='round' rightIcon={ChevronDown} aria-label={`${effortLabel} reasoning effort`}>
+          {effortLabel}
+        </Chip>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side='top' align='start' width='menu'>
         <DropdownMenuRadioGroup
           aria-label='Reasoning effort'
           value={effort}
