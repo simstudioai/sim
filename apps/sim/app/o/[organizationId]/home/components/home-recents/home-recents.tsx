@@ -1,6 +1,6 @@
 'use client'
 
-import { type KeyboardEvent, useEffect, useState } from 'react'
+import { type KeyboardEvent, useEffect, useId, useState } from 'react'
 import {
   bindHorizontalWheelScroll,
   Button,
@@ -77,11 +77,13 @@ interface RecentSourceLinkProps {
   recent: RecentSource
   /** `_top` opens the document in place of the Chrome new tab; a modified click still opens a tab. */
   target: '_blank' | '_top'
+  /** The hidden line that tells a screen reader Delete takes the document off. */
+  removeHintId: string
   onRemove: () => void
 }
 
 /** A document chip whose mark turns into the × that takes it off Recents. */
-function RecentSourceLink({ recent, target, onRemove }: RecentSourceLinkProps) {
+function RecentSourceLink({ recent, target, removeHintId, onRemove }: RecentSourceLinkProps) {
   const navigate = useSourceNavigation(recent.source)
   return (
     <span className={cn('group/recent relative inline-flex', RECENT_CLASS)}>
@@ -89,6 +91,8 @@ function RecentSourceLink({ recent, target, onRemove }: RecentSourceLinkProps) {
         href={recent.source.url}
         target={target}
         data-recent-chip
+        aria-keyshortcuts='Delete'
+        aria-describedby={removeHintId}
         rel='noopener noreferrer'
         onClick={navigate}
         onAuxClick={navigate}
@@ -154,6 +158,7 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
     enabled: !workspaceId && chatsEnabled,
   })
   const chats = workspaceId ? workspaceChats : organizationChats
+  const removeHintId = useId()
   // The row mounts only once the reads settle, so the fade watches the element itself, not a ref
   // that was still empty when the hook first ran.
   const [row, setRow] = useState<HTMLDivElement | null>(null)
@@ -233,12 +238,16 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
           onKeyDown={handleRowKeyDown}
           {...scrollFadeAttributes(edges)}
         >
+          <span id={removeHintId} hidden>
+            Press Delete to remove from Recents
+          </span>
           {recents.map((recent) =>
             recent.kind === 'source' ? (
               <RecentSourceLink
                 key={`source:${recent.recent.source.url}`}
                 recent={recent.recent}
                 target={newTab ? '_top' : '_blank'}
+                removeHintId={removeHintId}
                 onRemove={() => removeRecent(recent.recent)}
               />
             ) : newTab ? (
