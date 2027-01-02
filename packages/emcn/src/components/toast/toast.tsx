@@ -990,6 +990,15 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
                     aria-label='Notifications'
                     data-native-surface-overlay='passive'
                     className='fixed z-[var(--z-toast)] m-0 list-none p-0'
+                    onMouseEnter={() => setExpanded(true)}
+                    onMouseLeave={() => setExpanded(false)}
+                    onFocusCapture={() => setExpanded(true)}
+                    onBlurCapture={(event) => {
+                      const next = event.relatedTarget
+                      if (!(next instanceof Node && event.currentTarget.contains(next))) {
+                        setExpanded(false)
+                      }
+                    }}
                     exit={{
                       opacity: 0,
                       transition: reduceMotion
@@ -1007,31 +1016,18 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
                       height: containerHeight,
                     }}
                   >
-                    <div
-                      onMouseEnter={() => setExpanded(true)}
-                      onMouseLeave={() => setExpanded(false)}
-                      onFocusCapture={() => setExpanded(true)}
-                      onBlurCapture={(event) => {
-                        const next = event.relatedTarget
-                        if (!(next instanceof Node && event.currentTarget.contains(next))) {
-                          setExpanded(false)
-                        }
-                      }}
-                      className='absolute inset-0'
-                    >
-                      <AnimatePresence>
-                        {layout.map(({ toast, geometry }) => (
-                          <ToastItem
-                            key={toast.id}
-                            toast={toast}
-                            geometry={geometry}
-                            reduceMotion={reduceMotion}
-                            onDismiss={dismissToast}
-                            onMeasure={measureToast}
-                          />
-                        ))}
-                      </AnimatePresence>
-                    </div>
+                    <AnimatePresence>
+                      {layout.map(({ toast, geometry }) => (
+                        <ToastItem
+                          key={toast.id}
+                          toast={toast}
+                          geometry={geometry}
+                          reduceMotion={reduceMotion}
+                          onDismiss={dismissToast}
+                          onMeasure={measureToast}
+                        />
+                      ))}
+                    </AnimatePresence>
                   </motion.ol>
                 ) : null}
               </AnimatePresence>
