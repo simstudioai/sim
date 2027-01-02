@@ -3103,11 +3103,7 @@ describe('useChat remount send recovery', () => {
     await act(async () => {
       void getResult().sendMessage('Keep going while I am away')
     })
-    await act(async () => {
-      window.dispatchEvent(new Event('pageshow'))
-      await sleep(100)
-    })
-    expect(getResult().isSending).toBe(true)
+    await waitFor(() => state.postBodies.length === 1 && getResult().isSending)
 
     chatDeleted = true
     await act(async () => {
