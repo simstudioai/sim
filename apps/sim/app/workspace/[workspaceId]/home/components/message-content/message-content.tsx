@@ -69,7 +69,7 @@ import type {
 import { SUBAGENT_LABELS } from '@/app/workspace/[workspaceId]/home/types'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import type { AgentGroupItem } from './components'
-import { AgentGroup, ChatContent, Options } from './components'
+import { AgentGroup, ChatContent, SuggestedFollowUps } from './components'
 import { deriveMessagePhase, isToolDone, type MessagePhase } from './utils'
 
 const FILE_SUBAGENT_ID = 'file'
@@ -1268,7 +1268,10 @@ function MessageContentInner({
                   key={`options-${i}`}
                   className={isStreaming ? 'animate-stream-fade-in' : undefined}
                 >
-                  <Options items={segment.items} onSelect={onOptionSelect} />
+                  <SuggestedFollowUps
+                    items={segment.items.map((item) => ({ value: item.id, label: item.label }))}
+                    onSelect={onOptionSelect}
+                  />
                 </div>
               )
             case 'task':
