@@ -173,8 +173,8 @@
  *   `DropdownMenuItem` with a literal `disabled`, no `onSelect`, `onClick`, `asChild` or spread, and
  *   only text or a non-JSX expression inside (a menu's empty line, `DropdownMenuEmpty`).
  * - `busy-reason-literal` (`sim-ui-copy.md` "Tooltip"): the string `'Wait for the current change to
- *   finish'` in an `apps/sim` or emcn module anywhere but the initializer of an exported `const`, its
- *   one definition. Every control paused by a change in flight gives the same reason, so the copies
+ *   finish'` in an `apps/sim` or emcn module anywhere but its one definition, emcn's
+ *   `export const BUSY_DISABLED_REASON` in `chip-modal.tsx`. Every control paused by a change in flight gives the same reason, so the copies
  *   import it instead of retyping it, and a rewording lands everywhere at once.
  */
 import {
@@ -241,7 +241,7 @@ const FIXES = {
   'locale-format':
     'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat`/`NumberFormat`/`RelativeTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
   'busy-reason-literal':
-    'Import the busy reason from its one definition, the exported `const` that holds `\'Wait for the current change to finish\'`, instead of retyping it (.claude/rules/sim-ui-copy.md "Tooltip").',
+    'Import `BUSY_DISABLED_REASON` from `@sim/emcn` instead of retyping `\'Wait for the current change to finish\'` (.claude/rules/sim-ui-copy.md "Tooltip").',
 }
 
 type CopyRule = keyof typeof FIXES
@@ -2327,18 +2327,23 @@ function isProductCopy(f: { path: string; test: boolean; ui: boolean; shell: boo
 
 /** The reason every control paused by a change in flight gives. */
 const BUSY_REASON = 'Wait for the current change to finish'
+/** The module that holds the busy reason's one definition. */
+const BUSY_REASON_MODULE = 'packages/emcn/src/components/chip-modal/chip-modal.tsx'
+/** The name of the busy reason's one definition. */
+const BUSY_REASON_NAME = 'BUSY_DISABLED_REASON'
 
-/** The busy reason written anywhere but an exported `const`'s initializer, its one definition. */
+/** The busy reason written anywhere but its one definition, emcn's `BUSY_DISABLED_REASON`. */
 function findBusyReasonLiterals(file: string, program: Node): Violation[] {
   const definitions = new Set<Node>()
-  for (const statement of program.body as Node[]) {
+  for (const statement of file === BUSY_REASON_MODULE ? (program.body as Node[]) : []) {
     const declaration = statement.declaration as Node | undefined
     if (statement.type !== 'ExportNamedDeclaration' || declaration?.type !== 'VariableDeclaration')
       continue
     if (declaration.kind !== 'const') continue
     for (const declarator of declaration.declarations as Node[]) {
+      const id = declarator.id as Node | undefined
       const init = unwrap(declarator.init as Node)
-      if (init) definitions.add(init)
+      if (id?.type === 'Identifier' && id.name === BUSY_REASON_NAME && init) definitions.add(init)
     }
   }
   const violations: Violation[] = []

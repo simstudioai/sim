@@ -1508,6 +1508,7 @@ describe('empty-line-action', () => {
 
 describe('busy-reason-literal', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/settings/keys.tsx'
+  const CHIP_MODAL = 'packages/emcn/src/components/chip-modal/chip-modal.tsx'
 
   it('flags the busy reason retyped in a prop, a local const or a template', () => {
     const source = [
@@ -1517,17 +1518,25 @@ describe('busy-reason-literal', () => {
     ].join('\n')
     expect(lines(COMPONENT, source, 'busy-reason-literal')).toEqual([1, 2, 3])
     expect(
-      hits('packages/emcn/src/components/chip-modal/chip-modal.tsx', source, 'busy-reason-literal')
+      hits(CHIP_MODAL, source, 'busy-reason-literal')
     ).toHaveLength(3)
   })
 
-  it('leaves its exported definition, other reasons and tests alone', () => {
+  it('flags a second exported definition, in its module or any other', () => {
+    const elsewhere = "export const SAVING_REASON = 'Wait for the current change to finish'"
+    expect(lines(COMPONENT, elsewhere, 'busy-reason-literal')).toEqual([1])
+    const sameName = "export const BUSY_DISABLED_REASON = 'Wait for the current change to finish'"
+    expect(lines(COMPONENT, sameName, 'busy-reason-literal')).toEqual([1])
+    expect(lines(CHIP_MODAL, elsewhere, 'busy-reason-literal')).toEqual([1])
+  })
+
+  it('leaves its one definition, other reasons and tests alone', () => {
     const source = [
       "export const BUSY_DISABLED_REASON = 'Wait for the current change to finish'",
       "const a = <Chip disabledReason='Wait for the current import to finish' />",
       '// Wait for the current change to finish',
     ].join('\n')
-    expect(hits(COMPONENT, source, 'busy-reason-literal')).toEqual([])
+    expect(hits(CHIP_MODAL, source, 'busy-reason-literal')).toEqual([])
     const retyped = "const a = 'Wait for the current change to finish'"
     expect(
       hits(
