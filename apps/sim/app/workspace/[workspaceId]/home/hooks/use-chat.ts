@@ -363,10 +363,7 @@ const RECONNECT_TAIL_ERROR: ChatError = {
   description: 'The latest response may be incomplete',
 }
 /** A failed first read with nothing on screen shows the Retry screen instead. */
-const CHAT_HISTORY_LOAD_ERROR: ChatError = {
-  title: "Couldn't load chat history",
-  description: 'Refresh to try again',
-}
+const CHAT_HISTORY_LOAD_ERROR: ChatError = { title: "Couldn't load chat history" }
 
 /** A failure's fixed title, with the caught error's message as detail when it has one. */
 function chatErrorFrom(title: string, err: unknown): ChatError {
