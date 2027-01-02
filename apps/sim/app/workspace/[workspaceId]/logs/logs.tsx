@@ -145,11 +145,11 @@ function logSelectionReducer(
   }
 }
 
-const TRIGGER_OPTIONS: ChipDropdownOption[] = getTriggerOptions().map((t) => ({
+const TRIGGER_OPTIONS = getTriggerOptions().map((t) => ({
   value: t.value,
   label: t.label,
   icon: getTriggerIcon(t.value),
-}))
+})) satisfies ChipDropdownOption[]
 
 const TIME_RANGE_OPTIONS: ComboboxOption[] = TIME_RANGES.map((value) => ({ value, label: value }))
 
