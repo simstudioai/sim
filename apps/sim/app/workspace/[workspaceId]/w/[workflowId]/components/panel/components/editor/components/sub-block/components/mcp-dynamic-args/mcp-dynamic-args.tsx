@@ -241,6 +241,7 @@ export function McpDynamicArgs({
     const current = currentArgs()
     const value = current[paramName]
     const inputType = getInputType(paramSchema)
+    const required = toolSchema?.required?.includes(paramName) ?? false
 
     switch (inputType) {
       case 'switch':
@@ -283,6 +284,7 @@ export function McpDynamicArgs({
         return (
           <div key={`${paramName}-dropdown`}>
             <Combobox
+              aria-required={required || undefined}
               options={dropdownOptions}
               value={dropdownValue}
               selectedValue={dropdownValue}
@@ -407,6 +409,7 @@ export function McpDynamicArgs({
             }}
             isPreview={isPreview}
             disabled={disabled}
+            required={required}
             workflowSearchValuePath={[paramName]}
           />
         )
@@ -448,6 +451,7 @@ export function McpDynamicArgs({
             }}
             isPreview={isPreview}
             disabled={disabled}
+            required={required}
             workflowSearchValuePath={[paramName]}
           />
         )
