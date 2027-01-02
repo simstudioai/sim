@@ -49,6 +49,7 @@ import {
 } from '@/lib/uploads/utils/file'
 import {
   fileBrowserTypeLabel,
+  type FileBrowserSize,
   isFileBrowserSize,
   isFileBrowserType,
 } from '@/lib/workspace-files/browser'
@@ -231,6 +232,13 @@ const FOLDER_TYPE_LABEL = 'Folder' as const
  * itself stays instant. Intentionally shorter than the shared `SEARCH_DEBOUNCE_MS` (300).
  */
 const FILES_SEARCH_DEBOUNCE_MS = 200 as const
+
+/** The Size filter's trigger and tag name a pick without its range. */
+const SIZE_SHORT_LABELS: Record<FileBrowserSize, string> = {
+  small: 'Small',
+  medium: 'Medium',
+  large: 'Large',
+}
 
 /** Failed uploads a batch's error toast names before summing up the rest. */
 const MAX_LISTED_UPLOAD_FAILURES = 3
@@ -1881,17 +1889,8 @@ function FilesContent() {
     [activeSort, setListSort, clearListSort]
   )
 
-  const filterContent = useMemo(() => {
-    const sizeDisplayLabel =
-      sizeFilter.length === 0
-        ? 'All'
-        : sizeFilter.length === 1
-          ? (({ small: 'Small', medium: 'Medium', large: 'Large' } as Record<string, string>)[
-              sizeFilter[0]
-            ] ?? sizeFilter[0])
-          : `${sizeFilter.length} selected`
-
-    return (
+  const filterContent = useMemo(
+    () => (
       <ResourceFilterPanel>
         <ResourceFilterSection label='File type'>
           <ChipDropdown
@@ -1921,7 +1920,7 @@ function FilesContent() {
             multiple
             value={sizeFilter}
             onChange={setSizeFilter}
-            displayLabel={sizeDisplayLabel}
+            displayLabel={sizeFilter.length === 1 ? SIZE_SHORT_LABELS[sizeFilter[0]] : undefined}
             fullWidth
           />
         </ResourceFilterSection>
@@ -1936,18 +1935,19 @@ function FilesContent() {
           </Chip>
         )}
       </ResourceFilterPanel>
-    )
-  }, [
-    typeFilter,
-    sizeFilter,
-    uploadedByFilter,
-    owners,
-    isFilteringFiles,
-    setTypeFilter,
-    setSizeFilter,
-    setUploadedByFilter,
-    clearFileFilters,
-  ])
+    ),
+    [
+      typeFilter,
+      sizeFilter,
+      uploadedByFilter,
+      owners,
+      isFilteringFiles,
+      setTypeFilter,
+      setSizeFilter,
+      setUploadedByFilter,
+      clearFileFilters,
+    ]
+  )
 
   /** Stable identity so the memoized `Resource.Options` can bail; an inline object cannot. */
   const filterConfig = useMemo(() => ({ content: filterContent }), [filterContent])
@@ -1968,14 +1968,9 @@ function FilesContent() {
       tags.push({ label, onRemove: () => setTypeFilter([]) })
     }
     if (sizeFilter.length > 0) {
-      const sizeLabels: Record<string, string> = {
-        small: 'Small',
-        medium: 'Medium',
-        large: 'Large',
-      }
       const label =
         sizeFilter.length === 1
-          ? `Size: ${sizeLabels[sizeFilter[0]]}`
+          ? `Size: ${SIZE_SHORT_LABELS[sizeFilter[0]]}`
           : `Size: ${sizeFilter.length} selected`
       tags.push({ label, onRemove: () => setSizeFilter([]) })
     }

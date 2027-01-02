@@ -335,7 +335,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
       selectedValues.length === 0
         ? allLabel
         : selectedValues.length === 1
-          ? (selectedOption?.label ?? allLabel)
+          ? (selectedOption?.label ?? '1 selected')
           : `${selectedValues.length} selected`
   } else {
     displayLabel = selectedOption?.label ?? placeholder ?? 'Select…'

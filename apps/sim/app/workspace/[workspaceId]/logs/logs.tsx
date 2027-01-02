@@ -948,20 +948,6 @@ function LogsFilterPanel() {
     label: f.name,
   }))
 
-  const folderDisplayLabel =
-    folderIds.length === 0
-      ? 'All folders'
-      : folderIds.length === 1
-        ? folderList.find((f) => f.id === folderIds[0])?.name || '1 selected'
-        : `${folderIds.length} folders`
-
-  const triggerDisplayLabel =
-    triggers.length === 0
-      ? 'All triggers'
-      : triggers.length === 1
-        ? TRIGGER_OPTIONS.find((t) => t.value === triggers[0])?.label || '1 selected'
-        : `${triggers.length} triggers`
-
   const filtersActive = hasActiveFilters({
     timeRange,
     level,
@@ -980,7 +966,6 @@ function LogsFilterPanel() {
           multiple
           value={folderIds}
           onChange={setFolderIds}
-          displayLabel={folderDisplayLabel}
           allLabel='All folders'
           searchable
           searchPlaceholder='Search folders…'
@@ -995,7 +980,6 @@ function LogsFilterPanel() {
           multiple
           value={triggers}
           onChange={setTriggers}
-          displayLabel={triggerDisplayLabel}
           allLabel='All triggers'
           searchable
           searchPlaceholder='Search triggers…'
