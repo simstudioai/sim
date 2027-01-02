@@ -87,6 +87,8 @@ export default function ChatClient({ identifier }: ChatClientProps) {
   /** ChatGPT-style: follow new tokens only while the viewport is near the bottom. */
   const stickToBottomRef = useRef(true)
   const ignoreScrollRef = useRef(false)
+  /** The sent message still waiting to be pinned; the reply's first scroll cancels the pin. */
+  const pendingPinRef = useRef<string | null>(null)
 
   const { data: chatConfigResult, error: chatConfigError } = useDeployedChatConfig(identifier)
 
@@ -218,7 +220,10 @@ export default function ChatClient({ identifier }: ChatClientProps) {
     setMessages((prev) => [...prev, userMessage])
     setIsLoading(true)
 
+    pendingPinRef.current = userMessage.id
     setTimeout(() => {
+      if (pendingPinRef.current !== userMessage.id) return
+      pendingPinRef.current = null
       scrollToMessage(userMessage.id)
     }, 100)
 
@@ -311,7 +316,10 @@ export default function ChatClient({ identifier }: ChatClientProps) {
         response,
         setMessages,
         setIsLoading,
-        () => scrollToBottom({ behavior: 'auto' }),
+        () => {
+          pendingPinRef.current = null
+          scrollToBottom({ behavior: 'auto' })
+        },
         {
           outputConfigs: chatConfig?.outputConfigs,
           abortController,
