@@ -941,8 +941,8 @@ interface IntegrationCardProps {
 }
 
 /**
- * An integration's page is a settings surface, so the panel names it and links to it. Only an
- * integration the viewer may use is named; the page itself shows how to request the rest.
+ * An integration's page is a settings surface, so the panel names it and links to it. One the
+ * viewer's policy denies reads as not found; the page shows how to request a restricted one.
  */
 function IntegrationCard({ workspaceId, blockType }: IntegrationCardProps) {
   const { getAccess, availabilityError, isAvailabilityFetching, refetchAvailability } =
