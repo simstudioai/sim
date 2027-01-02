@@ -21,7 +21,6 @@ import { AttachedFilesList, type ChatDraftAttachment } from '@/components/chat/a
 import type { ChatMessageAttachment } from '@/components/chat/chat-message-attachments'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
-import { countLabel } from '@/lib/core/utils/count-label'
 import {
   extractBlockIdFromOutputId,
   extractPathFromOutputId,
@@ -274,7 +273,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
         : state.messages
             .filter((message) => message.workflowId === activeWorkflowId && message.type === 'user')
             .map((message) => message.content)
-            .filter((content): content is string => typeof content === 'string')
+            .filter((content): content is string => typeof content === 'string' && content !== '')
     )
   )
 
@@ -714,11 +713,8 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
 
       setHistoryIndex(-1)
 
-      const messageContent =
-        sentMessage ||
-        (chatFiles.length > 0 ? `Uploaded ${countLabel(chatFiles.length, 'file')}` : '')
       addMessage({
-        content: messageContent,
+        content: sentMessage,
         workflowId: activeWorkflowId,
         type: 'user',
         attachments: messageAttachments,
