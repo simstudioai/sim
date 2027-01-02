@@ -3129,7 +3129,7 @@ function CredentialInputCard({
       }
     })
     if (results.some((result) => result.status === 'rejected')) {
-      toast.error("Couldn't save some secrets", { description: 'Try the remaining ones again' })
+      toast.warning("Couldn't save some secrets", { description: 'Try the remaining ones again' })
       return false
     }
     if (
@@ -3137,7 +3137,7 @@ function CredentialInputCard({
       organizationSecretIndexes.some((index) => nextSavedSecretRows.has(index))
     ) {
       toast.error("Couldn't submit secrets", {
-        description: 'Generic secrets changed. Review the remaining ones before submitting',
+        description: 'Your generic secrets changed. Review the remaining ones before submitting',
       })
       return false
     }
@@ -3226,7 +3226,7 @@ export function CredentialDisplay(props: Parameters<typeof CredentialDisplayCont
   )
     return (
       <p role='status'>
-        Ask for Generic secrets in an organization chat, without naming a workspace
+        Ask for generic secrets in an organization chat, without naming a workspace
       </p>
     )
   const targeted = props.data.filter(
