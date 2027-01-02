@@ -15,11 +15,15 @@ interface ResourceRoute {
   parse: (segments: string[], search: URLSearchParams) => { id: string; depth: number } | null
 }
 
-/** `/{section}/{id}`: the resource's page is its own route segment. */
-function segmentRoute(section: string): ResourceRoute {
+/**
+ * `/{section}/{id}`: the resource's page is its own route segment. `reserved` are the section's
+ * static pages (`knowledge/review`, `skills/new`), which name no resource.
+ */
+function segmentRoute(section: string, reserved: readonly string[] = []): ResourceRoute {
   return {
     build: (id) => ({ segments: [section, id] }),
-    parse: ([head, id]) => (head === section && id ? { id, depth: 2 } : null),
+    parse: ([head, id]) =>
+      head === section && id && !reserved.includes(id) ? { id, depth: 2 } : null,
   }
 }
 
@@ -41,14 +45,14 @@ function queryRoute(section: string, key: string): ResourceRoute {
 const RESOURCE_ROUTES = {
   workflow: segmentRoute('w'),
   table: segmentRoute('tables'),
-  knowledgebase: segmentRoute('knowledge'),
+  knowledgebase: segmentRoute('knowledge', ['review']),
   file: segmentRoute('files'),
   filefolder: queryRoute('files', 'folderId'),
   log: queryRoute('logs', 'executionId'),
   test: segmentRoute('tests'),
-  integration: segmentRoute('integrations'),
+  integration: segmentRoute('integrations', ['connected']),
   task: segmentRoute('chat'),
-  skill: segmentRoute('skills'),
+  skill: segmentRoute('skills', ['new']),
   /** A workspace has one dashboard, so its page names no id and no path parses back to one. */
   dashboard: { build: () => ({ segments: ['dashboards'] }), parse: () => null },
 } as const satisfies Record<string, ResourceRoute>

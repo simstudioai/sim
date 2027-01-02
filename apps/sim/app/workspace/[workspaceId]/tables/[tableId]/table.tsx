@@ -28,7 +28,7 @@ import type {
 import { getColumnId } from '@/lib/table/column-keys'
 import { withCellValueFilter } from '@/lib/table/query-builder/cell-filter'
 import { resolveWorkflowGroupDeploymentMode } from '@/lib/table/workflow-groups/deployment-mode'
-import { useScopedQueryStates } from '@/lib/url-state'
+import { useScopedQueryStates } from '@/lib/url-state/panel-url-state'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import {
   folderBreadcrumbItems,

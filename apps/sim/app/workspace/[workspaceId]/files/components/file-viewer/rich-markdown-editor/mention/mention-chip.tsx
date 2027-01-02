@@ -31,9 +31,10 @@ const CHIP_CLASS =
 
 /**
  * Live chip: an entity icon + label matching the chat input's mention rendering. Where the host opted
- * into navigation (the file viewer), Cmd/Ctrl-click opens the resource (its tab, in the chat's resource panel); in a modal field it stays
- * inert so a click can't navigate away from an unsaved edit. This view pulls the block registry (for
- * integration brand icons), so it's kept out of the headless {@link MarkdownMention} module.
+ * into navigation (the file viewer), Cmd/Ctrl-click opens the resource (its own tab in the chat's
+ * resource panel); in a modal field it stays inert so a click can't navigate away from an unsaved
+ * edit. This view pulls the block registry (for integration brand icons), so it's kept out of the
+ * headless {@link MarkdownMention} module.
  */
 function MentionChipView({ node, editor }: ReactNodeViewProps) {
   const router = useResourceRouter()

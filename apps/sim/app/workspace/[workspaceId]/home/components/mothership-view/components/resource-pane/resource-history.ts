@@ -6,7 +6,7 @@ import {
   type WorkspaceResourceLocation,
   type WorkspaceResourceType,
 } from '@/lib/resources'
-import { createPanelUrlStore, type PanelUrlStore } from '@/lib/url-state'
+import { createPanelUrlStore, type PanelUrlStore } from '@/lib/url-state/panel-url-state'
 
 /** One place a panel tab has been: somewhere inside its resource, with that place's own query. */
 export interface ResourceHistoryEntry {
@@ -143,6 +143,8 @@ export function paneDestination(
  * Whether a page's id is also the panel resource's id. An integration's page names its catalog
  * slug while its tab holds the block type, so its page opens outside the panel.
  */
-function isPanelResourceType(type: WorkspaceResourceType): type is MothershipResourceType {
+function isPanelResourceType(
+  type: WorkspaceResourceType
+): type is Extract<WorkspaceResourceType, MothershipResourceType> {
   return type !== 'integration' && Object.hasOwn(MothershipResourceType, type)
 }

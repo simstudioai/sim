@@ -109,8 +109,8 @@ export function useResourceRouter() {
 
 /**
  * Opens another resource from a link beside the current one (a folder's workflow, a cell's table,
- * a run's workflow): its tab inside a pane, and beside the page on a full page, as
- * {@link useOpenInternalLink} does, so the page the person is on stays open.
+ * a run's workflow): its tab inside a pane, and on a full page as {@link useOpenInternalLink} does
+ * (a new browser tab on the web, in place in the desktop app).
  */
 export function useOpenResource() {
   const pane = useContext(ResourcePaneContext)

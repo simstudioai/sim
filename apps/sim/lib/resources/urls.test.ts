@@ -63,6 +63,8 @@ describe('workspace resource route table', () => {
 
   it.each([
     '/workspace/ws/tables',
+    '/workspace/ws/knowledge/review',
+    '/workspace/ws/skills/new',
     '/workspace/ws/logs?workflowIds=wf-1',
     '/workspace/ws/files',
     '/workspace/ws/dashboards',

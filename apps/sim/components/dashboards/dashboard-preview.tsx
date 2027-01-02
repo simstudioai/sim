@@ -13,7 +13,7 @@ import {
 import { useDashboardTime } from '@/components/dashboards/use-dashboard-time'
 import { LoadingStatus } from '@/components/ui'
 import { type DashboardSpec, dashboardTableIds, parseDashboardSpec } from '@/lib/dashboards/spec'
-import { useScopedQueryStates } from '@/lib/url-state'
+import { useScopedQueryStates } from '@/lib/url-state/panel-url-state'
 
 interface DashboardPreviewProps {
   content: string

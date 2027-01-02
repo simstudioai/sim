@@ -32,7 +32,7 @@ import type { MothershipResourceType } from '@/lib/mothership/resources/types'
 import { workspaceResourcePath } from '@/lib/resources'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
-import type { PanelUrlStore } from '@/lib/url-state'
+import type { PanelUrlStore } from '@/lib/url-state/panel-url-state'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   internalLinkTarget,
@@ -313,6 +313,7 @@ const RESOURCE_RENDERERS: Record<MothershipResourceType, ResourceRenderer> = {
           <ChipLink
             variant='primary'
             href={workspaceResourcePath({ workspaceId, type: 'task', id: resource.id })}
+            target={internalLinkTarget()}
           >
             Open chat
           </ChipLink>

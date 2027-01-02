@@ -75,8 +75,16 @@ type QueryValue = string | string[] | null
 function readValue(parser: KeyMapParser, search: URLSearchParams, key: string): unknown {
   const query: QueryValue = parser.type === 'multi' ? search.getAll(key) : search.get(key)
   const absent = query === null || (Array.isArray(query) && query.length === 0)
-  const parsed = absent ? null : (parser.parse as (value: QueryValue) => unknown)(query)
-  return parsed ?? parser.defaultValue ?? null
+  return (absent ? null : safeParse(parser, query)) ?? parser.defaultValue ?? null
+}
+
+/** A malformed value reads as absent, as nuqs's own safe parse does. */
+function safeParse(parser: KeyMapParser, query: QueryValue): unknown {
+  try {
+    return (parser.parse as (value: QueryValue) => unknown)(query)
+  } catch {
+    return null
+  }
 }
 
 function readValues<KeyMap extends UseQueryStatesKeysMap>(
