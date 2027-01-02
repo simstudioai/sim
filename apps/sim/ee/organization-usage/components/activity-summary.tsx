@@ -92,7 +92,7 @@ export function ActivitySummary({
     {
       label: 'Workflow runs',
       value: totals && formatCount(totals.workflowRuns),
-      description: 'Retained executions, grouped by start date',
+      description: 'Retained runs, grouped by start date',
     },
     {
       label: 'Chat runs',

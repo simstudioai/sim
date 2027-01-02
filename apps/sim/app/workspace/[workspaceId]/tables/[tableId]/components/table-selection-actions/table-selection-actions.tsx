@@ -36,7 +36,7 @@ interface TableSelectionActionsProps {
   /** Cancel running/queued cells in the selection. */
   onStopWorkflows: () => void
   /** When the user has highlighted exactly one workflow cell (or N adjacent
-   *  cells in the same row + group), surface a "View execution" affordance
+   *  cells in the same row + group), surface a "View run" affordance
    *  alongside the run buttons. Omit when no single-execution view applies. */
   onViewExecution?: () => void
 }
@@ -66,7 +66,7 @@ export function TableSelectionActions({
       ? 'Run cell'
       : `Run ${formatCount(selectedCellCount)} empty or failed cells`
   const refreshLabel =
-    selectedCellCount === 1 ? 'Re-run cell' : `Re-run ${formatCount(selectedCellCount)} cells`
+    selectedCellCount === 1 ? 'Run cell again' : `Run ${formatCount(selectedCellCount)} cells again`
 
   return (
     <ResourceSelectionActions
@@ -88,7 +88,7 @@ export function TableSelectionActions({
             ]
           : []),
         ...(onViewExecution
-          ? [{ id: 'view', icon: Eye, label: 'View execution', onSelect: onViewExecution }]
+          ? [{ id: 'view', icon: Eye, label: 'View run', onSelect: onViewExecution }]
           : []),
       ]}
     />

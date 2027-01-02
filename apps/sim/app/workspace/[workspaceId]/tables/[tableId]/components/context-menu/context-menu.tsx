@@ -57,7 +57,7 @@ interface ContextMenuProps {
   runningInSelectionCount?: number
   /** Whether the table has any workflow columns; gates the run-workflows item. */
   hasWorkflowColumns?: boolean
-  /** True when the menu was opened on a workflow-output cell, so Run / Re-run
+  /** True when the menu was opened on a workflow-output cell, so Run / Run again
    *  act on that cell's group only (the cascade handles dependents). Switches
    *  the labels from row-wide ("all cells") to cell-scoped ("cell"). */
   workflowCellScoped?: boolean
@@ -130,11 +130,11 @@ export function ContextMenu({
       : 'Run empty or failed cells'
   const refreshLabel = workflowCellScoped
     ? selectedRowCount > 1
-      ? `Re-run cell on ${count} rows`
-      : 'Re-run cell'
+      ? `Run cell again on ${count} rows`
+      : 'Run cell again'
     : selectedRowCount > 1
-      ? `Re-run all cells on ${count} rows`
-      : 'Re-run all cells'
+      ? `Run all cells again on ${count} rows`
+      : 'Run all cells again'
   const duplicateBlockedReason =
     insertLockedReason ?? (selectedRowCount > 1 ? 'Select one row to duplicate' : undefined)
   const addToChatRows = addToChatRowCount ?? selectedRowCount
@@ -169,7 +169,7 @@ export function ContextMenu({
           icon: ListFilter,
           onSelect: onFilterByCellValue,
         },
-        // Run, Re-run, Stop, then View execution, as the selection's commands present them. Not
+        // Run, Run again, Stop, then View run, as the selection's commands present them. Not
         // gated on the update lock: they write only workflow-output columns, which it exempts.
         hasWorkflowColumns &&
           onRunWorkflows && {
@@ -196,7 +196,7 @@ export function ContextMenu({
         canViewExecution &&
           onViewExecution && {
             id: 'view-execution',
-            label: 'View execution',
+            label: 'View run',
             icon: Eye,
             onSelect: onViewExecution,
           },
