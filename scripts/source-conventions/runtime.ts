@@ -19,7 +19,9 @@
  *   what a visitor wrote or a reply to them: a key named `message`, `content`, `text`, `prompt`,
  *   `query`, `input` or `chunk`, alone or with a suffix that is not a measure (`messageToSend`
  *   counts; `messageId`, `contentLength` and `textCount` do not), or a spread, which can carry any of
- *   them unseen (`{ ...payload }`). Browser logs leave the page through the log drain, and a
+ *   them unseen (`{ ...payload }`). Metadata that is not an object literal (`logger.info('Sent',
+ *   payload)`) counts too, since it can carry them unseen, except a caught error passed by name
+ *   (`error`, `err`, `parseError`). Browser logs leave the page through the log drain, and a
  *   visitor never agreed to have their words kept there. Log lengths and counts instead.
  * - `lru-cache-ceiling` (`.claude/rules/sim-caching.md`): a `new LRUCache(…)` in any `apps/*` or
  *   `packages/*` module whose options object does not set `max` or `maxSize` as its own literal
@@ -319,13 +321,28 @@ const VISITOR_PAGE = /^apps\/sim\/app\/\(interfaces\)\//
 const VISITOR_TEXT_KEY =
   /^(?:message|content|text|prompt|query|input|chunk)(?!(?:Id|Ids|Count|Length|Size|Type|Kind)$)(?:[A-Z]\w*)?$/
 
+/** A caught error passed to a log by name: `error`, `err`, or a name ending in `Error`. */
+const CAUGHT_ERROR_NAME = /^(?:err|error|\w+Error)$/
+
 function findVisitorTextLogs(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
     if (!isCallExpression(node) || !loggedMessage(node)) return
     for (const argument of (node.arguments as Node[]).slice(1)) {
       const metadata = unwrap(argument)
-      if (metadata?.type !== 'ObjectExpression') continue
+      if (!metadata) continue
+      if (metadata.type !== 'ObjectExpression') {
+        const name = metadata.type === 'Identifier' ? (metadata.name as string) : undefined
+        if (name === undefined || !CAUGHT_ERROR_NAME.test(name)) {
+          violations.push({
+            rule: 'log-visitor-text',
+            file,
+            line: lineOf(metadata),
+            detail: name ?? metadata.type,
+          })
+        }
+        continue
+      }
       for (const property of metadata.properties as Node[]) {
         const key = property.type === 'SpreadElement' ? '...' : propertyKeyName(property)
         if (key === '...' || (key !== undefined && VISITOR_TEXT_KEY.test(key))) {
