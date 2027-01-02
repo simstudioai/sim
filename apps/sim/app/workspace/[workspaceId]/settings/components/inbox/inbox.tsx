@@ -109,6 +109,7 @@ export function Inbox() {
               trailing: (
                 <ChipDropdown
                   variant='ghost'
+                  edge='end'
                   aria-label={`Task status: ${STATUS_OPTIONS.find((option) => option.value === statusFilter)?.label ?? 'All statuses'}`}
                   align='start'
                   matchTriggerWidth={false}

@@ -153,6 +153,7 @@ function ToolPermissionGroup({
           }}
           matchTriggerWidth={false}
           variant='ghost'
+          edge='end'
         />
       }
     >

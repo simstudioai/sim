@@ -187,6 +187,7 @@ function WorkspaceDirectory({ organizationId, onOpenReport }: WorkspaceDirectory
               matchTriggerWidth={false}
               aria-label='Workspace group'
               variant='ghost'
+              edge='end'
             />
           ),
         }}
