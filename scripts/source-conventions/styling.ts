@@ -94,6 +94,16 @@
  *   trigger turning with its menu's open state (`group-data-[state=open]:rotate-180`, as emcn's
  *   `Combobox`) is not a disclosure and is allowed; so are the chevrons in
  *   `CHEVRON_NOT_DISCLOSURE`. UI modules and the shells only; emcn's own source is not read.
+ * - `touch-size` (`.claude/rules/emcn-components.md` → touch targets): a `pointer-coarse:size-11`
+ *   class, under any other variants. emcn sizes its controls for touch itself: a labelled chip
+ *   grows to 44px and an icon-only chip or button keeps its box and takes an invisible 44px hit
+ *   area, so the `edge` offsets drawn for that box still line its glyph up. A call site growing
+ *   the box again moves the glyph off the line and crowds its neighbours. Read in UI modules and
+ *   the shells; emcn's own source is not read.
+ * - `composer-frame` (`sim-styling.md` "The sanctioned forms" → Chat composer): the
+ *   `rounded-composer` radius outside the shared composer shell (`apps/sim/components/chat/composer/`).
+ *   A chat composer or the Search field renders `ComposerFrame`, so every one has the same surface,
+ *   drop overlay and click-to-focus; a second hand-rolled frame drifts from it.
  * - `scrim-colour` (`sim-styling.md` "Type, spacing, radii, shadows"): `bg-black` or
  *   `bg-black/N`. A dimmed backdrop is `bg-[var(--scrim)]` (`--scrim-media` behind a photo). The
  *   workflow canvas (`/w/[workflowId]/`) keeps its own palette and is not read. Read in UI
@@ -152,6 +162,10 @@ const FIXES = {
     'Use `textLinkClass` from `@sim/emcn` for a link in text (blue, underlined on hover, the outset focus ring), or `titleLinkClass` for a row\'s title that opens its page (.claude/rules/sim-styling.md "Color Tokens").',
   'stock-leading':
     'Use the line-height scale: `leading-4.5` (12px captions, 18px), `leading-5` (20px), `leading-5.25` (21px), `leading-6` (24px), `leading-7` (28px), `leading-body` (14px prose, 22px); `leading-none` for a glyph box (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+  'touch-size':
+    'Delete the class: emcn Chip and the icon Button sizes already reach 44px on a touch phone (an icon-only one through an invisible hit area, so its visible box and `edge` alignment stay). A control that needs room kept clear around it takes a margin (.claude/rules/emcn-components.md → touch targets).',
+  'composer-frame':
+    'Render `ComposerFrame` from `@/components/chat/composer` (with `ComposerTextarea` or `PromptEditor`, and `ComposerToolbar`) instead of a hand-rolled `rounded-composer` frame (.claude/rules/sim-styling.md "The sanctioned forms" → Chat composer).',
   'scrim-colour':
     'A backdrop dims with `bg-[var(--scrim)]` (`bg-[var(--scrim-media)]` behind a photo or video), never a raw `bg-black/…` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
   'disclosure-chevron':
@@ -450,6 +464,12 @@ const STOCK_LEADING_EXEMPT = new Set([
 
 const RAW_SCRIM = /^bg-black(?:\/\S+)?$/
 
+/** The shared composer shell, the one home of the composer's frame. */
+const COMPOSER_SHELL = /^apps\/sim\/components\/chat\/composer\//
+
+/** A coarse-pointer variant, alone or among others: `pointer-coarse:`, `max-md:pointer-coarse:`. */
+const COARSE_POINTER_VARIANT = /(?:^|:)pointer-coarse:/
+
 const CHEVRON = /^Chevron(?:Down|Right|Up|Left)$/
 
 /** A rotation behind a Radix open-state variant: a menu trigger following its menu, not a disclosure. */
@@ -738,6 +758,27 @@ const CHECKS: Array<Check<StylingRule>> = [
       !CHEVRON_NOT_DISCLOSURE.has(f.path) &&
       /\bChevron(?:Down|Right|Up|Left)\b/.test(f.source),
     find: (f, program) => findDisclosureChevrons(f.path, program),
+  },
+  {
+    wants: (f) => f.styled && !COMPOSER_SHELL.test(f.path) && f.source.includes('rounded-composer'),
+    find: (f, program) =>
+      findTokens(
+        f.path,
+        program,
+        'composer-frame',
+        (token) => utilityOf(token) === 'rounded-composer'
+      ),
+  },
+  {
+    wants: (f) => f.styled && f.source.includes('pointer-coarse:size-11'),
+    find: (f, program) =>
+      findTokens(
+        f.path,
+        program,
+        'touch-size',
+        (token) =>
+          utilityOf(token) === 'size-11' && COARSE_POINTER_VARIANT.test(variantPrefixOf(token))
+      ),
   },
   {
     wants: (f) =>
