@@ -4594,7 +4594,6 @@ export function useChat(
       }
     },
     [
-      cancelActiveBrowserTools,
       invalidateChatQueries,
       notifyTurnEnded,
       persistStoppedResponse,
@@ -5153,7 +5152,7 @@ export function useChat(
   )
   confirmSteerRef.current = confirmSteer
 
-  const sendQueuedMessageImmediately = useCallback(
+  const sendNow = useCallback(
     async (id?: string) => {
       const queueState = useMothershipQueueStore.getState()
       const chatKey = chatKeyRef.current
@@ -5262,13 +5261,6 @@ export function useChat(
       toast,
       steerQueuedMessage,
     ]
-  )
-
-  const sendNow = useCallback(
-    async (id?: string) => {
-      await sendQueuedMessageImmediately(id)
-    },
-    [sendQueuedMessageImmediately]
   )
 
   const editQueuedMessage = useCallback(
