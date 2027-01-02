@@ -70,7 +70,6 @@ export function ChipModalSeparator({ className }: { className?: string }) {
 /** The footer's primary and confirm action: at least 96px wide, its label centred. */
 const MODAL_PRIMARY_CLASS = 'min-w-24 justify-center'
 
-/** Why the modal's exits are paused: an action is in flight. */
 /** Why a control is disabled while a change is still in flight. */
 export const BUSY_DISABLED_REASON = 'Wait for the current change to finish'
 
