@@ -566,9 +566,9 @@ async function captureTheme(
 
 /**
  * The narrowest panel beside the chat (380px, the split's minimum for either side, at the narrowest
- * chat area that still fits both), with the widest toolbar (downloads beside the address): the address keeps a readable width, the
- * controls stay inside the toolbar without overlapping, and the native page fills the panel body
- * inside its border. Measured, not only captured.
+ * chat area that still fits both), with the widest toolbar (downloads beside the address): the
+ * address keeps a readable width, the controls stay inside the toolbar without overlapping, and the
+ * native page fills the panel body inside its border. Measured, not only captured.
  */
 async function checkNarrowPanel(browser: VisualBrowser): Promise<void> {
   const { app, shell, site } = browser

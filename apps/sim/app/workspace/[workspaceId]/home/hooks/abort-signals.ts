@@ -59,7 +59,6 @@ export function createAbortError(signal: AbortSignal): Error {
 
 /** Sleeps for `ms`, rejecting with an `AbortError` as soon as `signal` aborts. */
 export async function sleepWithAbort(ms: number, signal?: AbortSignal) {
-  if (signal?.aborted) throw createAbortError(signal)
   await interruptibleSleep(ms, signal)
   if (signal?.aborted) throw createAbortError(signal)
 }
