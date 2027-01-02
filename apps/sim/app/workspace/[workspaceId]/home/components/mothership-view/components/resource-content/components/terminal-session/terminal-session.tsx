@@ -1,12 +1,26 @@
 'use client'
 
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type DesktopZoomAction,
   resolveDesktopZoom,
   type TerminalShortcutCommand,
 } from '@sim/desktop-bridge'
-import { cn, isImeKeyEvent, NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT, toast } from '@sim/emcn'
+import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  isImeKeyEvent,
+  NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
+  OverflowText,
+  PositionedMenu,
+  prefersReducedMotion,
+  Tooltip,
+  toast,
+} from '@sim/emcn'
+import { Blimp, MoreHorizontal } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { FitAddon } from '@xterm/addon-fit'
@@ -19,8 +33,8 @@ import { useContextMenu } from '@/hooks/use-context-menu'
 import '@xterm/xterm/css/xterm.css'
 import type { TerminalTabsState } from '@sim/terminal-protocol'
 import { matchesShortcut } from '@/lib/core/utils/keyboard'
-import { formatShortcut, hasPrimaryModifier } from '@/lib/core/utils/platform'
-import { terminalPaletteFor } from '@/lib/desktop/appearance'
+import { formatShortcut, hasPrimaryModifier, isMacPlatform } from '@/lib/core/utils/platform'
+import { terminalAppearanceFor } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
 import { addMothershipContext } from '@/lib/mothership/events'
 import { onTerminalFocusRequest } from '@/lib/terminal/focus'
@@ -38,7 +52,10 @@ import {
   writeToTerminal,
 } from '@/lib/terminal/transport'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { TerminalContextMenu } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-context-menu'
+import {
+  SELECT_TEXT_FIRST,
+  TerminalMenuItems,
+} from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-menu'
 import { useTerminalCloseConfirmation } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/use-terminal-close-confirmation'
 import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
 import type { ChatContext, TerminalTextSelection } from '@/stores/panel'
@@ -130,12 +147,12 @@ function attachWebglRenderer(terminal: Terminal): (() => void) | null {
 }
 
 /**
- * Handles terminal-local shortcuts not owned by the application menu. On macOS only ⌘K clears:
- * Ctrl+K stays the shell's kill-line.
+ * Handles terminal-local shortcuts not owned by the application menu. Only macOS clears on ⌘K:
+ * Ctrl+K is the shell's kill-line on every platform, and Windows has no Command key.
  */
 function handleTerminalLocalShortcut(event: KeyboardEvent, clear: () => void): boolean {
   if (event.type !== 'keydown' || event.repeat || isImeKeyEvent(event)) return true
-  if (!hasPrimaryModifier(event) || !matchesShortcut(event, 'k')) return true
+  if (!isMacPlatform() || !hasPrimaryModifier(event) || !matchesShortcut(event, 'k')) return true
   clear()
   return false
 }
@@ -175,6 +192,16 @@ function terminalSelectionLabel(selection: TerminalSelectionSnapshot): string {
     : `Terminal (L${selection.startLine}-${selection.endLine})`
 }
 
+/**
+ * Opens a link printed in the terminal on ⌘-click (Ctrl-click off macOS), as
+ * other terminals do, so a plain click can still place focus or start a
+ * selection. The shell hands the URL to the system browser.
+ */
+function openTerminalLink(event: MouseEvent, uri: string): void {
+  if (!hasPrimaryModifier(event)) return
+  window.open(uri, '_blank', 'noopener,noreferrer')
+}
+
 function zoomActionForTerminalCommand(command: TerminalShortcutCommand): DesktopZoomAction | null {
   switch (command) {
     case 'zoom-in':
@@ -203,6 +230,8 @@ const TerminalView = memo(function TerminalView({
   scopeId,
   focusRequest,
   addsToChat,
+  cwd,
+  title,
 }: {
   terminalId: string
   active: boolean
@@ -210,9 +239,16 @@ const TerminalView = memo(function TerminalView({
   scopeId: string
   focusRequest: number
   addsToChat: boolean
+  cwd: string | null
+  title: string
 }) {
   const { resolvedTheme } = useTheme()
-  const terminalTheme = terminalPaletteFor(resolvedTheme)
+  const appearance = useMemo(() => terminalAppearanceFor(resolvedTheme), [resolvedTheme])
+  const terminalTheme = appearance.palette
+  const screenReaderMode = useCopilotTerminalStore((state) => state.screenReaderMode)
+  const setScreenReaderMode = useCopilotTerminalStore((state) => state.setScreenReaderMode)
+  const [hasSelection, setHasSelection] = useState(false)
+  const [linkHint, setLinkHint] = useState<{ x: number; y: number } | null>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const terminalRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -250,6 +286,10 @@ const TerminalView = memo(function TerminalView({
       clearVisibleScreen()
       return
     }
+    if (command === 'close') {
+      void closeThisTerminal()
+      return
+    }
     const action = zoomActionForTerminalCommand(command)
     if (action) applyZoom(action)
   }
@@ -259,28 +299,50 @@ const TerminalView = memo(function TerminalView({
     if (!host) return
 
     let disposed = false
+    const fontSize = terminalFontSizeForZoom(currentZoom)
     const terminal = new Terminal({
       allowProposedApi: true,
-      cursorBlink: true,
-      fontSize: terminalFontSizeForZoom(currentZoom),
-      fontFamily:
-        'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+      cursorBlink: !prefersReducedMotion(),
+      fontSize,
+      fontFamily: appearance.fontFamily,
       lineHeight: 1.35,
+      // Lifts any ANSI colour a program picks that would read below WCAG AA on the surface.
+      minimumContrastRatio: 4.5,
+      screenReaderMode,
       scrollback: 10_000,
       theme: terminalTheme,
     })
     const fitAddon = new FitAddon()
     terminal.loadAddon(fitAddon)
-    terminal.loadAddon(new WebLinksAddon())
+    terminal.loadAddon(
+      new WebLinksAddon(openTerminalLink, {
+        hover: (event) => setLinkHint({ x: event.clientX, y: event.clientY }),
+        leave: () => setLinkHint(null),
+      })
+    )
     const unicode = new Unicode11Addon()
     terminal.loadAddon(unicode)
     terminal.unicode.activeVersion = '11'
 
-    terminal.open(host)
+    // xterm measures its cell once, on open, so it must measure Geist Mono
+    // rather than the fallback it would swap from. The family is not preloaded.
+    void document.fonts
+      .load(`${fontSize}px ${appearance.fontFamily}`)
+      .catch(() => [])
+      .then(() => {
+        if (disposed) return
+        terminal.open(host)
+        if (onscreenRef.current && host.clientWidth > 0 && host.clientHeight > 0) {
+          fitTerminal(terminal, fitAddon)
+        }
+      })
 
     terminalRef.current = terminal
     fitRef.current = fitAddon
     terminal.attachCustomKeyEventHandler((event) => handleTerminalLocalShortcut(event, clearScreen))
+    const disposeSelection = terminal.onSelectionChange(() =>
+      setHasSelection(terminal.hasSelection())
+    )
 
     const disposeData = terminal.onData((data) => writeToTerminal(terminalId, data, scopeId))
     const disposeResize = terminal.onResize(({ cols, rows }) =>
@@ -414,6 +476,7 @@ const TerminalView = memo(function TerminalView({
       if (resizeTimer) clearTimeout(resizeTimer)
       observer.disconnect()
       unsubscribeData()
+      disposeSelection.dispose()
       disposeData.dispose()
       disposeResize.dispose()
       terminal.dispose()
@@ -435,6 +498,11 @@ const TerminalView = memo(function TerminalView({
     if (!terminal) return
     terminal.options.theme = terminalTheme
   }, [terminalTheme])
+
+  useEffect(() => {
+    const terminal = terminalRef.current
+    if (terminal) terminal.options.screenReaderMode = screenReaderMode
+  }, [screenReaderMode])
 
   useEffect(() => {
     const terminal = terminalRef.current
@@ -495,51 +563,55 @@ const TerminalView = memo(function TerminalView({
     handleContextMenu,
     closeMenu,
   } = useContextMenu()
+  const [toolbarMenuOpen, setToolbarMenuOpen] = useState(false)
 
   // Renderer-owned xterm is naturally blurred/tinted by the real modal
-  // backdrop. Its portaled context menu sits above that backdrop, though, so
-  // dismiss it during the same pre-paint handshake instead of letting terminal
+  // backdrop. Its portaled menus sit above that backdrop, though, so dismiss
+  // them during the same pre-paint handshake instead of letting terminal
   // chrome float over a newly opened full-screen modal.
   useEffect(() => {
     if (!onscreen) return
     const handlePrepare = () => {
-      if (isMenuOpen || menuRef.current) hideMountedMenuSurfaces()
+      if (isMenuOpen || toolbarMenuOpen || menuRef.current) hideMountedMenuSurfaces()
       if (isMenuOpen) closeMenu()
+      setToolbarMenuOpen(false)
     }
     window.addEventListener(NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT, handlePrepare)
     return () => window.removeEventListener(NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT, handlePrepare)
-  }, [closeMenu, isMenuOpen, onscreen])
-  // Snapshot at open time: opening the dropdown moves focus away from xterm,
-  // but Add to chat must keep the exact text and rows the user right-clicked.
+  }, [closeMenu, isMenuOpen, toolbarMenuOpen, onscreen])
+
+  // Snapshot when a menu opens: opening it moves focus away from xterm, but
+  // Add to chat and Copy must keep the exact text and rows that were selected.
   const [selectionSnapshot, setSelectionSnapshot] = useState<TerminalSelectionSnapshot | null>(null)
+  const readSelection = () => {
+    const terminal = terminalRef.current
+    return terminalSelectionSnapshot(
+      terminal?.getSelection() ?? '',
+      terminal?.getSelectionPosition()
+    )
+  }
 
-  const openMenu = useCallback(
-    (event: React.MouseEvent) => {
-      const terminal = terminalRef.current
-      setSelectionSnapshot(
-        terminalSelectionSnapshot(terminal?.getSelection() ?? '', terminal?.getSelectionPosition())
-      )
-      // Suppresses Electron's native editable-field menu, which would
-      // otherwise target xterm's offscreen input textarea.
-      handleContextMenu(event)
-    },
-    [handleContextMenu]
-  )
+  const openContextMenu = (event: React.MouseEvent) => {
+    setSelectionSnapshot(readSelection())
+    // Suppresses Electron's native editable-field menu, which would
+    // otherwise target xterm's offscreen input textarea.
+    handleContextMenu(event)
+  }
 
-  const copySelection = useCallback(() => {
+  const copySelection = () => {
     if (selectionSnapshot) void copyWithToast(selectionSnapshot.text, 'selection')
-  }, [selectionSnapshot])
+  }
 
-  const addSelectionToChat = useCallback(() => {
-    if (!selectionSnapshot) return
+  const addToChat = (selection: TerminalSelectionSnapshot | null) => {
+    if (!selection) return
     const context: ChatContext = {
       kind: 'terminal_tab',
       terminalId,
-      label: terminalSelectionLabel(selectionSnapshot),
-      selection: selectionSnapshot,
+      label: terminalSelectionLabel(selection),
+      selection,
     }
     addMothershipContext(context)
-  }, [selectionSnapshot, terminalId])
+  }
 
   const pasteClipboard = () => {
     void (async () => {
@@ -559,11 +631,11 @@ const TerminalView = memo(function TerminalView({
     })()
   }
 
-  const newTab = useCallback(() => {
+  const newTab = () => {
     void openTerminal(undefined, scopeId).catch(() => {
       toast.error("Couldn't open terminal")
     })
-  }, [scopeId])
+  }
 
   async function closeThisTerminal() {
     if (!(await confirmTerminalClose([terminalId]))) return
@@ -572,6 +644,28 @@ const TerminalView = memo(function TerminalView({
     })
   }
 
+  const menuItems = (
+    <TerminalMenuItems
+      hasSelection={selectionSnapshot !== null}
+      onAddToChat={addsToChat ? () => addToChat(selectionSnapshot) : undefined}
+      onCopy={copySelection}
+      onPaste={pasteClipboard}
+      onClear={clearScreen}
+      onZoomIn={() => applyZoom('in')}
+      onZoomOut={() => applyZoom('out')}
+      onActualSize={() => applyZoom('reset')}
+      zoom={{
+        level: currentZoom,
+        ...TERMINAL_ZOOM_BOUNDS,
+        actualSize: TERMINAL_DEFAULT_ZOOM,
+      }}
+      onNewTab={newTab}
+      onCloseTerminal={closeThisTerminal}
+      screenReaderMode={screenReaderMode}
+      onToggleScreenReaderMode={() => setScreenReaderMode(!screenReaderMode)}
+    />
+  )
+
   // An inactive tab is `display: none`, not merely invisible. xterm watches its
   // element with an IntersectionObserver and pauses rendering once it stops
   // intersecting — which `visibility: hidden` never does, since it still
@@ -579,39 +673,78 @@ const TerminalView = memo(function TerminalView({
   // output nobody is looking at, out of the active terminal's frame budget.
   // xterm re-measures and does a full refresh when the element comes back.
   return (
-    <>
+    <div className={cn('absolute inset-0 flex flex-col', !active && 'hidden')}>
       {confirmationDialog}
-      <div
-        ref={hostRef}
-        data-owned-shortcuts='Mod+K'
-        data-paste-max-bytes={PASTE_LIMITS.TERMINAL_BYTES}
-        onPointerDown={() => terminalRef.current?.focus()}
-        onContextMenu={openMenu}
-        className={cn('absolute inset-0 p-2', !active && 'hidden')}
-        style={{ backgroundColor: terminalTheme.background }}
-      />
-      <TerminalContextMenu
-        isOpen={isMenuOpen}
-        position={menuPosition}
-        menuRef={menuRef}
-        onClose={closeMenu}
-        hasSelection={selectionSnapshot !== null}
-        onAddToChat={addsToChat && selectionSnapshot ? addSelectionToChat : undefined}
-        onCopy={copySelection}
-        onPaste={pasteClipboard}
-        onClear={clearScreen}
-        onZoomIn={() => applyZoom('in')}
-        onZoomOut={() => applyZoom('out')}
-        onActualSize={() => applyZoom('reset')}
-        zoom={{
-          level: currentZoom,
-          ...TERMINAL_ZOOM_BOUNDS,
-          actualSize: TERMINAL_DEFAULT_ZOOM,
-        }}
-        onNewTab={newTab}
-        onCloseTerminal={closeThisTerminal}
-      />
-    </>
+      <div className='flex min-h-12 shrink-0 items-center gap-0.5 border-b border-[var(--border)] bg-[var(--bg)] px-3'>
+        <OverflowText
+          label={cwd ?? title}
+          className='min-w-0 flex-1 px-1.5 text-[var(--text-muted)] text-sm'
+        />
+        {addsToChat && (
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+              <Button
+                type='button'
+                variant='quiet'
+                size='icon'
+                aria-label='Add selection to chat'
+                disabled={!hasSelection}
+                disabledReason={SELECT_TEXT_FIRST}
+                onClick={() => addToChat(readSelection())}
+              >
+                <Blimp className='size-4' />
+              </Button>
+            </Tooltip.Trigger>
+            <Tooltip.Content>Add selection to chat</Tooltip.Content>
+          </Tooltip.Root>
+        )}
+        <DropdownMenu
+          open={toolbarMenuOpen}
+          modal={false}
+          onOpenChange={(open) => {
+            if (open) setSelectionSnapshot(readSelection())
+            setToolbarMenuOpen(open)
+          }}
+        >
+          <DropdownMenuTrigger asChild>
+            <Button type='button' variant='quiet' size='icon' aria-label='Terminal menu'>
+              <MoreHorizontal className='size-4' />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end' width='menu'>
+            {menuItems}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <div className='relative min-h-0 flex-1'>
+        <div
+          ref={hostRef}
+          role='group'
+          aria-label={`Terminal: ${title}`}
+          data-owned-shortcuts='Mod+K'
+          data-paste-max-bytes={PASTE_LIMITS.TERMINAL_BYTES}
+          onPointerDown={() => terminalRef.current?.focus()}
+          onContextMenu={openContextMenu}
+          className='absolute inset-0 p-2'
+          style={{ backgroundColor: terminalTheme.background }}
+        />
+      </div>
+      <PositionedMenu open={isMenuOpen} position={menuPosition} onClose={closeMenu} ref={menuRef}>
+        {menuItems}
+      </PositionedMenu>
+      <Tooltip.Root open={linkHint !== null}>
+        <Tooltip.Trigger asChild>
+          <span
+            aria-hidden
+            className='pointer-events-none fixed size-px'
+            style={linkHint ? { left: linkHint.x, top: linkHint.y } : undefined}
+          />
+        </Tooltip.Trigger>
+        <Tooltip.Content>
+          {isMacPlatform() ? '⌘-click to open link' : 'Ctrl+click to open link'}
+        </Tooltip.Content>
+      </Tooltip.Root>
+    </div>
   )
 })
 
@@ -673,6 +806,8 @@ export function TerminalSession({ visible, scopeId, addsToChat = true }: Termina
             scopeId={scopeId}
             focusRequest={focusRequest.terminalId === tab.terminalId ? focusRequest.nonce : 0}
             addsToChat={addsToChat}
+            cwd={tab.cwd}
+            title={tab.title}
           />
         ))}
       </div>

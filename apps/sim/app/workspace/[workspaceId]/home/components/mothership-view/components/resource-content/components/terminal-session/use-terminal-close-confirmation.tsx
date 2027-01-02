@@ -9,6 +9,18 @@ interface TerminalCloseRequest {
   resolve: (confirmed: boolean) => void
 }
 
+/**
+ * Names what closing stops: the one running command by name, else how many of the
+ * closing terminals are busy, so a mixed selection never reads as a single terminal.
+ */
+function closeConfirmationText(running: string[], closingOne: boolean): string {
+  if (running.length === 1) {
+    const target = closingOne ? 'the terminal' : 'these terminals'
+    return `${describeRunningCommand(running[0])} is still running. Closing ${target} stops it`
+  }
+  return `${running.length} of these terminals have a running process. Closing them stops them`
+}
+
 /** Confirms the captured terminals and rechecks their commands before closing them. */
 export function useTerminalCloseConfirmation(scopeId: string) {
   const pendingRef = useRef<TerminalCloseRequest | null>(null)
@@ -63,6 +75,7 @@ export function useTerminalCloseConfirmation(scopeId: string) {
 
   const running =
     request?.targets.flatMap((target) => (target.running ? [target.running] : [])) ?? []
+  const closingOne = request?.targets.length === 1
   const confirmationDialog =
     request?.scopeId === scopeId ? (
       <ChipConfirmModal
@@ -70,17 +83,9 @@ export function useTerminalCloseConfirmation(scopeId: string) {
         onOpenChange={(open) => {
           if (!open) settle(false)
         }}
-        title={request.targets.length === 1 ? 'Close terminal' : 'Close terminals'}
-        text={
-          running.length === 1
-            ? `${describeRunningCommand(running[0])} is still running. Closing the terminal stops it`
-            : `${running.length} selected terminals have a running process. Closing them stops them`
-        }
-        confirm={{
-          label: request.targets.length === 1 ? 'Close terminal' : 'Close terminals',
-          variant: 'destructive',
-          onClick: () => settle(true),
-        }}
+        title={closingOne ? 'Close terminal' : 'Close terminals'}
+        text={closeConfirmationText(running, closingOne)}
+        confirm={{ label: 'Close', variant: 'destructive', onClick: () => settle(true) }}
       />
     ) : null
 
