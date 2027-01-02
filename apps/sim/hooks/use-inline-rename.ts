@@ -100,9 +100,11 @@ export function useInlineRename({ onSave }: UseInlineRenameProps) {
   }, [])
 
   const cancelRename = useCallback(() => {
+    /** Cancelling mid-save would unmount the field and hide a failed save's restored name. */
+    if (isSaving) return
     doneRef.current = true
     setEditingId(null)
-  }, [])
+  }, [isSaving])
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
