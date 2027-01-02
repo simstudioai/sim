@@ -82,7 +82,6 @@ describe('scoped query state', () => {
   afterEach(() => {
     act(() => root.unmount())
     vi.useRealTimers()
-    vi.unstubAllGlobals()
   })
 
   it('starts each tab from its own query while Home reads the window URL', () => {
