@@ -5,9 +5,11 @@
  *
  * Storage cannot import the registry (packages never import apps), so the positions a person types
  * a secret into are recorded here: each block type's `password: true` fields (and their canonical
- * ids), its `tool-input` and `model-fallback-list` fields, and the webhook provider-config keys that
- * hold a secret. A field whose value SQL reads by path must never be sealed (SQL would see an
- * envelope), so generation fails when one of those ids would be.
+ * ids), its `tool-input` and `model-fallback-list` fields, each trigger's own `password: true`
+ * fields, and the webhook provider-config keys that hold a secret. A field whose value SQL reads by
+ * path must never be sealed (SQL would see an envelope), so generation fails when one of those ids
+ * would be. It also fails when a trigger's `password: true` field is missing from the
+ * provider-config keys, since reads withhold a copied trigger config's secrets by that list.
  *
  * Usage:
  *   bun run scripts/generate-secret-fields.ts
@@ -77,9 +79,39 @@ interface BlockSecretFields {
   fallbackListIds: string[]
 }
 
-async function loadRegistry(): Promise<Record<string, { subBlocks?: RegistrySubBlock[] }>> {
+interface RegistryBlock {
+  subBlocks?: RegistrySubBlock[]
+  triggers?: { enabled: boolean; available: string[] }
+}
+
+async function loadRegistry(): Promise<Record<string, RegistryBlock>> {
   const { BLOCK_REGISTRY } = await import('../apps/sim/blocks/registry-maps')
   return BLOCK_REGISTRY
+}
+
+/** Each trigger's `password: true` field ids. */
+async function loadTriggerSecretIds(): Promise<Record<string, string[]>> {
+  const { getAllTriggers } = await import('../apps/sim/triggers')
+  return Object.fromEntries(
+    getAllTriggers()
+      .map((trigger): [string, string[]] => [
+        trigger.id,
+        sorted(trigger.subBlocks.filter(({ password }) => password === true).map(({ id }) => id)),
+      ])
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+  )
+}
+
+/** Triggers whose block gained a field to pick one later; an older draft of it has no such field. */
+const FORMERLY_SELECTORLESS_TRIGGER_IDS = ['microsoftteams_webhook']
+
+/** The triggers of blocks that have no field to pick one, so their drafts may not record it. */
+function selectorlessTriggerIds(registry: Record<string, RegistryBlock>): string[] {
+  const triggerIds = Object.entries(registry).flatMap(([, { subBlocks, triggers }]) => {
+    if (!triggers?.enabled || subBlocks?.some(({ id }) => id === 'selectedTriggerId')) return []
+    return triggers.available.slice(0, 1)
+  })
+  return [...triggerIds, ...FORMERLY_SELECTORLESS_TRIGGER_IDS]
 }
 
 const sorted = (values: Iterable<string>) => [...new Set(values)].sort()
@@ -88,8 +120,11 @@ export async function buildSecretFields(): Promise<{
   blocks: Record<string, BlockSecretFields>
   unambiguousSecretIds: string[]
   webhookConfigKeys: string[]
+  triggerSecretIds: Record<string, string[]>
+  selectorlessTriggerSecretIds: string[][]
 }> {
   const registry = await loadRegistry()
+  const triggerSecretIds = await loadTriggerSecretIds()
   const blocks: Record<string, BlockSecretFields> = {}
   const allSecretIds = new Set<string>()
   const nonSecretIds = new Set<string>()
@@ -127,11 +162,31 @@ export async function buildSecretFields(): Promise<{
     )
   }
   const webhookConfigKeys = sorted([...unambiguousSecretIds, ...PROVIDER_WRITTEN_SECRET_KEYS])
+  const unlisted = sorted(Object.values(triggerSecretIds).flat()).filter(
+    (id) => !webhookConfigKeys.includes(id)
+  )
+  if (unlisted.length > 0) {
+    throw new Error(
+      `Trigger secret fields missing from the provider-config secret keys: ${unlisted.join(', ')}`
+    )
+  }
   const unsafe = [...allSecretIds, ...webhookConfigKeys].filter((id) => SQL_READ_IDS.has(id))
   if (unsafe.length > 0) {
     throw new Error(`Secret positions SQL reads by path: ${unsafe.join(', ')}`)
   }
-  return { blocks, unambiguousSecretIds, webhookConfigKeys }
+  const selectorlessSets = selectorlessTriggerIds(registry)
+    .map((id) => triggerSecretIds[id] ?? [])
+    .filter((ids) => ids.length > 0)
+  const selectorlessTriggerSecretIds = sorted(selectorlessSets.map((ids) => ids.join())).map(
+    (ids) => ids.split(',')
+  )
+  return {
+    blocks,
+    unambiguousSecretIds,
+    webhookConfigKeys,
+    triggerSecretIds,
+    selectorlessTriggerSecretIds,
+  }
 }
 
 function render(manifest: Awaited<ReturnType<typeof buildSecretFields>>): string {
@@ -142,6 +197,9 @@ function render(manifest: Awaited<ReturnType<typeof buildSecretFields>>): string
       ([blockType, fields]) =>
         `  ${key(blockType)}: { secretIds: ${list(fields.secretIds)}, toolInputIds: ${list(fields.toolInputIds)}, fallbackListIds: ${list(fields.fallbackListIds)} },`
     )
+    .join('\n')
+  const triggers = Object.entries(manifest.triggerSecretIds)
+    .map(([triggerId, ids]) => `  ${key(triggerId)}: ${list(ids)},`)
     .join('\n')
 
   return `/**
@@ -176,6 +234,22 @@ export const UNAMBIGUOUS_SECRET_IDS: readonly string[] = ${list(manifest.unambig
  * is keyed by its sub-block ids) and the secrets provider handlers write themselves.
  */
 export const WEBHOOK_CONFIG_SECRET_KEYS: readonly string[] = ${list(manifest.webhookConfigKeys)}
+
+/**
+ * The secret fields each registered trigger declares, which a person types into. A trigger with none
+ * is listed empty, so it is told apart from an id that names no trigger.
+ */
+export const TRIGGER_SECRET_IDS: Readonly<Record<string, readonly string[]>> = {
+${triggers}
+}
+
+/**
+ * The secret fields of each trigger whose block has, or once had, no field to pick a trigger, one set
+ * per distinct trigger. A draft of such a block may record no trigger at all.
+ */
+export const SELECTORLESS_TRIGGER_SECRET_IDS: readonly (readonly string[])[] = [
+${manifest.selectorlessTriggerSecretIds.map((ids) => `  ${list(ids)},`).join('\n')}
+]
 `
 }
 

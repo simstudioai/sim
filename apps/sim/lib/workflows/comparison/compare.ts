@@ -1,3 +1,4 @@
+import { registersItself, SELF_REGISTERED_SECRET_ID } from '@sim/db/self-registering-trigger'
 import {
   blockRetryEquals,
   collectErrorSourceBlockIds,
@@ -431,7 +432,14 @@ export function generateWorkflowDiffSummary(
      */
     const blockSpec = resolveCanonicalBlockSpec(currentBlock)
 
+    /** A signing secret the next registration replaces on both sides is not a change to deploy. */
+    const bothRegisterThemselves = [normalizedCurrentSubs, normalizedPreviousSubs].every((subs) =>
+      registersItself((id) => (subs[id] as Record<string, unknown> | undefined)?.value)
+    )
+
     for (const subId of allSubBlockIds) {
+      if (bothRegisterThemselves && subId === SELF_REGISTERED_SECRET_ID) continue
+
       const currentSub = normalizedCurrentSubs[subId] as Record<string, unknown> | undefined
       const previousSub = normalizedPreviousSubs[subId] as Record<string, unknown> | undefined
 
