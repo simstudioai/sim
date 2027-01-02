@@ -21,9 +21,11 @@ import { backoffWithJitter } from '@sim/utils/retry'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
 import {
+  ApiClientError,
   getUserFacingErrorMessage,
   isApiClientError,
   isBlockingQueryError,
+  isRefusedReadError,
   readableData,
 } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
@@ -410,6 +412,16 @@ function streamReconnectQuery(streamId: string, afterCursor: string, fromLog: bo
   return `streamId=${encodeURIComponent(streamId)}&after=${encodeURIComponent(afterCursor)}${fromLog ? '&source=log' : ''}`
 }
 
+/** A stream read the server refused, as an error that keeps its status. */
+function streamRequestError(status: number, message: string): ApiClientError {
+  return new ApiClientError({ status, message: `${message}: ${status}`, body: null })
+}
+
+/** The viewer lost access to the stream (signed out or forbidden), so reconnecting cannot succeed. */
+function isStreamAccessRefused(error: unknown): boolean {
+  return isApiClientError(error) && (error.status === 401 || error.status === 403)
+}
+
 /**
  * Fire-and-forget desktop-surface handoff between chat scopes: drops an
  * abandoned pending scope (never a durable one) before activating the next.
@@ -747,6 +759,16 @@ export interface UseChatOptions {
   onRequestStarted?: (info: { requestId: string; userMessageId: string }) => void
 }
 
+interface RetryReconnectOptions {
+  streamId: string
+  assistantId: string
+  gen: number
+  targetChatId?: string
+  shouldContinue?: () => boolean
+  /** Whether running out schedules the one recheck; a recheck itself does not schedule another. */
+  recheckWhenExhausted?: boolean
+}
+
 interface ActiveStreamRecovery {
   subjectKey: string
   controller: AbortController
@@ -1062,15 +1084,9 @@ export function useChat(
       }
     ) => Promise<{ sawStreamError: boolean; sawComplete: boolean }>
   >(async () => ({ sawStreamError: false, sawComplete: false }))
-  const retryReconnectRef = useRef<
-    (opts: {
-      streamId: string
-      assistantId: string
-      gen: number
-      targetChatId?: string
-      shouldContinue?: () => boolean
-    }) => Promise<boolean>
-  >(async () => false)
+  const retryReconnectRef = useRef<(opts: RetryReconnectOptions) => Promise<boolean>>(
+    async () => false
+  )
   const resolveDetachedChatForStreamRef = useRef<
     (streamId: string, signal?: AbortSignal) => Promise<DetachedChatResolution>
   >(async () => ({ terminal: false }))
@@ -1178,12 +1194,19 @@ export function useChat(
     setIsSending(true)
   }, [])
 
+  const cancelReconnectRecheck = useCallback(() => {
+    if (!reconnectExhaustedRecheckTimerRef.current) return
+    clearTimeout(reconnectExhaustedRecheckTimerRef.current)
+    reconnectExhaustedRecheckTimerRef.current = null
+  }, [])
+
   const cancelActiveStreamRecovery = useCallback(() => {
+    cancelReconnectRecheck()
     const recovery = activeStreamReturnRecoveryRef.current
     if (!recovery) return
     recovery.controller.abort('superseded_recovery')
     activeStreamReturnRecoveryRef.current = null
-  }, [])
+  }, [cancelReconnectRecheck])
 
   const cancelActiveStreamReader = useCallback(() => {
     const reader = streamReaderRef.current
@@ -2731,7 +2754,7 @@ export function useChat(
     async (
       chatId: string,
       signal?: AbortSignal
-    ): Promise<{ loaded: boolean; streamId: string | null }> => {
+    ): Promise<{ loaded: boolean; refused?: boolean; streamId: string | null }> => {
       const cached = queryClient.getQueryData<MothershipChatHistory>(
         mothershipChatKeys.detail(chatId)
       )
@@ -2752,6 +2775,8 @@ export function useChat(
           chatId,
           error: toError(error).message,
         })
+        /** A refused read means the chat is gone or no longer the viewer's; its cached turn is stale. */
+        if (isRefusedReadError(error)) return { loaded: false, refused: true, streamId: null }
         return { loaded: false, streamId: cached?.activeStreamId ?? null }
       }
     },
@@ -2782,7 +2807,7 @@ export function useChat(
         throw new StreamGoneError(streamId)
       }
       if (!response.ok) {
-        throw new Error(`Stream resume batch failed: ${response.status}`)
+        throw streamRequestError(response.status, 'Stream resume batch failed')
       }
       return parseStreamBatchResponse(await response.json())
     },
@@ -2975,7 +3000,7 @@ export function useChat(
             throw new StreamGoneError(streamId)
           }
           if (!sseRes.ok || !sseRes.body) {
-            throw new Error(`Reconnect stream request failed: ${sseRes.status}`)
+            throw streamRequestError(sseRes.status, 'Reconnect stream request failed')
           }
 
           if (isStaleReconnect()) {
@@ -3157,14 +3182,9 @@ export function useChat(
   )
 
   const retryReconnect = useCallback(
-    async (opts: {
-      streamId: string
-      assistantId: string
-      gen: number
-      targetChatId?: string
-      shouldContinue?: () => boolean
-    }): Promise<boolean> => {
-      const { streamId, assistantId, gen, targetChatId, shouldContinue } = opts
+    async (opts: RetryReconnectOptions): Promise<boolean> => {
+      const { streamId, assistantId, gen, targetChatId, shouldContinue, recheckWhenExhausted = true } =
+        opts
 
       const isStaleReconnect = () =>
         streamGenRef.current !== gen ||
@@ -3256,6 +3276,14 @@ export function useChat(
             }
             return false
           }
+          if (isStreamAccessRefused(err)) {
+            logger.warn('Reconnect halted: the stream refused this viewer', {
+              streamId,
+              status: err.status,
+            })
+            if (streamGenRef.current === gen) setError(RECONNECT_TAIL_ERROR)
+            return false
+          }
           logger.warn('Reconnect attempt failed', {
             streamId,
             attempt: attempt + 1,
@@ -3283,19 +3311,20 @@ export function useChat(
          * The tab may stay visible (no pageshow/visible/online event will ever
          * fire) while the server turn keeps running detached. One bounded
          * recheck re-enters recovery once the transient network condition has
-         * had time to clear; recovery itself no-ops when nothing is active.
+         * had time to clear; recovery itself no-ops when nothing is active. A
+         * recheck that runs out in turn schedules no other.
          */
-        if (reconnectExhaustedRecheckTimerRef.current) {
-          clearTimeout(reconnectExhaustedRecheckTimerRef.current)
+        cancelReconnectRecheck()
+        if (recheckWhenExhausted) {
+          reconnectExhaustedRecheckTimerRef.current = setTimeout(() => {
+            reconnectExhaustedRecheckTimerRef.current = null
+            void recoverActiveStreamRef.current('exhausted_recheck')
+          }, RECONNECT_EXHAUSTED_RECHECK_MS)
         }
-        reconnectExhaustedRecheckTimerRef.current = setTimeout(() => {
-          reconnectExhaustedRecheckTimerRef.current = null
-          void recoverActiveStreamRef.current('exhausted_recheck')
-        }, RECONNECT_EXHAUSTED_RECHECK_MS)
       }
       return false
     },
-    [resumeOrFinalize, setTransportIdle, setTransportStreaming]
+    [cancelReconnectRecheck, resumeOrFinalize, setTransportIdle, setTransportStreaming]
   )
   retryReconnectRef.current = retryReconnect
 
@@ -3335,6 +3364,7 @@ export function useChat(
         const fallbackStreamId =
           streamIdRef.current ?? activeTurnRef.current?.userMessageId ?? cached?.activeStreamId
         const loadedStream = await getActiveStreamIdForChat(chatId, recoveryController.signal)
+        if (loadedStream.refused) return
         /* The chat no longer lists a running turn, but this surface is still showing
            one: it ended while nothing here was listening (its reader went silent, or a
            recovery it superseded was attached). Resolve that stream instead of
@@ -3447,6 +3477,7 @@ export function useChat(
             gen: recoveryGen,
             targetChatId: chatId,
             shouldContinue: isSameRecoverySubject,
+            recheckWhenExhausted: reason !== 'exhausted_recheck',
           })
           if (!succeeded && streamGenRef.current === recoveryGen && isSameRecoverySubject()) {
             finalizeRef.current({ error: true, targetChatId: chatId, streamTerminal: false })
@@ -3501,10 +3532,6 @@ export function useChat(
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('pageshow', handlePageShow)
       window.removeEventListener('online', handleOnline)
-      if (reconnectExhaustedRecheckTimerRef.current) {
-        clearTimeout(reconnectExhaustedRecheckTimerRef.current)
-        reconnectExhaustedRecheckTimerRef.current = null
-      }
     }
   }, [recoverActiveStreamFromRedis])
 
@@ -3979,6 +4006,7 @@ export function useChat(
       let admission: PendingChatAdmission | undefined
       let resolveAdmission: ((chatId: string | undefined) => void) | undefined
       const beginSend = () => {
+        cancelReconnectRecheck()
         gen = ++streamGenRef.current
         locallyTerminalStreamIdRef.current = undefined
         streamIdRef.current = userMessageId
@@ -4490,6 +4518,7 @@ export function useChat(
       chatPlanRequired,
       queryClient,
       upsertChatHistory,
+      cancelReconnectRecheck,
       processSSEStream,
       finalize,
       resumeOrFinalize,
