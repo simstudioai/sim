@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { listWorkspaceFileFoldersContract } from '@/lib/api/contracts/workspace-file-folders'
 import {
@@ -64,22 +65,38 @@ function prefetchFileListPage(
   })
 }
 
-/** The open file's record, through the record route's use case and presenter. */
+/**
+ * The open file's record, through the record route's use case and presenter. `cache`d per request
+ * because the page's prefetch and its `generateMetadata` both read it.
+ */
+const readPresentedFileRecord = cache(async (workspaceId: string, fileId: string) => {
+  const principal = await internalSessionAuth.authenticate()
+  const result = await readWorkspaceFileContentRecord.execute({
+    principal,
+    input: { fileId, assertedWorkspaceId: workspaceId },
+  })
+  return readWorkspaceFileContract.response.schema.parse(internalFilePresenters.successFile(result))
+    .file
+})
+
 function prefetchFileRecord(queryClient: QueryClient, workspaceId: string, fileId: string) {
   return queryClient.prefetchQuery({
     queryKey: workspaceFilesKeys.record(workspaceId, fileId),
-    queryFn: async () => {
-      const principal = await internalSessionAuth.authenticate()
-      const result = await readWorkspaceFileContentRecord.execute({
-        principal,
-        input: { fileId, assertedWorkspaceId: workspaceId },
-      })
-      return readWorkspaceFileContract.response.schema.parse(
-        internalFilePresenters.successFile(result)
-      ).file
-    },
+    queryFn: () => readPresentedFileRecord(workspaceId, fileId),
     staleTime: WORKSPACE_FILE_RECORD_STALE_TIME,
   })
+}
+
+/**
+ * The open file's name for the page title, or `null` when the viewer can't read it (the client
+ * then shows the route's error state under the section's title).
+ */
+export async function readOpenFileName(workspaceId: string, fileId: string) {
+  try {
+    return (await readPresentedFileRecord(workspaceId, fileId)).name
+  } catch {
+    return null
+  }
 }
 
 /**
