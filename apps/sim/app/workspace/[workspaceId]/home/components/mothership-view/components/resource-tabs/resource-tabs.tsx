@@ -249,6 +249,11 @@ interface ResourceTabsProps {
   idPrefix?: string
   /** Id of the panel content the tabs control. */
   panelId?: string
+  /**
+   * Runs `leave` once the shown tab lets go of its content: at once, or after it confirms
+   * discarding unsaved edits. Every gesture that closes or replaces the shown tab goes through it.
+   */
+  guardLeave: (leave: () => void) => void
 }
 
 /**
@@ -275,6 +280,7 @@ export function ResourceTabs({
   panelControls,
   idPrefix,
   panelId,
+  guardLeave,
 }: ResourceTabsProps) {
   const nameLookup = useResourceNameLookup(workspaceId, resources)
   const {
@@ -359,7 +365,7 @@ export function ResourceTabs({
   ])
   const activeTab = tabs.find((tab) => tab.active)
 
-  const handleAdd = useCallback(
+  const addAndShow = useCallback(
     (resource: MothershipResource) => {
       // A browser tab or terminal is a live page or shell the desktop app
       // creates; it joins the strip through the tab list rather than as a
@@ -386,7 +392,15 @@ export function ResourceTabs({
     [desktopScopeId, onAddResource, selectResource]
   )
 
-  const handleSelect = useCallback(
+  const handleAdd = useCallback(
+    (resource: MothershipResource) => {
+      if (getChatResourceSelectionId(resource) === activeId) addAndShow(resource)
+      else guardLeave(() => addAndShow(resource))
+    },
+    [activeId, addAndShow, guardLeave]
+  )
+
+  const select = useCallback(
     (id: string, source?: TabStripSelectionSource, e?: ReactMouseEvent<HTMLButtonElement>) => {
       const idx = resources.findIndex((r) => getChatResourceSelectionId(r) === id)
       const resource = resources[idx]
@@ -444,24 +458,22 @@ export function ResourceTabs({
     [resources, selectResource, selectedIds, activeId]
   )
 
-  const handleClose = useCallback(
-    async (id: string) => {
-      const index = resources.findIndex((r) => getChatResourceSelectionId(r) === id)
-      const resource = resources[index]
-      if (!resource) return
-      const isMulti = selectedIds.has(getChatResourceSelectionId(resource)) && selectedIds.size > 1
-      const targets = isMulti
-        ? resources.filter((r) => selectedIds.has(getChatResourceSelectionId(r)))
-        : [resource]
-      const terminalIds = targets
-        .filter((target) => target.type === 'terminal')
-        .map((target) => terminalIdFromResourceId(target.id))
-      if (!(await confirmTerminalClose(terminalIds))) return
-      // Closing the shown tab moves to its nearest open neighbour, right then
-      // left, so the strip does not fall back to its last tab and jump. For a
-      // desktop tab this is also the neighbour the desktop app itself picks.
+  const handleSelect = useCallback(
+    (id: string, source?: TabStripSelectionSource, e?: ReactMouseEvent<HTMLButtonElement>) => {
+      if (id === activeId) select(id, source, e)
+      else guardLeave(() => select(id, source, e))
+    },
+    [activeId, guardLeave, select]
+  )
+
+  /**
+   * Closes `targets`. Closing the shown tab moves to its nearest open neighbour, right then left,
+   * so the strip does not fall back to its last tab and jump. For a desktop tab this is also the
+   * neighbour the desktop app itself picks.
+   */
+  const close = useCallback(
+    (targets: MothershipResource[], active?: MothershipResource) => {
       const closingIds = idsOf(targets)
-      const active = targets.find((r) => getChatResourceSelectionId(r) === activeId)
       if (active) {
         const remaining = resources.filter((r) => !closingIds.has(getChatResourceSelectionId(r)))
         const sameKind = remaining.filter((r) => r.type === active.type)
@@ -500,15 +512,27 @@ export function ResourceTabs({
         anchorIdRef.current = null
       }
     },
-    [
-      activeId,
-      desktopScopeId,
-      onRemoveResource,
-      resources,
-      selectResource,
-      selectedIds,
-      confirmTerminalClose,
-    ]
+    [desktopScopeId, onRemoveResource, resources, selectResource]
+  )
+
+  const handleClose = useCallback(
+    async (id: string) => {
+      const index = resources.findIndex((r) => getChatResourceSelectionId(r) === id)
+      const resource = resources[index]
+      if (!resource) return
+      const isMulti = selectedIds.has(getChatResourceSelectionId(resource)) && selectedIds.size > 1
+      const targets = isMulti
+        ? resources.filter((r) => selectedIds.has(getChatResourceSelectionId(r)))
+        : [resource]
+      const terminalIds = targets
+        .filter((target) => target.type === 'terminal')
+        .map((target) => terminalIdFromResourceId(target.id))
+      if (!(await confirmTerminalClose(terminalIds))) return
+      const active = targets.find((r) => getChatResourceSelectionId(r) === activeId)
+      if (active) guardLeave(() => close(targets, active))
+      else close(targets)
+    },
+    [activeId, resources, selectedIds, confirmTerminalClose, guardLeave, close]
   )
 
   /**

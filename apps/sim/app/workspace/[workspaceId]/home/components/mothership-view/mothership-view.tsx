@@ -158,6 +158,11 @@ export const MothershipView = memo(function MothershipView({
     history.retain(new Set(resources.map(resourceHistoryKey)))
   }, [history, resources])
 
+  const guardLeave = useCallback(
+    (leave: () => void) => history.guardLeave(activeTab, leave),
+    [history, activeTab]
+  )
+
   const openTerminal = useCallback(() => {
     void openTerminalTab(desktopScopeId, selectResource).catch(() =>
       toast.error("Couldn't open terminal")
@@ -218,6 +223,7 @@ export const MothershipView = memo(function MothershipView({
           activityIds={activityResourceIds}
           idPrefix={stripId}
           panelId={panelId}
+          guardLeave={guardLeave}
           actions={
             active && activeWorkspaceId
               ? (title) => (

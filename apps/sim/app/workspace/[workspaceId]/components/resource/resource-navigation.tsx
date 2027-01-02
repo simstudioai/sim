@@ -31,8 +31,9 @@ export interface ResourcePane {
   /** Names the pane's current location for its breadcrumb. */
   setLocationLabel: (label: string) => void
   /**
-   * Holds the pane's own Back and trail while the location has unsaved work: `guard` runs the
-   * departure now or once the person confirms. Returns the unregister.
+   * Holds the pane's own Back and trail, and closing or switching away from its tab, while the
+   * location has unsaved work: `guard` runs the departure now or once the person confirms. Returns
+   * the unregister.
    */
   setLeaveGuard: (guard: (leave: () => void) => void) => () => void
 }
@@ -171,8 +172,9 @@ export function useResourceLocationLabel(label: string | undefined) {
 }
 
 /**
- * Routes the containing pane's Back and trail through `guard`, the same check the page's own
- * crumbs use, so leaving a location with unsaved edits asks first; does nothing on a full page.
+ * Routes the containing pane's Back and trail, and closing or switching away from its tab, through
+ * `guard`, the same check the page's own crumbs use, so leaving a location with unsaved edits asks
+ * first; does nothing on a full page.
  */
 export function useResourceLeaveGuard(guard: (leave: () => void) => void) {
   const pane = useContext(ResourcePaneContext)
