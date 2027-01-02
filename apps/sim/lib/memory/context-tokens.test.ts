@@ -23,4 +23,32 @@ describe('bounded Agent context token estimation', () => {
       expect(getAccurateTokenCount).not.toHaveBeenCalled()
     }
   )
+
+  it('keeps tokenizing ordinary text past one piece instead of counting bytes', () => {
+    const text = 'The invoice was approved on Tuesday. '.repeat(300)
+
+    expect(getConversationTokenCount(text, 'model')).toBe(21)
+    const pieces = vi.mocked(getAccurateTokenCount).mock.calls.map(([piece]) => piece)
+    expect(pieces).toHaveLength(3)
+    expect(pieces.join('')).toBe(text)
+    expect(Math.max(...pieces.map((piece) => piece.length))).toBeLessThanOrEqual(4096)
+  })
+
+  it('never splits a surrogate pair between pieces', () => {
+    const text = '🌍🌎x'.repeat(2_000)
+
+    getConversationTokenCount(text, 'model')
+
+    const pieces = vi.mocked(getAccurateTokenCount).mock.calls.map(([piece]) => piece)
+    expect(pieces.join('')).toBe(text)
+    expect(pieces.some((piece) => /\p{Surrogate}/u.test(piece))).toBe(false)
+  })
+
+  it.each(['ab'.repeat(2_000), '!?'.repeat(2_000), ' \n'.repeat(2_000), '🌍🌎'.repeat(2_000)])(
+    'counts bytes for short text with a long unbroken run of different characters',
+    (text) => {
+      expect(getConversationTokenCount(text, 'model')).toBe(Buffer.byteLength(text, 'utf8'))
+      expect(getAccurateTokenCount).not.toHaveBeenCalled()
+    }
+  )
 })
