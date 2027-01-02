@@ -1160,21 +1160,24 @@ describe('count-label', () => {
     ])
   })
 
-  it('flags up to two words between the count and the noun, and a !== 1 or > 1 test', () => {
+  it('flags up to two words between the count and the noun', () => {
     const source = [
       "const a = `${tools.length} tool ${tools.length === 1 ? 'call' : 'calls'}`",
       "const b = <Chip>Show {count} unchanged {count === 1 ? 'line' : 'lines'}</Chip>",
-      "const c = `${n} more open ${n !== 1 ? 'tabs' : 'tab'}`",
-      "const d = <p>{n} {n > 1 ? 'rows' : 'row'}</p>",
       'const e = <span>{n} file(s)</span>',
     ].join('\n')
     expect(hits(COMPONENT, source, 'count-label')).toEqual([
       "{tools.length} tool {… ? 'call' : 'calls'}",
       "{count} unchanged {… ? 'line' : 'lines'}",
-      "{n} more open {… ? 'tab' : 'tabs'}",
-      "{n} {… ? 'row' : 'rows'}",
       "'file(s)'",
     ])
+  })
+
+  it('reads a file whose only plural is a !== 1 or a > 1 test', () => {
+    const notOne = "const c = `${n} more open ${n !== 1 ? 'tabs' : 'tab'}`"
+    expect(hits(COMPONENT, notOne, 'count-label')).toEqual(["{n} more open {… ? 'tab' : 'tabs'}"])
+    const moreThanOne = "const d = <p>{n} {n > 1 ? 'rows' : 'row'}</p>"
+    expect(hits(COMPONENT, moreThanOne, 'count-label')).toEqual(["{n} {… ? 'row' : 'rows'}"])
   })
 
   it('leaves a verb, a phrase, an irregular noun, another count, no space or three words alone', () => {

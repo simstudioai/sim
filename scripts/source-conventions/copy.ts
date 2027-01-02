@@ -2398,7 +2398,7 @@ const CHECKS: Array<Check<CopyRule>> = [
       !f.test &&
       !f.path.startsWith(EMAIL_TEMPLATES) &&
       (/\bplural(?:i[sz]e)?\b/.test(f.source) ||
-        ((f.ui || isClientState(f.path, f.test)) && /\(s\)|['"`]e?s['"`]|=== 1 \?/.test(f.source))),
+        ((f.ui || isClientState(f.path, f.test)) && /\(s\)|['"`]e?s['"`]|(?:[!=]==|>) 1 \?/.test(f.source))),
     find: (f, program) =>
       findHandRolledCounts(f.path, program, f.source, f.ui || isClientState(f.path, f.test)),
   },
