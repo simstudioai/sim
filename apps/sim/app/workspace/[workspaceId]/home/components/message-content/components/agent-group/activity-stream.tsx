@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ActivityStatus, type ActivityStatusProps } from '@/components/ui/activity-status'
 import {
   ActivityDisclosure,
   type ActivityDisclosureProps,
 } from '@/components/chat/activity-disclosure'
+import { ActivityStatus, type ActivityStatusProps } from '@/components/ui/activity-status'
 
 const ACTIVITY_UPDATE_INTERVAL_MS = 1000
 

@@ -38,6 +38,7 @@ import {
   type ChatMessageAttachment,
   ChatMessageAttachments,
 } from '@/components/chat/chat-message-attachments'
+import { JumpToLatest } from '@/components/chat/jump-to-latest'
 import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
 import { TurnStatus } from '@/components/chat/turn-status'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -68,7 +69,6 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { watchLabel } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
-import { JumpToLatest } from '@/components/chat/jump-to-latest'
 import {
   prepareCopyableMarkdown,
   toCopyableMarkdown,
