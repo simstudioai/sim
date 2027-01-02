@@ -2601,6 +2601,85 @@ describe('useChat remount send recovery', () => {
     expect(getResult().isSending).toBe(true)
   })
 
+  /**
+   * In a new chat the user queues a follow-up and sends it now before the first message's chat is
+   * known, which stops that first reply, then opens another chat on a surface that stays mounted.
+   * When the Stop settles, the follow-up belongs to the chat it was written in, never the one now
+   * on screen.
+   */
+  it('never sends a message queued behind a Stop into the chat opened since', async () => {
+    const otherChat: MothershipChatHistory = {
+      id: 'chat-opened-during-stop',
+      mode: 'agent',
+      title: 'Other',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: otherChat }))
+    let releaseAbort = () => {}
+    const abortGate = new Promise<void>((resolve) => {
+      releaseAbort = resolve
+    })
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/api/mothership/chat/abort')) await abortGate
+      return fetchStub(input, init)
+    })
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(mothershipChatKeys.detail(otherChat.id), otherChat)
+    const root = createRoot(document.createElement('div'))
+    mountedRoots.push(root)
+    let shownChatId: string | undefined
+    let result: ReturnType<typeof useChat> | undefined
+    function Probe() {
+      result = useChat('ws-1', shownChatId)
+      return null
+    }
+    const render = () =>
+      act(() =>
+        root.render(
+          <ToastProvider>
+            <QueryClientProvider client={queryClient}>
+              <Probe />
+            </QueryClientProvider>
+          </ToastProvider>
+        )
+      )
+    const getResult = () => {
+      if (!result) throw new Error('Hook result is not ready')
+      return result
+    }
+    render()
+    await act(async () => {
+      void getResult().sendMessage('First message')
+    })
+    await waitFor(() => state.postBodies.length === 1)
+    await act(async () => {
+      await getResult().sendMessage('Follow-up for the first chat')
+    })
+    const [followUp] = allQueuedMessages()
+    let sendingNow: Promise<void> = Promise.resolve()
+    await act(async () => {
+      sendingNow = getResult().sendNow(followUp.id)
+    })
+    await waitFor(() => getResult().dispatchingHeadId === followUp.id)
+    shownChatId = otherChat.id
+    mockUsePathname.mockReturnValue(`/workspace/ws-1/chat/${otherChat.id}`)
+    render()
+    await act(async () => {
+      releaseAbort()
+      await sendingNow
+      await sleep(50)
+    })
+
+    expect(state.postBodies.map((body) => body.message)).toEqual(['First message'])
+    expect(allQueuedMessages().map((message) => message.content)).toEqual([
+      'Follow-up for the first chat',
+    ])
+    expect(useMothershipQueueStore.getState().queues[otherChat.id] ?? []).toEqual([])
+  })
+
   /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
   it('stops reconnecting once the stream refuses the viewer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
