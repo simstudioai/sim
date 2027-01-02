@@ -24,7 +24,6 @@ import { toRecord } from '@sim/utils/object'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { AuthorizedAppsPage } from '@/lib/api/contracts/user'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 
 const mocks = vi.hoisted(() => ({
@@ -35,10 +34,6 @@ const mocks = vi.hoisted(() => ({
   renderer: vi.fn(),
   markRead: vi.fn(),
   send: vi.fn(),
-  apiKeys: vi.fn(),
-  authorizedApps: vi.fn(),
-  fetchNextPage: vi.fn(),
-  upload: vi.fn(),
   addResource: vi.fn(),
   selectResource: vi.fn(),
   activeResource: null as string | null,
@@ -53,7 +48,7 @@ vi.mock('@tanstack/react-query', () => reactQueryMock)
 vi.mock('@/app/workspace/[workspaceId]/home/hooks/use-resource-panel', () => ({
   useResourcePanelController: () => ({
     onResourceEvent: undefined,
-    activeResourceState: undefined,
+    activeResourceState: [mocks.activeResource, mocks.selectResource],
     activeResourceParam: mocks.activeResource,
     setActiveResourceUrl: mocks.selectResource,
   }),
@@ -67,7 +62,6 @@ vi.mock('@/app/workspace/[workspaceId]/home/components/chat-resource-panel', () 
   ChatResourcePanel: mocks.resourcePanel,
 }))
 vi.mock('@/lib/auth/client', () => authClientMock)
-vi.mock('@/lib/uploads/client/session-upload', () => ({ uploadInternalFileSession: mocks.upload }))
 vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/app/workspace/[workspaceId]/home/hooks/use-chat', () => ({
   getMothershipUseChatOptions: (options: object) => ({ ...options, mothership: true }),
@@ -76,23 +70,20 @@ vi.mock('@/app/workspace/[workspaceId]/home/hooks/use-chat', () => ({
 vi.mock('@/hooks/queries/mothership-chats', () => ({
   useMarkMothershipChatRead: () => ({ mutate: mocks.markRead }),
 }))
-vi.mock('@/app/o/[organizationId]/home/components/composer', () => ({ Composer: mocks.composer }))
-vi.mock('@/app/workspace/[workspaceId]/home/components/suggested-actions', () => ({
-  SuggestedActions: ({ onSelectPrompt }: { onSelectPrompt: (prompt: string) => void }) => (
-    <button onClick={() => onSelectPrompt('Create a CRM with sample data.')}>
-      Suggested actions
-    </button>
-  ),
+vi.mock('@/app/workspace/[workspaceId]/home/components/user-input', () => ({
+  UserInput: mocks.composer,
+}))
+vi.mock('@/app/o/[organizationId]/home/components/home-sections', () => ({
+  HomeSections: () => null,
 }))
 vi.mock('@/hooks/queries/kb/connectors', () => kbConnectorsQueriesMock)
-vi.mock('@/hooks/queries/api-keys', () => ({ useApiKeys: mocks.apiKeys }))
-vi.mock('@/hooks/queries/oauth-provider', () => ({ useAuthorizedApps: mocks.authorizedApps }))
 vi.mock('@/app/workspace/[workspaceId]/home/components/mothership-chat', () => ({
   MothershipChat: mocks.renderer,
+  prefetchMothershipChat: () => {},
 }))
 
 import { OrganizationConversation } from '@/app/o/[organizationId]/components/organization-conversation'
-import type { Composer } from '@/app/o/[organizationId]/home/components/composer'
+import type { UserInput } from '@/app/workspace/[workspaceId]/home/components/user-input'
 
 const mockSession = authClientMockFns.mockUseSession
 const mockContext = organizationProviderMockFns.mockUseOrganizationContext
@@ -111,23 +102,13 @@ beforeEach(() => {
   mockSession.mockReturnValue({ data: { user: { id: 'reader' } } })
   mocks.resourcePanel.mockImplementation(({ children }: { children: ReactNode }) => children)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.stubGlobal(
-    'URL',
-    class extends URL {
-      static createObjectURL = vi.fn(() => 'blob:image-preview')
-      static revokeObjectURL = vi.fn()
-    }
-  )
-  mocks.upload.mockResolvedValue({ key: 'image-key', path: '/image-path' })
   mockContext.mockReturnValue({
     organization: { id: 'organization-a', name: 'Acme' },
     searchAccess: { memberScoped: true },
     mothershipAvailable: true,
     canBuild: true,
-    viewer: { userId: 'reader', isAdmin: false, canUseSearchMcp: true },
+    viewer: { userId: 'reader', isAdmin: false },
   })
-  mocks.apiKeys.mockReturnValue({ data: { personalKeys: [] } })
-  mockAuthorizedApps([{ apps: [], nextCursor: null }])
   mocks.chat.mockReturnValue({
     messages: [],
     resources: [],
@@ -152,66 +133,81 @@ function renderHome(element: ReactNode, searchParams = '') {
     </NuqsTestingAdapter>
   )
 }
-function composerProps(): ComponentProps<typeof Composer> {
+function composerProps(): ComponentProps<typeof UserInput> {
   const call = mocks.composer.mock.lastCall
   if (!call) throw new Error('Composer has not rendered')
   return call[0]
 }
 
-async function attachDraftImage() {
-  const files = [new File(['image'], 'draft.png', { type: 'image/png' })]
-  await act(async () =>
-    composerProps().files.processFiles(
-      Object.assign(files, { item: (index: number) => files[index] ?? null })
-    )
-  )
-}
-
-function mockAuthorizedApps(
-  pages: AuthorizedAppsPage[],
-  state: { isFetching?: boolean; isError?: boolean } = {}
-) {
-  mocks.authorizedApps.mockReturnValue({
-    data: { pages },
-    fetchNextPage: mocks.fetchNextPage,
-    hasNextPage: Boolean(pages.at(-1)?.nextCursor),
-    isFetching: false,
-    isError: false,
-    ...state,
-  })
-}
-
 it('isolates saved drafts by user, organization, and conversation', async () => {
   mocks.renderer.mockImplementation(({ composer }: { composer: ReactNode }) => composer)
-  await act(async () =>
-    renderHome(<OrganizationConversation chatId='chat-a' requestMode='assistant' />)
-  )
-  await attachDraftImage()
-  await act(async () => composerProps().onChange('Chat A follow-up'))
-  await act(async () =>
-    renderHome(<OrganizationConversation chatId='chat-b' requestMode='assistant' />)
-  )
-  expect(composerProps().value).toBe('')
-  await act(async () =>
-    renderHome(<OrganizationConversation chatId='chat-a' requestMode='assistant' />)
-  )
-  expect(composerProps().value).toBe('Chat A follow-up')
-  expect(composerProps().files.attachedFiles[0]?.key).toBe('image-key')
+  const draftKey = async (chatId: string) => {
+    await act(async () =>
+      renderHome(<OrganizationConversation chatId={chatId} requestMode='assistant' />)
+    )
+    return composerProps().draftScopeKey
+  }
+  const chatA = await draftKey('chat-a')
+  expect(await draftKey('chat-b')).not.toBe(chatA)
+  expect(await draftKey('chat-a')).toBe(chatA)
   const readerContext = toRecord(mockContext())
   mockContext.mockReturnValue({
     ...readerContext,
     viewer: { ...toRecord(readerContext.viewer), userId: 'other-user' },
   })
-  await act(async () =>
-    renderHome(<OrganizationConversation chatId='chat-a' requestMode='assistant' />)
-  )
-  expect(composerProps().value).toBe('')
+  const otherUser = await draftKey('chat-a')
   mockContext.mockReturnValue({
     ...readerContext,
     organization: { id: 'other-org', name: 'Other' },
   })
-  await act(async () =>
-    renderHome(<OrganizationConversation chatId='chat-a' requestMode='assistant' />)
+  const otherOrganization = await draftKey('chat-a')
+  expect(new Set([chatA, otherUser, otherOrganization]).size).toBe(3)
+})
+
+it('keeps the shown mode and its query in the URL when a hidden conversation admits its chat', async () => {
+  window.history.replaceState(null, '', '/o/organization-a/home?mode=search&q=Launch')
+  const admitted: Array<(chatId: string) => void> = []
+  mocks.chat.mockImplementation(
+    (
+      _owner: unknown,
+      _chatId: unknown,
+      options: { onChatIdResolved?: (chatId: string) => void }
+    ) => {
+      // useChat's new-chat URL contract: the surface's callback, else the chat path.
+      admitted.push((chatId) => {
+        if (options.onChatIdResolved) return options.onChatIdResolved(chatId)
+        window.history.replaceState(null, '', `/o/organization-a/chat/${chatId}`)
+      })
+      return {
+        messages: [{ id: 'sent', role: 'user', content: 'Hello' }],
+        resources: [],
+        isChatHistoryPending: false,
+        sendMessage: mocks.send,
+      }
+    }
   )
-  expect(composerProps().value).toBe('')
+  const show = (requestMode: 'agent' | 'assistant', active: boolean) =>
+    act(async () =>
+      renderHome(
+        <OrganizationConversation requestMode={requestMode} active={active} />,
+        window.location.search
+      )
+    )
+  const location = () => `${window.location.pathname}${window.location.search}`
+
+  await show('agent', false)
+  await act(async () => admitted.at(-1)?.('agent-chat'))
+  expect(location()).toBe('/o/organization-a/home?mode=search&q=Launch')
+  await show('agent', true)
+  expect(location()).toBe('/o/organization-a/chat/agent-chat?q=Launch&mode=agent')
+
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  window.history.replaceState(null, '', '/o/organization-a/home?mode=agent')
+  await show('assistant', false)
+  await act(async () => admitted.at(-1)?.('assistant-chat'))
+  expect(location()).toBe('/o/organization-a/home?mode=agent')
+  await show('assistant', true)
+  expect(location()).toBe('/o/organization-a/search/chat/assistant-chat?mode=assistant')
+  window.history.replaceState(null, '', '/')
 })

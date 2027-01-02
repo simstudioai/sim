@@ -539,14 +539,14 @@ describe('durable Slack Search turns in PostgreSQL', () => {
     const chat = await resolveSlackSearchChat(principal(input), input)
     await db.update(copilotChats).set({ organizationId: null }).where(eq(copilotChats.id, chat.id))
     await expect(resolveSlackSearchChat(principal(input), input)).rejects.toThrow(
-      'no longer available'
+      'Conversation not found'
     )
     await db
       .update(copilotChats)
       .set({ organizationId, deletedAt: new Date() })
       .where(eq(copilotChats.id, chat.id))
     await expect(resolveSlackSearchChat(principal(input), input)).rejects.toThrow(
-      'no longer available'
+      'Conversation not found'
     )
   })
 })

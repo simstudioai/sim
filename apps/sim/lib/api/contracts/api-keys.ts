@@ -49,7 +49,6 @@ const apiKeySchema = apiKeyMetadataSchema.extend({
 })
 
 export type ApiKey = z.output<typeof apiKeyListItemSchema>
-export type CreatedApiKey = z.output<typeof apiKeySchema>
 
 /**
  * A creation-time expiry, or `null` (and absent) for a key that never expires.
@@ -120,6 +119,12 @@ export const listPersonalApiKeysContract = defineRouteContract({
       keys: z.array(apiKeyListItemSchema),
       /** The scopes the caller may put on a new key. Defaulted for an old server during rollout. */
       availableScopes: z.array(personalApiKeyScopeSchema).default([...GENERAL_API_SCOPES]),
+      /**
+       * Whether a General API key would work in at least one workspace the caller can reach: one
+       * that allows personal keys under a group that does not withhold them. Defaulted for an old
+       * server during rollout.
+       */
+      generalApiUsable: z.boolean().default(true),
     }),
   },
 })
@@ -248,12 +253,14 @@ export const listOrganizationApiKeysContract = defineRouteContract({
   },
 })
 
+export const ORGANIZATION_API_KEY_NAME_MAX_LENGTH = 100
+
 export const createOrganizationApiKeyContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/api-keys',
   params: organizationApiKeyParamsSchema,
   body: z.object({
-    name: z.string().trim().min(1, 'Name is required').max(100),
+    name: z.string().trim().min(1, 'Name is required').max(ORGANIZATION_API_KEY_NAME_MAX_LENGTH),
     scopes: scopeListSchema(organizationApiKeyScopeSchema),
     expiresAt: apiKeyExpiresAtInputSchema,
   }),

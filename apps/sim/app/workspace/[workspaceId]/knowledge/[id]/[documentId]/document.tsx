@@ -1,39 +1,47 @@
 'use client'
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Badge, ChipCombobox, ChipConfirmModal, chipContentLabelClass, cn } from '@sim/emcn'
 import {
-  ChevronDown,
-  ChevronUp,
-  Database,
-  FileText,
-  FileX,
-  Pencil,
-  Plus,
-  TagIcon,
-  Trash,
-  TriangleAlert,
-} from '@sim/emcn/icons'
+  ChipConfirmModal,
+  chipContentLabelClass,
+  ChipDropdown,
+  type ChipDropdownOption,
+  cn,
+  OverflowText,
+  toast,
+} from '@sim/emcn'
+import { ChevronDown, ChevronUp, FileText, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { truncate } from '@sim/utils/string'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { EmptyState } from '@/components/empty-state/empty-state'
-import { getDocumentIcon } from '@/components/icons/document-icons'
+import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
+import { LoadingStatus } from '@/components/ui'
+import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
+import { toastError } from '@/lib/api/client/error-toast'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
+import { countLabel } from '@/lib/core/utils/count-label'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
-import { formatTokenCount } from '@/lib/tokenization'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import {
   folderBreadcrumbItems,
   FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
-import type {
-  BreadcrumbItem,
-  ResourceAction,
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
@@ -46,16 +54,24 @@ import {
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import type {
   PaginationConfig,
-  ResourceColumn,
   ResourceRow,
   SelectableConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
+import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import {
-  EMPTY_CELL_PLACEHOLDER,
-  Resource,
-} from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { ResourceNotFound } from '@/app/workspace/[workspaceId]/components/resource/resource-not-found'
+  copyWithToast,
+  deleteAction,
+  renameAction,
+  tagsAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
+import {
+  CHUNK_COLUMNS,
+  CHUNKS_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/chunk-columns'
 import {
   ChunkContextMenu,
   DeleteChunkModal,
@@ -65,10 +81,11 @@ import {
   documentChunkSortParams,
   documentParsers,
   documentUrlKeys,
+  type EnabledFilter,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/search-params'
-import { ActionBar } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/action-bar'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { KnowledgeSelectionActions } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/selection-actions'
+import { EnabledStatusText } from '@/app/workspace/[workspaceId]/knowledge/components/enabled-status-text'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useDocument, useDocumentChunks, useKnowledgeBase } from '@/hooks/kb/use-knowledge'
 import {
   useBulkChunkOperation,
@@ -79,9 +96,9 @@ import {
 } from '@/hooks/queries/kb/knowledge'
 import { useBeforeUnloadWhile } from '@/hooks/use-before-unload-while'
 import { useContextMenu } from '@/hooks/use-context-menu'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useInlineRename } from '@/hooks/use-inline-rename'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
 
 const logger = createLogger('Document')
@@ -107,27 +124,15 @@ const prefetchChunkEditor = () => {
  */
 const CHUNK_SEARCH_DEBOUNCE_MS = 200 as const
 
+const NO_CHANGES_REASON = 'No changes to save'
+
+const ENABLED_FILTER_OPTIONS: ChipDropdownOption<EnabledFilter>[] = [
+  { value: 'all', label: 'All' },
+  { value: 'enabled', label: 'Enabled' },
+  { value: 'disabled', label: 'Disabled' },
+]
+
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
-
-interface UnsavedChangesModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onDiscard: () => void
-}
-
-function UnsavedChangesModal({ open, onOpenChange, onDiscard }: UnsavedChangesModalProps) {
-  return (
-    <ChipConfirmModal
-      open={open}
-      onOpenChange={onOpenChange}
-      srTitle='Unsaved changes'
-      title='Unsaved changes'
-      text='Discard your unsaved changes?'
-      dismissLabel='Keep editing'
-      confirm={{ label: 'Discard changes', onClick: onDiscard }}
-    />
-  )
-}
 
 interface DocumentProps {
   knowledgeBaseId: string
@@ -154,8 +159,8 @@ function truncateContent(content: string, maxLength = 150, searchQuery = ''): st
         const end = Math.min(content.length, start + maxLength)
 
         let result = content.substring(start, end)
-        if (start > 0) result = `...${result}`
-        if (end < content.length) result = `${result}...`
+        if (start > 0) result = `…${result}`
+        if (end < content.length) result = `${result}…`
         return result
       }
     }
@@ -164,47 +169,8 @@ function truncateContent(content: string, maxLength = 150, searchQuery = ''): st
   return truncate(content, maxLength)
 }
 
-const CHUNK_COLUMNS: ResourceColumn[] = [
-  { id: 'content', header: 'Content' },
-  { id: 'index', header: 'Index', widthMultiplier: 0.6 },
-  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.6 },
-  { id: 'status', header: 'Status', widthMultiplier: 0.75 },
-]
-
 /** Stable identity for the error branch's empty row set. */
 const EMPTY_CHUNK_ROWS: ResourceRow[] = []
-
-/** Longer than this and a server message pushes the frame taller than the table body. */
-const ERROR_MESSAGE_MAX_LENGTH = 160
-
-interface ChunkLoadErrorProps {
-  message: string
-  /**
-   * Which read failed. A failed search leaves the loaded chunks intact, so saying the
-   * chunks could not be loaded would be untrue — it is the search that did not run.
-   */
-  kind: 'load' | 'search'
-}
-
-/**
- * A failed read, drawn where the rows would have been.
- *
- * The table keeps its chrome and its controls — the headers still render, and the search
- * box stays so a search that triggered the failure can be cleared. Only the body says
- * what went wrong, instead of the page going silently blank.
- *
- * Tinted with the error token: at the muted weight the other empty states use, a failure
- * is indistinguishable from "nothing here yet", which is the confusion this exists to end.
- */
-function ChunkLoadError({ message, kind }: ChunkLoadErrorProps) {
-  return (
-    <EmptyState
-      graphic={<TriangleAlert className='size-[24px] text-[var(--text-error)]' />}
-      title={kind === 'search' ? 'Search failed' : 'Failed to load chunks'}
-      description={truncate(message, ERROR_MESSAGE_MAX_LENGTH)}
-    />
-  )
-}
 
 export function Document({
   knowledgeBaseId,
@@ -225,11 +191,21 @@ export function Document({
   ] = useQueryStates(documentParsers, documentUrlKeys)
   const userPermissions = useUserPermissionsContext()
 
-  const { knowledgeBase } = useKnowledgeBase(knowledgeBaseId)
-  const { document: documentData, error: documentError } = useDocument(knowledgeBaseId, documentId)
+  const {
+    knowledgeBase,
+    error: knowledgeBaseError,
+    isFetching: isFetchingKnowledgeBase,
+    refresh: refreshKnowledgeBase,
+  } = useKnowledgeBase(knowledgeBaseId)
+  const documentQuery = useDocument(knowledgeBaseId, documentId)
+  const {
+    document: documentData,
+    error: documentError,
+    isNotFound: isDocumentNotFound,
+  } = documentQuery
 
   /** The base's folder trail, so this route's header matches the base's and the list's. */
-  const { ancestors: folderChain } = useFolderAncestors({
+  const { ancestors: folderChain, foldersSettled } = useFolderAncestors({
     resourceType: 'knowledge_base',
     workspaceId,
     folderId: knowledgeBase?.folderId,
@@ -249,39 +225,23 @@ export function Document({
     { debounceMs: CHUNK_SEARCH_DEBOUNCE_MS }
   )
   /** Raw URL value drives the input; the chunk search query always sees it trimmed. */
-  const debouncedSearchQuery = useDebounce(searchQuery, CHUNK_SEARCH_DEBOUNCE_MS).trim()
+  const debouncedSearchQuery = useSearchFilterValue(searchQuery, CHUNK_SEARCH_DEBOUNCE_MS).trim()
   const {
     activeSort,
     onSort: onSortColumn,
     onClear: onClearSort,
   } = useUrlSort(documentChunkSortParams, documentUrlKeys)
 
-  /** Multi-select UI view of the scalar `enabled` param (`all` ↔ nothing selected). */
-  const enabledFilter = useMemo<string[]>(
-    () => (enabledFilterParam === 'all' ? [] : [enabledFilterParam]),
-    [enabledFilterParam]
-  )
-
-  /**
-   * Collapses the dropdown's multi-select values to the scalar param (one value
-   * filters; none or both mean `all`) and resets `page` in the same write so a
-   * filter change always lands on the first page.
-   */
-  const setEnabledFilter = useCallback(
-    (values: string[]) => {
-      void setDocumentParams({
-        enabled: values.length === 1 ? (values[0] as 'enabled' | 'disabled') : null,
-        page: null,
-      })
-    },
-    [setDocumentParams]
-  )
-
   const {
     chunks: initialChunks,
     currentPage: initialPage,
     totalPages: initialTotalPages,
     error: initialError,
+    isBlocked: isChunksBlocked,
+    isLoading: isLoadingChunks,
+    isPlaceholderData: isPlaceholderChunks,
+    isFetching: isFetchingChunks,
+    refetch: refetchChunks,
     updateChunk: initialUpdateChunk,
   } = useDocumentChunks(
     knowledgeBaseId,
@@ -299,7 +259,7 @@ export function Document({
     activeSort?.direction
   )
 
-  const { data: searchResults = [], error: searchQueryError } = useDocumentChunkSearchQuery(
+  const chunkSearch = useDocumentChunkSearchQuery(
     {
       knowledgeBaseId,
       documentId,
@@ -309,10 +269,16 @@ export function Document({
       enabled: Boolean(debouncedSearchQuery),
     }
   )
+  const {
+    error: searchQueryError,
+    isPlaceholderData: isPlaceholderSearch,
+    isFetching: isFetchingSearch,
+    refetch: refetchSearch,
+  } = chunkSearch
+  const isSearchBlocked = isBlockingQueryError(chunkSearch)
+  const searchData = readableData(chunkSearch)
 
-  const searchError = searchQueryError ? getErrorMessage(searchQueryError) : null
-
-  const [selectedChunks, setSelectedChunks] = useState<Set<string>>(() => new Set())
+  const searchResults = searchData ?? []
 
   /**
    * Inline editor state. The open chunk is sourced directly from the URL `chunk`
@@ -337,7 +303,8 @@ export function Document({
   saveStatusRef.current = saveStatus
 
   const isSearching = debouncedSearchQuery.length > 0
-  const showingSearch = isSearching && searchQuery.trim().length > 0 && searchResults.length > 0
+  /** A search that matched nothing still shows its (empty) result, never the unfiltered list. */
+  const showingSearch = isSearching && searchQuery.trim().length > 0 && searchData !== undefined
   const SEARCH_PAGE_SIZE = 50
   const maxSearchPages = Math.ceil(searchResults.length / SEARCH_PAGE_SIZE)
   const searchCurrentPage =
@@ -376,6 +343,9 @@ export function Document({
 
   const [chunkToDelete, setChunkToDelete] = useState<ChunkData | null>(null)
   const [showDeleteDocumentDialog, setShowDeleteDocumentDialog] = useState(false)
+  const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false)
+  /** Kept after the confirm closes so its title holds through the exit; every open sets it. */
+  const [chunksToDelete, setChunksToDelete] = useState<ChunkData[]>([])
   const [contextMenuChunkId, setContextMenuChunkId] = useState<string | null>(null)
   /**
    * The id, not the row: the chunk list polls while a document processes, and a menu that
@@ -386,8 +356,8 @@ export function Document({
     : null
 
   const { mutate: updateChunkMutation } = useUpdateChunk()
-  const { mutate: deleteDocumentMutation, isPending: isDeletingDocument } = useDeleteDocument()
-  const { mutate: bulkChunkMutation, isPending: isBulkOperating } = useBulkChunkOperation()
+  const { mutateAsync: deleteDocument } = useDeleteDocument()
+  const { mutateAsync: bulkChunkMutation, isPending: isBulkOperating } = useBulkChunkOperation()
   const { mutateAsync: updateDocumentMutation } = useUpdateDocument()
 
   const docRename = useInlineRename({
@@ -403,20 +373,18 @@ export function Document({
   } = useContextMenu()
 
   const isConnectorDocument = Boolean(documentData?.connectorId)
+  const chunksReadOnly = !userPermissions.hasEditRole || isConnectorDocument
   const effectiveDocumentName = documentData?.filename || documentName || 'Document'
   /**
-   * Breadcrumb labels. Fall back to the canonical '…' placeholder while names
+   * Breadcrumb labels. Fall back to the canonical `PENDING_CRUMB_LABEL` placeholder while names
    * load (mirroring loading.tsx) instead of the generic "Knowledge Base" /
    * "Document" labels used elsewhere.
    */
-  const knowledgeBaseCrumbLabel = knowledgeBase?.name || knowledgeBaseName || '…'
-  const documentCrumbLabel = documentData?.filename || documentName || '…'
-  const ConnectorIcon = documentData?.connectorType
-    ? CONNECTOR_META_REGISTRY[documentData.connectorType]?.icon
-    : null
-  const DocumentIcon =
-    ConnectorIcon || getDocumentIcon(documentData?.mimeType ?? '', effectiveDocumentName)
+  const knowledgeBaseCrumbLabel = knowledgeBase?.name || knowledgeBaseName || PENDING_CRUMB_LABEL
+  const documentCrumbLabel = documentData?.filename || documentName || PENDING_CRUMB_LABEL
   const isCompleted = documentData?.processingStatus === 'completed'
+  /** The chunk list's search, checkbox lane and actions lane, also kept while the document loads so nothing shifts when it arrives. */
+  const showsChunkControls = isCompleted || !documentData
   /** A completed image with no chunks held nothing searchable, such as a logo or an icon. */
   const isImageWithNothingToIndex =
     isCompleted && documentData.mimeType.startsWith('image/') && documentData.chunkCount === 0
@@ -430,10 +398,25 @@ export function Document({
    * before it queries anything. That is the document's state, not a failure, and
    * `chunkRows` already renders a row saying which state it is in.
    */
-  const chunkError = isCompleted ? initialError || searchError : null
-  const canEdit = userPermissions.canEdit === true
+  const chunkError = isCompleted ? (initialError ?? searchQueryError ?? null) : null
+  const isChunkViewBlocked = isCompleted && (isChunksBlocked || isSearchBlocked)
 
   const isInEditorView = selectedChunkId !== null || isCreatingNewChunk
+
+  /** No checkboxes for a reader or a synced document, whose chunks nobody here can change. */
+  const canSelectChunks = showsChunkControls && userPermissions.hasEditRole && !isConnectorDocument
+  const visibleChunkIds = useMemo(() => displayChunks.map((chunk) => chunk.id), [displayChunks])
+  const {
+    selectedRowIds: selectedChunks,
+    selectable: chunkSelectable,
+    replaceSelection,
+    clearSelection,
+  } = useResourceRowSelection({
+    visibleRowIds: visibleChunkIds,
+    isKeyboardBlocked: () =>
+      !canSelectChunks || !documentData || isChunkViewBlocked || isInEditorView,
+    onDeleteSelected: () => handleBulkDelete(),
+  })
 
   const currentChunkIndex = selectedChunkId
     ? displayChunks.findIndex((chunk) => chunk.id === selectedChunkId)
@@ -505,7 +488,7 @@ export function Document({
   useEffect(() => {
     if (!isInEditorView) return
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+      if (matchesShortcut(e, 's')) {
         e.preventDefault()
         handleSaveEvent()
       }
@@ -613,15 +596,12 @@ export function Document({
     (last: BreadcrumbItem, onDocumentClick?: () => void): BreadcrumbItem[] =>
       folderBreadcrumbItems({
         rootLabel: FOLDERED_RESOURCE_HEADERS.knowledge_base.rootLabel,
-        rootIcon: FOLDERED_RESOURCE_HEADERS.knowledge_base.rootIcon,
         breadcrumbs: folderChain,
         onNavigate: handleNavToFolder,
         trailing: [
-          { label: knowledgeBaseCrumbLabel, icon: Database, onClick: handleNavToKBDetail },
+          { label: knowledgeBaseCrumbLabel, onClick: handleNavToKBDetail },
           /** Omitted when the document IS the last crumb — you are already on it. */
-          ...(onDocumentClick
-            ? [{ label: documentCrumbLabel, icon: DocumentIcon, onClick: onDocumentClick }]
-            : []),
+          ...(onDocumentClick ? [{ label: documentCrumbLabel, onClick: onDocumentClick }] : []),
           last,
         ],
       }),
@@ -631,7 +611,6 @@ export function Document({
       handleNavToKBDetail,
       knowledgeBaseCrumbLabel,
       documentCrumbLabel,
-      DocumentIcon,
     ]
   )
 
@@ -643,11 +622,16 @@ export function Document({
   const handleShowDeleteDoc = useCallback(() => setShowDeleteDocumentDialog(true), [])
   const handleClearSelectedChunk = useCallback(() => setSelectedChunkId(null), [setSelectedChunkId])
 
+  /** The trail lands in one piece: the leaf waits for the document, its base and the folders. */
+  const trailReady =
+    documentData != null &&
+    knowledgeBase != null &&
+    (knowledgeBase.folderId == null || foldersSettled)
+
   const breadcrumbs = useMemo<BreadcrumbItem[]>(
     () =>
       documentTrail({
-        label: documentCrumbLabel,
-        icon: DocumentIcon,
+        label: trailReady ? documentCrumbLabel : PENDING_CRUMB_LABEL,
         editing: docRename.editingId
           ? {
               isEditing: true,
@@ -655,34 +639,33 @@ export function Document({
               onChange: docRename.setEditValue,
               onSubmit: docRename.submitRename,
               onCancel: docRename.cancelRename,
-              disabled: docRename.isSaving,
+              saving: docRename.isSaving,
             }
           : undefined,
-        dropdownItems: [
-          ...(userPermissions.canEdit
-            ? [
-                { label: 'Rename', icon: Pencil, onClick: handleStartDocRename },
-                { label: 'Tags', icon: TagIcon, onClick: handleShowTags },
-                { label: 'Delete', icon: Trash, onClick: handleShowDeleteDoc },
-              ]
-            : []),
-        ],
       }),
     [
       documentTrail,
+      trailReady,
       documentCrumbLabel,
-      DocumentIcon,
       docRename.editingId,
       docRename.editValue,
       docRename.setEditValue,
       docRename.submitRename,
       docRename.cancelRename,
       docRename.isSaving,
-      userPermissions.canEdit,
-      handleStartDocRename,
-      handleShowTags,
-      handleShowDeleteDoc,
     ]
+  )
+
+  const trailActions = useMemo(
+    (): SettingsAction[] =>
+      userPermissions.hasEditRole
+        ? [
+            renameAction(handleStartDocRename),
+            tagsAction(handleShowTags),
+            deleteAction(handleShowDeleteDoc),
+          ]
+        : [],
+    [userPermissions.hasEditRole, handleStartDocRename, handleShowTags, handleShowDeleteDoc]
   )
 
   const handleNewChunk = useCallback(() => {
@@ -727,81 +710,54 @@ export function Document({
     [goToPage, totalPages, setSelectedChunkId]
   )
 
-  const createAction = useMemo(
-    () => ({
-      label: 'New chunk',
-      onClick: handleNewChunk,
-      disabled:
-        documentData?.processingStatus === 'failed' ||
-        !userPermissions.canEdit ||
-        isConnectorDocument,
-    }),
-    [handleNewChunk, documentData?.processingStatus, userPermissions.canEdit, isConnectorDocument]
-  )
-
-  const searchConfig: SearchConfig | undefined = isCompleted
+  const searchConfig: SearchConfig | undefined = showsChunkControls
     ? {
         value: searchQuery,
         onChange: handleSearchChange,
-        placeholder: 'Search chunks...',
+        placeholder: CHUNKS_SEARCH_PLACEHOLDER,
       }
     : undefined
 
-  const enabledDisplayLabel =
-    enabledFilter.length === 0 ? 'All' : enabledFilter[0] === 'enabled' ? 'Enabled' : 'Disabled'
+  /** Sets the status filter and returns to the first page in the same write. */
+  const setEnabledFilter = useCallback(
+    (enabled: EnabledFilter) => {
+      void setDocumentParams({ enabled: enabled === 'all' ? null : enabled, page: null })
+      clearSelection()
+    },
+    [setDocumentParams, clearSelection]
+  )
 
   const filterContent = useMemo(
     () => (
-      <ResourceFilterPanel>
-        <ResourceFilterSection
-          label='Status'
-          labelClassName='text-[var(--text-secondary)] text-caption'
-        >
-          <ChipCombobox
-            options={[
-              { value: 'enabled', label: 'Enabled' },
-              { value: 'disabled', label: 'Disabled' },
-            ]}
-            multiSelect
-            multiSelectValues={enabledFilter}
-            onMultiSelectChange={(values) => {
-              setEnabledFilter(values)
-              setSelectedChunks(new Set())
-            }}
-            overlayLabel={enabledDisplayLabel}
-            overlayContent={enabledDisplayLabel}
-            showAllOption
-            allOptionLabel='All'
-            className='w-full'
+      <ResourceFilterPanel
+        onClear={enabledFilterParam !== 'all' ? () => setEnabledFilter('all') : undefined}
+      >
+        <ResourceFilterSection label='Status'>
+          <ChipDropdown
+            aria-label='Status'
+            options={ENABLED_FILTER_OPTIONS}
+            value={enabledFilterParam}
+            onChange={setEnabledFilter}
+            align='start'
+            fullWidth
           />
         </ResourceFilterSection>
-        {enabledFilter.length > 0 && (
-          <button
-            type='button'
-            onClick={() => {
-              setEnabledFilter([])
-              setSelectedChunks(new Set())
-            }}
-            className='flex h-[32px] w-full items-center justify-center rounded-md text-caption text-[var(--text-secondary)] transition-colors hover-hover:bg-[var(--surface-active)]'
-          >
-            Clear all filters
-          </button>
-        )}
       </ResourceFilterPanel>
     ),
-    [enabledFilter, setEnabledFilter]
+    [enabledFilterParam, setEnabledFilter]
   )
 
   const filterTags: FilterTag[] = useMemo(
     () =>
-      enabledFilter.map((value) => ({
-        label: `Status: ${value === 'enabled' ? 'Enabled' : 'Disabled'}`,
-        onRemove: () => {
-          setEnabledFilter(enabledFilter.filter((v) => v !== value))
-          setSelectedChunks(new Set())
-        },
-      })),
-    [enabledFilter, setEnabledFilter]
+      enabledFilterParam === 'all'
+        ? []
+        : [
+            {
+              label: `Status: ${enabledFilterParam === 'enabled' ? 'Enabled' : 'Disabled'}`,
+              onRemove: () => setEnabledFilter('all'),
+            },
+          ],
+    [enabledFilterParam, setEnabledFilter]
   )
 
   const handleChunkClick = useCallback(
@@ -819,7 +775,12 @@ export function Document({
     updateChunk(chunkId, { enabled: newEnabled })
     updateChunkMutation(
       { knowledgeBaseId, documentId, chunkId, enabled: newEnabled },
-      { onError: () => updateChunk(chunkId, { enabled: chunk.enabled }) }
+      {
+        onError: (error) => {
+          updateChunk(chunkId, { enabled: chunk.enabled })
+          toastError(newEnabled ? "Couldn't enable chunk" : "Couldn't disable chunk", error)
+        },
+      }
     )
   }
 
@@ -829,93 +790,71 @@ export function Document({
   }
 
   const handleCloseDeleteModal = () => {
-    if (chunkToDelete) {
-      setSelectedChunks((prev) => {
-        const newSet = new Set(prev)
-        newSet.delete(chunkToDelete.id)
-        return newSet
-      })
+    if (chunkToDelete && selectedChunks.has(chunkToDelete.id)) {
+      replaceSelection([...selectedChunks].filter((chunkId) => chunkId !== chunkToDelete.id))
     }
     setChunkToDelete(null)
   }
 
-  const handleSelectChunk = (chunkId: string, checked: boolean) => {
-    setSelectedChunks((prev) => {
-      const newSet = new Set(prev)
-      if (checked) {
-        newSet.add(chunkId)
-      } else {
-        newSet.delete(chunkId)
-      }
-      return newSet
-    })
-  }
-
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedChunks(new Set(displayChunks.map((chunk: ChunkData) => chunk.id)))
-    } else {
-      setSelectedChunks(new Set())
-    }
-  }
-
-  const handleDeleteDocument = () => {
+  const handleDeleteDocument = async () => {
     if (!documentData) return
-
-    deleteDocumentMutation(
-      { knowledgeBaseId, documentId },
-      {
-        onSuccess: () => {
-          router.push(`/workspace/${workspaceId}/knowledge/${knowledgeBaseId}`)
-        },
-      }
-    )
+    await deleteDocument({ knowledgeBaseId, documentId })
+    router.push(`/workspace/${workspaceId}/knowledge/${knowledgeBaseId}`)
   }
 
-  const performBulkChunkOperation = (
+  const performBulkChunkOperation = async (
     operation: 'enable' | 'disable' | 'delete',
     chunks: ChunkData[]
   ) => {
     if (chunks.length === 0) return
 
-    bulkChunkMutation(
-      {
-        knowledgeBaseId,
-        documentId,
-        operation,
-        chunkIds: chunks.map((chunk) => chunk.id),
-      },
-      {
-        onSuccess: (result) => {
-          if (operation !== 'delete' && result.errorCount === 0) {
-            chunks.forEach((chunk) => {
-              updateChunk(chunk.id, { enabled: operation === 'enable' })
-            })
-          }
-          logger.info(`Successfully ${operation}d ${result.successCount} chunks`)
-          setSelectedChunks(new Set())
-        },
-      }
+    const result = await bulkChunkMutation({
+      knowledgeBaseId,
+      documentId,
+      operation,
+      chunkIds: chunks.map((chunk) => chunk.id),
+    })
+    if (operation !== 'delete' && result.errorCount === 0) {
+      chunks.forEach((chunk) => {
+        updateChunk(chunk.id, { enabled: operation === 'enable' })
+      })
+    }
+    logger.info('Bulk chunk operation finished', {
+      operation,
+      successCount: result.successCount,
+      errorCount: result.errorCount,
+    })
+    if (result.errorCount > 0) {
+      toast.error(`Couldn't ${operation} ${countLabel(result.errorCount, 'chunk')}`)
+    }
+    clearSelection()
+  }
+
+  const toggleChunks = (operation: 'enable' | 'disable', chunks: ChunkData[]) => {
+    performBulkChunkOperation(operation, chunks).catch((error) =>
+      toastError(`Couldn't ${operation} chunks`, error)
     )
   }
 
   const handleBulkEnable = () => {
-    const chunksToEnable = displayChunks.filter(
-      (chunk) => selectedChunks.has(chunk.id) && !chunk.enabled
+    toggleChunks(
+      'enable',
+      displayChunks.filter((chunk) => selectedChunks.has(chunk.id) && !chunk.enabled)
     )
-    performBulkChunkOperation('enable', chunksToEnable)
   }
 
   const handleBulkDisable = () => {
-    const chunksToDisable = displayChunks.filter(
-      (chunk) => selectedChunks.has(chunk.id) && chunk.enabled
+    toggleChunks(
+      'disable',
+      displayChunks.filter((chunk) => selectedChunks.has(chunk.id) && chunk.enabled)
     )
-    performBulkChunkOperation('disable', chunksToDisable)
   }
 
   const handleBulkDelete = () => {
-    const chunksToDelete = displayChunks.filter((chunk) => selectedChunks.has(chunk.id))
-    performBulkChunkOperation('delete', chunksToDelete)
+    const selected = displayChunks.filter((chunk) => selectedChunks.has(chunk.id))
+    if (selected.length === 0) return
+    setChunksToDelete(selected)
+    setShowBulkDeleteModal(true)
   }
 
   let enabledCount = 0
@@ -927,19 +866,15 @@ export function Document({
     }
   }
 
-  const isAllSelected = displayChunks.length > 0 && selectedChunks.size === displayChunks.length
-
   const handleChunkContextMenu = useCallback(
     (e: React.MouseEvent, rowId: string) => {
       const chunk = displayChunks.find((c) => c.id === rowId)
       if (!chunk) return
 
-      if (userPermissions.canEdit && !isConnectorDocument) {
+      if (userPermissions.hasEditRole && !isConnectorDocument) {
         const isCurrentlySelected = selectedChunks.has(chunk.id)
 
-        if (!isCurrentlySelected) {
-          setSelectedChunks(new Set([chunk.id]))
-        }
+        if (!isCurrentlySelected) replaceSelection([chunk.id])
       }
 
       setContextMenuChunkId(chunk.id)
@@ -948,13 +883,18 @@ export function Document({
     [
       displayChunks,
       selectedChunks,
+      replaceSelection,
       baseHandleContextMenu,
-      userPermissions.canEdit,
+      userPermissions.hasEditRole,
       isConnectorDocument,
     ]
   )
 
+  const cannotAddChunk = documentData?.processingStatus === 'failed' || isConnectorDocument
+
+  /** A new chunk is the only empty-space action, so anyone who can't add one gets no menu. */
   const handleEmptyContextMenu = (e: React.MouseEvent) => {
+    if (!userPermissions.hasEditRole || cannotAddChunk) return
     setContextMenuChunkId(null)
     baseHandleContextMenu(e)
   }
@@ -964,14 +904,8 @@ export function Document({
     setContextMenuChunkId(null)
   }
 
-  const selectableConfig: SelectableConfig | undefined = isCompleted
-    ? {
-        selectedIds: selectedChunks,
-        onSelectRow: handleSelectChunk,
-        onSelectAll: handleSelectAll,
-        isAllSelected,
-        disabled: !userPermissions.canEdit || isConnectorDocument,
-      }
+  const selectableConfig: SelectableConfig | undefined = canSelectChunks
+    ? { ...chunkSelectable, disabled: !documentData }
     : undefined
 
   const paginationConfig: PaginationConfig | undefined =
@@ -987,7 +921,16 @@ export function Document({
    * A failed read paged nothing, so the bar would be counting pages that were never
    * fetched. Read by the table and by the action bar's offset, which has to agree.
    */
-  const tablePagination = chunkError ? undefined : paginationConfig
+  const tablePagination = isChunkViewBlocked ? undefined : paginationConfig
+
+  const chunkListState = resourceListState({
+    rowCount: displayChunks.length,
+    isLoading: isLoadingChunks,
+    isPlaceholderData: showingSearch ? isPlaceholderSearch : isPlaceholderChunks,
+    error: chunkError,
+    search: showingSearch ? debouncedSearchQuery : '',
+    filterCount: showingSearch || enabledFilterParam === 'all' ? 0 : 1,
+  })
 
   const sortConfig: SortConfig = useMemo(
     () => ({
@@ -1031,10 +974,10 @@ export function Document({
               content: (
                 <div className='flex items-center gap-2'>
                   <FileText className='size-5 shrink-0 text-[var(--text-muted)]' />
-                  <span className='text-sm text-[var(--text-muted)] italic'>
-                    {processingStatus === 'pending' && 'Waiting to process...'}
-                    {processingStatus === 'processing' && 'Processing document...'}
-                    {processingStatus === 'failed' && 'Failed to process document'}
+                  <span className='text-[var(--text-muted)] italic'>
+                    {processingStatus === 'pending' && 'Waiting to process…'}
+                    {processingStatus === 'processing' && 'Processing document…'}
+                    {processingStatus === 'failed' && 'Processing failed'}
                     {processingStatus === 'skipped' &&
                       (processingError ? `Skipped · ${processingError}` : 'Document skipped')}
                     {!processingStatus && 'Document not ready'}
@@ -1042,9 +985,9 @@ export function Document({
                 </div>
               ),
             },
-            index: { label: EMPTY_CELL_PLACEHOLDER },
-            tokens: { label: EMPTY_CELL_PLACEHOLDER },
-            status: { label: EMPTY_CELL_PLACEHOLDER },
+            index: { label: null },
+            tokens: { label: null },
+            status: { label: null },
           },
         },
       ]
@@ -1058,26 +1001,31 @@ export function Document({
         cells: {
           content: {
             content: (
-              <span className={cn('block', chipContentLabelClass)}>
+              <OverflowText
+                label={previewContent}
+                className='block text-control text-[var(--text-primary)]'
+              >
                 <SearchHighlight text={previewContent} searchQuery={searchQuery} />
-              </span>
+              </OverflowText>
             ),
           },
           index: {
             content: (
-              <span className={cn('font-mono', chipContentLabelClass)}>{chunk.chunkIndex}</span>
+              <span
+                className={cn(
+                  'tabular-nums',
+                  chipContentLabelClass,
+                  'text-control text-[var(--text-muted)]'
+                )}
+              >
+                {chunk.chunkIndex}
+              </span>
             ),
           },
           tokens: {
-            label: formatTokenCount(chunk.tokenCount),
+            label: formatCount(chunk.tokenCount),
           },
-          status: {
-            content: (
-              <Badge variant={chunk.enabled ? 'green' : 'gray'} size='sm'>
-                {chunk.enabled ? 'Enabled' : 'Disabled'}
-              </Badge>
-            ),
-          },
+          status: { content: <EnabledStatusText enabled={chunk.enabled} /> },
         },
       }
     })
@@ -1086,8 +1034,8 @@ export function Document({
   const saveLabel =
     saveStatus === 'saving'
       ? isCreatingNewChunk
-        ? 'Creating...'
-        : 'Saving...'
+        ? 'Creating…'
+        : 'Saving…'
       : saveStatus === 'saved'
         ? isCreatingNewChunk
           ? 'Created'
@@ -1101,21 +1049,21 @@ export function Document({
             : 'Save'
 
   const newChunkBreadcrumbs = useMemo<BreadcrumbItem[]>(
-    () => documentTrail({ label: 'New chunk', terminal: true }, handleBackAttempt),
+    () => documentTrail({ label: 'New chunk' }, handleBackAttempt),
     [documentTrail, handleBackAttempt]
   )
 
   const editChunkBreadcrumbs = useMemo<BreadcrumbItem[]>(
     () =>
       documentTrail(
-        { label: selectedChunk ? `Chunk #${selectedChunk.chunkIndex}` : '', terminal: true },
+        { label: selectedChunk ? `Chunk #${selectedChunk.chunkIndex}` : '' },
         handleBackAttempt
       ),
     [documentTrail, handleBackAttempt, selectedChunk]
   )
 
   const loadingBreadcrumbs = useMemo<BreadcrumbItem[]>(
-    () => documentTrail({ label: '…', terminal: true }, handleClearSelectedChunk),
+    () => documentTrail({ label: PENDING_CRUMB_LABEL }, handleClearSelectedChunk),
     [documentTrail, handleClearSelectedChunk]
   )
 
@@ -1130,65 +1078,120 @@ export function Document({
     [handleNavigateChunk]
   )
 
-  const createActions = useMemo<ResourceAction[]>(
+  const createActions = useMemo<SettingsAction[]>(
     () => [
       {
-        text: saveLabel,
+        id: 'save',
+        label: saveLabel,
         onSelect: handleSaveClick,
+        shortcut: formatShortcut('S'),
         disabled: !isDirty || saveStatus === 'saving',
+        disabledReason: saveStatus === 'saving' ? undefined : NO_CHANGES_REASON,
       },
     ],
     [saveLabel, handleSaveClick, isDirty, saveStatus]
   )
 
-  const editorActions = useMemo<ResourceAction[]>(() => {
-    const actions: ResourceAction[] = [
-      {
-        text: 'Previous chunk',
-        icon: ChevronUp,
-        onSelect: handleNavigatePrev,
-        disabled: !canNavigatePrev,
-      },
-      {
-        text: 'Next chunk',
-        icon: ChevronDown,
-        onSelect: handleNavigateNextChunk,
-        disabled: !canNavigateNext,
-      },
+  /** Where an open chunk's Tokenizer and token count sit on its control bar, before Save. */
+  const [chunkStatusElement, setChunkStatusElement] = useState<HTMLElement | null>(null)
+  const chunkStatusSlot = useMemo(
+    () => <div ref={setChunkStatusElement} className='contents' />,
+    []
+  )
+
+  /** Previous and Next lead the open chunk's control bar; Save ends it. */
+  const chunkNavigation = useMemo(
+    () => (
+      <>
+        <SettingsActionChip
+          action={{
+            label: 'Previous chunk',
+            icon: ChevronUp,
+            onSelect: handleNavigatePrev,
+            disabled: !canNavigatePrev,
+            disabledReason: 'Already first',
+          }}
+          mobileIconOnly
+          edge='start'
+        />
+        <SettingsActionChip
+          action={{
+            label: 'Next chunk',
+            icon: ChevronDown,
+            onSelect: handleNavigateNextChunk,
+            disabled: !canNavigateNext,
+            disabledReason: 'Already last',
+          }}
+          mobileIconOnly
+        />
+      </>
+    ),
+    [handleNavigatePrev, canNavigatePrev, handleNavigateNextChunk, canNavigateNext]
+  )
+
+  const editorActions = useMemo<SettingsAction[]>(
+    () =>
+      userPermissions.hasEditRole && !isConnectorDocument
+        ? [
+            {
+              id: 'save',
+              label: saveLabel,
+              onSelect: handleSaveClick,
+              shortcut: formatShortcut('S'),
+              disabled: !isDirty || saveStatus === 'saving',
+              disabledReason: saveStatus === 'saving' ? undefined : NO_CHANGES_REASON,
+            },
+          ]
+        : [],
+    [
+      userPermissions.hasEditRole,
+      isConnectorDocument,
+      saveLabel,
+      handleSaveClick,
+      isDirty,
+      saveStatus,
     ]
-    if (canEdit && !isConnectorDocument) {
-      actions.push({
-        text: saveLabel,
-        onSelect: handleSaveClick,
-        disabled: !isDirty || saveStatus === 'saving',
-      })
-    }
-    return actions
-  }, [
-    handleNavigatePrev,
-    canNavigatePrev,
-    handleNavigateNextChunk,
-    canNavigateNext,
-    canEdit,
-    isConnectorDocument,
-    saveLabel,
-    handleSaveClick,
-    isDirty,
-    saveStatus,
-  ])
+  )
 
   /**
    * Ahead of the editor branches on purpose — `selectedChunkId` renders the chunk editor
    * without checking for a document, so a document that failed to load has to
    * short-circuit before it. Mirrors the base page's 'not found' screen one level up.
    */
+  if (isDocumentNotFound) {
+    return <ErrorShell title='Document not found' />
+  }
+
+  const loadErrors = (
+    <>
+      {documentError && <QueryLoadError query={documentQuery} fallback="Couldn't load document" />}
+      {knowledgeBaseError && (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(knowledgeBaseError, "Couldn't load knowledge base")}
+          isRetrying={isFetchingKnowledgeBase}
+          onRetry={() => void refreshKnowledgeBase()}
+        />
+      )}
+      {chunkError && (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(
+            chunkError,
+            initialError ? "Couldn't load chunks" : "Couldn't search chunks"
+          )}
+          isRetrying={initialError ? isFetchingChunks : isFetchingSearch}
+          onRetry={() => void (initialError ? refetchChunks() : refetchSearch())}
+        />
+      )}
+    </>
+  )
+
   if (documentError && !documentData) {
     return (
-      <ResourceNotFound
-        icon={FileX}
-        title='Document not found'
-        description='This document may have been deleted or moved'
-      />
+      <Resource>
+        <Resource.Header breadcrumbs={loadingBreadcrumbs} />
+        <Resource.Options inert />
+        {loadErrors}
+      </Resource>
     )
   }
 
@@ -1196,11 +1199,9 @@ export function Document({
     return (
       <>
         <Resource>
-          <Resource.Header
-            icon={FileText}
-            breadcrumbs={newChunkBreadcrumbs}
-            actions={createActions}
-          />
+          <Resource.Header breadcrumbs={newChunkBreadcrumbs} />
+          <Resource.Options trailing={chunkStatusSlot} actions={createActions} />
+          {loadErrors}
           <ChunkEditor
             key='new-chunk'
             mode='create'
@@ -1212,6 +1213,7 @@ export function Document({
             onSaveStatusChange={setSaveStatus}
             saveRef={saveRef}
             onCreated={handleChunkCreated}
+            statusSlot={chunkStatusElement}
           />
         </Resource>
 
@@ -1228,10 +1230,10 @@ export function Document({
     if (!selectedChunk || !documentData) {
       return (
         <Resource>
-          <Resource.Header icon={FileText} breadcrumbs={loadingBreadcrumbs} />
-          <div className='flex flex-1 items-center justify-center'>
-            <span className='text-sm text-[var(--text-muted)]'>Loading chunk...</span>
-          </div>
+          <Resource.Header breadcrumbs={loadingBreadcrumbs} />
+          <Resource.Options inert aside={chunkNavigation} />
+          {loadErrors}
+          {isChunkViewBlocked ? null : <LoadingStatus>Loading chunk…</LoadingStatus>}
         </Resource>
       )
     }
@@ -1239,21 +1241,24 @@ export function Document({
     return (
       <>
         <Resource>
-          <Resource.Header
-            icon={FileText}
-            breadcrumbs={editChunkBreadcrumbs}
+          <Resource.Header breadcrumbs={editChunkBreadcrumbs} />
+          <Resource.Options
+            aside={chunkNavigation}
+            trailing={chunkStatusSlot}
             actions={editorActions}
           />
+          {loadErrors}
           <ChunkEditor
             key={selectedChunk.id}
             chunk={selectedChunk}
             document={documentData}
             knowledgeBaseId={knowledgeBaseId}
-            canEdit={canEdit && !isConnectorDocument}
+            canEdit={userPermissions.hasEditRole && !isConnectorDocument}
             maxChunkSize={knowledgeBase?.chunkingConfig?.maxSize}
             onDirtyChange={setIsDirty}
             onSaveStatusChange={setSaveStatus}
             saveRef={saveRef}
+            statusSlot={chunkStatusElement}
           />
         </Resource>
 
@@ -1266,48 +1271,70 @@ export function Document({
     )
   }
 
+  const newChunkAction: SettingsAction = {
+    label: 'New chunk',
+    icon: Plus,
+    onSelect: handleNewChunk,
+    onPrefetch: cannotAddChunk ? undefined : prefetchChunkEditor,
+    disabled: !documentData || cannotAddChunk,
+    disabledReason: !documentData
+      ? "The document hasn't loaded"
+      : cannotAddChunk
+        ? isConnectorDocument
+          ? 'Synced documents are read-only'
+          : 'Processing failed'
+        : undefined,
+  }
+
   return (
     <>
       <Resource onContextMenu={handleEmptyContextMenu}>
-        <Resource.Header
-          icon={FileText}
-          title={effectiveDocumentName}
-          breadcrumbs={breadcrumbs}
-          actions={[
-            {
-              text: createAction.label,
-              icon: Plus,
-              onSelect: createAction.onClick,
-              onPrefetch: createAction.disabled ? undefined : prefetchChunkEditor,
-              disabled: createAction.disabled,
-              variant: 'primary',
-            },
-          ]}
-        />
+        <Resource.Header breadcrumbs={breadcrumbs} trailActions={trailActions} />
         <Resource.Options
+          inert={!documentData}
           search={searchConfig}
           sort={sortConfig}
           filterTags={filterTags}
           filter={{ content: filterContent }}
+          selection={
+            <KnowledgeSelectionActions
+              selectedCount={selectedChunks.size}
+              onEnable={!isConnectorDocument ? handleBulkEnable : undefined}
+              onDisable={!isConnectorDocument ? handleBulkDisable : undefined}
+              onDelete={!isConnectorDocument ? handleBulkDelete : undefined}
+              enabledCount={enabledCount}
+              disabledCount={disabledCount}
+              isLoading={isBulkOperating}
+            />
+          }
+          actions={userPermissions.hasEditRole ? [newChunkAction] : undefined}
         />
+        {loadErrors}
         <Resource.Table
           columns={CHUNK_COLUMNS}
-          rows={chunkError ? EMPTY_CHUNK_ROWS : chunkRows}
+          rows={isChunkViewBlocked ? EMPTY_CHUNK_ROWS : chunkRows}
           emptyState={
-            chunkError ? (
-              <ChunkLoadError message={chunkError} kind={initialError ? 'load' : 'search'} />
-            ) : isImageWithNothingToIndex ? (
-              <EmptyState
-                graphic={<FileX className='size-[24px] text-[var(--text-icon)]' />}
-                title='Nothing to index'
-                description='This image has no searchable content.'
+            chunkError ? undefined : isImageWithNothingToIndex ? (
+              'This image has no searchable content'
+            ) : !isCompleted ? undefined : chunkListState === 'empty' ? (
+              'No chunks yet'
+            ) : chunkListState === 'no-results' ? (
+              <ResourceNoResults
+                noun='chunks'
+                search={showingSearch ? debouncedSearchQuery : ''}
+                filterCount={showingSearch || enabledFilterParam === 'all' ? 0 : 1}
+                onClear={() => void setDocumentParams({ search: null, enabled: null, page: null })}
               />
             ) : undefined
           }
-          selectable={chunkError ? undefined : selectableConfig}
+          selectable={
+            isChunkViewBlocked && selectableConfig
+              ? { ...selectableConfig, disabled: true }
+              : selectableConfig
+          }
           onRowClick={isCompleted ? handleChunkClick : undefined}
           onRowHover={isCompleted ? prefetchChunkEditor : undefined}
-          onRowContextMenu={isCompleted ? handleChunkContextMenu : undefined}
+          onRowContextMenu={showsChunkControls ? handleChunkContextMenu : undefined}
           pagination={tablePagination}
         />
       </Resource>
@@ -1324,42 +1351,41 @@ export function Document({
         chunk={chunkToDelete}
         knowledgeBaseId={knowledgeBaseId}
         documentId={documentId}
-        isOpen={chunkToDelete !== null}
-        onClose={handleCloseDeleteModal}
+        open={chunkToDelete !== null}
+        onOpenChange={(open) => !open && handleCloseDeleteModal()}
       />
 
-      <ActionBar
-        className={tablePagination ? 'bottom-[max(72px,env(safe-area-inset-bottom))]' : undefined}
-        selectedCount={selectedChunks.size}
-        onEnable={disabledCount > 0 && !isConnectorDocument ? handleBulkEnable : undefined}
-        onDisable={enabledCount > 0 && !isConnectorDocument ? handleBulkDisable : undefined}
-        onDelete={!isConnectorDocument ? handleBulkDelete : undefined}
-        enabledCount={enabledCount}
-        disabledCount={disabledCount}
-        isLoading={isBulkOperating}
+      <ChipConfirmModal
+        open={showBulkDeleteModal}
+        onOpenChange={setShowBulkDeleteModal}
+        title={deleteTitle(
+          chunksToDelete.length,
+          `chunk #${chunksToDelete[0]?.chunkIndex ?? ''}`,
+          'chunks'
+        )}
+        text='This cannot be undone'
+        confirm={{
+          label: 'Delete',
+          onClick: () => performBulkChunkOperation('delete', chunksToDelete),
+          pendingLabel: 'Deleting…',
+        }}
       />
 
       <ChipConfirmModal
         open={showDeleteDocumentDialog}
         onOpenChange={setShowDeleteDocumentDialog}
-        srTitle='Delete document'
-        title='Delete document'
+        title={`Delete ${documentData?.filename ?? 'document'}`}
         text={[
-          'Delete ',
-          { text: effectiveDocumentName, bold: true },
-          '? ',
           {
             text: documentData?.connectorId
-              ? 'It will be excluded from search and future syncs. To only hide it from search, disable it instead.'
-              : 'This cannot be undone.',
-            error: true,
+              ? 'It is excluded from search and future syncs. To only hide it from search, disable it instead'
+              : 'This cannot be undone',
           },
         ]}
         confirm={{
-          label: 'Delete document',
+          label: 'Delete',
           onClick: handleDeleteDocument,
-          pending: isDeletingDocument,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
 
@@ -1389,13 +1415,11 @@ export function Document({
         }
         onCopyContent={
           contextMenuChunk
-            ? () => {
-                navigator.clipboard.writeText(contextMenuChunk.content)
-              }
+            ? () => void copyWithToast(contextMenuChunk.content, 'content')
             : undefined
         }
         onToggleEnabled={
-          contextMenuChunk
+          contextMenuChunk && !chunksReadOnly
             ? selectedChunks.size > 1
               ? () => {
                   if (disabledCount > 0) {
@@ -1408,22 +1432,14 @@ export function Document({
             : undefined
         }
         onDelete={
-          contextMenuChunk
+          contextMenuChunk && !chunksReadOnly
             ? selectedChunks.size > 1
               ? handleBulkDelete
               : () => handleDeleteChunk(contextMenuChunk.id)
             : undefined
         }
         onAddChunk={handleNewChunk}
-        disableToggleEnabled={!userPermissions.canEdit || isConnectorDocument}
-        disableDelete={!userPermissions.canEdit || isConnectorDocument}
-        disableEdit={!userPermissions.canEdit || isConnectorDocument}
-        disableAddChunk={
-          !userPermissions.canEdit ||
-          documentData?.processingStatus === 'failed' ||
-          isConnectorDocument
-        }
-        isConnectorDocument={isConnectorDocument}
+        readOnly={chunksReadOnly}
       />
     </>
   )

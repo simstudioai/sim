@@ -642,13 +642,13 @@ describe('access grants', () => {
           members: [{ userId: bystanderId, endsAt: null }],
         },
       })
-    ).rejects.toThrow('A personal grant names only the person it was made for')
+    ).rejects.toThrow('A personal grant covers only the person it was made for')
     await expect(
       updateAccessGrant.execute({
         principal: admin,
         input: { organizationId, grantId: personalId, changes: { directoryGroupId: generateId() } },
       })
-    ).rejects.toThrow('use a shared grant for a directory group')
+    ).rejects.toThrow('Use a shared grant for a directory group')
   })
 
   it('fulfills a grant approval without a grant when the requester already has the item', async () => {

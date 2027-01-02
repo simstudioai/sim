@@ -63,7 +63,6 @@ const RESOURCE_INVALIDATORS: Record<
   },
   log: (qc, wId, id) => {
     invalidate(qc, [...logKeys.lists(), wId])
-    invalidate(qc, [...logKeys.stats(), wId])
     invalidate(qc, [...logKeys.byExecutionAll(), wId])
     invalidate(qc, id ? logKeys.detail(wId, id) : [...logKeys.details(), wId])
   },

@@ -343,7 +343,7 @@ export function useExecutionStream() {
           )
         }
         const error = new ExecutionStreamHttpError(
-          errorResponse.error || 'Failed to start execution',
+          errorResponse.error || "Couldn't start run",
           response.status
         )
         if (errorResponse && typeof errorResponse === 'object') {
@@ -449,7 +449,7 @@ export function useExecutionStream() {
           )
         }
         const error = new ExecutionStreamHttpError(
-          errorResponse.error || 'Failed to start execution',
+          errorResponse.error || "Couldn't start run",
           response.status
         )
         if (errorResponse && typeof errorResponse === 'object') {
@@ -586,7 +586,7 @@ export function useExecutionStream() {
           return
         case 'failed':
           await callbacks.onExecutionError?.({
-            error: recorded.error ?? 'Execution failed',
+            error: recorded.error ?? 'Run failed',
             duration,
           })
           return
@@ -603,7 +603,7 @@ export function useExecutionStream() {
           return
         default:
           throw new SSEStreamInterruptedError(
-            'Execution is still active; live updates need reconnect',
+            'Execution is still active. Live updates need a reconnect',
             executionId,
             error
           )

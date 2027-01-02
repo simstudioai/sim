@@ -41,30 +41,28 @@ export function ConnectModal({
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Connect Glean' size='sm'>
       <ChipModalHeader onClose={() => onOpenChange(false)}>Connect Glean</ChipModalHeader>
       <ChipModalBody>
-        <div className='flex flex-col gap-4 px-2 text-sm text-[var(--text-body)]'>
+        <div className='flex flex-col gap-4 px-2 text-sm text-[var(--text-primary)]'>
           <p className='text-pretty'>
-            Sim signs in to Glean as you and only reads. It imports only what you choose in the next
-            step.
+            Sim gets read-only access to Glean as you, and imports only what you choose next
           </p>
           <ul className='flex flex-col gap-2'>
             {sections.map((section) => (
               <li key={section} className='flex items-center gap-2'>
-                <Check className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+                <Check className='size-3.5 shrink-0 text-[var(--text-icon)]' />
                 {SECTION_COPY[section].reads}
               </li>
             ))}
           </ul>
           <p className='text-caption text-pretty text-[var(--text-muted)]'>
-            Glean opens in a new window. Sim stays connected so it can keep what you import up to
-            date. You can disconnect any time.
+            Glean opens in a new window. Sim stays connected to keep imports up to date
           </p>
         </div>
-        <ChipModalError>{error && `Glean didn't connect. ${error}`}</ChipModalError>
+        <ChipModalError>{error}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onCancel}
         primaryAction={{
-          label: isConnecting ? 'Waiting for Glean...' : error ? 'Try again' : 'Continue to Glean',
+          label: isConnecting ? 'Waiting for Glean…' : error ? 'Try again' : 'Continue to Glean',
           onClick: onConnect,
           disabled: isConnecting,
         }}

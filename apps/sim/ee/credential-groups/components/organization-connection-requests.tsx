@@ -3,6 +3,7 @@
 import { useId, useState } from 'react'
 import {
   Badge,
+  BUSY_DISABLED_REASON,
   Chip,
   ChipDropdown,
   ChipModal,
@@ -11,14 +12,16 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Label,
-  Skeleton,
   Switch,
   toast,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage, isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contracts/organization-accounts'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   CONNECTION_REQUEST_DAILY_LIMIT_DEFAULT,
   CONNECTION_REQUEST_DAILY_LIMIT_MAX,
@@ -27,9 +30,6 @@ import {
   normalizeConnectionRequestList,
   storedConnectionRequestPolicySchema,
 } from '@/lib/credential-groups/connection-request-policy'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useOrganizationConnectionRequestPolicy,
   useUpdateOrganizationConnectionRequestPolicy,
@@ -40,20 +40,20 @@ const ALL_WORKSPACES = 'all'
 const ALL_WORKSPACES_LABEL = 'All allowed workspaces'
 const SECTION_LABEL = 'Workflow connection requests'
 const TOGGLE_LABEL = 'Allow workflow requests'
+const WORKSPACES_TRIGGER_ID = 'connection-request-workspaces-trigger'
+const INTEGRATIONS_TRIGGER_ID = 'connection-request-integrations-trigger'
 
 /** Whether the policy could be turned on as it stands, or still needs the admin to fill it in. */
 const canEnable = (policy: Policy) =>
   connectionRequestPolicySchema.safeParse({ ...policy, enabled: true }).success
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
-
 function summarize(policy: Policy): string {
   return [
     policy.workspaces.mode === 'all'
       ? ALL_WORKSPACES_LABEL
-      : plural(policy.workspaces.workspaceIds.length, 'workspace'),
+      : countLabel(policy.workspaces.workspaceIds.length, 'workspace'),
     policy.emailDomains.join(', '),
-    plural(policy.providers.length, 'integration'),
+    countLabel(policy.providers.length, 'integration'),
     `${policy.dailyLimit} a day`,
     policy.sendEmail ? 'Email on' : 'Email off',
   ].join(' · ')
@@ -73,25 +73,13 @@ export function OrganizationConnectionRequests({
   const [editor, setEditor] = useState<{ enabled: boolean } | null>(null)
   const toggleId = useId()
 
-  if (state.error)
-    return (
-      <SettingsSection label={SECTION_LABEL}>
-        <SettingsQueryErrorState
-          error={state.error}
-          fallback='Failed to load connection requests'
-          isRetrying={state.isFetching}
-          onRetry={() => void state.refetch()}
-          variant='inline'
-        />
-      </SettingsSection>
-    )
-  if (!state.data)
-    return (
-      <SettingsSection label={SECTION_LABEL}>
-        <Skeleton className='h-[52px] w-full rounded-lg' />
-      </SettingsSection>
-    )
-  const { policy, revision, inEffect } = state.data
+  const data = readableData(state)
+
+  const errorState = state.error && (
+    <QueryLoadError query={state} fallback="Couldn't load connection requests" />
+  )
+  if (!data) return errorState
+  const { policy, revision, inEffect } = data
 
   const openEditor = (enabled: boolean) => {
     update.reset()
@@ -108,18 +96,22 @@ export function OrganizationConnectionRequests({
       if (editing && isApiClientError(error) && error.status === 409) {
         setEditor(null)
         update.reset()
-        toast.error('Someone else changed these settings. Reopen to review.')
+        toast.error("Couldn't update connection requests", {
+          description: 'Someone else changed them. Reopen to review',
+        })
         return
       }
       // The open modal shows other errors itself; only the header switch needs a toast.
-      if (!editing) toast.error(getErrorMessage(error, 'Failed to update connection requests'))
+      if (!editing) toastError("Couldn't update connection requests", error)
     }
   }
 
   return (
     <SettingsSection label={SECTION_LABEL}>
-      <SettingsResourceRow
-        title={<Label htmlFor={toggleId}>{TOGGLE_LABEL}</Label>}
+      {errorState}
+      <SettingsRow
+        label={TOGGLE_LABEL}
+        htmlFor={toggleId}
         description={
           policy
             ? policy.enabled && !inEffect
@@ -127,40 +119,46 @@ export function OrganizationConnectionRequests({
               : summarize(policy)
             : undefined
         }
-        badge={
+        accessory={
           policy?.enabled && !inEffect ? (
-            <Badge variant='amber' size='sm' dot>
+            <Badge variant='amber' dot>
               Not in effect
             </Badge>
           ) : undefined
         }
-        trailing={
-          <div className='flex items-center gap-2'>
-            {policy && (
-              <Chip disabled={update.isPending} onClick={() => openEditor(policy.enabled)}>
-                Edit
-              </Chip>
-            )}
-            <Switch
-              id={toggleId}
-              checked={policy?.enabled ?? false}
-              disabled={update.isPending}
-              onCheckedChange={(checked) => {
-                if (!checked) {
-                  if (policy) void save({ ...policy, enabled: false })
-                } else if (policy && canEnable(policy)) void save({ ...policy, enabled: true })
-                else openEditor(true)
-              }}
-            />
-          </div>
-        }
-      />
+      >
+        {policy && (
+          <Chip
+            variant='border-shadow'
+            disabled={update.isPending}
+            disabledReason={BUSY_DISABLED_REASON}
+            onClick={() => openEditor(policy.enabled)}
+          >
+            Edit
+          </Chip>
+        )}
+        <Switch
+          id={toggleId}
+          checked={policy?.enabled ?? false}
+          disabled={update.isPending}
+          onCheckedChange={(checked) => {
+            if (!checked) {
+              if (policy) void save({ ...policy, enabled: false })
+            } else if (policy && canEnable(policy)) void save({ ...policy, enabled: true })
+            else openEditor(true)
+          }}
+        />
+      </SettingsRow>
       {editor && (
         <ConnectionRequestPolicyModal
-          state={state.data}
+          state={data}
           enabled={editor.enabled}
           disabled={update.isPending}
-          error={update.error?.message}
+          error={
+            update.error
+              ? getUserFacingErrorMessage(update.error, "Couldn't save request policy")
+              : undefined
+          }
           onClose={() => setEditor(null)}
           onSave={(next) => void save(next)}
         />
@@ -255,15 +253,16 @@ function ConnectionRequestPolicyModal({
                 })
               }}
               allLabel='Select workspaces'
-              aria-label='Workspaces'
               showAllOption={false}
               searchable
-              searchPlaceholder='Search workspaces'
+              searchPlaceholder='Search workspaces…'
               disabled={disabled}
               fullWidth
               matchTriggerWidth
               align='start'
               {...aria}
+              id={WORKSPACES_TRIGGER_ID}
+              aria-labelledby={`${aria['aria-labelledby']} ${WORKSPACES_TRIGGER_ID}`}
             />
           )}
         </ChipModalField>
@@ -277,7 +276,7 @@ function ConnectionRequestPolicyModal({
           hint={
             freeMailDomains.length
               ? `Anyone with a ${freeMailDomains.join(', ')} address could be asked`
-              : "Comma-separated. Exact domains only; subdomains aren't included"
+              : 'Comma-separated. Exact domains only, not subdomains'
           }
           error={domainsError}
           disabled={disabled}
@@ -299,22 +298,22 @@ function ConnectionRequestPolicyModal({
               value={providers}
               onChange={setProviders}
               allLabel='Select integrations'
-              aria-label='Integrations'
               showAllOption={false}
               searchable
-              searchPlaceholder='Search integrations'
+              searchPlaceholder='Search integrations…'
               disabled={disabled}
               fullWidth
               matchTriggerWidth
               align='start'
               {...aria}
+              id={INTEGRATIONS_TRIGGER_ID}
+              aria-labelledby={`${aria['aria-labelledby']} ${INTEGRATIONS_TRIGGER_ID}`}
             />
           )}
         </ChipModalField>
         <ChipModalField
           type='input'
           title='Daily limit'
-          placeholder='Enter a number'
           required
           value={dailyLimit}
           onChange={setDailyLimit}
@@ -344,9 +343,9 @@ function ConnectionRequestPolicyModal({
         onCancel={onClose}
         cancelDisabled={disabled}
         primaryAction={{
-          label: 'Save',
+          label: disabled ? 'Saving…' : 'Save',
           disabled: disabled || invalidReason !== undefined,
-          disabledTooltip: invalidReason,
+          disabledReason: invalidReason,
           onClick: () => onSave(draft),
         }}
       />

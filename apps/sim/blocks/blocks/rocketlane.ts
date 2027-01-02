@@ -1323,12 +1323,6 @@ export const RocketlaneBlock: BlockConfig = {
       placeholder: '[{"fieldId": 41, "fieldValue": "High"}]',
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_project', 'update_project'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Rocketlane custom field assignments, each object with a numeric "fieldId" and a "fieldValue" (string or number matching the field type). Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sources',
@@ -1338,12 +1332,6 @@ export const RocketlaneBlock: BlockConfig = {
       placeholder: '[{"templateId": 7, "startDate": "2026-08-01", "prefix": "KO"}]',
       mode: 'advanced',
       condition: { field: 'operation', value: 'create_project' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Rocketlane project template sources, each object with a numeric "templateId", a "startDate" (YYYY-MM-DD), and an optional "prefix" string. Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'placeholders',
@@ -1353,12 +1341,6 @@ export const RocketlaneBlock: BlockConfig = {
       placeholder: '[{"placeholderId": 12, "user": {"userId": 1001}}]',
       mode: 'advanced',
       condition: { field: 'operation', value: 'create_project' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Rocketlane placeholder mappings, each object with a numeric "placeholderId" and a "user" object containing either "userId" (number) or "emailId" (string). Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'assignProjectOwner',
@@ -1740,12 +1722,6 @@ export const RocketlaneBlock: BlockConfig = {
         field: 'operation',
         value: 'create_field',
         and: { field: 'fieldType', value: ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'] },
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Rocketlane field options for a SINGLE_CHOICE or MULTIPLE_CHOICE field. Each object has "optionLabel" (string) and "optionColor" (one of RED, YELLOW, GREEN, TEAL, CYAN, BLUE, PURPLE, MAGENTA, GRAY, COOL_GRAY). Return ONLY the JSON array.',
-        generationType: 'json-object',
       },
     },
     {

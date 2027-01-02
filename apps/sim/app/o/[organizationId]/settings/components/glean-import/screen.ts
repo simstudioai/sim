@@ -63,8 +63,8 @@ export function blockedReason(state: GleanImport, section: ImportedSection): str
   if (refusal) return KIND_REFUSALS[refusal]
   if (NEEDS_WORKSPACE.has(kind) && state.personalWorkspaceId === null) {
     return state.personalWorkspacesEnabled
-      ? 'Needs your personal workspace, which is not ready yet.'
-      : "Can't come over, because personal workspaces are turned off for your organization."
+      ? "Needs your personal workspace, which isn't ready yet"
+      : "Can't be imported because personal workspaces are turned off for your organization"
   }
   return null
 }

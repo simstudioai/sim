@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { Edge } from '@xyflow/react'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   putWorkflowNormalizedStateContract,
@@ -17,6 +18,10 @@ import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('AutoLayoutUtils')
+
+/** Why auto layout cannot run, shared by the disabled control and a run that is refused. */
+export const AUTO_LAYOUT_NEEDS_BLOCKS = 'Add blocks to use auto layout'
+export const AUTO_LAYOUT_LOCKED = 'Unlock blocks to use auto layout'
 
 /**
  * Auto layout options interface
@@ -59,17 +64,14 @@ export async function applyAutoLayoutAndUpdateStore(
 
     if (Object.keys(blocks).length === 0) {
       logger.warn('No blocks to layout', { workflowId })
-      return { success: false, error: 'No blocks to layout' }
+      return { success: false, error: AUTO_LAYOUT_NEEDS_BLOCKS }
     }
 
     // Check for locked blocks - auto-layout is disabled when blocks are locked
     const hasLockedBlocks = Object.values(blocks).some((block) => block.locked)
     if (hasLockedBlocks) {
       logger.info('Auto layout skipped: workflow contains locked blocks', { workflowId })
-      return {
-        success: false,
-        error: 'Auto-layout is disabled when blocks are locked. Unlock blocks to use auto-layout.',
-      }
+      return { success: false, error: AUTO_LAYOUT_LOCKED }
     }
 
     // Merge with default options
@@ -99,9 +101,8 @@ export async function applyAutoLayoutAndUpdateStore(
         },
       })
     } catch (error) {
-      const errorMessage = getErrorMessage(error, 'Auto layout failed')
-      logger.error('Auto layout API call failed:', { error: errorMessage })
-      return { success: false, error: errorMessage }
+      logger.error('Auto layout API call failed:', { error: getErrorMessage(error) })
+      return { success: false, error: getUserFacingErrorMessage(error, '') }
     }
 
     // The contract's `workflowBlockStateSchema` and the store's `BlockState`
@@ -179,16 +180,18 @@ export async function applyAutoLayoutAndUpdateStore(
 
       return {
         success: false,
-        error: `Failed to save positions to database: ${getErrorMessage(saveError, 'Unknown error')}`,
+        error: getUserFacingErrorMessage(saveError, "Couldn't save new positions"),
       }
     }
   } catch (error) {
-    const errorMessage = getErrorMessage(error, 'Unknown store update error')
-    logger.error('Failed to update store with auto layout:', { workflowId, error: errorMessage })
+    logger.error('Failed to update store with auto layout:', {
+      workflowId,
+      error: getErrorMessage(error),
+    })
 
     return {
       success: false,
-      error: errorMessage,
+      error: getUserFacingErrorMessage(error, ''),
     }
   }
 }

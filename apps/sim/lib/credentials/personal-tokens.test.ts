@@ -144,7 +144,9 @@ describe('personal GitLab tokens in Connected accounts', () => {
     )
   })
   it('does not persist a token when enrollment was revoked while the provider was being verified', async () => {
-    await expect(createPersonalTokenCredential(input)).rejects.toThrow('no longer available')
+    await expect(createPersonalTokenCredential(input)).rejects.toThrow(
+      'is unavailable in Connected accounts'
+    )
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
     expectLiveBinding()
   })
@@ -207,7 +209,7 @@ describe('personal GitLab tokens in Connected accounts', () => {
         userId: 'owner',
         enrollmentId: 'enrollment',
       })
-    ).rejects.toThrow('no longer available')
+    ).rejects.toThrow('is unavailable in Connected accounts')
     expectLiveBinding()
   })
   it('keeps the owner, instance, subject and enrollment when rotating', async () => {
@@ -230,7 +232,7 @@ describe('personal GitLab tokens in Connected accounts', () => {
   it('refuses a revoked enrollment before verifying a replacement token', async () => {
     await expect(
       updatePersonalTokenCredential({ credential: current, apiToken: 'rotated-secret' })
-    ).rejects.toThrow('no longer available')
+    ).rejects.toThrow('is unavailable in Connected accounts')
     expect(mocks.verify).not.toHaveBeenCalled()
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
   })
@@ -238,7 +240,7 @@ describe('personal GitLab tokens in Connected accounts', () => {
     binding()
     await expect(
       updatePersonalTokenCredential({ credential: current, apiToken: 'rotated-secret' })
-    ).rejects.toThrow('no longer available')
+    ).rejects.toThrow('is unavailable in Connected accounts')
     expect(mocks.verify).toHaveBeenCalledOnce()
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
   })

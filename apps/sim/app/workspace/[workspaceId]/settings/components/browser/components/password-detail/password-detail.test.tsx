@@ -15,9 +15,6 @@ const { mockBridge, mockToast } = vi.hoisted(() => ({
 }))
 
 vi.mock('@sim/emcn', () => ({
-  /** `password-detail` composes the shared tile classes with `cn`. */
-  cn: (...classes: unknown[]) => classes.filter(Boolean).join(' '),
-  ArrowLeft: () => <span />,
   Button: ({
     children,
     disabled,
@@ -36,11 +33,6 @@ vi.mock('@sim/emcn', () => ({
   Duplicate: () => <span />,
   Eye: () => <span />,
   EyeOff: () => <span />,
-  Tooltip: {
-    Root: ({ children }: { children: ReactNode }) => <>{children}</>,
-    Trigger: ({ children }: { children: ReactNode }) => <>{children}</>,
-    Content: ({ children }: { children: ReactNode }) => <>{children}</>,
-  },
   ChipConfirmModal: ({
     open,
     title,
@@ -56,10 +48,18 @@ vi.mock('@sim/emcn', () => ({
       </div>
     ) : null,
   ChipCopyInput: ({ value }: { value: string }) => <input readOnly value={value} />,
-  Key: () => <span />,
-  ChipInput: ({ value, endAdornment, ...props }: { value: string; endAdornment?: ReactNode }) => (
+  ChipInput: ({
+    value,
+    endAdornment,
+    inputClassName,
+    ...props
+  }: {
+    value: string
+    endAdornment?: ReactNode
+    inputClassName?: string
+  }) => (
     <>
-      <input readOnly value={value} {...props} />
+      <input readOnly value={value} className={inputClassName} {...props} />
       {endAdornment}
     </>
   ),
@@ -68,31 +68,31 @@ vi.mock('@sim/emcn', () => ({
 
 vi.mock('@/lib/desktop', () => libDesktopMock)
 
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () => ({
+vi.mock('@/components/settings/settings-panel', () => ({
   SettingsPanel: ({
     children,
     back,
     actions,
   }: {
     children: ReactNode
-    back?: { text: string; onSelect: () => void }
-    actions?: Array<{ text: string; onSelect: () => void; disabled?: boolean }>
+    back?: { onSelect: () => void }
+    actions?: Array<{ label: string; onSelect: () => void; disabled?: boolean }>
   }) => (
     <main>
       <header>
         {back ? (
           <button type='button' onClick={back.onSelect}>
-            {back.text}
+            Back
           </button>
         ) : null}
         {(actions ?? []).map((action) => (
           <button
-            key={action.text}
+            key={action.label}
             type='button'
             disabled={action.disabled}
             onClick={action.onSelect}
           >
-            {action.text}
+            {action.label}
           </button>
         ))}
       </header>
@@ -101,14 +101,11 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () =
   ),
 }))
 
-vi.mock(
-  '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section',
-  () => ({
-    SettingsSection: ({ children, label }: { children: ReactNode; label: string }) => (
-      <section aria-label={label}>{children}</section>
-    ),
-  })
-)
+vi.mock('@/components/settings/settings-section', () => ({
+  SettingsSection: ({ children, label }: { children: ReactNode; label: string }) => (
+    <section aria-label={label}>{children}</section>
+  ),
+}))
 
 import { PasswordDetail } from '@/app/workspace/[workspaceId]/settings/components/browser/components/password-detail/password-detail'
 

@@ -61,7 +61,10 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     if (clientStatus !== undefined) {
       logger.warn('Rejected a password reset', { status: clientStatus })
       return NextResponse.json(
-        { message: 'This reset link is invalid or has expired. Please request a new one.' },
+        {
+          code: 'INVALID_TOKEN',
+          message: 'This reset link is invalid or has expired. Please request a new one.',
+        },
         { status: 400 }
       )
     }

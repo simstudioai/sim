@@ -1,4 +1,4 @@
-import { AuthLinkButton as ChipLink } from '@sim/auth-ui'
+import { AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { isHosted } from '@/lib/core/config/env-flags'
@@ -24,19 +24,15 @@ export default async function SlackInstallPage({ params }: SlackInstallPageProps
   slackUrl.search = new URLSearchParams({ app: app.id, team: teamId }).toString()
   return (
     <AuthShell>
-      <div className='au:flex au:flex-col au:gap-5'>
-        <h1 className='au:text-2xl'>Sim Search in Slack</h1>
-        <p className='au:text-[var(--auth-secondary)] au:text-body'>
-          To start searching, an admin can connect this workspace later from Settings → Sim Search
-          in Slack in their Sim organization.
-        </p>
-        <div className='au:flex au:gap-2'>
-          <ChipLink variant='primary' href={slackUrl.href}>
-            Open Slack
-          </ChipLink>
-          <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
-        </div>
-      </div>
+      <AuthStatusContent
+        title='Sim Search in Slack'
+        description='To start searching, an admin can connect this workspace later from Settings → Sim Search in Slack in their Sim organization.'
+      >
+        <AuthLinkButton variant='primary' href={slackUrl.href}>
+          Open Slack
+        </AuthLinkButton>
+        <AuthLinkButton href={APP_ENTRY_PATH}>Open Sim</AuthLinkButton>
+      </AuthStatusContent>
     </AuthShell>
   )
 }

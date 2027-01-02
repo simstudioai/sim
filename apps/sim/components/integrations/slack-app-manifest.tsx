@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipLink, Code, useCopyToClipboard } from '@sim/emcn'
-import { Check, Clipboard } from '@sim/emcn/icons'
+import { Chip, ChipLink, Code, FieldError, useCopyToClipboard } from '@sim/emcn'
+import { Check, Duplicate } from '@sim/emcn/icons'
 
 interface SlackAppManifestProps {
   manifest: string
@@ -10,11 +10,13 @@ interface SlackAppManifestProps {
   disabled?: boolean
 }
 
+const MANIFEST_NOT_READY_REASON = "Manifest isn't ready"
+
 /** Opens new app creation or provides the manifest for updating an existing app. */
 export function SlackAppManifest({ manifest, createAppUrl, disabled }: SlackAppManifestProps) {
   if (createAppUrl) {
     return disabled || !manifest ? (
-      <Chip variant='primary' disabled>
+      <Chip variant='primary' disabled disabledReason={MANIFEST_NOT_READY_REASON}>
         Create Slack app
       </Chip>
     ) : (
@@ -48,29 +50,28 @@ function SlackManifestUpdate({ manifest, disabled }: Omit<SlackAppManifestProps,
       <div className='flex flex-wrap items-center gap-2'>
         <Chip
           variant='primary'
-          leftIcon={showCopied ? Check : Clipboard}
+          leftIcon={showCopied ? Check : Duplicate}
           disabled={disabled || !manifest}
+          disabledReason={MANIFEST_NOT_READY_REASON}
           onClick={() => void copyManifest()}
         >
-          Copy manifest
+          {showCopied ? 'Copied' : 'Copy manifest'}
         </Chip>
         {showCopied && (
-          <span role='status' className='text-caption text-[var(--text-secondary)]'>
+          <span role='status' className='sr-only'>
             Manifest copied
           </span>
         )}
       </div>
       {copyFailed && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          Failed to copy the manifest. Allow clipboard access and try again.
-        </p>
+        <FieldError>Couldn't copy manifest. Allow clipboard access and try again</FieldError>
       )}
       <details>
-        <summary className='cursor-pointer text-caption text-[var(--text-secondary)]'>
+        <summary className='cursor-pointer text-caption text-[var(--text-muted)]'>
           View manifest
         </summary>
         <div className='mt-2 overflow-hidden rounded-md border border-[var(--border)]'>
-          <Code.Viewer code={manifest} language='json' wrapText className='max-h-[180px]' />
+          <Code.Viewer code={manifest} language='json' wrapText className='max-h-45' />
         </div>
       </details>
     </div>

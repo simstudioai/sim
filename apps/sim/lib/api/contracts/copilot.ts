@@ -33,8 +33,13 @@ export const deleteCopilotApiKeyQuerySchema = z.object({
   id: z.string().min(1),
 })
 
+export const COPILOT_API_KEY_NAME_MAX_LENGTH = 255
+
 const generateCopilotApiKeyBodySchema = z.object({
-  name: z.string().min(1, 'Name is required').max(255, 'Name is too long'),
+  name: z
+    .string()
+    .min(1, 'Name is required')
+    .max(COPILOT_API_KEY_NAME_MAX_LENGTH, 'Name is too long'),
 })
 
 const submitCopilotFeedbackBodySchema = z.object({

@@ -11,7 +11,6 @@ import {
   inviteCredentialGroupEnrollmentsContract,
   managedMcpConnectorIdSchema,
   startSlackCredentialGroupConfigurationBodySchema,
-  startSlackCredentialGroupConfigurationContract,
   updateCredentialGroupBodySchema,
 } from '@/lib/api/contracts/credential-groups'
 import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
@@ -167,13 +166,17 @@ export const startOrganizationSlackConfigurationContract = defineRouteContract({
   path: '/api/organizations/[id]/connected-accounts/[groupId]/slack-managed-users',
   params: organizationAccountsParamsSchema.extend({ groupId: z.string().min(1).max(128) }),
   /** Omitting `appId` selects the shared Slack app for an organization with no installed bot. */
-  body: startSlackCredentialGroupConfigurationBodySchema
-    .omit({ slackBotCredentialId: true, clientId: true, clientSecret: true })
-    .refine((body) => (body.appId === undefined) === (body.teamId === undefined), {
+  body: startSlackCredentialGroupConfigurationBodySchema.refine(
+    (body) => (body.appId === undefined) === (body.teamId === undefined),
+    {
       message: 'Select the Slack app and its workspace together',
       path: ['appId'],
-    }),
-  response: startSlackCredentialGroupConfigurationContract.response,
+    }
+  ),
+  response: {
+    mode: 'json',
+    schema: z.object({ authorizationUrl: z.string().url(), state: z.string().min(1) }),
+  },
 })
 export type OrganizationAccountsSettings = z.output<
   typeof getOrganizationAccountsContract.response.schema

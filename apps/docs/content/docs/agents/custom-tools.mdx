@@ -11,12 +11,10 @@ A custom tool is a parameter schema plus a JavaScript function body, saved in yo
 
 You need **Write** or **Admin** access to the workspace.
 
-1. Open **Settings → Custom tools** and select **Add tool**.
+1. Open **Settings → Custom tools** and select **New tool**.
 2. Enter the function-calling definition in **Schema**.
 3. Write the JavaScript function body in **Code**.
 4. Select **Save**.
-
-Both sections can draft their content from a description. Review it before saving.
 
 ### Define the schema
 
@@ -81,8 +79,8 @@ The return value is the tool result the agent sees.
 ## Attach the tool to an Agent
 
 1. Open an **Agent** block with a model that supports tools.
-2. In **Tools**, select **Add tool...**.
-3. Find the saved definition under **Custom Tools** and select it.
+2. In **Tools**, select **Add tool…**.
+3. Find the saved definition under **Custom tools** and select it.
 4. Run a task that needs the tool and inspect the Agent's tool calls.
 
 The model decides when to call it from its schema and the task, subject to the tool's **Permission Mode** ([Auto, Force, or None](/agents/choosing#agent-tool)).

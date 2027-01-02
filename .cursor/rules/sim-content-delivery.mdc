@@ -62,7 +62,7 @@ is gated where Chat started it: run execute/resume keep inline file bytes only f
    only when its items cannot be separated (one file, one render, one compile).
 4. **A new `sourced` route needs a case in `lib/mothership/__integration__/content-delivery.integration.ts`.**
    `copilot-content-routes.json` lists them; the suite fails for a listed route it does not drive.
-   Refresh the list with `vitest run lib/api/server/routes/copilot-route-inventory.test.ts --update=all`.
+   Refresh the list with `bun run --cwd apps/sim test lib/api/server/routes/copilot-route-inventory.test.ts -u`.
 5. **Do not reach a store's bytes around a use case for Chat.** A helper that reads content for
    Chat goes through the gated use case, or names `observeContentOutsideModel` and why.
 

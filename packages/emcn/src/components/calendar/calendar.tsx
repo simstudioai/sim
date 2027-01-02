@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { formatDate } from '@sim/utils/formatting'
 import { z } from 'zod'
 import { ChevronLeft, ChevronRight } from '../../icons'
 import { cn } from '../../lib/cn'
@@ -338,7 +339,7 @@ function CalendarHeader({
   return (
     <div className='flex items-center justify-between pb-1'>
       <Chip leftIcon={ChevronLeft} aria-label='Previous month' onClick={onPrev} />
-      <span className={chipContentLabelClass}>
+      <span aria-live='polite' className={chipContentLabelClass}>
         {MONTHS[month]} {year}
       </span>
       <Chip rightIcon={ChevronRight} aria-label='Next month' onClick={onNext} />
@@ -352,7 +353,7 @@ function WeekdayRow() {
       {WEEKDAYS.map((weekday) => (
         <div
           key={weekday}
-          className='flex h-[28px] items-center justify-center text-caption text-[var(--text-muted)]'
+          className='flex h-7 items-center justify-center text-caption text-[var(--text-muted)]'
         >
           {weekday}
         </div>
@@ -411,7 +412,7 @@ function SingleCalendarView({
   }
 
   return (
-    <div className={cn('flex w-[256px] flex-col p-2', className)}>
+    <div className={cn('flex w-64 flex-col p-2', className)}>
       <CalendarHeader
         month={view.month}
         year={view.year}
@@ -422,15 +423,20 @@ function SingleCalendarView({
 
       <div className='grid grid-cols-7'>
         {cells.map((day, index) => {
-          if (day === null) return <div key={`empty-${index}`} className='h-[34px]' />
+          if (day === null) return <div key={`empty-${index}`} className='h-8.5' />
 
           const cellDate = new Date(view.year, view.month, day)
           const isSelected = selected ? isSameDay(cellDate, selected) : false
           const isToday = isSameDay(cellDate, today)
 
           return (
-            <div key={day} className='flex h-[34px] items-center justify-center'>
-              <CalendarDayCell selected={isSelected} today={isToday} onClick={() => selectDay(day)}>
+            <div key={day} className='flex h-8.5 items-center justify-center'>
+              <CalendarDayCell
+                selected={isSelected}
+                today={isToday}
+                aria-label={formatDate(cellDate)}
+                onClick={() => selectDay(day)}
+              >
                 {day}
               </CalendarDayCell>
             </div>
@@ -448,9 +454,12 @@ function SingleCalendarView({
       <button
         type='button'
         onClick={goToToday}
-        className={cn(chipVariants({ variant: 'filled', fullWidth: true }), 'mt-1 justify-center')}
+        className={cn(
+          chipVariants({ variant: 'border-shadow', size: 'md', fullWidth: true }),
+          'mt-1 justify-center'
+        )}
       >
-        <span className={chipContentLabelClass}>Today</span>
+        <span className={cn(chipContentLabelClass, 'text-control')}>Today</span>
       </button>
     </div>
   )
@@ -520,7 +529,7 @@ function RangeCalendarView({
   }
 
   return (
-    <div className={cn('flex w-[256px] flex-col p-2', className)}>
+    <div className={cn('flex w-64 flex-col p-2', className)}>
       <CalendarHeader
         month={view.month}
         year={view.year}
@@ -531,7 +540,7 @@ function RangeCalendarView({
 
       <div className='grid grid-cols-7'>
         {cells.map((day, index) => {
-          if (day === null) return <div key={`empty-${index}`} className='h-[34px]' />
+          if (day === null) return <div key={`empty-${index}`} className='h-8.5' />
 
           const cellDate = new Date(view.year, view.month, day)
           const isStart = rangeStart ? isSameDay(cellDate, rangeStart) : false
@@ -544,17 +553,18 @@ function RangeCalendarView({
             <div
               key={day}
               className={cn(
-                'relative flex h-[34px] items-center justify-center',
+                'relative flex h-8.5 items-center justify-center',
                 hasBand &&
-                  'before:absolute before:inset-y-[2px] before:right-0 before:left-0 before:bg-[var(--surface-active)]',
-                hasBand && isStart && 'before:left-[3px] before:rounded-l-[8px]',
-                hasBand && isEnd && 'before:right-[3px] before:rounded-r-[8px]'
+                  'before:absolute before:inset-y-0.5 before:right-0 before:left-0 before:bg-[var(--surface-active)]',
+                hasBand && isStart && 'before:left-0.75 before:rounded-l-lg',
+                hasBand && isEnd && 'before:right-0.75 before:rounded-r-lg'
               )}
             >
               <CalendarDayCell
                 selected={isStart || isEnd}
                 today={isSameDay(cellDate, today)}
-                className='relative z-[1]'
+                aria-label={formatDate(cellDate)}
+                className='relative z-1'
                 onClick={() => pickDay(day)}
               >
                 {day}
@@ -573,14 +583,19 @@ function RangeCalendarView({
       )}
 
       <div className='mt-3 flex items-center justify-between gap-2'>
-        <Chip onClick={clear} disabled={!rangeStart && !rangeEnd}>
+        <Chip onClick={clear} disabled={!rangeStart && !rangeEnd} disabledReason='Nothing to clear'>
           Clear
         </Chip>
         <div className='flex items-center gap-2'>
-          <Chip variant='outline' onClick={() => onCancel?.()}>
+          <Chip variant='border-shadow' onClick={() => onCancel?.()}>
             Cancel
           </Chip>
-          <Chip variant='primary' onClick={apply} disabled={!rangeStart}>
+          <Chip
+            variant='primary'
+            onClick={apply}
+            disabled={!rangeStart}
+            disabledReason='No start date selected'
+          >
             Apply
           </Chip>
         </div>

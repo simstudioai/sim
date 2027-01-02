@@ -1,6 +1,5 @@
 'use client'
 
-import type { ComponentType } from 'react'
 import { ANONYMOUS_USER_ID } from '@sim/auth/principal'
 import type { DesktopUpdateState } from '@sim/desktop-bridge'
 import {
@@ -14,20 +13,23 @@ import {
   DropdownMenuItem,
   DropdownMenuItemLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   OverflowText,
-  Skeleton,
 } from '@sim/emcn'
 import { BookOpen, Download, HelpCircle, LogOut, Settings } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { SlackIcon } from '@/components/icons'
 import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
-import { getDesktopUpdates } from '@/lib/desktop'
+import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { getDesktopUpdates, isDesktopApp } from '@/lib/desktop'
 import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
-import { getUserColor } from '@/lib/workspaces/colors'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import {
+  SIDEBAR_EDGE_ROW_INSET_CLASS,
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_RAIL_CHIP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
@@ -42,7 +44,7 @@ function hasAvailableDesktopUpdate(state: DesktopUpdateState): boolean {
 function desktopUpdateActionLabel(state: DesktopUpdateState): string {
   if (state.status === 'downloading') {
     return state.percent === undefined
-      ? 'Downloading update...'
+      ? 'Downloading update…'
       : `Downloading update ${state.percent}%`
   }
   return state.status === 'ready' ? 'Restart to update' : 'Update'
@@ -54,36 +56,55 @@ function DesktopUpdateIcon({ className }: { className?: string }) {
     <div
       className={cn(
         className,
-        'flex size-[17px] shrink-0 items-center justify-center rounded-full',
+        'flex size-4 shrink-0 items-center justify-center rounded-full',
         chipPrimaryFillTokens
       )}
     >
       {/* Download's default viewBox is asymmetric around its paths. Center the
           artwork itself, not merely its SVG box, inside the avatar-sized circle. */}
-      <Download className='size-[11px]' viewBox='-1.75 -1.75 24 24' />
+      <Download className='size-2.5' viewBox='-1.75 -1.75 24 24' />
     </div>
   )
 }
 
-interface SidebarNavigationLink {
-  label: string
-  icon: ComponentType<{ className?: string }>
-  href: string
-  onNavigate: () => void
+/**
+ * Help's Download apps submenu, on Sim Cloud in a Mac's browser only: macOS is the only published
+ * build, and the route redirects to the newest release. Read when the menu opens, since the server
+ * can't know the OS.
+ */
+function DownloadAppsItem() {
+  const { hosted } = useDeploymentShape()
+  // iPadOS reports itself as a Mac, but with touch.
+  const isMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints <= 1
+  if (!hosted || !isMac || isDesktopApp()) return null
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <Download />
+        Download apps
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        <DropdownMenuItem
+          onSelect={() =>
+            window.open(
+              '/api/desktop/update/download?platform=mac',
+              '_blank',
+              'noopener,noreferrer'
+            )
+          }
+        >
+          Sim for macOS
+        </DropdownMenuItem>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  )
 }
 
 interface SidebarFooterProps {
-  /**
-   * True while the scroll region above still hides rows beyond its bottom edge —
-   * the same test the divider under the pinned nav applies at the top. The bar's
-   * top rule is drawn only then, so a list that fits meets the footer with no line.
-   */
-  showDivider: boolean
   isCollapsed: boolean
   showCollapsedTooltips: boolean
   accountSettingsHref: string
   onOpenAccountSettings: () => void
-  navigationLinks: readonly SidebarNavigationLink[]
   onOpenDocs: () => void
   onJoinSlack: () => void
   onContactSupport: () => void
@@ -93,7 +114,8 @@ interface SidebarFooterProps {
  * Shared account and Help menus for the workspace and organization sidebars.
  *
  * Expanded, the two share one row — the profile claims the free width so the help
- * button lands hard right, mirroring the collapse control in the workspace header.
+ * button ends it, its glyph in the rows' action column like the collapse control in
+ * the workspace header.
  * Collapsed, the rail is too narrow for a row, so they stack as icon chips with
  * help on top and the profile resting at the foot of the rail.
  *
@@ -112,12 +134,10 @@ interface SidebarFooterProps {
  * than remounting a trigger mid-animation.
  */
 export function SidebarFooter({
-  showDivider,
   isCollapsed,
   showCollapsedTooltips,
   accountSettingsHref,
   onOpenAccountSettings,
-  navigationLinks,
   onOpenDocs,
   onJoinSlack,
   onContactSupport,
@@ -144,20 +164,22 @@ export function SidebarFooter({
    * renders a `<span>` — and globals fade every `span` in the collapsed rail to
    * `opacity: 0`, which blanked the avatar exactly where it is the only thing
    * left to see. The workspace header's logo sidesteps the same rule the same way.
+   * The initial wears the emcn `Avatar` fallback's neutral disc: a person's avatar is
+   * neutral everywhere, and per-user colour marks only live presence (cursors, viewers).
    */
   const avatar = !profile ? (
-    <Skeleton className='size-[16px] shrink-0 rounded-full' />
+    <span aria-hidden className='size-4 shrink-0' />
   ) : profile.image ? (
     <img
       src={profile.image}
       alt=''
       referrerPolicy='no-referrer'
-      className='size-[16px] shrink-0 rounded-full object-cover'
+      className='size-4 shrink-0 rounded-full object-cover'
     />
   ) : (
     <div
-      className='flex size-[16px] shrink-0 items-center justify-center rounded-full text-[9px] leading-none text-white'
-      style={{ backgroundColor: getUserColor(profile.id) }}
+      aria-hidden
+      className='flex size-4 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-4)] text-micro leading-none font-medium text-[var(--text-muted)]'
     >
       {name.charAt(0).toUpperCase()}
     </div>
@@ -207,38 +229,28 @@ export function SidebarFooter({
                 focusTarget='nearest-interactive'
               />
             ) : (
-              /* Fixed width — the chip hugs its content, so a flexible bar would collapse to nothing. */
-              <Skeleton className='sidebar-collapse-hide h-[14px] w-[96px] rounded-sm' />
+              /* Holds the name's width until the profile arrives, so the chip doesn't jump. */
+              <span aria-hidden className='sidebar-collapse-hide h-3.5 w-24' />
             )}
           </button>
         </DropdownMenuTrigger>
       </SidebarTooltip>
-      <DropdownMenuContent align='start' side='top' sideOffset={4}>
-        {[
-          {
-            label: 'Settings',
-            icon: Settings,
-            href: accountSettingsHref,
-            onNavigate: onOpenAccountSettings,
-          },
-          ...navigationLinks,
-        ].map(({ label, icon: Icon, href, onNavigate }) => (
-          <DropdownMenuItem key={href} asChild>
-            <SettingsIntentLink
-              href={href}
-              onNavigate={(event) => {
-                event.preventDefault()
-                useSettingsDirtyStore.getState().requestLeave(() => {
-                  rememberSettingsReturnUrl(href)
-                  onNavigate()
-                })
-              }}
-            >
-              <Icon className='size-[14px]' />
-              <DropdownMenuItemLabel label={label} />
-            </SettingsIntentLink>
-          </DropdownMenuItem>
-        ))}
+      <DropdownMenuContent align='start' side='top' sideOffset={4} width='menu'>
+        <DropdownMenuItem asChild>
+          <SettingsIntentLink
+            href={accountSettingsHref}
+            onNavigate={(event) => {
+              event.preventDefault()
+              useSettingsDirtyStore.getState().requestLeave(() => {
+                rememberSettingsReturnUrl(accountSettingsHref)
+                onOpenAccountSettings()
+              })
+            }}
+          >
+            <Settings />
+            <DropdownMenuItemLabel label='Settings' />
+          </SettingsIntentLink>
+        </DropdownMenuItem>
         {canSignOut && (
           <DropdownMenuItem
             onSelect={() => {
@@ -247,7 +259,7 @@ export function SidebarFooter({
               })
             }}
           >
-            <LogOut className='size-[14px]' />
+            <LogOut />
             Sign out
           </DropdownMenuItem>
         )}
@@ -283,35 +295,42 @@ export function SidebarFooter({
             /* Never shrinks: while the rail animates open the row is briefly wider
                than the rail, and a shrinking chip would be squeezed onto the avatar.
                Holding its size pushes it past the edge, where the aside's clip hides
-               it until there is room. */
-            className={cn('shrink-0', SIDEBAR_RAIL_CHIP_CLASS)}
+               it until there is room. Centred so a touch phone's 44px target keeps
+               the glyph in its middle, on the row actions' column. */
+            className={cn('shrink-0 justify-center', SIDEBAR_RAIL_CHIP_CLASS)}
           />
         </DropdownMenuTrigger>
       </SidebarTooltip>
       {/* Anchored to whichever edge the trigger sits on, so the menu never overhangs the rail. */}
-      <DropdownMenuContent align={isCollapsed ? 'start' : 'end'} side='top' sideOffset={4}>
+      <DropdownMenuContent
+        align={isCollapsed ? 'start' : 'end'}
+        side='top'
+        sideOffset={4}
+        width='menu'
+      >
         {updateAvailable && (
           <>
             <DropdownMenuItem
               onSelect={handleUpdateSelect}
               disabled={updateState.status === 'downloading'}
             >
-              <img src='/favicon/favicon-32x32.png' alt='' className='size-[14px] rounded-[3px]' />
+              <img src='/favicon/favicon-32x32.png' alt='' className='size-4 rounded-sm' />
               {desktopUpdateActionLabel(updateState)}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         )}
+        <DownloadAppsItem />
         <DropdownMenuItem onSelect={onOpenDocs}>
-          <BookOpen className='size-[14px]' />
-          Docs
+          <BookOpen />
+          Documentation
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onJoinSlack}>
-          <SlackIcon className='size-[14px]' />
+          <SlackIcon />
           Join Slack
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onContactSupport}>
-          <HelpCircle className='size-[14px]' />
+          <HelpCircle />
           Contact support
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -321,12 +340,13 @@ export function SidebarFooter({
   return (
     <div
       className={cn(
-        'flex shrink-0 border-t px-2 pt-[9px] pb-2 transition-colors duration-150',
-        !showDivider && 'border-transparent',
-        isCollapsed ? cn(SIDEBAR_ITEM_GAP_CLASS, 'flex-col-reverse') : 'items-center'
+        'flex shrink-0 pt-2 pb-3',
+        isCollapsed
+          ? cn(SIDEBAR_ITEM_GAP_CLASS, 'flex-col-reverse px-2')
+          : cn(SIDEBAR_EDGE_ROW_INSET_CLASS, 'items-center')
       )}
     >
-      {/* Expanded, claims the row's free width so the help button lands hard right —
+      {/* Expanded, claims the row's free width so the help button ends the row —
           the same wrapper the workspace header puts around its chip. `flex` makes the
           inline-flex chip a flex item rather than an inline one, so the wrapper is
           exactly the chip's 30px instead of a line box padded by the strut's

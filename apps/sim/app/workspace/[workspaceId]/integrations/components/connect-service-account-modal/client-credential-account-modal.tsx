@@ -9,12 +9,12 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipTextarea,
-  CopyCodeButton,
+  CopyButton,
   SecretInput,
+  textLinkClass,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import {
   resourceScopeFields,
   resourceScopeFromOwner,
@@ -28,6 +28,7 @@ import {
   partitionClientCredentialFields,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
 import type { ServiceAccountSecretFields } from '@/lib/credentials/service-account-secret'
+import { SECRET_TEXTAREA_CLASS } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/styles'
 import { withBrandIcon } from '@/blocks/brand-icon'
 import {
   useCreateScopedCredential,
@@ -44,7 +45,7 @@ interface ClientCredentialErrorCopy {
   link?: { href: string; label: string }
 }
 
-const FALLBACK_ERROR_MESSAGE = 'Failed to save credential. Try again.'
+const FALLBACK_ERROR_MESSAGE = "Couldn't save credential"
 
 /**
  * Maps server `error.code` values from client-credential verification (a real
@@ -65,12 +66,12 @@ function messageForClientCredentialError(
     switch (err.code) {
       case 'invalid_credentials':
         return {
-          message: `Failed to sign in with those credentials. Check that the ${fieldLabels} all belong to the same ${descriptor.serviceLabel} app and that the app is authorized.`,
+          message: `Couldn't sign in with those credentials. Check that the ${fieldLabels} all belong to the same ${descriptor.serviceLabel} app and that the app is authorized`,
         }
       case 'permission_conflict':
         return {
           message:
-            'Use the same permissions for connections to this application, or create a separate application for different permissions.',
+            'Use the same permissions for connections to this application, or create a separate application for different permissions',
         }
       case 'site_not_found': {
         // "host field" named a label no provider renders — Salesforce calls it
@@ -78,39 +79,39 @@ function messageForClientCredentialError(
         const hostFieldLabel =
           descriptor.fields.find((field) => field.id === 'orgId')?.label ?? 'host'
         return {
-          message: `No ${descriptor.serviceLabel} account found at that host. Check the ${hostFieldLabel} field.`,
+          message: `No ${descriptor.serviceLabel} account found at that host. Check the ${hostFieldLabel} field`,
         }
       }
       case 'provider_unavailable':
         return {
-          message: `Failed to reach ${descriptor.serviceLabel}. Try again in a moment.`,
+          message: `Couldn't reach ${descriptor.serviceLabel}. Try again in a moment`,
         }
       case 'consent_required': {
         const redirectUri = window.location.origin
         const consentUrl = descriptor.consentUrl?.(values, redirectUri)
         return consentUrl
           ? {
-              message: `${descriptor.serviceLabel} needs the impersonated user's consent. Add ${redirectUri} as a redirect URI on the integration key, open the consent page signed in as that user, accept, and try again.`,
+              message: `${descriptor.serviceLabel} needs the impersonated user's consent. Add ${redirectUri} as a redirect URI on the integration key, open the consent page signed in as that user, accept, and try again`,
               link: { href: consentUrl, label: 'Open consent page' },
             }
           : {
-              message: `${descriptor.serviceLabel} needs the impersonated user's consent. See the setup guide.`,
+              message: `${descriptor.serviceLabel} needs the impersonated user's consent. See the setup guide`,
             }
       }
       case 'account_not_found': {
         if (!values.orgId?.trim()) {
           return {
-            message: `That user has no ${descriptor.serviceLabel} account in this environment. Check the environment and user ID.`,
+            message: `That user has no ${descriptor.serviceLabel} account in this environment. Check the environment and user ID`,
           }
         }
         const accountFieldLabel =
           descriptor.fields.find((field) => field.id === 'orgId')?.label ?? 'account'
         return {
-          message: `That user isn't a member of the ${accountFieldLabel} you entered. Check it, or leave it blank to use the user's default account.`,
+          message: `That user isn't a member of the ${accountFieldLabel} you entered. Check it, or leave it blank to use the user's default account`,
         }
       }
       case 'duplicate_display_name':
-        return { message: 'A credential with that name already exists in this workspace.' }
+        return { message: 'A credential with that name already exists in this workspace' }
       default:
         return { message: fallbackMessage }
     }
@@ -284,7 +285,7 @@ function ClientCredentialAccountModalForm({
           descriptor,
           required,
           values,
-          onSubmitCredentials ? getErrorMessage(err, FALLBACK_ERROR_MESSAGE) : undefined
+          onSubmitCredentials ? getUserFacingErrorMessage(err, FALLBACK_ERROR_MESSAGE) : undefined
         )
       )
       logger.error(`Failed to save ${descriptor.serviceLabel} service account credential`, err)
@@ -296,6 +297,7 @@ function ClientCredentialAccountModalForm({
       open={open}
       onOpenChange={onOpenChange}
       srTitle={`${actionLabel} ${serviceName} ${descriptor.connectNoun}`}
+      dismissDisabled={isPending}
     >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         {actionLabel} {serviceName} {descriptor.connectNoun}
@@ -347,7 +349,7 @@ function ClientCredentialAccountModalForm({
                     value={value}
                     onChange={(event) => setField(field.id, event.target.value)}
                     placeholder={field.placeholder}
-                    className='min-h-[120px] font-mono'
+                    className={SECRET_TEXTAREA_CLASS}
                     // Browser spell-check and autofill ship textarea contents to
                     // third-party services — an exfiltration route for a pasted
                     // private key. `ChipModalField type='textarea'` exposes none
@@ -420,7 +422,6 @@ function ClientCredentialAccountModalForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -435,11 +436,11 @@ function ClientCredentialAccountModalForm({
                     href={error.link.href}
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='text-[var(--brand-secondary)] underline underline-offset-2'
+                    className={textLinkClass}
                   >
                     {error.link.label}
                   </a>
-                  <CopyCodeButton code={error.link.href} />
+                  <CopyButton value={error.link.href} label='Copy link' />
                 </span>
               )}
             </>
@@ -457,10 +458,10 @@ function ClientCredentialAccountModalForm({
         primaryAction={{
           label: isPending
             ? credentialId
-              ? 'Reconnecting...'
-              : 'Adding...'
+              ? 'Reconnecting…'
+              : 'Adding…'
             : `${actionLabel} ${descriptor.connectNoun}`,
-          onClick: handleSubmit,
+          onClick: () => void handleSubmit(),
           disabled: isDisabled,
         }}
       />

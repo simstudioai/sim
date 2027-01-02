@@ -13,23 +13,22 @@ import {
 } from 'react'
 import {
   Badge,
-  ChevronDown,
   chipGeometryClass,
   chipHoverSurfaceClass,
   cn,
-  disclosureChevronClass,
+  DisclosureChevron,
+  smoothScrollBehavior,
 } from '@sim/emcn'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { isUserFileDisplayMetadata } from '@/lib/core/utils/user-file'
 import {
   isLargeArrayManifest,
   type LargeArrayManifest,
 } from '@/lib/execution/payloads/large-array-manifest-metadata'
 import { isLargeValueRef, type LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
-import {
-  BADGE_STYLE,
-  ROW_STYLES,
-} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/types'
+import { StatusText } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
+import { ROW_STYLES } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/types'
 
 type ValueType = 'null' | 'undefined' | 'array' | 'string' | 'number' | 'boolean' | 'object'
 
@@ -62,34 +61,25 @@ const CONFIG = {
 } as const
 
 /**
- * One neutral tag for every value type. Per-type hues re-encoded a fact the tag
- * text and the value already state, and left red — the only signal that matters
- * — competing with decoration. Red stays; nothing else is coloured.
- */
-const VALUE_TYPE_BADGE_VARIANT = 'gray-secondary' as const
-
-/**
  * Styling constants for the output tree — the same chip as a log row.
  *
- * `row` overrides the pill's fixed `h-[30px]` with `h-auto min-h-[30px]`: a
+ * `row` overrides the pill's fixed `h-7.5` with `h-auto min-h-7.5`: a
  * wrapped value grows past one line.
  */
 const STYLES = {
   row: cn(
     'group flex cursor-pointer transition-colors',
     chipGeometryClass,
-    '-mx-2 h-auto min-h-[30px]',
+    '-mx-2 h-auto min-h-7.5',
     chipHoverSurfaceClass
   ),
-  chevron: disclosureChevronClass,
-  keyName: 'text-sm text-[var(--text-body)]',
-  badge: BADGE_STYLE,
+  keyName: 'text-sm text-[var(--text-primary)]',
   summary: 'text-sm text-[var(--text-muted)]',
   indent: ROW_STYLES.nested,
-  value: 'min-w-0 py-0.5 text-sm text-[var(--text-body)]',
+  value: 'min-w-0 py-0.5 text-sm text-[var(--text-primary)]',
   emptyValue: 'py-0.5 text-sm text-[var(--text-muted)]',
-  matchHighlight: 'bg-yellow-200/60 dark:bg-yellow-500/40',
-  currentMatchHighlight: 'bg-orange-400',
+  matchHighlight: 'bg-[var(--highlight-search)]',
+  currentMatchHighlight: 'bg-[var(--highlight-search-active)]',
 } as const
 
 const EMPTY_MATCH_INDICES: number[] = []
@@ -110,10 +100,7 @@ function getLargeArrayManifestDisplayValue(manifest: LargeArrayManifest): unknow
   }
 
   const remainingCount = manifest.totalCount - preview.length
-  return [
-    ...preview,
-    `[... ${remainingCount.toLocaleString()} more item${remainingCount === 1 ? '' : 's'}]`,
-  ]
+  return [...preview, `[… ${countLabel(remainingCount, 'more item')}]`]
 }
 
 function getDisplayValue(value: unknown): unknown {
@@ -189,11 +176,11 @@ function getCollapsedSummary(value: unknown): string | null {
 
   if (Array.isArray(displayValue)) {
     const len = displayValue.length
-    return `${len} item${len !== 1 ? 's' : ''}`
+    return countLabel(len, 'item')
   }
   if (typeof displayValue === 'object' && displayValue !== null) {
     const count = buildEntries(displayValue, '').length
-    return `${count} key${count !== 1 ? 's' : ''}`
+    return countLabel(count, 'key')
   }
   return null
 }
@@ -414,7 +401,7 @@ const StructuredNode = memo(function StructuredNode({
     [displayValue, isPrimitiveValue]
   )
 
-  const badgeVariant = isError ? 'red' : VALUE_TYPE_BADGE_VARIANT
+  const badgeVariant = isError ? 'red' : undefined
   const valueText = isPrimitiveValue ? formatPrimitive(displayValue) : ''
   const matchIndices = searchContext?.pathToMatchIndices.get(path) ?? EMPTY_MATCH_INDICES
 
@@ -429,13 +416,11 @@ const StructuredNode = memo(function StructuredNode({
         aria-expanded={isExpanded}
       >
         <span className={cn(STYLES.keyName, isError && 'text-[var(--text-error)]')}>{name}</span>
-        <Badge variant={badgeVariant} className={STYLES.badge}>
-          {type}
-        </Badge>
+        <Badge variant={badgeVariant}>{type}</Badge>
         {!isExpanded && collapsedSummary && (
           <span className={STYLES.summary}>{collapsedSummary}</span>
         )}
-        <ChevronDown className={cn(STYLES.chevron, !isExpanded && '-rotate-90')} />
+        <DisclosureChevron expanded={isExpanded} />
       </div>
 
       {isExpanded && (
@@ -669,7 +654,7 @@ function VirtualizedRow({
   const paddingLeft = CONFIG.BASE_PADDING + row.depth * CONFIG.INDENT_PER_LEVEL
 
   if (row.type === 'header') {
-    const badgeVariant = row.isError ? 'red' : VALUE_TYPE_BADGE_VARIANT
+    const badgeVariant = row.isError ? 'red' : undefined
 
     return (
       <div style={{ paddingLeft }} data-row-index={index}>
@@ -689,13 +674,11 @@ function VirtualizedRow({
           <span className={cn(STYLES.keyName, row.isError && 'text-[var(--text-error)]')}>
             {row.key}
           </span>
-          <Badge variant={badgeVariant} className={STYLES.badge}>
-            {row.valueType}
-          </Badge>
+          <Badge variant={badgeVariant}>{row.valueType}</Badge>
           {!row.isExpanded && row.collapsedSummary && (
             <span className={STYLES.summary}>{row.collapsedSummary}</span>
           )}
-          <ChevronDown className={cn(STYLES.chevron, !row.isExpanded && '-rotate-90')} />
+          <DisclosureChevron expanded={row.isExpanded} />
         </div>
       </div>
     )
@@ -911,7 +894,7 @@ export const StructuredOutput = memo(function StructuredOutput({
       const match = internalRef.current?.querySelector(
         `[data-match-index="${currentMatchIndex}"]`
       ) as HTMLElement | null
-      match?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      match?.scrollIntoView({ block: 'center', behavior: smoothScrollBehavior() })
     })
 
     return () => cancelAnimationFrame(rafId)
@@ -938,9 +921,7 @@ export const StructuredOutput = memo(function StructuredOutput({
       <div ref={setContainerRef} className={containerClass}>
         <div className={STYLES.row}>
           <span className={STYLES.keyName}>running</span>
-          <Badge variant='green' className={STYLES.badge}>
-            Running
-          </Badge>
+          <StatusText tone='active'>Running</StatusText>
         </div>
       </div>
     )

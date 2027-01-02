@@ -1,9 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipModal, ChipModalBody, ChipModalHeader, OverflowText } from '@sim/emcn'
+import {
+  ChipModal,
+  ChipModalBody,
+  ChipModalHeader,
+  cn,
+  OverflowText,
+  textLinkClass,
+  titleLinkClass,
+} from '@sim/emcn'
 import Link from 'next/link'
 import type { ChangelogReleaseWorkflow } from '@/lib/api/contracts/changelog'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 interface ReleaseWorkflowsProps {
   workspaceId: string
@@ -15,14 +24,14 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
   const [open, setOpen] = useState(false)
   if (workflows.length === 0) return null
   const allDeployed = workflows.every((workflow) => workflow.deploymentVersion !== null)
-  const label = `${workflows.length} ${workflows.length === 1 ? 'workflow' : 'workflows'} ${allDeployed ? 'deployed' : 'changed'}`
+  const label = `${countLabel(workflows.length, 'workflow')} ${allDeployed ? 'deployed' : 'changed'}`
 
   return (
     <>
       <button
         type='button'
         onClick={() => setOpen(true)}
-        className='w-fit text-left text-small text-[var(--text-muted)] underline-offset-4 transition-colors hover:text-[var(--text-body)] hover:underline'
+        className={cn('w-fit text-left text-sm', textLinkClass)}
       >
         {label}
       </button>
@@ -37,11 +46,14 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
               >
                 <Link
                   href={`/workspace/${workspaceId}/w/${workflow.id}`}
-                  className='flex min-w-0 flex-1 underline-offset-4 hover:underline'
+                  className={cn('flex min-w-0 flex-1', titleLinkClass)}
                 >
-                  <OverflowText label={workflow.name} className='text-sm text-[var(--text-body)]' />
+                  <OverflowText
+                    label={workflow.name}
+                    className='text-sm text-[var(--text-primary)]'
+                  />
                 </Link>
-                <span className='shrink-0 text-small text-[var(--text-muted)]'>
+                <span className='shrink-0 text-sm text-[var(--text-muted)]'>
                   {workflow.deploymentVersion === null
                     ? 'Not deployed'
                     : `Version ${workflow.deploymentVersion}`}

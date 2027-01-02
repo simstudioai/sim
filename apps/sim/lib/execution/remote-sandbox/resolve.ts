@@ -235,7 +235,7 @@ export async function resolveWorkspaceSandbox(args: {
 
   if (!row) {
     throw new Error(
-      `The selected sandbox no longer exists in this workspace. Pick another one, or clear the selection to run on the Function base.`
+      `The selected sandbox was not found in this workspace. Pick another one, or clear the selection to run on the Function base.`
     )
   }
   if (!isSandboxLanguage(row.language)) {
@@ -479,7 +479,7 @@ export async function repairMissingSandboxImage(
     specHash: selected.specHash,
   })
 
-  return `Sandbox "${selected.name}" is being rebuilt because its image is no longer available. Run again in a moment.`
+  return `Sandbox "${selected.name}" is being rebuilt because its image is unavailable. Run again in a moment.`
 }
 
 function assertLanguageMatches(sandbox: ResolvedSandbox, language?: CodeLanguage): void {

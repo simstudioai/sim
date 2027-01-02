@@ -806,7 +806,7 @@ export async function addTableColumnsWithTx(
     if (!NAME_PATTERN.test(column.name)) {
       throw new OrchestrationError(
         'validation',
-        `Invalid column name "${column.name}". Must start with a letter or underscore and contain only alphanumeric characters and underscores.`
+        `Invalid column name "${column.name}": use only letters, numbers and underscores, starting with a letter or underscore`
       )
     }
     if (column.name.length > TABLE_LIMITS.MAX_COLUMN_NAME_LENGTH) {

@@ -1,24 +1,24 @@
 'use client'
 
-import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn'
 import { Plus, Wrench } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
-import { useQueryState } from 'nuqs'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { QueryLoadError } from '@/components/resource-states'
 import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { readableData } from '@/lib/api/client/errors'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import {
+  customToolCreateParam,
   customToolIdParam,
-  customToolIdUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useCustomTools } from '@/hooks/queries/custom-tools'
 
@@ -37,28 +37,28 @@ const CustomToolDetail = dynamic(() => loadCustomToolDetail().then((m) => m.Cust
 export function CustomTools() {
   const params = useParams()
   const workspaceId = params.workspaceId as string
-  const workspacePermissions = useUserPermissionsContext()
-  const canEdit = canMutateWorkspaceSettingsSection('custom-tools', workspacePermissions)
+  const canEdit = canMutateWorkspaceSettingsSection(
+    'custom-tools',
+    workspaceRoleCapabilities(useUserPermissionsContext())
+  )
 
-  const { data: tools = [], isPending, isPlaceholderData, error } = useCustomTools(workspaceId)
+  const customTools = useCustomTools(workspaceId)
+  const { isPending, isPlaceholderData, error } = customTools
+  const data = readableData(customTools)
+  const tools = data ?? []
   // Placeholder data is another workspace's tools reading as success — treat it as
   // loading, or a deep-linked id resolves against the workspace the user just left.
   const isLoading = isPending || isPlaceholderData
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const [selectedToolId, setSelectedToolId] = useQueryState(customToolIdParam.key, {
-    ...customToolIdParam.parser,
-    ...customToolIdUrlKeys,
+  const subview = useSettingsSubview({
+    idParam: customToolIdParam.key,
+    createParam: customToolCreateParam.key,
   })
-  /** The create flow has no entity id and is not deep-linkable — stays local. */
-  const [isCreating, setIsCreating] = useState(false)
+  const selectedToolId = subview.id
+  const isCreating = subview.creating && canEdit
 
   const selectedTool = selectedToolId ? tools.find((t) => t.id === selectedToolId) : undefined
-
-  const closeDetail = () => {
-    setIsCreating(false)
-    void setSelectedToolId(null, { history: 'replace' })
-  }
 
   const filteredTools = tools.filter((tool) => {
     if (!searchTerm.trim()) return true
@@ -70,18 +70,16 @@ export function CustomTools() {
     )
   })
 
-  const showEmptyState = tools.length === 0
   const showNoResults = searchTerm.trim() && filteredTools.length === 0 && tools.length > 0
 
   const actions: SettingsAction[] = canEdit
     ? [
         {
-          text: 'Add tool',
+          label: 'New tool',
           icon: Plus,
           variant: 'primary',
-          onSelect: () => setIsCreating(true),
+          onSelect: subview.create,
           onPrefetch: () => void loadCustomToolDetail(),
-          disabled: isLoading,
         },
       ]
     : []
@@ -91,20 +89,17 @@ export function CustomTools() {
    * link never flashes the list before jumping to it. A dead id still falls back
    * to the list.
    */
-  if (selectedToolId !== null && isLoading) return null
+  if ((selectedToolId !== null || isCreating) && isLoading) return null
 
-  if ((isCreating && canEdit) || selectedTool) {
+  if (isCreating || selectedTool) {
     return (
       <CustomToolDetail
         key={isCreating ? 'new' : selectedTool?.id}
         workspaceId={workspaceId}
         tool={isCreating ? null : (selectedTool ?? null)}
         readOnly={!canEdit}
-        onBack={closeDetail}
-        onCreated={(toolId) => {
-          setIsCreating(false)
-          void setSelectedToolId(toolId)
-        }}
+        onBack={subview.close}
+        onCreated={subview.showCreated}
       />
     )
   }
@@ -114,35 +109,23 @@ export function CustomTools() {
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search tools...',
-        disabled: isLoading,
+        placeholder: 'Search custom tools…',
       }}
       actions={actions}
     >
-      {error ? (
-        <SettingsEmptyState>{getErrorMessage(error, 'Failed to load tools')}</SettingsEmptyState>
-      ) : isLoading ? null : showEmptyState ? (
-        <SettingsEmptyState>No custom tools yet</SettingsEmptyState>
-      ) : (
-        <div className={RESOURCE_LIST_STACK}>
+      {error && <QueryLoadError query={customTools} fallback="Couldn't load custom tools" />}
+      {!data || isLoading ? null : (
+        <SettingsList empty={showNoResults ? 'No matching custom tools' : 'No custom tools yet'}>
           {filteredTools.map((tool) => (
-            <SettingsResourceRow
+            <ActivityRow
               key={tool.id}
-              icon={<Wrench className='text-[var(--text-icon)]' />}
-              iconFilled
+              leading={<Wrench />}
               title={tool.title || 'Unnamed tool'}
-              description={tool.schema?.function?.description || undefined}
-              onClick={() => void setSelectedToolId(tool.id)}
-              clickLabel={`Open ${tool.title || 'Unnamed tool'}`}
-              navigable
+              detail={tool.schema?.function?.description || undefined}
+              onOpen={() => subview.open(tool.id)}
             />
           ))}
-          {showNoResults && (
-            <SettingsEmptyState variant='inline'>
-              No tools found matching "{searchTerm}"
-            </SettingsEmptyState>
-          )}
-        </div>
+        </SettingsList>
       )}
     </SettingsPanel>
   )

@@ -1,1 +1,1 @@
-export { FieldError, RequiredLabel } from './sidebar-fields'
+export { RequiredLabel, SidebarFieldError, SidebarFooter } from './sidebar-fields'

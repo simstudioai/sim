@@ -275,8 +275,7 @@ export async function appendAgentMemoryMessage(
       )
       .limit(1)
       .for('update')
-    if (!conversation)
-      throw new OrchestrationError('not_found', 'Agent memory turn no longer exists')
+    if (!conversation) throw new OrchestrationError('not_found', 'Agent memory turn not found')
     await appendConversationItemsInTx(tx, conversation.id, [
       {
         appendKey: input.appendKey,
@@ -647,7 +646,7 @@ export async function openAgentMemoryTurn(
       )
       .limit(1)
       .for('update')
-    if (!conversation) throw new OrchestrationError('not_found', 'Conversation no longer exists')
+    if (!conversation) throw new OrchestrationError('not_found', 'Conversation not found')
     await tx.update(memory).set({ storageVersion: 2 }).where(eq(memory.id, conversation.id))
     const [existing] = await tx
       .select({
@@ -705,7 +704,7 @@ export async function saveAgentMemoryTurn(
       )
       .limit(1)
       .for('update')
-    if (!conversation) throw new OrchestrationError('not_found', 'Conversation no longer exists')
+    if (!conversation) throw new OrchestrationError('not_found', 'Conversation not found')
     const [written] = await tx
       .update(agentMemoryTurn)
       .set({

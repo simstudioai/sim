@@ -181,6 +181,11 @@ export function recordCredentialAccess(params: {
   workflowId?: string
   executionId?: string
   auditRequest?: CredentialAuditRequest
+  /**
+   * False for a passive read the member did not ask for, such as a Home widget refresh, which
+   * still keeps its audit rollup but sends no `credential_used` event.
+   */
+  captureEvent?: boolean
 }): void {
   const {
     actorId,
@@ -225,6 +230,7 @@ export function recordCredentialAccess(params: {
       describe: ({ entries }) => `Accessed ${credentialLabel} ${entries} times`,
     })
   }
+  if (params.captureEvent === false) return
   captureServerEvent(
     actorId,
     'credential_used',

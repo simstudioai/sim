@@ -7,13 +7,13 @@ import { Callout } from '@/components/ui/callout'
 
 Permission groups restrict what people can use in an organization's workspaces: model providers, blocks, individual tools, and platform actions such as exports and deployments. Workspace roles still decide what a person can reach. [Grants](#grants) lift a restriction for specific people or workspaces. Organization owners and **Admins** are exempt; see [Owners and Admins](#owners-and-admins).
 
-Organization owners and **Admins** manage groups under **Settings → Organization → Permission groups**. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
+Organization owners and **Admins** manage groups under **Settings → Permission groups**. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
 
 ## Create and configure a group
 
-1. Open **Settings → Organization → Permission groups** and click **Create group**.
+1. Open **Settings → Permission groups** and click **New group**.
 2. Enter a name, then select its workspaces or make it the organization's **Default group**.
-3. Open the group and configure its **General**, **Model Providers**, **Blocks**, and **Platform** tabs.
+3. Open the group and configure its **General**, **Model providers**, **Blocks**, and **Platform** tabs.
 4. Click **Save**.
 
 <Callout type="warn">
@@ -40,7 +40,7 @@ Groups govern workspaces, not people. Each workspace has one governing group:
 
 A workspace can be listed by only one group. The default group is a fallback: its restrictions are not added to a workspace's group. Making a group the default turns the previous default into an ordinary group with no workspaces.
 
-### Model Providers
+### Model providers
 
 All providers are allowed until you restrict them. Expand a provider to restrict individual models. A workspace's **BYOK** page lists only the allowed providers, plus any that already have a key so it can be removed.
 
@@ -82,8 +82,7 @@ Restricted features are hidden from members and refused by the server, except wh
 | Tools | Tool Auto-Approval | Members can't skip confirmation for future tool calls. |
 | Tools | Computer Use | Chat can't operate apps on members' Macs. |
 | Logs | Trace Spans | Logs, run results, and API responses leave out run inputs, outputs, and trace spans. |
-| Logs | Log Export | Members can't download execution logs. |
-| Logs | Execution Cost | Logs and exports leave out cost and token usage. [Data drains](/platform/enterprise/data-drains) still include it. |
+| Logs | Execution Cost | Logs leave out cost and token usage. [Data drains](/platform/enterprise/data-drains) still include it. |
 | Collaboration | Invitations | Members can't invite people. With **Invites need approval** on, workspace Admins can instead ask an organization owner or Admin to add organization members. Owners and **Admins** always invite directly. |
 | Collaboration | Workspace Creation | Members can't create workspaces. |
 | Collaboration | Member Directory | Members can't see the organization's member list. People still see others in workspaces they share, and owners and **Admins** see everyone. |
@@ -102,7 +101,7 @@ Some features have a further list:
 - **Knowledge Base**: which connectors members can add.
 - **Public Sharing**: which link types are allowed (Anyone with link, Password, Email, SSO).
 - **Chat Deployment**: which access types are allowed (Public, Password, Email, SSO).
-- **Project Issues**: in the checked projects, members see issues only if they can access every active environment of the project.
+- **Project issues**: in the checked projects, members see issues only if they can access every active environment of the project.
 
 #### OAuth app allowlist
 
@@ -161,18 +160,18 @@ Manage grants in **Settings → Grants**. A grant has a name, a reason, its item
 - Search API, OAuth apps, and other account-level items need a people grant that applies everywhere.
 - A people grant applies only to organization members. Leaving the organization removes someone from every grant.
 
-To see why a member has a setting, use **Check access** in **Settings → Grants**, or **View access** on a member. Grants are also available through the [API](/api-reference) and `sim grants`.
+To see why a member has a setting, use **Check access** in **Settings → Grants**. Grants are also available through the [API](/api-reference) and `sim grants`.
 
 ## Access requests
 
-Members can request items marked **Can request** from a locked feature or from **Settings → Requests → Browse access**. **Who needs this?** says who the request is for:
+Members can request items marked **Can request** from a locked feature or from **Settings → Requests → Browse access**. **Who needs this** says who the request is for:
 
 - **This workspace**: everyone working there and its automated runs. Anyone who can edit the workspace can ask. Trigger blocks and **Public API** are always requested this way.
 - **Just me, in all my workspaces**: only the person asking, wherever the group marks the item **Can request**.
 
 Items only people use, such as **Tables**, are requested for the person asking.
 
-When someone has already asked for the same item for the workspace, others join with **Request too**. An administrator reviews them together, and one decision settles it for everyone who asked.
+When someone has already asked for the same item for the workspace, others join with **Add my request**. An administrator reviews them together, and one decision settles it for everyone who asked.
 
 When approving, choose **Approve as**. It starts on what was asked for:
 
@@ -188,7 +187,7 @@ An organization **Admin** can pause requests in **Settings → Requests → Revi
 
 ## Upgrading from member-based groups
 
-Groups used to apply to the people listed on them. They now govern workspaces only. On upgrade, people whose group let them create personal API keys or use Search API keep that through a grant named after the group with **(people)** added, such as **Engineering (people)**. Other per-person exceptions are not carried over: a group that named people now governs everyone in its workspaces, or releases them. The audit log records which under **Permission group migration**; review those workspaces and add grants where needed.
+Groups govern workspaces only. On upgrade, people whose member-based group let them create personal API keys or use Search API keep that through a grant named after the group with **(people)** added, such as **Engineering (people)**. Other per-person exceptions are not carried over: review the group's workspaces and add grants where needed.
 
 <Callout type="warn">
 Self-hosted: if you are on a release earlier than v0.9.87, upgrade to v0.9.87 first and run the migration below. Later releases delete the old member lists for good and no longer include the migration.

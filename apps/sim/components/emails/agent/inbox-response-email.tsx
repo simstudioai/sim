@@ -173,7 +173,7 @@ export function InboxErrorEmail({ error, chatUrl }: { error: string; chatUrl: st
   return createElement(
     InboxShell,
     { chatUrl, linkLabel: 'View details' },
-    createElement(Text, { style: markdownStyles.p }, "I wasn't able to complete this task."),
+    createElement(Text, { style: markdownStyles.p }, "I couldn't complete this task."),
     createElement(
       Text,
       { style: { ...markdownStyles.p, color: colors.textSecondary } },

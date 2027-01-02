@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { getOrganizationSettingsHref } from '@/components/settings/navigation'
-import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header'
 import { getSession } from '@/lib/auth'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
@@ -34,11 +33,5 @@ export default async function OrganizationUsageEventsPage({
     notFound()
   }
 
-  return (
-    <SettingsHeaderProvider>
-      <SettingsHeaderShell>
-        <UsageEventsView organizationId={organizationId} backHref={backHref} />
-      </SettingsHeaderShell>
-    </SettingsHeaderProvider>
-  )
+  return <UsageEventsView organizationId={organizationId} backHref={backHref} />
 }

@@ -139,12 +139,17 @@ describe('Slack managed-user authorization', () => {
     expect(loaded?.requiredScopes).toEqual(
       expect.arrayContaining(['users:read.email', 'im:history', 'mpim:history'])
     )
-    expect(loaded).not.toHaveProperty('workspaceId')
-    expect(loaded).not.toHaveProperty('slackBotCredentialId')
     expect(fetch).not.toHaveBeenCalled()
     const [key, stored] = [...attempts.entries()][0]
     expect(stored).not.toContain('private-client-secret')
-    attempts.set(key, JSON.stringify({ ...JSON.parse(stored), workspaceId: 'workspace-1' }))
+    attempts.set(
+      key,
+      JSON.stringify({
+        ...JSON.parse(stored),
+        organizationId: undefined,
+        workspaceId: 'workspace-1',
+      })
+    )
     await expect(loadSlackManagedUsersAttempt(created.state)).rejects.toThrow('malformed')
   })
 
@@ -205,7 +210,6 @@ describe('Slack managed-user authorization', () => {
       name: 'new Search pool',
       existing: false,
       existingScopes: undefined,
-      requestedScopes: SLACK_MANAGED_USER_SCOPES,
       scopes: SLACK_SEARCH_USER_SCOPES,
       upgradesSearchPolicy: false,
     },
@@ -213,7 +217,6 @@ describe('Slack managed-user authorization', () => {
       name: 'legacy workflow pool without explicit scopes',
       existing: true,
       existingScopes: undefined,
-      requestedScopes: SLACK_SEARCH_USER_SCOPES,
       scopes: SLACK_MANAGED_USER_SCOPES,
       upgradesSearchPolicy: false,
     },
@@ -221,7 +224,6 @@ describe('Slack managed-user authorization', () => {
       name: 'existing Search pool',
       existing: true,
       existingScopes: SLACK_SEARCH_USER_SCOPES,
-      requestedScopes: SLACK_MANAGED_USER_SCOPES,
       scopes: SLACK_SEARCH_USER_SCOPES,
       upgradesSearchPolicy: false,
     },
@@ -240,13 +242,12 @@ describe('Slack managed-user authorization', () => {
         'users:read',
         'users:read.email',
       ],
-      requestedScopes: SLACK_MANAGED_USER_SCOPES,
       scopes: SLACK_SEARCH_USER_SCOPES,
       upgradesSearchPolicy: true,
     },
   ])(
     'verifies an organization $name with its explicit Search or workflow scope policy',
-    async ({ existing, existingScopes, requestedScopes, scopes, upgradesSearchPolicy }) => {
+    async ({ existing, existingScopes, scopes, upgradesSearchPolicy }) => {
       const updatedAt = new Date('2026-08-12T00:00:00Z')
       const group = {
         id: 'group-1',
@@ -289,7 +290,6 @@ describe('Slack managed-user authorization', () => {
         credentialGroupId: group.id,
         appId: app.id,
         teamId: 'T123',
-        requiredScopes: [...requestedScopes],
       })
       expect(new URL(created.authorizationUrl).searchParams.get('user_scope')?.split(',')).toEqual([
         ...scopes,
@@ -336,208 +336,9 @@ describe('Slack managed-user authorization', () => {
           options: [expect.objectContaining({ requiredScopes: [...scopes] })],
         })
       )
-      if (!upgradesSearchPolicy)
-        expect(dbChainMockFns.set).not.toHaveBeenCalledWith(
-          expect.objectContaining({ managedOauthStatus: 'needs_reauth' })
-        )
-    }
-  )
-
-  it.each([
-    {
-      name: 'new search',
-      existingScopes: undefined,
-      requestedScopes: undefined,
-      scopes: SLACK_SEARCH_USER_SCOPES,
-    },
-    {
-      name: 'existing workflow',
-      existingScopes: SLACK_MANAGED_USER_SCOPES,
-      requestedScopes: undefined,
-      scopes: SLACK_MANAGED_USER_SCOPES,
-    },
-    {
-      name: 'explicit switch to search',
-      existingScopes: SLACK_MANAGED_USER_SCOPES,
-      requestedScopes: SLACK_SEARCH_USER_SCOPES,
-      scopes: SLACK_SEARCH_USER_SCOPES,
-    },
-  ])(
-    'binds $name scopes to encrypted one-time setup state',
-    async ({ existingScopes, requestedScopes, scopes }) => {
-      dbChainMockFns.limit
-        .mockResolvedValueOnce([
-          {
-            id: '22222222-2222-4222-8222-222222222222',
-            updatedAt: new Date('2026-08-12T00:00:00Z'),
-            options: existingScopes
-              ? [{ provider: 'slack', requiredScopes: [...existingScopes] }]
-              : [],
-          },
-        ])
-        .mockResolvedValueOnce([
-          {
-            id: '11111111-1111-4111-8111-111111111111',
-            name: 'Support bot',
-            updatedAt: new Date('2026-08-12T00:00:00Z'),
-            encryptedServiceAccountKey: 'encrypted-bot',
-          },
-        ])
-      vi.stubGlobal(
-        'fetch',
-        vi
-          .fn()
-          .mockResolvedValueOnce(
-            slackResponse({ ok: true, team_id: 'T123', user_id: 'U123', bot_id: 'B123' })
-          )
-          .mockResolvedValueOnce(slackResponse({ ok: true, bot: { app_id: 'A123' } }))
-      )
-
-      const created = await createSlackManagedUsersAttempt({
-        workspaceId: 'workspace-1',
-        userId: 'user-1',
-        credentialGroupId: '22222222-2222-4222-8222-222222222222',
-        slackBotCredentialId: '11111111-1111-4111-8111-111111111111',
-        clientId: 'client-id',
-        clientSecret: 'client-secret',
-        ...(requestedScopes ? { requiredScopes: [...requestedScopes] } : {}),
-      })
-
-      expect(created.authorizationUrl).toContain('team=T123')
-      expect(created.authorizationUrl).toContain('user_scope=channels%3Ahistory')
-      expect(new URL(created.authorizationUrl).searchParams.get('user_scope')?.split(',')).toEqual([
-        ...scopes,
-      ])
-      expect([...attempts.values()][0]).not.toContain('client-secret')
-      await expect(loadSlackManagedUsersAttempt(created.state)).resolves.toMatchObject({
-        credentialGroupId: '22222222-2222-4222-8222-222222222222',
-        slackBotCredentialId: '11111111-1111-4111-8111-111111111111',
-        expectedAppId: 'A123',
-        expectedTeamId: 'T123',
-        clientSecret: 'client-secret',
-        requiredScopes: [...scopes],
-      })
-      await expect(consumeSlackManagedUsersAttempt(created.state)).resolves.toMatchObject({
-        clientId: 'client-id',
-      })
-      await expect(consumeSlackManagedUsersAttempt(created.state)).resolves.toBeNull()
-    }
-  )
-
-  it.each([
-    { name: 'search', scopes: SLACK_SEARCH_USER_SCOPES },
-    { name: 'workflow', scopes: SLACK_MANAGED_USER_SCOPES },
-  ])(
-    'stores $name scopes and requires reauthorization when the policy changes',
-    async ({ scopes }) => {
-      const updatedAt = new Date('2026-08-12T00:00:00Z')
-      queueTableRows(schemaMock.credentialGroup, [
-        {
-          id: '22222222-2222-4222-8222-222222222222',
-          workspaceId: 'workspace-1',
-          name: 'Support accounts',
-          options: [
-            {
-              id: 'slack-option',
-              provider: 'slack',
-              label: 'Slack',
-              status: 'active',
-              required: true,
-              authorizationAppId: 'slack:A123:T123',
-              requiredScopes: [...SLACK_MANAGED_USER_SCOPES],
-              scopeVersion: credentialGroupScopePolicyVersion([...SLACK_MANAGED_USER_SCOPES]),
-            },
-          ],
-          encryptedProviderConfiguration: null,
-          updatedAt,
-        },
-      ])
-      queueTableRows(schemaMock.credential, [
-        {
-          id: '11111111-1111-4111-8111-111111111111',
-          updatedAt,
-          encryptedServiceAccountKey: 'encrypted-bot',
-        },
-      ])
-      dbChainMockFns.returning
-        .mockResolvedValueOnce([{ id: '11111111-1111-4111-8111-111111111111' }])
-        .mockResolvedValueOnce([{ id: '22222222-2222-4222-8222-222222222222' }])
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValueOnce(
-          slackResponse({
-            ok: true,
-            app_id: 'A123',
-            team: { id: 'T123', name: 'Sim' },
-            authed_user: {
-              id: 'U123',
-              access_token: 'xoxp-token',
-              token_type: 'user',
-              scope: scopes.join(','),
-            },
-          })
-        )
-        .mockResolvedValueOnce(slackResponse({ ok: true, team_id: 'T123', user_id: 'U123' }))
-        .mockResolvedValueOnce(
-          slackResponse({
-            ok: true,
-            user: { id: 'U123', profile: { email: 'member@example.com' } },
-          })
-        )
-        .mockResolvedValueOnce(slackResponse({ ok: true, revoked: true }))
-      vi.stubGlobal('fetch', fetchMock)
-
-      await expect(
-        exchangeAndConfigureSlackManagedUsers({
-          attempt: {
-            workspaceId: 'workspace-1',
-            userId: 'user-1',
-            credentialGroupId: '22222222-2222-4222-8222-222222222222',
-            credentialGroupUpdatedAt: updatedAt.getTime(),
-            slackBotCredentialId: '11111111-1111-4111-8111-111111111111',
-            slackBotCredentialUpdatedAt: updatedAt.getTime(),
-            expectedAppId: 'A123',
-            expectedTeamId: 'T123',
-            clientId: 'client-id',
-            clientSecret: 'client-secret',
-            redirectUri: 'https://sim.ai/callback',
-            requiredScopes: [...scopes],
-            createdAt: Date.now(),
-          },
-          code: 'single-use-code',
-        })
-      ).resolves.toMatchObject({
-        credentialGroupId: '22222222-2222-4222-8222-222222222222',
-        slackBotCredentialId: '11111111-1111-4111-8111-111111111111',
-      })
-      expect(dbChainMockFns.set).toHaveBeenNthCalledWith(
-        1,
-        expect.objectContaining({ authorizationAppId: null, managedOauthScopeVersion: null })
-      )
-      expect(dbChainMockFns.set).toHaveBeenNthCalledWith(
-        2,
-        expect.objectContaining({
-          encryptedProviderConfiguration: expect.any(String),
-          options: [
-            expect.objectContaining({
-              provider: 'slack',
-              slackBotCredentialId: '11111111-1111-4111-8111-111111111111',
-              requiredScopes: [...scopes],
-              required: true,
-            }),
-          ],
-        })
-      )
-      expect(JSON.stringify(dbChainMockFns.set.mock.calls[1])).not.toContain('client-secret')
-      if (scopes === SLACK_SEARCH_USER_SCOPES) {
-        expect(dbChainMockFns.set).toHaveBeenCalledWith(
-          expect.objectContaining({ managedOauthStatus: 'needs_reauth' })
-        )
-      } else {
-        expect(dbChainMockFns.set).not.toHaveBeenCalledWith(
-          expect.objectContaining({ managedOauthStatus: 'needs_reauth' })
-        )
-      }
+      const reauth = expect.objectContaining({ managedOauthStatus: 'needs_reauth' })
+      if (upgradesSearchPolicy) expect(dbChainMockFns.set).toHaveBeenCalledWith(reauth)
+      else expect(dbChainMockFns.set).not.toHaveBeenCalledWith(reauth)
     }
   )
 
@@ -562,12 +363,10 @@ describe('Slack managed-user authorization', () => {
     await expect(
       exchangeAndConfigureSlackManagedUsers({
         attempt: {
-          workspaceId: 'workspace-1',
+          organizationId: 'org-1',
           userId: 'user-1',
           credentialGroupId: 'group-1',
           credentialGroupUpdatedAt: 0,
-          slackBotCredentialId: 'bot-1',
-          slackBotCredentialUpdatedAt: 0,
           expectedAppId: 'A123',
           expectedTeamId: 'T123',
           clientId: 'client-id',
@@ -666,12 +465,10 @@ describe('Slack managed-user authorization', () => {
     await expect(
       exchangeAndConfigureSlackManagedUsers({
         attempt: {
-          workspaceId: 'workspace-1',
+          organizationId: 'org-1',
           userId: 'user-1',
           credentialGroupId: '22222222-2222-4222-8222-222222222222',
           credentialGroupUpdatedAt: new Date('2026-08-12T00:00:00Z').getTime(),
-          slackBotCredentialId: '11111111-1111-4111-8111-111111111111',
-          slackBotCredentialUpdatedAt: new Date('2026-08-12T00:00:00Z').getTime(),
           expectedAppId: 'A123',
           expectedTeamId: 'T123',
           clientId: 'client-id',

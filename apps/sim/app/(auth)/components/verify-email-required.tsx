@@ -16,7 +16,7 @@ export function VerifyEmailRequired({ email, route, returnTo }: VerifyEmailRequi
       {route.kind === 'code' ? (
         <AuthStatusContent
           title='Verify your email'
-          description='Whoever shared this link requires a verified email address.'
+          description='This link requires a verified email address.'
           detail={
             <AuthIdentity
               email={email}
@@ -24,14 +24,14 @@ export function VerifyEmailRequired({ email, route, returnTo }: VerifyEmailRequi
             />
           }
         >
-          <AuthLinkButton href={buildVerifyEmailPath(returnTo)} variant='primary' fullWidth>
+          <AuthLinkButton href={buildVerifyEmailPath(returnTo)} variant='primary'>
             Verify email
           </AuthLinkButton>
         </AuthStatusContent>
       ) : (
         <AuthStatusContent
           title='Verify your email'
-          description={`Sign in again with ${route.providers} to verify ${email}. If you can’t, ask whoever shared this link for help.`}
+          description={`Sign in again with ${route.providers} to verify ${email}. If you can't, ask the person who shared it.`}
         >
           <SwitchAccount returnTo={returnTo} label='Sign in again' />
         </AuthStatusContent>

@@ -785,7 +785,7 @@ describe('requests for a workspace', () => {
       {
         requestedFor: 'workspace',
         state: 'requestable',
-        reason: 'You can use this, but automated runs here can’t.',
+        reason: 'Allowed for you, but not for automated runs here',
       },
       { requestedFor: 'requester_everywhere', state: 'allowed' },
     ])

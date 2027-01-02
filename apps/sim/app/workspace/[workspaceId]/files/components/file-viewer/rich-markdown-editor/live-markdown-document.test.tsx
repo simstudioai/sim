@@ -74,7 +74,7 @@ describe('a live document whose connection drops', () => {
     await settled(true)
     await act(async () => page.disconnect())
     expect(canWrite()).toBe(true)
-    expect(notice()).toContain('Your changes are kept and will be saved.')
+    expect(notice()).toContain('Reconnecting. Your changes will be saved')
     await act(async () => page.reconnect())
     await vi.waitFor(async () => {
       await act(async () => {})
@@ -89,7 +89,7 @@ describe('a live document whose connection drops', () => {
       relay.isSyncing = false
       await draw()
       await act(() => vi.advanceTimersByTimeAsync(FILE_DOC_TIMEOUTS.readinessDeadlineMs + 100))
-      expect(notice()).toBe('Reconnecting...')
+      expect(notice()).toBe('Reconnecting…')
       expect(canWrite()).toBe(false)
     } finally {
       vi.useRealTimers()

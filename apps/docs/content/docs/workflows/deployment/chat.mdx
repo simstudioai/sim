@@ -16,7 +16,7 @@ You need workspace **Admin** access and permission to deploy chats. Configure a 
 2. Set a unique **URL** and **Title**.
 3. Choose at least one field in **Output**. For an Agent answer, select `content` from the block that produces it.
 4. Choose **Access control** and complete its settings.
-5. Set a **Welcome message** and optional event policies, then click **Launch Chat**.
+5. Set a **Welcome message**, turn on **Include thinking** or **Include tool calls** if needed, then click **Launch chat**. Later changes save with **Save**.
 6. Open the chat link, submit a message, and verify the response and recorded run in [Logs](/logs-debugging).
 
 | Setting | Meaning |
@@ -173,10 +173,10 @@ Protect `cookies.txt`, which holds the verified session cookie. SSO clients must
 ## Limits and troubleshooting
 
 - **403:** the chat may be inactive, or the caller does not meet its access control. Read the response message before redeploying.
-- **At least one output block is required:** select an output field in **Deploy → Chat**.
+- **Select at least one output:** choose a field in **Output** under **Deploy → Chat**.
 - **OTP missing:** check the allowed address/domain, spam folder, and server mail setup; wait for resend limits before requesting another code.
 - **Iframe unavailable:** check your site's `frame-src` and the browser's authentication-cookie policy.
-- **Old workflow response:** chat runs the live version. Click **Update** after changing the draft.
+- **Old workflow response:** chat runs the live version. Click **Update** under **Deploy → General** after changing the draft.
 - **Message too long:** the chat API accepts at most 1,000,000 characters. The model's context window can be smaller; configured memory also contributes to context.
 
 ## Related docs

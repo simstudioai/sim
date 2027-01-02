@@ -62,8 +62,6 @@ import {
   handleFocusedShortcut as handleFocusedBrowserShortcut,
   isBrowserScopeSuspended,
   quiesceBrowserSessions,
-  setBrowserAppearanceTheme as setAgentBrowserTheme,
-  setBrowserDefaultZoom as setAgentBrowserDefaultZoom,
   setPanelFocused as setBrowserAgentPanelFocused,
 } from '@/main/browser-agent/session'
 import { clearSignIns } from '@/main/browser-import'
@@ -257,9 +255,9 @@ function main(): void {
       const result = await dialog.showMessageBox({
         type: 'question',
         title: 'Computer Use',
-        message: `Allow Mothership to use ${target.displayName}?`,
-        detail: `Mothership can read and operate this app, including taking screenshots. App: ${target.bundleId}`,
-        buttons: ['Allow for This Task', 'Always Allow', 'Cancel'],
+        message: `Allow Sim to use ${target.displayName}`,
+        detail: `Sim can read and operate this app, including taking screenshots. App: ${target.bundleId}`,
+        buttons: ['Allow for this task', 'Always allow', 'Cancel'],
         defaultId: 2,
         cancelId: 2,
         noLink: true,
@@ -273,8 +271,8 @@ function main(): void {
         title: 'Computer Use',
         message:
           change === 'update'
-            ? `Let Mothership change this in ${appName}?`
-            : `Let Mothership add this to ${appName}?`,
+            ? `Let Sim change this in ${appName}`
+            : `Let Sim add this to ${appName}`,
         detail: summary,
         buttons: [change === 'update' ? 'Change' : 'Add', 'Cancel'],
         defaultId: 1,
@@ -855,16 +853,6 @@ function main(): void {
     getMeetingShortcuts: () => meetings?.shortcuts(),
     getMeetingSpeakerNames: () => meetings?.speakerNames() ?? null,
     setMeetingSpeakerNames: (enabled) => meetings?.setSpeakerNames(enabled),
-    setBrowserTheme: setAgentBrowserTheme,
-    setBrowserDefaultZoom: setAgentBrowserDefaultZoom,
-    setTerminalDefaultZoom: (zoom) => {
-      broadcast('terminal:default-zoom-changed', zoom)
-    },
-    onBrowserThemeChanged: (theme) => {
-      const win = getMainWindow()
-      if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return
-      win.webContents.send('browser-agent:appearance-theme-changed', theme)
-    },
     getDefaultBrowserDownloadDirectory: () => app.getPath('downloads'),
     chooseBrowserDownloadDirectory: async (defaultPath) => {
       const options: OpenDialogOptions = {
@@ -1096,10 +1084,10 @@ function main(): void {
     confirm: async (work) => {
       const options = {
         type: 'warning' as const,
-        title: 'Quit Sim?',
+        title: 'Quit Sim',
         message: work.join(' '),
         detail: 'Quitting now stops this work.',
-        buttons: ['Quit Anyway', 'Cancel'],
+        buttons: ['Quit anyway', 'Cancel'],
         defaultId: 1,
         cancelId: 1,
       }
@@ -1510,9 +1498,6 @@ function main(): void {
       allowHttpLocalhost,
       openSettings,
       openServerSettings: () => serverWindow.open(),
-      openFolderAccess: (parent) => {
-        if (accountDataAvailable()) localFilesystem.showAccessMenu(parent)
-      },
       newWindow: () => void createAndLoadAppWindow(),
       newChat: () => void openMainWindowAt(newChatRoute(config.get('lastRoute'))),
       openQuickChat: quickChat.toggle,

@@ -8,10 +8,12 @@ import {
   ChipModalError,
   ChipModalFooter,
   ChipModalHeader,
+  EmptyLine,
   OverflowText,
+  Spinner,
 } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { formatCount } from '@sim/utils/formatting'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import {
   GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS,
   type GleanOrganizationImport,
@@ -65,8 +67,8 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
             className='flex items-center gap-2 px-2 py-6 text-sm text-[var(--text-muted)]'
             role='status'
           >
-            <Loader animate className='size-[14px]' />
-            {isStarted ? 'Starting...' : "Looking through your company's Glean links"}
+            <Spinner />
+            {isStarted ? 'Starting…' : "Searching your company's Glean links…"}
           </p>
         </ChipModalBody>
       )
@@ -75,10 +77,10 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
     if (blocked || run) {
       return (
         <ChipModalBody>
-          <p className='px-2 py-6 text-sm text-pretty text-[var(--text-body)]'>
+          <p className='px-2 py-6 text-sm text-pretty text-[var(--text-primary)]'>
             {blocked
               ? BLOCKED_TEXT[blocked]
-              : `${run?.startedBy?.name ?? 'Another admin'} is adding links now. Look again when that finishes.`}
+              : `${run?.startedBy?.name ?? 'Another admin'} is adding links now. Look again when that finishes`}
           </p>
         </ChipModalBody>
       )
@@ -88,10 +90,11 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
         <>
           <ChipModalBody>
             <ChipModalError>
-              {look.error?.message ??
-                (items.isError
-                  ? "Couldn't load the links."
-                  : LISTING_ERROR_TEXT[listingError ?? 'stalled'])}
+              {look.error
+                ? getUserFacingErrorMessage(look.error, "Couldn't look for links")
+                : items.isError
+                  ? "Couldn't load links"
+                  : LISTING_ERROR_TEXT[listingError ?? 'stalled']}
             </ChipModalError>
           </ChipModalBody>
           <ChipModalFooter onCancel={onClose} primaryAction={lookAgain} />
@@ -101,9 +104,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
     if (items.data.length === 0) {
       return (
         <ChipModalBody>
-          <p className='px-2 py-6 text-sm text-[var(--text-body)]'>
-            There are no new links to add.
-          </p>
+          <EmptyLine>No new links to add</EmptyLine>
         </ChipModalBody>
       )
     }
@@ -178,9 +179,8 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
     <>
       <ChipModalBody>
         <div className='flex flex-col gap-3 px-2'>
-          <p className='text-sm text-pretty text-[var(--text-body)]'>
-            Everyone in your organization can see and use these. Each link belongs to the person who
-            made it, or to you if they aren't in Sim.
+          <p className='text-sm text-pretty text-[var(--text-primary)]'>
+            Everyone in your organization can see and use these links
           </p>
           <LinkTable
             endLabel='Will belong to'
@@ -197,11 +197,11 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
                 note: problem
                   ? describeLinkReason(problem.reason, problem.detail)
                   : isInSim
-                    ? 'In Sim already. Glean has a newer version.'
+                    ? 'Already in Sim. Glean has a newer version'
                     : null,
                 ownerName,
                 end: problem ? (
-                  <Badge variant={OUTCOMES[problem.reason].variant} size='sm'>
+                  <Badge variant={OUTCOMES[problem.reason].variant}>
                     {OUTCOMES[problem.reason].label}
                   </Badge>
                 ) : (
@@ -214,10 +214,10 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
         </div>
         <ChipModalError>
           {isOutdated
-            ? 'The links have changed since you looked, so nothing was added. Look again to see them as they are now.'
+            ? 'The links changed since your search. Nothing was added. Look again to refresh'
             : isTooMany
-              ? `Sim can save up to ${GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS.toLocaleString()} changed selections at once. Change fewer, add those links, then look again for the rest.`
-              : start.error?.message}
+              ? `Max ${formatCount(GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS)} changed selections at once. Select fewer, add them, then look again for the rest`
+              : start.error && getUserFacingErrorMessage(start.error, "Couldn't add links")}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
@@ -228,7 +228,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
             ? lookAgain
             : {
                 label: start.isPending
-                  ? 'Starting...'
+                  ? 'Starting…'
                   : `${verb} ${countLabel(picked.length, 'link')}`,
                 onClick: () => onConfirm([...changed].map(([id, selected]) => ({ id, selected }))),
                 disabled: start.isPending || picked.length === 0 || isTooMany,

@@ -1,13 +1,11 @@
 'use client'
 
 import { Avatar, AvatarFallback, AvatarImage, cn, Tooltip } from '@sim/emcn'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { getUserColor } from '@/lib/workspaces/colors'
 
 /** Minimal presence shape the avatar stack renders — shared by workflow and files. */
 export interface PresenceAvatarUser {
-  /** Unique id per presence entry, used as the render key: a socket id where presence is
-   *  per-connection (workflow), absent where entries are deduped per user (file docs). */
-  socketId?: string
   userId: string
   userName?: string
   avatarUrl?: string | null
@@ -45,7 +43,7 @@ function UserAvatar({ user, index }: UserAvatarProps) {
     return (
       <Tooltip.Root>
         <Tooltip.Trigger asChild>{avatarElement}</Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
+        <Tooltip.Content>
           <span>{user.userName}</span>
         </Tooltip.Content>
       </Tooltip.Root>
@@ -56,7 +54,10 @@ function UserAvatar({ user, index }: UserAvatarProps) {
 }
 
 interface PresenceAvatarsProps {
-  /** Collaborators to show — already filtered to exclude the current socket. */
+  /**
+   * Collaborators to show, already filtered to exclude the current socket. Presence can be per
+   * connection, so someone open in several tabs is listed once.
+   */
   users: PresenceAvatarUser[]
   /** Max avatars before collapsing the remainder into a "+N" chip. */
   maxVisible?: number
@@ -76,10 +77,11 @@ export function PresenceAvatars({
   maxVisible = DEFAULT_MAX_VISIBLE,
   className,
 }: PresenceAvatarsProps) {
+  const people = [...new Map(users.map((user) => [user.userId, user])).values()]
   // Reverse so the rightmost avatar stays stable as new ones reveal on the left.
   // slice() already returns a fresh array, so the in-place reverse is safe.
-  const visibleUsers = users.slice(0, maxVisible).reverse()
-  const overflowCount = Math.max(0, users.length - maxVisible)
+  const visibleUsers = people.slice(0, maxVisible).reverse()
+  const overflowCount = Math.max(0, people.length - maxVisible)
 
   if (visibleUsers.length === 0) {
     return null
@@ -93,20 +95,18 @@ export function PresenceAvatars({
             <Avatar
               size='xs'
               style={{ zIndex: 0 }}
-              aria-label={`${overflowCount} more ${overflowCount === 1 ? 'user' : 'users'}`}
+              aria-label={countLabel(overflowCount, 'more user')}
             >
-              <AvatarFallback className='border-0 bg-gray-700 text-[7px] font-semibold text-white'>
+              <AvatarFallback className='border-0 bg-[var(--surface-6)] text-[var(--text-primary)]'>
                 +{overflowCount}
               </AvatarFallback>
             </Avatar>
           </Tooltip.Trigger>
-          <Tooltip.Content side='bottom'>
-            {overflowCount} more user{overflowCount > 1 ? 's' : ''}
-          </Tooltip.Content>
+          <Tooltip.Content>{countLabel(overflowCount, 'more user')}</Tooltip.Content>
         </Tooltip.Root>
       )}
       {visibleUsers.map((user, index) => (
-        <UserAvatar key={user.socketId ?? user.userId} user={user} index={index} />
+        <UserAvatar key={user.userId} user={user} index={index} />
       ))}
     </div>
   )

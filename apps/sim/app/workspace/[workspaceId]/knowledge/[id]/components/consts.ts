@@ -9,14 +9,14 @@ export function connectorSyncFrequencyHint(
 ): string | undefined {
   if (accessMode === 'workspace') return undefined
   if (syncInterval === 0) {
-    return 'Content and permissions update only when you sync. Documents become unavailable after 24 hours without a successful permission check.'
+    return 'Content and permissions update only when you sync. Documents become unavailable after 24 hours without a successful permission check'
   }
   if (effectiveConnectorSyncIntervalMinutes(accessMode, syncInterval) === syncInterval) {
     return undefined
   }
   return accessMode === 'members' && hasContentCredential
-    ? 'Content follows this schedule. Member permissions are still checked every hour.'
-    : 'This source still syncs every hour to keep permissions up to date.'
+    ? 'Content follows this schedule. Member permissions are still checked hourly'
+    : 'Still syncs hourly to keep permissions current'
 }
 
 export const SYNC_INTERVALS = [

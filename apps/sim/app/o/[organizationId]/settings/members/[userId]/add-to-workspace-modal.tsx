@@ -4,14 +4,12 @@ import { useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
-import type { PermissionType } from '@/components/permissions'
+import type { PermissionType } from '@/lib/workspaces/permissions/utils'
 import { WORKSPACE_ROLE_OPTIONS } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
 import { useSendWorkspaceInvitations } from '@/hooks/queries/invitations'
 
@@ -32,26 +30,18 @@ export function AddToWorkspaceModal({
 }: AddToWorkspaceModalProps) {
   const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? '')
   const [permission, setPermission] = useState<PermissionType>('write')
-  const [error, setError] = useState<string | null>(null)
   const addToWorkspace = useSendWorkspaceInvitations()
 
-  const handleAdd = () => {
-    setError(null)
-    addToWorkspace.mutate(
-      { workspaceIds: [workspaceId], emails: [member.email], permission, organizationId },
-      {
-        onSuccess: (result) => {
-          const [failure] = result.failed
-          if (failure) {
-            setError(failure.error)
-            return
-          }
-          if (result.requested.length > 0) toast.success('Sent to an admin for approval')
-          onClose()
-        },
-        onError: (err) => setError(getErrorMessage(err, 'Failed to add to workspace')),
-      }
-    )
+  const handleAdd = async () => {
+    const result = await addToWorkspace.mutateAsync({
+      workspaceIds: [workspaceId],
+      emails: [member.email],
+      permission,
+      organizationId,
+    })
+    const [failure] = result.failed
+    if (failure) throw new Error(failure.error)
+    if (result.requested.length > 0) toast.success('Request sent for approval')
   }
 
   return (
@@ -80,21 +70,22 @@ export function AddToWorkspaceModal({
           type='dropdown'
           title='Role'
           value={permission}
-          onChange={(value) => setPermission(value as PermissionType)}
+          onChange={setPermission}
           options={WORKSPACE_ROLE_OPTIONS}
           align='start'
           disabled={addToWorkspace.isPending}
           required
         />
-        <ChipModalError>{error}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
         cancelDisabled={addToWorkspace.isPending}
         primaryAction={{
-          label: addToWorkspace.isPending ? 'Adding...' : 'Add',
+          label: 'Add',
+          pendingLabel: 'Adding…',
+          errorFallback: "Couldn't add to workspace",
           onClick: handleAdd,
-          disabled: addToWorkspace.isPending || !workspaceId,
+          disabled: !workspaceId,
         }}
       />
     </ChipModal>

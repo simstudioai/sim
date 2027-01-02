@@ -29,7 +29,7 @@ export async function createTableExportResource(params: {
       payload
     ))
   ) {
-    throw new OrchestrationError('conflict', 'Failed to start export')
+    throw new OrchestrationError('conflict', "Couldn't start export")
   }
   const runnerPayload: TableExportPayload = {
     jobId: exportId,
@@ -165,7 +165,7 @@ export function tableExportResult(record: TableExportRecord): {
   }
   const payload = record.payload as TableExportJobPayload | null
   if (!payload?.resultKey || !payload.format) {
-    throw new OrchestrationError('not_found', 'Export file is no longer available')
+    throw new OrchestrationError('not_found', 'Export file not found')
   }
   return { resultKey: payload.resultKey, format: payload.format }
 }

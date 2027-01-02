@@ -5,7 +5,6 @@ import type { AppToExtensionMessage } from '@sim/browser-extension-protocol'
 import { SettingsNavigationProvider } from '@/components/settings/settings-navigation-provider'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
-import ExtensionLoading from '@/app/extension/loading'
 import { ExtensionSignIn } from '@/app/extension/sign-in'
 import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { ChatInputFocusContext, type ChatInputFocusHandle } from '@/hooks/use-chat-input-focus'
@@ -40,9 +39,10 @@ export function ExtensionProviders({
     }
     for (const origin of origins) window.parent.postMessage(message, origin)
   }, [origins, signedIn])
-  if (isPending) return <ExtensionLoading />
+  // The server verified this session before rendering, so the page shows while the browser's own
+  // check runs; only a refusal, or a session for someone else or no one, asks to sign in.
   const accessDenied = isApiClientError(error) && (error.status === 401 || error.status === 403)
-  if (accessDenied || !session?.user || session.user.id !== userId)
+  if (accessDenied || (!isPending && !error && !signedIn))
     return <ExtensionSignIn expectedUserId={userId} />
   return (
     <ExtensionIdentityContext.Provider value={{ origins, userId }}>

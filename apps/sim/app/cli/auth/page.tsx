@@ -8,7 +8,7 @@ import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { AuthShell } from '@/app/(auth)/components'
 import { resolveCliAuthRequest } from '@/app/cli/auth/cli-auth-request'
 import { CliAuthView } from '@/app/cli/auth/cli-auth-view'
-import { CliAuthLoading } from '@/app/cli/auth/loading'
+import CliAuthRouteLoading from '@/app/cli/auth/loading'
 import {
   cliAuthSearchParamsCache,
   serializeCliAuthSearchParams,
@@ -62,10 +62,10 @@ export default async function CliAuthPage({
   }
 
   return (
-    <AuthShell>
-      <Suspense fallback={<CliAuthLoading />}>
+    <Suspense fallback={<CliAuthRouteLoading />}>
+      <AuthShell>
         <CliAuthView />
-      </Suspense>
-    </AuthShell>
+      </AuthShell>
+    </Suspense>
   )
 }

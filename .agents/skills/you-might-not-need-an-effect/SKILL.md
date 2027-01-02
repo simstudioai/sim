@@ -1,6 +1,6 @@
 ---
 name: you-might-not-need-an-effect
-description: Analyze and fix useEffect anti-patterns in your code
+description: Find and fix useEffect anti-patterns (derived state, event logic in effects, query data copied into form state). Use when reviewing React components, or as the effects pass of `/cleanup`.
 argument-hint: "[scope] [fix=true|false]"
 ---
 
@@ -19,4 +19,4 @@ Steps:
 
 ## Query-backed forms
 
-When query data supplies the initial values for an editable form, do not copy it into draft state in an Effect. Render loading chrome in an outer component, then mount a keyed form child once data exists and initialize its state lazily from props. Key by the resource identity so every related draft, dialog, and upload state resets together when the resource changes. Keep independent queries in the outer component to preserve parallel fetching.
+When query data supplies the initial values for an editable form, do not copy it into draft state in an Effect. Render the loading state in an outer component, then mount a keyed form child once data exists and initialize its state lazily from props. Key by the resource identity so every related draft, dialog, and upload state resets together when the resource changes. Keep independent queries in the outer component to preserve parallel fetching.

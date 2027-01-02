@@ -29,7 +29,7 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/hooks/use-oauth-return', () => ({ useOAuthReturnForKBConnectors: vi.fn() }))
 vi.mock('@/hooks/queries/kb/connectors', () => kbConnectorsQueriesMock)
-vi.mock('@/ee/sim-search/hooks/search-integrations', () => ({
+vi.mock('@/hooks/queries/search-integrations', () => ({
   useSearchIntegrations: mocks.integrations,
 }))
 vi.mock('@/connectors/registry', () => ({
@@ -54,11 +54,11 @@ vi.mock(
   })
 )
 vi.mock(
-  '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form',
+  '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/use-connector-settings-form',
   () => ({ useConnectorSettingsForm: mocks.form })
 )
 vi.mock(
-  '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-settings-fields',
+  '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-settings/connector-settings-fields',
   () => ({ ConnectorSettingsFields: () => <p>Source configuration</p> })
 )
 
@@ -123,13 +123,22 @@ describe('organization source detail navigation', () => {
       actions: [
         {
           id: 'sync',
-          text: 'Sync now',
-          variant: options.primarySync ? 'primary' : undefined,
-          disabled: options.disabled,
+          label: 'Sync now',
+          disabled: Boolean(options.disabledReason),
           onSelect: vi.fn(),
         },
-        { id: 'pause', text: 'Pause syncing', disabled: options.disabled, onSelect: vi.fn() },
-        { id: 'delete', text: 'Remove connection', disabled: options.disabled, onSelect: vi.fn() },
+        {
+          id: 'pause',
+          label: 'Pause syncing',
+          disabled: Boolean(options.disabledReason),
+          onSelect: vi.fn(),
+        },
+        {
+          id: 'delete',
+          label: 'Remove connection',
+          disabled: Boolean(options.disabledReason),
+          onSelect: vi.fn(),
+        },
       ],
     }))
     mocks.form.mockImplementation(() => ({
@@ -190,7 +199,11 @@ describe('organization source detail navigation', () => {
     mockDetail.mockReturnValue({
       data: connector,
       isError: true,
-      error: new ApiClientError({ status: 403, message: 'Access denied', body: null }),
+      error: new ApiClientError({
+        status: 403,
+        message: 'Access denied',
+        body: { error: 'Access denied' },
+      }),
       refetch: vi.fn(),
     })
     await render()
@@ -203,7 +216,11 @@ describe('organization source detail navigation', () => {
     mocks.integrations.mockReturnValue({
       data: [{ connectorType: 'google_drive', approved: true }],
       isError: true,
-      error: new ApiClientError({ status: 403, message: 'Access denied', body: null }),
+      error: new ApiClientError({
+        status: 403,
+        message: 'Access denied',
+        body: { error: 'Access denied' },
+      }),
       refetch: vi.fn(),
     })
     await render()

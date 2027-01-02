@@ -124,7 +124,7 @@ export class LocalFilePermissions {
     await this.waitForDecision(pending, context)
     if (this.fullFileAccess()) return this.unrestrictedAccess(path, context)
     const access = await this.filesystem.nativeAccess(path)
-    if (!access) throw new Error('The approved folder is no longer available.')
+    if (!access) throw new Error('The approved folder is unavailable.')
     return this.authorizedAccess(access, context)
   }
 
@@ -199,16 +199,16 @@ export class LocalFilePermissions {
     const context = await this.currentContext(contexts, signal)
     if (this.fullFileAccess() || (await this.filesystem.nativeAccess(folder))) return
     const root = await lstat(folder, { bigint: true })
-    if (!root.isDirectory()) throw new Error('The folder is no longer available.')
+    if (!root.isDirectory()) throw new Error('The folder is unavailable.')
     const identity = { dev: root.dev, ino: root.ino, volume: await readVolumeId(folder) }
     signal.throwIfAborted()
     const parent = await context.parent()
     await this.currentContext(contexts, signal)
     const options = {
       signal,
-      title: 'Allow access to this folder?',
+      title: 'Allow access to this folder',
       message: displayPath(folder),
-      detail: `Sim can read and import files from this folder and its subfolders across chats on ${context.origin}.\n\nManage access in File → Folder Access.`,
+      detail: `Sim can read and import files from this folder and its subfolders across chats on ${context.origin}.\n\nManage allowed folders in Settings → Desktop.`,
       buttons: [
         'Allow folder',
         "Don't allow",
@@ -224,7 +224,7 @@ export class LocalFilePermissions {
       if (result.response === 2 && this.enableFullFileAccess) {
         const confirmation = {
           signal,
-          title: 'Enable full file access?',
+          title: 'Enable full file access',
           message: `Sim can read and import files from any folder on this computer across chats on ${context.origin}.`,
           detail: 'Turn this off in Settings → Desktop → Full file access.',
           buttons: ['Enable', 'Cancel'],

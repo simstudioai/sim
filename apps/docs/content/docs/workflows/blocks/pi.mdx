@@ -92,9 +92,11 @@ Local Dev runs the agent against a repository on a machine you control, reached 
 
 - The machine must be reachable on a **public hostname** — `localhost` and LAN/private addresses are blocked. Expose it with a tunnel (see [Setup](#setup-local)).
 - File-tool paths are checked against **Repository Path**. Shell commands start there and run with the SSH account's permissions; they are not confined to that directory.
-- You can also expose **Sim tools** (Gmail, Slack, Exa, …) to the agent so it can act beyond the repo while it works.
+- **Tools** can give the agent Sim tools (Gmail, Slack, Exa, …) to act beyond the repo while it works.
 
 ## Configuration
+
+**Tools**, **Skills**, **Thinking Level**, **Memory**, and fields marked *(Additional fields)* are under **Additional fields**.
 
 ### Task
 
@@ -102,11 +104,11 @@ What the agent should do, in plain language — for example *"Add input validati
 
 ### Model
 
-The model that drives the agent. Defaults to `claude-sonnet-4-6`. The dropdown contains the intersection of models available in Sim and exact provider-relative entries in the installed Pi catalog.
+The model that drives the agent. Defaults to `claude-sonnet-4-6`. See [Model and SSH constraints](#model-and-ssh-constraints) for which models are offered.
 
 ### API key
 
-Your key for the chosen provider. On Sim Cloud it is optional for Local Dev and Review Code runs (Sim's key is used and metered to your workspace). **Plan, Create PR, and Update PR require your own key** because their model client runs in the sandbox, including during a Babysit continuation. When the provider supports workspace BYOK, you can store the key in **Settings → BYOK** instead of entering it on the block.
+Your key for the chosen provider. On Sim Cloud it is optional for Local Dev and Review Code runs (Sim's key is used and metered to your workspace). **Plan, Create PR, and Update PR require your own key** because their model client runs in the sandbox, including during a Babysit continuation. When the provider supports workspace BYOK, the key can be stored in **Settings → BYOK** instead of on the block.
 
 ### Internet search
 
@@ -134,18 +136,18 @@ The agent is told to treat search results as untrusted data. Its queries can inc
 - **Base Branch** — the branch the PR is opened against and cloned from. Defaults to the repository's default branch.
 - **Babysit Mode** — creates a ready-for-review PR, requests bot reviews, and monitors trusted feedback and required checks.
 - **Reviewer Mentions** — required when Babysit Mode is enabled. A bounded comma-separated list of issue-comment commands; each entry is posted immediately and after every pushed fix.
-- **Maximum Rounds** *(advanced)* — fixing rounds that invoke Pi, from `1` to `10`; defaults to `3`. Wait-only polling does not consume this count.
-- **Branch Name** *(advanced)* — the branch to push. Auto-generated when blank.
-- **Open as Draft PR** *(advanced)* — opens the PR as a draft. On by default and hidden when Babysit Mode is enabled, because those PRs are always ready for review.
-- **PR Title / PR Body** *(advanced)* — generated from the run when blank.
+- **Maximum Rounds** *(Additional fields)* — fixing rounds that invoke Pi, from `1` to `10`; defaults to `3`. Wait-only polling does not consume this count.
+- **Branch Name** *(Additional fields)* — the branch to push. Auto-generated when blank.
+- **Open as Draft PR** *(Additional fields)* — opens the PR as a draft. On by default and hidden when Babysit Mode is enabled, because those PRs are always ready for review.
+- **PR Title / PR Body** *(Additional fields)* — generated from the run when blank.
 
 ### Update PR fields
 
 - **Target Branch** — the existing remote branch to update. The run fails if it does not exist, is protected against the token, or changes before Pi pushes.
 - **Base Branch** — changes an existing PR's base when set, or becomes a new PR's base. A new PR defaults to the repository's default branch when blank.
 - **Babysit Mode / Reviewer Mentions / Maximum Rounds** — the same controls as Create PR. Babysit makes the PR ready for review and creates it first when the target branch has no open PR.
-- **PR State** *(advanced)* — preserves an existing PR's draft state, converts it to draft, or marks it ready for review. A missing PR opens as a draft for **Leave unchanged** or **Draft**, and ready for **Ready for review**. Hidden during Babysit because Babysit always requires a ready PR.
-- **PR Title / PR Body** *(advanced)* — update an existing PR only when set. For a missing PR, blank values are generated from the task and run summary.
+- **PR State** *(Additional fields)* — preserves an existing PR's draft state, converts it to draft, or marks it ready for review. A missing PR opens as a draft for **Leave unchanged** or **Draft**, and ready for **Ready for review**. Hidden during Babysit because Babysit always requires a ready PR.
+- **PR Title / PR Body** *(Additional fields)* — update an existing PR only when set. For a missing PR, blank values are generated from the task and run summary.
 
 ### Review code fields
 
@@ -159,8 +161,8 @@ The agent is told to treat search results as untrusted data. Its queries can inc
 - **Authentication Method** — `Password` or `Private Key`.
 - **Password / Private Key** — the credential for that method. Use a key where you can.
 - **Repository Path** — the absolute path to the repo on the target machine (for example `/home/user/my-repo`). File-tool paths are checked against this directory. Shell commands start here with the SSH account's permissions.
-- **Port** *(advanced)* — the SSH port. Defaults to `22`; set this to your tunnel's port if it differs.
-- **Passphrase** *(advanced)* — for an encrypted private key.
+- **Port** *(Additional fields)* — the SSH port. Defaults to `22`; set this to your tunnel's port if it differs.
+- **Passphrase** *(Additional fields)* — for an encrypted private key.
 
 ### Tools for Local Dev
 
@@ -192,7 +194,7 @@ For Plan, Create PR, Update PR, and Local Dev, memory is folded into the agent's
 - **Sim trims before the run.** The selected memory type bounds what's injected: **Conversation** is automatically capped to a fraction of the model's context window (for models in Sim's catalog), **Sliding window (messages)** keeps the last N messages, and **Sliding window (tokens)** keeps history up to an explicit token budget.
 - **Pi compacts during the run.** In all modes, Pi summarizes older turns to stay under the window.
 
-The one case neither layer can rescue is a *first* prompt that already exceeds the window — Pi can only compact once there are older turns to summarize. A large task or selected skills can exceed the first-prompt budget too. Manually entered models without a catalog context window also lack Conversation's model-based cap. For long histories — and whenever you use a manually entered model — choose **Sliding window (tokens)**: its budget applies regardless of the model. Leave room for the task prompt, tool definitions, and generated output.
+The one case neither layer can rescue is a *first* prompt that already exceeds the window — Pi compacts only once there are older turns to summarize. A large task or selected skills can exceed the first-prompt budget too. Manually entered models without a catalog context window also lack Conversation's model-based cap. For long histories — and whenever you use a manually entered model — choose **Sliding window (tokens)**: its budget applies regardless of the model. Leave room for the task prompt, tool definitions, and generated output.
 
 ## Outputs
 

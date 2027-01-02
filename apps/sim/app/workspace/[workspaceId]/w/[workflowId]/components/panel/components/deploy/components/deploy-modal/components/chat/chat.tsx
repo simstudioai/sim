@@ -2,29 +2,37 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  ChipButtonGroup,
-  ChipButtonGroupItem,
+  Button,
   ChipConfirmModal,
   ChipEmailsInput,
   ChipInput,
-  cn,
-  Input,
+  ChipModalError,
+  ChipModalField,
+  ChipSwitch,
+  ChipTextarea,
+  FieldError,
   Label,
-  Loader,
-  Skeleton,
+  Spinner,
   Switch,
-  Textarea,
   Tooltip,
 } from '@sim/emcn'
-import { Check, TriangleAlert } from '@sim/emcn/icons'
+import { ArrowUpRight, Check } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
-import { GeneratedPasswordInput } from '@/components/ui'
+import { LoadingStatus } from '@/components/ui'
+import { GeneratedPasswordInput } from '@/components/ui/generated-password-input'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { validateAllowlistEntry } from '@/lib/messaging/email/validation'
 import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-selector'
 import { OutputSelect } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/chat/components/output-select/output-select'
+import { useIdentifierValidation } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/chat/hooks'
+import {
+  hasExistingPassword,
+  isPasswordRequired,
+  isWhitespaceOnlyPassword,
+  shouldConfirmPasswordChange,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/chat/utils'
 import {
   type AuthType,
   type ChatFormData,
@@ -35,14 +43,6 @@ import {
 } from '@/hooks/queries/chats'
 import type { ChatDetail } from '@/hooks/queries/deployments'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
-import { useIdentifierValidation } from './hooks'
-import {
-  getPasswordPlaceholder,
-  hasExistingPassword,
-  isPasswordRequired,
-  isWhitespaceOnlyPassword,
-  shouldConfirmPasswordChange,
-} from './utils'
 
 const logger = createLogger('ChatDeploy')
 
@@ -55,8 +55,8 @@ interface ChatDeployProps {
   onRefetchChat: () => Promise<void>
   chatSubmitting: boolean
   setChatSubmitting: (submitting: boolean) => void
-  canRevealPassword: boolean
-  onValidationChange?: (isValid: boolean) => void
+  /** Why Launch chat is disabled (the first thing still missing), or null when it can launch. */
+  onDisabledReasonChange?: (reason: string | null) => void
   showDeleteConfirmation?: boolean
   setShowDeleteConfirmation?: (show: boolean) => void
   onDeploymentComplete?: () => void
@@ -95,8 +95,7 @@ export function ChatDeploy({
   onRefetchChat,
   chatSubmitting,
   setChatSubmitting,
-  canRevealPassword,
-  onValidationChange,
+  onDisabledReasonChange,
   showDeleteConfirmation: externalShowDeleteConfirmation,
   setShowDeleteConfirmation: externalSetShowDeleteConfirmation,
   onDeploymentComplete,
@@ -172,17 +171,27 @@ export function ChatDeploy({
     return Object.keys(newErrors).length === 0
   }
 
-  const isFormValid =
-    isIdentifierValid &&
-    Boolean(formData.title.trim()) &&
-    formData.selectedOutputBlocks.length > 0 &&
-    !isPasswordRequired(formData.authType, formData.password, existingPassword) &&
-    (formData.authType !== 'password' || !isWhitespaceOnlyPassword(formData.password)) &&
-    ((formData.authType !== 'email' && formData.authType !== 'sso') || formData.emails.length > 0)
+  /** Why Launch chat can't run yet, or null when the form is ready. */
+  const disabledReason = !formData.identifier.trim()
+    ? 'Add a URL'
+    : !formData.title.trim()
+      ? 'Add a title'
+      : formData.selectedOutputBlocks.length === 0
+        ? 'Choose an output'
+        : isPasswordRequired(formData.authType, formData.password, existingPassword)
+          ? 'Add a password'
+          : formData.authType === 'password' && isWhitespaceOnlyPassword(formData.password)
+            ? 'Password cannot contain only whitespace'
+            : (formData.authType === 'email' || formData.authType === 'sso') &&
+                formData.emails.length === 0
+              ? 'Add at least one email or domain'
+              : !isIdentifierValid
+                ? 'Choose an available URL'
+                : null
 
   useEffect(() => {
-    onValidationChange?.(isFormValid)
-  }, [isFormValid, onValidationChange])
+    onDisabledReasonChange?.(disabledReason)
+  }, [disabledReason, onDisabledReasonChange])
 
   useEffect(() => {
     if (existingChat && !hasInitializedFormRef.current) {
@@ -279,7 +288,7 @@ export function ChatDeploy({
       await onRefetchChat()
       setFormInitCounter((c) => c + 1)
     } catch (error: unknown) {
-      const message = getErrorMessage(error)
+      const message = getUserFacingErrorMessage(error, "Couldn't save chat")
       newTab?.close()
       if (message.includes('identifier')) {
         setError('identifier', message)
@@ -313,19 +322,16 @@ export function ChatDeploy({
       onDeploymentComplete?.()
     } catch (error: unknown) {
       logger.error('Failed to delete chat:', error)
-      setError('general', getErrorMessage(error) || 'Failed to delete chat')
-    } finally {
-      setShowDeleteConfirmation(false)
+      throw error
     }
   }
 
-  const handleConfirmPasswordChange = async () => {
-    setShowPasswordChangeConfirmation(false)
-    await submitChat(true)
-  }
-
   if (isLoadingChat) {
-    return <LoadingSkeleton />
+    return (
+      <div className='flex py-8'>
+        <LoadingStatus>Loading chat settings…</LoadingStatus>
+      </div>
+    )
   }
 
   return (
@@ -336,12 +342,7 @@ export function ChatDeploy({
         onSubmit={handleSubmit}
         className='-mx-1 space-y-4 px-1'
       >
-        {errors.general && (
-          <div className='flex items-center gap-2 rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-small text-[var(--text-error)]'>
-            <TriangleAlert className='size-4 shrink-0' />
-            <span>{errors.general}</span>
-          </div>
-        )}
+        <ChipModalError className='mt-0 px-0'>{errors.general}</ChipModalError>
 
         <div className='space-y-3'>
           <IdentifierInput
@@ -353,46 +354,34 @@ export function ChatDeploy({
             isEditingExisting={!!existingChat}
           />
 
-          <div>
-            <Label htmlFor='title' className='mb-[6.5px] block pl-0.5 text-small'>
-              Title
-            </Label>
-            <ChipInput
-              id='title'
-              placeholder='Customer Support Assistant'
-              value={formData.title}
-              onChange={(e) => updateField('title', e.target.value)}
-              required
-              disabled={chatSubmitting}
-            />
-            {errors.title && (
-              <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{errors.title}</p>
+          <ChipModalField type='custom' flush required title='Title' error={errors.title}>
+            {(aria) => (
+              <ChipInput
+                {...aria}
+                value={formData.title}
+                onChange={(e) => updateField('title', e.target.value)}
+                required
+                disabled={chatSubmitting}
+              />
             )}
-          </div>
+          </ChipModalField>
 
-          <div>
-            <Label className='mb-[6.5px] block pl-0.5 text-small'>Output</Label>
+          <ChipModalField type='custom' flush required title='Output' error={errors.outputBlocks}>
             <OutputSelect
               workflowId={workflowId}
               selectedOutputs={formData.selectedOutputBlocks}
               onOutputSelect={(values) => updateField('selectedOutputBlocks', values)}
               placeholder='Select outputs'
               disabled={chatSubmitting}
-              size='md'
               variant='chip'
               className='w-full'
               disablePortal
             />
-            {errors.outputBlocks && (
-              <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>
-                {errors.outputBlocks}
-              </p>
-            )}
-          </div>
+          </ChipModalField>
 
           <div className='flex items-center justify-between gap-3'>
             <div className='min-w-0'>
-              <Label className='block pl-0.5 text-small'>Include thinking</Label>
+              <Label className='block text-control font-medium'>Include thinking</Label>
             </div>
             <Switch
               checked={formData.includeThinking}
@@ -404,7 +393,7 @@ export function ChatDeploy({
 
           <div className='flex items-center justify-between gap-3'>
             <div className='min-w-0'>
-              <Label className='block pl-0.5 text-small'>Include tool calls</Label>
+              <Label className='block text-control font-medium'>Include tool calls</Label>
             </div>
             <Switch
               checked={formData.includeToolCalls}
@@ -417,7 +406,6 @@ export function ChatDeploy({
           <AuthSelector
             key={`${existingChat?.id ?? 'new'}-${formInitCounter}`}
             chatId={existingChat?.id ?? null}
-            canRevealPassword={canRevealPassword}
             authType={formData.authType}
             savedAuthType={existingChat?.authType as AuthType | undefined}
             password={formData.password}
@@ -429,20 +417,17 @@ export function ChatDeploy({
             hasExistingPassword={existingPassword}
             error={errors.password || errors.emails}
           />
-          <div>
-            <Label htmlFor='welcomeMessage' className='mb-[6.5px] block pl-0.5 text-small'>
-              Welcome message
-            </Label>
-            <Textarea
-              id='welcomeMessage'
-              placeholder='Enter a welcome message for your chat'
-              value={formData.welcomeMessage}
-              onChange={(e) => updateField('welcomeMessage', e.target.value)}
-              rows={3}
-              disabled={chatSubmitting}
-              className='min-h-[80px] resize-none'
-            />
-          </div>
+          <ChipModalField type='custom' flush title='Welcome message'>
+            {(aria) => (
+              <ChipTextarea
+                {...aria}
+                value={formData.welcomeMessage}
+                onChange={(e) => updateField('welcomeMessage', e.target.value)}
+                rows={3}
+                disabled={chatSubmitting}
+              />
+            )}
+          </ChipModalField>
 
           <button
             type='button'
@@ -456,72 +441,28 @@ export function ChatDeploy({
       <ChipConfirmModal
         open={showPasswordChangeConfirmation}
         onOpenChange={setShowPasswordChangeConfirmation}
-        srTitle='Change deployment password'
-        title='Change deployment password?'
-        text='The chat will be redeployed with the new password.'
+        title='Change chat password'
+        text='The chat is redeployed with the new password'
         confirm={{
-          label: 'Change password and redeploy',
-          onClick: handleConfirmPasswordChange,
+          label: 'Change password',
+          onClick: () => submitChat(true),
           variant: 'primary',
-          pending: chatSubmitting,
-          pendingLabel: 'Updating...',
+          pendingLabel: 'Updating…',
         }}
       />
 
       <ChipConfirmModal
         open={showDeleteConfirmation}
         onOpenChange={setShowDeleteConfirmation}
-        srTitle='Delete chat'
-        title='Delete chat'
-        text={[
-          'Delete ',
-          { text: existingChat?.title || 'this chat', bold: true },
-          '? ',
-          {
-            text: `The chat at "${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')}" will stop working for everyone.`,
-            error: true,
-          },
-          ' This cannot be undone.',
-        ]}
+        title={`Delete ${existingChat?.title || 'chat'}`}
+        text={`The chat at ${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')} stops working for everyone. This cannot be undone`}
         confirm={{
           label: 'Delete',
           onClick: handleDelete,
-          pending: deleteChatMutation.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>
-  )
-}
-
-function LoadingSkeleton() {
-  return (
-    <div className='-mx-1 space-y-4 px-1'>
-      <div className='space-y-3'>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[26px]' />
-          <Skeleton className='h-[34px] w-full rounded-sm' />
-          <Skeleton className='mt-[6.5px] h-[14px] w-[320px]' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[30px]' />
-          <Skeleton className='h-[34px] w-full rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[46px]' />
-          <Skeleton className='h-[34px] w-full rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[95px]' />
-          <Skeleton className='h-[28px] w-[170px] rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[115px]' />
-          <Skeleton className='h-[80px] w-full rounded-sm' />
-          <Skeleton className='mt-[6.5px] h-[14px] w-[340px]' />
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -562,79 +503,64 @@ function IdentifierInput({
     onChange(lowercaseValue)
   }
 
-  const fullUrl = buildChatDeploymentUrl(value)
-  const displayUrl = fullUrl.replace(/^https?:\/\//, '')
+  const isLive = isEditingExisting && Boolean(value) && value === originalIdentifier
 
   return (
-    <div>
-      <Label htmlFor='chat-url' className='mb-[6.5px] block pl-0.5 text-small'>
-        URL
-      </Label>
-      <div
-        className={cn(
-          'relative flex items-stretch overflow-hidden rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)]',
-          error && 'border-[var(--text-error)]'
-        )}
-      >
-        <div className='flex items-center bg-[var(--surface-5)] pr-1.5 pl-2 text-sm whitespace-nowrap text-[var(--text-secondary)]'>
-          {getDomainPrefix()}
-        </div>
-        <div className='relative flex-1'>
-          <Input
-            id='chat-url'
-            placeholder='my-chat'
-            value={value}
-            onChange={(e) => handleChange(e.target.value)}
-            required
-            disabled={disabled}
-            className={cn(
-              'rounded-none border-0 bg-transparent pl-0 shadow-none disabled:bg-transparent disabled:opacity-100',
-              (isChecking || (isValid && value)) && 'pr-8'
-            )}
-          />
-          {isChecking ? (
-            <div className='absolute top-1/2 right-2 -translate-y-1/2'>
-              <Loader className='size-4 text-[var(--text-tertiary)]' animate />
-            </div>
-          ) : (
-            isValid &&
-            value &&
-            value !== originalIdentifier && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <div className='absolute top-1/2 right-2 -translate-y-1/2'>
-                    <Check className='size-4 text-[var(--brand-accent)]' />
-                  </div>
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                  <span>URL is available</span>
-                </Tooltip.Content>
-              </Tooltip.Root>
+    <ChipModalField type='custom' flush required title='URL' error={error}>
+      {(aria) => (
+        <ChipInput
+          {...aria}
+          placeholder='my-chat'
+          value={value}
+          onChange={(e) => handleChange(e.target.value)}
+          required
+          disabled={disabled}
+          error={Boolean(error)}
+          startAdornment={
+            <span className='shrink-0 whitespace-nowrap text-[var(--text-muted)]'>
+              {getDomainPrefix()}
+            </span>
+          }
+          endAdornment={
+            isChecking ? (
+              <Spinner />
+            ) : isLive ? (
+              <Button
+                type='button'
+                variant='quiet'
+                size='icon-sm'
+                onClick={() =>
+                  window.open(buildChatDeploymentUrl(value), '_blank', 'noopener,noreferrer')
+                }
+                aria-label='Open chat'
+              >
+                <ArrowUpRight className='size-3.5' />
+              </Button>
+            ) : (
+              isValid &&
+              value &&
+              value !== originalIdentifier && (
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild>
+                    <span className='flex shrink-0'>
+                      <Check className='size-4 text-[var(--brand-blue)]' />
+                    </span>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>
+                    <span>URL is available</span>
+                  </Tooltip.Content>
+                </Tooltip.Root>
+              )
             )
-          )}
-        </div>
-      </div>
-      {error && <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{error}</p>}
-      {isEditingExisting && value && (
-        <p className='mt-[6.5px] truncate text-xs text-[var(--text-secondary)]'>
-          Live at:{' '}
-          <a
-            href={fullUrl}
-            target='_blank'
-            rel='noopener noreferrer'
-            className='text-[var(--text-primary)] hover-hover:underline'
-          >
-            {displayUrl}
-          </a>
-        </p>
+          }
+        />
       )}
-    </div>
+    </ChipModalField>
   )
 }
 
 interface AuthSelectorProps {
   chatId: string | null
-  canRevealPassword: boolean
   authType: AuthType
   /** The persisted mode of an existing chat, kept selectable even if newly disallowed. */
   savedAuthType?: AuthType
@@ -657,7 +583,6 @@ const AUTH_LABELS: Record<AuthType, string> = {
 
 function AuthSelector({
   chatId,
-  canRevealPassword,
   authType,
   savedAuthType,
   password,
@@ -704,67 +629,62 @@ function AuthSelector({
 
   return (
     <div className='space-y-4'>
-      <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>Access control</Label>
-        <ChipButtonGroup
+      <ChipModalField type='custom' flush title='Access control'>
+        <ChipSwitch
+          aria-label='Access control'
           value={authType}
-          onValueChange={(val) => onAuthTypeChange(val as AuthType)}
+          onChange={onAuthTypeChange}
           disabled={disabled}
-        >
-          {authOptions.map((type) => (
-            <ChipButtonGroupItem key={type} value={type}>
-              {AUTH_LABELS[type]}
-            </ChipButtonGroupItem>
-          ))}
-        </ChipButtonGroup>
-      </div>
+          options={authOptions.map((type) => ({ value: type, label: AUTH_LABELS[type] }))}
+        />
+      </ChipModalField>
 
       {authType === 'password' && (
-        <div>
-          <Label className='mb-[6.5px] block pl-0.5 text-small'>Password</Label>
-          <GeneratedPasswordInput
-            value={password}
-            onChange={handlePasswordChange}
-            disabled={disabled}
-            placeholder={hasExistingPassword ? '' : getPasswordPlaceholder(false)}
-            required={!hasExistingPassword}
-            fetchCurrentPassword={
-              canRevealPassword && chatId && hasExistingPassword
-                ? () => revealPasswordMutation.mutateAsync({ chatId })
-                : undefined
-            }
-          />
-          {canRevealPassword && revealPasswordMutation.isError && (
-            <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>
-              Failed to load the current password
-            </p>
+        <ChipModalField
+          type='custom'
+          flush
+          required={!hasExistingPassword}
+          title='Password'
+          hint={hasExistingPassword ? 'Leave blank to keep the current password' : undefined}
+          error={revealPasswordMutation.isError ? "Couldn't load current password" : undefined}
+        >
+          {(aria) => (
+            <GeneratedPasswordInput
+              {...aria}
+              value={password}
+              onChange={handlePasswordChange}
+              disabled={disabled}
+              required={!hasExistingPassword}
+              fetchCurrentPassword={
+                chatId && hasExistingPassword
+                  ? () => revealPasswordMutation.mutateAsync({ chatId })
+                  : undefined
+              }
+            />
           )}
-          {hasExistingPassword && (
-            <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
-              Leave empty to keep the current password
-            </p>
-          )}
-        </div>
+        </ChipModalField>
       )}
 
       {(authType === 'email' || authType === 'sso') && (
-        <div>
-          <Label className='mb-[6.5px] block pl-0.5 text-small'>
-            {authType === 'email' ? 'Allowed emails' : 'Allowed SSO emails'}
-          </Label>
+        <ChipModalField
+          type='custom'
+          flush
+          required
+          title={authType === 'email' ? 'Allowed emails' : 'Allowed SSO emails'}
+        >
           <ChipEmailsInput
             value={emails}
             onChange={onEmailsChange}
             validate={validateAllowlistEntry}
             allowDomains
-            placeholder='Enter emails or domains'
+            placeholder='name@company.com or company.com'
             placeholderWithTags='Add email or domain'
             disabled={disabled}
           />
-        </div>
+        </ChipModalField>
       )}
 
-      {error && <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{error}</p>}
+      <FieldError className='mt-2'>{error}</FieldError>
     </div>
   )
 }

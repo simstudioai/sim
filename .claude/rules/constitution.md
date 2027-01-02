@@ -8,7 +8,7 @@ paths:
 
 # Sim — Language & Positioning
 
-When editing user-facing copy (docs, metadata, emails, marketing), follow these rules. The public website's copy lives in `simstudioai/site`.
+For user-facing copy in docs, metadata, emails and marketing. The public website's copy lives in `simstudioai/site`.
 
 ## Identity
 
@@ -18,7 +18,7 @@ Sim translates company workflows into **background agents**. It is your team's *
 
 **Full definition:** Sim is your team's autonomous AI engineer. It learns company processes and stores them in a work map, then builds agents to automate them. Agents are maintained and improved automatically. Bugs are remediated and model improvements are rolled out after testing.
 
-Use these definitions word for word. Don't fall back to the old line ("the open-source AI workspace where teams build, deploy, and manage AI agents"). The website's titles, descriptions and structured data use them too, and its build fails a page that describes Sim in retired words.
+Use these definitions word for word, never the retired line ("the open-source AI workspace where teams build, deploy, and manage AI agents").
 
 ## Audience
 
@@ -34,7 +34,7 @@ Use these definitions word for word. Don't fall back to the old line ("the open-
 | What Sim does | "learns company processes", "builds agents to automate them", "maintains and improves agents" | "build, deploy, and manage AI agents", "create workflows" (unless describing the workflow module specifically) |
 | The process record | "work map" | – |
 | Visual builder | "workflow builder" or "visual builder" | "canvas", "graph editor" |
-| The agent | "Sim" — you talk to Sim | "Mothership", "copilot", "AI assistant" |
+| The agent | "Sim" — you talk to Sim (in run logs the trigger reads "Sim agent") | "Mothership", "copilot", "AI assistant" |
 | The chat surface | "Chat" (capitalized, the module) | "Mothership", "copilot" |
 | Deployment | "deploy", "ship" | "publish", "activate" |
 | Audience | "teams", "builders" | "users", "customers" (in marketing copy) |
@@ -77,8 +77,3 @@ When describing Sim, always lead with the most differentiated claim:
 - Never promise unshipped features
 - Never use jargon ("RAG", "vector database", "MCP") without plain-English explanation on public pages
 - Avoid "agentic workforce" as a primary term — use "AI agents"
-- Never say "Mothership" or "copilot" — the agent is "Sim", the surface is "Chat" (in run logs the trigger reads "Sim agent")
-
-## Vision
-
-Sim becomes the default environment where teams build AI agents — not a tool you visit for one task, but a workspace you live in. Workflows are one module; Chat is another. The workspace is the constant; the interface adapts.

@@ -558,12 +558,7 @@ describe('calls', () => {
     allow(true)
     microphone.onChange?.([ZOOM])
     vi.advanceTimersByTime(5_000)
-    const offer = [
-      "Looks like you're in a call. Record?",
-      'Record',
-      'Not now',
-      "Don't ask for Zoom",
-    ]
+    const offer = ['Record this call?', 'Record', 'Not now', "Don't ask for Zoom"]
     expect(offered()).toEqual(offer)
     vi.advanceTimersByTime(30 * 60_000)
     expect([offered(), notifications, fake.calls]).toEqual([offer, [], []])
@@ -612,7 +607,7 @@ describe('calls', () => {
     expect([titles(), pill.visible]).toEqual([[], true])
     show({ prompt: 'still_recording', cannotSave: true, unsentLines: 3 })
     show({ prompt: 'still_recording', cannotSave: true, unsentLines: 4 })
-    expect(titles()).toEqual(['Still recording?'])
+    expect(titles()).toEqual(['Still recording'])
   })
 
   it('asks whether it is still recording by notification while the meeting window is open', () => {
@@ -620,7 +615,7 @@ describe('calls', () => {
     show({})
     meetings.openWindow()
     show({ prompt: 'still_recording' })
-    expect(titles()).toEqual(['Still recording?'])
+    expect(titles()).toEqual(['Still recording'])
   })
 
   describe('the offer to record', () => {
@@ -782,7 +777,7 @@ describe('meetings on the calendar', () => {
     await vi.advanceTimersByTimeAsync(61_000)
     microphone.onChange?.([ZOOM])
     await vi.advanceTimersByTimeAsync(5_000)
-    expect(offered()?.[0]).toBe("Looks like you're in a call. Record?")
+    expect(offered()?.[0]).toBe('Record this call?')
     expect(fake.calls).toEqual([])
   })
 
@@ -1040,7 +1035,7 @@ describe('the summary of a meeting that stopped', () => {
     expect(titles()).toEqual([])
     fake.summaries.set('meeting-1', { title: 'Meeting on Jan 1', status: 'failed' })
     await later(60_000)
-    expect(titles()).toEqual(["The meeting summary couldn't be written"])
+    expect(titles()).toEqual(["Couldn't write meeting summary"])
   })
 
   it('is not waited for without end', async () => {

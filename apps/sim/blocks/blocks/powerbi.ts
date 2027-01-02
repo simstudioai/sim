@@ -266,12 +266,6 @@ export const PowerBIBlock: BlockConfig = {
       required: true,
       tooltip:
         'Run one DAX query returning one table. Requires model Read and Build permissions and the tenant Execute Queries setting. SQL, INFO functions, and DMV queries are unsupported.',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write one Power BI DAX query returning one table using EVALUATE. Use only the model table, column, and measure names supplied by the user; ask for missing schema instead of inventing names. Prefer summaries or TOPN to keep results small. Do not use SQL, MDX, INFO functions, or DMV queries. Return ONLY the DAX query without markdown or explanation.',
-        placeholder: 'Describe the measures, filters, and known model fields...',
-      },
     },
     {
       id: 'includeNulls',
@@ -398,13 +392,6 @@ export const PowerBIBlock: BlockConfig = {
       mode: 'advanced',
       condition: { field: 'operation', value: 'powerbi_list_workspaces' },
       tooltip: 'Optional OData filter on accessible workspaces.',
-      wandConfig: {
-        enabled: true,
-        generationType: 'odata-expression',
-        prompt:
-          "Write an OData $filter expression for the Power BI Get Groups API using workspace names. Use the documented patterns name eq 'Sales', contains(name,'Sales'), or combinations with or. Return ONLY the filter expression, without $filter= or markdown.",
-        placeholder: 'Describe which workspace names to include...',
-      },
     },
     {
       id: 'refreshHistoryTop',
@@ -452,12 +439,6 @@ export const PowerBIBlock: BlockConfig = {
       mode: 'advanced',
       condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
       tooltip: 'Enhanced refresh only. Leave empty to refresh the whole model.',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON array of Power BI semantic model tables and optional partitions to refresh, each as {"table": "Name"} or {"table": "Name", "partition": "Partition"}. Use only the table and partition names the user gives. Return ONLY the JSON array.',
-        placeholder: 'Describe which tables or partitions to refresh...',
-      },
     },
     {
       id: 'refreshCommitMode',
@@ -520,13 +501,6 @@ export const PowerBIBlock: BlockConfig = {
       mode: 'advanced',
       condition: { field: 'operation', value: 'powerbi_refresh_dataset' },
       tooltip: 'Overrides the current date when an incremental refresh policy is applied.',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Generate the date the user describes in ISO 8601 format (YYYY-MM-DD). Return ONLY the date.',
-        placeholder: 'Describe the date, e.g. end of last month...',
-      },
     },
     {
       id: 'updateDetails',
@@ -537,12 +511,6 @@ export const PowerBIBlock: BlockConfig = {
       required: true,
       tooltip:
         'Names are case-sensitive and must exist. Refresh the model afterwards to apply the new values.',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON array of Power BI semantic model parameter updates, each as {"name": "ParameterName", "newValue": "value"} with the value as a string. Use only parameter names the user gives. Return ONLY the JSON array.',
-        placeholder: 'Describe which parameters to set and to what...',
-      },
     },
     {
       id: 'scheduleEnabled',

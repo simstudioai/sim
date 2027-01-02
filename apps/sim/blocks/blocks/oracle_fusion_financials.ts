@@ -515,12 +515,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         field: 'operation',
         value: 'oracle_fusion_financials_create_receivables_receipt',
       },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the date, such as the last day of this month',
-      },
     },
     {
       id: 'merchantName',
@@ -550,12 +544,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the date, such as the last day of this month',
-      },
     },
     {
       id: 'endDate',
@@ -571,12 +559,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the date, such as the last day of this month',
-      },
     },
     {
       id: 'exchangeRate',
@@ -852,12 +834,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
           'oracle_fusion_financials_update_expense_report',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the date, such as the last day of this month',
-      },
     },
     {
       id: 'exchangeRateType',
@@ -992,12 +968,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         field: 'operation',
         value: 'oracle_fusion_financials_create_receivables_credit_memo',
       },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the date, such as the last day of this month',
-      },
     },
     {
       id: 'accountingDate',
@@ -1014,12 +984,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the date, such as the last day of this month',
-      },
     },
     {
       id: 'billToCustomerName',
@@ -1193,12 +1157,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         value: 'oracle_fusion_financials_create_receivables_credit_memo',
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the date, such as the last day of this month',
-      },
     },
     {
       id: 'lines',
@@ -1322,12 +1280,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the date, such as the last day of this month',
-      },
     },
     {
       id: 'amount',
@@ -1421,12 +1373,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         value: 'oracle_fusion_financials_create_receivables_receipt',
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the date, such as the last day of this month',
-      },
     },
     {
       id: 'structuredPaymentReference',
@@ -1579,12 +1525,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
           'oracle_fusion_financials_list_receivables_receipts',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate an Oracle Fusion REST Framework q expression using only documented attributes or finders for the selected resource. Example: InvoiceNumber='INV-1001'. Return ONLY the expression.",
-        placeholder: 'Describe the records or ordering you need',
-      },
     },
     {
       id: 'finder',
@@ -1611,12 +1551,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Oracle Fusion REST Framework finder expression using only documented attributes or finders for the selected resource. Example: PrimaryKey;InvoiceId=300100000000001. Return ONLY the expression.',
-        placeholder: 'Describe the records or ordering you need',
-      },
     },
     {
       id: 'orderBy',
@@ -1643,12 +1577,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Oracle Fusion REST Framework orderBy expression using only documented attributes or finders for the selected resource. Example: CreationDate:desc. Return ONLY the expression.',
-        placeholder: 'Describe the records or ordering you need',
-      },
     },
     {
       id: 'limit',
@@ -1752,12 +1680,6 @@ export const OracleFusionFinancialsBlock: BlockConfig = {
         value: 'oracle_fusion_financials_list_payables_invoices',
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate a calendar date in YYYY-MM-DD format. Return ONLY the YYYY-MM-DD date.',
-        placeholder: 'Describe the date, such as the last day of this month',
-      },
     },
   ],
   tools: {

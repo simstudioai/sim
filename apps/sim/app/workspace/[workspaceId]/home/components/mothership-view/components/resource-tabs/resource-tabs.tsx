@@ -1,5 +1,4 @@
 import {
-  type ComponentProps,
   type DragEvent as ReactDragEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -10,19 +9,15 @@ import {
   useState,
 } from 'react'
 import {
-  cn,
   TabStrip,
-  TabStripAction,
   type TabStripDragContext,
   type TabStripItem,
   tabStripItemSelector,
   type TabStripSelectionSource,
   toast,
-  Tooltip,
 } from '@sim/emcn'
-import { Columns3, Eye, Pencil } from '@sim/emcn/icons'
 import type { TerminalTabState } from '@sim/terminal-protocol'
-import { useQueries } from '@tanstack/react-query'
+import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
 import { requestBrowserOmniboxFocus } from '@/lib/browser-agent/omnibox-focus'
 import { browserTabTitle } from '@/lib/browser-agent/tab-label'
 import {
@@ -35,16 +30,11 @@ import { getChatResourceSelectionId } from '@/lib/mothership/resources/types'
 import { requestTerminalFocus } from '@/lib/terminal/focus'
 import { terminalIdFromResourceId, terminalResourceId } from '@/lib/terminal/resource-id'
 import { terminalTabTitle, terminalTooltip } from '@/lib/terminal/tab-label'
-import { closeTerminal, openTerminal, reorderTerminal } from '@/lib/terminal/transport'
-import type { PreviewMode } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
+import { closeTerminal, openTerminalTab, reorderTerminal } from '@/lib/terminal/transport'
 import { useMothershipResources } from '@/app/workspace/[workspaceId]/home/components/mothership-resources-context'
 import { AddResourceDropdown } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown'
 import { useTerminalCloseConfirmation } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/use-terminal-close-confirmation'
 import { getResourceConfig } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
-import {
-  RESOURCE_HEADER_CLASSES,
-  RESOURCE_TAB_ICON_CLASS,
-} from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import type {
   MothershipResource,
   MothershipResourceType,
@@ -52,8 +42,7 @@ import type {
 import { useFolders } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
-import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
-import { useWorkflows } from '@/hooks/queries/workflows'
+import { useOwnerWorkflowLists, useWorkflows } from '@/hooks/queries/workflows'
 import { useWorkspaceFileLookups } from '@/hooks/queries/workspace-files'
 import { useSettledTerminalCommands } from '@/hooks/use-settled-terminal-commands'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
@@ -136,18 +125,6 @@ function buildMultiDragImage(
   return container
 }
 
-const PREVIEW_MODE_ICONS = {
-  editor: Columns3,
-  split: Eye,
-  preview: Pencil,
-} satisfies Record<PreviewMode, (props: ComponentProps<typeof Eye>) => ReactNode>
-
-const PREVIEW_MODE_LABELS: Record<PreviewMode, string> = {
-  editor: 'Split Mode',
-  split: 'Preview Mode',
-  preview: 'Edit Mode',
-}
-
 /**
  * Stable identity for the empty lookup across `enabled` toggles. The tab list
  * memo below takes this map as a dependency, so a fresh empty map each time
@@ -178,9 +155,7 @@ function useResourceNameLookup(
         .map((resource) => resource.workspaceId!)
     ),
   ]
-  const ownedWorkflows = useQueries({
-    queries: owners.map((owner) => getWorkflowListQueryOptions(owner)),
-  })
+  const ownedWorkflows = useOwnerWorkflowLists(owners)
   const { data: workflows } = useWorkflows(workspaceId ?? '', {
     enabled: enabled && Boolean(workspaceId),
   })
@@ -232,19 +207,20 @@ interface ResourceTabsProps {
   resources: MothershipResource[]
   activeId: string | null
   activityIds?: ReadonlySet<string>
-  previewMode?: PreviewMode
-  onCyclePreviewMode?: () => void
-  actions?: ReactNode
+  /** The active resource's Open, ahead of the panel's own commands, given the title its tab shows. */
+  actions?: (activeTitle: string) => ReactNode
   onRequestAddResourceOpen?: (open: () => void) => void
   onAddResourceClose?: () => Promise<void>
+  /** The panel's own commands, which always close the row. */
+  panelControls?: ReactNode
 }
 
 /**
  * The resource panel's tab strip: the shared {@link TabStrip} plus the three
  * things only this surface has — a multi-tab selection that drags into the chat
  * as context, an add control that is a resource picker rather than a plain
- * button, and the active resource's own actions trailing the row. Everything
- * else — fixed tab widths, clipped-title tooltips, the scroll-edge fades,
+ * button, and the active resource's Open trailing the row before the panel's
+ * expand and close. Everything else — fixed tab widths, clipped-title tooltips, the scroll-edge fades,
  * keyboard navigation, drag reordering — comes from the strip, which is the same
  * component the browser and terminal panels nested inside this one use.
  */
@@ -257,13 +233,11 @@ export function ResourceTabs({
   resources,
   activeId,
   activityIds,
-  previewMode,
-  onCyclePreviewMode,
   actions,
   onRequestAddResourceOpen,
   onAddResourceClose,
+  panelControls,
 }: ResourceTabsProps) {
-  const PreviewModeIcon = PREVIEW_MODE_ICONS[previewMode ?? 'split']
   const nameLookup = useResourceNameLookup(workspaceId, resources)
   const {
     selectResource,
@@ -328,7 +302,7 @@ export function ResourceTabs({
         ...(terminal ? { tooltip: terminalTooltip(terminal) } : {}),
         icon: getResourceConfig(resource.type).renderTabIcon(
           resource,
-          'size-[16px] shrink-0',
+          'size-4 shrink-0',
           desktopScopeId
         ),
         active: activeId === getChatResourceSelectionId(resource),
@@ -347,6 +321,7 @@ export function ResourceTabs({
     selectedIds,
     activityIds,
   ])
+  const activeTab = tabs.find((tab) => tab.active)
 
   const handleAdd = useCallback(
     (resource: MothershipResource) => {
@@ -360,17 +335,13 @@ export function ResourceTabs({
             requestBrowserOmniboxFocus(state.activeTabId, state.scopeId)
             selectResource(state.activeTabId)
           })
-          .catch(() => toast.error('Failed to open a browser tab. Try again.'))
+          .catch(() => toast.error("Couldn't open browser tab"))
         return
       }
       if (resource.type === 'terminal') {
-        void openTerminal(undefined, desktopScopeId)
-          .then((state) => {
-            if (!state.activeTerminalId) return
-            selectResource(terminalResourceId(state.activeTerminalId))
-            requestTerminalFocus(state.activeTerminalId)
-          })
-          .catch(() => toast.error('Failed to open a terminal. Try again.'))
+        void openTerminalTab(desktopScopeId, selectResource).catch(() =>
+          toast.error("Couldn't open terminal")
+        )
         return
       }
       // The chat owner handles optimistic state and its single ordered persistence queue.
@@ -474,7 +445,7 @@ export function ResourceTabs({
       for (const r of closingOrder) {
         if (r.type === 'terminal') {
           void closeTerminal(terminalIdFromResourceId(r.id), desktopScopeId).catch(() =>
-            toast.error('Failed to close the terminal. Try again.')
+            toast.error("Couldn't close terminal")
           )
           continue
         }
@@ -495,7 +466,6 @@ export function ResourceTabs({
     },
     [
       activeId,
-      chatId,
       desktopScopeId,
       onRemoveResource,
       resources,
@@ -586,29 +556,11 @@ export function ResourceTabs({
           terminalIdFromResourceId(moved.id),
           nativeIndex(),
           desktopScopeId
-        ).catch(() => toast.error('Failed to move the terminal. Try again.'))
+        ).catch(() => toast.error("Couldn't move terminal"))
       }
     },
-    [chatId, desktopScopeId, resources, onReorderResources]
+    [desktopScopeId, resources, onReorderResources]
   )
-
-  const previewToggle =
-    previewMode && onCyclePreviewMode ? (
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={onCyclePreviewMode}
-            aria-label='Cycle preview mode'
-          >
-            <PreviewModeIcon mode={previewMode} className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>{PREVIEW_MODE_LABELS[previewMode]}</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-    ) : null
 
   return (
     <>
@@ -619,34 +571,28 @@ export function ResourceTabs({
         onClose={handleClose}
         onReorder={handleReorder}
         onTabDragStart={handleTabDragStart}
-        variant='floating'
+        dividers={false}
         className={RESOURCE_HEADER_CLASSES.stripGeometry}
         newTabControl={
           // Offered before the chat exists too: a resource opened while composing
           // the first prompt is context for that prompt, and gating on a chat id
           // meant the panel could be opened but not filled.
           allowBuildControls && (workspaceId || organizationId) ? (
-            <div className={cn(resources.length === 0 && RESOURCE_HEADER_CLASSES.emptyAddOffset)}>
-              <AddResourceDropdown
-                workspaceId={workspaceId}
-                organizationId={organizationId}
-                onAdd={handleAdd}
-                excludeTypes={ADD_RESOURCE_EXCLUDED_TYPES}
-                onRequestOpen={onRequestAddResourceOpen}
-                onClose={onAddResourceClose}
-              />
-            </div>
+            <AddResourceDropdown
+              workspaceId={workspaceId}
+              organizationId={organizationId}
+              onAdd={handleAdd}
+              excludeTypes={ADD_RESOURCE_EXCLUDED_TYPES}
+              onRequestOpen={onRequestAddResourceOpen}
+              onClose={onAddResourceClose}
+            />
           ) : undefined
         }
-        // A bare fragment is always truthy, so the empty case has to be `null` or
-        // the strip renders an empty trailing cluster.
         endActions={
-          actions || previewToggle ? (
-            <>
-              {actions}
-              {previewToggle}
-            </>
-          ) : null
+          <>
+            {activeTab && actions?.(activeTab.title)}
+            {panelControls}
+          </>
         }
       />
     </>

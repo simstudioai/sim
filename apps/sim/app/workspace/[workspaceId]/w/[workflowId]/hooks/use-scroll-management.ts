@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { smoothScrollBehavior } from '@sim/emcn'
 
 const AUTO_SCROLL_GRACE_MS = 120
 
@@ -48,7 +49,7 @@ export function useScrollManagement(
   const programmaticUntilRef = useRef(0)
   const lastScrollTopRef = useRef(0)
 
-  const scrollBehavior = options?.behavior ?? 'smooth'
+  const scrollBehavior = options?.behavior
   const stickinessThreshold = options?.stickinessThreshold ?? 30
 
   const isSendingRef = useRef(isSendingMessage)
@@ -69,7 +70,10 @@ export function useScrollManagement(
     if (!container) return
 
     markProgrammatic()
-    container.scrollTo({ top: container.scrollHeight, behavior: scrollBehavior })
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: scrollBehavior ?? smoothScrollBehavior(),
+    })
   }, [scrollBehavior, markProgrammatic])
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { Text } from '@react-email/components'
+import { formatCount } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
@@ -40,8 +41,8 @@ export function UsageThresholdEmail({
   return (
     <EmailLayout preview={copy.preview} recipientName={userName} showUnsubscribe={true}>
       <Text style={baseStyles.paragraph}>
-        {copy.status} You&apos;ve used {dollarsToCredits(currentUsage).toLocaleString()} of{' '}
-        {dollarsToCredits(limit).toLocaleString()} credits ({percentUsed}%).
+        {copy.status} You&apos;ve used {formatCount(dollarsToCredits(currentUsage))} of{' '}
+        {formatCount(dollarsToCredits(limit))} credits ({percentUsed}%).
       </Text>
       <Text style={baseStyles.paragraph}>{copy.remedy}</Text>
       <EmailButton href={ctaLink}>{copy.action}</EmailButton>

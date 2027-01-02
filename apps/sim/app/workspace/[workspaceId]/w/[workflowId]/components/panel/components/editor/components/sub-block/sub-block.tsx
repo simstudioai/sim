@@ -1,13 +1,6 @@
-import { type JSX, memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
-import { Button, cn, Input, Label, Tooltip } from '@sim/emcn'
-import {
-  ArrowLeftRight,
-  ArrowUp,
-  Check,
-  Clipboard,
-  SquareArrowUpRight,
-  TriangleAlert,
-} from '@sim/emcn/icons'
+import { type JSX, memo, type MouseEvent, useCallback, useContext, useMemo, useState } from 'react'
+import { Button, CopyButton, Label, Tooltip } from '@sim/emcn'
+import { ArrowUpRight, TriangleAlert } from '@sim/emcn/icons'
 import { isEqual } from 'es-toolkit'
 import type { FilterRule, SortRule } from '@/lib/table/query-builder/constants'
 import type { FallbackModelEntry } from '@/lib/workflows/blocks/fallback-models'
@@ -35,6 +28,7 @@ import {
   McpToolSelector,
   MessagesInput,
   ModelFallbackList,
+  ModeToggle,
   ResponseFormat,
   ScheduleInfo,
   SelectorInput,
@@ -56,6 +50,7 @@ import {
   WorkspaceFolderSelector,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components'
 import { MODAL_REGISTRY } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/modal-registry'
+import { ReadOnlyReasonContext } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useDependsOnGate } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-depends-on-gate'
 import type { SubBlockConfig } from '@/blocks/types'
 import { useWebhookManagement } from '@/hooks/use-webhook-management'
@@ -82,15 +77,6 @@ const FOLDER_OVERRIDES: SelectorOverrides = {
 }
 
 /**
- * Interface for wand control handlers exposed by sub-block inputs
- */
-export interface WandControlHandlers {
-  onWandTrigger: (prompt: string) => void
-  isWandActive: boolean
-  isWandStreaming: boolean
-}
-
-/**
  * Props for the SubBlock component.
  *
  * @remarks
@@ -103,7 +89,8 @@ interface SubBlockProps {
   isPreview?: boolean
   subBlockValues?: Record<string, any>
   disabled?: boolean
-  allowExpandInPreview?: boolean
+  /** Why `disabled` is set; defaults to the enclosing sub-block's reason (a tool's params). */
+  disabledReason?: string
   canonicalToggle?: {
     mode: 'basic' | 'advanced'
     disabled?: boolean
@@ -222,10 +209,11 @@ const textDefault = (
  * @param config - The sub-block configuration defining the label content
  * @param isValidJson - Whether the JSON content is valid (for code blocks)
  * @param requiredValues - Flat sibling values for evaluating conditional requirements
- * @param wandState - State and handlers for the inline AI generate feature
+ * @param isPreview - Whether the sub-block renders a read-only preview
  * @param canonicalToggle - Metadata and handlers for the basic/advanced mode toggle
  * @param canonicalToggleIsDisabled - Whether the canonical toggle is disabled (includes dependsOn gating)
- * @param copyState - State and handler for the copy-to-clipboard button
+ * @param canonicalToggleDisabledReason - Why the canonical toggle is disabled, shown on hover
+ * @param copyValue - The webhook URL the copy button copies; omitted to hide the button
  * @param labelSuffix - Additional content rendered after the label text
  * @returns The label JSX element, or `null` for switch types or when no title is defined
  */
@@ -233,31 +221,15 @@ const renderLabel = (
   config: SubBlockConfig,
   isValidJson: boolean,
   requiredValues?: Record<string, any>,
-  wandState?: {
-    isSearchActive: boolean
-    searchQuery: string
-    isWandEnabled: boolean
-    isPreview: boolean
-    isStreaming: boolean
-    disabled: boolean
-    onSearchClick: () => void
-    onSearchBlur: () => void
-    onSearchChange: (value: string) => void
-    onSearchSubmit: () => void
-    onSearchCancel: () => void
-    searchInputRef: React.RefObject<HTMLInputElement | null>
-  },
+  isPreview?: boolean,
   canonicalToggle?: {
     mode: 'basic' | 'advanced'
     disabled?: boolean
     onToggle?: () => void
   },
   canonicalToggleIsDisabled?: boolean,
-  copyState?: {
-    showCopyButton: boolean
-    copied: boolean
-    onCopy: () => void
-  },
+  canonicalToggleDisabledReason?: string,
+  copyValue?: string,
   labelSuffix?: React.ReactNode,
   externalLink?: {
     show: boolean
@@ -270,167 +242,60 @@ const renderLabel = (
 
   const required =
     isFieldRequired(config, requiredValues) || config.missingWhen?.(requiredValues ?? {}) === true
-  const showWand = wandState?.isWandEnabled && !wandState.isPreview && !wandState.disabled
-  const showCanonicalToggle = !!canonicalToggle && !wandState?.isPreview
-  const showCopy = copyState?.showCopyButton && !wandState?.isPreview
-  const showExternalLink = externalLink?.show && !wandState?.isPreview
+  const showCanonicalToggle = !!canonicalToggle && !isPreview
+  const showCopy = copyValue !== undefined && !isPreview
+  const showExternalLink = externalLink?.show && !isPreview
   const canonicalToggleDisabledResolved = canonicalToggleIsDisabled ?? canonicalToggle?.disabled
 
   return (
-    <div className='flex items-center justify-between gap-1.5 pl-0.5'>
+    <div className='flex items-center justify-between gap-1.5'>
       <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>
         {config.title}
         {required && <span className='ml-0.5'>*</span>}
         {labelSuffix}
-        {config.type === 'code' &&
-          config.language === 'json' &&
-          !isValidJson &&
-          !wandState?.isStreaming && (
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <span className='inline-flex'>
-                  <TriangleAlert className='size-3 shrink-0 cursor-pointer text-destructive' />
-                </span>
-              </Tooltip.Trigger>
-              <Tooltip.Content side='top'>
-                <p>Invalid JSON</p>
-              </Tooltip.Content>
-            </Tooltip.Root>
-          )}
+        {config.type === 'code' && config.language === 'json' && !isValidJson && (
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+              <span className='inline-flex'>
+                <TriangleAlert className='size-3.5 shrink-0 cursor-pointer text-[var(--text-error)]' />
+              </span>
+            </Tooltip.Trigger>
+            <Tooltip.Content>
+              <p>Invalid JSON</p>
+            </Tooltip.Content>
+          </Tooltip.Root>
+        )}
       </Label>
-      <div className='flex min-w-0 flex-1 items-center justify-end gap-1.5'>
+      <div className='flex min-w-0 flex-1 items-center justify-end gap-1'>
         {showCopy && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                onClick={copyState.onCopy}
-                className='-my-1 flex size-5 items-center justify-center'
-                aria-label='Copy value'
-              >
-                {copyState.copied ? (
-                  <Check className='size-3 text-green-500' />
-                ) : (
-                  <Clipboard className='size-3 text-muted-foreground' />
-                )}
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              <p>{copyState.copied ? 'Copied!' : 'Copy'}</p>
-            </Tooltip.Content>
-          </Tooltip.Root>
+          <CopyButton
+            value={copyValue}
+            label='Copy webhook URL'
+            disabled={!copyValue}
+            className='-my-1'
+          />
         )}
-        {showWand && (
-          <>
-            {!wandState.isSearchActive ? (
-              <Button
-                variant='active'
-                className='-my-1 h-5 py-0 text-xs'
-                onClick={wandState.onSearchClick}
-              >
-                Generate
-              </Button>
-            ) : (
-              <div className='-my-1 flex max-w-[280px] min-w-[120px] flex-1 items-center gap-1'>
-                <Input
-                  ref={wandState.searchInputRef}
-                  value={wandState.isStreaming ? 'Generating...' : wandState.searchQuery}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    wandState.onSearchChange(e.target.value)
-                  }
-                  onBlur={(e: React.FocusEvent<HTMLInputElement>) => {
-                    // Only close if clicking outside the input container (not on the submit button)
-                    const relatedTarget = e.relatedTarget as HTMLElement | null
-                    if (relatedTarget?.closest('button')) return
-                    wandState.onSearchBlur()
-                  }}
-                  onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
-                    if (
-                      e.key === 'Enter' &&
-                      wandState.searchQuery.trim() &&
-                      !wandState.isStreaming
-                    ) {
-                      wandState.onSearchSubmit()
-                    } else if (e.key === 'Escape') {
-                      wandState.onSearchCancel()
-                    }
-                  }}
-                  disabled={wandState.isStreaming}
-                  className={cn(
-                    'h-5 min-w-[80px] flex-1 text-xs',
-                    wandState.isStreaming && 'text-muted-foreground'
-                  )}
-                  placeholder='Generate with AI...'
-                />
-                <Button
-                  aria-label='Generate'
-                  variant='primary'
-                  disabled={!wandState.searchQuery.trim() || wandState.isStreaming}
-                  onMouseDown={(e: React.MouseEvent) => {
-                    e.preventDefault()
-                    e.stopPropagation()
-                  }}
-                  onClick={(e: React.MouseEvent) => {
-                    e.stopPropagation()
-                    wandState.onSearchSubmit()
-                  }}
-                  className='size-[20px] shrink-0 p-0'
-                >
-                  <ArrowUp className='size-[12px]' />
-                </Button>
-              </div>
-            )}
-          </>
+        {showExternalLink && externalLink && (
+          <Button
+            variant='quiet'
+            size='icon-sm'
+            aria-label={externalLink.tooltip}
+            onClick={externalLink.onClick}
+            className='-my-1'
+          >
+            <ArrowUpRight className='size-3.5' />
+          </Button>
         )}
-        {showExternalLink && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                className='flex size-[12px] shrink-0 items-center justify-center bg-transparent p-0'
-                onClick={externalLink?.onClick}
-                aria-label={externalLink?.tooltip}
-              >
-                <SquareArrowUpRight className='h-[12px]! w-[12px]! text-[var(--text-secondary)]' />
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              <p>{externalLink?.tooltip}</p>
-            </Tooltip.Content>
-          </Tooltip.Root>
-        )}
-        {showCanonicalToggle && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                className='flex size-[12px] shrink-0 items-center justify-center bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-50'
-                onClick={canonicalToggle?.onToggle}
-                disabled={canonicalToggleDisabledResolved}
-                aria-label={
-                  canonicalToggle?.mode === 'advanced'
-                    ? 'Switch to selector'
-                    : 'Switch to manual ID'
-                }
-              >
-                <ArrowLeftRight
-                  className={cn(
-                    'h-[12px]! w-[12px]!',
-                    canonicalToggle?.mode === 'advanced'
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)]'
-                  )}
-                />
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              <p>
-                {canonicalToggle?.mode === 'advanced'
-                  ? 'Switch to selector'
-                  : 'Switch to manual ID'}
-              </p>
-            </Tooltip.Content>
-          </Tooltip.Root>
+        {showCanonicalToggle && canonicalToggle && (
+          <ModeToggle
+            active={canonicalToggle.mode === 'advanced'}
+            label={
+              canonicalToggle.mode === 'advanced' ? 'Switch to selector' : 'Switch to manual ID'
+            }
+            onToggle={() => canonicalToggle.onToggle?.()}
+            disabled={canonicalToggleDisabledResolved}
+            disabledReason={canonicalToggleDisabledReason}
+          />
         )}
       </div>
     </div>
@@ -473,7 +338,7 @@ const arePropsEqual = (prevProps: SubBlockProps, nextProps: SubBlockProps): bool
     prevProps.isPreview === nextProps.isPreview &&
     valueEqual &&
     prevProps.disabled === nextProps.disabled &&
-    prevProps.allowExpandInPreview === nextProps.allowExpandInPreview &&
+    prevProps.disabledReason === nextProps.disabledReason &&
     canonicalToggleEqual &&
     prevProps.labelSuffix === nextProps.labelSuffix &&
     prevProps.dependencyContext === nextProps.dependencyContext
@@ -488,7 +353,7 @@ const arePropsEqual = (prevProps: SubBlockProps, nextProps: SubBlockProps): bool
  * @param isPreview - Whether to render in preview mode
  * @param subBlockValues - Current values of all subblocks
  * @param disabled - Whether the input is disabled
- * @param allowExpandInPreview - Whether to allow expanding in preview mode
+ * @param disabledReason - Why it is disabled, shown on the card lists' row controls
  * @param canonicalToggle - Metadata and handlers for the basic/advanced mode toggle
  * @param labelSuffix - Additional content rendered after the label text
  * @param dependencyContext - Sibling values for dependency resolution in non-preview contexts (e.g. tool-input)
@@ -499,7 +364,7 @@ function SubBlockComponent({
   isPreview = false,
   subBlockValues,
   disabled = false,
-  allowExpandInPreview,
+  disabledReason: disabledReasonProp,
   canonicalToggle,
   labelSuffix,
   dependencyContext,
@@ -507,11 +372,6 @@ function SubBlockComponent({
   const { workspaceId } = useWorkflowScope()
 
   const [isValidJson, setIsValidJson] = useState(true)
-  const [isSearchActive, setIsSearchActive] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [copied, setCopied] = useState(false)
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const wandControlRef = useRef<WandControlHandlers | null>(null)
 
   const webhookManagement = useWebhookManagement({
     blockId,
@@ -528,20 +388,6 @@ function SubBlockComponent({
   const handleValidationChange = (isValid: boolean): void => {
     setIsValidJson(isValid)
   }
-
-  const isWandEnabled = config.wandConfig?.enabled ?? false
-
-  /**
-   * Handles copying the webhook URL to clipboard.
-   */
-  const handleCopy = useCallback(() => {
-    const textToCopy = webhookManagement?.webhookUrl
-    if (textToCopy) {
-      navigator.clipboard.writeText(textToCopy)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
-  }, [webhookManagement?.webhookUrl])
 
   const tableId =
     config.type === 'table-selector' && subBlockValues
@@ -591,65 +437,16 @@ function SubBlockComponent({
     handleNavigateToKnowledgeBase,
   ])
 
-  /**
-   * Handles wand icon click to activate inline prompt mode.
-   * Focuses the input after a brief delay to ensure DOM is ready.
-   */
-  const handleSearchClick = (): void => {
-    setIsSearchActive(true)
-    setTimeout(() => {
-      searchInputRef.current?.focus()
-    }, 0)
-  }
-
-  /**
-   * Handles search input blur event.
-   * Deactivates the search mode if the query is empty and not currently streaming.
-   */
-  const handleSearchBlur = (): void => {
-    if (!searchQuery.trim() && !wandControlRef.current?.isWandStreaming) {
-      setIsSearchActive(false)
-    }
-  }
-
-  /**
-   * Handles search query change.
-   *
-   * @param value - The new search query value
-   */
-  const handleSearchChange = (value: string): void => {
-    setSearchQuery(value)
-  }
-
-  /**
-   * Handles search submit to trigger AI generation.
-   * Clears the query and deactivates search mode after submission.
-   */
-  const handleSearchSubmit = (): void => {
-    if (searchQuery.trim() && wandControlRef.current) {
-      wandControlRef.current.onWandTrigger(searchQuery)
-      setSearchQuery('')
-      setIsSearchActive(false)
-    }
-  }
-
-  /**
-   * Handles search cancel to exit AI prompt mode.
-   * Clears the query and deactivates search mode.
-   */
-  const handleSearchCancel = (): void => {
-    setSearchQuery('')
-    setIsSearchActive(false)
-  }
-
   const previewValue = getPreviewValue(config, isPreview, subBlockValues) as
     string | string[] | null | undefined
 
   const requiredValues = getRequiredValues({ isPreview, subBlockValues, dependencyContext })
   const contextValues = dependencyContext ?? (isPreview ? subBlockValues : undefined)
 
-  const { finalDisabled: gatedDisabled } = useDependsOnGate(blockId, config, {
+  const enclosingReadOnlyReason = useContext(ReadOnlyReasonContext)
+  const { finalDisabled: gatedDisabled, disabledReason } = useDependsOnGate(blockId, config, {
     disabled,
+    disabledReason: disabledReasonProp ?? enclosingReadOnlyReason,
     isPreview,
     previewContextValues: contextValues,
   })
@@ -680,8 +477,6 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue as string | null | undefined}
             disabled={isDisabled}
-            wandControlRef={wandControlRef}
-            hideInternalWand={true}
           />
         )
 
@@ -697,8 +492,6 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue as any}
             disabled={isDisabled}
-            wandControlRef={wandControlRef}
-            hideInternalWand={true}
           />
         )
 
@@ -719,7 +512,6 @@ function SubBlockComponent({
               selectorExcludeSelf={config.selectorExcludeSelf}
               dependsOn={config.dependsOn}
               searchable={config.searchable}
-              preserveLabelCase={config.preserveLabelCase}
             />
           </div>
         )
@@ -794,7 +586,6 @@ function SubBlockComponent({
             placeholder={config.placeholder}
             password={config.password}
             language={config.language}
-            generationType={config.generationType}
             value={textDefault(config, subBlockValues)}
             isPreview={isPreview}
             previewValue={previewValue as string | null | undefined}
@@ -805,15 +596,6 @@ function SubBlockComponent({
             defaultValue={config.defaultValue}
             showCopyButton={config.showCopyButton}
             onValidationChange={handleValidationChange}
-            wandConfig={
-              config.wandConfig || {
-                enabled: false,
-                prompt: '',
-                placeholder: '',
-              }
-            }
-            wandControlRef={wandControlRef}
-            hideInternalWand={true}
           />
         )
 
@@ -837,8 +619,7 @@ function SubBlockComponent({
             subBlockId={config.id}
             isPreview={isPreview}
             previewValue={previewValue}
-            disabled={allowExpandInPreview ? false : isDisabled}
-            allowExpandInPreview={allowExpandInPreview}
+            disabled={isDisabled}
           />
         )
 
@@ -1259,7 +1040,6 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue as any}
             disabled={isDisabled}
-            wandControlRef={wandControlRef}
           />
         )
 
@@ -1274,39 +1054,25 @@ function SubBlockComponent({
       onMouseDown={handleMouseDown}
       data-workflow-search-subblock-id={config.id}
       data-workflow-search-canonical-id={config.canonicalParamId ?? config.id}
-      className='subblock-content flex flex-col gap-2.5'
+      className='subblock-content flex flex-col gap-2'
     >
       {renderLabel(
         config,
         isValidJson,
         requiredValues,
-        {
-          isSearchActive,
-          searchQuery,
-          isWandEnabled,
-          isPreview,
-          isStreaming: wandControlRef.current?.isWandStreaming ?? false,
-          disabled: isDisabled,
-          onSearchClick: handleSearchClick,
-          onSearchBlur: handleSearchBlur,
-          onSearchChange: handleSearchChange,
-          onSearchSubmit: handleSearchSubmit,
-          onSearchCancel: handleSearchCancel,
-          searchInputRef,
-        },
+        isPreview,
         canonicalToggle,
         Boolean(canonicalToggle?.disabled || disabled || isPreview),
-        {
-          showCopyButton: Boolean(
-            config.showCopyButton && (config.useWebhookUrl || config.providerWebhookUrl)
-          ),
-          copied,
-          onCopy: handleCopy,
-        },
+        disabled ? disabledReason : undefined,
+        config.showCopyButton && (config.useWebhookUrl || config.providerWebhookUrl)
+          ? (webhookManagement?.webhookUrl ?? '')
+          : undefined,
         labelSuffix,
         externalLink
       )}
-      {renderInput()}
+      <ReadOnlyReasonContext.Provider value={disabledReason}>
+        {renderInput()}
+      </ReadOnlyReasonContext.Provider>
     </div>
   )
 }

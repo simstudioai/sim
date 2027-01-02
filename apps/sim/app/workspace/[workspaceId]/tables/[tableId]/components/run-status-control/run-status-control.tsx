@@ -1,8 +1,8 @@
 'use client'
 
 import { memo } from 'react'
-import { Chip } from '@sim/emcn'
-import { Loader, Square } from '@sim/emcn/icons'
+import { Chip, Spinner } from '@sim/emcn'
+import { Square } from '@sim/emcn/icons'
 
 interface RunStatusControlProps {
   running: number
@@ -10,14 +10,15 @@ interface RunStatusControlProps {
    *  or pending, so labeling it "running" would be dishonest. Renders
    *  "Queueing" without a count instead. */
   queueing: boolean
-  onStopAll: () => void
+  /** Omitted for a reader: the status shows, with no Stop all. */
+  onStopAll?: () => void
   isStopping: boolean
 }
 
 /**
- * Run-status + Stop-all control rendered in the page header's leading actions
- * row when any workflow runs are active. Matches the in-cell running indicator
- * (Loader + tertiary text) for consistency.
+ * Run-status + Stop-all control rendered in the control bar's trailing slot
+ * when any workflow runs are active. Matches the in-cell running indicator
+ * (spinner + muted text) for consistency.
  */
 export const RunStatusControl = memo(function RunStatusControl({
   running,
@@ -27,8 +28,8 @@ export const RunStatusControl = memo(function RunStatusControl({
 }: RunStatusControlProps) {
   return (
     <div className='flex items-center gap-1.5'>
-      <div className='flex items-center gap-1.5 px-1 text-caption text-[var(--text-tertiary)]'>
-        <Loader animate className='size-[14px] shrink-0' />
+      <div className='flex items-center gap-1.5 px-1 text-caption text-[var(--text-muted)]'>
+        <Spinner />
         {queueing ? (
           <span>Queueing</span>
         ) : (
@@ -38,9 +39,11 @@ export const RunStatusControl = memo(function RunStatusControl({
           </>
         )}
       </div>
-      <Chip leftIcon={Square} mobileIconOnly onClick={onStopAll} disabled={isStopping}>
-        {isStopping ? 'Stopping...' : 'Stop all'}
-      </Chip>
+      {onStopAll && (
+        <Chip leftIcon={Square} mobileIconOnly onClick={onStopAll} disabled={isStopping}>
+          {isStopping ? 'Stopping…' : 'Stop all'}
+        </Chip>
+      )}
     </div>
   )
 })

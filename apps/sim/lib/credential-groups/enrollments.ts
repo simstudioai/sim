@@ -801,7 +801,7 @@ export async function listCredentialGroupEnrollments(
     filters.optionId &&
     !group.options.some((option) => option.id === filters.optionId && option.status === 'active')
   ) {
-    throw new CredentialGroupEnrollmentError('Account provider is no longer available', 404)
+    throw new CredentialGroupEnrollmentError('Account provider not found', 404)
   }
   const activeOptionIds = group.options
     .filter(

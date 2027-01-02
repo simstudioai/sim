@@ -9,7 +9,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { ApiClientError } from '@/lib/api/client/errors'
+import { ApiClientError, getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   createMcpServerContract,
@@ -720,7 +720,7 @@ export function useMcpServerTest() {
         ? ({
             success: false,
             message: 'Connection failed',
-            error: getErrorMessage(mutation.error, 'Unknown error occurred'),
+            error: getUserFacingErrorMessage(mutation.error, "Couldn't reach server"),
           } as McpServerTestResult)
         : null),
     isTestingConnection: mutation.isPending,

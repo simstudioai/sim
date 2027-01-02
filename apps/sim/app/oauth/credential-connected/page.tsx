@@ -1,8 +1,8 @@
-import { AuthLinkButton as ChipLink, AuthStatusContent as StatusPageContent } from '@sim/auth-ui'
+import { AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { OAUTH_LINK_UNAVAILABLE_ERROR } from '@/lib/credentials/draft-constants'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
-import { AuthShell as LogoShell } from '@/app/(auth)/components'
+import { AuthShell } from '@/app/(auth)/components'
 
 export const metadata: Metadata = {
   title: 'Credential connected',
@@ -22,21 +22,23 @@ export default async function CredentialConnectedPage({
   const connected = result === 'connected' && !error
 
   return (
-    <LogoShell>
-      <StatusPageContent
+    <AuthShell>
+      <AuthStatusContent
         title={connected ? 'Credential connected' : 'Connection failed'}
         description={
           connected
             ? 'You can close this tab and return to the app that started the connection.'
             : error === OAUTH_LINK_UNAVAILABLE_ERROR
-              ? 'This connection link has expired or belongs to a different Sim account. Sign in as the account that created the link, or create a new one.'
+              ? 'This link expired or belongs to another Sim account. Sign in with the account that created it, or create a new link.'
               : 'Return to the app that started the connection and try again.'
         }
       >
-        <ChipLink variant='primary' href={APP_ENTRY_PATH}>
-          Open Sim
-        </ChipLink>
-      </StatusPageContent>
-    </LogoShell>
+        {connected ? null : (
+          <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>
+            Open Sim
+          </AuthLinkButton>
+        )}
+      </AuthStatusContent>
+    </AuthShell>
   )
 }

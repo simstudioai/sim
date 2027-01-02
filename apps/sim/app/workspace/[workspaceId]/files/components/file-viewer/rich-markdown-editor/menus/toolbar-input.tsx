@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+import { isImeKeyEvent } from '@sim/emcn'
 
 interface ToolbarInputProps {
   label: string
@@ -37,7 +38,7 @@ export function ToolbarInput({
       readOnly={readOnly}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+        if (isImeKeyEvent(event)) {
           event.stopPropagation()
           return
         }
@@ -50,7 +51,7 @@ export function ToolbarInput({
         }
       }}
       placeholder={placeholder}
-      className='h-10 w-[220px] bg-transparent px-2 text-small text-[var(--text-body)] outline-hidden placeholder:text-[var(--text-subtle)] sm:h-[28px]'
+      className='h-7.5 w-55 bg-transparent px-2 text-sm text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] max-sm:h-10'
     />
   )
 }

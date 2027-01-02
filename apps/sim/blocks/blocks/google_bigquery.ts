@@ -135,22 +135,6 @@ export const GoogleBigQueryBlock: BlockConfig = {
       placeholder: 'SELECT * FROM `project.dataset.table` LIMIT 100',
       condition: { field: 'operation', value: 'query' },
       required: { field: 'operation', value: 'query' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a BigQuery Standard SQL query based on the user's description.
-The query should:
-- Use Standard SQL syntax (not Legacy SQL)
-- Be well-formatted and efficient
-- Include appropriate LIMIT clauses when applicable
-
-Examples:
-- "get all users" -> SELECT * FROM \`project.dataset.users\` LIMIT 1000
-- "count orders by status" -> SELECT status, COUNT(*) as count FROM \`project.dataset.orders\` GROUP BY status
-- "recent events" -> SELECT * FROM \`project.dataset.events\` ORDER BY created_at DESC LIMIT 100
-
-Return ONLY the SQL query - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the query you want to run...',
-      },
     },
     {
       id: 'useLegacySql',
@@ -285,19 +269,6 @@ Return ONLY the SQL query - no explanations, no quotes, no extra text.`,
       placeholder: '[{"name": "id", "type": "STRING", "mode": "REQUIRED"}]',
       condition: { field: 'operation', value: 'create_table' },
       required: { field: 'operation', value: 'create_table' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of BigQuery column field definitions based on the user's description.
-Each field should have "name", "type" (STRING, INTEGER, FLOAT, BOOLEAN, TIMESTAMP, DATE, RECORD, etc.), and optionally "mode" (NULLABLE, REQUIRED, REPEATED) and "description".
-
-Examples:
-- "id and name" -> [{"name": "id", "type": "STRING", "mode": "REQUIRED"}, {"name": "name", "type": "STRING"}]
-- "order with amount and timestamp" -> [{"name": "order_id", "type": "STRING", "mode": "REQUIRED"}, {"name": "amount", "type": "FLOAT"}, {"name": "created_at", "type": "TIMESTAMP"}]
-
-Return ONLY the JSON array - no explanations, no wrapping, no extra text.`,
-        placeholder: 'Describe the table columns...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'friendlyName',
@@ -340,19 +311,6 @@ Return ONLY the JSON array - no explanations, no wrapping, no extra text.`,
       placeholder: '[{"column1": "value1", "column2": 42}]',
       condition: { field: 'operation', value: 'insert_rows' },
       required: { field: 'operation', value: 'insert_rows' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of row objects for BigQuery insertion based on the user's description.
-Each row should be a JSON object where keys are column names and values match the expected types.
-
-Examples:
-- "3 users" -> [{"name": "Alice", "email": "alice@example.com"}, {"name": "Bob", "email": "bob@example.com"}, {"name": "Charlie", "email": "charlie@example.com"}]
-- "order record" -> [{"order_id": "ORD-001", "amount": 99.99, "status": "pending"}]
-
-Return ONLY the JSON array - no explanations, no wrapping, no extra text.`,
-        placeholder: 'Describe the rows to insert...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'skipInvalidRows',

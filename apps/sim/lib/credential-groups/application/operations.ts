@@ -145,7 +145,7 @@ export const credentialGroupOperations = {
     principalKinds: ['delegated'],
     delegatedServices: ['executor'],
   }),
-  // permission-group-exempt: workspace admin already decides this, and no group key names the credential-groups section
+  // permission-group-exempt: an organization admin already decides this (only the organization route starts it), and no group key names the credential-groups section
   startSlackConfiguration: defineWorkspaceOperation({
     id: 'credential_groups.slack_configuration.start',
     minimumRole: 'admin',

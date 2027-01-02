@@ -89,14 +89,6 @@ const DEFAULT_YES_NO_OPTIONS = [
   { label: 'No', id: 'false' },
 ]
 
-const VARIABLE_CHANGE_WAND = {
-  enabled: true,
-  prompt:
-    'Write the JSON array for the Figma variables API change list the user describes, using only documented fields (action, id, name, variableCollectionId, resolvedType, variableId, modeId, value). Return ONLY the JSON array.',
-  placeholder: 'Describe the variables to change...',
-  generationType: 'json-array',
-} as const
-
 export const FigmaBlock: BlockConfig = {
   type: 'figma',
   name: 'Figma',
@@ -485,13 +477,6 @@ export const FigmaBlock: BlockConfig = {
         '[{"name": "Button.tsx", "url": "https://github.com/acme/app/blob/main/Button.tsx", "fileKey": "abc123", "nodeId": "1:2"}]',
       condition: { field: 'operation', value: DEV_RESOURCE_WRITE_OPERATIONS },
       required: { field: 'operation', value: DEV_RESOURCE_WRITE_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON array of Figma dev resources. To create, each item has name, url, fileKey and nodeId; to update, each item has id plus a new name and/or url. Return ONLY the JSON array.',
-        placeholder: 'Describe the links to add or change...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'devResourceId',
@@ -509,7 +494,6 @@ export const FigmaBlock: BlockConfig = {
       language: 'json',
       placeholder: '[{"action": "CREATE", "id": "tmp_colors", "name": "Colors"}]',
       condition: { field: 'operation', value: 'figma_update_variables' },
-      wandConfig: VARIABLE_CHANGE_WAND,
     },
     {
       id: 'variableModes',
@@ -519,7 +503,6 @@ export const FigmaBlock: BlockConfig = {
       placeholder:
         '[{"action": "CREATE", "id": "tmp_dark", "name": "Dark", "variableCollectionId": "tmp_colors"}]',
       condition: { field: 'operation', value: 'figma_update_variables' },
-      wandConfig: VARIABLE_CHANGE_WAND,
     },
     {
       id: 'variables',
@@ -529,7 +512,6 @@ export const FigmaBlock: BlockConfig = {
       placeholder:
         '[{"action": "CREATE", "id": "tmp_primary", "name": "primary", "variableCollectionId": "tmp_colors", "resolvedType": "COLOR"}]',
       condition: { field: 'operation', value: 'figma_update_variables' },
-      wandConfig: VARIABLE_CHANGE_WAND,
     },
     {
       id: 'variableModeValues',
@@ -539,7 +521,6 @@ export const FigmaBlock: BlockConfig = {
       placeholder:
         '[{"variableId": "tmp_primary", "modeId": "tmp_dark", "value": {"r": 0.1, "g": 0.4, "b": 1, "a": 1}}]',
       condition: { field: 'operation', value: 'figma_update_variables' },
-      wandConfig: VARIABLE_CHANGE_WAND,
     },
     {
       id: 'assetType',
@@ -582,13 +563,6 @@ export const FigmaBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to a year ago)',
       condition: { field: 'operation', value: 'figma_get_library_actions' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date the user describes as YYYY-MM-DD. Return ONLY the date, such as 2026-01-31.',
-        placeholder: 'Describe the start date',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -597,13 +571,6 @@ export const FigmaBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to the latest week)',
       condition: { field: 'operation', value: 'figma_get_library_actions' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date the user describes as YYYY-MM-DD. Return ONLY the date, such as 2026-01-31.',
-        placeholder: 'Describe the end date',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'context',

@@ -19,6 +19,8 @@ export const addConnectorParam = {
 /** Document `enabled` filter buckets, matching the status filter dropdown. */
 const ENABLED_FILTERS = ['all', 'enabled', 'disabled'] as const
 
+export type DocumentEnabledFilter = (typeof ENABLED_FILTERS)[number]
+
 /** Sortable document columns, matching the `Resource` sort menu / `DocumentSortField`. */
 const KB_SORT_COLUMNS = [
   'filename',
@@ -42,7 +44,7 @@ export const kbDocumentSortParams = createSortParams(KB_SORT_COLUMNS, {
 /**
  * Grouped filter/search/pagination URL state for the document list.
  *
- * - `q` is the document name search. The input is controlled directly by the
+ * - `search` is the document name search. The input is controlled directly by the
  *   instant nuqs value; only its URL write is debounced via
  *   `useDebouncedSearchSetter` — never written on every keystroke.
  * - `enabled` filters by processing/enabled status (`all` clears from the URL).
@@ -57,7 +59,7 @@ export const kbDocumentSortParams = createSortParams(KB_SORT_COLUMNS, {
  * in local `useState`.
  */
 export const documentFiltersParsers = {
-  q: parseAsString.withDefault(''),
+  search: parseAsString.withDefault(''),
   enabled: parseAsStringLiteral(ENABLED_FILTERS).withDefault('all'),
   page: parseAsInteger.withDefault(1),
 } as const

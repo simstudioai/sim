@@ -208,18 +208,6 @@ export const DagsterBlock: BlockConfig = {
       placeholder: '{"ops": {"my_op": {"config": {"key": "value"}}}}',
       condition: { field: 'operation', value: 'launch_run' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dagster run config JSON object based on the user's description.
-
-Examples:
-- "set partition date to 2024-01-15" -> {"ops": {"load_partition": {"config": {"partition_date": "2024-01-15"}}}}
-- "run with debug logging" -> {"execution": {"multiprocess": {"config": {"max_concurrent": 1}}}}
-
-Return ONLY a valid JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the run configuration...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'tags',
@@ -228,20 +216,6 @@ Return ONLY a valid JSON object - no explanations, no extra text.`,
       placeholder: '[{"key": "env", "value": "prod"}]',
       condition: { field: 'operation', value: ['launch_run', 'materialize_assets'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dagster execution tags JSON array based on the user's description.
-
-Format: [{"key": "string", "value": "string"}, ...]
-
-Examples:
-- "tag env as prod" -> [{"key": "env", "value": "prod"}]
-- "mark as nightly run owned by data team" -> [{"key": "schedule", "value": "nightly"}, {"key": "owner", "value": "data-team"}]
-
-Return ONLY a valid JSON array - no explanations, no extra text.`,
-        placeholder: 'Describe the tags to attach to this run...',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -304,20 +278,6 @@ Return ONLY a valid JSON array - no explanations, no extra text.`,
       placeholder: 'e.g. SUCCESS,FAILURE (optional)',
       condition: { field: 'operation', value: 'list_runs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Dagster run statuses to filter by.
-
-Valid statuses: QUEUED, NOT_STARTED, STARTING, MANAGED, STARTED, SUCCESS, FAILURE, CANCELING, CANCELED
-
-Examples:
-- "only failed runs" -> FAILURE
-- "completed runs (success or failure)" -> SUCCESS,FAILURE
-- "runs in progress" -> QUEUED,NOT_STARTED,STARTING,STARTED
-
-Return ONLY the comma-separated status values - no explanations, no extra text.`,
-        placeholder: 'Describe which run statuses to include...',
-      },
     },
     {
       id: 'limit',
@@ -334,14 +294,6 @@ Return ONLY the comma-separated status values - no explanations, no extra text.`
       placeholder: 'Unix timestamp in seconds (optional)',
       condition: { field: 'operation', value: 'list_runs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a start time into a Unix timestamp in seconds.
-
-Return ONLY the integer Unix timestamp in seconds - no explanations, no extra text.`,
-        placeholder: 'Describe the earliest creation time...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'createdBefore',
@@ -350,14 +302,6 @@ Return ONLY the integer Unix timestamp in seconds - no explanations, no extra te
       placeholder: 'Unix timestamp in seconds (optional)',
       condition: { field: 'operation', value: 'list_runs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of an end time into a Unix timestamp in seconds.
-
-Return ONLY the integer Unix timestamp in seconds - no explanations, no extra text.`,
-        placeholder: 'Describe the latest creation time...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'runsCursor',
@@ -450,13 +394,6 @@ Return ONLY the integer Unix timestamp in seconds - no explanations, no extra te
       placeholder: 'Comma- or newline-separated asset keys, e.g. raw/events, summary',
       condition: { field: 'operation', value: 'materialize_assets' },
       required: { field: 'operation', value: 'materialize_assets' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Dagster asset keys to materialize based on the user's description. Multi-part keys use slashes (e.g. raw/events).
-
-Return ONLY the comma-separated asset keys - no explanations, no extra text.`,
-        placeholder: 'Describe which assets to materialize...',
-      },
     },
     {
       id: 'assetPrefix',

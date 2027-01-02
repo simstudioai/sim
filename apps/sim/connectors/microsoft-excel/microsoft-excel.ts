@@ -712,7 +712,7 @@ export const microsoftExcelConnector: ConnectorConfig = {
         if (response.status === 404) {
           return {
             valid: false,
-            error: 'This file is not an Excel workbook, or it no longer exists.',
+            error: 'Workbook not found. Check that the file is an Excel workbook.',
           }
         }
         const body = await response.text().catch(() => '')

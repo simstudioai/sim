@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { isCancelledError, useQueryClient } from '@tanstack/react-query'
+import { isCancelledError, type QueryClient, useQueryClient } from '@tanstack/react-query'
 import {
   loadOlderMothershipChatMessages,
   type MothershipChatHistory,
@@ -45,4 +45,14 @@ export function useMothershipChatOlderMessages(
       void queryClient.cancelQueries({ queryKey, exact: true })
     }
   }, [queryClient, chatId, olderCursor])
+}
+
+/**
+ * Clears a failed older-messages page so {@link useMothershipChatOlderMessages} loads it again.
+ * Refetching the chat alone can't: the reload keeps the cached failure while its window overlaps.
+ */
+export function retryOlderMothershipChatMessages(queryClient: QueryClient, chatId: string) {
+  queryClient.setQueryData<MothershipChatHistory>(mothershipChatKeys.detail(chatId), (current) =>
+    current?.olderMessagesFailed ? { ...current, olderMessagesFailed: false } : current
+  )
 }

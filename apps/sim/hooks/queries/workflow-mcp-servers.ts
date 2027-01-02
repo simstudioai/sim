@@ -196,7 +196,8 @@ interface UpdateWorkflowMcpServerParams {
   workspaceId: string
   serverId: string
   name?: string
-  description?: string
+  /** `null` clears it; omitted leaves it unchanged. */
+  description?: string | null
   isPublic?: boolean
 }
 

@@ -2,36 +2,36 @@
 
 import { type ReactNode, useMemo, useState } from 'react'
 import {
-  Button,
-  Chip,
+  ActivityRow,
   ChipConfirmModal,
-  ChipInput,
   ChipModal,
   ChipModalBody,
-  ChipModalError,
+  ChipModalDescription,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  EmptyLine,
+  SecretInput,
 } from '@sim/emcn'
-import { Eye, EyeOff, Search } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { AutofillDecoy } from '@/components/ui'
+import type { BYOKProviderId } from '@/lib/api/contracts/byok-keys'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { BYOKProviderKeysModal } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-provider-keys-modal'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 const logger = createLogger('BYOKKeyManager')
 
 export interface BYOKManagerProvider {
-  id: string
+  id: BYOKProviderId
   name: string
   icon: React.ComponentType<{ className?: string }>
-  description: string
-  placeholder: string
+  /** A use of the key that isn't obvious from the provider, such as embeddings. */
+  description?: string
+  /** The key's prefix or kind, only when the provider has one (`sk-…`). */
+  placeholder?: string
   /**
    * Set for a provider whose entry is a server the workspace runs: the modal then asks for a
    * required base URL (with this placeholder) and makes the API key optional.
@@ -41,7 +41,7 @@ export interface BYOKManagerProvider {
   badge?: ReactNode
 }
 
-/** A stored key as rendered by the manager in multi-key mode. */
+/** A stored key as rendered by the manager. */
 export interface BYOKManagerKey {
   id: string
   name: string | null
@@ -52,9 +52,8 @@ export interface BYOKManagerKey {
 }
 
 /**
- * Optional provider grouping. Each provider id should belong to exactly one
- * section; rows keep their {@link BYOKKeyManagerBaseProps.providers} order
- * within a group. When omitted, providers render as a single flat list.
+ * Provider grouping. Each provider id should belong to exactly one section; rows keep their
+ * {@link BYOKKeyManagerProps.providers} order within a group.
  */
 export interface BYOKProviderSection {
   label: string
@@ -70,46 +69,20 @@ export interface BYOKManagerCapabilities {
   delete: boolean
 }
 
-interface BYOKKeyManagerBaseProps {
+interface BYOKKeyManagerProps {
   /** Providers to render, in display order. */
   providers: BYOKManagerProvider[]
   isLoading: boolean
   isSaving?: boolean
-  isDeleting?: boolean
-  capabilities?: BYOKManagerCapabilities
-  /** Labeled provider groups. When omitted, renders a single flat list. */
-  sections?: BYOKProviderSection[]
-  /** Optional subtitle shown above the provider list. */
-  description?: string
+  capabilities: BYOKManagerCapabilities
+  /** Labeled provider groups. */
+  sections: BYOKProviderSection[]
   /** Optional security copy shown in the add/update modal. */
   keyUsageDescription?: string | ((providerId: string) => string | undefined)
   /** Consequence shown when deleting a provider's last stored key. */
-  lastKeyDeleteMessage?: string
-  /** Show the provider search box (hidden when there are only a couple). */
-  showSearch?: boolean
-  /**
-   * Controlled search value + setter. The BYOK settings page passes the shared
-   * `?search=` binding (`useSettingsSearch`) so the search is deep-linkable;
-   * modal/embedded consumers omit both and keep local state.
-   */
-  searchTerm?: string
-  onSearchTermChange?: (value: string) => void
-}
-
-/** One key per provider; saving replaces the stored key. */
-interface BYOKSingleKeyModeProps {
-  multiKey?: false
-  /** Provider ids that currently have a stored key. */
-  configuredProviderIds: Set<string>
-  /** Persist a key. Throw to surface an error in the modal. */
-  onSave: (providerId: string, apiKey: string) => Promise<void>
-  /** Remove a key. */
-  onDelete: (providerId: string) => Promise<void>
-}
-
-/** Multiple keys per provider; requests round-robin across them. */
-interface BYOKMultiKeyModeProps {
-  multiKey: true
+  lastKeyDeleteMessage: string
+  /** The page's provider search, applied to the rows. */
+  searchTerm: string
   /** Stored keys grouped by provider id, in rotation order. */
   keysByProvider: ReadonlyMap<string, BYOKManagerKey[]>
   /** Maximum keys allowed per provider. */
@@ -119,7 +92,7 @@ interface BYOKMultiKeyModeProps {
    * added. Throw to surface an error in the modal.
    */
   onSaveKey: (params: {
-    providerId: string
+    providerId: BYOKProviderId
     /** Absent when an endpoint provider's entry is saved without a key. */
     apiKey?: string
     /** Set only for an endpoint provider. */
@@ -128,65 +101,48 @@ interface BYOKMultiKeyModeProps {
     name: string
   }) => Promise<void>
   /** Remove a single key. */
-  onDeleteKey: (providerId: string, keyId: string) => Promise<void>
+  onDeleteKey: (providerId: BYOKProviderId, keyId: string) => Promise<void>
 }
 
-type BYOKKeyManagerProps = BYOKKeyManagerBaseProps &
-  (BYOKSingleKeyModeProps | BYOKMultiKeyModeProps)
-
 interface EditingState {
-  providerId: string
-  /** Set when updating an existing key in multi-key mode. */
+  providerId: BYOKProviderId
+  /** Set when updating an existing key. */
   keyId?: string
 }
 
 interface DeleteConfirmState {
-  providerId: string
-  /** Set when deleting a single key in multi-key mode. */
-  keyId?: string
+  providerId: BYOKProviderId
+  keyId: string
+  /** What the confirm names the key: its own name, else its provider's. */
+  label: string
 }
 
 const NO_KEYS: BYOKManagerKey[] = []
-const DEFAULT_CAPABILITIES: BYOKManagerCapabilities = {
-  add: true,
-  update: true,
-  delete: true,
-}
 
 /**
- * Shared BYOK key list + add/update/delete modals. Used by both the workspace
- * BYOK settings page (multi-key mode, with per-provider round-robin pools)
- * and the enterprise mothership BYOK tab (single-key mode) so the two stay
- * visually identical; only the provider set and the backing store differ.
- *
- * Renders content only (search, provider sections, modals) — the caller owns
- * the page chrome (background, scroll container, and `max-w` centering).
+ * The BYOK provider list with its add, update and delete dialogs. Each provider holds a pool of
+ * keys that requests round-robin across. Renders content only; the caller owns the page chrome.
  */
-export function BYOKKeyManager(props: BYOKKeyManagerProps) {
-  const {
-    providers,
-    isLoading,
-    isSaving = false,
-    isDeleting = false,
-    capabilities = DEFAULT_CAPABILITIES,
-    sections,
-    description,
-    keyUsageDescription,
-    lastKeyDeleteMessage = 'This workspace will go back to using Sim’s keys.',
-    showSearch = true,
-  } = props
-
-  const [localSearchTerm, setLocalSearchTerm] = useState('')
-  const searchTerm = props.searchTerm ?? localSearchTerm
-  const setSearchTerm = props.onSearchTermChange ?? setLocalSearchTerm
+export function BYOKKeyManager({
+  providers,
+  isLoading,
+  isSaving = false,
+  capabilities,
+  sections,
+  keyUsageDescription,
+  lastKeyDeleteMessage,
+  searchTerm,
+  keysByProvider,
+  maxKeysForProvider,
+  onSaveKey,
+  onDeleteKey,
+}: BYOKKeyManagerProps) {
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [apiKeyInput, setApiKeyInput] = useState('')
   const [baseUrlInput, setBaseUrlInput] = useState('')
   const [nameInput, setNameInput] = useState('')
-  const [showApiKey, setShowApiKey] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
-  const [managingProviderId, setManagingProviderId] = useState<string | null>(null)
+  const [managingProviderId, setManagingProviderId] = useState<BYOKProviderId | null>(null)
 
   const filteredProviders = useMemo(() => {
     if (!searchTerm.trim()) return providers
@@ -194,7 +150,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     return providers.filter(
       (p) =>
         p.name.toLowerCase().includes(searchLower) ||
-        p.description.toLowerCase().includes(searchLower)
+        p.description?.toLowerCase().includes(searchLower)
     )
   }, [searchTerm, providers])
 
@@ -204,12 +160,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   )
 
   const getProviderKeys = (providerId: string): BYOKManagerKey[] =>
-    props.multiKey ? (props.keysByProvider.get(providerId) ?? NO_KEYS) : NO_KEYS
-
-  const hasStoredKey = (providerId: string): boolean =>
-    props.multiKey
-      ? getProviderKeys(providerId).length > 0
-      : props.configuredProviderIds.has(providerId)
+    keysByProvider.get(providerId) ?? NO_KEYS
 
   const showNoResults = searchTerm.trim() !== '' && filteredProviders.length === 0
   const editingMeta = providers.find((p) => p.id === editing?.providerId)
@@ -219,30 +170,21 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
       : keyUsageDescription
   const deleteMeta = providers.find((p) => p.id === deleteConfirm?.providerId)
   const managingMeta = providers.find((p) => p.id === managingProviderId) ?? null
-  const isUpdatingExistingKey = props.multiKey
-    ? !!editing?.keyId
-    : !!editing && hasStoredKey(editing.providerId)
+  const isUpdatingExistingKey = !!editing?.keyId
   const canSaveEditingKey = isUpdatingExistingKey ? capabilities.update : capabilities.add
   const editingEndpoint = editingMeta?.baseUrlPlaceholder !== undefined
   const hasRequiredInput = editingEndpoint ? !!baseUrlInput.trim() : !!apiKeyInput.trim()
   const isDeletingLastKey =
-    !!deleteConfirm &&
-    (!props.multiKey ||
-      !deleteConfirm.keyId ||
-      getProviderKeys(deleteConfirm.providerId).length === 1)
-  const canManageKeys = capabilities.add || capabilities.update || capabilities.delete
+    !!deleteConfirm && getProviderKeys(deleteConfirm.providerId).length === 1
 
-  const openEditModal = (providerId: string, key?: BYOKManagerKey) => {
-    const isUpdating = key !== undefined || (!props.multiKey && hasStoredKey(providerId))
-    if (isUpdating ? !capabilities.update : !capabilities.add) return
+  const openEditModal = (providerId: BYOKProviderId, key?: BYOKManagerKey) => {
+    if (key ? !capabilities.update : !capabilities.add) return
 
     setManagingProviderId(null)
     setEditing({ providerId, keyId: key?.id })
     setApiKeyInput('')
     setBaseUrlInput(key?.baseUrl ?? '')
     setNameInput(key?.name ?? '')
-    setShowApiKey(false)
-    setError(null)
   }
 
   const closeEditModal = () => {
@@ -250,200 +192,151 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     setApiKeyInput('')
     setBaseUrlInput('')
     setNameInput('')
-    setShowApiKey(false)
-    setError(null)
   }
 
-  const openDeleteConfirm = (providerId: string, keyId?: string) => {
+  const openDeleteConfirm = (providerId: BYOKProviderId, key: BYOKManagerKey) => {
     if (!capabilities.delete) return
 
+    const providerName = providers.find((p) => p.id === providerId)?.name ?? 'Provider'
     setManagingProviderId(null)
-    setDeleteConfirm({ providerId, keyId })
+    setDeleteConfirm({ providerId, keyId: key.id, label: key.name || `${providerName} key` })
   }
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!editing || !hasRequiredInput || isSaving || !canSaveEditingKey) {
       return
     }
 
-    setError(null)
-    try {
-      if (props.multiKey) {
-        await props.onSaveKey({
-          providerId: editing.providerId,
-          apiKey: apiKeyInput.trim() || undefined,
-          baseUrl: editingEndpoint ? baseUrlInput.trim() : undefined,
-          keyId: editing.keyId,
-          name: nameInput.trim(),
-        })
-      } else {
-        await props.onSave(editing.providerId, apiKeyInput.trim())
-      }
-      closeEditModal()
-    } catch (err) {
-      setError(getErrorMessage(err, 'Failed to save API key'))
+    return onSaveKey({
+      providerId: editing.providerId,
+      apiKey: apiKeyInput.trim() || undefined,
+      baseUrl: editingEndpoint ? baseUrlInput.trim() : undefined,
+      keyId: editing.keyId,
+      name: nameInput.trim(),
+    }).catch((err: unknown) => {
       logger.error('Failed to save BYOK key', { error: err })
-    }
+      throw err
+    })
   }
 
   const handleDelete = async () => {
     if (!deleteConfirm || !capabilities.delete) return
-
-    try {
-      if (props.multiKey) {
-        const { providerId, keyId } = deleteConfirm
-        if (!keyId) {
-          logger.error('Delete confirmation is missing a keyId in multi-key mode', { providerId })
-          setDeleteConfirm(null)
-          return
-        }
-        await props.onDeleteKey(providerId, keyId)
-      } else {
-        await props.onDelete(deleteConfirm.providerId)
-      }
-      setDeleteConfirm(null)
-    } catch (err) {
-      logger.error('Failed to delete BYOK key', { error: err })
-    }
+    await onDeleteKey(deleteConfirm.providerId, deleteConfirm.keyId)
   }
 
-  const renderActions = (provider: BYOKManagerProvider) => {
-    if (!hasStoredKey(provider.id)) {
-      if (!capabilities.add) return null
-      return (
-        <Chip variant='primary' onClick={() => openEditModal(provider.id)}>
-          Add key
-        </Chip>
-      )
-    }
-
-    if (props.multiKey) {
-      const keyCount = getProviderKeys(provider.id).length
-      return (
-        <div className='flex items-center gap-2'>
-          <span className='text-caption text-[var(--text-muted)]'>
-            {keyCount} {keyCount === 1 ? 'key' : 'keys'}
-          </span>
-          <Chip onClick={() => setManagingProviderId(provider.id)}>
-            {canManageKeys ? 'Manage' : 'View'}
-          </Chip>
-        </div>
-      )
-    }
-
-    if (!capabilities.update && !capabilities.delete) return null
+  const renderMetadata = (provider: BYOKManagerProvider) => {
+    const keyCount = getProviderKeys(provider.id).length
+    if (keyCount === 0) return provider.badge
     return (
-      <div className='flex items-center gap-2'>
-        {capabilities.update && <Chip onClick={() => openEditModal(provider.id)}>Update</Chip>}
-        {capabilities.delete && <Chip onClick={() => openDeleteConfirm(provider.id)}>Delete</Chip>}
-      </div>
+      <>
+        {provider.badge}
+        <span className='whitespace-nowrap'>{countLabel(keyCount, 'key')}</span>
+      </>
     )
   }
 
   const renderRow = (provider: BYOKManagerProvider) => {
     const Icon = provider.icon
 
+    const shared = {
+      leading: <Icon />,
+      title: provider.name,
+      detail: provider.description,
+      textMetadata: renderMetadata(provider),
+    }
+    if (getProviderKeys(provider.id).length > 0) {
+      return (
+        <ActivityRow
+          key={provider.id}
+          {...shared}
+          onOpen={() => setManagingProviderId(provider.id)}
+        />
+      )
+    }
     return (
-      <SettingsResourceRow
+      <ActivityRow
         key={provider.id}
-        icon={<Icon />}
-        title={provider.name}
-        description={provider.description}
-        badge={provider.badge}
-        trailing={renderActions(provider)}
+        readOnly
+        {...shared}
+        actions={
+          capabilities.add ? (
+            <SettingsRowActions
+              subject={provider.name}
+              actions={[
+                {
+                  label: 'Add key',
+                  icon: Plus,
+                  primary: true,
+                  onSelect: () => openEditModal(provider.id),
+                },
+              ]}
+            />
+          ) : undefined
+        }
       />
     )
   }
 
   return (
     <>
-      <div className='flex flex-col gap-4.5'>
-        {showSearch && (
-          <ChipInput
-            icon={Search}
-            aria-label='Search providers'
-            placeholder='Search providers...'
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            disabled={isLoading}
-            className='w-full'
-          />
-        )}
+      {isLoading ? null : showNoResults ? (
+        <EmptyLine>No matching providers</EmptyLine>
+      ) : (
+        sections.map((section) => {
+          const rows = providers.filter((p) => section.ids.includes(p.id) && filteredIds.has(p.id))
+          const footer = searchTerm.trim() ? undefined : section.footer
+          if (rows.length === 0 && !footer) return null
 
-        {description && <p className='text-sm text-[var(--text-secondary)]'>{description}</p>}
-
-        {isLoading ? null : showNoResults ? (
-          <SettingsEmptyState variant='inline'>
-            No providers found matching "{searchTerm}"
-          </SettingsEmptyState>
-        ) : sections ? (
-          <div className='flex flex-col gap-7'>
-            {sections.map((section) => {
-              const rows = providers.filter(
-                (p) => section.ids.includes(p.id) && filteredIds.has(p.id)
-              )
-              const footer = searchTerm.trim() ? undefined : section.footer
-              if (rows.length === 0 && !footer) return null
-
-              return (
-                <SettingsSection key={section.label} label={section.label}>
-                  <div className={RESOURCE_LIST_STACK}>{rows.map(renderRow)}</div>
-                  {footer}
-                </SettingsSection>
-              )
-            })}
-          </div>
-        ) : (
-          <div className={RESOURCE_LIST_STACK}>{filteredProviders.map(renderRow)}</div>
-        )}
-      </div>
-
-      {props.multiKey && (
-        <BYOKProviderKeysModal
-          open={!!managingProviderId}
-          onOpenChange={(open) => {
-            if (!open) setManagingProviderId(null)
-          }}
-          provider={managingMeta}
-          keys={managingProviderId ? getProviderKeys(managingProviderId) : NO_KEYS}
-          maxKeys={managingProviderId ? props.maxKeysForProvider(managingProviderId) : 0}
-          capabilities={capabilities}
-          onAddKey={() => managingProviderId && openEditModal(managingProviderId)}
-          onUpdateKey={(key) => managingProviderId && openEditModal(managingProviderId, key)}
-          onDeleteKey={(key) => managingProviderId && openDeleteConfirm(managingProviderId, key.id)}
-        />
+          return (
+            <div key={section.label} className='flex flex-col gap-2'>
+              <SettingsList title={section.label} empty='No providers'>
+                {rows.map(renderRow)}
+              </SettingsList>
+              {footer}
+            </div>
+          )
+        })
       )}
+
+      <BYOKProviderKeysModal
+        open={!!managingProviderId}
+        onOpenChange={(open) => {
+          if (!open) setManagingProviderId(null)
+        }}
+        provider={managingMeta}
+        keys={managingProviderId ? getProviderKeys(managingProviderId) : NO_KEYS}
+        maxKeys={managingProviderId ? maxKeysForProvider(managingProviderId) : 0}
+        capabilities={capabilities}
+        onAddKey={() => managingProviderId && openEditModal(managingProviderId)}
+        onUpdateKey={(key) => managingProviderId && openEditModal(managingProviderId, key)}
+        onDeleteKey={(key) => managingProviderId && openDeleteConfirm(managingProviderId, key)}
+      />
 
       <ChipModal
         open={!!editing}
         onOpenChange={(open) => {
           if (!open) closeEditModal()
         }}
-        srTitle='Add or update API key'
+        srTitle='Add or edit API key'
       >
         <ChipModalHeader onClose={closeEditModal}>
           {editingMeta && (
             <>
-              {isUpdatingExistingKey ? 'Update' : 'Add'} {editingMeta.name}{' '}
+              {isUpdatingExistingKey ? 'Edit' : 'Add'} {editingMeta.name}{' '}
               {editingEndpoint ? 'endpoint' : 'API key'}
             </>
           )}
         </ChipModalHeader>
         <ChipModalBody>
           {resolvedKeyUsageDescription && (
-            <p className='px-2 text-sm text-[var(--text-secondary)]'>
-              {resolvedKeyUsageDescription}
-            </p>
+            <ChipModalDescription>{resolvedKeyUsageDescription}</ChipModalDescription>
           )}
           {editingEndpoint && (
             <ChipModalField
               type='input'
               title='Base URL'
               value={baseUrlInput}
-              onChange={(value) => {
-                setBaseUrlInput(value)
-                if (error) setError(null)
-              }}
+              onChange={setBaseUrlInput}
               placeholder={editingMeta?.baseUrlPlaceholder}
               inputType='url'
               autoComplete='off'
@@ -452,75 +345,45 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
             />
           )}
           <ChipModalField type='custom' title='API key' required={!editingEndpoint}>
-            <input
-              type='text'
-              name='fakeusernameremembered'
-              autoComplete='username'
-              aria-hidden='true'
-              style={{
-                position: 'absolute',
-                left: '-9999px',
-                opacity: 0,
-                pointerEvents: 'none',
-              }}
-              tabIndex={-1}
-              readOnly
-            />
-            <ChipInput
-              aria-label='API key'
-              type={showApiKey ? 'text' : 'password'}
-              value={apiKeyInput}
-              onChange={(e) => {
-                setApiKeyInput(e.target.value)
-                if (error) setError(null)
-              }}
-              placeholder={
-                editingEndpoint && isUpdatingExistingKey
-                  ? 'Leave blank to keep the current key'
-                  : editingMeta?.placeholder
-              }
-              name='byok_api_key'
-              autoComplete='off'
-              autoCorrect='off'
-              autoCapitalize='off'
-              data-lpignore='true'
-              data-form-type='other'
-              endAdornment={
-                <Button
-                  variant='quiet'
-                  size='icon'
-                  className='shrink-0'
-                  onClick={() => setShowApiKey(!showApiKey)}
-                  aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
-                >
-                  {showApiKey ? (
-                    <EyeOff className='size-[13px]' />
-                  ) : (
-                    <Eye className='size-[13px]' />
-                  )}
-                </Button>
-              }
-            />
+            {(aria) => (
+              <>
+                <AutofillDecoy />
+                <SecretInput
+                  {...aria}
+                  value={apiKeyInput}
+                  onChange={setApiKeyInput}
+                  placeholder={
+                    editingEndpoint && isUpdatingExistingKey
+                      ? 'Leave blank to keep the current key'
+                      : editingMeta?.placeholder
+                  }
+                  name='byok_api_key'
+                  autoComplete='off'
+                  autoCorrect='off'
+                  autoCapitalize='off'
+                  data-lpignore='true'
+                  data-form-type='other'
+                />
+              </>
+            )}
           </ChipModalField>
-          {props.multiKey && (
-            <ChipModalField
-              type='input'
-              title='Name'
-              value={nameInput}
-              onChange={setNameInput}
-              placeholder='e.g. Production key'
-              maxLength={120}
-            />
-          )}
-          <ChipModalError>{error}</ChipModalError>
+          <ChipModalField
+            type='input'
+            title='Name'
+            value={nameInput}
+            onChange={setNameInput}
+            maxLength={120}
+          />
         </ChipModalBody>
         <ChipModalFooter
           onCancel={closeEditModal}
           cancelDisabled={isSaving}
           primaryAction={{
-            label: isSaving ? 'Saving...' : 'Save',
+            label: 'Save',
+            pendingLabel: 'Saving…',
             onClick: handleSave,
-            disabled: !hasRequiredInput || isSaving || !canSaveEditingKey,
+            disabled: !hasRequiredInput || !canSaveEditingKey,
+            errorFallback: "Couldn't save API key",
           }}
         />
       </ChipModal>
@@ -530,23 +393,17 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         onOpenChange={(open) => {
           if (!open) setDeleteConfirm(null)
         }}
-        srTitle='Delete API key'
-        title='Delete API key'
-        text={[
-          'Delete the ',
-          { text: deleteMeta?.name ?? 'selected', bold: true },
-          ' API key? ',
+        title={`Delete ${deleteConfirm?.label || 'API key'}`}
+        text={`${
           isDeletingLastKey
-            ? { text: lastKeyDeleteMessage, error: true }
-            : `Requests will continue using the remaining ${deleteMeta?.name ?? 'provider'} keys.`,
-          ' This cannot be undone.',
-        ]}
+            ? lastKeyDeleteMessage
+            : `Requests continue using the remaining ${deleteMeta?.name ?? 'provider'} keys`
+        }. This cannot be undone`}
         confirm={{
           label: 'Delete',
           onClick: handleDelete,
           disabled: !capabilities.delete,
-          pending: isDeleting,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

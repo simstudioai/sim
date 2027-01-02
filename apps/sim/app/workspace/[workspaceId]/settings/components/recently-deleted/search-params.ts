@@ -35,3 +35,13 @@ export const recentlyDeletedUrlKeys = {
   history: 'replace',
   clearOnDefault: true,
 } as const
+
+/** The organization's tabs: its deleted chats and meetings, all first. */
+const ORGANIZATION_RECENTLY_DELETED_FILTERS = ['all', 'chat', 'meeting'] as const
+
+export type OrganizationRecentlyDeletedTab = (typeof ORGANIZATION_RECENTLY_DELETED_FILTERS)[number]
+
+/** The organization's Recently deleted view, on the same `tab` key as a workspace's. */
+export const organizationRecentlyDeletedParsers = {
+  tab: parseAsStringLiteral(ORGANIZATION_RECENTLY_DELETED_FILTERS).withDefault('all'),
+} as const

@@ -57,9 +57,6 @@ import { useVariablesStore } from '@/stores/variables/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import { TRIGGER_REGISTRY } from '@/triggers/registry'
 
-/** Execution status for blocks in preview mode */
-type ExecutionStatus = 'success' | 'error' | 'not-executed'
-
 /** Subblock value structure matching workflow state */
 interface SubBlockValueEntry {
   value: unknown
@@ -70,12 +67,13 @@ interface SubBlockValueEntry {
  * Extracted to avoid recreating style objects on each render.
  */
 const HANDLE_STYLES = {
-  horizontal: 'border-none! bg-[var(--surface-7)]! h-5! w-[7px]! rounded-xs!',
-  right:
-    'z-[10]! border-none! bg-[var(--workflow-edge)]! h-5! w-[7px]! rounded-r-[2px]! rounded-l-none!',
-  error:
-    'z-[10]! border-none! bg-[var(--text-error)]! h-[7px]! w-6! rounded-b-[2px]! rounded-t-none!',
+  horizontal: 'border-none! bg-[var(--surface-7)]! h-5! w-1.75! rounded-xs!',
+  right: 'z-10! border-none! bg-[var(--workflow-edge)]! h-5! w-1.75! rounded-r-xs! rounded-l-none!',
+  error: 'z-10! border-none! bg-[var(--text-error)]! h-1.75! w-6! rounded-b-xs! rounded-t-none!',
 } as const
+
+/** Centres a side handle vertically, replacing React Flow's own two-axis translate. */
+const HANDLE_CENTER_Y_CLASS = 'top-1/2! [transform:translateY(-50%)]!'
 
 /** Reusable style object for error handles positioned at bottom-right */
 const ERROR_HANDLE_STYLE: CSSProperties = {
@@ -96,8 +94,6 @@ interface WorkflowPreviewBlockData extends Record<string, unknown> {
   enabled?: boolean
   /** Whether this block is selected in preview mode */
   isPreviewSelected?: boolean
-  /** Execution status for highlighting error/success states */
-  executionStatus?: ExecutionStatus
   /** Subblock values from the workflow state */
   subBlockValues?: Record<string, SubBlockValueEntry | unknown>
   /**
@@ -268,7 +264,6 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
     isTrigger = false,
     enabled = true,
     isPreviewSelected = false,
-    executionStatus,
     subBlockValues,
     errorEnabled = false,
     hasErrorConnection = false,
@@ -443,15 +438,13 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
   const hasSubBlocks = visibleSubBlocks.length > 0
   const hasContentBelowHeader = !isBranchBlock && (sentenceSegments !== null || hasSubBlocks)
 
-  const hasError = executionStatus === 'error'
-  const hasSuccess = executionStatus === 'success'
   const isRemoved = diffStatus === 'removed'
 
   return (
     <div
       style={{ '--preview-border-width': `${PREVIEW_CARD_BORDER_WIDTH}px` } as CSSProperties}
       className={cn(
-        'relative w-[250px] rounded-2xl border-[length:var(--preview-border-width)] border-[var(--border)] bg-[var(--surface-2)] select-none',
+        'relative w-62.5 rounded-2xl border-[length:var(--preview-border-width)] border-[var(--border)] bg-[var(--surface-2)] select-none',
         /* Ghost: the same card, just faded, so the eye reads "used to be here" not "broken". */
         isRemoved &&
           'border-[var(--border)] bg-[var(--surface-1)] [&>[data-ghost-content]]:opacity-45'
@@ -459,7 +452,7 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
     >
       {/* Comparison label above the card */}
       {diffStatus && <DiffStatusLabel status={diffStatus} />}
-      {/* Selection ring overlay (takes priority over execution rings) */}
+      {/* Selection ring overlay */}
       {isPreviewSelected && (
         <div className='pointer-events-none absolute inset-0 z-40 rounded-2xl ring-[1.5px] ring-[var(--text-secondary)]' />
       )}
@@ -472,14 +465,6 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
           )}
         />
       )}
-      {/* Success ring overlay (only shown if not selected) */}
-      {!isPreviewSelected && hasSuccess && (
-        <div className='pointer-events-none absolute inset-0 z-40 rounded-2xl ring-[1.5px] ring-[var(--brand-accent)]' />
-      )}
-      {/* Error ring overlay (only shown if not selected) */}
-      {!isPreviewSelected && hasError && (
-        <div className='pointer-events-none absolute inset-0 z-40 rounded-2xl ring-[1.5px] ring-[var(--text-error)]' />
-      )}
 
       {/* Target handle - not shown for triggers/starters */}
       {mountedHandles.has(WORKFLOW_TARGET_HANDLE_ID) && (
@@ -487,13 +472,12 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
           type='target'
           position={Position.Left}
           id={WORKFLOW_TARGET_HANDLE_ID}
-          className={HANDLE_STYLES.horizontal}
-          style={{ left: '-7px', top: '50%', transform: 'translateY(-50%)' }}
+          className={cn(HANDLE_STYLES.horizontal, '-left-1.75!', HANDLE_CENTER_Y_CLASS)}
         />
       )}
 
       {/* Header - matches WorkflowBlock structure */}
-      <div data-ghost-content='' className='flex h-[40px] items-center justify-between px-2'>
+      <div data-ghost-content='' className='flex h-10 items-center justify-between px-2'>
         <div className='relative z-10 flex min-w-0 flex-1 items-center'>
           <OverflowText
             label={humanizeBlockName(canvasPresentation.title)}
@@ -590,8 +574,7 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
           type='source'
           position={Position.Right}
           id={WORKFLOW_SOURCE_HANDLE_ID}
-          className={HANDLE_STYLES.right}
-          style={{ right: '-7px', top: '50%', transform: 'translateY(-50%)' }}
+          className={cn(HANDLE_STYLES.right, '-right-1.75!', HANDLE_CENTER_Y_CLASS)}
         />
       )}
 
@@ -637,7 +620,6 @@ function shouldSkipPreviewBlockRender(
     prevProps.data.isTrigger !== nextProps.data.isTrigger ||
     prevProps.data.enabled !== nextProps.data.enabled ||
     prevProps.data.isPreviewSelected !== nextProps.data.isPreviewSelected ||
-    prevProps.data.executionStatus !== nextProps.data.executionStatus ||
     prevProps.data.errorEnabled !== nextProps.data.errorEnabled ||
     prevProps.data.hasErrorConnection !== nextProps.data.hasErrorConnection ||
     prevProps.data.lightweight !== nextProps.data.lightweight ||
@@ -681,6 +663,5 @@ function shouldSkipPreviewBlockRender(
  * - Renders block header, subblock values, and connection handles
  * - Supports condition, router, and standard block types
  * - Shows error handles for non-trigger blocks
- * - Displays execution status via colored ring overlays
  */
 export const PreviewBlock = memo(WorkflowPreviewBlockInner, shouldSkipPreviewBlockRender)

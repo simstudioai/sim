@@ -21,7 +21,7 @@ In the child `enrich-lead`, define a Start field named `input`. Select that work
 | Field | Behavior |
 | --- | --- |
 | **Select Workflow** | Pick the child. The selector excludes the current workflow. |
-| **Workflow ID** | Advanced alternative for entering an ID or reference. The child still must be authorized in the same workspace. |
+| **Workflow ID** | Shown after **Switch to manual ID**, for an ID or reference. The child must be in the same workspace. |
 | **Inputs** | Map each field defined in the child's Start schema to a literal or parent output. The child reads a field named `lead` with `<start.lead>`. |
 
 When Workflow is attached as an Agent tool, configure the named child inputs in its tool configuration.
@@ -48,11 +48,14 @@ A child workflow can't pause. If it reaches a Human block or a Wait block with *
 
 ## Drafts and deployments
 
+The block shows a badge when the child's deployment lags its draft:
+
 | Badge | Meaning |
 | --- | --- |
-| **Deployed** | The child has an active deployment. A deployed parent uses it; an editor parent still uses the draft. |
-| **Undeployed** | No active deployment. Editor runs can use the draft; deployed parent runs require a deployment. |
-| **Redeploy** | The child's draft changed since deployment. Redeploy to make those changes available to deployed parent runs. |
+| **Not deployed** | No active deployment. Editor runs use the draft; deployed parent runs fail until the child is deployed. |
+| **Changes not deployed** | The child's draft changed since its last deployment. Deployed parent runs keep using the deployed version. |
+
+A workspace Admin can select the badge to deploy the child.
 
 <Callout type="warn">
 Deploy the child before deploying its parent. Editing a child draft does not update the version used by deployed parents until the child is redeployed.

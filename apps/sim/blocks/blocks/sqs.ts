@@ -256,12 +256,6 @@ export const SQSBlock: BlockConfig = {
       condition: { field: 'operation', value: 'send' },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an SQS message attribute map as JSON. Each key is the attribute name and each value is an object with "dataType" (String or Number, optionally with a custom label such as Number.float) and "stringValue". Binary attributes are not supported. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sendEntries',
@@ -272,12 +266,6 @@ export const SQSBlock: BlockConfig = {
         '[\n  { "id": "msg-1", "data": { "orderId": 1 } },\n  { "id": "msg-2", "data": { "orderId": 2 } }\n]',
       condition: { field: 'operation', value: 'send_message_batch' },
       required: { field: 'operation', value: 'send_message_batch' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an array of at most 10 Amazon SQS batch send entries. Each entry is an object with a unique "id" (letters, digits, hyphens, underscores) and a "data" JSON object holding the message body. Optional per-entry keys are delaySeconds, messageGroupId, messageDeduplicationId, and messageAttributes. Return ONLY the JSON array.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'receiptHandle',
@@ -305,12 +293,6 @@ export const SQSBlock: BlockConfig = {
         '[\n  { "id": "msg-1", "receiptHandle": "AQEB..." },\n  { "id": "msg-2", "receiptHandle": "AQEB..." }\n]',
       condition: { field: 'operation', value: 'delete_message_batch' },
       required: { field: 'operation', value: 'delete_message_batch' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an array of at most 10 Amazon SQS delete-message batch entries. Each entry is an object with a unique "id" and the "receiptHandle" of a received message. Return ONLY the JSON array.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'visibilityEntries',
@@ -320,12 +302,6 @@ export const SQSBlock: BlockConfig = {
         '[\n  { "id": "msg-1", "receiptHandle": "AQEB...", "visibilityTimeout": 120 }\n]',
       condition: { field: 'operation', value: 'change_message_visibility_batch' },
       required: { field: 'operation', value: 'change_message_visibility_batch' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an array of at most 10 Amazon SQS change-message-visibility batch entries. Each entry is an object with a unique "id", the "receiptHandle" of a received message, and an optional "visibilityTimeout" in seconds between 0 and 43200. Return ONLY the JSON array.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'maxNumberOfMessages',
@@ -430,12 +406,6 @@ export const SQSBlock: BlockConfig = {
       placeholder: '{\n  "VisibilityTimeout": "60",\n  "MessageRetentionPeriod": "345600"\n}',
       condition: { field: 'operation', value: 'set_queue_attributes' },
       required: { field: 'operation', value: 'set_queue_attributes' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Amazon SQS queue attribute map as JSON. Keys are documented queue attribute names such as VisibilityTimeout, DelaySeconds, MessageRetentionPeriod, MaximumMessageSize, ReceiveMessageWaitTimeSeconds, RedrivePolicy, RedriveAllowPolicy, Policy, KmsMasterKeyId, KmsDataKeyReusePeriodSeconds, SqsManagedSseEnabled, or ContentBasedDeduplication. Every value must be a string. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'createQueueAttributes',
@@ -445,12 +415,6 @@ export const SQSBlock: BlockConfig = {
       condition: { field: 'operation', value: 'create_queue' },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Amazon SQS queue attribute map as JSON for a new queue. Keys are documented queue attribute names such as FifoQueue, ContentBasedDeduplication, VisibilityTimeout, DelaySeconds, MessageRetentionPeriod, MaximumMessageSize, ReceiveMessageWaitTimeSeconds, RedrivePolicy, or SqsManagedSseEnabled. Every value must be a string. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'createQueueTags',

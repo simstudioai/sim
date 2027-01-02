@@ -69,7 +69,6 @@ app:
     # AZURE_ANTHROPIC_API_KEY: ""                         # Azure Anthropic API key
     # AZURE_ANTHROPIC_API_VERSION: ""                     # Azure Anthropic API version (e.g., 2023-06-01)
     # KB_OPENAI_MODEL_NAME: ""                            # Azure deployment name serving the KB embedding model (used only when AZURE_OPENAI_* is set)
-    # WAND_OPENAI_MODEL_NAME: ""                          # Azure OpenAI deployment AI field generation runs on (default gpt-4o)
 
     # Azure Mistral OCR (optional — Azure-hosted document OCR for knowledge base processing)
     # OCR_AZURE_ENDPOINT: ""                              # Azure Mistral OCR service endpoint

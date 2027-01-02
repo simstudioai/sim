@@ -4,14 +4,10 @@ import { initializeShellPage } from '@/renderer/shell'
 import type { ShellTheme, ShellThemeApi } from '@/shared/shell'
 
 describe('shell appearance bootstrap', () => {
-  it('keeps a newer theme received while the initial snapshot is pending', async () => {
-    let resolveInitial!: (theme: ShellTheme) => void
+  it("applies Sim's dark theme on a light system before the page renders, then follows changes", () => {
     let update!: (theme: ShellTheme) => void
     const api: ShellThemeApi = {
-      get: () =>
-        new Promise((resolve) => {
-          resolveInitial = resolve
-        }),
+      get: () => 'dark',
       onChange: (callback) => {
         update = callback
         return () => {}
@@ -20,14 +16,12 @@ describe('shell appearance bootstrap', () => {
     vi.stubGlobal('simShellTheme', api)
     vi.stubGlobal(
       'matchMedia',
-      vi.fn(() => ({ matches: true, addEventListener: vi.fn() }))
+      vi.fn(() => ({ matches: false, addEventListener: vi.fn() }))
     )
-    const ready = initializeShellPage()
+    initializeShellPage()
     expect(document.documentElement.className).toBe('dark')
     expect(document.documentElement.style.colorScheme).toBe('dark')
     update('light')
-    resolveInitial('dark')
-    await ready
     expect(document.documentElement.className).toBe('light')
     expect(document.documentElement.style.colorScheme).toBe('light')
   })

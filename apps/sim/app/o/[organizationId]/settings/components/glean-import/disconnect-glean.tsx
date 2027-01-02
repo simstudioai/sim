@@ -1,7 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipModalError } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
+import { Unlink } from '@sim/emcn/icons'
+import { DisconnectConfirmModal } from '@/app/workspace/[workspaceId]/integrations/components/disconnect-confirm-modal'
 import { useDisconnectPersonalOrganizationAccount } from '@/hooks/queries/organization-accounts'
 
 interface DisconnectGleanProps {
@@ -16,34 +18,16 @@ export function DisconnectGlean({ organizationId, credentialId }: DisconnectGlea
 
   return (
     <>
-      <Chip
-        onClick={() => {
-          disconnect.reset()
-          setIsOpen(true)
-        }}
-      >
+      <Chip destructiveHover leftIcon={Unlink} edge='end' onClick={() => setIsOpen(true)}>
         Disconnect Glean
       </Chip>
-      <ChipConfirmModal
+      <DisconnectConfirmModal
         open={isOpen}
-        onOpenChange={(open) => {
-          if (!disconnect.isPending) setIsOpen(open)
-        }}
-        title='Disconnect Glean'
-        text='Sim signs out of your Glean and stops importing from it. Everything already imported stays in Sim.'
-        confirm={{
-          label: 'Disconnect',
-          pendingLabel: 'Disconnecting...',
-          pending: disconnect.isPending,
-          onClick: () =>
-            disconnect.mutate(
-              { credentialId, organizationId },
-              { onSuccess: () => setIsOpen(false) }
-            ),
-        }}
-      >
-        <ChipModalError>{disconnect.error?.message}</ChipModalError>
-      </ChipConfirmModal>
+        onOpenChange={setIsOpen}
+        name='Glean'
+        text='Sim signs out of your Glean and stops importing. Imported content is kept'
+        onConfirm={() => disconnect.mutateAsync({ credentialId, organizationId })}
+      />
     </>
   )
 }

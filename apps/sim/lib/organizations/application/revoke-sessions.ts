@@ -34,10 +34,7 @@ export const revokeOrganizationSessions = defineOrganizationConfigurationUseCase
       .where(and(eq(session.id, principal.sessionId), eq(session.userId, principal.userId)))
       .limit(1)
     if (!current)
-      throw new OrchestrationError(
-        'forbidden',
-        'Current session is no longer available. Sign in again.'
-      )
+      throw new OrchestrationError('forbidden', 'This session is unavailable. Sign in again')
     const revoked = await db
       .delete(session)
       .where(

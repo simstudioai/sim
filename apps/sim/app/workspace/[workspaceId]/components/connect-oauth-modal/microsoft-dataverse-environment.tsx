@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ChipModalField } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   getMicrosoftDataverseIdentityScopes,
   getMicrosoftDataverseOAuthScopes,
@@ -62,7 +62,10 @@ export function useMicrosoftDataverseEnvironmentForm({
       return environmentUrl
     } catch (validationError) {
       setError(
-        getErrorMessage(validationError, 'Enter a valid public-cloud Dataverse environment URL.')
+        getUserFacingErrorMessage(
+          validationError,
+          'Enter a valid public-cloud Dataverse environment URL'
+        )
       )
       return undefined
     }
@@ -108,7 +111,7 @@ export function MicrosoftDataverseEnvironmentField({
         copyLabel='Copy environment URL'
         required
         error={form.error ?? undefined}
-        hint='Set by the workflow or credential.'
+        hint='Set by the workflow or credential'
       />
     )
   }
@@ -124,7 +127,7 @@ export function MicrosoftDataverseEnvironmentField({
       autoComplete='off'
       required
       error={form.error ?? undefined}
-      hint='This credential works with one public-cloud environment only.'
+      hint='This credential works with one public-cloud environment only'
     />
   )
 }

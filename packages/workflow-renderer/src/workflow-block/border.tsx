@@ -873,11 +873,10 @@ const resolveRing = (ringStyles: string) => {
           ? 'var(--text-error)'
           : ringStyles.includes('--brand-accent')
             ? 'var(--brand-accent)'
-            : 'var(--border-1)'
+            : 'var(--border)'
   return {
     color,
     width: ringStyles.includes('3.5px') ? 7 : 4.5,
-    pulse: ringStyles.includes('animate-ring-pulse'),
     solid: ringStyles.includes('--text-secondary'),
   }
 }
@@ -1709,7 +1708,7 @@ export function WorkflowBlockBorder({
       ? (selectedSilhouetteColor ?? 'var(--text-secondary)')
       : hasRing && ring.solid
         ? ring.color
-        : 'var(--border-1)')
+        : 'var(--border)')
 
   return (
     <svg
@@ -1735,13 +1734,7 @@ export function WorkflowBlockBorder({
         </defs>
       )}
       {hasRing && !isSelected && !ring.solid && path && (
-        <path
-          d={path}
-          fill='none'
-          stroke={ring.color}
-          strokeWidth={ring.width}
-          className={ring.pulse ? 'animate-ring-pulse' : undefined}
-        />
+        <path d={path} fill='none' stroke={ring.color} strokeWidth={ring.width} />
       )}
       {path && (
         <>

@@ -1,36 +1,28 @@
 /**
  * Shared sidebar spacing tokens.
  *
- * Apply these Tailwind class names so the sidebar and any related surfaces
- * (e.g. the workspace search modal) stay visually aligned. When the sidebar
- * rhythm changes, update these values and every consumer follows.
+ * Apply these Tailwind class names so the sidebar and its related surfaces stay
+ * visually aligned. When the sidebar rhythm changes, update these values and every
+ * consumer follows.
  */
 
-/** Vertical gap between sibling sidebar sections (16px). */
-export const SIDEBAR_SECTION_GAP_CLASS = 'mt-4'
+/** Vertical gap between sibling sidebar sections (20px). */
+export const SIDEBAR_SECTION_GAP_CLASS = 'mt-5'
+
+/** Vertical gap between items within a sidebar section (2px). */
+export const SIDEBAR_ITEM_GAP_CLASS = 'gap-0.5'
 
 /**
- * Vertical gap between items within a sidebar section (1px).
- *
- * Written as an arbitrary value, not `gap-px`: the `px` spacing key is remapped
- * to `--border-width`, which thins to 0.5px on hidpi displays so hairline borders
- * stay hairlines. That is right for a rule and wrong for a gap — this one is a
- * literal pixel at every density.
- */
-export const SIDEBAR_ITEM_GAP_CLASS = 'gap-[1px]'
-
-/**
- * Halves of {@link SIDEBAR_SECTION_GAP_CLASS} straddling a divider: the block
- * above carries the top half, the block below carries the bottom half. Split this
- * way the divider sits centered in a gap that reads as one section gap, so the
- * first section header is spaced from the pinned nav exactly like every other
+ * Halves of {@link SIDEBAR_SECTION_GAP_CLASS} at the scroll region's edges: the
+ * block above carries the top half, the block below carries the bottom half, so
+ * the first section header is spaced from the pinned nav exactly like every other
  * section boundary. The scroll region carries BOTH — the bottom half under the
- * nav's divider and the top half above the footer's — as its own padding, so rows
- * scroll through the gap beneath the edge fade rather than stopping short of the
- * rule. Keep both in step with the section gap.
+ * pinned nav and the top half above the footer — as its own padding, so rows
+ * scroll through the gap beneath the edge fade rather than stopping short of it.
+ * Keep both in step with the section gap.
  */
-export const SIDEBAR_DIVIDER_PAD_ABOVE_CLASS = 'pb-2'
-export const SIDEBAR_DIVIDER_PAD_BELOW_CLASS = 'pt-2'
+export const SIDEBAR_EDGE_PAD_ABOVE_CLASS = 'pb-2.5'
+export const SIDEBAR_EDGE_PAD_BELOW_CLASS = 'pt-2.5'
 
 /**
  * Rail-chip geometry for the collapsed sidebar, gated by the `group/rail`
@@ -47,19 +39,23 @@ export const SIDEBAR_DIVIDER_PAD_BELOW_CLASS = 'pt-2'
  * width commensurate (rail = chip + 2 × gutter) if either ever changes.
  * The width applies in one frame, in step with the rail itself.
  */
-export const SIDEBAR_RAIL_CHIP_CLASS = 'group-data-[collapsed]/rail:w-[32px]'
+export const SIDEBAR_RAIL_CHIP_CLASS = 'group-data-[collapsed]/rail:w-8'
 
 /**
- * Nested-selector variants for cmdk-based surfaces (e.g. the search modal).
- * Written as complete literal strings so Tailwind's JIT can detect them.
+ * Inline padding of the expanded sidebar's top and bottom rows (Search and
+ * Collapse, Help), putting their trailing glyph in the column of the rows'
+ * `SidebarRowAction`. Rows end their content 8px inside the list's 8px
+ * gutter, and the action centres its glyph in 24px there, so the glyph ends 20px
+ * from the sidebar's edge. A 32px icon chip draws its glyph 8px in, so the row
+ * takes 12px on the right (12 + 8 = 20). On a touch phone both grow to centred
+ * 44px targets, and 16px puts the chip's box exactly on the action's. The
+ * collapsed rail keeps plain `px-2`, which centres its chips.
  */
-
-/** Matches {@link SIDEBAR_SECTION_GAP_CLASS} applied to adjacent cmdk groups. */
-export const CMDK_SECTION_GAP_CLASS = '[&_[cmdk-group]+[cmdk-group]]:mt-4'
-
-/** Matches {@link SIDEBAR_ITEM_GAP_CLASS} applied to cmdk item containers. */
-export const CMDK_ITEM_GAP_CLASS = '[&_[cmdk-group-items]]:gap-[1px]'
+export const SIDEBAR_EDGE_ROW_INSET_CLASS = 'pl-2 pr-3 max-md:pointer-coarse:pr-4'
 
 /** Disables sidebar motion, including flyouts that portal outside the sidebar shell. */
 export const SIDEBAR_NO_MOTION_CLASS =
   'animate-none! transition-none! [&_*]:animate-none! [&_*]:transition-none!'
+
+/** Window event that asks the sidebar to scroll a workflow or folder row into view. */
+export const SIDEBAR_SCROLL_EVENT = 'sidebar-scroll-to-item'

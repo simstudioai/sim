@@ -732,7 +732,7 @@ describe('organization admins under a group that restricts members', () => {
   })
 
   it('treats a download as an attempt, and the list it is picked from as a page load', () => {
-    expect(isPageRead(session(adminId), logOperations.export)).toBe(false)
+    expect(isPageRead(session(adminId), workflowOperations.export)).toBe(false)
     expect(isPageRead(session(adminId), logOperations.list)).toBe(true)
   })
 

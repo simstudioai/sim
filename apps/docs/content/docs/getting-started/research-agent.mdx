@@ -14,7 +14,7 @@ Build and test an agent that researches a person's professional background and r
 - An available model that supports tool calls and structured output.
 - Access to Exa and Linkup search tools. Use Sim-provided credentials where offered, or enter your own provider keys where prompted. Self-hosted deployments must supply the credentials they use.
 
-Model and tool calls can incur usage charges. See [Costs](/platform/costs) and [Credentials](/platform/credentials) for hosted credentials and your own keys.
+Model and tool calls can incur usage charges. See [Costs](/platform/costs) and [Credentials](/platform/credentials).
 
 ## Build the agent
 
@@ -64,7 +64,7 @@ cannot verify. Include sources in your answer.
 
 ### Add search tools
 
-In Agent's **Tools**, open **Add tool...** and add **Exa** and **Linkup**. Select Exa's search operation and configure the fields shown for each tool, including credentials where required.
+In Agent's **Tools**, open **Add tool…** and add **Exa** and **Linkup**. Select Exa's search operation and configure the fields shown for each tool, including credentials where required.
 
 The agent chooses which tools to call. A tool with a missing credential or required setting can fail when the agent calls it.
 
@@ -73,7 +73,7 @@ The agent chooses which tools to call. A tool with a missing credential or requi
 
 ### Test and inspect the run
 
-Click **Open chat** beside the workflow's More actions menu. This opens the workflow test chat, which has an **Outputs** dropdown. The **Chat** tab in the panel is where you talk to Sim about building the workflow.
+Click **Open test chat** in the panel header. The test chat runs this workflow. The panel's **Chat** tab is for talking to Sim about building it.
 
 In **Outputs**, select **Agent → content**. Send:
 
@@ -118,8 +118,6 @@ In Agent's **Response Format**, paste this schema:
   }
 }
 ```
-
-You can also use the generation control beside **Response Format** to create a schema from a description. Check the generated schema before running it.
 
 `person` names the schema. Its properties become outputs directly on Agent; it does not add a nested `person` field. Replace the System message with:
 

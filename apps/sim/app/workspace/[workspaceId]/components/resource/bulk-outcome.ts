@@ -1,4 +1,5 @@
 import { toast } from '@sim/emcn'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 /** An item the batch reached but could not act on, with a reason worth showing. */
 interface BulkFailure {
@@ -26,7 +27,7 @@ export interface BulkOutcome {
  *
  * Success stays silent, matching the single-item move and delete paths.
  *
- * @param verb Past-tense verb for the failure sentence, e.g. `'moved'` or `'deleted'`.
+ * @param verb Present-tense verb for the failure title, e.g. `'move'` or `'delete'`.
  */
 export function reportBulkOutcome(outcome: BulkOutcome, verb: string): void {
   const { failed, notFound } = outcome
@@ -35,19 +36,20 @@ export function reportBulkOutcome(outcome: BulkOutcome, verb: string): void {
     const [first] = failed
     toast.error(
       failed.length === 1
-        ? `${first.name} could not be ${verb}: ${first.reason}`
-        : `${failed.length} items could not be ${verb}. ${first.name}: ${first.reason}`,
-      { duration: 5000 }
+        ? `Couldn't ${verb} "${first.name}"`
+        : `Couldn't ${verb} ${countLabel(failed.length, 'item')}`,
+      {
+        description: failed.length === 1 ? first.reason : `${first.name}: ${first.reason}`,
+        duration: 5000,
+      }
     )
     return
   }
 
   if (notFound.length > 0) {
-    toast.error(
-      notFound.length === 1
-        ? `One item was no longer available and was not ${verb}.`
-        : `${notFound.length} items were no longer available and were not ${verb}.`,
-      { duration: 5000 }
-    )
+    toast.error(`Couldn't ${verb} ${countLabel(notFound.length, 'item')}`, {
+      description: notFound.length === 1 ? 'It was not found' : 'They were not found',
+      duration: 5000,
+    })
   }
 }

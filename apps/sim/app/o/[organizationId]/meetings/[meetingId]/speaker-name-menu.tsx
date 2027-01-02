@@ -9,9 +9,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  isImeKeyEvent,
   MENU_STYLES,
-  toast,
 } from '@sim/emcn'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { useSession } from '@/lib/auth/client'
 import { MEETING_SPEAKER_NAME_MAX_LENGTH } from '@/lib/meetings/constants'
@@ -45,15 +46,18 @@ export function SpeakerNameMenu({
     if (nameSpeaker.isPending) return
     nameSpeaker.mutate(
       { label, name: next },
-      { onSuccess: () => setOpen(false), onError: (error) => toast.error(error.message) }
+      {
+        onSuccess: () => setOpen(false),
+        onError: (error) => toastError("Couldn't name speaker", error),
+      }
     )
   }
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button
-          variant='ghost-secondary'
-          className='max-w-full justify-start p-0 text-left text-caption leading-5 break-words focus-visible:underline'
+          variant='ghost'
+          className='h-auto max-w-full justify-start p-0 text-left text-caption leading-5 break-words text-[var(--text-muted)] focus-visible:underline'
         >
           {search ? <SearchHighlight text={name} searchQuery={search} /> : name}
         </Button>
@@ -106,7 +110,7 @@ function SpeakerNameOptions({ meeting, label, name, saving, onSave }: SpeakerNam
     // Letters typed here are a name, not a jump to the menu row they start; Escape still closes it.
     if (event.key !== 'Escape') event.stopPropagation()
     // Still choosing among an input method's candidates, which Enter and the arrows belong to.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (isImeKeyEvent(event)) return
     if (event.key === 'Enter') {
       event.preventDefault()
       const typed = draft.trim()
@@ -134,7 +138,6 @@ function SpeakerNameOptions({ meeting, label, name, saving, onSave }: SpeakerNam
           ref={inputRef}
           value={draft}
           maxLength={MEETING_SPEAKER_NAME_MAX_LENGTH}
-          placeholder='Type a name'
           aria-label={`Name ${label}`}
           className={MENU_STYLES.searchInput}
           onChange={(event) => setDraft(event.target.value)}

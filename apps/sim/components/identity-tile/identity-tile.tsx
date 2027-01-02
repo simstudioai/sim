@@ -15,8 +15,8 @@ interface IdentityTileProps {
 }
 
 const SIZE_CLASS = {
-  sm: 'size-[16px] rounded-sm text-micro',
-  lg: 'size-9 rounded-lg text-base',
+  sm: 'size-4 rounded-md text-caption',
+  lg: 'size-9 rounded-lg text-sm',
 } as const
 
 /**
@@ -25,13 +25,10 @@ const SIZE_CLASS = {
  * same gray so an uploaded mark is the only thing that distinguishes one from
  * another, exactly as an icon would.
  *
- * Chrome matches the chip family at tile scale: `rounded-sm` is the chip's
- * `rounded-lg` scaled to a 16px box, and the letter sits at the smallest type
- * token. The fill is `--surface-6`, one step past the chip hover and active
- * fills, so the tile still reads as a tile on a hovered or selected row instead
- * of dissolving into it. The letter is the icon gray in light mode and steps up
- * to the secondary text gray in dark mode, where the icon gray sits too close
- * to that fill. Plain `img`/`div`
+ * Chrome matches the chip family: the control radius and the small type token
+ * in body ink. The fill is `--surface-6`, one step past the chip hover fill, so
+ * the tile still reads as a tile on a hovered row instead of dissolving into
+ * it. Plain `img`/`div`
  * rather than the emcn `Avatar`, whose Radix root renders a `<span>` — and globals
  * fade every `span` in the collapsed rail to `opacity: 0`, which would blank the
  * mark exactly where it is the only thing left to see.
@@ -60,7 +57,7 @@ export function IdentityTile({
       data-slot={slot}
       aria-hidden='true'
       className={cn(
-        'flex shrink-0 items-center justify-center bg-[var(--surface-6)] leading-none text-[var(--text-icon)] dark:text-[var(--text-secondary)]',
+        'flex shrink-0 items-center justify-center bg-[var(--surface-6)] leading-none text-[var(--text-primary)]',
         SIZE_CLASS[size],
         className
       )}

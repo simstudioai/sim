@@ -89,7 +89,7 @@ describe('Coda personal search authority', () => {
     queueTableRows(schemaMock.credential, [row])
     await expect(
       loadOwnManagedMcpRuntime({ organizationId: 'org' }, 'person', 'someone-else', 'coda')
-    ).rejects.toThrow('no longer available')
+    ).rejects.toThrow('OAuth connection is unavailable')
     expect(mocks.runtime).not.toHaveBeenCalled()
   })
 })

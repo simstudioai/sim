@@ -4,12 +4,6 @@ import { type ErrorBoundaryProps, ErrorState } from '@/app/workspace/[workspaceI
 
 export default function TablesError({ error, reset }: ErrorBoundaryProps) {
   return (
-    <ErrorState
-      error={error}
-      reset={reset}
-      title='Failed to load tables'
-      description='Try again.'
-      loggerName='TablesError'
-    />
+    <ErrorState error={error} reset={reset} title="Couldn't load tables" loggerName='TablesError' />
   )
 }

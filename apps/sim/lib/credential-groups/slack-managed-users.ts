@@ -18,7 +18,7 @@ import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
-import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { decryptSecret, decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -84,16 +84,13 @@ interface SlackSearchApprovalSnapshot {
 type StoredSlackManagedUsersAttempt = {
   appRevision?: string
   searchApproval?: SlackSearchApprovalSnapshot
-  /** Organization attempts: the Search installations they were authorized against. */
+  /** The Search installations the attempt was authorized against. */
   installationsRevision?: string
   version: typeof SLACK_MANAGED_USERS_ATTEMPT_VERSION
-  workspaceId?: string
-  organizationId?: string
+  organizationId: string
   userId: string
   credentialGroupId: string
   credentialGroupUpdatedAt: number
-  slackBotCredentialId?: string
-  slackBotCredentialUpdatedAt?: number
   expectedAppId: string
   /** `null` only for a shared-app member setup with no workspace yet: Slack's grant chooses it. */
   expectedTeamId: string | null
@@ -102,7 +99,7 @@ type StoredSlackManagedUsersAttempt = {
   requiredScopes: string[]
   createdAt: number
 } & (
-  | { credentialSource: 'environment'; organizationId: string; encryptedClientSecret?: never }
+  | { credentialSource: 'environment'; encryptedClientSecret?: never }
   | { credentialSource?: undefined; encryptedClientSecret: string }
 )
 
@@ -110,13 +107,10 @@ export interface SlackManagedUsersAttempt {
   appRevision?: string
   searchApproval?: SlackSearchApprovalSnapshot
   installationsRevision?: string
-  workspaceId?: string
-  organizationId?: string
+  organizationId: string
   userId: string
   credentialGroupId: string
   credentialGroupUpdatedAt: number
-  slackBotCredentialId?: string
-  slackBotCredentialUpdatedAt?: number
   expectedAppId: string
   expectedTeamId: string | null
   clientId: string
@@ -174,37 +168,24 @@ function isStoredAttempt(value: unknown): value is StoredSlackManagedUsersAttemp
   const approval = candidate.searchApproval
   return (
     candidate.version === SLACK_MANAGED_USERS_ATTEMPT_VERSION &&
-    ((typeof candidate.workspaceId === 'string' &&
-      candidate.workspaceId.length > 0 &&
-      candidate.organizationId === undefined) ||
-      (typeof candidate.organizationId === 'string' &&
-        candidate.organizationId.length > 0 &&
-        candidate.workspaceId === undefined)) &&
+    typeof candidate.organizationId === 'string' &&
+    candidate.organizationId.length > 0 &&
     typeof candidate.userId === 'string' &&
     typeof candidate.credentialGroupId === 'string' &&
     typeof candidate.credentialGroupUpdatedAt === 'number' &&
     (candidate.appRevision === undefined || typeof candidate.appRevision === 'string') &&
     (candidate.installationsRevision === undefined ||
-      (typeof candidate.installationsRevision === 'string' &&
-        candidate.organizationId !== undefined)) &&
-    (candidate.organizationId !== undefined
-      ? isRecordLike(approval) &&
-        typeof approval.approved === 'boolean' &&
-        (approval.updatedAt === null ||
-          (typeof approval.updatedAt === 'number' && Number.isFinite(approval.updatedAt)))
-      : approval === undefined) &&
-    (candidate.organizationId !== undefined
-      ? candidate.slackBotCredentialId === undefined &&
-        candidate.slackBotCredentialUpdatedAt === undefined
-      : typeof candidate.slackBotCredentialId === 'string' &&
-        typeof candidate.slackBotCredentialUpdatedAt === 'number') &&
+      typeof candidate.installationsRevision === 'string') &&
+    isRecordLike(approval) &&
+    typeof approval.approved === 'boolean' &&
+    (approval.updatedAt === null ||
+      (typeof approval.updatedAt === 'number' && Number.isFinite(approval.updatedAt))) &&
     typeof candidate.expectedAppId === 'string' &&
     (typeof candidate.expectedTeamId === 'string' ||
       (candidate.expectedTeamId === null && candidate.credentialSource === 'environment')) &&
     typeof candidate.clientId === 'string' &&
     (candidate.credentialSource === 'environment'
-      ? typeof candidate.organizationId === 'string' &&
-        candidate.encryptedClientSecret === undefined
+      ? candidate.encryptedClientSecret === undefined
       : candidate.credentialSource === undefined &&
         typeof candidate.encryptedClientSecret === 'string') &&
     typeof candidate.redirectUri === 'string' &&
@@ -537,7 +518,7 @@ async function resolveInstalledOrganizationSlackApp(
     .limit(1)
   if (!configured || (teamId && teamId !== configured.teamId))
     throw new SlackManagedUsersError(
-      'Set up this organization’s Slack app first.',
+      "Set up this organization's Slack app first.",
       'invalid_response'
     )
   await requireSlackSearchAppAvailable(configured.app.id, organizationId)
@@ -564,7 +545,7 @@ async function resolveSharedSlackMemberApp(
   ])
   if (!app)
     throw new SlackManagedUsersError(
-      'Set up this organization’s Slack app first.',
+      "Set up this organization's Slack app first.",
       'invalid_response'
     )
   const [appRow] = await db
@@ -579,7 +560,7 @@ async function resolveSharedSlackMemberApp(
     )
   if (installation)
     throw new SlackManagedUsersError(
-      'Select the organization’s installed Slack app.',
+      "Select the organization's installed Slack app.",
       'invalid_response'
     )
   if (configured && configured.appId !== app.id)
@@ -591,18 +572,13 @@ async function resolveSharedSlackMemberApp(
 }
 
 export async function createSlackManagedUsersAttempt(params: {
-  workspaceId?: string
-  organizationId?: string
+  organizationId: string
   userId: string
   credentialGroupId: string
-  slackBotCredentialId?: string
   appId?: string
   teamId?: string
-  clientId?: string
-  clientSecret?: string
-  requiredScopes?: string[]
 }): Promise<{ state: string; authorizationUrl: string }> {
-  const scope = resourceScopeFromOwner(params)
+  const { organizationId } = params
   const [group] = await db
     .select({
       id: credentialGroup.id,
@@ -614,107 +590,61 @@ export async function createSlackManagedUsersAttempt(params: {
     .where(
       and(
         eq(credentialGroup.id, params.credentialGroupId),
-        resourceScopeCondition(credentialGroup, scope)
+        resourceScopeCondition(credentialGroup, { kind: 'organization', organizationId })
       )
     )
     .limit(1)
   if (!group) throw new SlackManagedUsersError('Credential Group not found.', 'invalid_response')
+  if (!params.appId && params.teamId)
+    throw new SlackManagedUsersError(
+      "Select the organization's Slack app. Configure its credentials in Slack app setup.",
+      'invalid_response'
+    )
+  /**
+   * Read before choosing the app: an install committed earlier is visible to that choice, and
+   * one committed later changes this snapshot, which completion re-checks under the lock.
+   */
+  const installationsRevision = await organizationInstallationsRevision(db, organizationId)
+  const app = params.appId
+    ? await resolveInstalledOrganizationSlackApp(organizationId, params.appId, params.teamId)
+    : await resolveSharedSlackMemberApp(organizationId, group.encryptedProviderConfiguration)
   const existingOption = group.options?.find((option) => option.provider === 'slack')
+  const retiredSearchScopes = new Set([
+    ...SLACK_CHANNEL_READ_SCOPES,
+    ...SLACK_DM_READ_SCOPES,
+    'users:read',
+    'users:read.email',
+  ])
+  const upgradesSearchPolicy =
+    existingOption?.requiredScopes?.length === retiredSearchScopes.size &&
+    existingOption.requiredScopes.every((scope) => retiredSearchScopes.has(scope))
   let requiredScopes = resolveSlackManagedUserScopes(
-    params.requiredScopes ??
-      existingOption?.requiredScopes ??
-      (existingOption ? undefined : SLACK_SEARCH_USER_SCOPES)
+    !existingOption || upgradesSearchPolicy
+      ? SLACK_SEARCH_USER_SCOPES
+      : existingOption.requiredScopes
   )
-  let bot: Awaited<ReturnType<typeof getSlackCustomBotCredential>> = null
-  let identity: { appId: string; teamId: string | null }
-  let clientId = params.clientId
-  let clientSecret = params.clientSecret
-  let appRevision: string | undefined
-  let searchApproval: SlackSearchApprovalSnapshot | undefined
-  let installationsRevision: string | undefined
-  if (scope.kind === 'organization') {
-    if (
-      params.slackBotCredentialId ||
-      params.clientId ||
-      params.clientSecret ||
-      (!params.appId && params.teamId)
-    )
-      throw new SlackManagedUsersError(
-        'Select the organization’s Slack app. Configure its credentials in Slack app setup.',
-        'invalid_response'
-      )
-    /**
-     * Read before choosing the app: an install committed earlier is visible to that choice, and
-     * one committed later changes this snapshot, which completion re-checks under the lock.
-     */
-    installationsRevision = await organizationInstallationsRevision(db, scope.organizationId)
-    const app = params.appId
-      ? await resolveInstalledOrganizationSlackApp(
-          scope.organizationId,
-          params.appId,
-          params.teamId
-        )
-      : await resolveSharedSlackMemberApp(
-          scope.organizationId,
-          group.encryptedProviderConfiguration
-        )
-    identity = { appId: app.id, teamId: app.teamId }
-    clientId = app.clientId
-    clientSecret = app.clientSecret
-    appRevision = app.revision
-    const retiredSearchScopes = new Set([
-      ...SLACK_CHANNEL_READ_SCOPES,
-      ...SLACK_DM_READ_SCOPES,
-      'users:read',
-      'users:read.email',
-    ])
-    const upgradesSearchPolicy =
-      existingOption?.requiredScopes?.length === retiredSearchScopes.size &&
-      existingOption.requiredScopes.every((scope) => retiredSearchScopes.has(scope))
-    requiredScopes = resolveSlackManagedUserScopes(
-      !existingOption || upgradesSearchPolicy
-        ? SLACK_SEARCH_USER_SCOPES
-        : existingOption.requiredScopes
-    )
-    const [approval] = await db
-      .select({
-        approved: organizationSearchIntegration.approved,
-        updatedAt: organizationSearchIntegration.updatedAt,
-      })
-      .from(organizationSearchIntegration)
-      .where(
-        and(
-          eq(organizationSearchIntegration.organizationId, scope.organizationId),
-          eq(organizationSearchIntegration.connectorType, 'slack')
-        )
-      )
-      .limit(1)
-    searchApproval = {
-      approved:
-        approval?.approved ??
-        (await listOrganizationSearchApprovals(scope.organizationId)).get('slack') ??
-        false,
-      updatedAt: approval?.updatedAt.getTime() ?? null,
-    }
-    if (searchApproval.approved)
-      requiredScopes = [...new Set([...requiredScopes, ...SLACK_SEARCH_USER_SCOPES])]
-  } else {
-    if (!params.slackBotCredentialId)
-      throw new SlackManagedUsersError('Select a custom Slack bot.', 'invalid_response')
-    bot = await getSlackCustomBotCredential({
-      ...resourceScopeFields(scope),
-      credentialId: params.slackBotCredentialId,
+  const [approval] = await db
+    .select({
+      approved: organizationSearchIntegration.approved,
+      updatedAt: organizationSearchIntegration.updatedAt,
     })
-    if (!bot) throw new SlackManagedUsersError('Custom Slack bot not found.', 'invalid_response')
-    identity = await verifySlackCustomBotAppIdentity(bot.botToken)
-    if (identity.teamId !== bot.teamId)
-      throw new SlackManagedUsersError(
-        'The bot no longer belongs to its stored Slack workspace.',
-        'invalid_response'
+    .from(organizationSearchIntegration)
+    .where(
+      and(
+        eq(organizationSearchIntegration.organizationId, organizationId),
+        eq(organizationSearchIntegration.connectorType, 'slack')
       )
+    )
+    .limit(1)
+  const searchApproval: SlackSearchApprovalSnapshot = {
+    approved:
+      approval?.approved ??
+      (await listOrganizationSearchApprovals(organizationId)).get('slack') ??
+      false,
+    updatedAt: approval?.updatedAt.getTime() ?? null,
   }
-  if (!clientId || !clientSecret)
-    throw new SlackManagedUsersError('Slack client credentials are required.', 'invalid_client')
+  if (searchApproval.approved)
+    requiredScopes = [...new Set([...requiredScopes, ...SLACK_SEARCH_USER_SCOPES])]
   if (requiredScopes.length > 100)
     throw new SlackManagedUsersError(
       'The combined Slack request has too many permissions.',
@@ -723,26 +653,21 @@ export async function createSlackManagedUsersAttempt(params: {
   const redis = getRedisClient()
   const state = generateId()
   const redirectUri = getSlackManagedUsersRedirectUri()
-  const sharedApp =
-    scope.kind === 'organization' ? getSharedSlackSearchAppConfiguration(identity.appId) : null
   const attempt: StoredSlackManagedUsersAttempt = {
     version: SLACK_MANAGED_USERS_ATTEMPT_VERSION,
-    ...resourceScopeFields(scope),
+    organizationId,
     userId: params.userId,
     credentialGroupId: group.id,
     credentialGroupUpdatedAt: group.updatedAt.getTime(),
-    ...(bot
-      ? { slackBotCredentialId: bot.id, slackBotCredentialUpdatedAt: bot.updatedAt.getTime() }
-      : {}),
-    expectedAppId: identity.appId,
-    expectedTeamId: identity.teamId,
-    clientId,
-    ...(appRevision ? { appRevision } : {}),
-    ...(searchApproval ? { searchApproval } : {}),
-    ...(installationsRevision ? { installationsRevision } : {}),
-    ...(sharedApp && scope.kind === 'organization'
-      ? { credentialSource: 'environment' as const, organizationId: scope.organizationId }
-      : { encryptedClientSecret: (await encryptSecret(clientSecret)).encrypted }),
+    expectedAppId: app.id,
+    expectedTeamId: app.teamId,
+    clientId: app.clientId,
+    appRevision: app.revision,
+    searchApproval,
+    installationsRevision,
+    ...(getSharedSlackSearchAppConfiguration(app.id)
+      ? { credentialSource: 'environment' as const }
+      : { encryptedClientSecret: (await encryptSecret(app.clientSecret)).encrypted }),
     requiredScopes,
     redirectUri,
     createdAt: Date.now(),
@@ -757,11 +682,11 @@ export async function createSlackManagedUsersAttempt(params: {
   if (stored !== 'OK') throw new Error('Slack managed-user state collision')
 
   const authorizationUrl = new URL('https://slack.com/oauth/v2/authorize')
-  authorizationUrl.searchParams.set('client_id', clientId)
+  authorizationUrl.searchParams.set('client_id', app.clientId)
   authorizationUrl.searchParams.set('user_scope', requiredScopes.join(','))
   authorizationUrl.searchParams.set('redirect_uri', redirectUri)
   authorizationUrl.searchParams.set('state', state)
-  if (identity.teamId) authorizationUrl.searchParams.set('team', identity.teamId)
+  if (app.teamId) authorizationUrl.searchParams.set('team', app.teamId)
   return { state, authorizationUrl: authorizationUrl.toString() }
 }
 
@@ -803,16 +728,10 @@ async function parseSlackManagedUsersAttempt(
     clientSecret = (await decryptSecret(parsed.encryptedClientSecret)).decrypted
   }
   return {
-    ...resourceScopeFields(resourceScopeFromOwner(parsed)),
+    organizationId: parsed.organizationId,
     userId: parsed.userId,
     credentialGroupId: parsed.credentialGroupId,
     credentialGroupUpdatedAt: parsed.credentialGroupUpdatedAt,
-    ...(parsed.workspaceId
-      ? {
-          slackBotCredentialId: parsed.slackBotCredentialId,
-          slackBotCredentialUpdatedAt: parsed.slackBotCredentialUpdatedAt,
-        }
-      : {}),
     expectedAppId: parsed.expectedAppId,
     expectedTeamId: parsed.expectedTeamId,
     clientId: parsed.clientId,
@@ -834,7 +753,6 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
 }): Promise<{
   credentialGroupId: string
   credentialGroupName: string
-  slackBotCredentialId?: string
   appId: string
   teamId: string
   requiredScopes: string[]
@@ -886,49 +804,47 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
   const scopeVersion = credentialGroupScopePolicyVersion(params.attempt.requiredScopes)
 
   return db.transaction(async (tx) => {
-    if (params.attempt.organizationId) {
-      /** Taken first so waiting on a bot install never holds the approval lock other writes need. */
-      await lockOrganizationSlackApp(tx, params.attempt.organizationId)
-      await lockOrganizationSearchApproval(tx, params.attempt.organizationId)
-      const sharedApp = getSharedSlackSearchAppConfiguration(params.attempt.expectedAppId)
-      if (sharedApp) await ensureSharedSlackAppRow(tx, sharedApp)
-      const [app] = await tx
-        .select()
-        .from(slackApp)
-        .where(
-          and(
-            eq(slackApp.id, params.attempt.expectedAppId),
-            or(
-              and(
-                eq(slackApp.organizationId, params.attempt.organizationId),
-                eq(slackApp.kind, 'custom')
-              ),
-              and(eq(slackApp.kind, 'shared'), isNull(slackApp.organizationId))
-            )
+    /** Taken first so waiting on a bot install never holds the approval lock other writes need. */
+    await lockOrganizationSlackApp(tx, params.attempt.organizationId)
+    await lockOrganizationSearchApproval(tx, params.attempt.organizationId)
+    const sharedApp = getSharedSlackSearchAppConfiguration(params.attempt.expectedAppId)
+    if (sharedApp) await ensureSharedSlackAppRow(tx, sharedApp)
+    const [app] = await tx
+      .select()
+      .from(slackApp)
+      .where(
+        and(
+          eq(slackApp.id, params.attempt.expectedAppId),
+          or(
+            and(
+              eq(slackApp.organizationId, params.attempt.organizationId),
+              eq(slackApp.kind, 'custom')
+            ),
+            and(eq(slackApp.kind, 'shared'), isNull(slackApp.organizationId))
           )
         )
-        .limit(1)
-        .for('update')
-      /** Start refuses a custom row holding the shared app's ID; this covers one added since. */
-      if (sharedApp && app?.kind !== 'shared')
-        throw new OrchestrationError(
-          'conflict',
-          'This Slack app belongs to another installation owner'
-        )
-      if (app?.kind === 'shared')
-        await requireSlackSearchAppAvailable(app.id, params.attempt.organizationId, tx)
-      const resolved = app ? await resolveSlackAppCredentials(app) : null
-      if (
-        !resolved ||
-        !params.attempt.appRevision ||
-        resolved.revision !== params.attempt.appRevision ||
-        resolved.clientId !== params.attempt.clientId
       )
-        throw new SlackManagedUsersError(
-          'The Slack app changed during authorization. Start again.',
-          'invalid_state'
-        )
-    }
+      .limit(1)
+      .for('update')
+    /** Start refuses a custom row holding the shared app's ID; this covers one added since. */
+    if (sharedApp && app?.kind !== 'shared')
+      throw new OrchestrationError(
+        'conflict',
+        'This Slack app belongs to another installation owner'
+      )
+    if (app?.kind === 'shared')
+      await requireSlackSearchAppAvailable(app.id, params.attempt.organizationId, tx)
+    const resolved = app ? await resolveSlackAppCredentials(app) : null
+    if (
+      !resolved ||
+      !params.attempt.appRevision ||
+      resolved.revision !== params.attempt.appRevision ||
+      resolved.clientId !== params.attempt.clientId
+    )
+      throw new SlackManagedUsersError(
+        'The Slack app changed during authorization. Start again.',
+        'invalid_state'
+      )
     await acquireAdvisoryXactLock(
       tx,
       'slack_managed_users',
@@ -951,107 +867,49 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
         'invalid_state'
       )
     }
-    if (params.attempt.organizationId) {
-      const [approval] = await tx
-        .select({
-          approved: organizationSearchIntegration.approved,
-          updatedAt: organizationSearchIntegration.updatedAt,
-        })
-        .from(organizationSearchIntegration)
-        .where(
-          and(
-            eq(organizationSearchIntegration.organizationId, params.attempt.organizationId),
-            eq(organizationSearchIntegration.connectorType, 'slack')
-          )
+    const [approval] = await tx
+      .select({
+        approved: organizationSearchIntegration.approved,
+        updatedAt: organizationSearchIntegration.updatedAt,
+      })
+      .from(organizationSearchIntegration)
+      .where(
+        and(
+          eq(organizationSearchIntegration.organizationId, params.attempt.organizationId),
+          eq(organizationSearchIntegration.connectorType, 'slack')
         )
-        .limit(1)
-        .for('share')
-      const approved =
-        approval?.approved ??
-        (await listOrganizationSearchApprovals(params.attempt.organizationId, tx)).get('slack') ??
-        false
-      if (
-        !params.attempt.searchApproval ||
-        approved !== params.attempt.searchApproval.approved ||
-        (approval?.updatedAt.getTime() ?? null) !== params.attempt.searchApproval.updatedAt
       )
-        throw new SlackManagedUsersError(
-          'Search approval changed during authorization. Start again.',
-          'invalid_state'
-        )
-      if (
-        params.attempt.installationsRevision !== undefined &&
-        (await organizationInstallationsRevision(tx, params.attempt.organizationId)) !==
-          params.attempt.installationsRevision
+      .limit(1)
+      .for('share')
+    const approved =
+      approval?.approved ??
+      (await listOrganizationSearchApprovals(params.attempt.organizationId, tx)).get('slack') ??
+      false
+    if (
+      !params.attempt.searchApproval ||
+      approved !== params.attempt.searchApproval.approved ||
+      (approval?.updatedAt.getTime() ?? null) !== params.attempt.searchApproval.updatedAt
+    )
+      throw new SlackManagedUsersError(
+        'Search approval changed during authorization. Start again.',
+        'invalid_state'
       )
-        throw new SlackManagedUsersError(
-          'Slack Search installations changed during authorization. Start again.',
-          'invalid_state'
-        )
-    }
-    if (params.attempt.workspaceId) {
-      if (!params.attempt.slackBotCredentialId)
-        throw new SlackManagedUsersError('Workspace Slack bot is missing.', 'invalid_state')
-      const [botRow] = await tx
-        .select({
-          id: credential.id,
-          updatedAt: credential.updatedAt,
-          encryptedServiceAccountKey: credential.encryptedServiceAccountKey,
-        })
-        .from(credential)
-        .where(
-          and(
-            eq(credential.id, params.attempt.slackBotCredentialId),
-            resourceScopeCondition(credential, resourceScopeFromOwner(params.attempt)),
-            eq(credential.type, 'service_account'),
-            eq(credential.providerId, SLACK_CUSTOM_BOT_PROVIDER_ID)
-          )
-        )
-        .limit(1)
-      if (
-        !botRow?.encryptedServiceAccountKey ||
-        botRow.updatedAt.getTime() !== params.attempt.slackBotCredentialUpdatedAt
-      ) {
-        throw new SlackManagedUsersError(
-          'The custom bot changed while Slack authorization was in progress. Start again.',
-          'invalid_state'
-        )
-      }
-      const botSecret = parseSlackCustomBotSecret(
-        await decryptSecretJson(botRow.encryptedServiceAccountKey)
+    if (
+      params.attempt.installationsRevision !== undefined &&
+      (await organizationInstallationsRevision(tx, params.attempt.organizationId)) !==
+        params.attempt.installationsRevision
+    )
+      throw new SlackManagedUsersError(
+        'Slack Search installations changed during authorization. Start again.',
+        'invalid_state'
       )
-      if (botSecret.teamId !== grant.teamId) {
-        throw new SlackManagedUsersError(
-          'The custom bot no longer belongs to the verified Slack workspace.',
-          'invalid_state'
-        )
-      }
-      const sanitizedBotSecret = await encryptSecret(JSON.stringify(botSecret))
-      const [cleanedBot] = await tx
-        .update(credential)
-        .set({
-          encryptedServiceAccountKey: sanitizedBotSecret.encrypted,
-          authorizationAppId: null,
-          managedOauthScopeVersion: null,
-          updatedAt: now,
-        })
-        .where(eq(credential.id, botRow.id))
-        .returning({ id: credential.id })
-      if (!cleanedBot) throw new Error('Slack custom bot cleanup returned no row')
-    }
     const currentConfiguration = await decryptCredentialGroupProviderConfiguration(
       group.encryptedProviderConfiguration
     )
     const encryptedConfiguration = await encryptCredentialGroupProviderConfiguration({
       ...currentConfiguration,
       slack: {
-        ...(params.attempt.organizationId
-          ? { source: 'slack_app' as const }
-          : {
-              slackBotCredentialId: params.attempt.slackBotCredentialId,
-              clientId: params.attempt.clientId,
-              clientSecret: params.attempt.clientSecret,
-            }),
+        source: 'slack_app',
         appId: grant.appId,
         teamId: grant.teamId,
         scopes: [...new Set(grant.scopes)],
@@ -1063,7 +921,6 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
       id: existingOption?.id ?? generateId(),
       provider: 'slack',
       label: existingOption?.label ?? 'Slack',
-      slackBotCredentialId: params.attempt.slackBotCredentialId,
       authorizationAppId,
       requiredScopes: params.attempt.requiredScopes,
       scopeVersion,
@@ -1111,7 +968,6 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
     return {
       credentialGroupId: group.id,
       credentialGroupName: group.name,
-      slackBotCredentialId: params.attempt.slackBotCredentialId,
       appId: grant.appId,
       teamId: grant.teamId,
       requiredScopes: params.attempt.requiredScopes,

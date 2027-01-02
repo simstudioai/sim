@@ -211,9 +211,7 @@ export function validateTableName(name: string): ValidationResult {
   }
 
   if (!NAME_PATTERN.test(name)) {
-    errors.push(
-      'Table name must start with letter or underscore, followed by alphanumeric or underscore'
-    )
+    errors.push('Use only letters, numbers and underscores, starting with a letter or underscore')
   }
 
   return { valid: errors.length === 0, errors }
@@ -721,7 +719,7 @@ export function validateColumnDefinition(column: ColumnDefinition): ValidationRe
 
   if (!NAME_PATTERN.test(column.name)) {
     errors.push(
-      `Column name "${column.name}" must start with letter or underscore, followed by alphanumeric or underscore`
+      `Column name "${column.name}": use only letters, numbers and underscores, starting with a letter or underscore`
     )
   }
 

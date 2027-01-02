@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: PublicFilePageProps): Promise
   let description: string
   if (resolved.protected) {
     title = 'Shared file'
-    description = 'Authentication is required to view this file.'
+    description = 'Sign in to view this file.'
   } else {
     title = resolved.metadata.file.originalName
     description =

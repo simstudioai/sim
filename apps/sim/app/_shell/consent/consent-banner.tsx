@@ -1,15 +1,14 @@
 'use client'
 
 import { useConsentManager, useHeadlessConsentUI } from '@c15t/nextjs/headless'
-import { Chip } from '@sim/emcn'
+import { Chip, EASE_OUT, textLinkClass } from '@sim/emcn'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { CONSENT_LINK_CLASS, ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
+import { ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
 
 /** Shared expo-out easing and timings, matching the toast stack's motion. */
-const EASE = [0.22, 1, 0.36, 1] as const
-const ENTER_TRANSITION = { duration: 0.28, ease: EASE } as const
-const EXPAND_TRANSITION = { duration: 0.22, ease: EASE } as const
+const ENTER_TRANSITION = { duration: 0.28, ease: EASE_OUT } as const
+const EXPAND_TRANSITION = { duration: 0.22, ease: EASE_OUT } as const
 
 const CATEGORIES_COLLAPSED = { height: 0, opacity: 0 } as const
 const CATEGORIES_OPEN = { height: 'auto', opacity: 1 } as const
@@ -69,20 +68,19 @@ export function ConsentBanner() {
           className='fixed bottom-4 left-4 z-[var(--z-toast)] flex w-[min(100vw-2rem,380px)] flex-col gap-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 shadow-overlay'
         >
           <div className='flex flex-col gap-1'>
-            <p className='text-sm leading-5 text-[var(--text-body)]'>Cookies</p>
-            <p className='text-small leading-[18px] text-[var(--text-muted)]'>
+            <p className='text-sm leading-5 text-[var(--text-primary)]'>Cookies</p>
+            <p className='text-control text-[var(--text-muted)]'>
               Necessary cookies keep Sim working. Optional cookies help us understand usage, measure
-              campaigns, and personalize ads on other sites. You can change or withdraw consent at
-              any time in Privacy settings or through our{' '}
+              campaigns, and personalize ads on other sites. Change or withdraw consent at any time
+              in Privacy settings or through our{' '}
               <a
                 href={`${SIM_SITE_URL}/cookie-policy`}
                 target='_blank'
                 rel='noopener noreferrer'
-                className={CONSENT_LINK_CLASS}
+                className={textLinkClass}
               >
                 Cookie Policy
               </a>
-              .
             </p>
           </div>
 
@@ -111,7 +109,7 @@ export function ConsentBanner() {
             <div className='flex items-center gap-1'>
               {allowedActions.includes('reject') && (
                 <Chip
-                  variant='border'
+                  variant='border-shadow'
                   onClick={() => void performAction('reject', { surface: surfaceName })}
                 >
                   Reject all
@@ -119,7 +117,7 @@ export function ConsentBanner() {
               )}
               {allowedActions.includes('accept') && (
                 <Chip
-                  variant='border'
+                  variant='border-shadow'
                   onClick={() => void performAction('accept', { surface: surfaceName })}
                 >
                   Accept all

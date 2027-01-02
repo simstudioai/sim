@@ -1,9 +1,10 @@
 /**
  * @vitest-environment jsdom
  */
-import { act, type ReactNode } from 'react'
+import { act, type ReactNode, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SearchField } from '../search-field/search-field'
 import {
   Modal,
   ModalContent,
@@ -19,7 +20,6 @@ let root: Root | null = null
 let container: HTMLDivElement | null = null
 
 function mount(ui: ReactNode) {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -180,5 +180,64 @@ describe('native-surface modal preparation', () => {
     backgroundInput.dispatchEvent(unblockedKey)
     expect(unblockedKey.defaultPrevented).toBe(false)
     expect(backgroundKeyDown).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Escape in a search field', () => {
+  afterEach(() => {
+    if (root) act(() => root?.unmount())
+    root = null
+    container?.remove()
+    container = null
+    document.body.replaceChildren()
+    document.body.removeAttribute('style')
+  })
+
+  /** A dialog with a search field whose query the field clears on Escape. */
+  function SearchModal({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+    const [query, setQuery] = useState('alex')
+    return (
+      <Modal open onOpenChange={onOpenChange}>
+        <ModalContent srTitle='Search modal'>
+          <SearchField placeholder='Search people…' value={query} onChange={setQuery} />
+        </ModalContent>
+      </Modal>
+    )
+  }
+
+  it('clears a typed query instead of closing, ignores a held repeat, then closes on the next Escape', () => {
+    const onOpenChange = vi.fn()
+    mount(<SearchModal onOpenChange={onOpenChange} />)
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="Search people"]')
+    if (!field) throw new Error('Search field did not render')
+    act(() => field.focus())
+
+    act(() => {
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      )
+    })
+    expect(field.value).toBe('')
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    // Holding the key repeats it: the repeat after the clear must not close the dialog.
+    act(() => {
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+          repeat: true,
+        })
+      )
+    })
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    act(() => {
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      )
+    })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })

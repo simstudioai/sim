@@ -299,9 +299,7 @@ export async function parseOptionalJsonBody(
   }
 }
 
-export function searchParamsToObject(
-  searchParams: URLSearchParams
-): Record<string, string | string[]> {
+function searchParamsToObject(searchParams: URLSearchParams): Record<string, string | string[]> {
   const output: Record<string, string | string[]> = {}
 
   for (const key of new Set(searchParams.keys())) {

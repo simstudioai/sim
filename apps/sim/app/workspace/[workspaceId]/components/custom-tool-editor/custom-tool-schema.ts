@@ -36,18 +36,9 @@ export const SCHEMA_PLACEHOLDER = `{
 
 export const CODE_PLACEHOLDER = 'return schemaVariable + {{environmentVariable}}'
 
-/** Shown when the server rejects a rename — `function.name` is immutable after creation. */
-export const FUNCTION_NAME_LOCKED =
-  'Function name cannot be changed. To use a different name, delete this tool and create a new one.'
-
 /** Delete-confirmation copy, shared by both editing surfaces. */
-export const CUSTOM_TOOL_DELETE_CONFIRM_TEXT = [
-  {
-    text: 'This permanently deletes the tool. Workflows that use it will no longer be able to run it.',
-    error: true,
-  },
-  ' This cannot be undone.',
-] as const
+export const CUSTOM_TOOL_DELETE_CONFIRM_TEXT =
+  'Workflows that use it can no longer run it. This cannot be undone'
 
 /** Validates the shape the executor and providers expect. */
 export function validateCustomToolSchema(schema: string): SchemaValidation {

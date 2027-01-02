@@ -2,24 +2,27 @@
 
 import { useState } from 'react'
 import {
-  Chip,
+  Badge,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipTag,
   toast,
 } from '@sim/emcn'
+import { formatDate } from '@sim/utils/formatting'
 import { RequestAccessModal } from '@/components/access-requests/request-access-action'
 import { requestedForLabel } from '@/components/access-requests/requested-for-field'
 import {
   ACCESS_REQUEST_STATUS_LABELS,
   accessRequestStatusLabel,
 } from '@/components/access-requests/status'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
 import { type AccessGrantedFor, isApprovedWithChange } from '@/lib/access-requests/requested-for'
 import { getAccessRequestTargetKey } from '@/lib/access-requests/targets'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { AccessRequestRecord, AccessRequestScope } from '@/lib/api/contracts/access-requests'
 import {
   useCancelAccessRequest,
@@ -45,11 +48,11 @@ function outcomeText(
   if (!grantedFor) return null
   const forWorkspace =
     grantedFor === 'workspace' || (grantedFor === 'group' && requestedFor === 'workspace')
-  const now = `${forWorkspace ? (workspaceName ?? 'This workspace') : 'You'} can now use ${targetLabel}.`
+  const now = `${forWorkspace ? (workspaceName ?? 'This workspace') : 'You'} can now use ${targetLabel}`
   if (requestedFor === 'workspace' && !forWorkspace && runsStillBlocked)
-    return `${now} Automated runs in ${workspaceName ?? 'this workspace'} still can’t.`
+    return `${now}. Automated runs in ${workspaceName ?? 'this workspace'} still can't`
   return startsRuns
-    ? `${now} If Sim turned your schedule or trigger off, redeploy the workflow to turn it back on.`
+    ? `${now}. If Sim turned your schedule or trigger off, redeploy the workflow to turn it back on`
     : now
 }
 
@@ -60,9 +63,10 @@ interface MyAccessRequestDetailsProps {
 }
 
 export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRequestDetailsProps) {
-  const details = useMyAccessRequests(scope, 0, requestId)
+  const details = useMyAccessRequests(scope, requestId)
   const cancelRequest = useCancelAccessRequest()
-  const request = details.isSuccess ? details.data.requests[0] : undefined
+  const data = readableData(details)
+  const request = data?.requests[0]
   const title = request ? `${request.targetLabel} request` : 'Access request'
   const [requesting, setRequesting] = useState(false)
   const workspaces = useWorkspacesQuery(Boolean(request?.workspaceId))
@@ -106,7 +110,7 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
         !choice.pendingRequestId
     )
 
-  if (details.isSuccess && !request) return null
+  if (data && !request) return null
 
   if (requesting && request && entry)
     return (
@@ -129,46 +133,37 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
     >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
-        {details.isPending && (
-          <p role='status' className='px-2 text-sm text-[var(--text-muted)]'>
-            Loading request...
-          </p>
-        )}
-        {details.isError && (
-          <ChipModalField type='custom' title='Failed to load request'>
-            <p className='text-sm text-[var(--text-muted)]'>{details.error.message}</p>
-            <Chip onClick={() => void details.refetch()}>Try again</Chip>
-          </ChipModalField>
-        )}
+        {details.isPending && <LoadingStatus>Loading request…</LoadingStatus>}
+        {details.isError && <QueryLoadError query={details} fallback="Couldn't load request" />}
         {request && (
           <>
             <div className='flex flex-wrap items-center gap-2 px-2'>
-              <ChipTag variant='gray'>{accessRequestStatusLabel(request)}</ChipTag>
+              <Badge>{accessRequestStatusLabel(request)}</Badge>
               <span className='text-caption text-[var(--text-muted)]'>
-                {new Date(request.createdAt).toLocaleDateString()}
+                {formatDate(new Date(request.createdAt))}
                 {request.filedBy && ` · Filed by ${request.filedBy.name}`}
               </span>
             </div>
             {request.requestedFor !== 'requester' && (
               <ChipModalField type='custom' title='You asked for'>
-                <p className='text-sm break-words text-[var(--text-body)]'>
+                <p className='text-sm break-words text-[var(--text-primary)]'>
                   {requestedForLabel(request.requestedFor, workspaceName)}
                 </p>
               </ChipModalField>
             )}
             {changed && request.grantedFor && (
               <ChipModalField type='custom' title='You got'>
-                <p className='text-sm break-words text-[var(--text-body)]'>
+                <p className='text-sm break-words text-[var(--text-primary)]'>
                   {grantedForLabel(request.grantedFor, workspaceName)}
                 </p>
               </ChipModalField>
             )}
             {outcome && (
-              <p className='px-2 text-sm break-words text-[var(--text-body)]'>{outcome}</p>
+              <p className='px-2 text-sm break-words text-[var(--text-primary)]'>{outcome}</p>
             )}
             {request.reason && (
               <ChipModalField type='custom' title='Reason'>
-                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-body)]'>
+                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
                   {request.reason}
                 </p>
               </ChipModalField>
@@ -182,14 +177,17 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
                     : 'Response'
                 }
               >
-                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-body)]'>
+                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
                   {request.decisionReason}
                 </p>
               </ChipModalField>
             )}
           </>
         )}
-        <ChipModalError>{cancelRequest.error?.message}</ChipModalError>
+        <ChipModalError>
+          {cancelRequest.error &&
+            getUserFacingErrorMessage(cancelRequest.error, "Couldn't cancel request")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
@@ -204,7 +202,7 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
           request?.status === 'pending'
             ? [
                 {
-                  label: cancelRequest.isPending ? 'Cancelling...' : 'Cancel request',
+                  label: cancelRequest.isPending ? 'Cancelling…' : 'Cancel request',
                   disabled: cancelRequest.isPending || details.isFetching,
                   onClick: () =>
                     cancelRequest.mutate(

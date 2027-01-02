@@ -20,8 +20,12 @@ import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { usePathname } from 'next/navigation'
 import { flushSync } from 'react-dom'
+import { OverlayPresence } from '../../hooks/use-overlay-presence'
 import { cn } from '../../lib/cn'
+import { assignRef } from '../../lib/ref'
+import { isClearingSearchField, isSearchFieldTarget } from '../search-field/search-field'
 import { focusFirstTextInput, focusFirstTextInputIn } from './auto-focus'
+import { ModalEditContext } from './edits'
 
 /** Portal geometry follows the visible mobile viewport while the keyboard is open. */
 function attachModalViewport(element: HTMLDivElement | null) {
@@ -59,11 +63,15 @@ function attachModalViewport(element: HTMLDivElement | null) {
 }
 
 /**
- * Shared animation classes for modal transitions.
- * Mirrors the legacy `Modal` component to ensure consistent behavior.
+ * Open/close animation shared by the scrim and the dialog, so both run on the same
+ * strong `ease-out` and the same timing and finish together: 200ms in, 150ms out.
+ * `animation-duration-*` times only the keyframes. `duration-*` would also set a
+ * transition duration, turning the readiness `visibility` flip into a transition
+ * that keeps the dialog hidden when deferred focus runs, so focus would fall to
+ * <body>.
  */
 const ANIMATION_CLASSES =
-  'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:animate-none'
+  'ease-out animation-duration-200 data-[state=closed]:animation-duration-150 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:animate-none'
 
 /**
  * Renderer layers announce themselves before becoming visible so native
@@ -303,6 +311,11 @@ function ModalBodyLockReleaser() {
  */
 const InsideModalContext = React.createContext(false)
 
+/** Whether the caller renders inside a dialog's content (any `ModalContent`, `ChipModal` included). */
+export function useInsideModal(): boolean {
+  return React.useContext(InsideModalContext)
+}
+
 /**
  * Broadcasts {@link ModalContentProps.dismissDisabled} to every dismiss control
  * in the subtree, so a modal states the interlock once on the content rather
@@ -387,6 +400,9 @@ function NativeSurfaceModalGate({ barrierClaimedRef, onReadyChange }: NativeSurf
   return null
 }
 
+/** The dialog scrim: a full-screen dim under every modal, and under the command palette. */
+export const modalScrimClass = 'fixed inset-0 z-[var(--z-modal)] bg-[var(--scrim)]'
+
 interface ModalOverlayProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay> {
   nativeSurfaceBarrierClaimedRef?: React.MutableRefObject<boolean>
   nativeSurfaceReady?: boolean
@@ -418,7 +434,7 @@ const ModalOverlay = React.forwardRef<
       <DialogPrimitive.Overlay
         ref={ref}
         className={cn(
-          'fixed inset-0 z-[var(--z-modal)] bg-black/10 backdrop-blur-[2px]',
+          modalScrimClass,
           ANIMATION_CLASSES,
           !nativeSurfaceReady && 'data-[state=open]:[animation-play-state:paused]',
           className
@@ -446,15 +462,15 @@ const ModalOverlay = React.forwardRef<
 ModalOverlay.displayName = 'ModalOverlay'
 
 /**
- * Modal size variants with responsive viewport-based sizing.
- * Each size uses viewport units with sensible min/max constraints.
+ * Modal size variants with responsive viewport-based sizing: the platform's
+ * 440 / 560 / 760px dialogs, plus 800px and the 1200px dashboard width.
  */
 const MODAL_SIZES = {
-  sm: 'w-[90vw] max-w-[440px]',
-  md: 'w-[90vw] max-w-[500px]',
-  lg: 'w-[90vw] max-w-[600px]',
-  xl: 'w-[90vw] max-w-[800px]',
-  full: 'w-[95vw] max-w-[1200px]',
+  sm: 'w-[90vw] max-w-110',
+  md: 'w-[90vw] max-w-140',
+  lg: 'w-[90vw] max-w-190',
+  xl: 'w-[90vw] max-w-200',
+  full: 'w-[95vw] max-w-300',
 } as const
 
 export type ModalSize = keyof typeof MODAL_SIZES
@@ -463,15 +479,10 @@ interface ModalContentProps extends React.ComponentPropsWithoutRef<typeof Dialog
   /** Backdrop styling for specialized surfaces such as media viewers. */
   overlayClassName?: string
   /**
-   * Whether to show the close button
-   * @default true
-   */
-  showClose?: boolean
-  /**
    * Modal size variant with responsive viewport-based sizing.
    * - sm: max 440px (dialogs, confirmations)
-   * - md: max 500px (default, forms)
-   * - lg: max 600px (content-heavy modals)
+   * - md: max 560px (default, forms)
+   * - lg: max 760px (content-heavy modals)
    * - xl: max 800px (complex editors)
    * - full: max 1200px (dashboards, large content)
    *
@@ -482,22 +493,10 @@ interface ModalContentProps extends React.ComponentPropsWithoutRef<typeof Dialog
    */
   size?: ModalSize
   /**
-   * Strips the modal's default visual chrome (background, ring, rounded
-   * corners, overflow clip) so a custom surface nested inside can fully own
-   * its appearance. Useful when wrapping a self-styled panel like
-   * `ChipModal`. Modal mechanics (overlay, focus trap, ESC, animations)
-   * remain intact.
-   *
-   * When `bare` is `true`, pass `srTitle` to keep the dialog accessible —
-   * there's no visible header providing a title.
-   * @default false
-   */
-  bare?: boolean
-  /**
-   * Screen-reader-only title rendered as a hidden `DialogPrimitive.Title`.
-   * Pair with `bare` to satisfy Radix's accessibility contract when no
-   * visible header title is rendered. Without it, Radix's focus management
-   * can fall into states where the dialog can't be re-opened cleanly.
+   * Screen-reader-only title rendered as a hidden `DialogPrimitive.Title`, which
+   * Radix's accessibility contract needs: the content draws no header of its own.
+   * Without it, Radix's focus management can fall into states where the dialog
+   * can't be re-opened cleanly.
    */
   srTitle?: string
   /**
@@ -514,8 +513,9 @@ interface ModalContentProps extends React.ComponentPropsWithoutRef<typeof Dialog
 }
 
 /**
- * Modal content component with overlay and styled container.
- * Main container that can hold sidebar, header, tabs, and footer.
+ * The dialog's mechanics (overlay, centering, focus trap, Escape, animations) with
+ * no visual chrome of its own: the surface nested inside (`ChipModal`, `Lightbox`)
+ * owns the background, edge and radius.
  */
 const ModalContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
@@ -526,9 +526,7 @@ const ModalContent = React.forwardRef<
       className,
       overlayClassName,
       children,
-      showClose = true,
       size = 'md',
-      bare = false,
       srTitle,
       dismissDisabled = false,
       style,
@@ -556,8 +554,7 @@ const ModalContent = React.forwardRef<
     const setContentRef = React.useCallback(
       (node: React.ElementRef<typeof DialogPrimitive.Content> | null) => {
         contentRef.current = node
-        if (typeof ref === 'function') ref(node)
-        else if (ref) ref.current = node
+        assignRef(ref, node)
       },
       [ref]
     )
@@ -623,15 +620,11 @@ const ModalContent = React.forwardRef<
         >
           <DialogPrimitive.Content
             ref={setContentRef}
+            aria-modal='true'
             className={cn(
-              'pointer-events-auto flex max-h-[84vh] flex-col text-small max-md:max-h-[calc(var(--modal-viewport-height,100dvh)_-_2rem)]',
-              !bare &&
-                'overflow-hidden rounded-xl bg-[var(--bg)] ring-[length:var(--border-width)] ring-foreground/10',
+              'pointer-events-auto flex max-h-[84vh] flex-col text-control max-md:max-h-[calc(var(--modal-viewport-height,100dvh)_-_2rem)]',
               ANIMATION_CLASSES,
-              // Times only the open/close animation. `duration-200` would also set a transition
-              // duration, turning the readiness `visibility` flip into a transition that keeps the
-              // dialog hidden when deferred focus runs, so focus would fall to <body>.
-              'animation-duration-200 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
+              'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
               !nativeSurfaceReady && 'data-[state=open]:[animation-play-state:paused]',
               MODAL_SIZES[size],
               className
@@ -642,8 +635,12 @@ const ModalContent = React.forwardRef<
             }}
             onEscapeKeyDown={(e) => {
               // Radix reads `defaultPrevented`; stopPropagation alone would not block it.
-              if (dismissDisabled) e.preventDefault()
-              e.stopPropagation()
+              const clearingSearch = isClearingSearchField(e.target)
+              // A held Escape that just cleared the field must not go on to close the dialog.
+              const heldInSearch = e.repeat && isSearchFieldTarget(e.target)
+              if (dismissDisabled || clearingSearch || heldInSearch) e.preventDefault()
+              // A clearing Escape still has to reach the search field, which empties its query.
+              if (!clearingSearch) e.stopPropagation()
               onEscapeKeyDown?.(e)
             }}
             onInteractOutside={(e) => {
@@ -679,12 +676,13 @@ const ModalContent = React.forwardRef<
             data-native-surface-occlusion='modal'
           >
             <ModalBodyLockReleaser />
+            <OverlayPresence />
             {srTitle ? (
               <DialogPrimitive.Title className='sr-only'>{srTitle}</DialogPrimitive.Title>
             ) : null}
             <InsideModalContext.Provider value={true}>
               <ModalDismissDisabledContext.Provider value={dismissDisabled}>
-                {children}
+                <ModalEditContext.Provider value={null}>{children}</ModalEditContext.Provider>
               </ModalDismissDisabledContext.Provider>
             </InsideModalContext.Provider>
           </DialogPrimitive.Content>

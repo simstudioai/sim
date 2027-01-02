@@ -227,7 +227,7 @@ async function describeUnacceptedSync(connectorId: string, base: SyncClaimBase):
     .where(eq(knowledgeConnector.id, connectorId))
     .limit(1)
 
-  if (!row) return 'Connector no longer exists'
+  if (!row) return 'Connector not found'
   if (row.detachedAt) return 'Connector has been removed'
   if (row.archivedAt || row.deletedAt) return 'Connector has been archived or deleted'
   if (row.status !== 'syncing' && !isLockableConnectorStatus(row.status)) {
@@ -343,7 +343,7 @@ export async function dispatchSync(
   const row = connectorRows[0]
   if (!row) {
     logger.warn('Skipping sync dispatch: connector not found', { connectorId, requestId })
-    return { queued: false, reason: 'Connector no longer exists' }
+    return { queued: false, reason: 'Connector not found' }
   }
   if (!requiresConnectorIndexing(row.isSearchIndex))
     return { queued: false, reason: 'This source is searched live and does not require indexing.' }

@@ -355,7 +355,7 @@ describe('resolveWorkspaceSandbox', () => {
         workspaceId: 'ws-other',
         sandboxId: 'sbx-1',
       })
-    ).rejects.toThrow(/no longer exists in this workspace/)
+    ).rejects.toThrow(/was not found in this workspace/)
   })
 
   it('rejects a language mismatch instead of installing the wrong dependency set', async () => {

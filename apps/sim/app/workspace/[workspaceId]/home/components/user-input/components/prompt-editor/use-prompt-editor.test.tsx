@@ -634,11 +634,11 @@ function renderSubmittingEditor() {
       return latest
     },
     rerender,
-    enter: () =>
+    enter: (init: KeyboardEventInit = {}) =>
       act(() => {
         container
           .querySelector('textarea')
-          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...init }))
       }),
     unmount: () => {
       workspaceSkills.current = { data: [], isLoading: false, failureCount: 0 }
@@ -688,6 +688,20 @@ it.each([
     act(() => view.editor().setValue(text, { chipify: false }))
     view.enter()
     expect(view.onSubmit).toHaveBeenCalledTimes(sent ? 1 : 0)
+  } finally {
+    view.unmount()
+  }
+})
+
+it('keeps the Enter that commits an IME composition from sending, as Safari reports it', () => {
+  const view = renderSubmittingEditor()
+  try {
+    act(() => view.editor().setValue('にほんご', { chipify: false }))
+    view.enter({ isComposing: true })
+    view.enter({ keyCode: 229 })
+    expect(view.onSubmit).not.toHaveBeenCalled()
+    view.enter()
+    expect(view.onSubmit).toHaveBeenCalledOnce()
   } finally {
     view.unmount()
   }

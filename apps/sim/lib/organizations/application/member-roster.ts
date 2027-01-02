@@ -35,6 +35,7 @@ import {
   type OrganizationOperation,
 } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { compareCodePoints } from '@/lib/core/utils/collation'
 import {
   type OrganizationRoster,
   type RosterMember,
@@ -71,11 +72,11 @@ export const readOrganizationRosterMemberOperation = defineOrganizationOperation
 interface ReadOrganizationRosterInput {
   organizationId: string
   /**
-   * Reads one page of people (members and, for admins, outside collaborators) in email order.
+   * Reads one page of people (members and, for admins, outside collaborators) in name order.
    * Absent reads the whole roster, as the Assistant settings tools do.
    */
   limit?: number
-  /** The `[email]` keyset of the last person on the previous page. */
+  /** The `[name, email]` keyset of the last person on the previous page. */
   cursorKeys?: CursorKey[]
   /** Matches a person's or invitee's name or email. */
   search?: string
@@ -90,8 +91,25 @@ type OrganizationRosterResult = OrganizationRoster & {
   nextCursorKeys: CursorKey[] | null
 }
 
-/** Byte-order email, so the SQL order and the cursor agree with {@link compareStrings}. */
+/**
+ * Byte-order name as the roster shows it (the email for someone with none), then email, so the SQL
+ * order and the cursor agree with {@link comparePeople}.
+ */
+const nameOrder = sql<string>`coalesce(nullif(${user.name}, ''), ${user.email}) COLLATE "C"`
 const emailOrder = sql<string>`${user.email} COLLATE "C"`
+
+interface RosterCursor {
+  name: string
+  email: string
+}
+
+/** The roster's order, matching {@link nameOrder} then {@link emailOrder}. */
+function comparePeople(left: { name: string; email: string }, right: typeof left): number {
+  return (
+    compareCodePoints(left.name || left.email, right.name || right.email) ||
+    compareCodePoints(left.email, right.email)
+  )
+}
 
 function liveOrganizationWorkspace(organizationId: string) {
   return and(
@@ -104,12 +122,12 @@ function liveOrganizationWorkspace(organizationId: string) {
 /** A team workspace: neither a member's own nor retired when its member left. */
 const isTeamWorkspace = sql<boolean>`(${workspace.memberUserId} is null and ${workspace.retiredAt} is null)`
 
-function readAfterEmail(cursorKeys: CursorKey[] | undefined): string | undefined {
+function readAfter(cursorKeys: CursorKey[] | undefined): RosterCursor | undefined {
   if (!cursorKeys) return undefined
-  const [email] = cursorKeys
-  if (cursorKeys.length !== 1 || typeof email !== 'string')
+  const [name, email] = cursorKeys
+  if (cursorKeys.length !== 2 || typeof name !== 'string' || typeof email !== 'string')
     throw new OrchestrationError('validation', 'cursor does not match the roster order')
-  return email
+  return { name, email }
 }
 
 interface ScopedWorkspace {
@@ -122,7 +140,7 @@ interface ScopedWorkspace {
 
 interface PageWindow {
   limit?: number
-  afterEmail?: string
+  after?: RosterCursor
   search?: string
   /** Only this person. */
   userId?: string
@@ -149,7 +167,9 @@ function canOpenWorkspace(scoped: ScopedWorkspace): SQL | undefined {
 function windowFilter(window: PageWindow): SQL | undefined {
   return and(
     memberSearch(window.search),
-    window.afterEmail === undefined ? undefined : gt(emailOrder, window.afterEmail),
+    window.after === undefined
+      ? undefined
+      : sql`(${nameOrder}, ${emailOrder}) > (${window.after.name}, ${window.after.email})`,
     window.userId === undefined ? undefined : eq(user.id, window.userId),
     window.workspace === undefined ? undefined : canOpenWorkspace(window.workspace)
   )
@@ -208,7 +228,7 @@ function readMemberRows(organizationId: string, window: PageWindow) {
     .from(member)
     .innerJoin(user, eq(member.userId, user.id))
     .where(and(eq(member.organizationId, organizationId), windowFilter(window)))
-    .orderBy(asc(emailOrder))
+    .orderBy(asc(nameOrder), asc(emailOrder))
   return window.limit === undefined ? query : query.limit(window.limit + 1)
 }
 
@@ -229,7 +249,7 @@ function readExternalRows(organizationId: string, window: PageWindow) {
     .leftJoin(member, and(eq(member.userId, user.id), eq(member.organizationId, organizationId)))
     .where(and(eq(permissions.entityType, 'workspace'), isNull(member.id), windowFilter(window)))
     .groupBy(user.id)
-    .orderBy(asc(emailOrder))
+    .orderBy(asc(nameOrder), asc(emailOrder))
   return window.limit === undefined ? query : query.limit(window.limit + 1)
 }
 
@@ -510,13 +530,13 @@ async function readRoster(
 
   const window: PageWindow = {
     limit: input.limit,
-    afterEmail: readAfterEmail(input.cursorKeys),
+    after: readAfter(input.cursorKeys),
     search: input.search,
     userId: input.userId,
     workspace: scopedWorkspace,
   }
   const isPaged = window.limit !== undefined
-  const isFirstPage = window.afterEmail === undefined
+  const isFirstPage = window.after === undefined
   const isScoped = input.userId !== undefined || scopedWorkspace !== undefined
   const now = new Date()
 
@@ -528,11 +548,12 @@ async function readRoster(
   const people = [
     ...memberRows.map((row) => ({ ...row, kind: 'member' as const })),
     ...externalRows.map((row) => ({ ...row, kind: 'external' as const })),
-  ].sort((left, right) => compareStrings(left.email, right.email))
+  ].sort(comparePeople)
   const hasMore = window.limit !== undefined && people.length > window.limit
   const page = hasMore ? people.slice(0, window.limit) : people
   const lastPerson = page.at(-1)
-  const nextCursorKeys = hasMore && lastPerson ? [lastPerson.email] : null
+  const nextCursorKeys =
+    hasMore && lastPerson ? [lastPerson.name || lastPerson.email, lastPerson.email] : null
 
   const pageUserIds = isPaged || isScoped ? page.map((person) => person.userId) : undefined
   const [
@@ -638,7 +659,7 @@ async function readRoster(
  * The organization's people for its member settings: members, and for owners and admins also
  * outside collaborators, pending invitations, and the workspaces they can open.
  *
- * With `limit` it reads one email-ordered page of people and only their grants; invitations,
+ * With `limit` it reads one name-ordered page of people and only their grants; invitations,
  * workspaces and `memberTotal` come on the first page only. Without it, the whole roster. With
  * `workspaceId`, only that workspace's people and invitations, without `memberTotal`. Either way
  * a read never writes.

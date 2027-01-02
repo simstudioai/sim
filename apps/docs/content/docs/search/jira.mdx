@@ -7,8 +7,8 @@ Jira Search finds Jira Cloud issues with your personal OAuth grant. It uses **Me
 
 ## Connect
 
-1. An admin adds **Jira** in **Settings → Sources → Add source**.
-2. Each teammate selects **Integrations → Jira → Connect** and authorizes their Atlassian account.
+1. An admin adds **Jira** in **Settings → Search sources → Add source**.
+2. Each teammate opens **Connect**, chooses **Jira**, selects **Connect**, and authorizes their Atlassian account.
 3. Search a known issue, or ask Sim about it.
 
 No project setup or indexing is needed. Self-hosted deployments configure their own OAuth app [below](#self-hosted-operator-setup).
@@ -21,13 +21,13 @@ Search returns summaries and descriptions. Reads fetch the issue and its comment
 
 Search checks up to four accessible sites by default. A native query can select a cloud site ID and follow its continuation cursor. Attachments are not searched.
 
-Search and reads never edit issues. When integration actions are enabled, **Search → Assistant** can create or update issues, add comments, and create sprints with your connected account. These writes ask for [review](/search/ask-questions#review-actions) by default.
+Search and reads never edit issues. When integration actions are enabled, **Home → Assistant** can create or update issues, add comments, and create sprints with your connected account. These writes ask for [review](/search/ask-questions#review-actions) by default.
 
 ## Troubleshooting
 
 | Problem | Check |
 | --- | --- |
-| Jira missing | Ask an admin to add it in **Sources**. |
+| Jira missing | Ask an admin to add it in **Settings → Search sources**. |
 | Issue missing | Check the connected account's access, issue security, project permissions, site, and JQL. |
 | Project visible, issues unavailable | Check app-access/data-security restrictions; project visibility does not grant issue access. |
 | **Reconnect** needed | Authorize the intended account with requested scopes. |

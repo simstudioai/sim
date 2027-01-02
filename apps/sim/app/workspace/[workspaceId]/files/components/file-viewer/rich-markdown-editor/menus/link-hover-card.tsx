@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
-import { cn, MENU_STYLES, useCopyToClipboard } from '@sim/emcn'
-import { Check, Duplicate, Pencil, Unlink } from '@sim/emcn/icons'
+import { cn, MENU_STYLES, OverflowText, textLinkClass, toast, useCopyToClipboard } from '@sim/emcn'
+import { Check, Link, Pencil, Unlink } from '@sim/emcn/icons'
 import { getMarkRange } from '@tiptap/core'
 import { type Editor, useEditorState } from '@tiptap/react'
 import { createPortal } from 'react-dom'
@@ -189,7 +189,9 @@ export function LinkHoverCard({ editor, onOpenLink }: LinkHoverCardProps) {
       onMouseLeave={scheduleHide}
       onFocus={cancelHide}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) dismiss()
+        // Focus that goes nowhere is no departure: Safari gives a clicked button none, and the
+        // window loses it while a link is copied from another app.
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) dismiss()
       }}
       className={cn(
         MENU_STYLES.surface,
@@ -210,7 +212,13 @@ export function LinkHoverCard({ editor, onOpenLink }: LinkHoverCardProps) {
               editor.commands.focus()
             }}
           />
-          <ToolbarButton icon={Check} label='Apply link' disabled={!canEdit} onClick={commitEdit} />
+          <ToolbarButton
+            icon={Check}
+            label='Apply link'
+            disabled={!canEdit}
+            disabledReason='File is read-only'
+            onClick={commitEdit}
+          />
         </>
       ) : (
         <>
@@ -230,21 +238,22 @@ export function LinkHoverCard({ editor, onOpenLink }: LinkHoverCardProps) {
                 dismiss()
               }}
               rel='noopener noreferrer'
-              title={rawHref}
-              className='max-w-[260px] truncate px-2 text-small text-[var(--text-body)] hover:underline'
+              className={cn('max-w-65 min-w-0 px-2 text-sm', textLinkClass)}
             >
-              {rawHref}
+              <OverflowText label={rawHref} focusTarget='nearest-interactive' />
             </a>
           ) : (
-            <span className='max-w-[260px] truncate px-2 text-small text-[var(--text-muted)]'>
-              {rawHref}
+            <span className='max-w-65 min-w-0 px-2 text-sm text-[var(--text-muted)]'>
+              <OverflowText label={rawHref} />
             </span>
           )}
           <ToolbarButton
-            icon={copied ? Check : Duplicate}
+            icon={copied ? Check : Link}
             label={copied ? 'Copied' : 'Copy link'}
             onClick={() => {
-              void copy(rawHref)
+              void copy(rawHref).then((copiedLink) => {
+                if (!copiedLink) toast.error("Couldn't copy link")
+              })
             }}
           />
           {canEdit && <ToolbarButton icon={Pencil} label='Edit link' onClick={startEdit} />}

@@ -3,7 +3,7 @@
 import { useId, useState } from 'react'
 import { SIM_LINK_NAME_MAX_LENGTH } from '@sim/browser-extension-protocol'
 import {
-  Checkbox,
+  CheckboxRow,
   ChipModal,
   ChipModalBody,
   ChipModalDescription,
@@ -11,10 +11,11 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  toast,
 } from '@sim/emcn'
-import { SIM_DOCS_URL } from '@sim/utils/site'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import type { SimLink, SimLinkBody } from '@/lib/api/contracts/sim-links'
+import { simLinkUrl } from '@/lib/navigation/paths'
 import {
   isVariableSimLinkUrl,
   SIM_LINK_DESCRIPTION_MAX_LENGTH,
@@ -22,15 +23,11 @@ import {
   simLinkFieldsSchema,
   toSimLinkName,
 } from '@/lib/sim-links/validation'
+import { SIM_LINK_ACCESS_LABELS } from '@/app/o/[organizationId]/links/columns'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useCreateSimLink, useUpdateSimLink } from '@/hooks/queries/sim-links'
 
 type Field = 'name' | 'url' | 'defaultUrl' | 'description'
-
-const SIM_LINKS_DOCS_URL = `${SIM_DOCS_URL}/search/sim-links`
-
-function openDocs() {
-  window.open(SIM_LINKS_DOCS_URL, '_blank', 'noopener,noreferrer')
-}
 
 interface SimLinkModalProps {
   organizationId: string
@@ -41,8 +38,14 @@ interface SimLinkModalProps {
   initialName?: string
   /** Prefills the destination of a new link, such as a search result's address. */
   initialUrl?: string
+  /** Names the organization where no page chrome does, as in the extension's popup. */
   organizationName?: string
   onSaved?: () => void
+}
+
+/** Copies the full address of `sim/{name}`, with a toast saying whether it worked. */
+export function copySimLink(name: string): Promise<boolean> {
+  return copyWithToast(simLinkUrl(window.location.origin, name), 'link')
 }
 
 function draftOf(link: SimLink | undefined, initialName = '', initialUrl = ''): SimLinkBody {
@@ -83,6 +86,16 @@ export function SimLinkModal({
     if (mutation.isError) mutation.reset()
   }
 
+  const announceCreated = (name: string) => {
+    toast.success('Link created', {
+      action: {
+        label: 'Copy link',
+        onClick: () => void copySimLink(name),
+      },
+    })
+    onClose()
+  }
+
   const save = () => {
     const parsed = simLinkFieldsSchema.safeParse({
       ...draft,
@@ -97,11 +110,15 @@ export function SimLinkModal({
       return
     }
     if (link) update.mutate({ linkId: link.id, body: parsed.data }, { onSuccess: onClose })
-    else create.mutate(parsed.data, { onSuccess: onSaved ?? onClose })
+    else
+      create.mutate(parsed.data, {
+        onSuccess: onSaved ?? (() => announceCreated(parsed.data.name)),
+      })
   }
 
-  const title = link ? `Edit ${link.name}` : 'New link'
-  const [actionLabel, pendingLabel] = link ? ['Save', 'Saving'] : ['Create', 'Creating']
+  const missingRequired = !draft.url.trim() || !draft.name.trim()
+  const title = link ? `Edit ${link.name}` : 'Create link'
+  const [actionLabel, pendingLabel] = link ? ['Save', 'Saving…'] : ['Create', 'Creating…']
 
   return (
     <ChipModal
@@ -113,7 +130,7 @@ export function SimLinkModal({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {organizationName && (
-          <ChipModalDescription>Create this link in {organizationName}.</ChipModalDescription>
+          <ChipModalDescription>Create this link in {organizationName}</ChipModalDescription>
         )}
         <ChipModalField
           type='input'
@@ -136,7 +153,7 @@ export function SimLinkModal({
             value={draft.defaultUrl ?? ''}
             onChange={(value) => change('defaultUrl', value || null)}
             error={errors.defaultUrl}
-            hint={`Opens when no value fills ${SIM_LINK_VARIABLE}.`}
+            hint={`Opens when ${SIM_LINK_VARIABLE} is empty`}
           />
         )}
         <ChipModalField
@@ -146,15 +163,20 @@ export function SimLinkModal({
           required
           placeholder='handbook'
           maxLength={SIM_LINK_NAME_MAX_LENGTH}
+          hint={`Opens at sim/${draft.name || 'handbook'}`}
           value={draft.name}
           onChange={(value) => change('name', toSimLinkName(value))}
-          error={errors.name ?? (nameTaken ? mutation.error?.message : undefined)}
+          error={
+            errors.name ??
+            (nameTaken
+              ? getUserFacingErrorMessage(mutation.error, 'A link with this name already exists')
+              : undefined)
+          }
         />
         <ChipModalField
           type='input'
           disabled={mutation.isPending}
           title='Description'
-          placeholder='What is this link for?'
           maxLength={SIM_LINK_DESCRIPTION_MAX_LENGTH}
           value={draft.description ?? ''}
           onChange={(value) => change('description', value)}
@@ -163,47 +185,52 @@ export function SimLinkModal({
         <ChipModalField
           type='custom'
           title='Access'
-          hint={
-            canManage ? undefined : 'Only the creator or an organization admin can change access.'
-          }
+          hint={canManage ? undefined : 'Only the creator or an admin can change access'}
         >
           {(aria) => (
-            <div className='flex flex-col gap-2'>
-              <label htmlFor={unlistedId} className='flex cursor-pointer items-center gap-2'>
-                <Checkbox
-                  id={unlistedId}
-                  checked={draft.unlisted}
-                  aria-describedby={aria['aria-describedby']}
-                  disabled={!canManage || mutation.isPending}
-                  onCheckedChange={(checked) => change('unlisted', checked === true)}
-                />
-                <span className='text-small text-[var(--text-primary)]'>
-                  Hide from the Links page
+            <div className='flex flex-col'>
+              <CheckboxRow
+                bleed
+                id={unlistedId}
+                checked={draft.unlisted}
+                aria-describedby={aria['aria-describedby']}
+                disabled={!canManage || mutation.isPending}
+                onCheckedChange={(checked) => change('unlisted', checked === true)}
+              >
+                <span className='text-sm text-[var(--text-primary)]'>
+                  {SIM_LINK_ACCESS_LABELS.unlisted}
                 </span>
-              </label>
-              <label htmlFor={restrictEditId} className='flex cursor-pointer items-center gap-2'>
-                <Checkbox
-                  id={restrictEditId}
-                  checked={draft.restrictEdit}
-                  aria-describedby={aria['aria-describedby']}
-                  disabled={!canManage || mutation.isPending}
-                  onCheckedChange={(checked) => change('restrictEdit', checked === true)}
-                />
-                <span className='text-small text-[var(--text-primary)]'>
-                  Only the creator and admins can edit
+              </CheckboxRow>
+              <CheckboxRow
+                bleed
+                id={restrictEditId}
+                checked={draft.restrictEdit}
+                aria-describedby={aria['aria-describedby']}
+                disabled={!canManage || mutation.isPending}
+                onCheckedChange={(checked) => change('restrictEdit', checked === true)}
+              >
+                <span className='text-sm text-[var(--text-primary)]'>
+                  {SIM_LINK_ACCESS_LABELS.restrictEdit}
                 </span>
-              </label>
+              </CheckboxRow>
             </div>
           )}
         </ChipModalField>
-        <ChipModalError>{nameTaken ? undefined : mutation.error?.message}</ChipModalError>
+        <ChipModalError>
+          {mutation.error &&
+            !nameTaken &&
+            getUserFacingErrorMessage(
+              mutation.error,
+              link ? "Couldn't save link" : "Couldn't create link"
+            )}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
-        secondaryActions={[{ label: 'Learn more', onClick: openDocs }]}
         primaryAction={{
           label: mutation.isPending ? pendingLabel : actionLabel,
-          disabled: mutation.isPending,
+          disabled: mutation.isPending || missingRequired,
+          disabledReason: missingRequired ? 'Destination URL and name are required' : undefined,
           onClick: save,
         }}
       />

@@ -4,7 +4,7 @@
  * The field against the real workflow and sub-block stores. Only the transfer itself, the
  * collaborative socket, and the picker's reads are replaced.
  */
-import { act, type ComponentProps } from 'react'
+import { act, type ComponentProps, type ReactNode } from 'react'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import {
   apiClientRequestMock,
@@ -24,6 +24,9 @@ vi.mock('@sim/emcn', () => ({
     <button {...props} />
   ),
   Combobox: () => null,
+  OverflowText: ({ label, children }: { label: string; children?: ReactNode }) => (
+    <span>{children ?? label}</span>
+  ),
 }))
 vi.mock('@sim/emcn/icons', () => emcnIconsMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
@@ -161,7 +164,7 @@ describe('FileUpload', () => {
     await act(async () => upload.reject(new Error('Connection lost')))
 
     expect(storedValue()).toEqual(EXISTING)
-    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith('Failed to upload files', {
+    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith("Couldn't upload files", {
       description: 'new.pdf: Connection lost',
     })
   })
@@ -192,10 +195,9 @@ describe('FileUpload', () => {
     await act(async () => upload.resolve(uploadResult('new.pdf')))
 
     expect(useSubBlockStore.getState().workflowValues['wf-2']).toBeUndefined()
-    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith(
-      'Uploaded files were not added to the block',
-      { description: 'Select them from your workspace files: new.pdf' }
-    )
+    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith("Couldn't add files to block", {
+      description: 'Select them from your workspace files: new.pdf',
+    })
   })
 
   it('does not report a tool file as added once the tool editor has closed', async () => {
@@ -223,10 +225,9 @@ describe('FileUpload', () => {
     await act(async () => upload.resolve(uploadResult('slow.pdf')))
 
     expect(storedValue()).toEqual(picked)
-    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith(
-      'Uploaded files were not added to the block',
-      { description: 'Select them from your workspace files: slow.pdf' }
-    )
+    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith("Couldn't add files to block", {
+      description: 'Select them from your workspace files: slow.pdf',
+    })
   })
 
   it('takes a file off the field before deleting it from storage', async () => {

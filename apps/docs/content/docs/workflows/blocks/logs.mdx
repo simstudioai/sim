@@ -14,24 +14,24 @@ Name the query block **Find Runs** and the detail block **Details** so the refer
 3. Inside the loop, use **Get Run Details** with `<loop.currentItem>` as **Run ID**.
 4. Inspect `<details.traceSpans>` or pass the protected trace to an Agent for diagnosis.
 
-A [Sim trigger](/workflows/triggers/sim) can supply a `runId` directly, so you can skip the query when handling a specific run event.
+A [Sim trigger](/workflows/triggers/sim) can supply a `runId` directly, so the query can be skipped when handling a specific run event.
 
 ## Configuration
 
 ### Query logs
 
-Returns matching run IDs. Newest first is the default order.
+Returns matching run IDs, newest first by default. **Start Date**, **End Date**, cost, duration, and sort fields are under **Additional fields**.
 
 | Field | Behavior |
 | --- | --- |
-| **Workflows** | Select workflows, or leave empty for all. Advanced mode accepts comma-separated IDs. |
+| **Workflows** | Select workflows, or leave empty for all. **Switch to manual ID** to enter comma-separated IDs. |
 | **Status** | Filter by `info`, `error`, `running`, `pending`, or `cancelled`; leave empty for all. |
-| **Triggers** | Select trigger types, or leave empty for all. Advanced mode accepts comma-separated types such as `api`, `schedule`, or `slack`. |
-| **Time Range** | All time or a preset from 30 minutes to 30 days. Advanced **Start Date** and **End Date** accept ISO timestamps. |
-| **Cost** | Compare cost with a credit threshold, such as at least 10 credits. |
-| **Duration** | Compare duration with a threshold in milliseconds. |
+| **Triggers** | Select trigger types, or leave empty for all. **Switch to manual ID** to enter comma-separated types such as `api`, `schedule`, or `slack`. |
+| **Time Range** | All time or a preset from 30 minutes to 30 days. **Start Date** and **End Date** accept ISO timestamps. |
+| **Cost Comparison** / **Cost (credits)** | Compare cost with a credit threshold, such as at least 10 credits. |
+| **Duration Comparison** / **Duration (ms)** | Compare duration with a threshold in milliseconds. |
 | **Limit** | Maximum IDs returned: default 100, maximum 200. |
-| **Sort By** / **Sort Order** | Advanced sorting by date, duration, cost, or status, ascending or descending. |
+| **Sort By** / **Sort Order** | Sort by date, duration, cost, or status, ascending or descending. |
 
 ### Get run details
 

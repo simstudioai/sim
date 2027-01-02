@@ -1,10 +1,21 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Button, ChipInput, cn, toast, writeTextToClipboard } from '@sim/emcn'
-import { Duplicate, Search, X } from '@sim/emcn/icons'
+import {
+  Button,
+  cn,
+  DetailsPanelHeader,
+  EmptyLine,
+  SearchField,
+  toast,
+  useCopyToClipboard,
+} from '@sim/emcn'
+import { Check, Duplicate } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { Meeting, TranscriptLine } from '@/lib/api/contracts/meetings'
 import {
   type LiveTranscript,
@@ -20,34 +31,42 @@ import {
   transcriptText,
   type Voices,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
-import { TranscriptList } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-list'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
-import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
+import {
+  TIMESTAMP_COLUMN,
+  TranscriptList,
+} from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-list'
 import { isInProgress, useMeetingTranscript } from '@/hooks/queries/meetings'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 
 const logger = createLogger('MeetingTranscript')
 
 const UNAVAILABLE = {
-  imported: 'This meeting was imported without a transcript',
+  imported: 'Imported without a transcript',
   sharing_off: "Your organization doesn't share transcripts",
-  retention: 'This transcript has been deleted',
+  retention: 'Transcript deleted by your retention policy',
 } as const
 
 const TRACKS = ['me', 'others'] as const
 
+/**
+ * The transcript's inline gutter: in a side panel, the `DetailsPanelHeader` title's line (12px, 14px
+ * on a touch phone); as a page's own column (the meeting window), the page header's 16px.
+ */
+const GUTTER_CLASS = { panel: 'px-3 max-md:pointer-coarse:px-3.5', page: 'px-4' } as const
+
 interface BeingSaidProps {
   partials: LiveTranscript['partials']
   voices: Voices
+  gutterClass: string
 }
 
 /** The words of a line that isn't finished yet. */
-function BeingSaid({ partials, voices }: BeingSaidProps) {
+function BeingSaid({ partials, voices, gutterClass }: BeingSaidProps) {
   return TRACKS.map(
     (track) =>
       partials[track] && (
-        <div key={track} className='flex gap-3 px-4 pt-2 pb-1'>
-          <span aria-hidden className='w-14 shrink-0' />
+        <div key={track} className={cn('flex gap-3 pt-2 pb-1', gutterClass)}>
+          <span aria-hidden className={TIMESTAMP_COLUMN} />
           <div className='min-w-0 flex-1'>
             <p className='text-caption leading-5 text-[var(--text-muted)]'>
               {speakerName({ track, speakerLabel: null }, voices)}
@@ -82,12 +101,16 @@ export function TranscriptPanel({
   heard,
 }: TranscriptPanelProps) {
   const transcript = useMeetingTranscript(organizationId, meeting)
-  const { data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage, refetch } = transcript
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = transcript
+  const loadBlocked = isBlockingQueryError(transcript)
+  const data = loadBlocked ? undefined : transcript.data
   const [search, setSearch] = useState('')
   const [copying, setCopying] = useState(false)
+  const { copied, copy: copyText } = useCopyToClipboard()
 
   const query = search.trim()
   const voices = useMemo(() => meetingVoices(meeting), [meeting])
+  const gutterClass = GUTTER_CLASS[onClose ? 'panel' : 'page']
   const live = heard !== undefined
   const stored = useMemo(() => data?.pages.flatMap((page) => page.lines) ?? [], [data])
   const { lines: heardLines, speakers, partials } = heard ?? NOTHING_HEARD
@@ -107,9 +130,12 @@ export function TranscriptPanel({
   const needsMore = live || query !== '' || (line !== null && line > lastSeq)
   const searching = query !== '' && hasNextPage && !isFetchNextPageError
   /** Why lines are missing from what is shown, as a failed check for changes to them is not. */
-  const missingError =
-    data === undefined || (isFetchNextPageError && (live || query !== '')) ? transcript.error : null
-  const readMissing = () => void (data === undefined ? refetch() : fetchNextPage())
+  const missingError = isFetchNextPageError && (live || query !== '') ? transcript.error : null
+  /** A failed re-read while recording is a check for changes, which runs again on its own. */
+  const refetchError =
+    loadBlocked || (!isFetchNextPageError && !isInProgress(meeting.status))
+      ? transcript.error
+      : null
   useEffect(() => {
     if (needsMore && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage()
   }, [needsMore, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
@@ -129,7 +155,7 @@ export function TranscriptPanel({
         result = await fetchNextPage()
         if (result.error) throw result.error
       }
-      await writeTextToClipboard(
+      const written = await copyText(
         transcriptText(
           withHeard(result.data?.pages.flatMap((page) => page.lines) ?? [], {
             lines: heardLines,
@@ -139,10 +165,10 @@ export function TranscriptPanel({
           meeting.transcriptFullAtMs
         )
       )
-      toast.success('Transcript copied')
+      if (!written) throw new Error('Clipboard write refused')
     } catch (error) {
       logger.error('Failed to copy transcript', { error })
-      toast.error("Couldn't copy the transcript")
+      toast.error("Couldn't copy transcript")
     } finally {
       setCopying(false)
     }
@@ -172,15 +198,17 @@ export function TranscriptPanel({
   const [caughtUp, setCaughtUp] = useState(!live)
   if (!caughtUp && !transcript.isPending && (!hasNextPage || isFetchNextPageError))
     setCaughtUp(true)
+  const copyLabel = copied ? 'Copied' : 'Copy transcript'
   const copyButton = lines.length > 0 && meeting.transcriptUnavailable === null && (
     <Button
       variant='quiet'
       size='icon'
-      aria-label='Copy transcript'
+      aria-label={copyLabel}
       disabled={copying}
+      disabledReason='Copying transcript'
       onClick={() => void copy()}
     >
-      <Duplicate className='size-[14px]' />
+      {copied ? <Check className='size-4' /> : <Duplicate className='size-4' />}
     </Button>
   )
 
@@ -190,36 +218,39 @@ export function TranscriptPanel({
       className={cn(
         'flex min-h-0 flex-col',
         onClose
-          ? 'w-[400px] shrink-0 border-[var(--border)] @max-3xl:w-full @3xl:border-l'
+          ? 'w-100 shrink-0 border-[var(--border)] @max-3xl:w-full @3xl:border-l'
           : 'min-w-0 flex-1'
       )}
     >
       {onClose && (
-        <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>
-          <h2 className='min-w-0 flex-1 text-sm text-[var(--text-body)]'>Transcript</h2>
-          {copyButton}
-          <Button variant='quiet' size='icon' aria-label='Close transcript' onClick={onClose}>
-            <X className='size-[14px]' />
-          </Button>
+        <DetailsPanelHeader
+          title='Transcript'
+          onClose={onClose}
+          closeLabel='Close transcript'
+          actions={copyButton}
+        />
+      )}
+      {refetchError && (
+        <div className={gutterClass}>
+          <QueryLoadError query={transcript} fallback="Couldn't load transcript" />
         </div>
       )}
       {meeting.transcriptUnavailable ? (
-        <EmptyState title={UNAVAILABLE[meeting.transcriptUnavailable]} />
+        <div className={gutterClass}>
+          <EmptyState inset='none' title={UNAVAILABLE[meeting.transcriptUnavailable]} />
+        </div>
       ) : !caughtUp ? (
         <LoadingStatus>Loading transcript…</LoadingStatus>
       ) : lines.length > 0 || saying ? (
         <>
-          <div className='flex shrink-0 items-center gap-2 px-4 pb-2'>
-            <ChipInput
-              icon={Search}
+          <div
+            className={cn('flex shrink-0 items-center gap-2 pb-2', gutterClass, !onClose && 'pt-2')}
+          >
+            <SearchField
               value={search}
               className='min-w-0 flex-1'
-              placeholder='Search transcript...'
-              aria-label='Search transcript'
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') setSearch('')
-              }}
+              placeholder='Search transcript…'
+              onChange={setSearch}
             />
             {!onClose && copyButton}
           </div>
@@ -234,28 +265,45 @@ export function TranscriptPanel({
               complete={!hasNextPage}
               follow={live && query === ''}
               renderSpeaker={renderSpeaker}
+              gutterClass={gutterClass}
             >
-              {query === '' && <BeingSaid partials={partials} voices={voices} />}
+              {query === '' && (
+                <BeingSaid partials={partials} voices={voices} gutterClass={gutterClass} />
+              )}
             </TranscriptList>
           ) : searching ? (
             <LoadingStatus>Searching…</LoadingStatus>
           ) : (
-            !missingError && <EmptyState title={`No results for “${query}”`} />
+            !transcript.error && (
+              <EmptyLine className={gutterClass}>
+                <ResourceNoResults
+                  noun='lines'
+                  search={query}
+                  filterCount={0}
+                  onClear={() => setSearch('')}
+                />
+              </EmptyLine>
+            )
           )}
           {missingError && (
-            <ResourceLoadError message={missingError.message} onRetry={readMissing} />
+            <div className={gutterClass}>
+              <ResourceLoadError
+                message={getUserFacingErrorMessage(missingError, "Couldn't load transcript")}
+                onRetry={() => void fetchNextPage()}
+                isRetrying={isFetching}
+                inline
+              />
+            </div>
           )}
         </>
       ) : transcript.isPending ? (
         <LoadingStatus>Loading transcript…</LoadingStatus>
-      ) : transcript.error ? (
-        <ResourceLoadError message={transcript.error.message} onRetry={() => void refetch()} />
       ) : (
-        <EmptyState
-          title={
-            isInProgress(meeting.status) ? 'Nothing transcribed yet' : 'Nothing was transcribed'
-          }
-        />
+        !transcript.error && (
+          <EmptyLine className={gutterClass}>
+            {isInProgress(meeting.status) ? 'Nothing transcribed yet' : 'Nothing was transcribed'}
+          </EmptyLine>
+        )
       )}
     </aside>
   )

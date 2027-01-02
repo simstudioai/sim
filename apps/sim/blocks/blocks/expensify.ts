@@ -8,13 +8,6 @@ import {
 } from '@/blocks/types'
 import { blockFieldOrToolArg, mapperOperation } from '@/blocks/utils'
 
-const DATE_WAND = {
-  enabled: true,
-  generationType: 'timestamp',
-  prompt: 'Generate a date in yyyy-mm-dd format. Return ONLY the date, such as 2026-01-31.',
-  placeholder: 'Describe the date (e.g., "first day of last month")...',
-} as const
-
 const ROLE_OPTIONS = [
   { label: 'Not set', id: '' },
   { label: 'Member (user)', id: 'user' },
@@ -143,12 +136,6 @@ export const ExpensifyBlock: BlockConfig = {
       placeholder: 'categories, reportFields, tags, tax, employees (defaults to all)',
       condition: { field: 'operation', value: 'expensify_get_policy' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Pick the Expensify policy fields the user wants from: categories, reportFields, tags, tax, employees. Return ONLY the comma-separated field names, such as categories,tags.',
-        placeholder: 'Describe what to read about the policy...',
-      },
     },
     {
       id: 'userEmail',
@@ -187,13 +174,6 @@ export const ExpensifyBlock: BlockConfig = {
       language: 'json',
       placeholder: '[{ "name": "Travel", "enabled": true, "glCode": "6100" }]',
       condition: { field: 'operation', value: 'expensify_update_policy' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a JSON array of Expensify categories. Each object needs "name" (string) and "enabled" (boolean), and may set "glCode", "payrollCode", "commentHint" (strings), "areCommentsRequired" (boolean), and "maxExpenseAmount" (integer cents). Return ONLY the JSON array.',
-        placeholder: 'Describe the categories to add or update...',
-      },
     },
     {
       id: 'categoriesAction',
@@ -215,13 +195,6 @@ export const ExpensifyBlock: BlockConfig = {
       placeholder:
         '[{ "name": "Department", "tags": [{ "name": "Engineering", "glCode": "100" }] }]',
       condition: { field: 'operation', value: 'expensify_update_policy' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a JSON array of Expensify tag levels. Each level has "name" (string), optional "setRequired" (boolean), and "tags": an array of objects with "name" (string) and optional "enabled" (boolean) and "glCode" (string). Use one level for a single tag list. Return ONLY the JSON array.',
-        placeholder: 'Describe the tags (this replaces the policy’s tags)...',
-      },
     },
     {
       id: 'reportFields',
@@ -230,13 +203,6 @@ export const ExpensifyBlock: BlockConfig = {
       language: 'json',
       placeholder: '[{ "name": "Project", "type": "dropdown", "values": ["Alpha", "Beta"] }]',
       condition: { field: 'operation', value: 'expensify_update_policy' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a JSON array of Expensify report fields. Each object has "name" (string), "type" ("text", "dropdown", or "date"), optional "defaultValue" (string), and, for a dropdown, "values": an array of strings. Return ONLY the JSON array.',
-        placeholder: 'Describe the report fields to add or update...',
-      },
     },
     {
       id: 'reportFieldsAction',
@@ -272,13 +238,6 @@ export const ExpensifyBlock: BlockConfig = {
       placeholder: '[{ "name": "Travel", "approver": "manager@example.com" }]',
       condition: { field: 'operation', value: 'expensify_update_tag_approvers' },
       required: { field: 'operation', value: 'expensify_update_tag_approvers' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a JSON array of Expensify tag approvers. Each object has "name" (an existing tag name) and "approver" (the approver’s email, or "" to clear it). Return ONLY the JSON array.',
-        placeholder: 'Describe who approves each tag...',
-      },
     },
     {
       id: 'employees',
@@ -289,13 +248,6 @@ export const ExpensifyBlock: BlockConfig = {
         '[{ "employeeEmail": "jane@example.com", "managerEmail": "lee@example.com", "policyID": "0123456789ABCDEF", "employeeID": "1001" }]',
       condition: { field: 'operation', value: 'expensify_update_employees' },
       required: { field: 'operation', value: 'expensify_update_employees' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a JSON array of employees for the Expensify Advanced Employee Updater. Each object needs "employeeEmail", "managerEmail", "policyID", and "employeeID" (a constant external ID), and may set "firstName", "lastName", "role" (user, auditor, admin, cardAdmin, integrationAdmin, paymentsAdmin, peopleAdmin, approveOnly, or guest), "approvesTo", "approvalLimit" (integer), "overLimitApprover", "additionalPolicyIDs" (array), "customField1", "customField2", "workerStatus", "isTerminated" (boolean), and "defaultTags" (array). Return ONLY the JSON array.',
-        placeholder: 'Describe the employees to add, update, or remove...',
-      },
     },
     {
       id: 'dryRun',
@@ -399,13 +351,6 @@ export const ExpensifyBlock: BlockConfig = {
         '[{ "merchant": "Delta", "created": "2026-01-15", "amount": 42000, "currency": "USD", "category": "Travel" }]',
       condition: { field: 'operation', value: 'expensify_create_expenses' },
       required: { field: 'operation', value: 'expensify_create_expenses' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a JSON array of Expensify expenses. Each object needs "merchant" (string), "created" (yyyy-mm-dd), "amount" (integer cents, such as 1234 for 12.34), and "currency" (three-letter code), and may set "category", "tag", "comment", "externalID", "reportID", "policyID" (strings), "billable", "reimbursable" (booleans), and "tax" ({ "rateID": string, "amount": integer cents }). Return ONLY the JSON array.',
-        placeholder: 'Describe the expenses to create...',
-      },
     },
     {
       id: 'title',
@@ -424,13 +369,6 @@ export const ExpensifyBlock: BlockConfig = {
         '[{ "merchant": "Delta", "date": "2026-01-15", "amount": 42000, "currency": "USD" }]',
       condition: { field: 'operation', value: 'expensify_create_report' },
       required: { field: 'operation', value: 'expensify_create_report' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a JSON array of expenses for an Expensify report. Each object has "merchant" (string), "date" (yyyy-mm-dd), "amount" (integer cents, such as 1234 for 12.34), and "currency" (three-letter code). Return ONLY the JSON array.',
-        placeholder: 'Describe the expenses on the report...',
-      },
     },
     {
       id: 'reportFieldValues',
@@ -440,13 +378,6 @@ export const ExpensifyBlock: BlockConfig = {
       placeholder: '{ "reason_of_trip": "Customer visit" }',
       condition: { field: 'operation', value: 'expensify_create_report' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a JSON object of Expensify report field values, keyed by report field name with every non-alphanumeric character replaced by an underscore. Return ONLY the JSON object.',
-        placeholder: 'Describe the report field values...',
-      },
     },
     {
       id: 'reportIds',
@@ -486,7 +417,6 @@ export const ExpensifyBlock: BlockConfig = {
         ],
       },
       required: { field: 'operation', value: 'expensify_export_reconciliation' },
-      wandConfig: DATE_WAND,
     },
     {
       id: 'endDate',
@@ -502,7 +432,6 @@ export const ExpensifyBlock: BlockConfig = {
         ],
       },
       required: { field: 'operation', value: 'expensify_export_reconciliation' },
-      wandConfig: DATE_WAND,
     },
     {
       id: 'paymentSource',
@@ -566,7 +495,6 @@ export const ExpensifyBlock: BlockConfig = {
       placeholder: 'yyyy-mm-dd',
       condition: { field: 'operation', value: 'expensify_export_reports' },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'reportStates',
@@ -575,12 +503,6 @@ export const ExpensifyBlock: BlockConfig = {
       placeholder: 'Comma-separated: OPEN, SUBMITTED, APPROVED, REIMBURSED, ARCHIVED',
       condition: { field: 'operation', value: 'expensify_export_reports' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Pick the Expensify report states the user wants from: OPEN, SUBMITTED, APPROVED, REIMBURSED, ARCHIVED (the website calls them Open, Processing, Approved, Reimbursed, and Closed). Return ONLY the comma-separated states, such as APPROVED,REIMBURSED.',
-        placeholder: 'Describe which reports to export...',
-      },
     },
     {
       id: 'exportPolicyIds',

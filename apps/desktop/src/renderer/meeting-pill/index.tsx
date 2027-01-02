@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isLivePhase } from '@sim/desktop-bridge'
-import { Chip, cn } from '@sim/emcn'
+import { Chip, cn, MENU_STYLES } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { formatElapsed } from '@sim/utils/formatting'
 import { createRoot } from 'react-dom/client'
@@ -24,7 +24,7 @@ function Elapsed({ fromMs }: ElapsedProps) {
     return () => clearInterval(timer)
   }, [])
   return (
-    <span className='text-[var(--text-body)] tabular-nums'>
+    <span className='text-[var(--text-primary)] tabular-nums'>
       {formatElapsed(fromMs + now - started)}
     </span>
   )
@@ -47,7 +47,7 @@ interface OfferProps {
 function Offer({ api, message }: OfferProps) {
   return (
     <div className='flex flex-col gap-1.5'>
-      <span role='status' className='max-w-[320px] px-2 pt-1 text-[var(--text-body)]'>
+      <span role='status' className='max-w-80 px-2 pt-1 text-[var(--text-primary)]'>
         {message.text}
       </span>
       <div className='flex gap-1'>
@@ -86,7 +86,7 @@ function Recording({ api, view }: RecordingProps) {
             <Elapsed key={view.elapsedMs} fromMs={view.elapsedMs} />
           ) : (
             // A message below already says what became of the recording.
-            !message && <span className='text-[var(--text-body)]'>{LABELS[phase]}</span>
+            !message && <span className='text-[var(--text-primary)]'>{LABELS[phase]}</span>
           )}
         </div>
         {phase === 'recording' && <Chip onClick={() => api.send('pause')}>Pause</Chip>}
@@ -117,9 +117,9 @@ function Recording({ api, view }: RecordingProps) {
       {message && (
         <div
           role='status'
-          className='flex items-center justify-between gap-2 px-2 pt-1 text-[var(--text-secondary)]'
+          className='flex items-center justify-between gap-2 px-2 pt-1 text-[var(--text-muted)]'
         >
-          <span className='max-w-[320px]'>{message.text}</span>
+          <span className='max-w-80'>{message.text}</span>
           {message.actions.length > 0 && (
             <div className='flex shrink-0 gap-1'>
               {message.actions.map(({ command, label }) => (
@@ -168,8 +168,9 @@ function Pill({ api, initialView }: PillProps) {
     <div
       ref={root}
       className={cn(
-        'w-max max-w-[420px] rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1.5 text-sm [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]',
-        cardDrawsShadow && 'shadow-medium'
+        'w-max max-w-105 p-1.5 text-sm [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]',
+        MENU_STYLES.surface,
+        !cardDrawsShadow && 'shadow-none'
       )}
     >
       {view.kind === 'offer' ? (
@@ -185,6 +186,7 @@ const container = document.getElementById('root')
 if (!container || !pill) throw new Error('Pill host is unavailable')
 document.documentElement.style.background = 'transparent'
 document.body.style.background = 'transparent'
-void Promise.all([initializeShellPage(), pill.getView()]).then(([, initialView]) => {
+initializeShellPage()
+void pill.getView().then((initialView) => {
   createRoot(container).render(<Pill api={pill} initialView={initialView} />)
 })

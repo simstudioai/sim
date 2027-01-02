@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { Button, Checkbox, cn, Tooltip } from '@sim/emcn'
+import { Checkbox, Chip, cn, focusRingClass } from '@sim/emcn'
 import { Lock, Plus } from '@sim/emcn/icons'
 import { ADD_COL_WIDTH, CELL_HEADER_CHECKBOX, COL_WIDTH } from './constants'
 import type { DisplayColumn } from './types'
@@ -26,33 +26,53 @@ export const TableColGroup = React.memo(function TableColGroup({
   )
 })
 
+/** The header's select-all box; a grid with no rows has nothing to select, so its cell stays blank. */
 export const SelectAllCheckbox = React.memo(function SelectAllCheckbox({
   checked,
   onCheckedChange,
   numRegionWidth,
+  hasRows,
 }: {
   checked: boolean | 'indeterminate'
   onCheckedChange: () => void
   numRegionWidth: number
+  hasRows: boolean
 }) {
+  if (!hasRows) {
+    return (
+      <th className={CELL_HEADER_CHECKBOX}>
+        <div style={{ width: numRegionWidth }} />
+      </th>
+    )
+  }
   return (
     <th
       className={cn(CELL_HEADER_CHECKBOX, 'cursor-pointer')}
-      role='checkbox'
-      aria-checked={checked === 'indeterminate' ? 'mixed' : checked}
-      tabIndex={0}
       onMouseDown={(e) => {
         if (e.button !== 0) return
         onCheckedChange()
       }}
-      onKeyDown={(e) => {
-        if (e.key !== ' ' && e.key !== 'Enter') return
-        e.preventDefault()
-        onCheckedChange()
-      }}
     >
-      <div className='flex items-center justify-center' style={{ width: numRegionWidth }}>
-        <Checkbox size='sm' checked={checked} className='pointer-events-none' />
+      <div
+        role='checkbox'
+        aria-checked={checked === 'indeterminate' ? 'mixed' : checked}
+        aria-label='Select all rows'
+        tabIndex={0}
+        className={cn('flex items-center justify-center', focusRingClass)}
+        style={{ width: numRegionWidth }}
+        onKeyDown={(e) => {
+          if (e.key !== ' ' && e.key !== 'Enter') return
+          e.preventDefault()
+          onCheckedChange()
+        }}
+      >
+        <Checkbox
+          size='sm'
+          checked={checked}
+          tabIndex={-1}
+          aria-hidden
+          className='pointer-events-none'
+        />
       </div>
     </th>
   )
@@ -60,6 +80,7 @@ export const SelectAllCheckbox = React.memo(function SelectAllCheckbox({
 
 interface AddRowButtonProps {
   onClick: () => void
+  /** A table lock blocks inserts: the button shows the lock and explains it. */
   blockedReason?: string
 }
 
@@ -68,32 +89,17 @@ export const AddRowButton = React.memo(function AddRowButton({
   blockedReason,
 }: AddRowButtonProps) {
   const Icon = blockedReason ? Lock : Plus
-  const button = (
-    <Button
-      type='button'
-      variant='ghost'
-      size='sm'
-      className={cn(
-        'h-[20px] gap-2 p-0 text-[var(--text-body)]',
-        blockedReason && 'cursor-not-allowed opacity-50'
-      )}
-      aria-disabled={blockedReason ? true : undefined}
-      onClick={blockedReason ? undefined : onClick}
-    >
-      <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-      <span className='text-small'>New row</span>
-    </Button>
-  )
   return (
-    <div className='px-2 py-[7px]'>
-      {blockedReason ? (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>{button}</Tooltip.Trigger>
-          <Tooltip.Content>{blockedReason}</Tooltip.Content>
-        </Tooltip.Root>
-      ) : (
-        button
-      )}
+    <div className='px-0.5 py-1.25'>
+      <Chip
+        size='sm'
+        leftIcon={Icon}
+        disabled={Boolean(blockedReason)}
+        disabledReason={blockedReason}
+        onClick={onClick}
+      >
+        New row
+      </Chip>
     </div>
   )
 })

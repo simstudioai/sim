@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from 'react'
 import { ChipCombobox, type ComboboxOption } from '@sim/emcn'
+import { SettingsField } from '@/components/settings/settings-field'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
   createModelAccessGate,
   resolveAgentDefaultModel,
 } from '@/lib/permission-groups/model-access'
-import { SettingRow } from '@/ee/components/setting-row'
 import { useProviderModelLists } from '@/hooks/queries/providers'
 import {
   DYNAMIC_MODEL_PROVIDERS,
@@ -85,18 +86,18 @@ export function AgentDefault({ config, providerIds, workspaceId, onChange }: Age
       : undefined
 
   return (
-    <SettingRow label='Agent default' error={error}>
-      <ChipCombobox
-        aria-label='Agent default'
-        options={options}
-        value={config.defaultAgentModel ?? PLATFORM_DEFAULT}
-        onChange={(model) => onChange(model === PLATFORM_DEFAULT ? null : model)}
-        placeholder='Select a model'
-        searchable
-        error={error}
-        onOpenChange={setOpen}
-        className='w-full'
-      />
-    </SettingRow>
+    <SettingsSection label='Agent default'>
+      <SettingsField label='Model' error={error}>
+        <ChipCombobox
+          aria-label='Agent default'
+          options={options}
+          value={config.defaultAgentModel ?? PLATFORM_DEFAULT}
+          onChange={(model) => onChange(model === PLATFORM_DEFAULT ? null : model)}
+          searchable
+          onOpenChange={setOpen}
+          className='w-full'
+        />
+      </SettingsField>
+    </SettingsSection>
   )
 }

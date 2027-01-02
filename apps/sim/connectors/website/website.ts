@@ -345,7 +345,7 @@ async function readPage(
     if (!isPayloadSizeLimitError(error)) throw error
     return excluded(sizeLimitSkipReason(PAGE_MAX_BYTES))
   }
-  if (!resource) return excluded('The page no longer exists on the site')
+  if (!resource) return excluded('Page not found on the site')
   const contentType = resource.headers.get('content-type') ?? ''
   if (!/html/i.test(contentType)) return excluded('The URL serves a file, not an HTML page')
   const header = robotsDirectives(resource.headers.get('x-robots-tag'))

@@ -1,12 +1,10 @@
 ---
 name: validate-trigger
-description: Validate an existing Sim webhook trigger against provider API docs and repository conventions
+description: Audit an existing Sim webhook trigger (trigger configs, provider handler, registries, block wiring) against the provider's webhook docs and repo conventions, then fix what it finds. Use when reviewing or checking a service's trigger.
 argument-hint: <service-name> [api-docs-url]
 ---
 
 # Validate Trigger
-
-You are an expert auditor for Sim webhook triggers. Your job is to validate that an existing trigger implementation is correct, complete, secure, and aligned across all layers.
 
 ## Your Task
 
@@ -18,7 +16,7 @@ You are an expert auditor for Sim webhook triggers. Your job is to validate that
 
 ## Step 1: Gather All Files
 
-Read **every** file for the trigger — do not skip any:
+Read every file for the trigger:
 
 ```
 apps/sim/triggers/{service}/           # All trigger files, utils.ts, index.ts
@@ -51,14 +49,7 @@ Fetch the service's official webhook documentation. This is the **source of trut
 
 ### Hard Rule: No Guessed Webhook Payload Schemas
 
-If the official docs do not clearly show the webhook payload JSON for an event, you MUST tell the user instead of guessing.
-
-- Do NOT invent payload field names
-- Do NOT infer nested payload paths without evidence
-- Do NOT treat likely event shapes as verified
-- Do NOT accept `formatInput` mappings that are not backed by docs or live payloads
-
-If a payload schema is unknown, validation must explicitly recommend:
+If the official docs do not clearly show the webhook payload JSON for an event, tell the user instead of guessing: never treat a likely shape as verified or accept a `formatInput` mapping not backed by docs or live payloads. Recommend:
 1. sample webhook payloads,
 2. a live test webhook source, or
 3. trimming the trigger to only documented outputs.
@@ -223,19 +214,4 @@ After fixing, confirm:
 2. Re-read all modified files to verify fixes are correct
 3. Provider handler tests pass (if they exist): `bun run --cwd apps/sim test lib/webhooks/providers/<handler-basename>` — handler files are kebab-case (`azure-devops.ts`) while trigger directories are snake_case (`azure_devops`), so use the handler's actual basename
 4. Any remaining unknown webhook payload schemas were explicitly reported to the user instead of guessed
-
-## Checklist Summary
-
-- [ ] Read all trigger files, provider handler, types, registries, and block
-- [ ] Pulled and read official webhook/API documentation
-- [ ] Validated trigger definitions: options, instructions, extra fields, outputs
-- [ ] Validated dynamic selector declarations through the shared manifest and server attachment
-- [ ] Validated primary/secondary trigger distinction (`includeDropdown`)
-- [ ] Validated provider handler: auth, matchEvent, formatInput, idempotency
-- [ ] Validated output alignment: every `outputs` key ↔ every `formatInput` key
-- [ ] Validated subscription lifecycle: createSubscription, deleteSubscription, no shared-file edits
-- [ ] Validated registration: trigger registry, handler registry, block wiring
-- [ ] Validated security: safe comparison, no secret logging, replay protection
-- [ ] Reported all issues grouped by severity
-- [ ] Fixed all critical and warning issues
-- [ ] `bun run type-check` passes after fixes
+5. `bun run generate:docs` output committed; `bun run check:docs` and `bun run check:trigger-block-cycle` pass; for a polling trigger, `bun run check:crontab` passes and `bun run generate:self-hosting-docs` output is committed

@@ -108,5 +108,6 @@ export function workspaceFileSizeCondition(
 export const workspaceFileTypeLabelExpression: SQL<string> = fileTypeLabelSql(
   workspaceFileEffectiveMime,
   workspaceFileExtension,
-  workspaceFiles.contentType
+  workspaceFiles.contentType,
+  workspaceFiles.originalName
 )

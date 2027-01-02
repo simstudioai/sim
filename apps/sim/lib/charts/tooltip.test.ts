@@ -6,7 +6,7 @@ import { applyChartTooltipDefaults } from '@/lib/charts/theme'
 /** Distinct font metrics make a lost font visible in both layout and rendered text. */
 echarts.setPlatformAPI({
   measureText: (text, font) => ({
-    width: String(text).length * (font?.includes('Season Sans') ? 8 : 6),
+    width: String(text).length * (font?.includes('Geist') ? 8 : 6),
   }),
 })
 
@@ -49,7 +49,7 @@ describe('ECharts rich-text tooltip font patch', () => {
   })
 
   it.each([
-    { fontFamily: 'Season Sans', fontSize: 12, fontWeight: 'normal' as const },
+    { fontFamily: 'Geist', fontSize: 12, fontWeight: 'normal' as const },
     { fontFamily: 'Georgia', fontSize: 18, fontWeight: 'bold' as const },
   ])('measures and renders a formatter with $fontFamily', (textStyle) => {
     const chart = echarts.init(
@@ -108,7 +108,7 @@ describe('ECharts rich-text tooltip font patch', () => {
         animation: false,
         tooltip: {
           renderMode: 'richText',
-          textStyle: { fontFamily: 'Season Sans', fontSize: 12, fontWeight: 'normal' },
+          textStyle: { fontFamily: 'Geist', fontSize: 12, fontWeight: 'normal' },
         },
         series: [{ type: 'pie', data: [{ name: 'Reports', value: 11 }] }],
       })
@@ -118,7 +118,7 @@ describe('ECharts rich-text tooltip font patch', () => {
         .storage.getDisplayList(true)
         .filter((element) => element.z === 60 && ['Reports', '11'].includes(element.style.text))
       expect(tooltipText).toHaveLength(2)
-      for (const text of tooltipText) expect(text.style.font).toContain('Season Sans')
+      for (const text of tooltipText) expect(text.style.font).toContain('Geist')
     } finally {
       chart.dispose()
     }

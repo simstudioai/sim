@@ -9,6 +9,8 @@ export interface WorkspaceFeatureFlags {
   'mothership-plan-mode': boolean
   'mothership-memory-spaces'?: boolean
   projects?: boolean
+  /** The organization's People directory; set only on organization surfaces. */
+  people?: boolean
 }
 
 const FeatureFlagsContext = createContext<WorkspaceFeatureFlags | null>(null)

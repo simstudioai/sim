@@ -40,9 +40,19 @@ let container: HTMLDivElement
 let root: Root
 let invitation: MyInvitation
 
+/** A button's visible text, leaving out the hidden reason a disabled control carries. */
+function visibleText(node: Element): string {
+  return Array.from(node.childNodes)
+    .map((child) => {
+      if (child instanceof Element) return child.hasAttribute('hidden') ? '' : visibleText(child)
+      return child.textContent ?? ''
+    })
+    .join('')
+}
+
 function button(label: string) {
   return Array.from(document.body.querySelectorAll('button')).find(
-    (item) => item.textContent === label
+    (item) => visibleText(item) === label
   )
 }
 
@@ -175,10 +185,8 @@ describe('ViewInvitationsModal', () => {
 
   it('discloses the complete migration and sends exactly those workspace IDs on acceptance', async () => {
     await renderModal()
-    expect(document.body.textContent).toContain(
-      'You will join Target Team as an organization admin'
-    )
-    expect(document.body.textContent).toContain('including archived workspaces')
+    expect(document.body.textContent).toContain("You'll join Target Team as admin")
+    expect(document.body.textContent).toContain('including archived ones')
     expect(
       Array.from(
         document.querySelectorAll('[aria-label="Workspaces moving into the organization"] li'),
@@ -204,8 +212,8 @@ describe('ViewInvitationsModal', () => {
   it('blocks an internal invitation with no preview and offers refresh', async () => {
     invitation.joinPreview = null
     await renderModal()
-    expect(document.body.textContent).toContain('We could not load how this invitation affects')
-    expect(button('Accept')?.disabled).toBe(true)
+    expect(document.body.textContent).toContain("Couldn't load what this invitation changes")
+    expect(button('Accept')?.getAttribute('aria-disabled')).toBe('true')
     await act(async () => button('Accept')?.click())
     expect(mocks.accept).not.toHaveBeenCalled()
     await act(async () => button('Refresh invitation')?.click())

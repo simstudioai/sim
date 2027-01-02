@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
-  Checkbox,
+  CheckboxRow,
   ChipModal,
   ChipModalBody,
   ChipModalField,
@@ -13,6 +13,7 @@ import {
 import { ManageWorkspace } from '@sim/emcn/icons'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useReadOnlyReason } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 
@@ -50,6 +51,7 @@ export function GroupedCheckboxList({
   disabled = false,
 }: GroupedCheckboxListProps) {
   const activeSearchTarget = useActiveSearchTarget()
+  const readOnlyReason = useReadOnlyReason()
   const [open, setOpen] = useState(false)
   const [storeValue, setStoreValue] = useSubBlockValue(blockId, subBlockId)
   const optionRefs = useRef<Record<number, HTMLDivElement | null>>({})
@@ -116,14 +118,15 @@ export function GroupedCheckboxList({
       <Button
         variant='ghost'
         disabled={disabled}
+        disabledReason={readOnlyReason}
         onClick={() => setOpen(true)}
         className={cn(
-          'flex w-full cursor-pointer justify-between rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] font-sans text-sm text-[var(--text-primary)] focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-[var(--surface-5)]',
-          'hover-hover:bg-[var(--surface-active)]'
+          'flex w-full cursor-pointer justify-between rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] font-sans text-sm text-[var(--text-primary)] focus-visible:ring-0 focus-visible:ring-offset-0',
+          'hover-hover:tint-hover'
         )}
       >
         <span className='flex flex-1 items-center gap-2 truncate text-[var(--text-muted)]'>
-          <ManageWorkspace className='size-4 shrink-0 opacity-50' />
+          <ManageWorkspace className='size-4 shrink-0 text-[var(--text-icon)]' />
           <span className='truncate'>Configure PII types</span>
         </span>
         <SelectedCountDisplay
@@ -137,27 +140,27 @@ export function GroupedCheckboxList({
         <ChipModalBody onWheel={(e) => e.stopPropagation()}>
           <ChipModalField type='custom' title='PII types'>
             <div className='flex items-center justify-between border-b border-[var(--border)] pb-3'>
-              <div className='flex items-center gap-2'>
-                <Checkbox
-                  id='select-all'
-                  checked={allSelected}
-                  onCheckedChange={(checked) => {
-                    if (checked) {
-                      handleSelectAll()
-                    } else {
-                      handleClear()
-                    }
-                  }}
-                  disabled={disabled}
-                />
-                <label
-                  htmlFor='select-all'
-                  className='cursor-pointer text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
-                >
-                  Select all
-                </label>
-              </div>
-              <Button variant='ghost' onClick={handleClear} disabled={disabled || noneSelected}>
+              <CheckboxRow
+                bleed
+                id='select-all'
+                checked={allSelected}
+                onCheckedChange={(checked) => {
+                  if (checked) {
+                    handleSelectAll()
+                  } else {
+                    handleClear()
+                  }
+                }}
+                disabled={disabled}
+              >
+                <span className='text-sm'>Select all</span>
+              </CheckboxRow>
+              <Button
+                variant='ghost'
+                edge='end'
+                onClick={handleClear}
+                disabled={disabled || noneSelected}
+              >
                 <span className='flex items-center gap-1'>
                   Clear{!noneSelected && <span>({selectedValues.length})</span>}
                 </span>
@@ -167,10 +170,8 @@ export function GroupedCheckboxList({
             <div className='flex flex-col gap-6'>
               {Object.entries(groupedOptions).map(([groupName, groupOptions]) => (
                 <div key={groupName}>
-                  <h3 className='mb-3 text-xs tracking-wider text-muted-foreground uppercase'>
-                    {groupName}
-                  </h3>
-                  <div className='flex flex-col gap-3'>
+                  <h3 className='mb-2 text-caption text-[var(--text-muted)]'>{groupName}</h3>
+                  <div className='flex flex-col'>
                     {groupOptions.map((option) => {
                       const optionIndex = options.findIndex(
                         (candidate) => candidate.id === option.id
@@ -188,20 +189,18 @@ export function GroupedCheckboxList({
                           ref={(element) => {
                             optionRefs.current[optionIndex] = element
                           }}
-                          className='flex items-center gap-2'
                         >
-                          <Checkbox
+                          <CheckboxRow
+                            bleed
                             id={`${subBlockId}-${option.id}`}
                             checked={selectedValues.includes(option.id)}
                             onCheckedChange={() => handleToggle(option.id)}
                             disabled={disabled}
-                          />
-                          <label
-                            htmlFor={`${subBlockId}-${option.id}`}
-                            className='cursor-pointer text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
                           >
-                            {formatDisplayText(option.label, { workflowSearchHighlight })}
-                          </label>
+                            <span className='text-sm'>
+                              {formatDisplayText(option.label, { workflowSearchHighlight })}
+                            </span>
+                          </CheckboxRow>
                         </div>
                       )
                     })}

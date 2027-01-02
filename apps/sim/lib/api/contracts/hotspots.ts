@@ -100,44 +100,6 @@ export const guardrailsPiiValidateContract = defineRouteContract({
 export type GuardrailsPiiValidateBody = z.input<typeof guardrailsPiiValidateBodySchema>
 export type GuardrailsPiiValidateResult = z.output<typeof guardrailsPiiValidateResponseSchema>
 
-const chatMessageSchema = z.object({
-  role: z.enum(['user', 'assistant', 'system']),
-  content: z.string(),
-})
-
-const wandGenerateBodySchema = z.object({
-  prompt: z.string().min(1, 'Missing required field: prompt.'),
-  systemPrompt: z.string().optional(),
-  stream: z.boolean().optional().default(false),
-  history: z.array(chatMessageSchema).optional().default([]),
-  workflowId: z.string().optional(),
-  /** Falls back here for per-member usage attribution when no workflowId is sent. */
-  workspaceId: z.string().optional(),
-  generationType: z.string().optional(),
-  wandContext: unknownRecordSchema.optional().default({}),
-})
-
-export const wandGenerateContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/wand',
-  body: wandGenerateBodySchema,
-  response: {
-    mode: 'json',
-    schema: unknownRecordSchema,
-  },
-})
-
-export const wandGenerateStreamContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/wand',
-  body: wandGenerateBodySchema.extend({
-    stream: z.literal(true),
-  }),
-  response: {
-    mode: 'stream',
-  },
-})
-
 const functionFileInputSchema = z
   .object({
     path: z.string().min(1, 'Input file path is required'),

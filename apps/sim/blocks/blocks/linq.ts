@@ -326,12 +326,6 @@ export const LinqBlock: BlockConfig = {
       type: 'long-input',
       placeholder: 'Message text (or leave blank to send only media, an attachment, or a link)',
       condition: { field: 'operation', value: [...MESSAGE_CONTENT_OPS] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a friendly, concise message body suitable for iMessage or SMS. Return ONLY the message text - no explanations, no extra text.',
-        placeholder: 'Describe the message purpose and tone...',
-      },
     },
     {
       id: 'mediaUrl',

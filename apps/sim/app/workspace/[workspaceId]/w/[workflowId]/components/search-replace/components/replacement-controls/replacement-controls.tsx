@@ -1,6 +1,7 @@
 'use client'
 
-import { Button, Combobox, Input } from '@sim/emcn'
+import { Chip, Combobox, Input } from '@sim/emcn'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { WorkflowSearchReplacementOption } from '@/lib/workflows/search-replace/types'
 
 interface ReplacementControlsProps {
@@ -9,9 +10,13 @@ interface ReplacementControlsProps {
   usesResourceReplacement: boolean
   eligibleCount: number
   disabled?: boolean
+  /** Why the replace buttons are disabled, when a temporary state does it. */
+  disabledReason?: string
   isApplying?: boolean
-  canReplaceActive: boolean
-  canReplaceAll: boolean
+  /** Why Replace can't run on the current match; unset when it can. */
+  replaceActiveBlockedReason?: string
+  /** Why Replace all can't run; unset when it can. */
+  replaceAllBlockedReason?: string
   onReplacementChange: (replacement: string) => void
   /** Hears what is typed in the resource picker, which file options are searched by. */
   onReplacementSearchChange: (query: string) => void
@@ -25,9 +30,10 @@ export function ReplacementControls({
   usesResourceReplacement,
   eligibleCount,
   disabled,
+  disabledReason,
   isApplying,
-  canReplaceActive,
-  canReplaceAll,
+  replaceActiveBlockedReason,
+  replaceAllBlockedReason,
   onReplacementChange,
   onReplacementSearchChange,
   onReplaceActive,
@@ -43,11 +49,11 @@ export function ReplacementControls({
           }))}
           value={replacement}
           onChange={onReplacementChange}
-          placeholder='Choose replacement...'
+          placeholder='Select replacement'
           searchable
           onSearchChange={onReplacementSearchChange}
-          searchPlaceholder='Search resources...'
-          emptyMessage='No replacements found'
+          searchPlaceholder='Search resources…'
+          emptyMessage='No matching replacements'
           disabled={disabled || compatibleResourceOptions.length === 0}
         />
       ) : (
@@ -60,26 +66,28 @@ export function ReplacementControls({
       )}
 
       <div className='flex items-center justify-between gap-2 max-md:flex-wrap'>
-        <span className='text-xs text-[var(--text-muted)]'>
-          {eligibleCount} replaceable match{eligibleCount === 1 ? '' : 'es'}
+        <span className='text-caption text-[var(--text-muted)]'>
+          {countLabel(eligibleCount, 'replaceable match', 'replaceable matches')}
         </span>
         <div className='flex shrink-0 gap-1.5 max-md:ml-auto'>
-          <Button
-            className='h-8 text-xs max-md:pointer-coarse:min-h-11'
-            variant='default'
-            disabled={disabled || isApplying || !canReplaceActive}
+          <Chip
+            size='md'
+            className='max-md:pointer-coarse:min-h-11'
+            disabled={disabled || isApplying || Boolean(replaceActiveBlockedReason)}
+            disabledReason={disabled ? disabledReason : replaceActiveBlockedReason}
             onClick={onReplaceActive}
           >
             Replace
-          </Button>
-          <Button
-            className='h-8 text-xs max-md:pointer-coarse:min-h-11'
-            variant='active'
-            disabled={disabled || isApplying || !canReplaceAll}
+          </Chip>
+          <Chip
+            className='max-md:pointer-coarse:min-h-11'
+            variant='primary'
+            disabled={disabled || isApplying || Boolean(replaceAllBlockedReason)}
+            disabledReason={disabled ? disabledReason : replaceAllBlockedReason}
             onClick={onReplaceAll}
           >
-            {isApplying ? 'Replacing...' : 'Replace all'}
-          </Button>
+            {isApplying ? 'Replacing…' : 'Replace all'}
+          </Chip>
         </div>
       </div>
     </div>

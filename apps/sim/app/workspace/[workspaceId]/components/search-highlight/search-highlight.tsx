@@ -8,8 +8,8 @@ interface SearchHighlightProps {
 
 /**
  * Renders `text` with substrings matching any whitespace-separated term of
- * `searchQuery` wrapped in the highlight-match colors. Falls back to plain
- * text when the query is empty.
+ * `searchQuery` marked with the shared find tint (`--highlight-search`), like every
+ * other find. Falls back to plain text when the query is empty.
  */
 export function SearchHighlight({ text, searchQuery, className = '' }: SearchHighlightProps) {
   if (!searchQuery.trim()) {
@@ -37,10 +37,7 @@ export function SearchHighlight({ text, searchQuery, className = '' }: SearchHig
         const isMatch = searchTerms.some((term) => new RegExp(term, 'gi').test(part))
 
         return isMatch ? (
-          <span
-            key={index}
-            className='bg-[var(--highlight-match-bg)] text-[var(--highlight-match-text)]'
-          >
+          <span key={index} className='rounded-xs bg-[var(--highlight-search)] text-inherit'>
             {part}
           </span>
         ) : (

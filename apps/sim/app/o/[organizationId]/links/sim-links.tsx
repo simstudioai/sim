@@ -1,19 +1,20 @@
 'use client'
 
 import { type MouseEvent, useCallback, useMemo, useState } from 'react'
-import { Avatar, ChipConfirmModal, ChipModalError, toast, writeTextToClipboard } from '@sim/emcn'
-import { Link } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
+import { Avatar, ChipConfirmModal } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SimLink } from '@/lib/api/contracts/sim-links'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SIM_FOR_CHROME_URL } from '@/lib/navigation/browser-extension'
-import { simLinkPath, simLinkUrl } from '@/lib/navigation/paths'
+import { simLinkPath } from '@/lib/navigation/paths'
 import { SIM_LINK_SEARCH_MAX_LENGTH, toSimLinkName } from '@/lib/sim-links/validation'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   INSTALL_EXTENSION_ACTION,
   NEW_SIM_LINK_ACTION,
+  SIM_LINK_ACCESS_LABELS,
   SIM_LINK_COLUMNS,
   SIM_LINKS_SEARCH_PLACEHOLDER,
 } from '@/app/o/[organizationId]/links/columns'
@@ -24,12 +25,7 @@ import {
 } from '@/app/o/[organizationId]/links/search-params'
 import { SimLinkContextMenu } from '@/app/o/[organizationId]/links/sim-link-context-menu'
 import { SimLinkIcon } from '@/app/o/[organizationId]/links/sim-link-icon'
-import { SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
-import {
-  ResourceLoadError,
-  ResourceNoResults,
-  SimLinksEmptyState,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
+import { copySimLink, SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
 import type {
   SearchConfig,
   SortConfig,
@@ -45,31 +41,28 @@ import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
 
-const logger = createLogger('SimLinks')
-
 const SORT_OPTIONS = [
   { id: 'name', label: 'Name' },
-  { id: 'popular', label: 'Opens' },
+  { id: 'popular', label: 'Most opened' },
 ] as const
 
-/** How the link is shared beyond the default: open to everyone and editable by any member. */
+/**
+ * The link's limits beyond the default (listed, and editable by any member), in the
+ * same words as the form's Access options.
+ */
 function accessLabel(link: SimLink): string | null {
-  const limits = [link.unlisted && 'Unlisted', link.restrictEdit && 'Restricted'].filter(Boolean)
-  return limits.length ? limits.join(', ') : null
+  const limits = [
+    link.unlisted && SIM_LINK_ACCESS_LABELS.unlisted,
+    link.restrictEdit && SIM_LINK_ACCESS_LABELS.restrictEdit,
+  ].filter(Boolean)
+  return limits.length ? limits.join(' · ') : null
 }
+
+/** Access stays out of the table until a loaded link has a limit, so it's never a blank column. */
+const SIM_LINK_COLUMNS_WITHOUT_ACCESS = SIM_LINK_COLUMNS.filter((column) => column.id !== 'access')
 
 function openLink(name: string) {
   window.open(simLinkPath(name), '_blank', 'noopener,noreferrer')
-}
-
-async function copyLink(name: string) {
-  try {
-    await writeTextToClipboard(simLinkUrl(window.location.origin, name))
-    toast.success('Link copied')
-  } catch (error) {
-    logger.error('Failed to copy Sim link', { error })
-    toast.error('Failed to copy link')
-  }
 }
 
 interface SimLinksProps {
@@ -93,7 +86,9 @@ export function SimLinks({ organizationId }: SimLinksProps) {
   const [editing, setEditing] = useState<SimLink | null>(null)
   const [deleting, setDeleting] = useState<SimLink | null>(null)
 
-  const loaded = useMemo(() => links.data?.pages.flatMap((page) => page.links) ?? [], [links.data])
+  const loadBlocked = isBlockingQueryError(links)
+  const data = loadBlocked ? undefined : links.data
+  const loaded = useMemo(() => data?.pages.flatMap((page) => page.links) ?? [], [data])
   const linksById = useMemo(() => new Map(loaded.map((link) => [link.id, link])), [loaded])
   const menuLink = menuLinkId ? linksById.get(menuLinkId) : undefined
   // A row can leave the results while its menu is open; forgetting it keeps the menu from
@@ -157,13 +152,15 @@ export function SimLinks({ organizationId }: SimLinksProps) {
   )
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
 
-  const showEmptyState = Boolean(links.data || links.isLoadingError)
+  const showEmptyState = Boolean(data) && !links.error
+  const hasAccessLimits = loaded.some((link) => link.unlisted || link.restrictEdit)
 
   return (
     <Resource>
-      <Resource.Header
-        icon={Link}
-        title='Links'
+      <Resource.Header title='Links' />
+      <Resource.Options
+        search={searchConfig}
+        sort={sortConfig}
         actions={[
           ...(hosted
             ? [
@@ -176,9 +173,11 @@ export function SimLinks({ organizationId }: SimLinksProps) {
           { ...NEW_SIM_LINK_ACTION, id: 'create', onSelect: startCreate },
         ]}
       />
-      <Resource.Options search={searchConfig} sort={sortConfig} />
+      {links.error && (loadBlocked || !links.isFetchNextPageError) && (
+        <QueryLoadError query={links} fallback="Couldn't load links" />
+      )}
       <Resource.Table
-        columns={SIM_LINK_COLUMNS}
+        columns={hasAccessLimits ? SIM_LINK_COLUMNS : SIM_LINK_COLUMNS_WITHOUT_ACCESS}
         rows={rows}
         virtualized
         onRowClick={openRow}
@@ -190,17 +189,15 @@ export function SimLinks({ organizationId }: SimLinksProps) {
         loadMoreFailed={links.isFetchNextPageError}
         emptyState={
           showEmptyState &&
-          (links.isLoadingError ? (
-            <ResourceLoadError message={links.error.message} onRetry={() => void links.refetch()} />
-          ) : query ? (
+          (query ? (
             <ResourceNoResults
+              noun='links'
               search={query}
               filterCount={0}
-              searchScope='Searched every link you can see.'
               onClear={() => setSearch('')}
             />
           ) : (
-            <SimLinksEmptyState onCreate={startCreate} />
+            'No links yet'
           ))
         }
       />
@@ -210,16 +207,9 @@ export function SimLinks({ organizationId }: SimLinksProps) {
           position={contextMenu.position}
           onClose={contextMenu.closeMenu}
           onOpen={() => openLink(menuLink.name)}
-          onCopyLink={() => void copyLink(menuLink.name)}
+          onCopyLink={() => void copySimLink(menuLink.name)}
           onEdit={menuLink.canEdit ? () => setEditing(menuLink) : undefined}
-          onDelete={
-            menuLink.canEdit
-              ? () => {
-                  remove.reset()
-                  setDeleting(menuLink)
-                }
-              : undefined
-          }
+          onDelete={menuLink.canEdit ? () => setDeleting(menuLink) : undefined}
         />
       )}
       {create !== null && (
@@ -241,22 +231,16 @@ export function SimLinks({ organizationId }: SimLinksProps) {
       <ChipConfirmModal
         open={Boolean(deleting)}
         onOpenChange={(open) => {
-          if (!open && !remove.isPending) setDeleting(null)
+          if (!open) setDeleting(null)
         }}
-        title='Delete link'
-        text={`${deleting?.name ?? 'This link'} will stop working for everyone in your organization.`}
+        title={`Delete ${deleting?.name ?? 'link'}`}
+        text='It stops working for everyone in your organization'
         confirm={{
           label: 'Delete',
-          pendingLabel: 'Deleting',
-          pending: remove.isPending,
-          disabled: remove.isPending,
-          onClick: () => {
-            if (deleting) remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
-          },
+          pendingLabel: 'Deleting…',
+          onClick: () => deleting && remove.mutateAsync(deleting.id),
         }}
-      >
-        <ChipModalError>{remove.error?.message}</ChipModalError>
-      </ChipConfirmModal>
+      />
     </Resource>
   )
 }

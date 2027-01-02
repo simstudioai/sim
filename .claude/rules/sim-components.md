@@ -26,14 +26,18 @@ export function Component({ requiredProp, optionalProp = false }: ComponentProps
 - Every component has a props interface.
 - Extract a piece into its own component when it is 50+ lines, used in 2+ files, or has its own state/logic. Keep it inline when it is under 10 lines, single-use, and purely presentational.
 - Prefer semantic HTML (`aside`, `nav`, `article`).
+- **Landmarks**: every workspace and organization page has exactly one `main`, `WorkspaceChrome`'s content pane; a page, layout or overlay inside those routes renders a `div`, and only the access-denied shells that replace the chrome and `StandaloneConversationMain` (the extension's standalone quick chat, which renders outside the chrome) own a `main` of their own. A standalone page outside the chrome (a public page, the extension, the standalone settings shell) is its own shell and owns its `main` (`check:source-conventions` `main-landmark` fails a `<main>` or `role='main'` elsewhere under `app/workspace/[workspaceId]/` and `app/o/[organizationId]/`).
 - Optional-chain callbacks: `onAction?.(id)`.
 
-## List-render performance
+## Shared UI before new UI
 
-When rendering or sorting a list of rows against a lookup collection (members, folders, tags), keep the per-row work O(1):
+Before building a row, list, picker, spinner, empty or error state, composer, find bar or page frame, use its one form in `sim-styling.md` → "The sanctioned forms". When a pattern recurs and nothing covers it, add it once (to `@sim/emcn` when it is chrome) and migrate the copies.
 
-- **Precompute a lookup `Map` once** (`useMemo` over the collection) and read `byId.get(id)` in the sort comparator, `.map(...)`, and cell builders. A `.find` inside a sort comparator is O(n²·log n). Depend downstream memos on the derived `Map`, not the raw array. Map-building and copy-then-sort rules: `sim-react-performance.md`.
-- **Partition in a single pass** — when splitting one collection into several (`fileIds`/`folderIds`), do one `for…of` pushing into each bucket and return `{ a, b }` from a single `useMemo`, not two memos that each `map→filter→map` the same source twice.
+In the workflow editor, a sub-block's collapsible item (an input field, a tag, a filter or sort rule, a variable) is emcn's `CollapsibleCardRoot` (`collapsed?`) with `CollapsibleCardHeader` (`collapsed`, `onToggle`, and `actions` for its Add/Delete controls, which are `CardRowActions` from `…/sub-block/components/card-row-actions`: quiet 24px icon buttons, Delete with `destructive` (red only on hover), left out when `useCardRowEditing` says `hidden`; the title is a real toggle button with `aria-expanded` and the focus ring, and the actions are its siblings, never inside it) and `CollapsibleCardBody`, or the composed `CollapsibleCard`. A field label's row actions are 24px: `CopyButton` and the ⇄ `ModeToggle` (`…/sub-block/components/mode-toggle`) for a field's two input modes.
+
+A blob the page made (an export, a generated file) is saved with `saveBlob(blob, fileName)` from `@/lib/uploads/client/download`, which attaches the anchor and revokes the object URL after the download starts; a stored workspace file downloads through `triggerFileDownload`. Never build the anchor by hand (`check:source-conventions` `blob-download` fails an object URL given a `download`).
+
+List-render performance (lookup `Map`s, single-pass partitions, copy-then-sort) is in `sim-react-performance.md`.
 
 ## react-doctor (`bunx react-doctor`) — apply the wins, skip the false positives
 

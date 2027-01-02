@@ -17,34 +17,47 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { MENU_STYLES } from '#menu-styles'
-import { Check, ChevronDown, Loader, Search } from '../../icons'
+import { Check, ChevronDown, Search } from '../../icons'
 import { cn } from '../../lib/cn'
+import { isImeKeyEvent } from '../../lib/keyboard'
 import { Button } from '../button/button'
-import { chipActiveSurfaceClass, chipHoverSurfaceClass } from '../chip/chrome'
+import {
+  chipActiveSurfaceClass,
+  chipHoverSurfaceClass,
+  fieldOutlineClass,
+  forcedColorsCursorClass,
+} from '../chip/chrome'
+import {
+  DropdownMenuEmpty,
+  MenuErrorLine,
+  MenuLoadingRow,
+  MenuRetryRow,
+} from '../dropdown-menu/menu-status'
 import { Input } from '../input/input'
+import { useNotifyModalEdit } from '../modal/edits'
 import { OverflowText } from '../overflow-text/overflow-text'
 import { Popover, PopoverAnchor, PopoverContent, PopoverScrollArea } from '../popover/popover'
+import { Spinner } from '../spinner/spinner'
 
 const comboboxVariants = cva(
-  'flex w-full rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 font-sans text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 max-md:pointer-coarse:min-h-11',
+  `flex w-full rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] px-2 font-sans text-[var(--text-primary)] ${fieldOutlineClass} placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-40 max-md:pointer-coarse:min-h-11`,
   {
     variants: {
-      variant: {
-        default: '',
-      },
       size: {
         sm: 'py-1.5 text-caption',
         md: 'py-1.5 text-sm',
       },
     },
     defaultVariants: {
-      variant: 'default',
       size: 'md',
     },
   }
 )
 
 const VIRTUALIZE_OPTION_THRESHOLD = 100
+
+/** Shown when a `truncated` list holds only some of its options and none can be loaded. */
+const TRUNCATED_NOTICE = 'Not all options are shown'
 
 /**
  * Represents a selectable option in the combobox
@@ -147,10 +160,12 @@ export interface ComboboxProps
   selectedValue?: string
   /** Enable multi-select mode */
   multiSelect?: boolean
-  /** Loading state */
+  /** The options are being read: the list shows one unworded spinner row. */
   isLoading?: boolean
-  /** Error message to display */
+  /** Why the options could not be read: shown over a `Retry` row when `onRetry` is given. */
   error?: string | null
+  /** Re-reads the options after `error`. */
+  onRetry?: () => void
   /** Callback when popover open state changes */
   onOpenChange?: (open: boolean) => void
   /** Callback when ArrowLeft is pressed while dropdown is open (for folder back-navigation) */
@@ -218,14 +233,13 @@ const Combobox = memo(
     (
       {
         className,
-        variant,
         size,
         options,
         value,
         multiSelectValues,
         onChange,
         onMultiSelectChange,
-        placeholder = 'Select...',
+        placeholder = 'Select…',
         disabled,
         editable = false,
         overlayContent,
@@ -237,12 +251,13 @@ const Combobox = memo(
         multiSelect = false,
         isLoading = false,
         error = null,
+        onRetry,
         onOpenChange,
         onArrowLeft,
         searchable = false,
         searchMode = 'local',
         onSearchChange,
-        searchPlaceholder = 'Search...',
+        searchPlaceholder = 'Search…',
         searchMaxLength,
         align = 'start',
         dropdownWidth = 'trigger',
@@ -270,6 +285,7 @@ const Combobox = memo(
     ) => {
       const listboxId = useId()
       const selectedDetailId = useId()
+      const notifyModalEdit = useNotifyModalEdit()
       const [open, setOpen] = useState(false)
       const [highlightedIndex, setHighlightedIndex] = useState(-1)
       const [searchQuery, setSearchQueryState] = useState('')
@@ -483,7 +499,6 @@ const Combobox = memo(
       const searchAll = hasActiveSearch && Boolean(onLoadAll)
       const continuationAction = searchAll ? onLoadAll : onLoadMore
       const continuationLabel = searchAll ? 'Search all options' : 'Load more'
-      const continuationLoadingLabel = searchAll ? 'Searching options...' : 'Loading options...'
 
       /**
        * Handles selection of an option. In editable mode the input is blurred on
@@ -504,6 +519,7 @@ const Combobox = memo(
             return
           }
 
+          notifyModalEdit()
           if (multiSelect && onMultiSelectChange) {
             const currentValues = multiSelectValues || []
             const newValues = currentValues.includes(selectedValue)
@@ -532,6 +548,7 @@ const Combobox = memo(
           inputRef,
           changeOpen,
           updateSearchQuery,
+          notifyModalEdit,
         ]
       )
 
@@ -583,7 +600,7 @@ const Combobox = memo(
        */
       const handleKeyDown = useCallback(
         (e: KeyboardEvent<HTMLDivElement | HTMLInputElement>) => {
-          if (disabled) return
+          if (disabled || isImeKeyEvent(e)) return
 
           if (e.key === 'Escape') {
             changeOpen(false)
@@ -723,10 +740,7 @@ const Combobox = memo(
             `[data-option-index="${effectiveHighlightedIndex}"]`
           )
           if (highlightedElement) {
-            highlightedElement.scrollIntoView({
-              behavior: 'smooth',
-              block: 'nearest',
-            })
+            highlightedElement.scrollIntoView({ block: 'nearest' })
           }
         }
       }, [effectiveHighlightedIndex, optionVirtualizer, virtualizeOptions])
@@ -745,23 +759,28 @@ const Combobox = memo(
       const isLoadingContinuation = isLoadingMore || isLoadingAll
       const resolvedEmptyMessage =
         truncated && hasActiveSearch
-          ? 'No matches in partial results'
+          ? `No matching options. ${TRUNCATED_NOTICE}`
           : hasMore && hasActiveSearch
-            ? 'No matches in loaded options'
+            ? 'No matching options'
             : hasMore
-              ? 'No options loaded'
+              ? 'No options'
               : emptyMessage ||
-                (searchQuery || (editable && value)
-                  ? 'No matching options found'
-                  : 'No options available')
+                (searchQuery || (editable && value) ? 'No matching options' : 'No options')
+      const retryContinuation = onRetry ?? (hasMore ? continuationAction : undefined)
       const continuationFooter =
-        hasMore && continuationAction ? (
+        error && retryContinuation && filteredOptions.length > 0 ? (
+          <div className='pt-1'>
+            <MenuErrorLine>{error}</MenuErrorLine>
+            <MenuRetryRow onRetry={retryContinuation} />
+          </div>
+        ) : hasMore && continuationAction ? (
           <Button
             type='button'
-            variant='ghost-secondary'
+            variant='ghost'
             size='sm'
             className='w-full'
             disabled={isLoadingContinuation}
+            aria-busy={isLoadingContinuation}
             onMouseDown={(event) => {
               event.preventDefault()
               event.stopPropagation()
@@ -771,18 +790,18 @@ const Combobox = memo(
               continuationAction()
             }}
           >
-            {isLoadingContinuation && (
-              <Loader className='mr-1.5 size-[14px] text-[var(--text-icon)]' animate />
+            {isLoadingContinuation ? (
+              <>
+                <Spinner />
+                <span className='sr-only'>Loading</span>
+              </>
+            ) : (
+              continuationLabel
             )}
-            {isLoadingContinuation
-              ? continuationLoadingLabel
-              : error
-                ? 'Try again'
-                : continuationLabel}
           </Button>
         ) : truncated && filteredOptions.length > 0 ? (
           <div className='py-2 text-center text-caption text-[var(--text-muted)]'>
-            Showing partial results
+            {TRUNCATED_NOTICE}
           </div>
         ) : null
 
@@ -813,15 +832,15 @@ const Combobox = memo(
               MENU_STYLES.rowLayout,
               'relative cursor-pointer text-[var(--text-body)] select-none',
               MENU_STYLES.sizes[size ?? 'md'].className,
-              isSelected ? chipActiveSurfaceClass : isHighlighted && 'bg-[var(--surface-hover)]',
-              option.disabled && 'cursor-not-allowed opacity-50'
+              isSelected
+                ? chipActiveSurfaceClass
+                : isHighlighted && `bg-[var(--surface-hover)] ${forcedColorsCursorClass}`,
+              option.disabled && 'cursor-not-allowed opacity-40'
             )}
           >
             {option.iconElement
               ? option.iconElement
-              : OptionIcon && (
-                  <OptionIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-                )}
+              : OptionIcon && <OptionIcon className='size-4 shrink-0 text-[var(--text-icon)]' />}
             <OverflowText label={option.label} className='flex-1 text-[var(--text-body)]' />
             {option.detail && <OptionDetail detail={option.detail} />}
             {option.suffixElement}
@@ -858,9 +877,10 @@ const Combobox = memo(
                       {...inputProps}
                       className={cn(
                         'w-full pr-10 transition-colors',
-                        (overlayContent || SelectedIcon) && 'text-transparent caret-foreground',
+                        (overlayContent || SelectedIcon) &&
+                          'text-transparent caret-[var(--text-primary)]',
                         SelectedIcon && !overlayContent && 'pl-7',
-                        open && 'focus-visible:border-[var(--border-1)]',
+                        open && 'focus-visible:border-[var(--border)]',
                         className,
                         inputProps?.className
                       )}
@@ -878,8 +898,8 @@ const Combobox = memo(
                     {(overlayContent || SelectedIcon) && (
                       <div
                         className={cn(
-                          'pointer-events-none absolute top-0 right-[42px] bottom-0 left-0 flex items-center bg-transparent px-2 py-1.5 font-sans text-sm max-md:pointer-coarse:text-md',
-                          disabled && 'opacity-50'
+                          'pointer-events-none absolute top-0 right-10.5 bottom-0 left-0 flex items-center bg-transparent px-2 py-1.5 font-sans text-sm max-md:pointer-coarse:text-md',
+                          disabled && 'opacity-40'
                         )}
                       >
                         {overlayContent ? (
@@ -905,7 +925,7 @@ const Combobox = memo(
                     <button
                       type='button'
                       aria-label={open ? 'Close options' : 'Open options'}
-                      className='absolute top-1/2 right-[4px] z-10 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent p-0'
+                      className='absolute top-1/2 right-1 z-10 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent p-0'
                       onMouseDown={handleChevronClick}
                     >
                       <ChevronDown
@@ -931,9 +951,9 @@ const Combobox = memo(
                     aria-disabled={disabled}
                     tabIndex={disabled ? -1 : 0}
                     className={cn(
-                      comboboxVariants({ variant, size }),
+                      comboboxVariants({ size }),
                       'relative cursor-pointer items-center justify-between',
-                      disabled && 'cursor-not-allowed opacity-50',
+                      disabled && 'cursor-not-allowed opacity-40',
                       className
                     )}
                     onClick={handleToggle}
@@ -957,7 +977,7 @@ const Combobox = memo(
                       )}
                     />
                     {overlayContent && (
-                      <div className='pointer-events-none absolute inset-y-0 right-[24px] left-0 flex items-center px-2'>
+                      <div className='pointer-events-none absolute inset-y-0 right-6 left-0 flex items-center px-2'>
                         <OverflowText label={visualLabel} className='w-full' tooltipEnabled={false}>
                           {overlayContent}
                         </OverflowText>
@@ -1002,7 +1022,7 @@ const Combobox = memo(
             >
               {searchable && (
                 <div className={cn(MENU_STYLES.search, 'mx-1 mt-1.5')}>
-                  <Search className='size-[14px] shrink-0 text-[var(--text-muted)]' />
+                  <Search className='size-4 shrink-0 text-[var(--text-muted)]' />
                   <input
                     ref={searchInputRef}
                     className={MENU_STYLES.searchInput}
@@ -1056,20 +1076,14 @@ const Combobox = memo(
               >
                 <div ref={dropdownRef} role='listbox' id={listboxId}>
                   {isLoading ? (
-                    <div className='flex items-center justify-center py-3.5'>
-                      <Loader className='size-[16px] text-[var(--text-muted)]' animate />
-                      <span className='ml-2 text-caption text-[var(--text-muted)]'>
-                        Loading options...
-                      </span>
-                    </div>
+                    <MenuLoadingRow />
                   ) : error && filteredOptions.length === 0 ? (
-                    <div className='px-1.5 py-3.5 text-center text-caption text-[var(--text-error)]'>
-                      {error}
-                    </div>
+                    <>
+                      <MenuErrorLine>{error}</MenuErrorLine>
+                      {onRetry && <MenuRetryRow onRetry={onRetry} />}
+                    </>
                   ) : filteredOptions.length === 0 ? (
-                    <div className='py-3.5 text-center text-caption text-[var(--text-muted)]'>
-                      {resolvedEmptyMessage}
-                    </div>
+                    <DropdownMenuEmpty>{resolvedEmptyMessage}</DropdownMenuEmpty>
                   ) : filteredGroups ? (
                     // Render grouped options with section headers
                     <div className='space-y-0.5'>
@@ -1125,14 +1139,15 @@ const Combobox = memo(
                                   */
                                   isSelected
                                     ? chipActiveSurfaceClass
-                                    : isHighlighted && 'bg-[var(--surface-hover)]',
-                                  option.disabled && 'cursor-not-allowed opacity-50'
+                                    : isHighlighted &&
+                                        `bg-[var(--surface-hover)] ${forcedColorsCursorClass}`,
+                                  option.disabled && 'cursor-not-allowed opacity-40'
                                 )}
                               >
                                 {option.iconElement
                                   ? option.iconElement
                                   : OptionIcon && (
-                                      <OptionIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+                                      <OptionIcon className='size-4 shrink-0 text-[var(--text-icon)]' />
                                     )}
                                 <OverflowText
                                   label={option.label}
@@ -1161,6 +1176,7 @@ const Combobox = memo(
                             e.preventDefault()
                             e.stopPropagation()
                             onMultiSelectChange?.([])
+                            notifyModalEdit()
                           }}
                           onMouseEnter={() => setHighlightedIndex(-1)}
                           className={cn(

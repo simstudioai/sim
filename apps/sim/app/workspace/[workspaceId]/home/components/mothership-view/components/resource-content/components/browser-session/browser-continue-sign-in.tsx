@@ -12,7 +12,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@sim/emcn'
-import { ChevronDown, X } from '@sim/emcn/icons'
+import { ChevronDown, Globe, X } from '@sim/emcn/icons'
 import { importErrorMessage } from '@/components/browser-import/browser-import-dialog'
 import { BrowserNotice } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-notice'
 import type { ContinueSignInController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/use-continue-sign-in'
@@ -37,12 +37,16 @@ export function BrowserContinueSignInMenuItems({
       <DropdownMenuSeparator />
       {profiles.length === 1 ? (
         <DropdownMenuItem onSelect={afterClose(() => void continueIn(profiles[0]))}>
+          <Globe />
           Continue in {profiles[0].label}
           {suffix}
         </DropdownMenuItem>
       ) : (
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Continue in another browser{suffix}</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>
+            <Globe />
+            Continue in another browser{suffix}
+          </DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             {profiles.map((profile) => (
               <DropdownMenuItem
@@ -69,24 +73,24 @@ function pendingMessage(
   importing: boolean,
   outcome: BrowserBringBackResult | null
 ): string {
-  if (importing) return `Checking ${browserLabel} for your ${site} sign-in...`
+  if (importing) return `Checking ${browserLabel} for your ${site} sign-in…`
   if (outcome?.error === 'keychain-unavailable') {
-    return `Failed to read ${browserLabel}’s sign-ins. Try again and choose Always Allow when macOS asks.`
+    return `Couldn't read ${browserLabel}'s sign-ins. Try again and choose Always Allow when macOS asks`
   }
   if (outcome?.error === 'unknown') {
-    return `Failed to bring your sign-in back from ${browserLabel}. Try again.`
+    return `Couldn't import sign-in from ${browserLabel}`
   }
   if (outcome?.error === 'nothing-imported') {
-    return `Failed to bring a working ${site} sign-in back from ${browserLabel}.`
+    return `${browserLabel} has no working ${site} sign-in`
   }
   if (outcome?.error) return importErrorMessage(outcome.error)
   if (outcome?.cookiesImported === 0) {
-    return `No ${site} sign-in found in ${browserLabel} yet. Finish signing in there (choose “Stay signed in” if offered), then try again.`
+    return `${browserLabel} has no ${site} sign-in yet. Sign in there (pick "Stay signed in" if offered), then try again`
   }
   if (broughtBack) {
-    return `Brought back ${site} from ${browserLabel}. Still signed out? Finish signing in there, then bring it back again.`
+    return `Imported ${site} sign-in from ${browserLabel}. Still signed out? Sign in there, then import again`
   }
-  return `Finish signing in to ${site} in ${browserLabel}, then bring your sign-in back. If macOS asks about ${browserLabel} Safe Storage, choose Always Allow.`
+  return `Sign in to ${site} in ${browserLabel}, then import your sign-in. If macOS asks about ${browserLabel} Safe Storage, choose Always Allow`
 }
 
 /** After a failed or empty bring-back the next one is a retry. */
@@ -95,9 +99,9 @@ function bringBackLabel(
   importing: boolean,
   outcome: BrowserBringBackResult | null
 ): string {
-  if (importing) return `Checking ${browserLabel}...`
+  if (importing) return `Checking ${browserLabel}…`
   if (outcome && (outcome.error || outcome.cookiesImported === 0)) return 'Try again'
-  return broughtBack ? 'Bring back again' : 'Bring sign-in back'
+  return broughtBack ? 'Import again' : 'Import sign-in'
 }
 
 interface BrowserContinueSignInNoticeProps {
@@ -146,23 +150,23 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
   const [onlyChoice] = profiles
   return (
     <BrowserNotice
-      message={`Signing in with a passkey? Finish in ${
+      message={`Using a passkey? Finish in ${
         profiles.length === 1 ? onlyChoice.browserLabel : 'your own browser'
-      } and bring your sign-in back.`}
+      }, then import your sign-in`}
       actions={
         <>
           {profiles.length === 1 ? (
             <Chip disabled={starting} onClick={() => void continueIn(onlyChoice)}>
-              Continue in {onlyChoice.label}
+              {starting ? 'Continuing…' : `Continue in ${onlyChoice.label}`}
             </Chip>
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Chip rightIcon={ChevronDown} disabled={starting}>
-                  Choose browser
+                  {starting ? 'Continuing…' : 'Choose browser'}
                 </Chip>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align='end'>
+              <DropdownMenuContent align='end' width='menu'>
                 {profiles.map((profile) => (
                   <DropdownMenuItem key={profile.id} onSelect={() => void continueIn(profile)}>
                     {profile.label}
@@ -171,7 +175,7 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Chip leftIcon={X} aria-label='Dismiss sign-in hint' onClick={dismissHint} />
+          <Chip iconOnly leftIcon={X} aria-label='Dismiss sign-in hint' onClick={dismissHint} />
         </>
       }
     />

@@ -1,29 +1,53 @@
 import { ChevronDown } from '../../icons'
 import { cn } from '../../lib/cn'
-import { chipIconSlotClass } from './chrome'
-
-interface ChipChevronDownProps {
-  /** Layout-only extras (e.g. `ml-auto` to push the chevron flush right). Never chrome. */
-  className?: string
-}
+import { chipIconSlotClass, disclosureChevronClass } from './chrome'
 
 /**
  * Canonical trailing chevron adornment for chip-style dropdown triggers — a
- * 16px hidden-from-AT slot centering the 14px {@link ChevronDown} glyph in
- * `--text-icon`, matching the chevron `ChipDropdown` owns internally. Use it
+ * 16px hidden-from-AT slot holding the 16px {@link ChevronDown} glyph in
+ * `--text-icon`, as `ChipDropdown` and `ChipDatePicker` render it. Use it
  * inside hand-built `chipVariants` triggers (breadcrumb dropdowns, header
  * "New column"-style buttons) instead of re-deriving the span + icon markup.
  *
  * @example
- * <button type='button' className={chipVariants()}>
+ * <button type='button' className={chipVariants({ trailing: true })}>
  *   <span className={chipContentLabelClass}>New column</span>
  *   <ChipChevronDown />
  * </button>
  */
-export function ChipChevronDown({ className }: ChipChevronDownProps) {
+export function ChipChevronDown() {
   return (
-    <span aria-hidden className={cn(chipIconSlotClass, 'text-[var(--text-icon)]', className)}>
-      <ChevronDown className='size-[14px]' />
+    <span aria-hidden className={`${chipIconSlotClass} text-[var(--text-icon)]`}>
+      <ChevronDown className='size-4' />
     </span>
+  )
+}
+
+interface DisclosureChevronProps {
+  /** Whether the content it shows is open: the chevron points right while closed, down while open. */
+  expanded: boolean
+  /** Layout, or a reveal (`opacity-0 group-hover/x:opacity-100`) only. */
+  className?: string
+}
+
+/**
+ * The one expand/collapse chevron: 14px in `--text-icon`, pointing right while collapsed and
+ * turning down in 150ms (still under reduced motion). Hidden from
+ * assistive tech; the control that holds it carries `aria-expanded`.
+ *
+ * It trails the label on a text toggle, a row or a chip (`rightAdornment`), and leads only on a
+ * tree row whose children indent under it.
+ *
+ * @example
+ * <button type='button' aria-expanded={open} onClick={toggle}>
+ *   Details <DisclosureChevron expanded={open} />
+ * </button>
+ */
+export function DisclosureChevron({ expanded, className }: DisclosureChevronProps) {
+  return (
+    <ChevronDown
+      aria-hidden
+      className={cn(disclosureChevronClass, !expanded && '-rotate-90', className)}
+    />
   )
 }

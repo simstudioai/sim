@@ -1244,7 +1244,7 @@ export async function performDeleteKnowledgeConnector(
       owner.workspaceId !== kb.workspaceId ||
       (owner.organizationId ?? null) !== (kb.organizationId ?? null)
     ) {
-      throw new OrchestrationError('conflict', 'Knowledge base ownership changed; retry deletion')
+      throw new OrchestrationError('conflict', 'Knowledge base ownership changed. Try again')
     }
     /**
      * Held documents stay attached to the connector, which keeps them unbilled and out of every
@@ -1285,7 +1285,7 @@ export async function performDeleteKnowledgeConnector(
         lockedOwner.organizationId !== owner.organizationId ||
         lockedOwner.userId !== owner.userId
       ) {
-        throw new OrchestrationError('conflict', 'Knowledge base ownership changed; retry deletion')
+        throw new OrchestrationError('conflict', 'Knowledge base ownership changed. Try again')
       }
       const [lockedConnector] = await tx
         .select({

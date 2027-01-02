@@ -27,7 +27,7 @@ interface UseDeleteFolderProps {
  * @returns Delete folder handlers and state
  */
 export function useDeleteFolder({ workspaceId, folderIds, onSuccess }: UseDeleteFolderProps) {
-  const deleteFolderMutation = useDeleteFolderMutation()
+  const { mutateAsync: deleteFolder } = useDeleteFolderMutation()
   const [isDeleting, setIsDeleting] = useState(false)
 
   /**
@@ -47,7 +47,7 @@ export function useDeleteFolder({ workspaceId, folderIds, onSuccess }: UseDelete
       const folderIdsToDelete = Array.isArray(folderIds) ? folderIds : [folderIds]
 
       for (const folderId of folderIdsToDelete) {
-        await deleteFolderMutation.mutateAsync({ id: folderId, workspaceId })
+        await deleteFolder({ id: folderId, workspaceId })
       }
 
       const { clearSelection } = useFolderStore.getState()
@@ -61,7 +61,7 @@ export function useDeleteFolder({ workspaceId, folderIds, onSuccess }: UseDelete
     } finally {
       setIsDeleting(false)
     }
-  }, [folderIds, isDeleting, deleteFolderMutation, workspaceId, onSuccess])
+  }, [folderIds, isDeleting, deleteFolder, workspaceId, onSuccess])
 
   return {
     isDeleting,

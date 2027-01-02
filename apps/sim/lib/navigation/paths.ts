@@ -41,11 +41,12 @@ export function organizationRoutes(organizationId: string) {
   return {
     root,
     home: `${root}/home`,
-    search: `${root}/search`,
+    /** Home in Search mode. `/search` itself only redirects here. */
+    search: `${root}/home?mode=search`,
+    /** Prefix of every Assistant (Search) chat path. */
+    searchChats: `${root}/search/chat`,
     searchChat: (chatId: string) => `${root}/search/chat/${chatId}`,
     integrations: `${root}/integrations`,
-    accountToolPermissions: (credentialId: string) =>
-      `${root}/integrations/accounts/${encodeURIComponent(credentialId)}`,
     memberSecrets: `${root}/integrations/secrets`,
     simLinks: `${root}/links`,
     meetings: `${root}/meetings`,
@@ -53,7 +54,6 @@ export function organizationRoutes(organizationId: string) {
     people: `${root}/people`,
     person: (memberId: string) => `${root}/people/${encodeURIComponent(memberId)}`,
     organizationSecrets: `${root}/settings/integrations/secrets`,
-    skills: `${root}/skills`,
     settings: `${root}/settings`,
     searchProvider: (connectorType: string) =>
       `${root}/settings/integrations/providers/${encodeURIComponent(connectorType)}`,

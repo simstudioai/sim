@@ -16,21 +16,14 @@ const viewedSearchSourceSchema = z.object({
 })
 export type ViewedSearchSource = z.output<typeof viewedSearchSourceSchema>
 
-const recordSearchHistoryBodySchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('source'), source: viewedSearchSourceSchema }),
-  z.object({
-    kind: z.literal('query'),
-    query: z.string().trim().min(1, 'Search query is required').max(4000),
-  }),
-])
-export type RecordSearchHistoryBody = z.input<typeof recordSearchHistoryBodySchema>
+const recordSearchHistoryBodySchema = z.object({
+  kind: z.literal('source'),
+  source: viewedSearchSourceSchema,
+})
 
 const searchHistoryResponseSchema = z.object({
   sources: z
     .array(viewedSearchSourceSchema.extend({ viewedAt: z.iso.datetime() }))
-    .max(SEARCH_HISTORY_LIMIT),
-  queries: z
-    .array(z.object({ query: z.string().min(1).max(4000), searchedAt: z.iso.datetime() }))
     .max(SEARCH_HISTORY_LIMIT),
 })
 
@@ -47,9 +40,10 @@ export const recordSearchHistoryContract = defineRouteContract({
   body: recordSearchHistoryBodySchema,
   response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })
-export const clearSearchHistoryContract = defineRouteContract({
+export const removeSearchHistorySourcesContract = defineRouteContract({
   method: 'DELETE',
-  path: '/api/organizations/[id]/search/history',
+  path: '/api/organizations/[id]/search/history/sources',
   params: searchHistoryParamsSchema,
+  body: z.object({ urls: z.array(z.string().min(1).max(4096)).min(1).max(SEARCH_HISTORY_LIMIT) }),
   response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })

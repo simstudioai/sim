@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react'
 import { type SubflowNodeData, SubflowNodeView } from '@sim/workflow-renderer'
 import { type Node, type NodeProps, useReactFlow } from '@xyflow/react'
 import { hasDiffStatus } from '@/lib/workflows/diff/types'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { ActionBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/action-bar/action-bar'
 import {
   useCurrentWorkflow,
@@ -25,6 +25,8 @@ export const SubflowNodeComponent = memo(({ data, id, selected }: NodeProps<Subf
   const { getNodes } = useReactFlow()
   const userPermissions = useUserPermissionsContext()
   const canEditWorkflow = userPermissions.canEdit && !data.isWorkflowLocked
+  /** The action bar shows by role; while the connection is down its actions stay, disabled. */
+  const showActionBar = userPermissions.hasEditRole && !data.isWorkflowLocked
 
   const currentWorkflow = useCurrentWorkflow()
   const currentBlock = currentWorkflow.getBlockById(id)
@@ -84,14 +86,14 @@ export const SubflowNodeComponent = memo(({ data, id, selected }: NodeProps<Subf
       canEditWorkflow={canEditWorkflow}
       onSelect={() => setCurrentBlockId(id)}
       actionBar={
-        <ActionBar
-          blockId={id}
-          blockType={data.kind}
-          disabled={!canEditWorkflow}
-          variant='swell'
-          isRunning={isRunning}
-          isWorkflowRunning={isWorkflowRunning}
-        />
+        showActionBar ? (
+          <ActionBar
+            blockId={id}
+            blockType={data.kind}
+            isRunning={isRunning}
+            isWorkflowRunning={isWorkflowRunning}
+          />
+        ) : undefined
       }
     />
   )

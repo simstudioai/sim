@@ -20,7 +20,7 @@ const LiveMarkdownDocument = lazy(() =>
 const PARTS = {
   notes: {
     label: 'My notes',
-    placeholder: 'Write notes. Only you can see them, but the summary may use them.',
+    placeholder: 'Only you can see these notes. The summary may use them',
   },
   summary: { label: 'Summary', placeholder: 'Write a summary' },
 } as const satisfies Record<MeetingDocPart, { label: string; placeholder: string }>

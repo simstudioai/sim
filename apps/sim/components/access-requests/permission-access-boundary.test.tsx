@@ -16,6 +16,8 @@ const { policy, discovery, protectedMount } = vi.hoisted(() => ({
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@sim/emcn', () => ({
   cn: (...values: string[]) => values.join(' '),
+  Spinner: () => null,
+  useInsideModal: () => false,
   Chip: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
     <button type='button' onClick={onClick}>
       {children}
@@ -114,7 +116,6 @@ describe('PermissionAccessBoundary', () => {
       expect(container.textContent).toContain('Access required')
       if (enabled) expect(container.textContent).toContain('Request access')
       else expect(container.textContent).not.toContain('Request access')
-      expect(container.querySelector('a')?.getAttribute('href')).toBe('https://docs.sim.ai/tables')
       expect(container.textContent).not.toContain('My requests')
     }
   )

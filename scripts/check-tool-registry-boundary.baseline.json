@@ -70,12 +70,16 @@
         "apps/sim/lib/webhooks/providers/index.ts": 97
       }
     },
-    "app/workspace/[workspaceId]/access-requests/loading.tsx": {
-      "modules": 2,
+    "app/workspace/[workspaceId]/[...unmatched]/page.tsx": {
+      "modules": 1,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/access-requests/page.tsx": {
       "modules": 5,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/changelog/error.tsx": {
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/changelog/layout.tsx": {
@@ -92,7 +96,7 @@
       }
     },
     "app/workspace/[workspaceId]/changelog/loading.tsx": {
-      "modules": 17,
+      "modules": 21,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/changelog/page.tsx": {
@@ -109,7 +113,7 @@
       }
     },
     "app/workspace/[workspaceId]/chat/[chatId]/error.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/chat/[chatId]/layout.tsx": {
@@ -129,12 +133,16 @@
         "apps/sim/blocks/registry.ts": 388
       }
     },
+    "app/workspace/[workspaceId]/dashboards/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/dashboards/layout.tsx": {
-      "modules": 3,
+      "modules": 20,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/dashboards/loading.tsx": {
-      "modules": 16,
+      "modules": 18,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/dashboards/page.tsx": {
@@ -151,11 +159,15 @@
       }
     },
     "app/workspace/[workspaceId]/error.tsx": {
-      "modules": 6,
+      "modules": 8,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/files/[fileId]/error.tsx": {
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/files/[fileId]/loading.tsx": {
-      "modules": 19,
+      "modules": 24,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/files/[fileId]/page.tsx": {
@@ -179,11 +191,11 @@
       }
     },
     "app/workspace/[workspaceId]/files/error.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/files/loading.tsx": {
-      "modules": 17,
+      "modules": 22,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/files/page.tsx": {
@@ -200,7 +212,7 @@
       }
     },
     "app/workspace/[workspaceId]/home/error.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/home/layout.tsx": {
@@ -220,12 +232,28 @@
         "apps/sim/blocks/registry.ts": 388
       }
     },
+    "app/workspace/[workspaceId]/integrations/[block]/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/integrations/[block]/loading.tsx": {
+      "modules": 6,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/integrations/[block]/page.tsx": {
       "modules": 309,
       "gateways": {
         "apps/sim/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail.tsx": 103,
         "apps/sim/lib/api/contracts/index.ts": 73
       }
+    },
+    "app/workspace/[workspaceId]/integrations/connected/[credentialId]/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/integrations/connected/[credentialId]/loading.tsx": {
+      "modules": 10,
+      "gateways": {}
     },
     "app/workspace/[workspaceId]/integrations/connected/[credentialId]/page.tsx": {
       "modules": 291,
@@ -236,7 +264,11 @@
       }
     },
     "app/workspace/[workspaceId]/integrations/error.tsx": {
-      "modules": 6,
+      "modules": 8,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/integrations/loading.tsx": {
+      "modules": 27,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/integrations/page.tsx": {
@@ -246,8 +278,12 @@
         "apps/sim/lib/api/contracts/index.ts": 79
       }
     },
+    "app/workspace/[workspaceId]/knowledge/[id]/[documentId]/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/knowledge/[id]/[documentId]/loading.tsx": {
-      "modules": 19,
+      "modules": 24,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/knowledge/[id]/[documentId]/page.tsx": {
@@ -264,11 +300,11 @@
       }
     },
     "app/workspace/[workspaceId]/knowledge/[id]/error.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/knowledge/[id]/loading.tsx": {
-      "modules": 20,
+      "modules": 24,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/knowledge/[id]/page.tsx": {
@@ -285,11 +321,11 @@
       }
     },
     "app/workspace/[workspaceId]/knowledge/error.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/knowledge/loading.tsx": {
-      "modules": 19,
+      "modules": 24,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/knowledge/page.tsx": {
@@ -306,13 +342,13 @@
       }
     },
     "app/workspace/[workspaceId]/knowledge/review/loading.tsx": {
-      "modules": 17,
+      "modules": 23,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/knowledge/review/page.tsx": {
-      "modules": 45,
+      "modules": 50,
       "gateways": {
-        "apps/sim/app/workspace/[workspaceId]/knowledge/review/review.tsx": 44
+        "apps/sim/app/workspace/[workspaceId]/knowledge/review/review.tsx": 49
       }
     },
     "app/workspace/[workspaceId]/layout.tsx": {
@@ -329,11 +365,11 @@
       }
     },
     "app/workspace/[workspaceId]/logs/error.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/logs/loading.tsx": {
-      "modules": 17,
+      "modules": 22,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/logs/page.tsx": {
@@ -350,7 +386,7 @@
       }
     },
     "app/workspace/[workspaceId]/not-found.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/page.tsx": {
@@ -358,7 +394,7 @@
       "gateways": {}
     },
     "app/workspace/[workspaceId]/settings/[section]/error.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/settings/[section]/layout.tsx": {
@@ -378,12 +414,16 @@
         "apps/sim/ee/workspace-forking/components/fork-sync/fork-sync-view.tsx": 387
       }
     },
+    "app/workspace/[workspaceId]/settings/billing/credit-usage/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/settings/billing/credit-usage/layout.tsx": {
       "modules": 4,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/settings/billing/credit-usage/loading.tsx": {
-      "modules": 9,
+      "modules": 10,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/settings/billing/credit-usage/page.tsx": {
@@ -400,24 +440,32 @@
       }
     },
     "app/workspace/[workspaceId]/settings/error.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/settings/layout.tsx": {
-      "modules": 2585,
+      "modules": 2590,
       "gateways": {
-        "apps/sim/app/workspace/[workspaceId]/settings/section-warmers.ts": 2550,
+        "apps/sim/app/workspace/[workspaceId]/settings/section-warmers.ts": 2548,
         "apps/sim/triggers/registry.ts": 649,
-        "apps/sim/ee/workspace-forking/components/forks.tsx": 412,
-        "apps/sim/blocks/registry.ts": 410,
-        "apps/sim/ee/workspace-forking/components/fork-sync-detail-view/fork-sync-detail-view.tsx": 404,
-        "apps/sim/ee/workspace-forking/components/fork-sync/fork-sync-view.tsx": 395,
-        "apps/sim/ee/workspace-forking/components/fork-sync/fork-comparison-modal.tsx": 389,
-        "apps/sim/app/workspace/[workspaceId]/w/components/preview/index.ts": 345
+        "apps/sim/ee/workspace-forking/components/forks.tsx": 462,
+        "apps/sim/ee/workspace-forking/components/fork-sync-detail-view/fork-sync-detail-view.tsx": 454,
+        "apps/sim/ee/workspace-forking/components/fork-sync/fork-sync-view.tsx": 445,
+        "apps/sim/ee/workspace-forking/components/fork-sync/fork-comparison-modal.tsx": 432,
+        "apps/sim/blocks/registry.ts": 400,
+        "apps/sim/app/workspace/[workspaceId]/w/components/preview/index.ts": 377
       }
     },
     "app/workspace/[workspaceId]/settings/page.tsx": {
       "modules": 1,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/settings/secrets/[credentialId]/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/settings/secrets/[credentialId]/layout.tsx": {
+      "modules": 4,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/settings/secrets/[credentialId]/loading.tsx": {
@@ -428,11 +476,19 @@
       }
     },
     "app/workspace/[workspaceId]/settings/secrets/[credentialId]/page.tsx": {
-      "modules": 230,
+      "modules": 238,
       "gateways": {
-        "apps/sim/lib/api/contracts/index.ts": 94,
-        "apps/sim/app/workspace/[workspaceId]/settings/secrets/[credentialId]/secret-detail.tsx": 31
+        "apps/sim/app/workspace/[workspaceId]/settings/secrets/[credentialId]/secret-detail.tsx": 227,
+        "apps/sim/lib/api/contracts/index.ts": 94
       }
+    },
+    "app/workspace/[workspaceId]/skills/[skillId]/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/skills/[skillId]/loading.tsx": {
+      "modules": 5,
+      "gateways": {}
     },
     "app/workspace/[workspaceId]/skills/[skillId]/page.tsx": {
       "modules": 1669,
@@ -448,7 +504,19 @@
       }
     },
     "app/workspace/[workspaceId]/skills/error.tsx": {
-      "modules": 6,
+      "modules": 8,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/skills/loading.tsx": {
+      "modules": 28,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/skills/new/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/skills/new/loading.tsx": {
+      "modules": 5,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/skills/new/page.tsx": {
@@ -473,11 +541,11 @@
       }
     },
     "app/workspace/[workspaceId]/tables/[tableId]/error.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/tables/[tableId]/loading.tsx": {
-      "modules": 17,
+      "modules": 33,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/tables/[tableId]/page.tsx": {
@@ -494,11 +562,11 @@
       }
     },
     "app/workspace/[workspaceId]/tables/error.tsx": {
-      "modules": 6,
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/tables/loading.tsx": {
-      "modules": 17,
+      "modules": 22,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/tables/page.tsx": {
@@ -514,38 +582,46 @@
         "apps/sim/lib/webhooks/providers/registry.ts": 95
       }
     },
+    "app/workspace/[workspaceId]/tests/[name]/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/tests/[name]/loading.tsx": {
-      "modules": 17,
+      "modules": 47,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/tests/[name]/page.tsx": {
-      "modules": 2162,
+      "modules": 2163,
       "gateways": {
-        "apps/sim/app/workspace/[workspaceId]/tests/components/index.ts": 2161,
+        "apps/sim/app/workspace/[workspaceId]/tests/components/index.ts": 2162,
         "apps/sim/app/workspace/[workspaceId]/tests/components/test-detail.tsx": 2158,
         "apps/sim/triggers/registry.ts": 649,
-        "apps/sim/blocks/registry.ts": 411,
-        "apps/sim/app/workspace/[workspaceId]/tests/components/test-dashboard.tsx": 365,
-        "apps/sim/app/workspace/[workspaceId]/w/components/preview/index.ts": 354,
-        "apps/sim/app/workspace/[workspaceId]/w/components/preview/preview.tsx": 301,
-        "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/index.ts": 291
+        "apps/sim/app/workspace/[workspaceId]/tests/components/test-dashboard.tsx": 403,
+        "apps/sim/blocks/registry.ts": 401,
+        "apps/sim/app/workspace/[workspaceId]/tests/components/workflow-version-preview.tsx": 394,
+        "apps/sim/app/workspace/[workspaceId]/w/components/preview/preview.tsx": 337,
+        "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/index.ts": 326
       }
     },
+    "app/workspace/[workspaceId]/tests/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/tests/layout.tsx": {
-      "modules": 2162,
+      "modules": 2163,
       "gateways": {
-        "apps/sim/app/workspace/[workspaceId]/tests/components/index.ts": 2161,
+        "apps/sim/app/workspace/[workspaceId]/tests/components/index.ts": 2162,
         "apps/sim/app/workspace/[workspaceId]/tests/components/test-detail.tsx": 2158,
         "apps/sim/triggers/registry.ts": 649,
-        "apps/sim/blocks/registry.ts": 411,
-        "apps/sim/app/workspace/[workspaceId]/tests/components/test-dashboard.tsx": 365,
-        "apps/sim/app/workspace/[workspaceId]/w/components/preview/index.ts": 354,
-        "apps/sim/app/workspace/[workspaceId]/w/components/preview/preview.tsx": 301,
-        "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/index.ts": 291
+        "apps/sim/app/workspace/[workspaceId]/tests/components/test-dashboard.tsx": 403,
+        "apps/sim/blocks/registry.ts": 401,
+        "apps/sim/app/workspace/[workspaceId]/tests/components/workflow-version-preview.tsx": 394,
+        "apps/sim/app/workspace/[workspaceId]/w/components/preview/preview.tsx": 337,
+        "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/index.ts": 326
       }
     },
     "app/workspace/[workspaceId]/tests/loading.tsx": {
-      "modules": 17,
+      "modules": 22,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/tests/page.tsx": {
@@ -561,16 +637,20 @@
         "apps/sim/stores/workflows/registry/store.ts": 49
       }
     },
+    "app/workspace/[workspaceId]/upgrade/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/upgrade/page.tsx": {
-      "modules": 204,
+      "modules": 229,
       "gateways": {
-        "apps/sim/app/workspace/[workspaceId]/upgrade/upgrade.tsx": 196,
-        "apps/sim/app/workspace/[workspaceId]/upgrade/hooks/index.ts": 127,
+        "apps/sim/app/workspace/[workspaceId]/upgrade/upgrade.tsx": 221,
+        "apps/sim/app/workspace/[workspaceId]/upgrade/hooks/index.ts": 126,
         "apps/sim/lib/api/contracts/index.ts": 104
       }
     },
     "app/workspace/[workspaceId]/w/[workflowId]/layout.tsx": {
-      "modules": 7,
+      "modules": 9,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/w/[workflowId]/page.tsx": {
@@ -663,6 +743,10 @@
     },
     "lib/catalog/projection/tool.ts": {
       "modules": 8,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/access-requests/loading.tsx": {
+      "modules": 2,
       "gateways": {}
     }
   }

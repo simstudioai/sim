@@ -8,7 +8,7 @@ import { useStopImpersonating } from '@/hooks/queries/admin-users'
 import { clearUserData } from '@/stores'
 
 function getImpersonationBannerText(userLabel: string, userEmail?: string) {
-  return `Impersonating ${userLabel}${userEmail ? ` (${userEmail})` : ''}. Changes will apply to this account until you switch back.`
+  return `Impersonating ${userLabel}${userEmail ? ` (${userEmail})` : ''}. Changes will apply to this account until you switch back`
 }
 
 export function ImpersonationBanner() {
@@ -26,11 +26,9 @@ export function ImpersonationBanner() {
     <Banner
       variant='destructive'
       text={getImpersonationBannerText(userLabel, userEmail)}
-      textClassName='text-red-700 dark:text-red-300'
       actionLabel={
-        stopImpersonating.isPending || isRedirecting ? 'Returning...' : 'Stop impersonating'
+        stopImpersonating.isPending || isRedirecting ? 'Returning…' : 'Stop impersonating'
       }
-      actionVariant='destructive'
       actionDisabled={stopImpersonating.isPending || isRedirecting}
       onAction={() =>
         stopImpersonating.mutate(undefined, {

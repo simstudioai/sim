@@ -10,8 +10,7 @@ import {
   ChipModalHeader,
   SecretInput,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import {
   resourceScopeFields,
   resourceScopeFromOwner,
@@ -156,15 +155,18 @@ function DatabaseConnectionAccountForm({
     } catch (submitError) {
       setError(
         isApiClientError(submitError) && submitError.code === 'duplicate_display_name'
-          ? 'A credential with that name already exists. Choose a different display name.'
+          ? 'A credential with that name already exists. Choose a different display name'
           : onSubmitCredentials
-            ? getErrorMessage(submitError, `Failed to verify the ${descriptor.label} connection.`)
-            : `Failed to verify the ${descriptor.label} connection. Check the connection details, network access, and database permissions.`
+            ? getUserFacingErrorMessage(
+                submitError,
+                `Couldn't verify ${descriptor.label} connection`
+              )
+            : `Couldn't verify ${descriptor.label} connection. Check the connection details, network access, and database permissions`
       )
     }
   }
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={title}>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={title} dismissDisabled={isPending}>
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         {title}
       </ChipModalHeader>
@@ -187,7 +189,7 @@ function DatabaseConnectionAccountForm({
           required
           autoComplete='off'
           error={
-            port !== '' && !portIsValid ? `Enter a whole number from 1 to ${MAX_PORT}.` : undefined
+            port !== '' && !portIsValid ? `Enter a whole number from 1 to ${MAX_PORT}` : undefined
           }
         />
         <ChipModalField
@@ -214,7 +216,6 @@ function DatabaseConnectionAccountForm({
               {...aria}
               value={login.password}
               onChange={(value) => setLoginField('password', value)}
-              placeholder='Enter the database password'
               autoComplete='new-password'
               data-lpignore='true'
             />
@@ -231,7 +232,7 @@ function DatabaseConnectionAccountForm({
               setError(null)
             }}
             options={[...field.options]}
-            placeholder={`Choose ${field.label.toLowerCase()}`}
+            placeholder={`Select ${field.label.toLowerCase()}`}
             required
             hint={field.hint}
           />
@@ -248,7 +249,6 @@ function DatabaseConnectionAccountForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -263,8 +263,8 @@ function DatabaseConnectionAccountForm({
           },
         ]}
         primaryAction={{
-          label: isPending ? 'Verifying...' : `${action} connection`,
-          onClick: submit,
+          label: isPending ? 'Verifying…' : `${action} connection`,
+          onClick: () => void submit(),
           disabled,
         }}
       />

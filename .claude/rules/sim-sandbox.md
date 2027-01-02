@@ -13,8 +13,11 @@ paths:
 
 The isolated-vm worker child process at
 `apps/sim/lib/execution/isolated-vm-worker.cjs` runs untrusted user code inside
-V8 isolates. The process itself is a trust boundary. Everything in this rule is
-about what must **never** live in that process.
+V8 isolates, so the process is a trust boundary: a V8 escape owns whatever the
+process can reach. A worker runs many executions at once, from any tenant, so
+even with only `isolated-vm` and tenant-scoped brokers an escape can reach every
+execution the worker holds at that moment; with a Stripe key or a DB connection,
+it leaks the whole service.
 
 ## Hard rules
 
@@ -31,33 +34,25 @@ about what must **never** live in that process.
 
 2. **Host-side brokers own all credentialed work**. The worker can only access
    resources through `ivm.Reference` / `ivm.Callback` bridges back to the host
-   process. Today the only broker is `workspaceFileBroker`
-   (`apps/sim/lib/execution/sandbox/brokers/workspace-file.ts`); adding a new
-   one requires co-reviewing this file.
+   process. The brokers are `workspaceFileBroker` and `simApiBroker` in
+   `apps/sim/lib/execution/sandbox/brokers/`, and `workflowTestBrokers` in
+   `apps/sim/lib/workflow-tests/brokers.ts`; adding or changing one requires
+   co-reviewing this file.
 
 3. **Host-side brokers must scope every resource access to a single tenant**.
-   The `SandboxBrokerContext` always carries `workspaceId`. Any new broker that
+   The `SandboxBrokerContext` carries `workspaceId` when the run has one. Any new broker that
    accesses storage, DB, or an external API must use `ctx.workspaceId` to scope
    the lookup — never accept a raw path, key, or URL from isolate code without
-   validation.
+   validation. The one exception is `simApiBroker`, which code mode runs with no
+   workspace: each call goes through `callSimApi` (`apps/sim/lib/api/mcp/code-mode.ts`)
+   to the same API dispatcher as the caller's own requests, so it reaches exactly
+   what the caller's credential may, with that credential held on the host.
 
 4. **Nothing that runs in the isolate is trusted, even if we wrote it**. The
    task `bootstrap` and `finalize` strings in `apps/sim/sandboxes/` execute
    inside the isolate. They must treat `globalThis` as adversarial — no pulling
    values from it that might have been mutated by user code. The hardening
    script in `executeTask` undefines dangerous globals before user code runs.
-
-## Why
-
-A V8 JIT bug (Chrome ships these roughly monthly) gives an attacker a native
-code primitive inside the process that owns whatever that process can reach.
-If the worker only holds `isolated-vm` + a single narrow workspace-file broker,
-a V8 escape leaks one tenant's files. If the worker holds a Stripe key or a DB
-connection, a V8 escape leaks the service.
-
-The original `doc-worker.cjs` vulnerability (CVE-class, 225 production secrets
-leaked via `/proc/1/environ`) was the forcing function for this architecture.
-Keep the blast radius small.
 
 ## Checklist for changes to `isolated-vm-worker.cjs`
 
@@ -135,15 +130,14 @@ target once per process. Every rule in this file applies in both modes.
 - `isolated-vm` module
 - Node built-ins: `node:fs` (only for reading the checked-in bundle `.cjs`
   files) and `node:path`
-- The three prebuilt library bundles under
+- The prebuilt library bundles under
   `apps/sim/lib/execution/sandbox/bundles/*.cjs`
 - IPC message handlers for `execute`, `cancel`, `fetchResponse`,
   `brokerResponse`
 
-The worker deliberately has **no host-side logger**. All errors and
-diagnostics flow through IPC back to the host, which has `@sim/logger`. Do
-not add `createLogger` or console-based logging to the worker — it would
-require pulling the main app's config / env, which is exactly what this
-rule is preventing.
+The worker has **no host-side logger**: errors and diagnostics, including the
+isolate's own console output, flow through IPC to the host, which has
+`@sim/logger`. Adding `createLogger` or `@sim/logger` to the worker would pull in
+the app's config and env.
 
 Anything else is suspect.

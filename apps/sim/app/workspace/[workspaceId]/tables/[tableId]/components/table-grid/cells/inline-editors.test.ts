@@ -3,6 +3,7 @@
  */
 import { act, createElement, type ReactNode } from 'react'
 import { TTL_FORMAT_ERROR } from '@sim/table-cells/ttl'
+import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ColumnDefinition } from '@/lib/table'
@@ -31,6 +32,7 @@ vi.mock('@sim/emcn', () => {
     DropdownMenuContent: passthrough,
     DropdownMenuItem: passthrough,
     DropdownMenuTrigger: passthrough,
+    isImeKeyEvent: emcnMock.isImeKeyEvent,
     Popover: passthrough,
     PopoverAnchor: () => null,
     PopoverContent: passthrough,
@@ -269,9 +271,9 @@ describe('dateEditorRawValue', () => {
 
     expect(container.querySelector('input')).toBeNull()
     expect(onCancel).toHaveBeenCalledOnce()
-    expect(mockToastError).toHaveBeenCalledWith(
-      'Your saved timezone “Mars/Olympus” is invalid. Update it in Settings → General before editing Date cells.'
-    )
+    expect(mockToastError).toHaveBeenCalledWith("Couldn't edit Date cells", {
+      description: 'Saved timezone "Mars/Olympus" is invalid. Update it in Settings → Preferences',
+    })
     act(() => root.unmount())
     container.remove()
   })

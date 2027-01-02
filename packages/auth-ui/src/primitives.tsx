@@ -2,7 +2,6 @@ import type {
   AnchorHTMLAttributes,
   ButtonHTMLAttributes,
   ComponentType,
-  HTMLAttributes,
   LabelHTMLAttributes,
   ReactNode,
 } from 'react'
@@ -19,6 +18,7 @@ export interface AuthButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
     | 'default'
     | 'destructive'
     | 'navigation'
+    | 'provider'
   fullWidth?: boolean
   leftIcon?: ComponentType<{ className?: string }>
   rightIcon?: ComponentType<{ className?: string }>
@@ -92,34 +92,9 @@ export function AuthLabel({ className, htmlFor, children, ...props }: AuthLabelP
   )
 }
 
-interface AuthLoaderProps extends HTMLAttributes<HTMLSpanElement> {
-  animate?: boolean
-}
-/** Decorative spinner with utility-overridable sizing; the loading region owns announcements. */
-export function AuthLoader({ className, animate = true, ...props }: AuthLoaderProps) {
-  return (
-    <span
-      {...props}
-      aria-hidden='true'
-      className={clsx(styles.loader, animate && styles.spinning, className)}
-    />
-  )
-}
-
-interface AuthSkeletonProps extends HTMLAttributes<HTMLSpanElement> {
-  shape?: 'title' | 'label' | 'control' | 'divider'
-}
-/** Decorative placeholder whose sizing utilities override the shared shape defaults.
- * Controls reserve the mobile touch lane while retaining the compact visible surface. */
-export function AuthSkeleton({ className, shape = 'control', ...props }: AuthSkeletonProps) {
-  return (
-    <span
-      {...props}
-      aria-hidden='true'
-      data-shape={shape}
-      className={clsx(styles.skeleton, className)}
-    />
-  )
+/** Decorative spinner; the loading region owns announcements. */
+function AuthLoader() {
+  return <span aria-hidden='true' className={clsx(styles.loader, styles.spinning)} />
 }
 
 interface AuthTextLinkProps {

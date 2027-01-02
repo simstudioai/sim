@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cn } from '@sim/emcn'
-import { Check, ChevronDown, Circle, Square, X } from '@sim/emcn/icons'
+import { cn, DisclosureChevron, focusRingOutsetClass } from '@sim/emcn'
+import { Check, Circle, Square, X } from '@sim/emcn/icons'
 import type {
   AgentStreamToolCall,
   AgentStreamToolStatus,
@@ -119,17 +119,14 @@ export function AgentStreamThinkingChrome({
     <div className='mb-3'>
       <button
         type='button'
-        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]'
+        className={cn(
+          'flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]',
+          focusRingOutsetClass
+        )}
         onClick={toggle}
         aria-expanded={open}
         data-testid='agent-stream-thinking-toggle'
       >
-        <ChevronDown
-          className={cn(
-            'size-[14px] transition-transform duration-150',
-            open ? 'rotate-0' : '-rotate-90'
-          )}
-        />
         {isStreaming ? (
           <ShimmerText
             className='text-sm [--shimmer-rest:var(--text-muted)]'
@@ -140,6 +137,7 @@ export function AgentStreamThinkingChrome({
         ) : (
           <span data-testid='agent-stream-thinking-label'>{label}</span>
         )}
+        <DisclosureChevron expanded={open} />
       </button>
 
       <div
@@ -147,7 +145,7 @@ export function AgentStreamThinkingChrome({
           'grid transition-[grid-template-rows,opacity] duration-200 ease-out',
           open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
         )}
-        aria-hidden={!open}
+        inert={!open}
       >
         <div className='min-h-0 overflow-hidden'>
           <div className='relative mt-2'>
@@ -157,7 +155,7 @@ export function AgentStreamThinkingChrome({
               data-testid='agent-stream-thinking-body'
               className={cn(
                 'max-h-40 overflow-y-auto border-l border-[var(--border)] pl-3',
-                'text-sm leading-relaxed break-words whitespace-pre-wrap',
+                'text-sm leading-body break-words whitespace-pre-wrap',
                 !isStreaming && 'text-[var(--text-muted)]'
               )}
             >
@@ -190,10 +188,10 @@ export function AgentStreamThinkingChrome({
 
 function ToolStatusIcon({ status }: { status: AgentStreamToolStatus }) {
   if (status === 'success') {
-    return <Check className='size-[14px] shrink-0' aria-hidden />
+    return <Check className='size-3.5 shrink-0' aria-hidden />
   }
   if (status === 'error') {
-    return <X className='size-[14px] shrink-0' aria-hidden />
+    return <X className='size-3.5 shrink-0' aria-hidden />
   }
   if (status === 'cancelled') {
     return <Square className='size-3 shrink-0 fill-current' aria-hidden />
@@ -216,15 +214,16 @@ export function AgentStreamToolCallsChrome({
     <div className='mb-3'>
       <button
         type='button'
-        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]'
+        className={cn(
+          'flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]',
+          focusRingOutsetClass
+        )}
         onClick={toggle}
         aria-expanded={open}
         data-testid='agent-stream-tools-toggle'
       >
-        <ChevronDown
-          className={cn('size-[14px] transition-transform', open ? 'rotate-0' : '-rotate-90')}
-        />
-        <span>{isStreaming ? 'Using tools...' : 'Tools'}</span>
+        <span>{isStreaming ? 'Using tools…' : 'Tools'}</span>
+        <DisclosureChevron expanded={open} />
       </button>
       {open && (
         <ul className='mt-2 space-y-1.5 text-sm text-[var(--text-muted)]'>
@@ -233,7 +232,7 @@ export function AgentStreamToolCallsChrome({
               <ToolStatusIcon status={tool.status} />
               <span className='truncate'>
                 {tool.displayName || humanizeToolName(tool.name)}
-                {tool.status === 'running' ? '...' : ''}
+                {tool.status === 'running' ? '…' : ''}
               </span>
             </li>
           ))}

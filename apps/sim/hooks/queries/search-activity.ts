@@ -16,6 +16,10 @@ interface RecordSearchOpenVariables extends RecordSearchOpenBody {
 export function useRecordSearchOpen() {
   return useMutation({
     mutationFn: ({ organizationId, ...body }: RecordSearchOpenVariables) =>
-      requestJson(recordSearchOpenContract, { params: { id: organizationId }, body }),
+      requestJson(recordSearchOpenContract, {
+        params: { id: organizationId },
+        body,
+        keepalive: true,
+      }),
   })
 }

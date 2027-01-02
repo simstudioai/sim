@@ -1,4 +1,4 @@
-import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
+import type { ChatMessageAttachment } from '@/components/chat/chat-message-attachments'
 
 /**
  * Position interface for floating chat

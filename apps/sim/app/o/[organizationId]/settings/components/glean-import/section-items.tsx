@@ -1,19 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { Checkbox, Chip, ChipInput, cn, OverflowText } from '@sim/emcn'
-import { Search } from '@sim/emcn/icons'
+import { CheckboxRow, Chip, cn, EmptyLine, OverflowText, SearchField } from '@sim/emcn'
+import { formatCount, formatDay } from '@sim/utils/formatting'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { GleanImportItem } from '@/lib/api/contracts/glean-import'
-import { formatDay } from '@/lib/core/utils/date-display'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   describeProgress,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { useGleanImportItems } from '@/hooks/queries/glean-import'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const FIRST_SHOWN = 8
 const SHOWN_MORE = 50
@@ -44,13 +43,14 @@ export function SectionItems({
 }: SectionItemsProps) {
   const [search, setSearch] = useState('')
   const [shown, setShown] = useState(FIRST_SHOWN)
-  const query = useDebounce(search, SEARCH_DEBOUNCE_MS).trim()
+  const query = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
   const list = useGleanImportItems(organizationId, { section, search: query || undefined, asOf })
   const items = list.data?.pages.flatMap((page) => page.items) ?? []
   const hasMore = items.length > shown || list.hasNextPage
   // Not above zero once a run has listed more than when the count was read.
   const remaining = found - Math.min(shown, items.length)
 
+  /** Reveals loaded items first and reads the next page only when they run out. */
   const showMore = () => {
     const next = shown + SHOWN_MORE
     setShown(next)
@@ -58,100 +58,105 @@ export function SectionItems({
   }
 
   return (
-    <div className='flex flex-col gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] px-3 py-3 sm:pl-[38px]'>
+    <div className='flex flex-col gap-2 px-2 pt-3 sm:pl-6'>
       {found > FIRST_SHOWN && (
-        <ChipInput
-          icon={Search}
+        <SearchField
           value={search}
-          onChange={(event) => {
-            setSearch(event.target.value)
+          onChange={(value) => {
+            setSearch(value)
             setShown(FIRST_SHOWN)
           }}
-          placeholder='Search by title'
+          placeholder='Search items…'
           aria-label={`Search ${label}`}
         />
       )}
-      {list.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
-      ) : list.isError && items.length === 0 ? (
-        <LoadFailed
-          message="Couldn't load these items"
-          isRetrying={list.isFetching}
-          onRetry={() => void list.refetch()}
-        />
+      {list.isPending ? null : list.isError && items.length === 0 ? (
+        <QueryLoadError query={list} fallback="Couldn't load these items" />
       ) : items.length === 0 ? (
-        <SettingsEmptyState variant='inline'>No titles match.</SettingsEmptyState>
+        <EmptyLine>No matching items</EmptyLine>
       ) : (
-        <ul className={cn('flex flex-col', list.isPlaceholderData && 'opacity-60')}>
+        <ul
+          className={cn('flex flex-col transition-opacity', list.isPlaceholderData && 'opacity-50')}
+        >
           {items.slice(0, shown).map((item) => {
             const date = item.sourceUpdatedAt ?? item.sourceCreatedAt
             return (
               <li key={item.id}>
-                <label
-                  htmlFor={item.id}
-                  className='flex min-h-8 cursor-pointer items-center gap-2.5 py-1 text-sm'
+                <CheckboxRow
+                  id={item.id}
+                  size='sm'
+                  bleed
+                  checked={item.selected}
+                  onCheckedChange={(checked) => onTick(item, checked === true)}
                 >
-                  <Checkbox
-                    id={item.id}
-                    size='sm'
-                    checked={item.selected}
-                    onCheckedChange={(checked) => onTick(item, checked === true)}
-                  />
                   <OverflowText
                     label={item.title || 'Untitled'}
                     className={cn(
-                      'flex-1',
-                      item.selected ? 'text-[var(--text-body)]' : 'text-[var(--text-muted)]'
+                      'flex-1 text-sm',
+                      item.selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                     )}
                   />
                   {item.previewNotes[0] && (
                     <OverflowText
                       label={item.previewNotes[0]}
-                      className='max-w-[180px] text-caption text-[var(--text-muted)] max-sm:hidden'
+                      className='max-w-45 text-caption text-[var(--text-muted)] max-sm:hidden'
                     />
                   )}
                   {hasImported && (
-                    <span className='w-[76px] shrink-0 text-right text-caption text-[var(--text-muted)]'>
+                    <span className='w-19 shrink-0 text-right text-caption text-[var(--text-muted)]'>
                       {describeProgress(item)}
                     </span>
                   )}
                   {date && (
-                    <span className='w-[84px] shrink-0 text-right text-caption text-[var(--text-muted)] max-sm:hidden'>
+                    <span className='w-21 shrink-0 text-right text-caption text-[var(--text-muted)] max-sm:hidden'>
                       {formatDay(date)}
                     </span>
                   )}
-                </label>
+                </CheckboxRow>
               </li>
             )
           })}
         </ul>
       )}
-      {list.isError && items.length > 0 && (
-        <LoadFailed
-          message={
-            list.isFetchNextPageError ? "Couldn't load more items" : "Couldn't refresh these items"
-          }
-          isRetrying={list.isFetching}
-          onRetry={() => void (list.isFetchNextPageError ? list.fetchNextPage() : list.refetch())}
-        />
+      {list.isError && !list.isFetchNextPageError && items.length > 0 && (
+        <QueryLoadError query={list} fallback="Couldn't refresh these items" />
       )}
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p className='order-last text-caption text-[var(--text-muted)]'>
-          {newComeOver ? 'New items come over too.' : 'Only the items you select come over.'}{' '}
-          {hasImported
-            ? 'Deselecting stops updates from Glean. A copy already in Sim stays.'
-            : newComeOver && 'Items you deselect stay out.'}
-        </p>
-        {hasMore && (
-          <Chip onClick={showMore} disabled={list.isFetchingNextPage}>
+      {list.isFetchNextPageError ? (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(list.error, "Couldn't load more items")}
+          isRetrying={list.isFetchingNextPage}
+          onRetry={() => void list.fetchNextPage()}
+          inline
+        />
+      ) : (
+        items.length > 0 &&
+        hasMore && (
+          <Chip
+            edge='start'
+            className='self-start'
+            aria-busy={list.isFetchingNextPage}
+            onClick={list.isFetchingNextPage ? undefined : showMore}
+          >
             {list.isFetchingNextPage
-              ? 'Loading...'
+              ? 'Loading more'
               : query || remaining <= 0
                 ? 'Show more'
-                : `Show ${Math.min(remaining, SHOWN_MORE).toLocaleString()} more`}
+                : `Show ${formatCount(Math.min(remaining, SHOWN_MORE))} more`}
           </Chip>
-        )}
-      </div>
+        )
+      )}
+      <p className='text-caption text-[var(--text-muted)]'>
+        {[
+          newComeOver ? 'New items are imported too' : 'Only selected items are imported',
+          hasImported
+            ? 'Deselecting stops updates from Glean. Copies already in Sim are kept'
+            : newComeOver &&
+              items.some((item) => !item.selected) &&
+              "Deselected items aren't imported",
+        ]
+          .filter(Boolean)
+          .join('. ')}
+      </p>
     </div>
   )
 }

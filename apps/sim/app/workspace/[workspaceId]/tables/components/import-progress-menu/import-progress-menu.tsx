@@ -2,13 +2,16 @@
 
 import {
   Chip,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
+  cn,
+  Popover,
+  POPOVER_ANIMATION_CLASSES,
+  PopoverContent,
+  PopoverTrigger,
   ProgressItem,
+  Spinner,
   toast,
 } from '@sim/emcn'
-import { CircleAlert, CircleCheck, Loader } from '@sim/emcn/icons'
+import { CircleAlert, CircleCheck } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { cancelTableImport, downloadExportResult } from '@/hooks/queries/tables'
 import { useImportTrayStore } from '@/stores/table/import-tray/store'
@@ -25,7 +28,7 @@ interface ImportProgressMenuProps {
 
 /**
  * Header affordance for background table jobs: a clickable `{done}/{total}` count that opens a
- * dropdown of per-job progress rows — CSV imports and exports (a ready export row carries a
+ * popover of per-job progress rows — CSV imports and exports (a ready export row carries a
  * Download action). Renders nothing when there are no jobs. The single job-progress surface for
  * both the tables list and the in-table view.
  */
@@ -57,21 +60,21 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
     if (!row.jobId) return
     void downloadExportResult(row.workspaceId, row.jobId).catch((err) => {
       logger.error('Export download failed', { jobId: row.jobId, err })
-      toast.error('Failed to download. The export may have expired.')
+      toast.error("Couldn't download export", { description: 'The export may have expired' })
     })
   }
 
   return (
-    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-      <DropdownMenuTrigger asChild>
+    <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+      <PopoverTrigger asChild>
         <Chip
           leftAdornment={
             anyRunning ? (
-              <Loader animate className='size-[14px] text-[var(--text-icon)]' />
+              <Spinner />
             ) : anyFailed ? (
-              <CircleAlert className='size-[14px] text-[var(--text-error)]' />
+              <CircleAlert className='size-3.5 text-[var(--text-error)]' />
             ) : (
-              <CircleCheck className='size-[14px] text-[var(--text-icon)]' />
+              <CircleCheck className='size-3.5 text-[var(--text-icon)]' />
             )
           }
         >
@@ -79,8 +82,17 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
             {done}/{total}
           </span>
         </Chip>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' className='max-w-[420px] min-w-[320px]'>
+      </PopoverTrigger>
+      <PopoverContent
+        appearance='panel'
+        side='bottom'
+        align='end'
+        sideOffset={6}
+        className={cn(
+          'flex max-h-100 max-w-[min(420px,calc(100vw-16px))] min-w-80 flex-col overflow-auto',
+          POPOVER_ANIMATION_CLASSES
+        )}
+      >
         {imports.map((row) => {
           const stage = getImportStage(row)
           const isReadyExport = row.jobType === 'export' && row.phase === 'ready' && row.hasResult
@@ -92,13 +104,13 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
               meta={stage.meta}
               detail={
                 isReadyExport ? (
-                  <button
-                    type='button'
-                    className='text-[var(--selection)] hover-hover:underline'
+                  <Chip
+                    size='sm'
                     onClick={() => download(row)}
+                    aria-label={`Download ${row.title}`}
                   >
                     Download
-                  </button>
+                  </Chip>
                 ) : (
                   stage.detail
                 )
@@ -112,7 +124,7 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
             />
           )
         })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PopoverContent>
+    </Popover>
   )
 }

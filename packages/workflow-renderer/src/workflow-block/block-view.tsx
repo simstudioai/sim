@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Badge, ChipTag, cn, handleKeyboardActivation, Switch, Tooltip } from '@sim/emcn'
+import { Badge, cn, handleKeyboardActivation, Switch, Tooltip } from '@sim/emcn'
 import { Ban, Lock } from '@sim/emcn/icons'
 import { WorkflowTypeTag } from '@sim/workflow-renderer/workflow-type'
 import {
@@ -28,6 +28,7 @@ import { BLOCK_DIMENSIONS, HANDLE_POSITIONS } from '../dimensions'
 import { humanizeBlockName } from '../lib/humanize-block-name'
 import { OverflowSpan } from '../lib/overflow-span'
 import type { BlockRunStatus } from '../types'
+import { BadgeButton } from './badge-button'
 import {
   CONNECTION_KNOB_PEAK_PX,
   CURSOR_SWELL_LENGTH_PX,
@@ -35,6 +36,7 @@ import {
   type WorkflowBorderCursorHandle,
   type WorkflowBorderPort,
 } from './border'
+import { ChildWorkflowDeployBadge } from './child-deploy-badge'
 import {
   getCursorBranchSourceHandleId,
   getCursorSourceHandleId,
@@ -105,16 +107,16 @@ function BlockStateIndicator({ label, Icon }: BlockStateIndicatorProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <ChipTag
+        <Badge
           variant='workflow'
           tone='neutral'
           className='size-5 shrink-0 justify-center p-0'
           aria-label={label}
         >
-          <Icon className='size-[12px] shrink-0' />
-        </ChipTag>
+          <Icon className='size-3 shrink-0' />
+        </Badge>
       </Tooltip.Trigger>
-      <Tooltip.Content side='top'>
+      <Tooltip.Content>
         <span className='text-sm'>{label}</span>
       </Tooltip.Content>
     </Tooltip.Root>
@@ -295,7 +297,7 @@ export interface WorkflowBlockViewProps {
    */
   chips?: ReactNode
   /**
-   * Block-kind label (e.g. "Table", "Agent") shown as a ChipTag on the header
+   * Block-kind label (e.g. "Table", "Agent") shown as a Badge on the header
    * right. Hidden when it matches the block name to avoid duplication.
    */
   typeLabel?: string
@@ -658,7 +660,7 @@ export function WorkflowBlockView({
           <div
             aria-hidden='true'
             data-workflow-action-bar-bridge=''
-            className='pointer-events-auto absolute inset-x-0 -top-[28px] z-10 h-[28px]'
+            className='pointer-events-auto absolute inset-x-0 -top-7 z-10 h-7'
           />
           <div
             ref={actionMenuHostRef}
@@ -669,6 +671,7 @@ export function WorkflowBlockView({
           </div>
         </>
       )}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- role is 'button' whenever it takes the handlers */}
       <div
         ref={contentRef}
         role={onSelect ? 'button' : undefined}
@@ -676,7 +679,7 @@ export function WorkflowBlockView({
         onClick={onSelect}
         onKeyDown={onSelect ? (event) => handleKeyboardActivation(event, onSelect) : undefined}
         className={cn(
-          'workflow-drag-handle relative z-[20] w-[250px] cursor-grab rounded-2xl select-none [&:active]:cursor-grabbing'
+          'workflow-drag-handle relative z-20 w-[250px] cursor-grab rounded-2xl select-none [&:active]:cursor-grabbing'
         )}
         /* The card is sized by its own content, floored at the shortest
            silhouette the border can paint — below that the perimeter has no
@@ -731,7 +734,7 @@ export function WorkflowBlockView({
         )}
         {isPending && (
           <div className='absolute -top-6 left-1/2 z-10 -translate-x-1/2 rounded-t-md bg-amber-500 px-2 py-0.5 text-xs text-white'>
-            Next Step
+            Next step
           </div>
         )}
 
@@ -770,7 +773,7 @@ export function WorkflowBlockView({
         >
           <div
             className={cn(
-              'relative z-10 flex min-w-0 flex-1 items-center transition-opacity duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]',
+              'relative z-10 flex min-w-0 flex-1 items-center transition-opacity duration-150 ease-out',
               !isEnabled && 'opacity-50'
             )}
           >
@@ -796,27 +799,21 @@ export function WorkflowBlockView({
             {sunsetStatus && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <Badge
-                    variant={sunsetStatus === 'deprecated' ? 'red' : 'amber'}
-                    className={canFixSunset ? 'cursor-pointer' : 'cursor-not-allowed'}
-                    dot
-                    role={canFixSunset ? 'button' : undefined}
-                    tabIndex={canFixSunset ? 0 : undefined}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (canFixSunset) onFixSunset?.()
-                    }}
-                    onKeyDown={
-                      canFixSunset
-                        ? (e) => {
-                            e.stopPropagation()
-                            handleKeyboardActivation(e, () => onFixSunset?.())
-                          }
-                        : undefined
-                    }
-                  >
-                    {sunsetStatus}
-                  </Badge>
+                  {canFixSunset ? (
+                    <BadgeButton onClick={() => onFixSunset?.()}>
+                      <Badge variant={sunsetStatus === 'deprecated' ? 'red' : 'amber'} dot>
+                        {sunsetStatus}
+                      </Badge>
+                    </BadgeButton>
+                  ) : (
+                    <Badge
+                      variant={sunsetStatus === 'deprecated' ? 'red' : 'amber'}
+                      className='cursor-not-allowed'
+                      dot
+                    >
+                      {sunsetStatus}
+                    </Badge>
+                  )}
                 </Tooltip.Trigger>
                 <Tooltip.Content>
                   <span className='text-sm'>
@@ -829,45 +826,27 @@ export function WorkflowBlockView({
               childWorkflowId &&
               typeof childIsDeployed === 'boolean' &&
               (!childIsDeployed || childNeedsRedeploy) && (
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Badge
-                      variant={!childIsDeployed ? 'red' : 'amber'}
-                      className={canAdmin ? 'cursor-pointer' : 'cursor-not-allowed'}
-                      dot
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onDeployChild?.()
-                      }}
-                    >
-                      {isDeploying ? 'Deploying...' : !childIsDeployed ? 'undeployed' : 'redeploy'}
-                    </Badge>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>
-                    <span className='text-sm'>
-                      {!canAdmin
-                        ? 'Admin permission required to deploy'
-                        : !childIsDeployed
-                          ? 'Click to deploy'
-                          : 'Click to redeploy'}
-                    </span>
-                  </Tooltip.Content>
-                </Tooltip.Root>
+                <ChildWorkflowDeployBadge
+                  isDeployed={childIsDeployed}
+                  isDeploying={Boolean(isDeploying)}
+                  canDeploy={Boolean(canAdmin && onDeployChild)}
+                  onDeploy={() => onDeployChild?.()}
+                />
               )}
             {type === 'schedule' && shouldShowScheduleBadge && scheduleIsDisabled && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <Badge
-                    variant='amber'
-                    className='cursor-pointer'
-                    dot
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onReactivateSchedule?.()
-                    }}
-                  >
-                    disabled
-                  </Badge>
+                  {onReactivateSchedule ? (
+                    <BadgeButton onClick={() => onReactivateSchedule()}>
+                      <Badge variant='amber' dot>
+                        disabled
+                      </Badge>
+                    </BadgeButton>
+                  ) : (
+                    <Badge variant='amber' dot>
+                      disabled
+                    </Badge>
+                  )}
                 </Tooltip.Trigger>
                 <Tooltip.Content>
                   {scheduleDisabledReason && <p className='text-sm'>{scheduleDisabledReason}</p>}
@@ -883,16 +862,16 @@ export function WorkflowBlockView({
                     Webhook
                   </Badge>
                 </Tooltip.Trigger>
-                <Tooltip.Content side='top' className='max-w-[300px]'>
+                <Tooltip.Content className='max-w-[300px]'>
                   {webhookProvider && webhookPath ? (
                     <>
                       <p className='text-sm'>{webhookProviderName} Webhook</p>
-                      <p className='mt-1 text-xs text-muted-foreground'>Path: {webhookPath}</p>
+                      <p className='mt-1 text-caption text-[var(--text-muted)]'>
+                        Path: {webhookPath}
+                      </p>
                     </>
                   ) : (
-                    <p className='text-sm text-muted-foreground'>
-                      This workflow is triggered by a webhook.
-                    </p>
+                    <p className='text-sm text-[var(--text-muted)]'>Triggered by a webhook</p>
                   )}
                 </Tooltip.Content>
               </Tooltip.Root>
@@ -901,20 +880,17 @@ export function WorkflowBlockView({
             {isWebhookConfigured && isWebhookDisabled && webhookId && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <Badge
-                    variant='amber'
-                    className={onReactivateWebhook && 'cursor-pointer'}
-                    dot
-                    onClick={
-                      onReactivateWebhook &&
-                      ((e) => {
-                        e.stopPropagation()
-                        onReactivateWebhook()
-                      })
-                    }
-                  >
-                    disabled
-                  </Badge>
+                  {onReactivateWebhook ? (
+                    <BadgeButton onClick={() => onReactivateWebhook()}>
+                      <Badge variant='amber' dot>
+                        disabled
+                      </Badge>
+                    </BadgeButton>
+                  ) : (
+                    <Badge variant='amber' dot>
+                      disabled
+                    </Badge>
+                  )}
                 </Tooltip.Trigger>
                 <Tooltip.Content>
                   <span className='text-sm'>
@@ -923,21 +899,13 @@ export function WorkflowBlockView({
                 </Tooltip.Content>
               </Tooltip.Root>
             )}
-            {/* {isActive && (
-              <div className='mr-0.5 ml-2 flex size-[16px] items-center justify-center'>
-                <div
-                  className='size-full animate-spin-slow rounded-full border-[2.5px] border-[rgba(255,102,0,0.25)] border-t-[var(--warning)]'
-                  aria-hidden='true'
-                />
-              </div>
-            )} */}
           </div>
         </div>
 
         {hasContentBelowHeader && (
           <div
             className={cn(
-              'relative z-10 flex flex-col gap-2 p-2 transition-opacity duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]',
+              'relative z-10 flex flex-col gap-2 p-2 transition-opacity duration-150 ease-out',
               !isEnabled && 'opacity-50'
             )}
           >
@@ -968,7 +936,8 @@ export function WorkflowBlockView({
             )}
             {showErrorRow && (
               <div
-                className='flex h-[24px] shrink-0 items-center justify-between rounded-[6px] bg-[var(--surface-5)] pr-1 pl-2 dark:bg-[var(--surface-4)]'
+                role='presentation'
+                className='flex h-6 shrink-0 items-center justify-between rounded-md bg-[var(--surface-tint)] pr-1 pl-2'
                 /* The card is a drag handle and the row holds a control, so the
                    pointer must not start a node drag here. */
                 onPointerDown={(event) => event.stopPropagation()}

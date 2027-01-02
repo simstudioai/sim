@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   exportWorkflowStateContract,
@@ -69,25 +70,6 @@ export function sanitizePathSegment(name: string): string {
   return name.replace(/[^\p{L}\p{N}\-_]/gu, '-').replace(/-+/g, '-')
 }
 
-/**
- * Downloads a file to the user's device.
- */
-export function downloadFile(
-  content: Blob | string,
-  filename: string,
-  mimeType = 'application/json'
-): void {
-  const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-}
-
 /** An item a bulk action could not finish, and why. */
 export interface FailedItem {
   name: string
@@ -117,7 +99,7 @@ export async function fetchWorkflowsForExport(
       })
     } catch (error) {
       logger.error('Failed to fetch workflow for export', { workflowId: workflow.id, error })
-      failed.push({ name: workflow.name, reason: getErrorMessage(error, 'Try again.') })
+      failed.push({ name: workflow.name, reason: getUserFacingErrorMessage(error, 'Try again') })
     }
   }
 
@@ -305,7 +287,7 @@ export async function exportFolderToZip(
     } catch (error) {
       logger.error(`Failed to export workflow ${workflow.workflow.id}:`, error)
       onWorkflowFailed?.(
-        { name: workflow.workflow.name, reason: getErrorMessage(error, 'Try again.') },
+        { name: workflow.workflow.name, reason: getUserFacingErrorMessage(error, 'Try again') },
         workflow.workflow.id
       )
     }

@@ -85,7 +85,7 @@ export function Image({
               height={props.height}
               unoptimized
               loading='eager'
-              className='block h-auto max-h-full w-auto max-w-full object-contain'
+              className='block size-auto max-h-full max-w-full object-contain'
             />
           }
           backgroundSrc={backgroundSrc}

@@ -284,7 +284,7 @@ export const SLACK_CAPABILITIES: readonly SlackCapability[] = [
 export const SLACK_MANAGED_USER_AUTHORIZATION_CAPABILITY = {
   id: 'managed_user_authorization',
   label: 'Managed user authorization',
-  description: 'Let people authorize this Slack app for use in Credential Groups.',
+  description: 'Let people authorize this Slack app for use in Credential groups.',
   defaultChecked: true,
 } as const
 
@@ -329,6 +329,9 @@ export interface BuildManifestOptions {
   }
 }
 
+/** The most slash commands a Slack app manifest accepts. */
+export const SLACK_MAX_SLASH_COMMANDS = 50
+
 function normalizeSlashCommands(
   commands: readonly SlackSlashCommand[],
   webhookUrl: string
@@ -339,8 +342,8 @@ function normalizeSlashCommands(
   url: string
   usage_hint?: string
 }> {
-  if (commands.length > 50) {
-    throw new Error('Slack apps support at most 50 slash commands')
+  if (commands.length > SLACK_MAX_SLASH_COMMANDS) {
+    throw new Error(`Slack apps support at most ${SLACK_MAX_SLASH_COMMANDS} slash commands`)
   }
 
   const seen = new Set<string>()

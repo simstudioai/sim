@@ -313,13 +313,6 @@ export const CrowdStrikeBlock: BlockConfig = {
         ],
       },
       required: { field: 'operation', value: 'crowdstrike_query_vulnerabilities' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a CrowdStrike Falcon Query Language (FQL) filter string for the selected CrowdStrike collection. Use exact field names, operators, and values only; for hosts use fields such as hostname, local_ip, external_ip, platform_name, status, or last_seen, for example hostname:'LAPTOP-123'. Return ONLY the filter string - no explanations, no extra text.",
-        placeholder:
-          'Describe what you want to match, for example "new alerts with severity above 70" or "the host named LAPTOP-123"...',
-      },
     },
     {
       id: 'q',
@@ -620,13 +613,6 @@ export const CrowdStrikeBlock: BlockConfig = {
       type: 'short-input',
       placeholder: "type:'sha256'+created_on:<'2026-01-01'",
       condition: { field: 'operation', value: 'crowdstrike_delete_indicators' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a CrowdStrike IOC Management Falcon Query Language (FQL) filter string that selects the custom indicators to delete. Use exact IOC field names, operators, and values only. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder:
-          'Describe which indicators to delete, for example "every sha256 indicator created before 2026"...',
-      },
     },
     {
       id: 'indicators',
@@ -642,14 +628,6 @@ export const CrowdStrikeBlock: BlockConfig = {
       required: {
         field: 'operation',
         value: ['crowdstrike_create_indicators', 'crowdstrike_update_indicators'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of CrowdStrike IOC Management indicator objects. Documented fields are type, value, action, severity, platforms (array), applied_globally (boolean), host_groups (array), description, source, tags (array), expiration (ISO 8601), mobile_action, and metadata ({ filename }). Updates must include id and cannot change type or value. Return ONLY valid JSON.',
-        placeholder:
-          'Describe the indicators you want, for example "block this SHA256 on Windows hosts globally"...',
-        generationType: 'json-object',
       },
     },
     {
@@ -811,14 +789,6 @@ export const CrowdStrikeBlock: BlockConfig = {
         '{\n  "field": "field_name",\n  "name": "aggregate_name",\n  "size": 10,\n  "type": "aggregate_type"\n}',
       condition: { field: 'operation', value: 'crowdstrike_get_sensor_aggregates' },
       required: { field: 'operation', value: 'crowdstrike_get_sensor_aggregates' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a CrowdStrike Identity Protection sensor aggregate query JSON object using documented aggregate body fields such as field, filter, size, sort, type, date_ranges, ranges, extended_bounds, and sub_aggregates. Return ONLY valid JSON.',
-        placeholder:
-          'Describe the aggregation you want to run, for example "count sensors by status"...',
-        generationType: 'json-object',
-      },
     },
   ],
 

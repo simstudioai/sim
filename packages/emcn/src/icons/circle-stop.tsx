@@ -6,7 +6,7 @@ import type { SVGProps } from 'react'
  * @example
  * import { CircleStop } from '@sim/emcn/icons'
  *
- * <CircleStop className='size-[16px] text-[var(--text-icon)]' />
+ * <CircleStop className='size-4 text-[var(--text-icon)]' />
  */
 export function CircleStop(props: SVGProps<SVGSVGElement>) {
   return (

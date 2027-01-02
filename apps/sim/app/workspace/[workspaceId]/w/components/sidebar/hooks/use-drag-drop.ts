@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { noop } from '@sim/utils/helpers'
 import { useParams } from 'next/navigation'
 import { getFolderPath } from '@/lib/folders/tree'
+import type { SidebarSelection } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-sidebar-list-context'
 import { compareByOrder } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useReorderFolders } from '@/hooks/queries/folders'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
@@ -487,7 +488,7 @@ export function useDragDrop(options: UseDragDropOptions = {}) {
   )
 
   const handleSelectionDrop = useCallback(
-    async (selection: { workflowIds: string[]; folderIds: string[] }, indicator: DropIndicator) => {
+    async (selection: SidebarSelection, indicator: DropIndicator) => {
       if (!workspaceId) return
 
       const { workflowIds, folderIds } = selection
@@ -533,8 +534,8 @@ export function useDragDrop(options: UseDragDropOptions = {}) {
          */
         toast.error(
           error instanceof ReorderFailedError && error.partial
-            ? 'Only some items moved'
-            : 'Failed to move items'
+            ? "Couldn't move some items"
+            : "Couldn't move items"
         )
       }
     },
@@ -547,6 +548,17 @@ export function useDragDrop(options: UseDragDropOptions = {}) {
       getInsertIndexInRemaining,
       buildAndSubmitUpdates,
     ]
+  )
+
+  /** Files a selection at the end of `destinationFolderId` (the root when `null`), as a drop inside it would. */
+  const moveSelection = useCallback(
+    (selection: SidebarSelection, destinationFolderId: string | null) =>
+      handleSelectionDrop(selection, {
+        targetId: destinationFolderId ?? 'root',
+        position: 'inside',
+        folderId: destinationFolderId,
+      }),
+    [handleSelectionDrop]
   )
 
   const handleDrop = useCallback(
@@ -582,10 +594,7 @@ export function useDragDrop(options: UseDragDropOptions = {}) {
         const selectionData = e.dataTransfer.getData('sidebar-selection')
         if (!selectionData) return
 
-        const selection = JSON.parse(selectionData) as {
-          workflowIds: string[]
-          folderIds: string[]
-        }
+        const selection = JSON.parse(selectionData) as SidebarSelection
         await handleSelectionDrop(selection, indicator)
       } catch (error) {
         logger.error('Failed to handle drop:', error)
@@ -800,6 +809,7 @@ export function useDragDrop(options: UseDragDropOptions = {}) {
       createEdgeDropZone: createNoopDragHandlers,
       handleDragStart: noop,
       handleDragEnd: noop,
+      moveSelection: noop,
     }
   }
 
@@ -816,5 +826,6 @@ export function useDragDrop(options: UseDragDropOptions = {}) {
     createEdgeDropZone,
     handleDragStart,
     handleDragEnd,
+    moveSelection,
   }
 }

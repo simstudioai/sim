@@ -8,7 +8,10 @@ import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ context: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  context: vi.fn(),
+  home: vi.fn((_props: { chat?: { id: string; mode: string } }) => null),
+}))
 
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/organizations/surface', () => ({ getOrganizationSurfaceContext: mocks.context }))
@@ -16,8 +19,11 @@ vi.mock('@/lib/mothership/chat/lifecycle', () => mothershipChatLifecycleMock)
 vi.mock('@/app/o/[organizationId]/integrations/integrations', () => ({
   OrganizationIntegrations: () => <div>Integrations</div>,
 }))
-vi.mock('@/ee/sim-search/components/search/search', () => ({
-  OrganizationSearch: () => <div>Standalone Search</div>,
+vi.mock('@/app/o/[organizationId]/home/home', () => ({
+  OrganizationHome: (props: { chat?: { id: string; mode: string } }) => {
+    mocks.home(props)
+    return <div>Organization Home</div>
+  },
 }))
 vi.mock('@/app/o/[organizationId]/components/organization-conversation', () => ({
   OrganizationConversation: ({ requestMode }: { requestMode?: string }) => (
@@ -37,6 +43,7 @@ const session = { user: { id: 'viewer', name: 'Taylor' }, session: { id: 'sessio
 
 describe('organization Search page gates', () => {
   beforeEach(() => {
+    mocks.home.mockClear()
     authMockFns.mockGetSession.mockResolvedValue(session)
     mocks.context.mockResolvedValue({
       mothershipAvailable: true,
@@ -48,8 +55,8 @@ describe('organization Search page gates', () => {
 
   it.each([
     ['Home', () => OrganizationHomePage({ params })],
-    ['Search', () => OrganizationSearchPage({ params })],
-    ['chat', () => OrganizationChatPage({ params })],
+    ['Search', () => OrganizationSearchPage({ params, searchParams: Promise.resolve({}) })],
+    ['chat', () => OrganizationChatPage({ params, searchParams: Promise.resolve({}) })],
     ['organization entry', () => OrganizationPage({ params })],
   ] as const)('denies %s to nonmembers before loading content', async (_name, open) => {
     mocks.context.mockResolvedValue(null)
@@ -58,14 +65,47 @@ describe('organization Search page gates', () => {
   })
 
   it('retains chat authorization and asserted organization checks when enabled', async () => {
-    expect(renderToStaticMarkup(await OrganizationChatPage({ params }))).toContain(
-      'Organization Assistant'
-    )
+    expect(
+      renderToStaticMarkup(
+        await OrganizationChatPage({ params, searchParams: Promise.resolve({}) })
+      )
+    ).toContain('Organization Assistant')
     expect(mockChat).toHaveBeenCalledWith('chat-1', 'viewer', {
       principal: createSessionPrincipal({ userId: 'viewer' }),
     })
     mockChat.mockResolvedValue({ type: 'mothership', organizationId: 'another-org' })
-    await expect(OrganizationChatPage({ params })).rejects.toThrow('NEXT_NOT_FOUND')
+    await expect(
+      OrganizationChatPage({ params, searchParams: Promise.resolve({}) })
+    ).rejects.toThrow('NEXT_NOT_FOUND')
+  })
+
+  it('keeps the query and filters of an old Search link when it opens Home in Search mode', async () => {
+    await expect(
+      OrganizationSearchPage({
+        params,
+        searchParams: Promise.resolve({ q: 'Launch', source: 'slack', updated: '7d' }),
+      })
+    ).rejects.toThrow(
+      /NEXT_REDIRECT:\/o\/org-1\/home\?(?=.*q=Launch)(?=.*source=slack)(?=.*updated=7d)(?=.*mode=search)/
+    )
+  })
+
+  it('opens Home with the Agent chat kept when its URL carries another mode', async () => {
+    expect(
+      renderToStaticMarkup(
+        await OrganizationChatPage({
+          params,
+          searchParams: Promise.resolve({ mode: 'search', q: 'q3' }),
+        })
+      )
+    ).toContain('Organization Home')
+    expect(mocks.home).toHaveBeenCalledTimes(1)
+    expect(mocks.home.mock.calls[0][0].chat).toEqual({ id: 'chat-1', mode: 'agent' })
+    expect(
+      renderToStaticMarkup(
+        await OrganizationChatPage({ params, searchParams: Promise.resolve({ mode: 'agent' }) })
+      )
+    ).toContain('Organization Assistant')
   })
 
   it('denies Home when neither Build nor Search is allowed despite Mothership availability', async () => {
@@ -84,13 +124,17 @@ describe('organization Search page gates', () => {
       canBuild: false,
       searchAccess: { memberScoped: false },
     })
-    await expect(OrganizationChatPage({ params })).rejects.toThrow('NEXT_REDIRECT:/o/org-1')
+    await expect(
+      OrganizationChatPage({ params, searchParams: Promise.resolve({}) })
+    ).rejects.toThrow('NEXT_REDIRECT:/o/org-1')
     mocks.context.mockResolvedValue({
       mothershipAvailable: false,
       canBuild: false,
       searchAccess: { memberScoped: true },
     })
-    await expect(OrganizationChatPage({ params })).rejects.toThrow('NEXT_REDIRECT:/o/org-1/search')
+    await expect(
+      OrganizationChatPage({ params, searchParams: Promise.resolve({}) })
+    ).rejects.toThrow('NEXT_REDIRECT:/o/org-1/home')
     expect(mockChat).not.toHaveBeenCalled()
   })
 })

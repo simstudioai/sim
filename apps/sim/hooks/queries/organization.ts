@@ -1,5 +1,3 @@
-import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import {
   hashKey,
   type InfiniteData,
@@ -12,6 +10,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
+import { toastError } from '@/lib/api/client/error-toast'
+import { authClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts'
 import {
@@ -213,9 +213,7 @@ async function fetchOrganization(orgId: string, signal?: AbortSignal) {
     query: { organizationId: orgId },
     fetchOptions: { signal },
   })
-  if (response.error) {
-    throw new Error(response.error.message || 'Failed to load organization')
-  }
+  if (response.error) throw authClientError(response.error)
   return response.data
 }
 
@@ -387,7 +385,7 @@ export function useUpdateOrganizationMember() {
       })
     },
     onError: (error) => {
-      toast.error('Failed to update member', { description: getErrorMessage(error, 'Try again.') })
+      toastError("Couldn't update member", error)
     },
     onSettled: (_data, _error, variables) => {
       if (variables.seatClass !== undefined) {
@@ -559,7 +557,8 @@ export function useTransferOwnership() {
 }
 
 type UpdateInvitationParams = {
-  orgId: string
+  /** Null for an invitation to a workspace outside an organization. */
+  orgId: string | null
   invitationId: string
 } & ContractBodyInput<typeof updateInvitationContract>
 
@@ -574,11 +573,11 @@ export function useUpdateInvitation() {
       })
     },
     onError: (error) => {
-      toast.error('Failed to update invitation', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
+      toastError("Couldn't update invitation", error)
     },
     onSettled: (_data, _error, variables) => {
+      queryClient.invalidateQueries({ queryKey: invitationListsKey })
+      if (!variables.orgId) return
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
       })
@@ -609,11 +608,6 @@ export function useCancelInvitation() {
       return requestJson(cancelInvitationContract, {
         params: { id: invitationId },
         query: {},
-      })
-    },
-    onError: (error) => {
-      toast.error('Failed to revoke invitation', {
-        description: getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {
@@ -647,11 +641,6 @@ export function useResendInvitation() {
     mutationFn: async ({ invitationId }: ResendInvitationParams) => {
       return requestJson(resendInvitationContract, {
         params: { id: invitationId },
-      })
-    },
-    onError: (error) => {
-      toast.error('Failed to resend invitation', {
-        description: getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {

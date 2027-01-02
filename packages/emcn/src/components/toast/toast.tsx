@@ -13,6 +13,7 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react'
 import { generateId } from '@sim/utils/id'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
@@ -25,19 +26,67 @@ import { CircleInfo } from '../../icons/circle-info'
 import { TriangleAlert } from '../../icons/triangle-alert'
 import { X } from '../../icons/x'
 import { cn } from '../../lib/cn'
+import { EASE_IN_OUT, EASE_OUT } from '../../lib/motion'
 import { Button } from '../button/button'
 import { Chip } from '../chip/chip'
-import { chipContentIconClass, chipFilledFillTokens } from '../chip/chrome'
+import { chipContentIconClass } from '../chip/chrome'
+import { mobileTouchTargetClass } from '../mobile-touch-target/mobile-touch-target'
 
 const AUTO_DISMISS_MS = 5000
 
+function subscribeDocumentVisibility(onChange: () => void) {
+  document.addEventListener('visibilitychange', onChange)
+  return () => document.removeEventListener('visibilitychange', onChange)
+}
+
+const isDocumentHidden = () => document.visibilityState === 'hidden'
+const SERVER_DOCUMENT_HIDDEN = () => false
+
 /** Card width; tracks the workflow-panel inset on narrow viewports. */
-const TOAST_WIDTH = 'min(100vw - 2rem, 280px)'
+const TOAST_MAX_WIDTH_PX = 280
+const TOAST_WIDTH = `min(100vw - 2rem, ${TOAST_MAX_WIDTH_PX}px)`
 
 /** Gap from the viewport edge on an ordinary page. */
 const VIEWPORT_INSET_PX = 16
 /** Gap between notifications and a registered content boundary. */
 const BOUNDARY_INSET_PX = 12
+
+/**
+ * Spread on a surface docked at the bottom of the page whose controls a toast must never cover,
+ * such as a chat composer and its send button. While toasts show, the stack rises above every
+ * such surface that shares its lane.
+ */
+export const toastAvoidProps = {
+  ref: (surface: HTMLElement | null) => {
+    if (!surface) return
+    avoidSurfaces.add(surface)
+    notifyAvoidSurfaces()
+    return () => {
+      avoidSurfaces.delete(surface)
+      notifyAvoidSurfaces()
+    }
+  },
+} as const
+
+/** The mounted `toastAvoidProps` surfaces; the provider re-measures when the set changes. */
+const avoidSurfaces = new Set<HTMLElement>()
+const avoidSurfaceListeners = new Set<() => void>()
+let avoidSurfacesVersion = 0
+
+function notifyAvoidSurfaces() {
+  avoidSurfacesVersion += 1
+  for (const listener of avoidSurfaceListeners) listener()
+}
+
+function subscribeAvoidSurfaces(listener: () => void) {
+  avoidSurfaceListeners.add(listener)
+  return () => {
+    avoidSurfaceListeners.delete(listener)
+  }
+}
+
+const readAvoidSurfacesVersion = () => avoidSurfacesVersion
+const SERVER_AVOID_SURFACES_VERSION = () => 0
 
 /** Most toasts kept alive at once; older arrivals are evicted. */
 const STACK_LIMIT = 3
@@ -54,7 +103,6 @@ const ESTIMATED_TOAST_HEIGHT = 56
 const CARD_BORDER_PX = 2
 
 /** Shared expo-out easing so every card in the stack reshuffles with identical timing. */
-const TOAST_EASE = [0.22, 1, 0.36, 1] as const
 const STACK_DURATION = 0.4
 const RESIZE_DURATION = 0.3
 
@@ -77,18 +125,30 @@ const VARIANT_ICON: Record<ToastVariant, ComponentType<SVGProps<SVGSVGElement>>>
 interface ToastAction {
   label: string
   onClick: () => void
+  /** The chip's leading mark, such as `RefreshCw` on a `Try again`. */
+  icon?: ComponentType<{ className?: string }>
 }
 
 interface ToastData {
   id: string
+  /** Toasts sharing a key merge: see `ToastInput.id`. */
+  dedupeKey: string
+  /** Ids returned for later raises merged into this toast; dismissing any of them clears it. */
+  aliases: readonly string[]
+  /** Bumped on every merge so the auto-dismiss timer restarts. */
+  revision: number
   message: string
   description?: string
   variant: ToastVariant
   action?: ToastAction
+  secondaryAction?: ToastAction
   duration: number
   persistAcrossRoutes: boolean
-  onDismiss?: () => void
-  onUserDismiss?: () => void
+  dismissible: boolean
+  /** Every merged raise's `onDismiss`, most recent {@link MERGED_RAISE_LIMIT} kept. */
+  dismissCallbacks: readonly (() => void)[]
+  /** Every merged raise's `onUserDismiss`, most recent {@link MERGED_RAISE_LIMIT} kept. */
+  userDismissCallbacks: readonly (() => void)[]
 }
 
 interface ToastRemoval {
@@ -111,26 +171,75 @@ type ToastStateAction =
 const INITIAL_TOAST_STATE: ToastState = { toasts: [], removals: [] }
 
 function queueToastRemovals(state: ToastState, removed: ToastData[]): ToastRemoval[] {
-  const callbacks = removed.flatMap((toast) =>
-    toast.onDismiss ? [{ id: toast.id, callback: toast.onDismiss }] : []
+  const callbacks = removed.flatMap(({ id, dismissCallbacks }) =>
+    dismissCallbacks.length > 0 ? [{ id, callback: () => runAll(dismissCallbacks) }] : []
   )
   return callbacks.length > 0 ? [...state.removals, ...callbacks] : state.removals
 }
 
+function isToast(toast: ToastData, id: string): boolean {
+  return toast.id === id || toast.aliases.includes(id)
+}
+
+/**
+ * How many raises a merged toast remembers: their ids stay dismissable and their callbacks run
+ * when it goes. A poll that keeps failing re-raises the same toast without end, so older raises
+ * past this are forgotten rather than growing the toast forever.
+ */
+const MERGED_RAISE_LIMIT = 20
+
+function runAll(callbacks: readonly (() => void)[]) {
+  for (const callback of callbacks) callback()
+}
+
+/** Adds a raise's callback once, so a merged toast runs every raiser's callback when it goes. */
+function withCallback(
+  callbacks: readonly (() => void)[],
+  callback: (() => void) | undefined
+): readonly (() => void)[] {
+  if (!callback || callbacks.includes(callback)) return callbacks
+  return [...callbacks, callback].slice(-MERGED_RAISE_LIMIT)
+}
+
 function toastStateReducer(state: ToastState, action: ToastStateAction): ToastState {
   if (action.type === 'add') {
-    const toasts = [...state.toasts, action.toast]
+    const incoming = action.toast
+    const existing = state.toasts.find(
+      (toast) => toast.dedupeKey === incoming.dedupeKey || isToast(toast, incoming.id)
+    )
+    if (existing) {
+      const merged: ToastData = {
+        ...incoming,
+        id: existing.id,
+        aliases:
+          incoming.id === existing.id || existing.aliases.includes(incoming.id)
+            ? existing.aliases
+            : [...existing.aliases, incoming.id].slice(-MERGED_RAISE_LIMIT),
+        revision: existing.revision + 1,
+        dismissCallbacks: incoming.dismissCallbacks.reduce(withCallback, existing.dismissCallbacks),
+        userDismissCallbacks: incoming.userDismissCallbacks.reduce(
+          withCallback,
+          existing.userDismissCallbacks
+        ),
+      }
+      return { ...state, toasts: [...state.toasts.filter((toast) => toast !== existing), merged] }
+    }
+    const toasts = [...state.toasts, incoming]
     if (toasts.length <= STACK_LIMIT) return { ...state, toasts }
-    const evictIndex = toasts.findIndex((toast) => toast.duration > 0)
-    const [removed] = toasts.splice(evictIndex === -1 ? 0 : evictIndex, 1)
+    const timedIndex = state.toasts.findIndex((toast) => toast.duration > 0)
+    const evictIndex =
+      timedIndex === -1 ? state.toasts.findIndex((toast) => toast.dismissible) : timedIndex
+    // A toast without a close button is a view's only way back to its retry: it is never evicted.
+    if (evictIndex === -1) return { ...state, toasts }
+    const [removed] = toasts.splice(evictIndex, 1)
     return { toasts, removals: queueToastRemovals(state, [removed]) }
   }
 
   if (action.type === 'dismiss') {
-    const removed = state.toasts.find((toast) => toast.id === action.id)
+    const removed = state.toasts.find((toast) => isToast(toast, action.id))
     if (!removed) return state
     return {
-      toasts: state.toasts.filter((toast) => toast.id !== action.id),
+      toasts: state.toasts.filter((toast) => toast !== removed),
       removals: queueToastRemovals(state, [removed]),
     }
   }
@@ -158,7 +267,7 @@ function toastStateReducer(state: ToastState, action: ToastStateAction): ToastSt
 
 /**
  * Front-to-back paint order for the stack: newest first, except that ongoing
- * status toasts — persistent and without an action, like "Reconnecting..." —
+ * status toasts — persistent and without an action, like "Reconnecting…" —
  * sit behind every other toast. A collapsed stack shows only the front card
  * whole, so a status that arrives later would otherwise hide an earlier
  * toast's action until the stack is expanded.
@@ -173,10 +282,22 @@ export function orderToastStack(toasts: readonly ToastData[]): ToastData[] {
 }
 
 type ToastInput = {
+  /**
+   * Stable identity. A toast raised while one with the same id is showing
+   * replaces it in place (newest content, restarted timer) instead of stacking.
+   * Omitted, a timed toast's identity is its content (variant, message,
+   * description and action label), so repeating an identical toast never stacks
+   * copies; a persistent toast without an id never merges.
+   * Either way the returned id dismisses the merged toast, and every merged
+   * raise's `onDismiss` / `onUserDismiss` runs when it goes.
+   */
+  id?: string
   message: string
   description?: string
   variant?: ToastVariant
   action?: ToastAction
+  /** A lesser action set before `action`. Taking it settles nothing, so the toast stays up. */
+  secondaryAction?: ToastAction
   /** Called once when the toast leaves the stack, regardless of how it was dismissed. */
   onDismiss?: () => void
   /** Called directly when the user closes the toast or selects its action, before removal. */
@@ -189,6 +310,12 @@ type ToastInput = {
    * @default false
    */
   persistAcrossRoutes?: boolean
+  /**
+   * Show the close button. Off for a notification that must stay until its cause clears or its
+   * action runs (a load failure whose view paints nothing else).
+   * @default true
+   */
+  dismissible?: boolean
 }
 
 type ToastFn = {
@@ -325,7 +452,7 @@ function RevealText({
   const collapsedMask = `linear-gradient(to bottom, #000 ${fadeStart}px, transparent ${clampHeight}px)`
 
   return (
-    <div>
+    <div className='[overflow-wrap:anywhere]'>
       <div
         ref={headRef}
         className={cn('overflow-hidden', className)}
@@ -347,7 +474,7 @@ function RevealText({
             animate={{ height: 'auto' }}
             exit={{ height: 0 }}
             transition={
-              reduceMotion ? { duration: 0 } : { duration: RESIZE_DURATION, ease: TOAST_EASE }
+              reduceMotion ? { duration: 0 } : { duration: RESIZE_DURATION, ease: EASE_OUT }
             }
           >
             <motion.div
@@ -356,7 +483,7 @@ function RevealText({
               initial={reduceMotion ? false : { opacity: 0, filter: 'blur(5px)' }}
               animate={{ opacity: 1, filter: 'blur(0px)' }}
               transition={
-                reduceMotion ? { duration: 0 } : { duration: RESIZE_DURATION, ease: [0.2, 0, 0, 1] }
+                reduceMotion ? { duration: 0 } : { duration: RESIZE_DURATION, ease: EASE_IN_OUT }
               }
             >
               {leadingIcon}
@@ -390,10 +517,11 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
   }, [t.id, onMeasure])
 
   const dismiss = () => {
-    t.onUserDismiss?.()
+    runAll(t.userDismissCallbacks)
     onDismiss(t.id)
   }
 
+  const { action } = t
   const { y, scale, height, zIndex } = geometry
   const cornerRadius = height <= COMPACT_CARD_HEIGHT_PX ? COMPACT_RADIUS_PX : CONCENTRIC_RADIUS_PX
   /** One fixed-duration tween so all cards reshuffle in unison; height tracks content instantly. */
@@ -401,7 +529,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
     ? { duration: 0 }
     : {
         duration: STACK_DURATION,
-        ease: TOAST_EASE,
+        ease: EASE_OUT,
         height: { duration: 0 },
       }
 
@@ -414,7 +542,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
       exit={{
         opacity: 0,
         scale: 0.95,
-        transition: reduceMotion ? { duration: 0 } : { duration: 0.15, ease: 'easeIn' },
+        transition: reduceMotion ? { duration: 0 } : { duration: 0.15, ease: EASE_OUT },
       }}
       transition={transition}
       style={{
@@ -423,7 +551,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
         width: TOAST_WIDTH,
         borderRadius: cornerRadius,
       }}
-      className='pointer-events-auto absolute right-0 bottom-0 m-0 overflow-hidden border border-[var(--border-1)] bg-[var(--bg)]'
+      className='pointer-events-auto absolute right-0 bottom-0 m-0 overflow-hidden border border-[var(--border-control)] bg-[var(--surface-popup)] shadow-medium'
     >
       <div ref={contentRef} className='flex flex-col gap-2 p-2'>
         <div className='flex items-start gap-2'>
@@ -442,18 +570,19 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
               reduceMotion={reduceMotion}
             />
           </div>
-          <div className='flex h-5 shrink-0 items-center max-md:pointer-coarse:h-11'>
-            <Button
-              variant='quiet'
-              onClick={dismiss}
-              aria-label='Dismiss notification'
-              title='Dismiss'
-              size='icon'
-              className='max-md:pointer-coarse:size-11'
-            >
-              <X className='size-[16px]' />
-            </Button>
-          </div>
+          {t.dismissible ? (
+            <div className='flex h-5 shrink-0 items-center'>
+              <Button
+                variant='quiet'
+                onClick={dismiss}
+                aria-label='Dismiss notification'
+                size='icon-sm'
+                className={mobileTouchTargetClass}
+              >
+                <X className='size-4' />
+              </Button>
+            </div>
+          ) : null}
         </div>
         {t.description ? (
           <RevealText
@@ -461,21 +590,36 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
             expanded={hovered}
             clampLines={3}
             lineHeightPx={18}
-            className='text-small leading-[18px] text-[var(--text-muted)]'
+            className='text-control text-[var(--text-muted)]'
             reduceMotion={reduceMotion}
           />
         ) : null}
-        {t.action ? (
-          <Chip
-            fullWidth
-            onClick={() => {
-              t.action!.onClick()
-              dismiss()
-            }}
-            className={cn('justify-center', chipFilledFillTokens)}
-          >
-            {t.action.label}
-          </Chip>
+        {action ? (
+          <div className='flex flex-wrap gap-2'>
+            {t.secondaryAction ? (
+              <Chip
+                variant='border-shadow'
+                size='sm'
+                mobileCompact
+                leftIcon={t.secondaryAction.icon}
+                onClick={t.secondaryAction.onClick}
+              >
+                {t.secondaryAction.label}
+              </Chip>
+            ) : null}
+            <Chip
+              variant='border-shadow'
+              size='sm'
+              mobileCompact
+              leftIcon={action.icon}
+              onClick={() => {
+                action.onClick()
+                dismiss()
+              }}
+            >
+              {action.label}
+            </Chip>
+          </div>
         ) : null}
       </div>
     </motion.li>
@@ -485,7 +629,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
 /**
  * Toast container, mounted once in the root layout. Toasts pile bottom-right as
  * a collapsed stack that fans open on hover or keyboard focus, mirroring the
- * Sonner / Base-UI interaction; hovering pauses auto-dismiss. On workflow pages
+ * Sonner / Base-UI interaction; hovering or a hidden tab pauses auto-dismiss. On workflow pages
  * the stack is inset by the panel and terminal, and it clears on navigation.
  *
  * @example
@@ -500,6 +644,11 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   const [{ toasts, removals }, dispatch] = useReducer(toastStateReducer, INITIAL_TOAST_STATE)
   const [heights, setHeights] = useState<Record<string, number>>({})
   const [expanded, setExpanded] = useState(false)
+  const documentHidden = useSyncExternalStore(
+    subscribeDocumentVisibility,
+    isDocumentHidden,
+    SERVER_DOCUMENT_HIDDEN
+  )
   const [mounted, setMounted] = useState(false)
   const [viewportBoundary, setViewportBoundary] = useState<HTMLElement | null>(null)
   const [viewportInsets, setViewportInsets] = useState<ToastViewportInsets | null>(null)
@@ -543,7 +692,94 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
       if (frame !== null) cancelAnimationFrame(frame)
     }
   }, [viewportBoundary, hasToasts])
-  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>> | null>(null)
+
+  const ordered = orderToastStack(toasts)
+  const frontHeight = heights[ordered[0]?.id ?? ''] ?? ESTIMATED_TOAST_HEIGHT
+  let cumulative = 0
+  const layout = ordered.map((toast, index) => {
+    const naturalHeight = heights[toast.id] ?? ESTIMATED_TOAST_HEIGHT
+    const offsetBefore = cumulative
+    cumulative += naturalHeight + EXPAND_GAP_PX
+    /** Cards past the limit (only ones that cannot be closed) sit behind the last visible one. */
+    const stackIndex = Math.min(index, STACK_LIMIT - 1)
+    const geometry: ToastGeometry = {
+      y: expanded ? -offsetBefore : -stackIndex * COLLAPSED_OFFSET_PX,
+      scale: expanded ? 1 : 1 - stackIndex * COLLAPSED_SCALE_STEP,
+      height: expanded || index === 0 ? naturalHeight : frontHeight,
+      zIndex: ordered.length - index,
+    }
+    return { toast, geometry }
+  })
+
+  const collapsedHeight =
+    frontHeight + Math.max(0, Math.min(ordered.length, STACK_LIMIT) - 1) * COLLAPSED_OFFSET_PX
+  const expandedHeight = cumulative > 0 ? cumulative - EXPAND_GAP_PX : frontHeight
+  const containerHeight = expanded ? expandedHeight : collapsedHeight
+
+  /** Bottom offset that clears every `toastAvoidProps` surface under the stack's lane. */
+  const [avoidBottom, setAvoidBottom] = useState<number | null>(null)
+  const surfacesVersion = useSyncExternalStore(
+    subscribeAvoidSurfaces,
+    readAvoidSurfacesVersion,
+    SERVER_AVOID_SURFACES_VERSION
+  )
+  useLayoutEffect(() => {
+    if (viewportBoundary || !hasToasts) {
+      setAvoidBottom(null)
+      return
+    }
+    const surfaces = [...avoidSurfaces]
+    if (surfaces.length === 0) {
+      setAvoidBottom(null)
+      return
+    }
+    let frame: number | null = null
+    const measure = () => {
+      const laneRight = window.innerWidth - VIEWPORT_INSET_PX
+      const laneLeft =
+        laneRight - Math.min(window.innerWidth - 2 * VIEWPORT_INSET_PX, TOAST_MAX_WIDTH_PX)
+      let bottom: number | null = null
+      for (const surface of surfaces) {
+        const bounds = surface.getBoundingClientRect()
+        const bandTop = window.innerHeight - VIEWPORT_INSET_PX - containerHeight
+        if (
+          bounds.height === 0 ||
+          bounds.right <= laneLeft ||
+          bounds.left >= laneRight ||
+          bounds.bottom <= bandTop
+        ) {
+          continue
+        }
+        const clearance = window.innerHeight - bounds.top + BOUNDARY_INSET_PX
+        bottom = Math.max(bottom ?? 0, clearance)
+      }
+      setAvoidBottom(bottom)
+    }
+    const scheduleMeasure = () => {
+      frame ??= requestAnimationFrame(() => {
+        frame = null
+        measure()
+      })
+    }
+    measure()
+    // A surface can move without resizing (a scrolled pane, a composer docking on a new route);
+    // only while a toast shows, and at most once a frame.
+    const observer = new ResizeObserver(scheduleMeasure)
+    for (const surface of surfaces) observer.observe(surface)
+    window.addEventListener('resize', scheduleMeasure)
+    window.addEventListener('scroll', scheduleMeasure, { capture: true, passive: true })
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', scheduleMeasure)
+      window.removeEventListener('scroll', scheduleMeasure, { capture: true })
+      if (frame !== null) cancelAnimationFrame(frame)
+    }
+  }, [viewportBoundary, hasToasts, surfacesVersion, containerHeight, pathname])
+
+  const timersRef = useRef<Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; revision: number }
+  > | null>(null)
   const timers = (timersRef.current ??= new Map())
   const processedRemovalIdsRef = useRef<Set<string> | null>(null)
   const processedRemovalIds = (processedRemovalIdsRef.current ??= new Set())
@@ -574,33 +810,49 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   }, [])
 
   /**
-   * Reset the hover-expanded flag whenever the stack empties. The hover wrapper
-   * unmounts without firing mouse-leave when the last toast goes (dismiss / clear
-   * / navigation), so without this `expanded` could stay `true` and stop the next
-   * toasts from auto-dismissing.
+   * Reset the hover-expanded flag whenever the stack empties, during render like the route sweep.
+   * The hover wrapper unmounts without firing mouse-leave when the last toast goes (dismiss /
+   * clear / navigation), so without this `expanded` could stay `true` and stop the next toasts
+   * from auto-dismissing.
    */
-  useEffect(() => {
-    if (toasts.length === 0) setExpanded(false)
-  }, [toasts.length])
+  if (toasts.length === 0 && expanded) setExpanded(false)
 
   /**
    * Adds a toast. Actionable toasts persist (`duration: 0`) unless an explicit
    * `duration` is given. When the stack exceeds `STACK_LIMIT` the oldest
    * auto-dismissable toast is evicted first, so a persistent (actionable) toast
-   * isn't silently dropped — only an all-persistent overflow evicts the oldest.
+   * isn't silently dropped; an all-persistent overflow evicts the oldest one that
+   * can be closed, and a toast that cannot be closed is never evicted.
    */
   const addToast = (input: ToastInput): string => {
-    const id = generateId()
+    const id = input.id ?? generateId()
+    const variant = input.variant ?? 'default'
+    const duration = input.duration ?? (input.action ? 0 : AUTO_DISMISS_MS)
     const data: ToastData = {
       id,
+      /**
+       * Only timed toasts merge by content. A persistent one without an id stays its own card:
+       * two owners raising the same status would otherwise share one, and the first to clear it
+       * would hide the other's.
+       */
+      dedupeKey:
+        input.id !== undefined
+          ? `id:${input.id}`
+          : duration > 0
+            ? `content:${JSON.stringify([variant, input.message, input.description, input.action?.label])}`
+            : `own:${id}`,
+      aliases: [],
+      revision: 0,
       message: input.message,
       description: input.description,
-      variant: input.variant ?? 'default',
+      variant,
       action: input.action,
-      duration: input.duration ?? (input.action ? 0 : AUTO_DISMISS_MS),
+      secondaryAction: input.secondaryAction,
+      duration,
       persistAcrossRoutes: input.persistAcrossRoutes ?? false,
-      onDismiss: input.onDismiss,
-      onUserDismiss: input.onUserDismiss,
+      dismissible: input.dismissible ?? true,
+      dismissCallbacks: input.onDismiss ? [input.onDismiss] : [],
+      userDismissCallbacks: input.onUserDismiss ? [input.onUserDismiss] : [],
     }
     dispatch({ type: 'add', toast: data })
     return id
@@ -622,32 +874,25 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   }, [removals])
 
   const dismissToast = useCallback((id: string) => {
-    const timer = timers.get(id)
-    if (timer) {
-      clearTimeout(timer)
+    const running = timers.get(id)
+    if (running) {
+      clearTimeout(running.timer)
       timers.delete(id)
     }
     dispatch({ type: 'dismiss', id })
-    setHeights((prev) => {
-      if (!(id in prev)) return prev
-      const next = { ...prev }
-      delete next[id]
-      return next
-    })
   }, [])
 
   const dismissAllToasts = useCallback(() => {
-    for (const timer of timers.values()) clearTimeout(timer)
+    for (const { timer } of timers.values()) clearTimeout(timer)
     timers.clear()
     dispatch({ type: 'dismiss-all' })
-    setHeights({})
   }, [])
 
   const measureToast = useCallback((id: string, height: number) => {
     setHeights((prev) => (prev[id] === height ? prev : { ...prev, [id]: height }))
   }, [])
 
-  /** Drop measured heights for toasts evicted by `slice(-STACK_LIMIT)` (single dismissal prunes its own entry). */
+  /** Drops the measured heights of toasts that left the stack, however they left. */
   useEffect(() => {
     setHeights((prev) => {
       const live = new Set(toasts.map((t) => t.id))
@@ -662,38 +907,46 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   /**
    * Per-toast auto-dismiss timers. Each timed toast runs its own timer so it
    * expires independently regardless of how many toasts are stacked; persistent
-   * toasts (`duration <= 0`) never get a timer, and hovering (`expanded`) holds
-   * every timer so a toast can't be cleared mid-read.
+   * toasts (`duration <= 0`) never get a timer. Hovering (`expanded`) and a
+   * hidden tab both hold every timer, so a toast can't be cleared mid-read or
+   * before the user is back to see it; each restarts with its full duration.
    */
+  const holdTimers = expanded || documentHidden
   useEffect(() => {
-    if (toasts.length === 0 || expanded) {
-      for (const timer of timers.values()) clearTimeout(timer)
+    if (toasts.length === 0 || holdTimers) {
+      for (const { timer } of timers.values()) clearTimeout(timer)
       timers.clear()
       return
     }
 
     for (const t of toasts) {
-      if (t.duration <= 0 || timers.has(t.id)) continue
-      timers.set(
-        t.id,
-        setTimeout(() => {
+      const running = timers.get(t.id)
+      if (running?.revision === t.revision) continue
+      if (running) {
+        clearTimeout(running.timer)
+        timers.delete(t.id)
+      }
+      if (t.duration <= 0) continue
+      timers.set(t.id, {
+        revision: t.revision,
+        timer: setTimeout(() => {
           timers.delete(t.id)
           dismissToast(t.id)
-        }, t.duration)
-      )
+        }, t.duration),
+      })
     }
 
-    for (const [id, timer] of timers) {
+    for (const [id, { timer }] of timers) {
       if (!toasts.some((t) => t.id === id)) {
         clearTimeout(timer)
         timers.delete(id)
       }
     }
-  }, [toasts, expanded, dismissToast])
+  }, [toasts, holdTimers, dismissToast])
 
   useEffect(() => {
     return () => {
-      for (const timer of timers.values()) clearTimeout(timer)
+      for (const { timer } of timers.values()) clearTimeout(timer)
     }
   }, [])
 
@@ -722,65 +975,46 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
     [dismissToast, dismissAllToasts]
   )
 
-  const ordered = orderToastStack(toasts)
-  const frontHeight = heights[ordered[0]?.id ?? ''] ?? ESTIMATED_TOAST_HEIGHT
-  let cumulative = 0
-  const layout = ordered.map((toast, index) => {
-    const naturalHeight = heights[toast.id] ?? ESTIMATED_TOAST_HEIGHT
-    const offsetBefore = cumulative
-    cumulative += naturalHeight + EXPAND_GAP_PX
-    const geometry: ToastGeometry = {
-      y: expanded ? -offsetBefore : -index * COLLAPSED_OFFSET_PX,
-      scale: expanded ? 1 : 1 - index * COLLAPSED_SCALE_STEP,
-      height: expanded || index === 0 ? naturalHeight : frontHeight,
-      zIndex: ordered.length - index,
-    }
-    return { toast, geometry }
-  })
-
-  const collapsedHeight =
-    frontHeight + Math.max(0, Math.min(ordered.length, STACK_LIMIT) - 1) * COLLAPSED_OFFSET_PX
-  const expandedHeight = cumulative > 0 ? cumulative - EXPAND_GAP_PX : frontHeight
-  const containerHeight = expanded ? expandedHeight : collapsedHeight
-
   return (
     <ToastContext.Provider value={ctx}>
       {children}
       {mounted
         ? createPortal(
-            <AnimatePresence>
-              {toasts.length > 0 ? (
-                <motion.ol
-                  key='toast-stack'
-                  aria-live='polite'
-                  aria-label='Notifications'
-                  data-native-surface-overlay='passive'
-                  className='fixed z-[var(--z-toast)] m-0 list-none p-0'
-                  exit={{
-                    opacity: 0,
-                    transition: reduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeIn' },
-                  }}
-                  style={{
-                    right: viewportInsets
-                      ? `clamp(${BOUNDARY_INSET_PX}px, ${viewportInsets.right + BOUNDARY_INSET_PX}px, max(${BOUNDARY_INSET_PX}px, calc(100vw - ${viewportInsets.left}px - ${TOAST_WIDTH} - ${BOUNDARY_INSET_PX}px)))`
-                      : `${VIEWPORT_INSET_PX}px`,
-                    bottom: viewportInsets
-                      ? `max(env(safe-area-inset-bottom), clamp(${BOUNDARY_INSET_PX}px, ${viewportInsets.bottom + BOUNDARY_INSET_PX}px, max(${BOUNDARY_INSET_PX}px, calc(100dvh - ${containerHeight}px - ${BOUNDARY_INSET_PX}px))))`
-                      : `max(${VIEWPORT_INSET_PX}px, env(safe-area-inset-bottom))`,
-                    width: TOAST_WIDTH,
-                    height: containerHeight,
-                  }}
-                >
-                  <div
+            // The live region stays mounted from app start: one created together with its first
+            // toast is skipped by screen readers, and a page-load failure is only a toast.
+            <div aria-live='polite'>
+              <AnimatePresence>
+                {toasts.length > 0 ? (
+                  <motion.ol
+                    key='toast-stack'
+                    aria-label='Notifications'
+                    data-native-surface-overlay='passive'
+                    className='fixed z-[var(--z-toast)] m-0 list-none p-0'
                     onMouseEnter={() => setExpanded(true)}
                     onMouseLeave={() => setExpanded(false)}
                     onFocusCapture={() => setExpanded(true)}
                     onBlurCapture={(event) => {
-                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      const next = event.relatedTarget
+                      if (!(next instanceof Node && event.currentTarget.contains(next))) {
                         setExpanded(false)
                       }
                     }}
-                    className='absolute inset-0'
+                    exit={{
+                      opacity: 0,
+                      transition: reduceMotion
+                        ? { duration: 0 }
+                        : { duration: 0.2, ease: EASE_OUT },
+                    }}
+                    style={{
+                      right: viewportInsets
+                        ? `clamp(${BOUNDARY_INSET_PX}px, ${viewportInsets.right + BOUNDARY_INSET_PX}px, max(${BOUNDARY_INSET_PX}px, calc(100vw - ${viewportInsets.left}px - ${TOAST_WIDTH} - ${BOUNDARY_INSET_PX}px)))`
+                        : `${VIEWPORT_INSET_PX}px`,
+                      bottom: viewportInsets
+                        ? `max(env(safe-area-inset-bottom), clamp(${BOUNDARY_INSET_PX}px, ${viewportInsets.bottom + BOUNDARY_INSET_PX}px, max(${BOUNDARY_INSET_PX}px, calc(100dvh - ${containerHeight}px - ${BOUNDARY_INSET_PX}px))))`
+                        : `max(${avoidBottom ?? VIEWPORT_INSET_PX}px, env(safe-area-inset-bottom))`,
+                      width: TOAST_WIDTH,
+                      height: containerHeight,
+                    }}
                   >
                     <AnimatePresence>
                       {layout.map(({ toast, geometry }) => (
@@ -794,10 +1028,10 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
                         />
                       ))}
                     </AnimatePresence>
-                  </div>
-                </motion.ol>
-              ) : null}
-            </AnimatePresence>,
+                  </motion.ol>
+                ) : null}
+              </AnimatePresence>
+            </div>,
             document.body
           )
         : null}

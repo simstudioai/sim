@@ -8,7 +8,8 @@ type WorkspaceRow = typeof workspace.$inferSelect
 export interface WorkspaceUpdatePatch {
   name?: string
   logoUrl?: string | null
-  allowPersonalApiKeys?: boolean
+  /** Only ever `true`: re-allows personal keys on a workspace whose stored policy refuses them. */
+  allowPersonalApiKeys?: true
 }
 
 export interface WorkspaceIdentity {

@@ -9,13 +9,13 @@ import { DOCS_BASE_URL, SIM_SITE_URL } from '@/lib/urls'
 import './global.css'
 
 const geist = localFont({
-  src: './fonts/geist-variable.woff2',
+  src: '../../../packages/emcn/src/fonts/geist.woff2',
   variable: '--font-geist-sans',
   display: 'swap',
   weight: '100 900',
 })
 const mono = localFont({
-  src: './fonts/geist-mono-variable.woff2',
+  src: '../../../packages/emcn/src/fonts/geist-mono.woff2',
   variable: '--font-geist-mono',
   display: 'swap',
   weight: '100 900',
@@ -42,7 +42,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
             __html: serializeJsonLd({
               '@context': 'https://schema.org',
               '@type': 'WebSite',
-              name: 'Sim Documentation',
+              name: 'Sim documentation',
               description,
               url: DOCS_BASE_URL,
               inLanguage: 'en',
@@ -57,7 +57,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         />
         <a
           href='#main-content'
-          className='sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-[var(--docs-canvas)] focus:px-4 focus:py-2'
+          className='sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-100 focus:rounded-lg focus:bg-[var(--docs-canvas)] focus:px-4 focus:py-2'
         >
           Skip to content
         </a>
@@ -102,15 +102,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    siteName: 'Sim Documentation',
+    siteName: 'Sim documentation',
     title: 'Sim documentation',
     description,
     images: [
       {
-        url: '/api/og?title=Sim%20Documentation',
+        url: '/api/og?title=Sim%20documentation',
         width: 1200,
         height: 675,
-        alt: 'Sim Documentation',
+        alt: 'Sim documentation',
       },
     ],
   },
@@ -119,7 +119,7 @@ export const metadata: Metadata = {
     title: 'Sim documentation',
     description,
     site: '@simdotai',
-    images: ['/api/og?title=Sim%20Documentation'],
+    images: ['/api/og?title=Sim%20documentation'],
   },
   robots: {
     googleBot: { 'max-video-preview': -1, 'max-image-preview': 'large', 'max-snippet': -1 },

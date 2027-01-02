@@ -7,8 +7,7 @@ export default function KnowledgeError({ error, reset }: ErrorBoundaryProps) {
     <ErrorState
       error={error}
       reset={reset}
-      title='Failed to load knowledge bases'
-      description='Try again.'
+      title="Couldn't load knowledge bases"
       loggerName='KnowledgeError'
     />
   )

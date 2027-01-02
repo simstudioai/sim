@@ -7,19 +7,19 @@ Open **People** in the organization sidebar to find a colleague or see who repor
 
 ## Explore the org chart
 
-**Org chart** opens at your position, with your managers above you and your direct reports below. Select a card to center the chart on that person, or use **Find a person** to search by name, title, or email. Teams of more than 50 page through with arrows. To share a position with another organization member, copy the page URL.
+People shows your whole organization as one chart and opens on you, with your card beside it. Drag to pan, scroll to move, and pinch or hold Ctrl (⌘ on Mac) while scrolling to zoom. Zoomed out, people show as dots; zoom in to see names. Select someone to open their card with their details and direct reports. Use the arrow keys to move up to a manager, down to a first report, or across a team, and press Enter to open that person. Large teams start folded and open when you select someone in them. To share a person's place in the chart, copy the page URL.
 
-When no reporting lines have been recorded, an admin can connect a directory, import people, or add a manager to a profile. If just one person has no reporting lines, their profile remains available, and **Explore a team** opens a connected branch.
+**Search people** highlights everyone whose name, email, title, department, or location matches and moves the chart to the best match. With one match, press Enter to open it; with more, Enter and Shift+Enter step through them. Close the card to go back to the whole chart.
 
 ## Find and edit a profile
 
-**Directory** searches by name, email, title, department, or location and filters by department. A profile shows email, department, location, start date, managers, and up to 50 direct reports; larger teams page through in the chart.
+Select **Open profile** on a card to see the full profile: email, department, location, manager, start date, and up to 50 direct reports. Only recorded details are shown.
 
 Profiles managed by a directory show their source; change them there. Admins can edit manually managed profiles. A manager must be an active member of the same organization, and Sim rejects self-reporting and reporting loops. Suspended members are hidden from the directory and chart.
 
 ## Keep People in sync
 
-An organization **Admin** can open **People → Directory sync** and connect one authoritative directory. Use sync when you want future hires, team moves, manager changes, and departures to appear automatically.
+An organization **Admin** can open **People → Sync directory** and connect one authoritative directory. Use sync when you want future hires, team moves, manager changes, and departures to appear automatically.
 
 | Source | How to connect |
 | --- | --- |
@@ -90,7 +90,7 @@ Open **People → Import** and choose a source. Sim matches people to existing a
 | **Okta** | Your Okta organization domain, such as `example.okta.com`, and an API token with permission to read users. Sim reads the same people as Directory sync and finds managers from `profile.managerId`, as described in [Finding managers](#finding-managers). |
 | **Microsoft Entra ID** | A Microsoft Graph access token for a work or school account in the Microsoft commercial cloud, with delegated `User.Read.All` permission. Sim reads enabled users and their managers. |
 | **SCIM provisioning** | An active [provisioning connection](/platform/enterprise/scim) with accounts already provisioned to Sim. Map core `title`, enterprise `department`, `employeeNumber`, and `manager.value`. The manager value can name the manager by any key in [Finding managers](#finding-managers). |
-| **Spreadsheet** | A CSV, TSV, or Excel file with an email column and at least one profile field. Use **Template** for the supported column names. |
+| **Spreadsheet** | A CSV, TSV, or Excel file with an email column and at least one profile field. Use **Download template** for the supported column names. |
 
 Sim shows a preview with counts and warnings before you select **Import**. Skipped rows make no changes. If a provider supplies the same email for two accounts, Sim skips both. Sim also skips a row that assigns someone as their own manager. If another manager cannot be matched or a proposed reporting line would create a loop, Sim keeps the current manager and can still update other fields.
 

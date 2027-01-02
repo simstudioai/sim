@@ -40,7 +40,7 @@ export function ForkComparisonModal({
       baseState={base.data ?? null}
       targetState={target.data ?? null}
       isLoading={base.isLoading || target.isLoading}
-      error={base.error ?? target.error}
+      failedRead={[base, target].find((query) => query.isError)}
       comparisonKey={`${comparison.base.id}:${comparison.target.id}`}
       baseLabel='Last sync'
       targetLabel='Now'

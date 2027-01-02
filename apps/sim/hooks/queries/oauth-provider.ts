@@ -1,4 +1,11 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import { authClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type AuthorizedAppsPage,
@@ -18,14 +25,9 @@ export const oauthProviderKeys = {
 
 const AUTHORIZED_APPS_STALE_TIME = 30 * 1000
 
-interface UseAuthorizedAppsOptions {
-  enabled?: boolean
-}
-
-export function useAuthorizedApps(search = '', { enabled = true }: UseAuthorizedAppsOptions = {}) {
+export function useAuthorizedApps(search = '') {
   return useInfiniteQuery({
     queryKey: oauthProviderKeys.authorizedAppsList(search),
-    enabled,
     queryFn: ({ signal, pageParam }) =>
       requestJson(listAuthorizedAppsContract, {
         query: { search, ...(pageParam ? { cursor: pageParam } : {}) },
@@ -34,6 +36,7 @@ export function useAuthorizedApps(search = '', { enabled = true }: UseAuthorized
     initialPageParam: null as string | null,
     getNextPageParam: (page: AuthorizedAppsPage) => page.nextCursor ?? undefined,
     staleTime: AUTHORIZED_APPS_STALE_TIME,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -69,9 +72,8 @@ async function fetchPublicClient(
     client_id: clientId,
     fetchOptions: { signal },
   })
-  if (error || !data) {
-    throw new Error(error?.message ?? 'This app could not be found.')
-  }
+  if (error) throw authClientError(error)
+  if (!data) throw new Error('')
   return { clientId: data.client_id, name: data.client_name ?? null }
 }
 
@@ -94,9 +96,8 @@ export function useOAuthConsent() {
   return useMutation({
     mutationFn: async (accept: boolean): Promise<string> => {
       const { data, error } = await client.oauth2.consent({ accept })
-      if (error || !data?.url) {
-        throw new Error(error?.message ?? 'Failed to authorize. Try again.')
-      }
+      if (error) throw authClientError(error)
+      if (!data?.url) throw new Error('')
       return data.url
     },
   })
@@ -107,7 +108,7 @@ export function useOAuthSwitchAccount() {
   return useMutation({
     mutationFn: async (): Promise<void> => {
       const { error } = await client.signOut()
-      if (error) throw new Error(error.message ?? 'Failed to sign out. Try again.')
+      if (error) throw authClientError(error)
     },
   })
 }

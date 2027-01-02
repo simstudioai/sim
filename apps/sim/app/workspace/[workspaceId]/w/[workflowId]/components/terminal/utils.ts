@@ -1,27 +1,24 @@
 import type React from 'react'
 import { Ban, CircleX, Repeat, Split, TriangleAlert, Workflow } from '@sim/emcn/icons'
+import { LoopTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/loop/loop-config'
+import { ParallelTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/parallel/parallel-config'
 import { getBlock } from '@/blocks'
+import { DEFAULT_BLOCK_TILE_COLOR } from '@/blocks/accent'
 import { isSubExecutionBlockType } from '@/executor/constants'
 import { TERMINAL_BLOCK_COLUMN_WIDTH } from '@/stores/constants'
 import type { ConsoleEntry } from '@/stores/terminal'
 
 /**
- * Subflow colors matching the subflow tool configs
+ * Tile fills for the types with no registry config: the subflows, from their toolbar configs, and
+ * the terminal's synthesized error, validation and cancelled rows.
  */
-const SUBFLOW_COLORS = {
-  loop: '#2FB3FF',
-  parallel: '#FEE12B',
-  workflow: '#8b5cf6',
-} as const
-
-/**
- * Special block type colors for errors and system messages
- */
-const SPECIAL_BLOCK_COLORS = {
+const UNREGISTERED_BLOCK_COLORS: Record<string, string> = {
+  loop: LoopTool.bgColor,
+  parallel: ParallelTool.bgColor,
   error: '#ef4444',
   validation: '#f59e0b',
-  cancelled: '#6b7280',
-} as const
+  cancelled: DEFAULT_BLOCK_TILE_COLOR,
+}
 
 /**
  * Retrieves the icon component for a given block type
@@ -66,54 +63,36 @@ export function getBlockIcon(
  * Gets the background color for a block type
  */
 export function getBlockColor(blockType: string): string {
-  const blockConfig = getBlock(blockType)
-  if (blockConfig?.bgColor) {
-    return blockConfig.bgColor
-  }
-  // Use proper subflow colors matching the toolbar configs
-  if (blockType === 'loop') {
-    return SUBFLOW_COLORS.loop
-  }
-  if (blockType === 'parallel') {
-    return SUBFLOW_COLORS.parallel
-  }
-  if (blockType === 'workflow') {
-    return SUBFLOW_COLORS.workflow
-  }
-  // Special block types for errors and system messages
-  if (blockType === 'error') {
-    return SPECIAL_BLOCK_COLORS.error
-  }
-  if (blockType === 'validation') {
-    return SPECIAL_BLOCK_COLORS.validation
-  }
-  if (blockType === 'cancelled') {
-    return SPECIAL_BLOCK_COLORS.cancelled
-  }
-  return '#6b7280'
+  return (
+    getBlock(blockType)?.bgColor || UNREGISTERED_BLOCK_COLORS[blockType] || DEFAULT_BLOCK_TILE_COLOR
+  )
 }
 
+const TEXT_INPUT_ROLES = new Set(['textbox', 'combobox'])
+/** Widgets that move their own selection with arrow keys, such as the Input/Output switch. */
+const ARROW_KEY_WIDGET_ROLES = new Set([
+  'radiogroup',
+  'tablist',
+  'listbox',
+  'menu',
+  'menubar',
+  'slider',
+])
+
 /**
- * Determines if a keyboard event originated from a text-editable element
+ * Whether a keyboard event belongs to the element it came from: any key in a text field, or an
+ * arrow key in a widget that moves its own selection with them.
  */
-export function isEventFromEditableElement(e: KeyboardEvent): boolean {
-  const target = e.target as HTMLElement | null
-  if (!target) return false
-
-  const isEditable = (el: HTMLElement | null): boolean => {
-    if (!el) return false
-    if (el instanceof HTMLInputElement) return true
-    if (el instanceof HTMLTextAreaElement) return true
-    if ((el as HTMLElement).isContentEditable) return true
+export function isEventFromKeyHandlingElement(e: KeyboardEvent): boolean {
+  const target = e.target
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const isArrowKey = e.key.startsWith('Arrow')
+  for (let el: HTMLElement | null = target; el; el = el.parentElement) {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return true
     const role = el.getAttribute('role')
-    if (role === 'textbox' || role === 'combobox') return true
-    return false
-  }
-
-  let el: HTMLElement | null = target
-  while (el) {
-    if (isEditable(el)) return true
-    el = el.parentElement
+    if (!role) continue
+    if (TEXT_INPUT_ROLES.has(role) || (isArrowKey && ARROW_KEY_WIDGET_ROLES.has(role))) return true
   }
   return false
 }
@@ -151,8 +130,6 @@ export interface ExecutionGroup {
   endTimeMs: number
   duration: number
   status: 'success' | 'error'
-  /** Flat list of entries (legacy, kept for filters) */
-  entries: ConsoleEntry[]
   /** Tree structure of entry nodes for nested display */
   entryTree: EntryNode[]
 }
@@ -603,7 +580,6 @@ export function groupEntriesByExecution(entries: ConsoleEntry[]): ExecutionGroup
           endTimeMs: entryEndMs,
           duration: 0,
           status: 'success',
-          entries: [],
         },
         entries: [],
       }
@@ -632,7 +608,6 @@ export function groupEntriesByExecution(entries: ConsoleEntry[]): ExecutionGroup
   const result: ExecutionGroup[] = []
   for (const group of groups.values()) {
     group.meta.duration = group.meta.endTimeMs - group.meta.startTimeMs
-    group.meta.entries = group.entries
     result.push({
       ...group.meta,
       entryTree: buildEntryTree(group.entries),
@@ -739,6 +714,6 @@ export function flattenVisibleExecutionRows(
 export const TERMINAL_CONFIG = {
   NEAR_MIN_THRESHOLD: 40,
   BLOCK_COLUMN_WIDTH_PX: TERMINAL_BLOCK_COLUMN_WIDTH,
-  HEADER_TEXT_CLASS: 'text-[var(--text-icon)] text-small',
+  HEADER_TEXT_CLASS: 'text-[var(--text-icon)] text-control',
   LOG_ROW_HEIGHT_PX: 32,
 } as const

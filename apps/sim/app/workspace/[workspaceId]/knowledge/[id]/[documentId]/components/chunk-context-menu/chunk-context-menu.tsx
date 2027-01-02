@@ -1,21 +1,20 @@
 'use client'
 
+import { type MenuPosition, PositionedMenu } from '@sim/emcn'
+import { Plus } from '@sim/emcn/icons'
+import { selectionToggle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@sim/emcn'
-import { Duplicate, Eye, Pencil, Plus, SquareArrowUpRight, Trash } from '@sim/emcn/icons'
-import {
-  selectionActionLabel,
-  selectionToggleActionLabel,
-} from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+  copyIdAction,
+  deleteAction,
+  editAction,
+  openAction,
+  openInNewTabAction,
+  toggleEnabledAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 
 interface ChunkContextMenuProps {
   isOpen: boolean
-  position: { x: number; y: number }
+  position: MenuPosition
   onClose: () => void
   onOpenInNewTab?: () => void
   onEdit?: () => void
@@ -25,11 +24,8 @@ interface ChunkContextMenuProps {
   onAddChunk?: () => void
   isChunkEnabled?: boolean
   hasChunk: boolean
-  disableToggleEnabled?: boolean
-  disableDelete?: boolean
-  disableAddChunk?: boolean
-  disableEdit?: boolean
-  isConnectorDocument?: boolean
+  /** The chunk can't be edited (a synced document, or a reader): its open reads View. */
+  readOnly?: boolean
   selectedCount: number
   enabledCount?: number
   disabledCount?: number
@@ -52,95 +48,36 @@ export function ChunkContextMenu({
   onAddChunk,
   isChunkEnabled = true,
   hasChunk,
-  disableToggleEnabled = false,
-  disableDelete = false,
-  disableAddChunk = false,
-  disableEdit = false,
-  isConnectorDocument = false,
+  readOnly = false,
   selectedCount,
   enabledCount = 0,
   disabledCount = 0,
 }: ChunkContextMenuProps) {
-  const isMultiSelect = selectedCount > 1
-  const toggleLabel = selectionToggleActionLabel({
+  const toggle = selectionToggle({
     selectedCount,
     enabledCount,
     disabledCount,
     isSelectedItemEnabled: isChunkEnabled,
   })
 
-  const hasNavigationSection = !isMultiSelect && !!onOpenInNewTab
-  const hasEditSection = !isMultiSelect && (!!onEdit || !!onCopyContent)
-  const hasStateSection = !!onToggleEnabled
-  const hasDestructiveSection = !!onDelete
-  const hasActionsAboveDestructive = hasNavigationSection || hasEditSection || hasStateSection
+  const single = selectedCount <= 1
 
   return (
-    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <div
-          style={{
-            position: 'fixed',
-            left: `${position.x}px`,
-            top: `${position.y}px`,
-            width: '1px',
-            height: '1px',
-            pointerEvents: 'none',
-          }}
-          tabIndex={-1}
-          aria-hidden
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align='start'
-        side='bottom'
-        sideOffset={4}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        {hasChunk ? (
-          <>
-            {hasNavigationSection && (
-              <DropdownMenuItem onSelect={onOpenInNewTab!}>
-                <SquareArrowUpRight />
-                Open in new tab
-              </DropdownMenuItem>
-            )}
-            {!isMultiSelect && onEdit && (
-              <DropdownMenuItem disabled={disableEdit} onSelect={onEdit}>
-                <Pencil />
-                {isConnectorDocument ? 'View' : 'Edit'}
-              </DropdownMenuItem>
-            )}
-            {!isMultiSelect && onCopyContent && (
-              <DropdownMenuItem onSelect={onCopyContent}>
-                <Duplicate />
-                Copy content
-              </DropdownMenuItem>
-            )}
-            {onToggleEnabled && (
-              <DropdownMenuItem disabled={disableToggleEnabled} onSelect={onToggleEnabled}>
-                <Eye />
-                {toggleLabel}
-              </DropdownMenuItem>
-            )}
-
-            {hasActionsAboveDestructive && hasDestructiveSection && <DropdownMenuSeparator />}
-            {onDelete && (
-              <DropdownMenuItem disabled={disableDelete} onSelect={onDelete}>
-                <Trash />
-                {selectionActionLabel('Delete', selectedCount)}
-              </DropdownMenuItem>
-            )}
-          </>
-        ) : (
-          onAddChunk && (
-            <DropdownMenuItem disabled={disableAddChunk} onSelect={onAddChunk}>
-              <Plus />
-              New chunk
-            </DropdownMenuItem>
-          )
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      actions={() =>
+        hasChunk
+          ? [
+              single && onOpenInNewTab && openInNewTabAction(onOpenInNewTab),
+              single && onCopyContent && copyIdAction(onCopyContent, 'Copy content'),
+              single && onEdit && (readOnly ? openAction(onEdit, 'View') : editAction(onEdit)),
+              onToggleEnabled && toggleEnabledAction(toggle, onToggleEnabled),
+              onDelete && deleteAction(onDelete, { count: selectedCount }),
+            ]
+          : [onAddChunk && { label: 'New chunk', icon: Plus, onSelect: onAddChunk }]
+      }
+    />
   )
 }

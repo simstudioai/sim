@@ -11,13 +11,13 @@ Sim Search finds information across your company's connected apps. Look up a doc
 
 | You want to… | Start here |
 | --- | --- |
-| Find and browse documents | [Find content](/search/find-content): open **Search** in the organization sidebar. |
-| Get an explanation or compare sources | [Ask questions](/search/ask-questions): open **Search → Assistant**. |
+| Find and browse documents | [Find content](/search/find-content): open **Home** and choose **Search**. |
+| Get an explanation or compare sources | [Ask questions](/search/ask-questions): open **Home → Assistant**. |
 | Understand a particular result | Open the result's **… → Summarize** menu, then ask follow-up questions. |
 | Create a draft from your findings | [Draft from your sources](/search/ask-questions#draft-from-your-sources): ask for an update, email, FAQ, or presentation outline in the conversation. |
 | Prepare for a meeting | [Combine Calendar and project sources](/search/ask-questions#prepare-for-a-meeting) into a brief with decisions and reading material. |
 
-**Search** contains two views: **Search** for browsing results and **Assistant** for questions, summaries, and supported actions.
+Organization **Home** has a **Search** mode for browsing results and an **Assistant** mode for questions, summaries, and supported actions.
 
 <Image
   src="/static/search/organization-search.png"
@@ -38,9 +38,9 @@ When enabled by your organization, [Sim Search in Slack](/search/slack#use-sim-s
 
 ## Add your first source
 
-1. An organization **Admin** opens **Settings → Sources → Add source** and chooses a provider.
+1. An organization **Admin** opens **Settings → Search sources → Add source** and chooses a provider.
 2. Choose **Member accounts**, or a service mode supported by that provider. Save the source; service modes also require a connection and resource settings.
-3. Each reader opens **Integrations** and connects their own provider account, including admins. GitLab uses configured project permissions instead of personal connections.
+3. Each reader opens **Connect** and connects their own provider account, including admins. GitLab uses configured project permissions instead of personal connections.
 4. Search for a distinctive phrase in content that account can open. Read the result and follow its source link.
 
 Adding a member source lets members connect that integration. Authorization fails until the provider app or deployment setup is complete; when self-hosting, see [Turn on Sim Search](/platform/self-hosting/integrations-oauth#sim-search). Members connect as described in [Connect your account](/search/connect-your-account).
@@ -56,7 +56,7 @@ Adding a member source lets members connect that integration. Authorization fail
 
 A service source restricts resources; it does not grant access the member lacks. For example, a Gmail source limited to **INBOX** searches only allowed messages in the connected member's own mailbox. See [how INBOX filtering works](/search/gmail#how-inbox-filtering-works).
 
-Removing a source stops it from authorizing later Search requests. Which workspaces can use connected accounts in workflows and Chat is set separately in **Settings → Credential Groups**.
+Removing a source stops it from authorizing later Search requests. Which workspaces can use connected accounts in workflows and Chat is set separately in **Settings → Credential groups**.
 
 ## Supported sources
 
@@ -85,7 +85,7 @@ Availability depends on deployment configuration and organization policy. Google
 | [Slack](/search/slack) | Accessible messages and files through real-time search | Member only |
 | [Zoom](/search/zoom) | Past meetings and available artifacts; requires organization enablement | Member only |
 
-**Generic Secrets** is also offered in Sources. Its **Organization** and **Member** modes store secrets for organization Home conversations; they do not add searchable content. See [Generic Secrets](/search/generic-secrets).
+**Generic secrets** is also offered in **Settings → Search sources**. Its **Organization** and **Member** modes store secrets for organization Home conversations; they do not add searchable content. See [Generic secrets](/search/generic-secrets).
 
 ## Access and freshness
 

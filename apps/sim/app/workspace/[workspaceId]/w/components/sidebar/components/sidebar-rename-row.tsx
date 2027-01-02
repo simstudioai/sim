@@ -1,47 +1,73 @@
-import type { ComponentPropsWithRef, ReactNode } from 'react'
-import { chipVariants } from '@sim/emcn'
+import type { ComponentPropsWithRef } from 'react'
+import { chipVariants, cn } from '@sim/emcn'
+import {
+  INLINE_RENAME_INPUT_CLASS,
+  useRenameFocusReturn,
+} from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 
-interface SidebarRenameRowProps extends Omit<
+interface SidebarRenameInputProps extends Omit<
   ComponentPropsWithRef<'input'>,
-  'children' | 'className' | 'type'
+  'children' | 'type' | 'disabled' | 'readOnly'
 > {
-  leadingAdornment?: ReactNode
-  trailingAdornment?: ReactNode
+  /**
+   * The rename is being saved: the field turns read-only and busy but keeps focus, so a refused
+   * save leaves the person in the field and a finished one hands focus back to the row.
+   */
+  saving?: boolean
 }
 
 /**
- * A text field drawn as the existing sidebar row instead of a form field: inline renaming, and the
- * chat search box.
+ * The sidebar's bare rename field. Keys and clicks stay inside it, so typing or clicking never
+ * reaches the row or link it sits in. When Enter or Escape ends the rename, focus goes back to the
+ * row carrying the same `data-item-id` as the one the field sat in, as resource rows do.
  */
-export function SidebarRenameRow({
-  leadingAdornment,
-  trailingAdornment,
+export function SidebarRenameInput({
+  className,
+  saving = false,
   onKeyDown,
   onClick,
   ...props
-}: SidebarRenameRowProps) {
+}: SidebarRenameInputProps) {
+  const rememberReturnRow = useRenameFocusReturn('data-item-id')
+
   return (
-    <div className={chipVariants({ active: true, fullWidth: true })}>
-      {leadingAdornment}
-      <input
-        type='text'
-        className='w-full min-w-0 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden placeholder:text-[var(--text-muted)] focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
-        maxLength={100}
-        autoComplete='off'
-        autoCorrect='off'
-        autoCapitalize='off'
-        spellCheck={false}
-        {...props}
-        onKeyDown={(event) => {
-          event.stopPropagation()
-          onKeyDown?.(event)
-        }}
-        onClick={(event) => {
-          event.stopPropagation()
-          onClick?.(event)
-        }}
-      />
-      {trailingAdornment}
+    <input
+      type='text'
+      className={cn(INLINE_RENAME_INPUT_CLASS, className)}
+      maxLength={100}
+      autoComplete='off'
+      autoCorrect='off'
+      autoCapitalize='off'
+      spellCheck={false}
+      readOnly={saving}
+      aria-busy={saving}
+      {...props}
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        rememberReturnRow(event)
+        onKeyDown?.(event)
+      }}
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        onClick?.(event)
+      }}
+    />
+  )
+}
+
+interface SidebarRenameRowProps extends Omit<SidebarRenameInputProps, 'className'> {
+  /** The id of the row this field stands in for; the row rendered back in its place takes focus. */
+  itemId: string
+}
+
+/**
+ * A text field drawn as the existing sidebar row instead of a form field, for inline renaming.
+ */
+export function SidebarRenameRow({ itemId, ...props }: SidebarRenameRowProps) {
+  return (
+    <div data-item-id={itemId} className={chipVariants({ active: true, fullWidth: true })}>
+      <SidebarRenameInput {...props} />
     </div>
   )
 }

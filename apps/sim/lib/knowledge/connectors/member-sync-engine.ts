@@ -1659,7 +1659,7 @@ async function syncDedicatedMemberContent(input: {
     organizationId: run.organizationId,
     fallbackUserId: kbOwner.userId,
   })
-  if (!userId) throw new Error('The content credential is no longer available in this workspace')
+  if (!userId) throw new Error('The content credential is unavailable in this workspace')
   const resolveToken = async () => {
     const token = await resolveConnectorAccessToken({
       auth: connectorConfig.auth,

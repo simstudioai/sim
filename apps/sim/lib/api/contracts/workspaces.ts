@@ -117,7 +117,15 @@ export const updateWorkspaceBodySchema = z.object({
     })
     .nullable()
     .optional(),
-  allowPersonalApiKeys: z.boolean().optional(),
+  /**
+   * Turns a stored refusal of personal API keys back off. Never newly refused here: permission
+   * groups restrict personal keys.
+   */
+  allowPersonalApiKeys: z
+    .literal(true, {
+      error: 'Personal API keys can only be allowed here; restrict them with a permission group',
+    })
+    .optional(),
 })
 
 export const deleteWorkspaceBodySchema = z.object({})

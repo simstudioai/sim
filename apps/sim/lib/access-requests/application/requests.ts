@@ -351,7 +351,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
               state === 'requestable' &&
               !workspaceOnly &&
               result.state === 'allowed'
-                ? 'You can use this, but automated runs here can’t.'
+                ? 'Allowed for you, but not for automated runs here'
                 : reason,
             pendingRequestId: pendingChoice(requestedFor),
             openEntry: null,

@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
 } from 'react'
+import { isImeKeyEvent } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
@@ -106,6 +107,18 @@ function isEditableElement(element: Element | null): boolean {
 }
 
 /**
+ * Whether focus is somewhere a command with `allowInEditable: false` must not fire: an editable
+ * region, or anywhere inside an open modal dialog, where a key would otherwise act on the page
+ * behind it. Non-modal floating panels (Test chat, Variables) keep the page's commands.
+ */
+function isEditableOrInDialog(element: Element | null): boolean {
+  return (
+    isEditableElement(element) ||
+    element?.closest('[role="dialog"][aria-modal="true"], [role="alertdialog"]') != null
+  )
+}
+
+/**
  * Whether the focused element (or an ancestor) declares it owns `parsed` via a comma-separated
  * `data-owned-shortcuts` attribute (e.g. a rich-text editor that binds `Mod+K` to links). Such a
  * shortcut is left for that element to handle instead of firing the global command.
@@ -151,11 +164,11 @@ export function GlobalCommandsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return
+      if (isImeKeyEvent(e)) return
 
       for (const [, cmd] of registry) {
         if (!cmd.parsed) continue
-        if (!cmd.allowInEditable && isEditableElement(document.activeElement)) continue
+        if (!cmd.allowInEditable && isEditableOrInDialog(document.activeElement)) continue
 
         if (matchesShortcut(e, cmd.parsed)) {
           if (focusedElementOwnsShortcut(cmd.parsed, isMac)) continue

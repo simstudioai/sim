@@ -1,6 +1,6 @@
 ---
 name: add-enrichment
-description: Add a code-defined table enrichment (registry entry) under `apps/sim/enrichments/` backed by an ordered provider cascade, ensuring every provider tool it calls has hosted-key support. Use when adding a per-row table enrichment that fills cells via existing Sim tools.
+description: Add a code-defined table enrichment under `apps/sim/enrichments/`, an ordered cascade of providers that each call an existing Sim tool with hosted-key support. Use when adding a per-row table enrichment that fills cells from existing Sim tools.
 argument-hint: <enrichment-name>
 ---
 
@@ -8,22 +8,12 @@ argument-hint: <enrichment-name>
 
 Enrichments are code-defined entries in `apps/sim/enrichments/` that run **directly per table row** (no workflow). Each enrichment declares inputs, outputs, and an ordered list of **providers**; the cascade runner tries providers in order and the first non-empty result fills the cell. Each provider calls one existing Sim tool via `executeTool`, which injects the workspace's BYOK key or a **hosted key** and bills usage automatically.
 
-Because enrichments run on Sim's hosted keys by default, **every provider tool you reference must have hosted-key support** — otherwise it can only run when the workspace brings its own key. This command makes that check a required step.
-
-## Overview
-
-| Step | What | Where |
-|------|------|-------|
-| 1 | Pick the data-source tool(s) for each output | `tools/{service}/` + `tools/registry.ts` |
-| 2 | **Verify each tool has `hosting`; if not, run `/add-hosted-key`** | `tools/{service}/{action}.ts` |
-| 3 | Write the enrichment definition | `enrichments/{id}/{id}.ts` + `index.ts` |
-| 4 | Register it | `enrichments/registry.ts` |
-| 5 | Verify | bun check / bun lint / manual run |
+Enrichments run on Sim's hosted keys by default, so every provider tool must have hosted-key support (Step 2).
 
 ## Architecture (what you're plugging into)
 
 - **`enrichments/types.ts`** — `EnrichmentConfig { id, name, description, icon, inputs, outputs, providers }` and `EnrichmentProvider { id, label, toolId, buildParams, projectFailure, mapOutput, isVerified? }` — `toolProvider` fills `projectFailure` with the standard HTTP projection; override it only for a provider whose failure shape is nonstandard. Providers are **plain data** (no `@/tools` import) so the catalog stays client-safe.
-- **`enrichments/providers.ts`** — `toolProvider(...)` (typed passthrough) plus shared input helpers: `str(v)`, `normalizeDomain(v)`, `splitName(fullName)`, and `projectEnrichmentProviderFailure`.
+- **`enrichments/providers.ts`** — `toolProvider(...)` (typed passthrough) plus shared input helpers: `str(v)`, `normalizeDomain(v)`, and `projectEnrichmentProviderFailure`.
 - **`enrichments/run.ts`** — the server-only cascade runner. Calls `executeTool(provider.toolId, { ...params, _context: { workspaceId, userId } })`, accumulates hosted-key cost, returns the first non-empty mapped result. **You do not edit this** — it works for any registry entry.
 - **`enrichments/registry.ts`** — `ENRICHMENT_REGISTRY` / `ALL_ENRICHMENTS` / `getEnrichment`. Register new entries here.
 
@@ -56,9 +46,7 @@ hosting: {
 ```
 
 - **If `hosting` is present** — good. Note the `envKeyPrefix`; the deployment needs `{PREFIX}_COUNT` + `{PREFIX}_1..N` env vars set for the hosted key to actually resolve at runtime (ops concern, not code). If those env vars aren't set in the target environment, the provider will only run with a workspace BYOK key.
-- **If `hosting` is absent** — the tool can't use a Sim-provided key, so the enrichment would silently produce blank cells on hosted Sim. **Stop and run `/add-hosted-key <service>`** to add hosted-key support to that tool first, then come back. Do this for every provider tool that lacks it.
-
-Why it matters: the cascade runner only bills (and only reads `output.cost.total`) when `executeTool` injected a hosted key, which requires the tool's `hosting` config. No `hosting` → no hosted key → the enrichment depends entirely on per-workspace BYOK.
+- **If `hosting` is absent** — the tool can't use a Sim-provided key, so the enrichment silently produces blank cells on hosted Sim (the runner only bills, and reads `output.cost.total`, when `executeTool` injected a hosted key). **Stop and run `/add-hosted-key <service>`** for every provider tool that lacks it, then come back.
 
 ## Step 3: Write the enrichment definition
 
@@ -67,7 +55,7 @@ Create `apps/sim/enrichments/{id}/{id}.ts` and a barrel `index.ts`. Mirror the e
 ```typescript
 import { SomeIcon } from '@sim/emcn/icons'
 import { filterUndefined } from '@sim/utils/object'
-import { normalizeDomain, splitName, str, toolProvider } from '@/enrichments/providers'
+import { normalizeDomain, str, toolProvider } from '@/enrichments/providers'
 import type { EnrichmentConfig } from '@/enrichments/types'
 
 export const myEnrichment: EnrichmentConfig = {
@@ -76,8 +64,7 @@ export const myEnrichment: EnrichmentConfig = {
   description: 'One concise sentence describing what it finds.',
   icon: SomeIcon,
   inputs: [
-    // Person enrichments take a single canonical `fullName` (Clay-style);
-    // split it with splitName() for tools that need first/last.
+    // Person enrichments take a single canonical `fullName`.
     { id: 'fullName', name: 'Full name', type: 'string', required: true },
     { id: 'companyDomain', name: 'Company domain', type: 'string' },
   ],
@@ -89,10 +76,10 @@ export const myEnrichment: EnrichmentConfig = {
       toolId: 'service_action', // must have `hosting` (Step 2)
       buildParams: (inputs) => {
         // Return null when there aren't enough inputs → cascade skips this provider.
-        const name = splitName(inputs.fullName)
+        const fullName = str(inputs.fullName)
         const domain = normalizeDomain(inputs.companyDomain)
-        if (!name || !domain) return null
-        return { domain, first_name: name.firstName, last_name: name.lastName }
+        if (!fullName || !domain) return null
+        return { domain, fullName }
       },
       mapOutput: (output) => {
         // Return { [outputId]: value } on a hit, or null to fall through.

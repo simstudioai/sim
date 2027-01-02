@@ -39,7 +39,7 @@ export interface PromptEditorProps extends PromptEditorKeyPolicy {
    */
   readOnly?: boolean
   /**
-   * Layout/sizing only — a height cap (`max-h-[200px]`) or fill (`flex-1`)
+   * Layout/sizing only — a height cap (`max-h-50`) or fill (`flex-1`)
    * for the scroll container. The text chrome is owned by the editor.
    */
   className?: string
@@ -60,7 +60,7 @@ export interface PromptEditorProps extends PromptEditorKeyPolicy {
  * @example
  * ```tsx
  * const editor = usePromptEditor({ workspaceId })
- * <PromptEditor editor={editor} placeholder='Describe the task...' autoFocus onSubmit={save} />
+ * <PromptEditor editor={editor} placeholder='Describe the task…' autoFocus onSubmit={save} />
  * ```
  */
 export function PromptEditor({
@@ -109,12 +109,9 @@ export function PromptEditor({
   )
 
   const overlayContent = useMemo(() => {
-    if (usePlainTextMode) return null
+    // Forced colors backs any glyph here with a Canvas plate, which would cover the placeholder.
+    if (usePlainTextMode || !value) return null
     const contexts = editor.contexts
-
-    if (!value) {
-      return <span>{'\u00A0'}</span>
-    }
 
     if (contexts.length === 0) {
       const displayText = value.endsWith('\n') ? `${value}\u200B` : value
@@ -150,7 +147,7 @@ export function PromptEditor({
       const mentionIconNode = matchingCtx ? (
         <ContextMentionIcon
           context={matchingCtx}
-          className='absolute inset-0 m-auto size-[12px] translate-y-[1.25px] text-[var(--text-icon)]'
+          className='absolute inset-0 m-auto size-3 translate-y-[1.25px] text-[var(--text-icon)]'
         />
       ) : null
 
@@ -178,6 +175,7 @@ export function PromptEditor({
   }, [value, editor.contexts, usePlainTextMode])
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a click on the scroller's padding focuses its textarea, which the keyboard reaches directly
     <div
       ref={scrollerRef}
       className={cn(SCROLLER_CLASSES, 'cursor-text', className)}

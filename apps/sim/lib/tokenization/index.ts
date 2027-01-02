@@ -6,4 +6,3 @@
  */
 export { estimateTokenCount } from '@/lib/tokenization/estimators'
 export { processStreamingBlockLogs } from '@/lib/tokenization/streaming'
-export { formatTokenCount } from '@/lib/tokenization/utils'

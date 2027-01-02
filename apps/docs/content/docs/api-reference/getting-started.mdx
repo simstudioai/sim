@@ -6,7 +6,7 @@ description: Make a v2 API call, inspect its result, and handle pagination and e
 import { Tab, Tabs } from '@/components/ui/tabs'
 import { Step, Steps } from '@/components/ui/steps'
 
-Use the v2 API to run workflows and manage resources you can access. This guide makes a first call to a deployed workflow, then explains asynchronous execution, response envelopes, and pagination.
+Use the v2 API to run workflows and manage resources you can access.
 
 ## Base URL
 
@@ -22,7 +22,7 @@ The [CLI](/cli) (`bun add -g sim`) runs workflows and manages resources from a t
 <Step>
 ### Create an API key
 
-Open **Settings → Sim API keys** and create a personal or workspace key. Set `SIM_API_KEY` in your server environment. See [Authentication](/api-reference/authentication) for key types, access policies, and OAuth tokens. The CLI also supports browser sign-in with `sim login`.
+Create a personal key in **Settings → Personal API keys**, or a workspace key in the workspace's **Settings → API keys**. Set `SIM_API_KEY` in your server environment. See [Authentication](/api-reference/authentication) for key types, access policies, and OAuth tokens. The CLI also supports browser sign-in with `sim login`.
 </Step>
 <Step>
 ### Find the workflow ID

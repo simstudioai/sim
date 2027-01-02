@@ -42,12 +42,12 @@ export function getWorkflowSearchReplacementIssue({
   if (constrainedMatches.length === 0) return null
 
   if (editableMatches.length !== constrainedMatches.length) {
-    return 'Replace references separately from text matches.'
+    return 'Replace references separately from text matches'
   }
 
   const kinds = new Set(constrainedMatches.map((match) => match.kind))
   if (kinds.size !== 1) {
-    return 'Replace one reference type at a time.'
+    return 'Replace one reference type at a time'
   }
 
   const [firstMatch] = constrainedMatches
@@ -63,5 +63,5 @@ export function getWorkflowSearchReplacementIssue({
   if (hasResolvableReplacement) return null
 
   const label = getWorkflowSearchResourceKindLabel(firstMatch.kind)
-  return `Choose a valid ${label} replacement.`
+  return `Select a valid ${label} replacement`
 }

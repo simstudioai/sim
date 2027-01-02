@@ -39,7 +39,7 @@ import { TableBubbleMenu } from '@/app/workspace/[workspaceId]/files/components/
 import { isRoundTripSafe } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/round-trip-safety'
 import { type FileContentSource, FileContentSourceProvider } from '@/hooks/use-file-content-source'
 import '@sim/emcn/components/code/code.css'
-import '@/app/workspace/[workspaceId]/files/components/file-viewer/document-table.css'
+import '@/app/_styles/prose.css'
 import '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-editor.css'
 
 /** Its menus float over the page: the document is one part of it, with no pane of its own. */
@@ -49,13 +49,12 @@ const BODY_PORTAL: React.RefObject<HTMLDivElement | null> = { current: null }
 const NO_IMAGES: FileContentSource = { buildUrl: () => '', resolveImageSrc: () => undefined }
 
 const SIZE_PROBLEMS: Record<NonNullable<DocumentSizeProblem>, string> = {
-  full: 'This has reached its length limit. Delete some text to add more.',
-  unsavable: 'This is too long to save. Delete some text to save your changes.',
+  full: 'Length limit reached. Delete some text to add more',
+  unsavable: 'Too long to save. Delete some text to save your changes',
 }
 
-const PROSE_CLASS = 'rich-markdown-nodes rich-markdown-prose rich-markdown-page-prose'
-const SURFACE_CLASS =
-  'flex flex-1 flex-col selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] dark:selection:bg-[var(--selection-dark)] dark:selection:text-white'
+const PROSE_CLASS = 'rich-markdown-nodes sim-prose sim-prose-document'
+const SURFACE_CLASS = 'flex flex-1 flex-col'
 
 /** Takes out what only a workspace can offer. */
 function leaveWorkspace(editor: Editor): void {
@@ -127,8 +126,8 @@ export function LiveMarkdownDocument(props: LiveMarkdownDocumentProps) {
   if (!isEditable)
     return (
       <>
-        <p role='status' className='mb-4 text-small text-[var(--text-muted)]'>
-          This can't be edited here because of its length or formatting.
+        <p role='status' className='mb-4 text-sm text-[var(--text-muted)]'>
+          Too long or complex to edit here
         </p>
         {props.readOnlyView}
       </>
@@ -206,7 +205,7 @@ function LiveSurface({
         onRejected: (reason) =>
           toast.warning(
             reason === 'formatting' ? 'Pasted without automatic formatting' : 'Paste is too large',
-            { description: `Keep this under ${formatPasteLimit(maxBytes)}.` }
+            { description: `Keep this under ${formatPasteLimit(maxBytes)}` }
           ),
       },
     }),
@@ -275,7 +274,7 @@ function LiveSurface({
           className='border-b-0 px-0'
         />
         {sizeProblem && (
-          <p role='status' className='py-2 text-small text-[var(--text-muted)]'>
+          <p role='status' className='py-2 text-sm text-[var(--text-muted)]'>
             {SIZE_PROBLEMS[sizeProblem]}
           </p>
         )}

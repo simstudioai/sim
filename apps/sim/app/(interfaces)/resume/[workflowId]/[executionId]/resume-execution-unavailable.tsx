@@ -1,15 +1,15 @@
-import { chipContentLabelClass, chipVariants, cn } from '@sim/emcn'
+import { AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
+import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { AuthShell } from '@/app/(auth)/components'
 
 export function ResumeExecutionUnavailable() {
   return (
-    <div className='flex flex-1 items-center justify-center p-6'>
-      <div className='max-w-[400px] text-center'>
-        <h1 className='mb-2 text-xl text-[var(--text-primary)]'>Execution not found</h1>
-        <p className='mb-6 text-sm text-[var(--text-secondary)]'>It may have already completed.</p>
-        <a href='/' className={chipVariants({ variant: 'border' })}>
-          <span className={cn(chipContentLabelClass, 'flex-1')}>Return home</span>
-        </a>
-      </div>
-    </div>
+    <AuthShell>
+      <AuthStatusContent title='Run not found' description='It may have already completed.'>
+        <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>
+          Open Sim
+        </AuthLinkButton>
+      </AuthStatusContent>
+    </AuthShell>
   )
 }

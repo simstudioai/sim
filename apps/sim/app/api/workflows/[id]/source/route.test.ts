@@ -60,7 +60,7 @@ describe('GET /api/workflows/[id]/source', () => {
     })
   })
 
-  it('reads in a lane of its own: API and CLI source gets filling theirs never refuse the Code tab', async () => {
+  it('reads in a lane of its own: API and CLI source gets filling theirs never refuse the editor', async () => {
     const finish: Array<() => void> = []
     mockRead.mockImplementation(() => new Promise((resolve) => finish.push(() => resolve(source))))
     const apiGet = withSourceSlot(readWorkflowSource, 'read')

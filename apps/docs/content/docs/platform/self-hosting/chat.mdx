@@ -11,7 +11,7 @@ A new install runs workflows without any of these. Turn on Chat with one key, gi
 
 Chat, the Sim Chat workflow block, Inbox, and **Assistant** in [Sim Search](/platform/self-hosting/integrations-oauth#turn-on-assistant) run on the Mothership, a separate Chat service. A self-hosted Sim connects to the Mothership on Sim Cloud with an API key.
 
-Chat needs a [sim.ai](https://www.sim.ai) account on a paid plan or with credits; Chat refuses a free account's key.
+Chat needs a [sim.ai](https://www.sim.ai) account on a paid plan or with credits. Chat refuses a free account's key.
 
 - **Compose:** run `npx sim-setup add chat`. It opens sim.ai in your browser, creates the key once you sign in, and saves it to `.env` as `COPILOT_API_KEY`. Then run `npx sim-setup restart`.
 - **Helm:** create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys) (the page exists only on Sim Cloud, not on your deployment). With inline values, set `app.env.COPILOT_API_KEY` and run `helm upgrade`. With an existing Secret or External Secrets, add the key there, then run `kubectl rollout restart deploy/sim-app -n simstudio`. See [Secret stores](/platform/self-hosting/kubernetes#secret-stores). If your values set `NEXT_PUBLIC_CHAT_DISABLED=true` (older Helm examples did), remove it, or Chat stays hidden.
@@ -30,7 +30,7 @@ Chat's code tools and document generation run in Sim's [sandbox provider](/platf
 
 ### Verify
 
-Open a new chat in a test workspace, ask it to list a workspace resource, and have it create a test workflow. Then reload the browser during a longer response and confirm the chat recovers.
+Start a chat in a test workspace, ask it to list a workspace resource, and have it create a test workflow. Then reload the browser during a longer response and confirm the chat recovers.
 
 If Chat is missing or fails, see [Chat is missing or unavailable](/platform/self-hosting/troubleshooting#chat-is-unavailable).
 
@@ -54,7 +54,7 @@ Point Sim at a model server you run. Set these on the app, then recreate it; mod
 | vLLM or LM Studio | `VLLM_BASE_URL`, optional `VLLM_API_KEY` | `vllm/<model>` |
 | LiteLLM | `LITELLM_BASE_URL`, optional `LITELLM_API_KEY` | `litellm/<model>` |
 
-`VLLM_BASE_URL` accepts the server root or its `/v1` URL. A workspace **Admin** can also add a LiteLLM or other OpenAI-compatible server for one workspace under **Workspace settings → BYOK → LiteLLM**; it takes precedence over `LITELLM_BASE_URL` in that workspace. A private address there is refused unless it is listed in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`; see [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary).
+`VLLM_BASE_URL` accepts the server root or its `/v1` URL. A workspace **Admin** can also add a LiteLLM or other OpenAI-compatible server for one workspace under **Settings → BYOK → LiteLLM**. It takes precedence over `LITELLM_BASE_URL` in that workspace. A private address there is refused unless it is listed in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`. See [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary).
 
 <Callout type="warn">
   Inside a container, `localhost` is the container itself. Use `host.docker.internal` for a server on the Docker host: the Compose files map it to the host on every platform.

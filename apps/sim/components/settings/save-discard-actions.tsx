@@ -1,4 +1,5 @@
-import { type SettingsAction, SettingsActionChips } from '@/components/settings/settings-header'
+import { BUSY_DISABLED_REASON } from '@sim/emcn'
+import type { SettingsAction } from '@/components/settings/settings-header'
 
 export interface SaveDiscardActionsConfig {
   dirty: boolean
@@ -6,14 +7,10 @@ export interface SaveDiscardActionsConfig {
   onSave: () => void
   onDiscard: () => void
   saveDisabled?: boolean
-  /** Labels the primary action `Create` / `Creating...` instead of `Save` / `Saving...`. */
+  /** Labels the primary action `Create` / `Creating…` instead of `Save` / `Saving…`. */
   creating?: boolean
-  /** Bespoke wording (e.g. `Update`). Prefer `creating` for the standard create flow. */
-  saveLabel?: string
-  /** Bespoke in-flight wording. Pair it with `saveLabel` so the two can't drift. */
-  savingLabel?: string
   /** Explains a `saveDisabled` Save on hover — Save is always visible, so a blocked one should say why. */
-  saveTooltip?: string
+  saveDisabledReason?: string
 }
 
 /**
@@ -31,28 +28,27 @@ export function saveDiscardActions({
   onDiscard,
   saveDisabled = false,
   creating = false,
-  saveLabel = creating ? 'Create' : 'Save',
-  savingLabel = creating ? 'Creating...' : 'Saving...',
-  saveTooltip,
+  saveDisabledReason,
 }: SaveDiscardActionsConfig): SettingsAction[] {
   return [
-    ...(dirty ? [{ id: 'discard', text: 'Discard', onSelect: onDiscard, disabled: saving }] : []),
+    ...(dirty
+      ? [
+          {
+            id: 'discard' as const,
+            label: 'Discard',
+            onSelect: onDiscard,
+            disabled: saving,
+            disabledReason: BUSY_DISABLED_REASON,
+          },
+        ]
+      : []),
     {
       id: 'save',
-      text: saving ? savingLabel : saveLabel,
+      label: creating ? (saving ? 'Creating…' : 'Create') : saving ? 'Saving…' : 'Save',
       variant: 'primary',
       onSelect: onSave,
       disabled: saving || saveDisabled || !dirty,
-      tooltip: saveTooltip,
+      disabledReason: saveDisabledReason,
     },
   ]
-}
-
-/**
- * {@link saveDiscardActions} rendered as chips, for surfaces whose header takes
- * a `ReactNode` (`CredentialDetailLayout`) instead of the settings shell's
- * action data. Both stacks derive their chips from the one rule above.
- */
-export function SaveDiscardChips(config: SaveDiscardActionsConfig) {
-  return <SettingsActionChips actions={saveDiscardActions(config)} />
 }

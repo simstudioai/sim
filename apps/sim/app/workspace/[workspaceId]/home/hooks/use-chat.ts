@@ -13,14 +13,19 @@ import { useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { isTerminalToolName } from '@sim/terminal-protocol'
 import { toStringOrNull } from '@sim/utils/coerce'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { toRecordOrNull } from '@sim/utils/object'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
-import { isApiClientError } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isApiClientError,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge/search'
 import {
@@ -155,7 +160,6 @@ import { getWorkflowById, getWorkflows } from '@/hooks/queries/utils/workflow-ca
 import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
 import { workflowKeys } from '@/hooks/queries/workflows'
 import { snapAllSmoothText } from '@/hooks/use-smooth-text'
-import { useChatPanelStore } from '@/stores/chat-panel/store'
 import { useChatPlanModalStore } from '@/stores/modals/chat-plan/store'
 import { useMothershipEffortStore } from '@/stores/mothership-effort/store'
 import {
@@ -172,6 +176,7 @@ import { useTableViewPinStore } from '@/stores/table/view-pin/store'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import type {
+  ChatError,
   ChatMessage,
   ChatMessageContext,
   ChatRequestMode,
@@ -315,9 +320,11 @@ export interface UseChatReturn {
   isChatHistoryPending: boolean
   /** Present while the chat's first read has failed, so its transcript is unknown rather than empty. */
   retryChatHistory?: () => void
+  /** The failed first read is running again. */
+  isRetryingChatHistory: boolean
   isSending: boolean
   /** Why a send, stop, reconnect or later history read failed. */
-  error: string | null
+  error: ChatError | null
   resolvedChatId: string | undefined
   /** Existing chat id, or the short-lived provisional scope before first send. */
   desktopScopeId: string
@@ -346,8 +353,21 @@ export interface UseChatReturn {
   getCurrentRequestId: () => string | undefined
 }
 
-const RECONNECT_TAIL_ERROR =
-  'Live reconnect failed before the stream finished. The latest response may be incomplete.'
+const RECONNECT_TAIL_ERROR: ChatError = {
+  title: "Couldn't resume response",
+  description: 'The latest response may be incomplete',
+}
+/** A failed first read with nothing on screen shows the Retry screen instead. */
+const CHAT_HISTORY_LOAD_ERROR: ChatError = {
+  title: "Couldn't load chat history",
+  description: 'Refresh to try again',
+}
+
+/** A failure's fixed title, with the caught error's message as detail when it has one. */
+function chatErrorFrom(title: string, err: unknown): ChatError {
+  const description = getUserFacingErrorMessage(err, '')
+  return description ? { title, description } : { title }
+}
 const MAX_RECONNECT_ATTEMPTS = 10
 const RECONNECT_BASE_DELAY_MS = 1000
 const RECONNECT_MAX_DELAY_MS = 30_000
@@ -375,7 +395,7 @@ const TRANSCRIPT_READ_TIMEOUT_MS = 10_000
 const EMPTY_MESSAGE_QUEUE: QueuedMothershipMessage[] = []
 
 const UNAVAILABLE_QUEUED_CONTEXT_ERROR =
-  'Some context in this queued message is unavailable. Edit or remove it before sending.'
+  'Some queued context is unavailable. Edit the message before sending'
 
 const logger = createLogger('useChat')
 
@@ -695,8 +715,6 @@ export interface UseChatOptions {
   onChatIdResolved?: (chatId: string) => void
   /** Intent for new turns; persisted chat intent remains authoritative on reload. */
   requestMode?: ChatRequestMode
-  /** Build the admitted conversation URL from the owning surface's current view state. */
-  getChatUrl?: (chatId: string) => string
   /** The in-app page the desktop app opens from a finished turn's notification. Default: the chat's. */
   notificationRoute?: string
   onResourceEvent?: ResourceEventHandler
@@ -748,7 +766,6 @@ export function getMothershipUseChatOptions(
     | 'activeResourceState'
     | 'onRequestStarted'
     | 'requestMode'
-    | 'getChatUrl'
     | 'notificationRoute'
   > = {}
 ): UseChatOptions {
@@ -804,7 +821,7 @@ export function useChat(
     setCompletedTurn(turn)
   }, [])
   const [isSending, setIsSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ChatError | null>(null)
   const [resolvedChatId, setResolvedChatId] = useState<string | undefined>(initialChatId)
   const onChatIdResolvedRef = useRef(options?.onChatIdResolved)
   onChatIdResolvedRef.current = options?.onChatIdResolved
@@ -821,8 +838,6 @@ export function useChat(
   const [activeResourceId, setActiveResourceId] =
     options?.activeResourceState ?? internalActiveResourceState
   const onResourceEventRef = useRef(options?.onResourceEvent)
-  const getChatUrlRef = useRef(options?.getChatUrl)
-  getChatUrlRef.current = options?.getChatUrl
   const revealedSimKeysRef = useRef<RevealedSimKeysByMessage | null>(null)
   const revealedSimKeys = (revealedSimKeysRef.current ??= new Map())
   onResourceEventRef.current = options?.onResourceEvent
@@ -1417,7 +1432,6 @@ export function useChat(
       chatIdRef.current = chatId
       const resolvedDesktopScopeId = desktopChatScopeId(scopeKey, chatId)
       if (wasPending) {
-        useChatPanelStore.getState().migrate(pendingDesktopScopeId, resolvedDesktopScopeId)
         // Leaving the new chat. An admitted send has already moved the pick onto its chat; any
         // other way out (a Stop before admission, a recovered handoff) must not carry it into
         // the next new chat.
@@ -1484,12 +1498,11 @@ export function useChat(
           window.history.replaceState(
             null,
             '',
-            getChatUrlRef.current?.(chatId) ??
-              chatUrl(
-                organizationId ? { organizationId } : workspaceId!,
-                chatId,
-                requestModeRef.current
-              )
+            chatUrl(
+              organizationId ? { organizationId } : workspaceId!,
+              chatId,
+              requestModeRef.current
+            )
           )
         }
       }
@@ -1501,12 +1514,12 @@ export function useChat(
     [flushPendingResources, queryClient, workspaceId, organizationId, scopeKey]
   )
 
-  const {
-    data: chatHistory,
-    isPending: isChatHistoryPending,
-    isLoadingError: isChatHistoryLoadError,
-    refetch: refetchChatHistory,
-  } = useMothershipChatHistory(resolvedChatId)
+  const chatHistoryQuery = useMothershipChatHistory(resolvedChatId)
+  const chatHistory = readableData(chatHistoryQuery)
+  const isChatHistoryPending = chatHistoryQuery.isPending
+  const isChatHistoryLoadError = isBlockingQueryError(chatHistoryQuery)
+  const isChatHistoryFetching = chatHistoryQuery.isFetching
+  const refetchChatHistory = chatHistoryQuery.refetch
   useMothershipChatOlderMessages(resolvedChatId, chatHistory)
   const requestModeRef = useRef<ChatRequestMode>(
     options?.requestMode ?? (organizationId ? 'assistant' : 'agent')
@@ -2048,7 +2061,6 @@ export function useChat(
               return
             }
 
-            useChatPanelStore.getState().migrate(previousDesktopScopeId, resolvedChatId)
             await migrateDesktopChatScopes(previousDesktopScopeId, resolvedChatId)
             if (pendingChatKey) {
               useMothershipQueueStore.getState().migrate(pendingChatKey, resolvedChatId)
@@ -2467,7 +2479,7 @@ export function useChat(
           } catch {
             setTransportIdle()
             abortControllerRef.current = null
-            setError('Failed to reconnect to the active stream')
+            setError({ title: "Couldn't resume response" })
           }
         }
       }
@@ -2966,7 +2978,7 @@ export function useChat(
             throw new StreamGoneError(streamId)
           }
           if (!sseRes.ok || !sseRes.body) {
-            throw new Error(RECONNECT_TAIL_ERROR)
+            throw new Error(`Reconnect stream request failed: ${sseRes.status}`)
           }
 
           if (isStaleReconnect()) {
@@ -3243,7 +3255,7 @@ export function useChat(
               error: err.message,
             })
             if (streamGenRef.current === gen) {
-              setError(err.message)
+              setError(chatErrorFrom("Couldn't get response", err))
             }
             return false
           }
@@ -3532,9 +3544,7 @@ export function useChat(
         if (!res.ok) {
           const payload = await res.json().catch(() => null)
           throw new Error(
-            typeof payload?.error === 'string'
-              ? payload.error
-              : 'Failed to persist partial response'
+            typeof payload?.error === 'string' ? payload.error : "Couldn't save partial response"
           )
         }
         if (!overrides || streamIdRef.current === streamId) {
@@ -3543,7 +3553,7 @@ export function useChat(
         }
       } catch (err) {
         logger.warn('Failed to persist partial response', err)
-        throw err instanceof Error ? err : new Error('Failed to persist partial response')
+        throw err instanceof Error ? err : new Error("Couldn't save partial response")
       }
     },
     []
@@ -4011,7 +4021,7 @@ export function useChat(
               await pendingStop
             } else {
               const predecessor = queuedSendHandoff?.supersededStreamId
-              if (!predecessor) throw new Error('The previous response could not be identified.')
+              if (!predecessor) throw new Error("Couldn't identify previous response")
               const stopped = await requestJson(mothershipChatAbortContract, {
                 keepalive: true,
                 signal: createTimeoutSignal(STOP_REQUEST_TIMEOUT_MS),
@@ -4022,7 +4032,7 @@ export function useChat(
                   ...(requestChatId ? { chatId: requestChatId } : {}),
                 },
               })
-              if (!stopped.settled) throw new Error('Previous response is still shutting down.')
+              if (!stopped.settled) throw new Error('The previous response is still stopping')
             }
             if (queuedSendHandoff) {
               queuedSendHandoff = { ...queuedSendHandoff, stopRequired: false }
@@ -4049,7 +4059,7 @@ export function useChat(
               }
             }
             if ((queuedSendHandoff || pendingStopStreamId) && !requestChatId) {
-              throw new Error('Cannot send queued message until the active chat is known.')
+              throw new Error('Cannot send queued message until the active chat is known')
             }
             if (
               queuedSendHandoff &&
@@ -4057,7 +4067,7 @@ export function useChat(
               selectedChatIdRef.current &&
               selectedChatIdRef.current !== requestChatId
             ) {
-              throw new Error('Queued message was restored because the selected chat changed.')
+              throw new Error('Queued message was restored because the selected chat changed')
             }
             if (requestChatId) {
               await queryClient.cancelQueries({
@@ -4074,7 +4084,7 @@ export function useChat(
               clearActiveTurn()
               setTransportIdle()
             }
-            setError(getErrorMessage(err, 'Failed to stop the previous response'))
+            setError(chatErrorFrom("Couldn't stop previous response", err))
             /* Nothing was sent. Hand the message back so it stays in its chat's queue
                even if the user has switched chats since the Stop began. */
             return { userMessageId, reason: 'stop-failed', admissionUnknown }
@@ -4230,7 +4240,11 @@ export function useChat(
                 setTransportIdle()
               }
               if (viewOnSend)
-                setError('Previous response is still shutting down; queued message was restored.')
+                setError({
+                  title: "Couldn't send queued message",
+                  description:
+                    'The previous response is still stopping. Your message is back in the queue',
+                })
               return { userMessageId, reason: 'stop-failed', admissionUnknown: false }
             }
             /** Withdraws this refused send so the queue retries it, under the same id, later. */
@@ -4328,11 +4342,10 @@ export function useChat(
           }
           if (requestChatId) rollbackOptimisticSend()
           /** An explicit rejection never admitted a run, so there is nothing to reconnect. */
-          setError(
-            typeof errorData.error === 'string'
-              ? errorData.error
-              : `Request failed: ${response.status}`
-          )
+          setError({
+            title: "Couldn't send message",
+            description: typeof errorData.error === 'string' ? errorData.error : undefined,
+          })
           finalize({
             error: true,
             /** The turn may be running after a server error, so this view stays free to attach to it. */
@@ -4412,7 +4425,7 @@ export function useChat(
           return consumedByTranscript
         }
         if (isStreamSchemaValidationError(err)) {
-          setError(err.message)
+          setError(chatErrorFrom("Couldn't get response", err))
           if (gen !== undefined && streamGenRef.current === gen) {
             finalize({
               error: true,
@@ -4442,10 +4455,13 @@ export function useChat(
           const retryLater = postFailedAtNetwork && navigator.onLine
           setError(
             postFailedAtNetwork
-              ? `Message not sent: Sim could not be reached. ${
-                  retryLater ? 'Retrying.' : 'It will send when you are back online.'
-                }`
-              : getErrorMessage(err, 'Failed to send message')
+              ? {
+                  title: "Couldn't send message",
+                  description: `Sim couldn't be reached. ${
+                    retryLater ? 'Retrying' : "It will send when you're back online"
+                  }`,
+                }
+              : chatErrorFrom("Couldn't send message", err)
           )
           return {
             userMessageId,
@@ -4465,7 +4481,7 @@ export function useChat(
           if (succeeded) return consumedByTranscript
         }
 
-        setError(getErrorMessage(err, 'Failed to send message'))
+        setError(chatErrorFrom("Couldn't send message", err))
         if (gen !== undefined && streamGenRef.current === gen) {
           finalize({
             error: true,
@@ -4866,7 +4882,7 @@ export function useChat(
       const mode = options?.mode ?? 'normal'
       if (pendingStopPromiseRef.current) {
         if (mode === 'queued-handoff' && pendingStopModeRef.current !== 'queued-handoff') {
-          throw new Error('Previous response is already stopping; queued message was restored.')
+          throw new Error('Previous response is already stopping. Queued message was restored')
         }
         return pendingStopPromiseRef.current
       }
@@ -4902,14 +4918,14 @@ export function useChat(
 
       try {
         if (mode === 'queued-handoff' && !activeChatId && !sid) {
-          throw new Error('Cannot send queued message until the active chat is known.')
+          throw new Error('Cannot send queued message until the active chat is known')
         }
       } catch (err) {
         if (pendingStopPromiseRef.current === stopOperation) {
           pendingStopPromiseRef.current = null
           pendingStopModeRef.current = null
         }
-        setError(getErrorMessage(err, 'Failed to stop the previous response'))
+        setError(chatErrorFrom("Couldn't stop previous response", err))
         rejectStopOperation(err)
         throw err
       }
@@ -5022,7 +5038,7 @@ export function useChat(
           pendingStopPromiseRef.current = null
           pendingStopModeRef.current = null
         }
-        setError(getErrorMessage(err, 'Failed to stop the previous response'))
+        setError(chatErrorFrom("Couldn't stop previous response", err))
         rejectStopOperation(err)
         throw err
       }
@@ -5075,7 +5091,7 @@ export function useChat(
             if (!resolvedChatId && sid) {
               resolvedChatId = await resolveChatIdForStream(sid, { preferExistingChatId: false })
               if (!resolvedChatId && mode === 'queued-handoff') {
-                throw new Error('Cannot send queued message until the active chat is known.')
+                throw new Error('Cannot send queued message until the active chat is known')
               }
             }
             if (resolvedChatId) {
@@ -5107,7 +5123,7 @@ export function useChat(
               abortSettled = retrySettled
               abortFailure = retrySettled
                 ? undefined
-                : new Error('Previous response is still shutting down.')
+                : new Error('The previous response is still stopping')
             } catch (err) {
               abortFailure = err
             }
@@ -5144,7 +5160,7 @@ export function useChat(
           invalidateChatQueries()
         }
         if (streamGenRef.current === stoppedGeneration) {
-          setError(getErrorMessage(err, 'Failed to stop the previous response'))
+          setError(chatErrorFrom("Couldn't stop previous response", err))
         }
         rejectStopOperation(err)
         throw err
@@ -5976,14 +5992,13 @@ export function useChat(
     messages,
     isChatHistoryPending,
     retryChatHistory: isChatHistoryLoadError ? retryChatHistory : undefined,
+    isRetryingChatHistory: isChatHistoryLoadError && isChatHistoryFetching,
     isSending,
     error:
       error ??
       /* A failed first read with nothing on screen shows the Retry screen instead; a failed
          background refresh keeps the transcript that is already showing, so it says nothing. */
-      (isChatHistoryLoadError && messages.length > 0
-        ? 'Failed to load chat history. Refresh to try again.'
-        : null),
+      (isChatHistoryLoadError && messages.length > 0 ? CHAT_HISTORY_LOAD_ERROR : null),
     resolvedChatId,
     desktopScopeId,
     sendMessage,

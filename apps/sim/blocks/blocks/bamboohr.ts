@@ -330,13 +330,6 @@ export const BambooHRBlock: BlockConfig = {
         value: ['bamboohr_create_employee', ...VALUES_OPERATIONS],
       },
       required: { field: 'operation', value: VALUES_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of BambooHR field names and values for an employee record or table row. Use dates in YYYY-MM-DD format. Return ONLY the JSON object.',
-        placeholder: 'Describe the values to set...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'dataset',
@@ -362,12 +355,6 @@ export const BambooHRBlock: BlockConfig = {
       placeholder: '2026-01-31T00:00:00Z',
       condition: { field: 'operation', value: SINCE_OPERATIONS },
       required: { field: 'operation', value: SINCE_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 UTC timestamp for the time described. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'fields',
@@ -408,13 +395,6 @@ export const BambooHRBlock: BlockConfig = {
         'Text fields such as workEmail and names match any value that contains the text, so {"workEmail": "jo@acme.com"} also finds bojo@acme.com. Each filtered field that BambooHR can return comes back with the employee. Before a workflow acts on a match, such as ending employment, compare that field for an exact match.',
       condition: { field: 'operation', value: 'bamboohr_list_employees' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of BambooHR employee filters, all of which must match, such as {"status": "active", "departmentName": "Sales"}. Text fields such as workEmail, displayName, and employeeNumber match any value that contains the text, case-insensitively, and each filtered field comes back with the employee, so a workflow must compare that field for an exact match before acting on a result. Return ONLY the JSON object.',
-        placeholder: 'Describe the employees to find...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'optionFilters',

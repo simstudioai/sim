@@ -10,13 +10,13 @@ describe('chat find text', () => {
 
   it('keeps separate blocks and inline images from creating joined words', () => {
     expect(getChatFindText('first\n\nsecond\n\nleft![image](image.png)right')).toBe(
-      'first\nsecond\nleft\uffffright'
+      'first\uffffsecond\uffffleft\uffffright'
     )
   })
 
   it('preserves code and decodes escaped prose without indexing reference definitions', () => {
     expect(
       getChatFindText('Use `a_b` and a\\_b &amp; c.\n\n```ts\na_b()\n```\n\n[ref]: /hidden')
-    ).toBe('Use a_b and a_b & c.\na_b()')
+    ).toBe('Use a_b and a_b & c.\uffffa_b()')
   })
 })

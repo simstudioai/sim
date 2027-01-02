@@ -169,8 +169,7 @@ export function createMeetings(deps: MeetingsDeps) {
   const summaries = new SummaryWatch({
     read: (meeting) => service.readSummaryState(meeting),
     onWritten: (meeting, title) => notifySummary(meeting, 'Your meeting summary is ready', title),
-    onFailed: (meeting, title) =>
-      notifySummary(meeting, "The meeting summary couldn't be written", title),
+    onFailed: (meeting, title) => notifySummary(meeting, "Couldn't write meeting summary", title),
   })
 
   const calls = new CallWatcher({
@@ -332,7 +331,7 @@ export function createMeetings(deps: MeetingsDeps) {
     notified = prompt
     if (prompt === 'still_recording') {
       notifier.show({
-        title: 'Still recording?',
+        title: 'Still recording',
         actions: [{ label: 'Keep recording', run: keepRecording }],
       })
     } else if (prompt === 'stopping_soon') {
@@ -384,7 +383,7 @@ export function createMeetings(deps: MeetingsDeps) {
       : recording && !over && !hidden
         ? pillView(recording, hasAnswer)
         : null
-    // The pill asks "Still recording?" itself while it shows the question; nothing else does.
+    // The pill shows "Still recording" itself while it shows the question; nothing else does.
     const pillAsks = shown?.message?.actions.some(({ command }) => command === 'keep-recording')
     notifyPrompt(pillAsks ? null : (recording?.prompt ?? null))
     if (!shown) {

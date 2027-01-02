@@ -30,6 +30,7 @@ function isUnmodifiedPrimaryPointer(event: ReactPointerEvent<HTMLAnchorElement>)
 }
 
 interface ChatNavigationLinkProps extends Omit<ComponentProps<typeof Link>, 'href' | 'prefetch'> {
+  /** Also the link's `data-item-id`, the sidebar row identity a finished rename refocuses. */
   chatId: string
   href: string
   isCurrentRoute?: boolean
@@ -74,7 +75,6 @@ function IntentAwareChatNavigationLink({
    * reload the transcript for every chat the pointer crosses.
    */
   const prefetchHistory = () => {
-    if (chatId === 'new') return
     const options = mothershipChatHistoryQueryOptions(chatId)
     if (queryClient.getQueryData(options.queryKey) === undefined) {
       void queryClient.prefetchQuery(options)
@@ -102,6 +102,8 @@ function IntentAwareChatNavigationLink({
   return (
     <Link
       {...props}
+      aria-current={isCurrentRoute ? 'page' : undefined}
+      data-item-id={chatId}
       href={href}
       prefetch={!isCurrentRoute && shouldPrefetchRoute}
       onMouseEnter={(event) => {

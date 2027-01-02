@@ -12,7 +12,7 @@ First decide who runs an action. Put it on the workflow path when it must run at
 | Fixed workflow block | A required step on a workflow path | The workflow builder |
 | Agent tool | An action the model chooses during a run | The Agent block's **Tools** input |
 | Custom tool | Reusable JavaScript with a parameter schema | Workspace **Custom tools** settings, then the Agent tool list |
-| External MCP server | A toolset provided by a service or your own server | Workspace **MCP tools** settings, then the Agent tool list |
+| External MCP server | A toolset provided by a service or your own server | Workspace **MCP connections** settings, then the Agent tool list |
 | Workflow as a tool | A reusable procedure with several steps | A separate workflow, then the Agent tool list |
 | Skill | Reusable instructions for how to do the work | **Integrations → Skills**, then the Agent's **Skills** input or Chat |
 
@@ -48,7 +48,7 @@ For example, `normalize_company_domain` can clean a website value for a lead sco
 
 ## External MCP server
 
-MCP, the Model Context Protocol, connects an external provider's tools to Sim. Register an [MCP server](/agents/mcp), authorize its connection, and select the operations the Agent may use.
+MCP, the Model Context Protocol, connects an external provider's tools to Sim. Register an [MCP server](/agents/mcp), sign in if it uses OAuth, and select the operations the Agent may use.
 
 For example, a CRM's server can expose account lookup and record updates. Choose this when a provider's server, or one your team runs, already offers the toolset you need.
 

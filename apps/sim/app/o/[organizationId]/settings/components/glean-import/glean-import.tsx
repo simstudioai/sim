@@ -1,32 +1,40 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Chip, ChipModalTabs, toast } from '@sim/emcn'
-import { CircleAlert, CirclePause } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { Banner, BUSY_DISABLED_REASON, ChipTabs, EmptyLine } from '@sim/emcn'
+import { Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import {
+  getUserFacingErrorMessage,
+  isApiClientError,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import type {
   GleanImport as GleanImportState,
   StartGleanImportRunBody,
 } from '@/lib/api/contracts/glean-import'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { ChooseView } from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
+import {
+  ChooseView,
+  firstImportChoice,
+} from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
 import { ConnectModal } from '@/app/o/[organizationId]/settings/components/glean-import/connect-modal'
 import { ConnectView } from '@/app/o/[organizationId]/settings/components/glean-import/connect-view'
 import { describeRunError } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { DisconnectGlean } from '@/app/o/[organizationId]/settings/components/glean-import/disconnect-glean'
 import {
-  LoadFailed,
-  Notice,
-  RefreshFailed,
-} from '@/app/o/[organizationId]/settings/components/glean-import/notice'
-import {
   ImportingView,
   ScanningView,
 } from '@/app/o/[organizationId]/settings/components/glean-import/progress-view'
+import { RefreshFailed } from '@/app/o/[organizationId]/settings/components/glean-import/refresh-failed'
 import { ReportView } from '@/app/o/[organizationId]/settings/components/glean-import/report-view'
 import {
   gleanImportScreen,
@@ -35,7 +43,6 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { gleanImportViewParam } from '@/app/o/[organizationId]/settings/components/glean-import/search-params'
 import { SetupView } from '@/app/o/[organizationId]/settings/components/glean-import/setup-view'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import {
   isRunGoing,
   itemsAsOf,
@@ -66,9 +73,9 @@ export function GleanImport({ organizationId }: GleanImportProps) {
   const [view, setView] = useQueryState(gleanImportViewParam.key, gleanImportViewParam.parser)
   const isSetup = viewer.isAdmin && view === 'setup'
   const tabs = viewer.isAdmin && (
-    <ChipModalTabs
+    <ChipTabs
       aria-label='Import'
-      tabs={ADMIN_TABS}
+      options={ADMIN_TABS}
       value={isSetup ? 'setup' : 'import'}
       onChange={(value) => void setView(value === 'setup' ? 'setup' : null)}
     />
@@ -91,23 +98,13 @@ interface OwnImportProps extends GleanImportProps {
 /** A person's import from Glean, from connecting to the report. */
 function OwnImport({ organizationId, tabs }: OwnImportProps) {
   const query = useGleanImport(organizationId)
-  if (query.data) {
-    return (
-      <LoadedImport organizationId={organizationId} query={query} state={query.data} tabs={tabs} />
-    )
+  const state = readableData(query)
+  if (state) {
+    return <LoadedImport organizationId={organizationId} query={query} state={state} tabs={tabs} />
   }
   return (
-    <SettingsPanel>
-      {tabs}
-      {query.isError ? (
-        <LoadFailed
-          message="Couldn't load your import"
-          isRetrying={query.isFetching}
-          onRetry={() => void query.refetch()}
-        />
-      ) : (
-        <SettingsEmptyState variant='inline'>Loading your import</SettingsEmptyState>
-      )}
+    <SettingsPanel tabs={tabs}>
+      {query.isError ? <QueryLoadError query={query} fallback="Couldn't load import" /> : null}
     </SettingsPanel>
   )
 }
@@ -150,13 +147,15 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const reportQuery = useGleanImportReport(organizationId, asOf, { enabled: showsReport })
   /** A permission group can withhold accounts, which trying again would not change. */
   const isConnectingWithheld = isApiClientError(accounts.error) && accounts.error.status === 403
+  const accountsData = readableData(accounts)
   const loads = [
     query,
     ...(isConnectingWithheld ? [] : [accounts]),
     ...(showsReport ? [reportQuery] : []),
   ]
   /** The page's whole content, so this is the one thing to say about what did not load. */
-  const isReportMissing = showsReport && reportQuery.isError && !reportQuery.data
+  const isReportMissing = showsReport && isBlockingQueryError(reportQuery)
+  const report = readableData(reportQuery)
   const isGoing = isRunGoing(run)
   /** On, and registered: what is missing is at most the person's own sign-in. */
   const canConnect = state.enabled && state.connection !== 'not_registered'
@@ -167,23 +166,35 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
    */
   const canStart =
     canReadGlean && !isSaving && !start.isPending && !(showsReport && reportQuery.isPlaceholderData)
-  const server = accounts.data?.credentialGroup?.mcpServers.find(
+  const startBlockedReason = canStart
+    ? undefined
+    : isGoing
+      ? 'An import is already running'
+      : isSaving || start.isPending
+        ? BUSY_DISABLED_REASON
+        : canReadGlean
+          ? "Counts haven't loaded"
+          : state.connection === 'needs_reauth'
+            ? 'Reconnect Glean first'
+            : 'Connect Glean first'
+  const server = accountsData?.credentialGroup?.mcpServers.find(
     ({ managedConnectorId }) => managedConnectorId === 'glean'
   )
-  const own = accounts.data?.viewerMcpAccounts?.find(
-    ({ mcpServerId }) => mcpServerId === server?.id
-  )
+  const own = accountsData?.viewerMcpAccounts?.find(({ mcpServerId }) => mcpServerId === server?.id)
+  const connectBlockedReason = server
+    ? undefined
+    : isConnectingWithheld
+      ? "Your organization doesn't let you connect accounts"
+      : accountsData
+        ? 'Ask your admin to set up Glean'
+        : "Accounts haven't loaded"
 
   const startRun = (body: StartGleanImportRunBody) =>
     start.mutate(body, {
       onError: (error) =>
-        toast.error(
-          getErrorMessage(
-            error,
-            body.action === 'preview'
-              ? "Couldn't look through your Glean"
-              : "Couldn't start the import"
-          )
+        toastError(
+          body.action === 'preview' ? "Couldn't preview Glean import" : "Couldn't start import",
+          error
         ),
     })
   const lookThrough = () => startRun({ action: 'preview' })
@@ -200,11 +211,11 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       if (own) await reconnect.mutateAsync(own.credentialId)
       else await connectNew.mutateAsync({ organizationId, mcpServerId: server.id })
     } catch (error) {
-      const message = getErrorMessage(error, "Glean didn't connect")
       // Glean may have let them in just before.
       if (isOver()) void refresh()
-      else if (isConnectOpenRef.current) setConnectError(message)
-      else toast.error(message)
+      else if (isConnectOpenRef.current)
+        setConnectError(getUserFacingErrorMessage(error, "Couldn't connect Glean"))
+      else toastError("Couldn't connect Glean", error)
       return
     }
     if (!isOver()) {
@@ -260,188 +271,189 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const runError = describeRunError(run)
   const isRefused = isSignInRefused(state) && run?.id !== signedInAfter
   const reconnects = isRefused || state.connection === 'needs_reauth'
+  /** On the report, only another run finds out whether this is the right person now. */
+  const canRetryRun = canStart && (run?.error !== 'different_glean_person' || screen === 'report')
   const notices = (
     <>
       {!isReportMissing && <RefreshFailed queries={loads} />}
+      {runError && state.enabled && (
+        <Banner
+          role='status'
+          variant='destructive'
+          text={runError}
+          actionLabel={canRetryRun ? 'Try again' : undefined}
+          onAction={
+            canRetryRun
+              ? () => (run?.trigger === 'preview' ? lookThrough() : startRun({ action: 'import' }))
+              : undefined
+          }
+        />
+      )}
       {!state.enabled && screen !== 'off' && (
-        <Notice tone='neutral' icon={CirclePause}>
-          {isGoing
-            ? 'Importing from Glean is turned off for your organization. Yours carries on from here if an admin turns it back on.'
-            : 'Importing from Glean is turned off for your organization, so nothing new comes over. What you imported stays in Sim.'}
-        </Notice>
+        <Banner
+          role='status'
+          text={
+            isGoing
+              ? 'Importing from Glean is turned off for your organization. Yours resumes if an admin turns it back on'
+              : 'Importing from Glean is turned off for your organization. Imported content is kept'
+          }
+        />
       )}
       {canConnect && screen !== 'connect' && (isRefused || state.connection !== 'connected') && (
-        <Notice
-          tone='warning'
-          icon={CircleAlert}
-          action={
-            <Chip variant='border' onClick={openConnect} disabled={!server}>
-              {reconnects ? 'Reconnect Glean' : 'Connect Glean'}
-            </Chip>
+        <Banner
+          role='status'
+          text={
+            isRefused
+              ? "Glean rejected your sign-in on the last import. Reconnect Glean if you haven't since"
+              : reconnects
+                ? 'Your Glean sign-in expired. Reconnect to keep importing'
+                : 'Glean is disconnected. Connect it to keep importing'
           }
-        >
-          {isRefused
-            ? "Glean didn't accept your sign-in last time, so nothing new came over. Reconnect Glean if you haven't since."
-            : reconnects
-              ? 'Your Glean sign-in ended, so nothing new is coming over.'
-              : 'Glean is disconnected, so nothing new is coming over.'}
-        </Notice>
-      )}
-      {runError && state.enabled && (
-        <Notice
-          tone='error'
-          icon={CircleAlert}
-          action={
-            canStart &&
-            /** On the report, only another run finds out whether this is the right person now. */
-            (run?.error !== 'different_glean_person' || screen === 'report') && (
-              <Chip
-                variant='border'
-                onClick={() =>
-                  run?.trigger === 'preview' ? lookThrough() : startRun({ action: 'import' })
-                }
-              >
-                Try again
-              </Chip>
-            )
-          }
-        >
-          {runError}
-        </Notice>
+          actionLabel={reconnects ? 'Reconnect Glean' : 'Connect Glean'}
+          onAction={openConnect}
+          actionDisabled={!server}
+          actionDisabledReason={connectBlockedReason}
+        />
       )}
       {screen === 'report' && state.enabled && state.connection === 'not_registered' && (
-        <Notice tone='warning' icon={CircleAlert}>
-          Glean isn't set up for your organization right now, so nothing new is coming over.
-        </Notice>
+        <Banner
+          role='status'
+          text="Glean isn't set up for your organization. Importing is paused"
+        />
       )}
       {isConnectingWithheld && canConnect && (
-        <Notice tone='warning' icon={CircleAlert}>
-          Your organization doesn't let you connect accounts, so you can't connect or disconnect
-          Glean. An admin can change this in Permission groups.
-        </Notice>
+        <Banner
+          role='status'
+          text="Your organization doesn't allow connecting accounts. An admin can change this in Permission groups"
+        />
       )}
       {accounts.isError &&
-        !accounts.data &&
+        !accountsData &&
         !isConnectingWithheld &&
         canConnect &&
         !isReportMissing && (
-          <Notice
-            tone='error'
-            icon={CircleAlert}
-            action={
-              <Chip
-                variant='border'
-                onClick={() => void accounts.refetch()}
-                disabled={accounts.isFetching}
-              >
-                Try again
-              </Chip>
-            }
-          >
-            Couldn't load your Glean connection, so you can't connect or disconnect right now.
-          </Notice>
+          <QueryLoadError query={accounts} fallback="Couldn't load Glean connection" />
         )}
     </>
   )
 
-  const actions: SettingsAction[] = !canConnect
-    ? []
-    : screen === 'choose'
-      ? [
-          {
-            id: 'look-again',
-            text: 'Look again',
-            onSelect: lookThrough,
-            disabled: !canStart,
-            tooltip: 'Check Glean for anything new to choose from',
-          },
-        ]
-      : screen === 'report'
+  const firstImport = screen === 'choose' && report ? firstImportChoice(state, report) : null
+  const actions: SettingsAction[] = [
+    ...(!canConnect
+      ? []
+      : screen === 'choose'
         ? [
             {
-              text: 'Sync',
-              variant: 'primary',
-              onSelect: () => startRun({ action: 'import' }),
+              id: 'look-again',
+              label: 'Look again',
+              icon: RefreshCw,
+              onSelect: lookThrough,
               disabled: !canStart,
+              disabledReason: startBlockedReason,
             },
           ]
-        : []
+        : screen === 'report'
+          ? [
+              {
+                label: 'Sync',
+                icon: RefreshCw,
+                variant: 'primary' as const,
+                onSelect: () => startRun({ action: 'import' }),
+                disabled: !canStart,
+                disabledReason: startBlockedReason,
+              },
+            ]
+          : []),
+    ...(screen === 'connect'
+      ? [
+          {
+            id: 'connect',
+            label: state.connection === 'needs_reauth' ? 'Reconnect Glean' : 'Connect Glean',
+            icon: state.connection === 'needs_reauth' ? RefreshCw : Plus,
+            variant: 'primary' as const,
+            onSelect: openConnect,
+            disabled: !server,
+            disabledReason: connectBlockedReason,
+          },
+        ]
+      : screen === 'start'
+        ? [
+            {
+              id: 'look-through',
+              label: 'Scan my Glean',
+              icon: Search,
+              variant: 'primary' as const,
+              onSelect: lookThrough,
+              disabled: !canStart,
+              disabledReason: startBlockedReason,
+            },
+          ]
+        : []),
+    ...(firstImport
+      ? [
+          {
+            id: 'import',
+            label:
+              start.isPending && start.variables.action === 'import'
+                ? 'Starting…'
+                : firstImport.total > 0
+                  ? `Import ${countLabel(firstImport.total, 'item')}`
+                  : firstImport.takesNew
+                    ? 'Import only new items'
+                    : 'Import',
+            icon: Upload,
+            variant: 'primary' as const,
+            onSelect: () => startRun({ action: 'import' }),
+            disabled: !canStart || (firstImport.total === 0 && !firstImport.takesNew),
+            disabledReason:
+              startBlockedReason ??
+              (firstImport.total === 0 && !firstImport.takesNew ? 'Nothing to import' : undefined),
+          },
+        ]
+      : []),
+  ]
 
   const body = () => {
     if (screen === 'unavailable') {
-      return (
-        <SettingsEmptyState variant='inline'>
-          Importing from Glean isn't set up for your organization yet.
-        </SettingsEmptyState>
-      )
+      return <SettingsList empty="Importing from Glean isn't set up for your organization yet" />
     }
     if (screen === 'off') {
-      return (
-        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-          <p className='min-w-0 flex-1 basis-[220px] text-sm text-pretty text-[var(--text-muted)]'>
-            Importing from Glean is turned off for your organization. An admin can turn it on.
-          </p>
-          {account}
-        </div>
+      const off = `Glean import is off. ${tabs ? 'Turn it on in Setup' : 'An admin can turn it on'}`
+      return account ? (
+        <SettingsSection label='Your import' actions={account}>
+          <EmptyLine>{off}</EmptyLine>
+        </SettingsSection>
+      ) : (
+        <SettingsList empty={off} />
       )
     }
-    if (screen === 'connect') {
-      return (
-        <ConnectView
-          sections={sections}
-          action={{
-            label: state.connection === 'needs_reauth' ? 'Reconnect Glean' : 'Connect Glean',
-            onSelect: openConnect,
-            disabled: !server,
-          }}
-          account={account}
-        />
-      )
-    }
-    if (screen === 'start') {
-      return (
-        <ConnectView
-          sections={sections}
-          action={{
-            label: 'Look through my Glean',
-            onSelect: lookThrough,
-            disabled: !canStart,
-          }}
-          account={account}
-        />
-      )
+    if (screen === 'connect' || screen === 'start') {
+      return <ConnectView sections={sections} account={account} />
     }
     if (screen === 'scanning' && run)
       return <ScanningView run={run} sections={sections} account={account} />
-    if (!reportQuery.data) {
+    if (!report) {
       return reportQuery.isError ? (
-        <LoadFailed
-          message="Couldn't load your items"
+        <ResourceLoadError
+          message="Couldn't load items"
           isRetrying={loads.some(({ isFetching }) => isFetching)}
           onRetry={() => {
             for (const load of loads) if (load.isError) void load.refetch()
           }}
         />
-      ) : (
-        <SettingsEmptyState variant='inline'>Loading your items</SettingsEmptyState>
-      )
+      ) : null
     }
     if (screen === 'importing' && run) {
-      return (
-        <ImportingView run={run} sections={sections} report={reportQuery.data} account={account} />
-      )
+      return <ImportingView run={run} sections={sections} report={report} account={account} />
     }
     if (screen === 'choose') {
       return (
         <ChooseView
           organizationId={organizationId}
           state={state}
-          report={reportQuery.data}
+          report={report}
           asOf={asOf}
           account={account}
-          isStarting={start.isPending && start.variables.action === 'import'}
-          canStart={canStart}
-          onImport={() => startRun({ action: 'import' })}
         />
       )
     }
@@ -449,19 +461,18 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       <ReportView
         organizationId={organizationId}
         state={state}
-        report={reportQuery.data}
+        report={report}
         asOf={asOf}
         account={account}
         onRetry={canReadGlean ? (ids) => startRun({ action: 'retry', itemIds: ids }) : null}
-        canRetry={canStart}
+        retryBlockedReason={startBlockedReason}
       />
     )
   }
 
   return (
     <>
-      <SettingsPanel actions={actions}>
-        {tabs}
+      <SettingsPanel actions={actions} tabs={tabs}>
         {notices}
         {body()}
       </SettingsPanel>

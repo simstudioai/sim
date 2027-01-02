@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipModalError, ChipModalField } from '@sim/emcn'
+import { ChipConfirmModal, ChipModalField } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
 import { formatQuotedNameList, normalizeEmail } from '@sim/utils/string'
+import { QueryLoadError } from '@/components/resource-states'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { signOut } from '@/lib/auth/client'
 import { getDesktopBridge } from '@/lib/desktop'
 import { useAccountDeletionPlan, useDeleteAccount } from '@/hooks/queries/account-deletion'
@@ -43,7 +45,10 @@ function names(workspaces: { name: string }[]): string {
  */
 export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountModalProps) {
   const [confirmEmail, setConfirmEmail] = useState('')
-  const { data: plan, isFetching: isPlanFetching, error: planError } = useAccountDeletionPlan(open)
+  const planQuery = useAccountDeletionPlan(open)
+  const plan = readableData(planQuery)
+  const planFailed = isBlockingQueryError(planQuery)
+  const isPlanFetching = planQuery.isFetching
   const deleteAccount = useDeleteAccount()
 
   const blockers = plan?.blockers ?? []
@@ -59,36 +64,28 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
     deleteAccount.reset()
   }
 
-  const handleDelete = () => {
-    deleteAccount.mutate(
+  /**
+   * Returned to the modal, which stays on "Deleting…" until it settles and shows a failure
+   * inline. The session row is already gone, so signing out can only fail by telling us so —
+   * what matters is that its cookie is dropped and no cached client state survives the
+   * redirect. The race bounds that cleanup: the account is deleted either way, so a request
+   * left hanging must not strand the user on "Deleting…" forever. The redirect is a full
+   * document load, which discards anything the cleanup missed; the promise never settles, so
+   * the modal stays on "Deleting…" until the page unloads.
+   */
+  const handleDelete = async () => {
+    await deleteAccount.mutateAsync(
       { confirmEmail },
-      {
-        onSuccess: async () => {
-          /**
-           * The session row is already gone, so signing out can only fail by
-           * telling us so — what matters is that its cookie is dropped and no
-           * cached client state survives the redirect. The race bounds that
-           * cleanup: the account is deleted either way, so a request left hanging
-           * must not strand the user on "Deleting..." forever. The redirect is a
-           * full document load, which discards anything the cleanup missed.
-           */
-          getDesktopBridge()?.signingOut?.()
-          await Promise.race([
-            Promise.allSettled([signOut(), clearUserData()]),
-            sleep(SIGN_OUT_TIMEOUT_MS),
-          ])
-          window.location.href = '/login?fromLogout=true'
-        },
-        onError: (error) => {
-          logger.error('Account deletion failed', { error })
-        },
-      }
+      { onError: (error) => logger.error('Account deletion failed', { error }) }
     )
+    getDesktopBridge()?.signingOut?.()
+    await Promise.race([
+      Promise.allSettled([signOut(), clearUserData()]),
+      sleep(SIGN_OUT_TIMEOUT_MS),
+    ])
+    window.location.href = '/login?fromLogout=true'
+    await new Promise<never>(() => {})
   }
-
-  const errorMessage =
-    deleteAccount.error?.message ??
-    (planError ? 'Could not check whether this account can be deleted. Try again.' : null)
 
   return (
     <ChipConfirmModal
@@ -100,24 +97,31 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
       title='Delete account'
       defaultAction='none'
       confirm={{
-        label: 'Delete account',
-        pendingLabel: 'Deleting...',
+        label: 'Delete',
+        pendingLabel: 'Deleting…',
         onClick: handleDelete,
         pending: isPending,
         disabled: isBlocked || isPlanFetching || !isConfirmed || !plan,
-        disabledTooltip: isBlocked
+        disabledReason: isBlocked
           ? 'Resolve the items above first'
-          : isConfirmed
-            ? undefined
-            : 'Enter your account email to confirm',
+          : !plan || isPlanFetching
+            ? "Account checks haven't loaded"
+            : isConfirmed
+              ? undefined
+              : 'Enter your account email to confirm',
       }}
     >
-      {isBlocked ? (
+      {planFailed ? (
+        <QueryLoadError
+          query={planQuery}
+          fallback="Couldn't check whether this account can be deleted"
+        />
+      ) : isBlocked ? (
         <div className='flex flex-col gap-2 px-2'>
-          <p className='text-sm text-[var(--text-primary)]'>Your account can’t be deleted yet:</p>
+          <p className='text-sm text-[var(--text-primary)]'>Your account can't be deleted yet:</p>
           <ul className='flex list-disc flex-col gap-1 pl-4'>
             {blockers.map((blocker) => (
-              <li key={blocker.code} className='text-sm text-[var(--text-secondary)]'>
+              <li key={blocker.code} className='text-sm text-[var(--text-primary)]'>
                 {blocker.message}
               </li>
             ))}
@@ -128,24 +132,24 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
           <p className='text-sm text-[var(--text-primary)]'>
             This permanently deletes <span className='font-medium'>{email}</span> along with its
             workflows, chats, files, knowledge bases and credentials.{' '}
-            <span className='text-[var(--text-error)]'>This cannot be undone.</span>
+            <span className='text-[var(--text-error)]'>This cannot be undone</span>
           </p>
           {toDelete.length > 0 && (
-            <p className='text-sm text-[var(--text-secondary)]'>
+            <p className='text-sm text-[var(--text-primary)]'>
               {toDelete.length === 1 ? 'The workspace ' : 'The workspaces '}
-              <span className='text-[var(--text-primary)]'>{names(toDelete)}</span> and everything
-              in {toDelete.length === 1 ? 'it' : 'them'} will be deleted.
+              <span className='font-medium'>{names(toDelete)}</span> and everything in{' '}
+              {toDelete.length === 1 ? 'it' : 'them'} are deleted
             </p>
           )}
           {toTransfer.length > 0 && (
-            <p className='text-sm text-[var(--text-secondary)]'>
-              Billing for <span className='text-[var(--text-primary)]'>{names(toTransfer)}</span>{' '}
-              moves to another admin. Nothing in {toTransfer.length === 1 ? 'it' : 'them'} changes.
+            <p className='text-sm text-[var(--text-primary)]'>
+              Billing for <span className='font-medium'>{names(toTransfer)}</span> moves to another
+              admin. Nothing in {toTransfer.length === 1 ? 'it' : 'them'} changes
             </p>
           )}
         </div>
       )}
-      {!isBlocked && (
+      {!isBlocked && !planFailed && (
         <ChipModalField
           type='email'
           title='Confirm your email'
@@ -157,7 +161,6 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
           required
         />
       )}
-      <ChipModalError>{errorMessage}</ChipModalError>
     </ChipConfirmModal>
   )
 }

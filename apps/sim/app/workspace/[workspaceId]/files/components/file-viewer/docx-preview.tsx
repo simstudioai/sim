@@ -1,10 +1,16 @@
 'use client'
 
 import { memo, useEffect, useRef, useState } from 'react'
+import { cn } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { assertOoxmlPreviewWithinLimits } from '@/lib/file-parsers/ooxml-preview-guard'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
+import {
+  DOCUMENT_FIND_HIGHLIGHT_CLASS,
+  useDocumentFind,
+} from '@/app/workspace/[workspaceId]/components/find-bar'
+import { FileFindBar } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 import {
   PREVIEW_LOADING_OVERLAY,
   PreviewError,
@@ -29,9 +35,15 @@ interface ShownDocx {
 interface DocxPreviewProps {
   file: WorkspaceFileRecord
   workspaceId: string
+  /** Whether this document claims Cmd/Ctrl+F. */
+  enableFind: boolean
 }
 
-export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: DocxPreviewProps) {
+export const DocxPreview = memo(function DocxPreview({
+  file,
+  workspaceId,
+  enableFind,
+}: DocxPreviewProps) {
   const releaseShownRef = useRef(() => {})
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
@@ -42,6 +54,7 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
     contentWidth: shown?.pageWidth ?? DEFAULT_PAGE_WIDTH,
     pagesVersion: shown,
   })
+  const find = useDocumentFind(enableFind && shown !== null, contentRef, scrollRef)
 
   useEffect(() => {
     if (!fileData) return
@@ -89,25 +102,31 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
   const error = resolvePreviewError(preview.error, renderError)
 
   return (
-    <div className='flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--surface-1)]'>
-      {shown && error === null && <PreviewToolbar {...toolbar} />}
+    <div className='flex size-full min-h-0 flex-col overflow-hidden bg-[var(--surface-1)]'>
+      {shown && error === null && (
+        <PreviewToolbar onFind={enableFind ? find.open : undefined} {...toolbar} />
+      )}
       {/* Paint containment stops a file's fixed positioning from drawing over the app. */}
       <div
         ref={scrollRef}
-        className='relative min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)] contain-paint'
+        className={cn(
+          'relative min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)] contain-paint',
+          DOCUMENT_FIND_HIGHLIGHT_CLASS
+        )}
       >
+        <FileFindBar find={find} inScroller />
         {!shown && !error && PREVIEW_LOADING_OVERLAY}
         {error !== null && (
           <div className='absolute inset-0 flex'>
             <PreviewError label='document' error={error} />
           </div>
         )}
-        {/* The padding `usePagedView` measures from. */}
-        <div className='mx-auto w-max p-6'>
+        {/* The padding `usePagedView` measures from: the page gutter at the sides. */}
+        <div className='mx-auto w-max px-4 py-6 md:px-page-inline'>
           {/* Holds only what docx-preview rendered, so the overrides are for its own stylesheet. */}
           <div
             ref={contentRef}
-            className='relative [&>.docx-wrapper]:bg-transparent! [&>.docx-wrapper]:p-0! [&>.docx-wrapper>section]:mb-4! [&>.docx-wrapper>section]:shadow-medium!'
+            className='relative [&>.docx-wrapper]:bg-transparent! [&>.docx-wrapper]:p-0! [&>.docx-wrapper>section]:mb-4! [&>.docx-wrapper>section]:rounded-md! [&>.docx-wrapper>section]:shadow-medium! [&>.docx-wrapper>section]:ring-[length:var(--border-width)]! [&>.docx-wrapper>section]:ring-[var(--border)]!'
           />
         </div>
       </div>

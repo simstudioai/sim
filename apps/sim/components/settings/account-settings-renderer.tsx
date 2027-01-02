@@ -25,11 +25,6 @@ const Desktop = dynamic(() =>
     (module) => module.Desktop
   )
 )
-const Mothership = dynamic(() =>
-  import('@/app/workspace/[workspaceId]/settings/components/mothership/mothership').then(
-    (module) => module.Mothership
-  )
-)
 
 interface AccountSettingsRendererProps {
   section: AccountSettingsSection
@@ -42,6 +37,5 @@ export function AccountSettingsRenderer({ section }: AccountSettingsRendererProp
   if (section === 'desktop') return <Desktop />
   if (section === 'billing') return <Billing scope='account' />
   if (section === 'personal-api-keys') return <ApiKeys scope='personal' />
-  if (section === 'admin') return <Admin />
-  return <Mothership />
+  return <Admin />
 }

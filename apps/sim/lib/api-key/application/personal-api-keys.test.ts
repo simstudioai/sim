@@ -20,6 +20,9 @@ vi.mock('@/lib/users/application/preferences-authorization', () => ({
 vi.mock('@/lib/api-key/application/personal-key-scopes', () => ({
   listAvailablePersonalKeyScopes: hoisted.availableScopes,
 }))
+vi.mock('@/lib/workspaces/application/personal-key-workspaces', () => ({
+  personalKeysUsableInAnyWorkspace: vi.fn().mockResolvedValue(true),
+}))
 vi.mock('@/lib/api-key/auth', () => ({ getApiKeyDisplayFormat: hoisted.display }))
 vi.mock('@/lib/api-key/orchestration', () => ({ performCreatePersonalApiKey: vi.fn() }))
 vi.mock('@sim/audit', () => auditMock)

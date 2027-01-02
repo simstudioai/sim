@@ -23,16 +23,19 @@ import {
   recordWorkspaceVisitContract,
   updateWorkspaceContract,
   type WorkspaceCreationPolicy,
+  type WorkspaceHostContext,
   type WorkspaceMember,
   type WorkspacePermissions,
   type WorkspaceQueryScope,
   type WorkspacesResponse,
   type WorkspaceSummary,
 } from '@/lib/api/contracts'
+import { apiKeysKeys } from '@/hooks/queries/api-key-list'
 import {
   normalizeWorkspacesResponse,
   WORKSPACE_LIST_STALE_TIME,
 } from '@/hooks/queries/utils/workspace-list-query'
+import { workspaceHostKeys } from '@/hooks/queries/workspace-host'
 
 /**
  * Query key factory for workspace-related queries.
@@ -51,6 +54,13 @@ export const workspaceKeys = {
 }
 
 export type { WorkspaceCreationPolicy, WorkspaceMember, WorkspacePermissions, WorkspaceSummary }
+
+/** Refreshes every read that shows a workspace's name or logo after either changes. */
+export function invalidateWorkspaceIdentity(queryClient: QueryClient, workspaceId: string) {
+  queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
+  queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(workspaceId) })
+  queryClient.invalidateQueries({ queryKey: workspaceHostKeys.detail(workspaceId) })
+}
 
 const WORKSPACE_PERMISSIONS_STALE_TIME = 30 * 1000
 const WORKSPACE_SETTINGS_STALE_TIME = 30 * 1000
@@ -370,12 +380,13 @@ export function useDeleteWorkspace() {
 
 type UpdateWorkspaceParams = { workspaceId: string } & Pick<
   ContractBodyInput<typeof updateWorkspaceContract>,
-  'name' | 'logoUrl'
+  'name' | 'logoUrl' | 'allowPersonalApiKeys'
 >
 
 /**
- * Updates a workspace's properties (name, logo, etc.).
- * Invalidates both the workspace list and the specific workspace detail cache.
+ * Updates a workspace's name or logo, or re-allows personal API keys it refuses. A saved name is
+ * written into the workspace lists and host context at once, so the old name never shows while
+ * the refetch lands; every identity read is then invalidated.
  */
 export function useUpdateWorkspace() {
   const queryClient = useQueryClient()
@@ -385,9 +396,29 @@ export function useUpdateWorkspace() {
       const body = updates.name !== undefined ? { ...updates, name: updates.name.trim() } : updates
       return requestJson(updateWorkspaceContract, { params: { id: workspaceId }, body })
     },
+    onSuccess: (data, variables) => {
+      if (variables.name === undefined) return
+      const { name } = data.workspace
+      queryClient.setQueriesData<WorkspacesResponse>({ queryKey: workspaceKeys.lists() }, (old) =>
+        old
+          ? {
+              ...old,
+              workspaces: old.workspaces.map((w) =>
+                w.id === variables.workspaceId ? { ...w, name } : w
+              ),
+            }
+          : old
+      )
+      queryClient.setQueryData<WorkspaceHostContext>(
+        workspaceHostKeys.detail(variables.workspaceId),
+        (old) => (old ? { ...old, workspace: { ...old.workspace, name } } : old)
+      )
+    },
     onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(variables.workspaceId) })
+      invalidateWorkspaceIdentity(queryClient, variables.workspaceId)
+      if (variables.allowPersonalApiKeys) {
+        queryClient.invalidateQueries({ queryKey: apiKeysKeys.all })
+      }
     },
   })
 }

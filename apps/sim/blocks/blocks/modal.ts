@@ -103,13 +103,6 @@ export const ModalBlock: BlockConfig = {
         value: 'call_function',
         and: { field: 'method', value: ['GET', 'HEAD'], not: true },
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON request body for a Modal Web Function. Return ONLY the JSON object without any markdown formatting or explanation.',
-        generationType: 'json-object',
-        placeholder: 'Describe the request body you want to send',
-      },
     },
     {
       id: 'queryParams',
@@ -152,13 +145,6 @@ export const ModalBlock: BlockConfig = {
       rows: 3,
       placeholder: 'Instructions that guide how the model responds',
       condition: { field: 'operation', value: 'chat_completion' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a system prompt that guides an LLM to behave as described. Return ONLY the prompt text without any markdown formatting or explanation.',
-        generationType: 'system-prompt',
-        placeholder: 'Describe how the model should behave',
-      },
     },
     {
       id: 'content',

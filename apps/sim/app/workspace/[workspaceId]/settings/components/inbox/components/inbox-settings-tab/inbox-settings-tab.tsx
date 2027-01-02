@@ -2,24 +2,29 @@
 
 import { useCallback, useState } from 'react'
 import {
+  ActivityRow,
   Badge,
   Chip,
-  ChipInput,
+  ChipConfirmModal,
+  ChipCopyInput,
+  ChipDropdown,
   ChipModal,
   ChipModalBody,
-  ChipModalError,
+  ChipModalDescription,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
-  Label,
-  Tooltip,
-  useCopyToClipboard,
 } from '@sim/emcn'
-import { Check, Clipboard, Pencil, Plus, Trash } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   useAddInboxSender,
   useInboxConfig,
@@ -35,39 +40,35 @@ const SECRET_SCOPE_OPTIONS = [
   { value: 'selected', label: 'Selected secrets' },
 ]
 
-const DROPDOWN_TRIGGER_CLASS = 'w-[240px] shrink-0'
+const DROPDOWN_TRIGGER_CLASS = 'w-45 shrink-0'
 
 export function InboxSettingsTab() {
   const params = useParams()
   const workspaceId = params.workspaceId as string
 
   const { data: config } = useInboxConfig(workspaceId)
-  const { data: sendersData, isLoading: sendersLoading } = useInboxSenders(workspaceId)
+  const senders = useInboxSenders(workspaceId)
+  const sendersData = readableData(senders)
   const updateAddress = useUpdateInboxAddress()
   const updateSecretPolicy = useUpdateInboxSecretPolicy()
+  const onSecretPolicyError = (error: Error) => toastError("Couldn't update secret access", error)
   const addSender = useAddInboxSender()
   const removeSender = useRemoveInboxSender()
 
   const [isAddSenderOpen, setIsAddSenderOpen] = useState(false)
   const [newSenderEmail, setNewSenderEmail] = useState('')
   const [newSenderLabel, setNewSenderLabel] = useState('')
-  const [addSenderError, setAddSenderError] = useState<string | null>(null)
 
   const [isEditAddressOpen, setIsEditAddressOpen] = useState(false)
   const [newUsername, setNewUsername] = useState('')
   const [editAddressError, setEditAddressError] = useState<string | null>(null)
 
-  const [removeSenderError, setRemoveSenderError] = useState<string | null>(null)
-  const { copied: copiedAddress, copy } = useCopyToClipboard()
+  const [removingSender, setRemovingSender] = useState<{ id: string; email: string } | null>(null)
   const { options: secretOptions, isPending: secretOptionsPending } =
     useRawMountableSecretOptions(workspaceId)
 
   const secretScope = config?.secretScope ?? 'all'
   const mountedSecrets = config?.mountedSecrets ?? []
-
-  const handleCopyAddress = useCallback(() => {
-    if (config?.address) void copy(config.address)
-  }, [config?.address, copy])
 
   const handleEditAddress = useCallback(async () => {
     if (!newUsername.trim()) return
@@ -77,240 +78,168 @@ export function InboxSettingsTab() {
       setIsEditAddressOpen(false)
       setNewUsername('')
     } catch (error) {
-      setEditAddressError(getErrorMessage(error, 'Failed to update address'))
+      setEditAddressError(getUserFacingErrorMessage(error, "Couldn't change address"))
     }
   }, [workspaceId, newUsername, updateAddress.mutateAsync])
 
-  const handleAddSender = useCallback(async () => {
+  const handleAddSender = useCallback(() => {
     if (!newSenderEmail.trim()) return
-    setAddSenderError(null)
-    try {
-      await addSender.mutateAsync({
+    return addSender
+      .mutateAsync({
         workspaceId,
         email: newSenderEmail.trim(),
         label: newSenderLabel.trim() || undefined,
       })
-      setIsAddSenderOpen(false)
-      setNewSenderEmail('')
-      setNewSenderLabel('')
-    } catch (error) {
-      setAddSenderError(getErrorMessage(error, 'Failed to add sender'))
-    }
+      .then(() => {
+        setNewSenderEmail('')
+        setNewSenderLabel('')
+      })
   }, [workspaceId, newSenderEmail, newSenderLabel, addSender.mutateAsync])
-
-  const handleRemoveSender = useCallback(
-    async (senderId: string) => {
-      setRemoveSenderError(null)
-      try {
-        await removeSender.mutateAsync({ workspaceId, senderId })
-      } catch (error) {
-        setRemoveSenderError(getErrorMessage(error, 'Failed to remove sender'))
-      }
-    },
-    [workspaceId, removeSender.mutateAsync]
-  )
 
   return (
     <>
-      <div className='flex flex-col gap-7'>
-        {config?.address && (
-          <SettingsSection label="Sim's email">
-            <div className='flex flex-col gap-1.5'>
-              <div className='flex items-center justify-between'>
-                <p className='text-caption text-[var(--text-muted)]'>
-                  Send emails here to create tasks.
-                </p>
-                <div className='flex items-center gap-1.5'>
-                  <Tooltip.Root>
-                    <Tooltip.Trigger asChild>
-                      <button
-                        type='button'
-                        onClick={handleCopyAddress}
-                        className='-my-1 flex size-5 items-center justify-center'
-                        aria-label='Copy address'
-                      >
-                        {copiedAddress ? (
-                          <Check className='size-[14px] text-[var(--text-success)]' />
-                        ) : (
-                          <Clipboard className='size-[14px] text-[var(--text-icon)]' />
-                        )}
-                      </button>
-                    </Tooltip.Trigger>
-                    <Tooltip.Content side='top'>
-                      <p>{copiedAddress ? 'Copied' : 'Copy'}</p>
-                    </Tooltip.Content>
-                  </Tooltip.Root>
-                  <Tooltip.Root>
-                    <Tooltip.Trigger asChild>
-                      <button
-                        type='button'
-                        onClick={() => {
-                          setNewUsername('')
-                          setEditAddressError(null)
-                          setIsEditAddressOpen(true)
-                        }}
-                        className='-my-1 flex size-5 items-center justify-center'
-                        aria-label='Edit address'
-                      >
-                        <Pencil className='size-[14px] text-[var(--text-icon)]' />
-                      </button>
-                    </Tooltip.Trigger>
-                    <Tooltip.Content side='top'>
-                      <p>Edit</p>
-                    </Tooltip.Content>
-                  </Tooltip.Root>
-                </div>
-              </div>
-              <ChipInput
-                value={config.address}
-                readOnly
-                inputClassName='cursor-default font-mono text-small'
-              />
-            </div>
-          </SettingsSection>
-        )}
-
-        <SettingsSection label='Allowed senders'>
-          <div className='flex flex-col gap-1.5'>
-            <p className='text-caption text-[var(--text-muted)]'>
-              Only emails from these addresses can create tasks.
-            </p>
-
-            <div className='mt-1 flex flex-col gap-[1px] overflow-hidden rounded-lg border border-[var(--border)]'>
-              {sendersLoading ? null : (
-                <>
-                  {sendersData?.workspaceMembers.map((member) => (
-                    <div
-                      key={member.email}
-                      className='flex items-center justify-between border-b border-[var(--border)] px-3 py-2.5 last:border-b-0'
-                    >
-                      <div className='flex items-center gap-2'>
-                        <span className='text-sm text-[var(--text-body)]'>{member.email}</span>
-                        <Badge variant='gray' size='sm'>
-                          member
-                        </Badge>
-                      </div>
-                    </div>
-                  ))}
-
-                  {sendersData?.senders.map((sender) => (
-                    <div
-                      key={sender.id}
-                      className='flex items-center justify-between border-b border-[var(--border)] px-3 py-2.5 last:border-b-0'
-                    >
-                      <div className='flex items-center gap-2'>
-                        <span className='text-sm text-[var(--text-body)]'>{sender.email}</span>
-                        {sender.label && (
-                          <span className='text-caption text-[var(--text-muted)]'>
-                            ({sender.label})
-                          </span>
-                        )}
-                      </div>
-                      <Chip
-                        leftIcon={Trash}
-                        aria-label='Remove sender'
-                        onClick={() => handleRemoveSender(sender.id)}
-                      />
-                    </div>
-                  ))}
-
-                  {sendersData?.workspaceMembers.length === 0 &&
-                    sendersData?.senders.length === 0 && (
-                      <div className='px-3 py-2.5 text-caption text-[var(--text-muted)]'>
-                        No allowed senders
-                      </div>
-                    )}
-                </>
-              )}
-            </div>
-
-            {removeSenderError && (
-              <p className='px-3 text-caption leading-tight text-[var(--text-error)]'>
-                {removeSenderError}
-              </p>
-            )}
-
+      {config?.address && (
+        <SettingsSection
+          label="Sim's email"
+          actions={
             <Chip
-              className='mt-1 w-fit'
+              edge='end'
+              onClick={() => {
+                setNewUsername('')
+                setEditAddressError(null)
+                setIsEditAddressOpen(true)
+              }}
+            >
+              Change
+            </Chip>
+          }
+        >
+          <ChipCopyInput
+            aria-label="Sim's email"
+            value={config.address}
+            copyLabel='Copy address'
+            inputClassName='font-mono'
+          />
+        </SettingsSection>
+      )}
+
+      {!senders.isLoading && (
+        <SettingsList
+          title='Allowed senders'
+          empty={sendersData ? 'No allowed senders yet' : undefined}
+          status={
+            senders.error ? (
+              <QueryLoadError query={senders} fallback="Couldn't load allowed senders" />
+            ) : undefined
+          }
+          actions={
+            <Chip
               leftIcon={Plus}
+              edge='end'
               onClick={() => {
                 setNewSenderEmail('')
                 setNewSenderLabel('')
-                setAddSenderError(null)
                 setIsAddSenderOpen(true)
               }}
             >
               Add sender
             </Chip>
-          </div>
-        </SettingsSection>
-
-        <SettingsSection label='Secrets'>
-          <div className='flex flex-col gap-4'>
-            <div className='flex items-center justify-between'>
-              <Label>Secret access</Label>
-              <div className={DROPDOWN_TRIGGER_CLASS}>
-                <ChipSelect
-                  aria-label='Secret access'
-                  align='start'
-                  fullWidth
-                  dropdownWidth='trigger'
-                  value={secretScope}
-                  onChange={(value) =>
-                    updateSecretPolicy.mutate({
-                      workspaceId,
-                      secretScope: value === 'selected' ? 'selected' : 'all',
-                      mountedSecrets,
-                    })
-                  }
-                  options={SECRET_SCOPE_OPTIONS}
-                  disabled={updateSecretPolicy.isPending}
+          }
+        >
+          {sendersData?.workspaceMembers.map((member) => (
+            <ActivityRow
+              key={member.email}
+              readOnly
+              title={member.email}
+              textMetadata={<Badge>Member</Badge>}
+            />
+          ))}
+          {sendersData?.senders.map((sender) => (
+            <ActivityRow
+              key={sender.id}
+              readOnly
+              title={sender.email}
+              detail={sender.label || undefined}
+              actions={
+                <SettingsRowActions
+                  subject={sender.email}
+                  actions={[
+                    deleteAction(() => setRemovingSender({ id: sender.id, email: sender.email }), {
+                      label: 'Remove',
+                    }),
+                  ]}
                 />
-              </div>
-            </div>
+              }
+            />
+          ))}
+        </SettingsList>
+      )}
 
-            {secretScope === 'selected' && (
-              <div className='flex items-center justify-between gap-4'>
-                <Label>Secrets</Label>
-                <div className={DROPDOWN_TRIGGER_CLASS}>
-                  <ChipSelect
-                    aria-label='Secrets'
-                    align='start'
-                    fullWidth
-                    dropdownWidth='trigger'
-                    multiSelect
-                    searchable
-                    searchPlaceholder='Search secrets'
-                    placeholder='Select secrets'
-                    options={secretOptions}
-                    multiSelectValues={mountedSecrets}
-                    onMultiSelectChange={(values) =>
-                      updateSecretPolicy.mutate({
-                        workspaceId,
-                        secretScope: 'selected',
-                        mountedSecrets: values,
-                      })
-                    }
-                    disabled={secretOptionsPending || updateSecretPolicy.isPending}
-                  />
-                </div>
-              </div>
-            )}
-            {updateSecretPolicy.error && (
-              <p role='alert' className='text-caption text-[var(--text-error)]'>
-                {getErrorMessage(updateSecretPolicy.error, 'Failed to update secret access')}
-              </p>
-            )}
+      <SettingsSection label='Secrets'>
+        <SettingsRow label='Secret access' description='Choose which secrets email tasks can use'>
+          <div className={DROPDOWN_TRIGGER_CLASS}>
+            <ChipDropdown
+              aria-label={`Secret access: ${
+                SECRET_SCOPE_OPTIONS.find((option) => option.value === secretScope)?.label ?? ''
+              }`}
+              align='start'
+              fullWidth
+              value={secretScope}
+              onChange={(value) =>
+                updateSecretPolicy.mutate(
+                  {
+                    workspaceId,
+                    secretScope: value === 'selected' ? 'selected' : 'all',
+                    mountedSecrets,
+                  },
+                  { onError: onSecretPolicyError }
+                )
+              }
+              options={SECRET_SCOPE_OPTIONS}
+              disabled={updateSecretPolicy.isPending}
+            />
           </div>
-        </SettingsSection>
-      </div>
+        </SettingsRow>
+
+        {secretScope === 'selected' && (
+          <SettingsRow label='Allowed secrets'>
+            <div className={DROPDOWN_TRIGGER_CLASS}>
+              <ChipDropdown
+                aria-label='Allowed secrets'
+                align='start'
+                fullWidth
+                multiple
+                searchable
+                searchPlaceholder='Search secrets…'
+                allLabel='Select secrets'
+                options={secretOptions}
+                value={mountedSecrets}
+                onChange={(values) =>
+                  updateSecretPolicy.mutate(
+                    { workspaceId, secretScope: 'selected', mountedSecrets: values },
+                    { onError: onSecretPolicyError }
+                  )
+                }
+                disabled={secretOptionsPending || updateSecretPolicy.isPending}
+                showAllOption={false}
+              />
+            </div>
+          </SettingsRow>
+        )}
+      </SettingsSection>
 
       <ChipModal
         open={isAddSenderOpen}
-        onOpenChange={setIsAddSenderOpen}
+        onOpenChange={(open) => {
+          if (!addSender.isPending) setIsAddSenderOpen(open)
+        }}
+        dismissDisabled={addSender.isPending}
         srTitle='Add allowed sender'
       >
-        <ChipModalHeader onClose={() => setIsAddSenderOpen(false)}>
+        <ChipModalHeader
+          onClose={() => setIsAddSenderOpen(false)}
+          closeDisabled={addSender.isPending}
+        >
           Add allowed sender
         </ChipModalHeader>
         <ChipModalBody>
@@ -318,10 +247,7 @@ export function InboxSettingsTab() {
             type='email'
             title='Email address'
             value={newSenderEmail}
-            onChange={(v) => {
-              setNewSenderEmail(v)
-              if (addSenderError) setAddSenderError(null)
-            }}
+            onChange={setNewSenderEmail}
             required
             placeholder='user@example.com'
           />
@@ -330,35 +256,42 @@ export function InboxSettingsTab() {
             title='Label'
             value={newSenderLabel}
             onChange={setNewSenderLabel}
-            placeholder='e.g., John from Marketing'
           />
-          <ChipModalError>{addSenderError}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => setIsAddSenderOpen(false)}
+          cancelDisabled={addSender.isPending}
           primaryAction={{
             label: 'Add',
+            pendingLabel: 'Adding…',
             onClick: handleAddSender,
-            disabled: !newSenderEmail.trim() || addSender.isPending,
+            disabled: !newSenderEmail.trim(),
+            errorFallback: "Couldn't add sender",
           }}
         />
       </ChipModal>
 
       <ChipModal
         open={isEditAddressOpen}
-        onOpenChange={setIsEditAddressOpen}
+        onOpenChange={(open) => {
+          if (!updateAddress.isPending) setIsEditAddressOpen(open)
+        }}
+        dismissDisabled={updateAddress.isPending}
         srTitle='Change email address'
       >
-        <ChipModalHeader onClose={() => setIsEditAddressOpen(false)}>
+        <ChipModalHeader
+          onClose={() => setIsEditAddressOpen(false)}
+          closeDisabled={updateAddress.isPending}
+        >
           Change email address
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-sm text-[var(--text-secondary)]'>
+          <ChipModalDescription>
             This creates a new address.{' '}
             <span className='text-[var(--text-primary)]'>
-              The old address stops receiving email immediately.
+              The old address stops receiving email immediately
             </span>
-          </p>
+          </ChipModalDescription>
           <ChipModalField
             type='input'
             title='New email prefix'
@@ -367,7 +300,7 @@ export function InboxSettingsTab() {
               setNewUsername(value)
               if (editAddressError) setEditAddressError(null)
             }}
-            placeholder='e.g., new-acme'
+            placeholder='new-acme'
             error={editAddressError}
           />
         </ChipModalBody>
@@ -376,13 +309,29 @@ export function InboxSettingsTab() {
           cancelDisabled={updateAddress.isPending}
           defaultAction='none'
           primaryAction={{
-            label: updateAddress.isPending ? 'Updating...' : 'Change address',
-            onClick: handleEditAddress,
+            label: updateAddress.isPending ? 'Changing…' : 'Change address',
+            onClick: () => void handleEditAddress(),
             disabled: !newUsername.trim() || updateAddress.isPending,
             variant: 'destructive',
           }}
         />
       </ChipModal>
+
+      <ChipConfirmModal
+        open={removingSender !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemovingSender(null)
+        }}
+        title={`Remove ${removingSender?.email ?? 'sender'}`}
+        text='Their email stops creating tasks'
+        confirm={{
+          label: 'Remove',
+          pendingLabel: 'Removing…',
+          onClick: () =>
+            removingSender &&
+            removeSender.mutateAsync({ workspaceId, senderId: removingSender.id }),
+        }}
+      />
     </>
   )
 }

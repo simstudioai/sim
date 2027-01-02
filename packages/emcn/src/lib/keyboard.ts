@@ -8,6 +8,17 @@ function isKeyboardActivation(event: KeyboardEvent) {
   return event.key === 'Enter' || event.key === ' '
 }
 
+/**
+ * Whether a key press belongs to an input method editor (Japanese, Chinese, Korean, …) composing
+ * text, so Enter or Space commits the composition instead of submitting. Safari fires the
+ * committing Enter after `compositionend` with `isComposing` false and `keyCode` 229, so both are
+ * read. Takes a React or a native keyboard event.
+ */
+export function isImeKeyEvent(event: KeyboardEvent | globalThis.KeyboardEvent): boolean {
+  const native = 'nativeEvent' in event ? event.nativeEvent : event
+  return native.isComposing || native.keyCode === 229
+}
+
 export function handleKeyboardActivation(
   event: KeyboardEvent,
   action: () => void,

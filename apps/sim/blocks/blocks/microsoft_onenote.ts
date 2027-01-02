@@ -209,11 +209,6 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
       placeholder: 'e.g. <h1>Agenda</h1><ul><li>Item</li></ul>, or plain text',
       condition: { field: 'operation', value: 'create_page' },
       required: { field: 'operation', value: 'create_page' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the body of a OneNote page as simple HTML: headings, paragraphs, lists, and tables only. Return ONLY the HTML, without <html>, <head>, or <body> tags.',
-      },
     },
     {
       id: 'changes',
@@ -223,12 +218,6 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
       placeholder: '[{"target": "body", "action": "append", "content": "<p>Follow-up</p>"}]',
       condition: { field: 'operation', value: 'update_page' },
       required: { field: 'operation', value: 'update_page' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        prompt:
-          'Generate a JSON array of OneNote page changes. Each item is {"target", "action", "position", "content"}: target is "body", "title", "#data-id", or a generated element ID; action is append, insert, prepend, or replace; position is after (default) or before; content is HTML. Replace needs a generated ID except for the title. Return ONLY the JSON array.',
-      },
     },
     {
       id: 'includeIds',

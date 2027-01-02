@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { pressStartsOnControl } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/float/use-float-layout'
 import { constrainChatPosition } from '@/stores/chat/utils'
 
 interface UseFloatDragProps {
@@ -10,7 +11,7 @@ interface UseFloatDragProps {
 
 /**
  * Hook for handling drag functionality of floats.
- * Provides mouse event handlers and manages drag state
+ * Provides a pointer-down handler for the drag handle (mouse, touch and pen) and manages drag state
  */
 export function useFloatDrag({ position, width, height, onPositionChange }: UseFloatDragProps) {
   const isDraggingRef = useRef(false)
@@ -18,14 +19,13 @@ export function useFloatDrag({ position, width, height, onPositionChange }: UseF
   const initialPositionRef = useRef({ x: 0, y: 0 })
 
   /**
-   * Handle mouse down on drag handle - start dragging
+   * Handle pointer down on drag handle - start dragging
    */
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      if (e.button !== 0) return
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      if (e.button !== 0 || pressStartsOnControl(e)) return
 
       e.preventDefault()
-      e.stopPropagation()
 
       isDraggingRef.current = true
       dragStartRef.current = { x: e.clientX, y: e.clientY }
@@ -38,10 +38,10 @@ export function useFloatDrag({ position, width, height, onPositionChange }: UseF
   )
 
   /**
-   * Handle mouse move - update position while dragging
+   * Handle pointer move - update position while dragging
    */
-  const handleMouseMove = useCallback(
-    (e: MouseEvent) => {
+  const handlePointerMove = useCallback(
+    (e: PointerEvent) => {
       if (!isDraggingRef.current) return
 
       const deltaX = e.clientX - dragStartRef.current.x
@@ -57,13 +57,13 @@ export function useFloatDrag({ position, width, height, onPositionChange }: UseF
     },
     [onPositionChange, width, height]
   )
-  const handleMouseMoveRef = useRef(handleMouseMove)
-  handleMouseMoveRef.current = handleMouseMove
+  const handlePointerMoveRef = useRef(handlePointerMove)
+  handlePointerMoveRef.current = handlePointerMove
 
   /**
-   * Handle mouse up - stop dragging
+   * Handle pointer up or cancel - stop dragging
    */
-  const handleMouseUp = useCallback(() => {
+  const handlePointerUp = useCallback(() => {
     if (!isDraggingRef.current) return
 
     isDraggingRef.current = false
@@ -71,30 +71,32 @@ export function useFloatDrag({ position, width, height, onPositionChange }: UseF
     document.body.style.cursor = ''
     document.body.style.userSelect = ''
   }, [])
-  const handleMouseUpRef = useRef(handleMouseUp)
-  handleMouseUpRef.current = handleMouseUp
+  const handlePointerUpRef = useRef(handlePointerUp)
+  handlePointerUpRef.current = handlePointerUp
 
   /**
-   * Set up global mouse event listeners
+   * Set up global pointer event listeners
    */
   useEffect(() => {
-    const handleGlobalMouseMove = (e: MouseEvent) => {
-      handleMouseMoveRef.current(e)
+    const handleGlobalPointerMove = (e: PointerEvent) => {
+      handlePointerMoveRef.current(e)
     }
-    const handleGlobalMouseUp = () => {
-      handleMouseUpRef.current()
+    const handleGlobalPointerUp = () => {
+      handlePointerUpRef.current()
     }
 
-    window.addEventListener('mousemove', handleGlobalMouseMove)
-    window.addEventListener('mouseup', handleGlobalMouseUp)
+    window.addEventListener('pointermove', handleGlobalPointerMove)
+    window.addEventListener('pointerup', handleGlobalPointerUp)
+    window.addEventListener('pointercancel', handleGlobalPointerUp)
 
     return () => {
-      window.removeEventListener('mousemove', handleGlobalMouseMove)
-      window.removeEventListener('mouseup', handleGlobalMouseUp)
+      window.removeEventListener('pointermove', handleGlobalPointerMove)
+      window.removeEventListener('pointerup', handleGlobalPointerUp)
+      window.removeEventListener('pointercancel', handleGlobalPointerUp)
     }
   }, [])
 
   return {
-    handleMouseDown,
+    handlePointerDown,
   }
 }

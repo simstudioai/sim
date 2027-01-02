@@ -25,8 +25,7 @@ export interface PlusMenuHandle {
 }
 
 /** Shared draft typography for Build and Search composers. */
-export const PROMPT_TEXT_CLASSES =
-  'font-body text-md leading-[24px] tracking-[-0.015em] md:pointer-fine:text-sm'
+export const PROMPT_TEXT_CLASSES = 'text-sm leading-body max-md:pointer-coarse:text-md'
 
 /**
  * Box and typography shared by the textarea and its mirror overlay — both must
@@ -35,20 +34,21 @@ export const PROMPT_TEXT_CLASSES =
  * prompt scale so its editor and the chat input wrap identically.
  */
 const PROMPT_FIELD_CLASSES = cn(
-  'm-0 box-border min-h-[24px] w-full border-0 bg-transparent [overflow-wrap:anywhere]',
-  'px-1 py-1',
+  'm-0 box-border min-h-5.5 w-full border-0 bg-transparent [overflow-wrap:anywhere]',
+  'px-0 py-1',
   PROMPT_TEXT_CLASSES
 )
 
 /**
  * The textarea grows to its full content height (`h-auto`, no internal scroll);
  * the shared scroller clips and scrolls it. PromptEditor makes the text
- * transparent when its mention overlay paints the visible content.
+ * transparent when its mention overlay paints the visible content. The composer's
+ * frame is the field's box, so forced colors draws no second outline inside it.
  */
 export const TEXTAREA_BASE_CLASSES = cn(
   PROMPT_FIELD_CLASSES,
   'block h-auto resize-none overflow-hidden',
-  'text-[var(--text-primary)] caret-[var(--text-primary)] outline-hidden',
+  'text-[var(--text-primary)] caret-[var(--text-primary)] outline-hidden forced-colors:outline-none',
   'placeholder:text-[var(--text-muted)]',
   'focus-visible:ring-0 focus-visible:ring-offset-0'
 )

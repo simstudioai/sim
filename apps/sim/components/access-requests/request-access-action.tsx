@@ -15,29 +15,32 @@ import {
   ChipModalHeader,
   type ChipProps,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { RequestedForField } from '@/components/access-requests/requested-for-field'
+import { QueryLoadError } from '@/components/resource-states'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
 import type { AccessRequestedFor } from '@/lib/access-requests/requested-for'
 import { getAccessRequestTargetKey } from '@/lib/access-requests/targets'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { AccessRequestScope, AccessRequestTarget } from '@/lib/api/contracts/access-requests'
 import { useSession } from '@/lib/auth/client'
 import { useCreateAccessRequest, useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useWorkspacesQuery } from '@/hooks/queries/workspace'
 
 /** Another admin's budget request is open; the viewer can neither file another nor open it. */
-export const REQUESTED_BY_ANOTHER_ADMIN = 'Another admin already requested an increase.'
+export const REQUESTED_BY_ANOTHER_ADMIN = 'Another admin already requested an increase'
 
 /** How a request for a higher credit limit is worded; null for an access request. */
 function creditRequestCopy(target: AccessRequestTarget) {
   if (target.kind === 'usage_limit')
-    return { title: 'Request a higher credit limit', requested: 'Credit limit increase requested.' }
+    return { title: 'Request a higher credit limit', requested: 'Credit limit increase requested' }
   if (target.kind === 'workspace_usage_limit')
     return {
       title: 'Request a higher workspace budget',
-      requested: 'Workspace budget increase requested.',
+      requested: 'Workspace budget increase requested',
     }
   return null
 }
@@ -60,6 +63,8 @@ type RequestAccessActionProps = PendingRequestProps & {
   label: string
   onViewRequest?: (requestId: string) => void
   variant?: ChipProps['variant']
+  /** `end` when a bare action ends a header row, so its label sits on the row's end edge. */
+  edge?: 'end'
   /** Opens the dialog on this choice. `workspace` words the action for someone who has the item. */
   requestedFor?: AccessRequestedFor
 }
@@ -72,19 +77,26 @@ export function RequestAccessAction({
   pendingRequestByAnother,
   onViewRequest,
   variant,
+  edge,
   requestedFor,
 }: RequestAccessActionProps) {
   if (pendingRequestId && pendingRequestByAnother)
     return (
-      <Badge variant='gray' size='sm' title={REQUESTED_BY_ANOTHER_ADMIN}>
-        Request pending
-      </Badge>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <span className='flex items-center'>
+            <Badge>Request pending</Badge>
+          </span>
+        </Tooltip.Trigger>
+        <Tooltip.Content>{REQUESTED_BY_ANOTHER_ADMIN}</Tooltip.Content>
+      </Tooltip.Root>
     )
   if (pendingRequestId) {
     if (onViewRequest) {
       return (
         <Chip
           variant={variant}
+          edge={edge}
           onClick={() => onViewRequest(pendingRequestId)}
           aria-label={`View request for ${label}`}
         >
@@ -95,6 +107,7 @@ export function RequestAccessAction({
     return (
       <ChipLink
         variant={variant}
+        edge={edge}
         href={getMyAccessRequestHref(scope, pendingRequestId)}
         aria-label={`View request for ${label}`}
       >
@@ -111,6 +124,7 @@ export function RequestAccessAction({
       label={label}
       onViewRequest={onViewRequest}
       variant={variant}
+      edge={edge}
       requestedFor={requestedFor}
     />
   )
@@ -121,6 +135,7 @@ function RequestableAccessAction({
   target,
   label,
   variant,
+  edge,
   onViewRequest,
   requestedFor,
 }: RequestAccessActionProps) {
@@ -131,6 +146,7 @@ function RequestableAccessAction({
     <>
       <Chip
         variant={variant}
+        edge={edge}
         onClick={() => setOpen(true)}
         aria-label={
           creditRequest?.title ??
@@ -219,8 +235,8 @@ export function RequestAccessModal({
     ? REQUESTED_BY_ANOTHER_ADMIN
     : discovery.isSuccess && !pendingRequestId && !canRequest && !alreadyAllowed
       ? !discovery.data.enabled && discovery.data.organizationId && state === 'requestable'
-        ? 'Access requests are paused for your organization.'
-        : (choice?.reason ?? entry?.reason ?? 'Access requests are unavailable.')
+        ? 'Access requests are paused for your organization'
+        : (choice?.reason ?? entry?.reason ?? 'Access requests are unavailable')
       : null
 
   const submit = () => {
@@ -240,8 +256,8 @@ export function RequestAccessModal({
           else
             toast.success(
               request.status === 'closed'
-                ? (request.decisionReason ?? 'Access is already available.')
-                : (creditRequest?.requested ?? 'Access requested.')
+                ? (request.decisionReason ?? 'Access is already available')
+                : (creditRequest?.requested ?? 'Access requested')
             )
           onClose()
         },
@@ -260,7 +276,7 @@ export function RequestAccessModal({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField type='custom' title='Access'>
-          <p className='text-sm break-words text-[var(--text-body)]'>{label}</p>
+          <p className='text-sm break-words text-[var(--text-primary)]'>{label}</p>
         </ChipModalField>
         {choice && choices.length > 0 && (
           <RequestedForField
@@ -276,7 +292,7 @@ export function RequestAccessModal({
         )}
         {canRequest && openEntry && (
           <ChipModalField type='custom' title='Already requested by'>
-            <div className='flex items-center gap-2 text-sm text-[var(--text-body)]'>
+            <div className='flex items-center gap-2 text-sm text-[var(--text-primary)]'>
               <Avatar size='xs' name={openEntry.requestedBy} aria-hidden />
               <span className='min-w-0 break-words'>{openEntry.requestedBy}</span>
               <span className='shrink-0 text-[var(--text-muted)]'>
@@ -285,53 +301,45 @@ export function RequestAccessModal({
             </div>
           </ChipModalField>
         )}
-        {alreadyAllowed && (
-          <ChipModalDescription>Access is already available.</ChipModalDescription>
-        )}
+        {alreadyAllowed && <ChipModalDescription>Access is already available</ChipModalDescription>}
         {canRequest && (
           <ChipModalField
             type='textarea'
-            title={openEntry ? 'Your reason (optional)' : 'Reason (optional)'}
+            title={openEntry ? 'Your reason' : 'Reason'}
             value={reason}
             onChange={setReason}
             maxLength={1000}
             rows={3}
-            placeholder='Describe what you need to do.'
           />
         )}
+        {discovery.isError && (
+          <QueryLoadError query={discovery} fallback="Couldn't load access options" />
+        )}
         <ChipModalError>
-          {discovery.error?.message ?? unavailableReason ?? createRequest.error?.message}
+          {unavailableReason ??
+            (createRequest.error &&
+              getUserFacingErrorMessage(createRequest.error, "Couldn't send request"))}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
         primaryAction={{
-          label: discovery.isPending
-            ? 'Loading...'
-            : discovery.isError
-              ? 'Retry'
-              : pendingRequestId
-                ? 'View request'
-                : createRequest.isPending
-                  ? 'Sending...'
-                  : openEntry
-                    ? 'Add my request'
-                    : 'Send request',
-          onClick: discovery.isError
+          label: pendingRequestId
+            ? 'View request'
+            : createRequest.isPending
+              ? 'Sending…'
+              : openEntry
+                ? 'Add my request'
+                : 'Send request',
+          onClick: pendingRequestId
             ? () => {
-                void discovery.refetch()
+                if (onViewRequest) onViewRequest(pendingRequestId)
+                else router.push(getMyAccessRequestHref(scope, pendingRequestId))
+                onClose()
               }
-            : pendingRequestId
-              ? () => {
-                  if (onViewRequest) onViewRequest(pendingRequestId)
-                  else router.push(getMyAccessRequestHref(scope, pendingRequestId))
-                  onClose()
-                }
-              : submit,
+            : submit,
           disabled:
-            createRequest.isPending ||
-            discovery.isPending ||
-            (!discovery.isError && !pendingRequestId && !canRequest),
+            createRequest.isPending || discovery.isPending || (!pendingRequestId && !canRequest),
         }}
       />
     </ChipModal>

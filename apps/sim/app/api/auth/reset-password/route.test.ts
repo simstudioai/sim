@@ -58,6 +58,7 @@ describe('Reset Password API Route', () => {
 
     expect(response.status).toBe(400)
     await expect(response.json()).resolves.toMatchObject({
+      code: 'INVALID_TOKEN',
       message: 'This reset link is invalid or has expired. Please request a new one.',
     })
     expect(mockLogger.error).not.toHaveBeenCalled()

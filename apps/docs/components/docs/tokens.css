@@ -104,6 +104,7 @@
   --surface-3: var(--docs-surface);
   --surface-4: var(--docs-surface);
   --surface-5: var(--docs-surface);
+  --surface-tint: var(--docs-surface);
   --surface-hover: var(--docs-hover);
   --surface-active: var(--docs-selected);
   --bg: var(--docs-canvas);

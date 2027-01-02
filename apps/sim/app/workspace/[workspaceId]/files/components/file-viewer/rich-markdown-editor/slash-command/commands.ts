@@ -16,6 +16,7 @@ import {
 } from '@sim/emcn/icons'
 import type { Editor, Range } from '@tiptap/core'
 import { TextSelection } from '@tiptap/pm/state'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { DASHBOARD_EMBED_LANGUAGE } from '@/lib/dashboards/embed-language'
 
 /** A time-series starter; the table id is left for the author to fill in. */
@@ -83,7 +84,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     group: 'Basic',
     icon: Heading1,
     aliases: ['h1', 'title'],
-    shortcut: '⌘⌥1',
+    shortcut: formatShortcut('1', { alt: true }),
     run: ({ editor, range }) =>
       editor.chain().focus().deleteRange(range).setHeading({ level: 1 }).run(),
   },
@@ -92,7 +93,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     group: 'Basic',
     icon: Heading2,
     aliases: ['h2', 'subtitle'],
-    shortcut: '⌘⌥2',
+    shortcut: formatShortcut('2', { alt: true }),
     run: ({ editor, range }) =>
       editor.chain().focus().deleteRange(range).setHeading({ level: 2 }).run(),
   },
@@ -101,7 +102,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     group: 'Basic',
     icon: Heading3,
     aliases: ['h3'],
-    shortcut: '⌘⌥3',
+    shortcut: formatShortcut('3', { alt: true }),
     run: ({ editor, range }) =>
       editor.chain().focus().deleteRange(range).setHeading({ level: 3 }).run(),
   },
@@ -110,7 +111,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     group: 'Lists',
     icon: List,
     aliases: ['unordered', 'ul', 'bullet'],
-    shortcut: '⌘⇧8',
+    shortcut: formatShortcut('8', { shift: true }),
     run: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleBulletList().run(),
   },
   {
@@ -118,7 +119,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     group: 'Lists',
     icon: ListOrdered,
     aliases: ['ordered', 'ol'],
-    shortcut: '⌘⇧7',
+    shortcut: formatShortcut('7', { shift: true }),
     run: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleOrderedList().run(),
   },
   {
@@ -126,7 +127,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     group: 'Lists',
     icon: ListChecks,
     aliases: ['todo', 'task', 'checkbox'],
-    shortcut: '⌘⇧9',
+    shortcut: formatShortcut('9', { shift: true }),
     run: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleTaskList().run(),
   },
   {
@@ -134,7 +135,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     group: 'Blocks',
     icon: TextQuote,
     aliases: ['blockquote', 'citation'],
-    shortcut: '⌘⇧B',
+    shortcut: formatShortcut('B', { shift: true }),
     run: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
   },
   {
@@ -142,7 +143,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     group: 'Blocks',
     icon: Code,
     aliases: ['codeblock', 'snippet', 'fence'],
-    shortcut: '⌘⌥C',
+    shortcut: formatShortcut('C', { alt: true }),
     run: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
   },
   {
@@ -203,6 +204,25 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     },
   },
 ]
+
+/**
+ * Runs a command from the Insert menu rather than from a typed `/`: on the empty line holding the
+ * caret, else on a new line after the caret's block, so nothing already written changes.
+ */
+export function insertBlock(editor: Editor, command: SlashCommandItem): void {
+  const { $to } = editor.state.selection
+  const onEmptyLine =
+    $to.depth === 1 && $to.parent.type.name === 'paragraph' && $to.parent.content.size === 0
+  let at = $to.pos
+  if (!onEmptyLine) {
+    const after = $to.depth > 0 ? $to.after(1) : $to.pos
+    editor.commands.insertContentAt(after, { type: 'paragraph' })
+    at = after + 1
+  }
+  // A command acts on the whole selection, so collapse it to the new line first.
+  editor.commands.setTextSelection(at)
+  command.run({ editor, range: { from: at, to: at } })
+}
 
 /**
  * Filters commands by a case-insensitive match against title or aliases. Order is preserved so the

@@ -15,14 +15,6 @@ import {
   useState,
 } from 'react'
 import {
-  OverflowText,
-  RowActions,
-  rowActionsGroupClass,
-  SCROLL_FADE_BAND_PX,
-  scrollFadeAttributes,
-  scrollFadeXClass,
-} from '@sim/emcn'
-import {
   animate,
   AnimatePresence,
   type AnimationPlaybackControls,
@@ -31,13 +23,23 @@ import {
 } from 'framer-motion'
 import { Plus, X } from '../../icons'
 import { cn } from '../../lib/cn'
+import { horizontalWheelPosition } from '../../lib/horizontal-wheel'
+import { EASE_IN_OUT } from '../../lib/motion'
 import { Button } from '../button/button'
+import { forcedColorsSelectedClass } from '../chip/chrome'
+import { OverflowText } from '../overflow-text/overflow-text'
+import { RowActions, rowActionsGroupClass } from '../row-actions/row-actions'
+import {
+  SCROLL_FADE_BAND_PX,
+  scrollFadeAttributes,
+  scrollFadeXClass,
+} from '../scroll-fade/scroll-fade'
 import { Tooltip } from '../tooltip/tooltip'
 import { TabStripAction } from './action'
 
 const DRAG_EDGE_ZONE = 40
 const DRAG_SCROLL_SPEED = 8
-const TAB_TRANSITION = { duration: 0.1, ease: [0.2, 0, 0, 1] as const }
+const TAB_TRANSITION = { duration: 0.1, ease: EASE_IN_OUT }
 /**
  * Fixed duration for bringing the active tab into view. Native smooth scrolling
  * takes longer the further it travels, so a crowded strip crawled across dozens
@@ -50,40 +52,35 @@ const REVEAL_SCROLL_TRANSITION = { duration: 0.2, ease: TAB_TRANSITION.ease }
  * the `flex` shorthand after `flex-basis`, so pairing the two silently discarded
  * the basis and left every tab sized by its own title.
  *
- * Floating tabs start at their content width, capped at 200px, then shrink with
- * the available space. Their 112px minimum leaves 50px for the title beside a
- * 16px icon and visible close button, including OverflowText's fade. Keep the
- * same minimum in every interaction state so revealing actions never shifts
- * tabs beneath the pointer. Touch layouts reserve both action slots even when
- * no activity indicator is present, so activity changes cannot resize tabs.
- * Crowded rows then scroll.
+ * Floating tabs keep their content width, capped at 200px, and never shrink: a
+ * crowded row scrolls under its edge fade rather than cutting every title short.
+ * Their 112px minimum leaves 48px for the title beside a 16px icon and visible
+ * close button, including OverflowText's fade. Keep the same minimum in every
+ * interaction state so revealing actions never shifts tabs beneath the pointer.
+ * Touch layouts reserve both action slots even when no activity indicator is
+ * present, so activity changes cannot resize tabs.
  */
 const TAB_WIDTH: Record<TabStripVariant, string> = {
-  attached: 'w-[156px] min-w-[96px] shrink',
-  floating: 'min-w-28 max-w-[var(--tab-strip-max-tab-width,200px)] shrink',
+  floating: 'min-w-28 max-w-[var(--tab-strip-max-tab-width,200px)] shrink-0',
   underline: 'max-w-[var(--tab-strip-max-tab-width,200px)] shrink-0',
 }
 
 /** The resting shape of a tab that is not the active one. */
 const TAB_SHAPE: Record<TabStripVariant, string> = {
-  attached: 'rounded-b-none border border-transparent border-b-0',
   // No shape at all at rest: bare labels, so the row reads as one quiet line
   // rather than a strip of buttons competing with the panel's own controls. A
   // shape appears on hover, which is where the close affordance lives.
-  floating:
-    'rounded-lg text-[var(--text-secondary)] hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-primary)]',
+  floating: 'rounded-lg text-[var(--text-primary)] hover-hover:bg-[var(--surface-hover)]',
   underline:
     'rounded-none border-transparent border-b-2 text-[var(--text-muted)] hover-hover:bg-transparent hover-hover:text-[var(--text-body)]',
 }
 
 /**
- * The active tab. `attached` fills with the page background and keeps a border,
- * having already dropped its bottom edge to merge into the surface below;
- * `floating` has no surface to merge with, so it reads by fill alone.
+ * The active tab. `floating` reads by fill, `underline` by its bottom rule.
+ * Forced colours turn every variant's marker into the `Highlight` fill (see the
+ * button).
  */
 const TAB_ACTIVE: Record<TabStripVariant, string> = {
-  attached:
-    'hover-hover:border-[var(--border)]! hover-hover:bg-[var(--bg)]! hover-hover:text-[var(--text-primary)]! hover-hover:brightness-100! hover-hover:opacity-100! border-[var(--border)] bg-[var(--bg)] text-[var(--text-primary)] transition-none',
   floating:
     'hover-hover:bg-[var(--surface-active)]! hover-hover:text-[var(--text-primary)]! bg-[var(--surface-active)] text-[var(--text-primary)]',
   underline:
@@ -91,16 +88,13 @@ const TAB_ACTIVE: Record<TabStripVariant, string> = {
 }
 
 /**
- * A tab held in a multi-selection that is not the one on screen. `attached` can
- * reuse `--surface-active` because its active tab reads by border and page
- * background instead. `floating`'s ramp has four rungs and each token does the
- * job it is named for: bare is transparent, hover is `--surface-hover`, active
- * is `--surface-active`, and a selected tab takes the one rung left between
- * them. Keep them in that order — the fills are 3 hex steps apart, so swapping
- * any two makes a state read as another.
+ * A tab held in a multi-selection that is not the one on screen. `floating`
+ * follows the platform's quiet tabs: bare is transparent, hover and a held
+ * selection share the quiet tint (`--surface-hover` / `--surface-4`), and the
+ * active tab is the `--surface-active` step above them, so the tab on screen
+ * always reads strongest.
  */
 const TAB_SELECTED: Record<TabStripVariant, string> = {
-  attached: 'bg-[var(--surface-active)]',
   floating: 'bg-[var(--surface-4)]',
   underline: 'text-[var(--text-body)]',
 }
@@ -158,32 +152,26 @@ export interface TabStripDragContext {
 /**
  * How the tabs are drawn.
  *
- * - `attached` — browser-style. Every tab is a shape, and the active one loses
- *   its bottom border to merge into the surface below. For a strip that owns
- *   the whole surface under it.
  * - `floating` — only the active tab carries a shape; the rest are bare labels
- *   divided by a hairline. Quieter, and it does not claim the surface below, so
- *   it suits a panel header that sits above content it does not own.
+ *   divided by a hairline. For a panel header above content it does not own,
+ *   such as the chat resource panel and the browser chrome.
+ * - `underline` — bare labels with a bottom rule under the active one, for
+ *   content navigation such as dashboard sections.
  */
-/** Underline tabs use an active bottom indicator without a filled tab surface. */
-type TabStripVariant = 'attached' | 'floating' | 'underline'
+type TabStripVariant = 'floating' | 'underline'
 
 /** How a tab selection was initiated. */
 export type TabStripSelectionSource = 'pointer' | 'keyboard'
 
 /**
  * The new-tab slot holds either the built-in button or a caller's own control,
- * never both — a supplied control owns its own label and limit, so `onNew`,
- * `newTabLabel` and `maxTabs` are not merely ignored alongside it, they are
- * rejected.
+ * never both — a supplied control owns its own action, so `onNew` is not
+ * merely ignored alongside it, it is rejected.
  */
 type TabStripNewTabProps =
   | {
       /** Omit to hide the new-tab button. */
       onNew?: () => void
-      newTabLabel?: string
-      /** Disables the new-tab button, with a tooltip explaining why. */
-      maxTabs?: number
       newTabControl?: never
     }
   | {
@@ -194,8 +182,6 @@ type TabStripNewTabProps =
        */
       newTabControl: ReactNode
       onNew?: never
-      newTabLabel?: never
-      maxTabs?: never
     }
 
 export type TabStripProps = TabStripBaseProps & TabStripNewTabProps
@@ -215,7 +201,6 @@ interface TabStripBaseProps {
   onClose?: (id: string) => void
   /** Enables drag reordering. Receives the tab's final index. */
   onReorder?: (id: string, targetIndex: number) => void
-  onTabContextMenu?: (event: ReactMouseEvent<HTMLDivElement>, id: string) => void
   /**
    * Called as a tab starts being dragged, to add whatever that tab means
    * outside the strip to the drag. Supplying it also makes tabs draggable in a
@@ -229,15 +214,9 @@ interface TabStripBaseProps {
     id: string,
     drag: TabStripDragContext
   ) => void
-  /** In-flow controls pinned to the far end; use `TabStripAction` for band-sized icon actions. */
+  /** In-flow controls pinned to the far end; use `TabStripAction` for icon actions. */
   endActions?: ReactNode
-  /**
-   * Out-of-flow content that has to live inside the strip — a context menu
-   * anchored to a tab, say. Rendered last and contributing no layout, which is
-   * what separates it from {@link TabStripBaseProps.endActions}.
-   */
-  overlays?: ReactNode
-  /** Defaults to `attached`. See {@link TabStripVariant}. */
+  /** Defaults to `floating`. See {@link TabStripVariant}. */
   variant?: TabStripVariant
   /** Larger labels and targets for content navigation, such as dashboard sections. */
   size?: 'default' | 'large'
@@ -252,8 +231,8 @@ interface TabStripBaseProps {
    * - `--tab-strip-band` (default `30px`) — the height of the tabs and the
    *   controls beside them, which is the band an overlaid control must match.
    * - `--tab-strip-inline-start` / `--tab-strip-inline-end` (default `8px`).
-   * - `--tab-strip-max-tab-width` (default `200px`) — the width a `floating`
-   *   tab's label ellipsizes at. `attached` is fixed-width and ignores it.
+   * - `--tab-strip-max-tab-width` (default `200px`) — the width a tab's label
+   *   ellipsizes at.
    */
   className?: string
 }
@@ -265,22 +244,6 @@ interface TabStripBaseProps {
  */
 export function tabStripItemSelector(id: string): string {
   return `[data-tab-strip-item="${CSS.escape(id)}"]`
-}
-
-/** Final horizontal position for a wheel gesture, or null when it cannot move the strip. */
-function tabStripWheelPosition(
-  scrollLeft: number,
-  scrollWidth: number,
-  clientWidth: number,
-  deltaX: number,
-  deltaY: number
-): number | null {
-  const maxScrollLeft = Math.max(0, scrollWidth - clientWidth)
-  if (maxScrollLeft === 0) return null
-  const delta = Math.abs(deltaX) >= Math.abs(deltaY) ? deltaX : deltaY
-  if (delta === 0) return null
-  const next = Math.max(0, Math.min(maxScrollLeft, scrollLeft + delta))
-  return next === scrollLeft ? null : next
 }
 
 /**
@@ -317,13 +280,19 @@ interface TabProps {
    * shape already does the dividing.
    */
   showDivider: boolean
+  /**
+   * The tab is cut by the scroller's left or right edge. Its icon (start) and
+   * close button would otherwise poke out of the edge fade as an orphaned "›"
+   * or "×", so they hide until the tab scrolls fully into view.
+   */
+  clippedStart: boolean
+  clippedEnd: boolean
   onSelect: (
     id: string,
     source?: TabStripSelectionSource,
     event?: ReactMouseEvent<HTMLButtonElement>
   ) => void
   onClose?: (id: string) => void
-  onContextMenu?: (event: ReactMouseEvent<HTMLDivElement>, id: string) => void
   onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>, id: string) => void
   draggable: boolean
   dragging: boolean
@@ -341,9 +310,10 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
     tab,
     variant,
     showDivider,
+    clippedStart,
+    clippedEnd,
     onSelect,
     onClose,
-    onContextMenu,
     onKeyDown,
     draggable,
     dragging,
@@ -362,7 +332,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
     <Button
       id={buttonId}
       type='button'
-      variant='subtle'
+      variant='quiet'
       size='sm'
       role='tab'
       aria-selected={Boolean(tab.active)}
@@ -377,21 +347,31 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       data-tab-strip-button={tab.id}
       tabIndex={focusable ? 0 : -1}
       className={cn(
-        'h-[var(--tab-strip-band,30px)] w-full bg-transparent py-0 text-caption select-none',
-        tab.pinned ? 'justify-center px-0' : 'justify-start gap-1.5 px-2',
-        closeable && 'pr-8',
+        'h-[var(--tab-strip-band,30px)] w-full bg-transparent py-0 text-[var(--text-body)] select-none',
+        variant === 'floating' ? 'text-control' : 'text-caption',
+        tab.pinned
+          ? 'justify-center px-0'
+          : cn(
+              'justify-start gap-2',
+              variant === 'floating' ? 'px-2.5' : 'px-2',
+              tab.icon && (variant === 'floating' ? 'pl-2' : 'pl-1.5')
+            ),
+        closeable && (variant === 'floating' ? 'pr-7.5' : 'pr-8'),
         closeable &&
           (variant === 'floating' || (tab.attention && !tab.active)) &&
-          '[@media(any-pointer:coarse)]:pr-[62px] [@media(hover:none)]:pr-[62px]',
+          '[@media(any-pointer:coarse)]:pr-15.5 [@media(hover:none)]:pr-15.5',
         TAB_SHAPE[variant],
         tab.selected && !tab.active && TAB_SELECTED[variant],
         tab.active && 'relative z-10',
-        tab.active && TAB_ACTIVE[variant]
+        tab.active && TAB_ACTIVE[variant],
+        tab.active && forcedColorsSelectedClass
       )}
       onClick={(event) => onSelect(tab.id, 'pointer', event)}
       onKeyDown={(event) => onKeyDown(event, tab.id)}
     >
-      {tab.icon}
+      {tab.icon && (
+        <span className={cn('flex shrink-0', clippedStart && 'invisible')}>{tab.icon}</span>
+      )}
       {!tab.pinned && (
         <span className='min-w-0 flex-1 text-left select-none'>
           <OverflowText
@@ -410,7 +390,8 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       {tab.attention && !tab.active && !closeable && (
         <span
           className={cn(
-            'size-1.5 shrink-0 rounded-full bg-[var(--brand-blue)]',
+            'shrink-0 rounded-full bg-[var(--brand-blue)] forced-colors:bg-[CanvasText]',
+            variant === 'floating' ? 'size-2' : 'size-1.5',
             tab.pinned && 'absolute right-1 bottom-1'
           )}
           aria-hidden='true'
@@ -429,7 +410,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       className={cn(
         'group relative select-none',
         rowActionsGroupClass,
-        tab.pinned ? 'w-[34px] max-w-[34px] min-w-[34px] flex-none' : TAB_WIDTH[variant],
+        tab.pinned ? 'w-8.5 max-w-8.5 min-w-8.5 flex-none' : TAB_WIDTH[variant],
         variant === 'floating' &&
           closeable &&
           '[@media(any-pointer:coarse)]:min-w-36 [@media(hover:none)]:min-w-36',
@@ -439,7 +420,6 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       draggable={draggable}
       onDragStartCapture={(event) => onDragStart(event, tab.id)}
       onDragEndCapture={onDragEnd}
-      onContextMenu={(event) => onContextMenu?.(event, tab.id)}
       onAuxClick={(event) => {
         if (event.button !== 1 || !closeable) return
         event.preventDefault()
@@ -450,43 +430,60 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
         <div className='pointer-events-none absolute top-1/2 -left-1 h-4 w-px -translate-y-1/2 bg-[var(--border)]' />
       )}
       {showDropBefore && (
-        <div className='pointer-events-none absolute top-1/2 left-0 z-30 h-4 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text-subtle)]' />
+        <div
+          className={cn(
+            'pointer-events-none absolute top-1/2 left-0 z-30 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full',
+            variant === 'floating' ? 'bg-[var(--brand-blue)]' : 'bg-[var(--text-subtle)]'
+          )}
+        />
       )}
       {showDropAfter && (
-        <div className='pointer-events-none absolute top-1/2 right-0 z-30 h-4 w-[2px] translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text-subtle)]' />
+        <div
+          className={cn(
+            'pointer-events-none absolute top-1/2 right-0 z-30 h-4 w-0.5 translate-x-1/2 -translate-y-1/2 rounded-full',
+            variant === 'floating' ? 'bg-[var(--brand-blue)]' : 'bg-[var(--text-subtle)]'
+          )}
+        />
       )}
       {tab.tooltip || tab.pinned ? (
         <Tooltip.Root>
           <Tooltip.Trigger asChild>{tabButton}</Tooltip.Trigger>
-          <Tooltip.Content side='bottom'>{tab.tooltip || tab.title}</Tooltip.Content>
+          <Tooltip.Content>{tab.tooltip || tab.title}</Tooltip.Content>
         </Tooltip.Root>
       ) : (
         tabButton
       )}
       {closeable && (
         <RowActions
-          size='md'
           open={tab.active}
           indicator={
             tab.attention && !tab.active ? (
-              <span className='size-1.5 rounded-full bg-[var(--brand-blue)]' aria-hidden='true' />
+              <span
+                className={cn(
+                  'rounded-full bg-[var(--brand-blue)] forced-colors:bg-[CanvasText]',
+                  variant === 'floating' ? 'size-2' : 'size-1.5'
+                )}
+                aria-hidden='true'
+              />
             ) : undefined
           }
-          className='absolute top-1/2 right-0.5 z-20 -translate-y-1/2'
+          className={cn(
+            'absolute top-1/2 right-0.5 z-20 -translate-y-1/2',
+            (clippedStart || clippedEnd) && 'invisible'
+          )}
         >
           <Button
             type='button'
-            variant='ghost-secondary'
-            size='sm'
+            variant='ghost'
+            size='icon-sm'
             aria-label={`Close ${tab.title}`}
             tabIndex={-1}
-            className='size-[24px] p-0'
             onClick={(event) => {
               event.stopPropagation()
               onClose?.(tab.id)
             }}
           >
-            <X className='size-[11px]' />
+            <X className='size-4' />
           </Button>
         </RowActions>
       )}
@@ -514,19 +511,14 @@ export function TabStrip({
   onClose,
   onNew,
   onReorder,
-  onTabContextMenu,
   onTabDragStart,
-  maxTabs,
-  newTabLabel = 'New tab',
   newTabControl,
   endActions,
-  overlays,
-  variant = 'attached',
+  variant = 'floating',
   dividers = true,
   className,
 }: TabStripProps) {
   const stripId = useId()
-  const atLimit = maxTabs !== undefined && tabs.length >= maxTabs
   const stripRef = useRef<HTMLDivElement>(null)
   const scrollNodeRef = useRef<HTMLDivElement>(null)
   const draggedIdRef = useRef<string | null>(null)
@@ -544,6 +536,8 @@ export function TabStrip({
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
+  const [clippedStartId, setClippedStartId] = useState<string | null>(null)
+  const [clippedEndId, setClippedEndId] = useState<string | null>(null)
   const reduceMotion = useReducedMotion() ?? false
   const reorderable = Boolean(onReorder)
   const pinnedTabs = useMemo(() => tabs.filter((tab) => tab.pinned), [tabs])
@@ -551,17 +545,36 @@ export function TabStrip({
   const activeRegularId = regularTabs.find((tab) => tab.active)?.id ?? null
   const regularTabOrder = regularTabs.map((tab) => tab.id).join('\u0000')
   const activeIndex = tabs.findIndex((tab) => tab.active)
+  // Floating tabs without dividers sit 4px apart, as Paper's panel header does, and the + 4px
+  // after them; a hairline divider needs 8px to stand centred between two tabs.
+  const tabGap = variant === 'floating' && !dividers ? 'gap-1' : 'gap-2'
 
   const updateOverflow = useCallback(() => {
     const node = scrollNodeRef.current
     if (!node) {
       setCanScrollLeft(false)
       setCanScrollRight(false)
+      setClippedStartId(null)
+      setClippedEndId(null)
       return
     }
     const maxScrollLeft = Math.max(0, node.scrollWidth - node.clientWidth)
     setCanScrollLeft(node.scrollLeft > 1)
     setCanScrollRight(node.scrollLeft < maxScrollLeft - 1)
+    const nodeRect = node.getBoundingClientRect()
+    let startId: string | null = null
+    let endId: string | null = null
+    for (const element of node.querySelectorAll<HTMLElement>('[data-tab-strip-item]')) {
+      const rect = element.getBoundingClientRect()
+      if (rect.left < nodeRect.left - 1 && rect.right > nodeRect.left + 1) {
+        startId = element.dataset.tabStripItem ?? null
+      }
+      if (rect.left < nodeRect.right - 1 && rect.right > nodeRect.right + 1) {
+        endId = element.dataset.tabStripItem ?? null
+      }
+    }
+    setClippedStartId(startId)
+    setClippedEndId(endId)
   }, [])
 
   const stopRevealScroll = useCallback(() => {
@@ -653,8 +666,11 @@ export function TabStrip({
     if (typeof ResizeObserver === 'undefined') {
       return () => node.removeEventListener('scroll', handleScroll)
     }
+    // The tabs too, not only the row: a title that loads after its tab opens widens the
+    // content without resizing the row, and the edge fade and the reveal must follow it.
     const observer = new ResizeObserver(updateLayout)
     observer.observe(node)
+    for (const tab of node.children) observer.observe(tab)
     return () => {
       observer.disconnect()
       node.removeEventListener('scroll', handleScroll)
@@ -667,7 +683,7 @@ export function TabStrip({
     const handleWheel = (event: WheelEvent) => {
       const node = scrollNodeRef.current
       if (!node) return
-      const next = tabStripWheelPosition(
+      const next = horizontalWheelPosition(
         node.scrollLeft,
         node.scrollWidth,
         node.clientWidth,
@@ -859,6 +875,8 @@ export function TabStrip({
         tab={tab}
         variant={variant}
         showDivider={dividers && variant === 'floating' && isBareTab(tab) && isBareTab(previous)}
+        clippedStart={clippedStartId === tab.id}
+        clippedEnd={clippedEndId === tab.id}
         draggable={reorderable || Boolean(onTabDragStart)}
         dragging={draggedId === tab.id}
         focusable={tab.active || (activeIndex < 0 && index === 0)}
@@ -867,7 +885,6 @@ export function TabStrip({
         reduceMotion={reduceMotion}
         onSelect={onSelect}
         {...(onClose ? { onClose } : {})}
-        {...(onTabContextMenu ? { onContextMenu: onTabContextMenu } : {})}
         onKeyDown={handleTabKeyDown}
         onDragStart={handleDragStart}
         onDragEnd={resetDrag}
@@ -895,14 +912,12 @@ export function TabStrip({
       // `var()` calls, so a caller resizes the strip by setting a property
       // rather than by passing a utility class that has to out-merge this one.
       className={cn(
-        'flex h-[var(--tab-strip-height,34px)] shrink-0 gap-1 bg-transparent pr-[var(--tab-strip-inline-end,8px)] pl-[var(--tab-strip-inline-start,8px)] select-none',
-        size === 'large' && '[--tab-strip-band:42px] [&_[data-tab-strip-button]]:text-base',
-        size === 'large' &&
-          (variant === 'attached' ? '[--tab-strip-height:46px]' : '[--tab-strip-height:42px]'),
+        'flex h-[var(--tab-strip-height,34px)] shrink-0 bg-transparent pr-[var(--tab-strip-inline-end,8px)] pl-[var(--tab-strip-inline-start,8px)] select-none',
+        variant === 'floating' && dividers ? 'gap-0.5' : 'gap-1',
+        size === 'large' && '[--tab-strip-band:42px] [&_[data-tab-strip-button]]:text-md',
+        size === 'large' && '[--tab-strip-height:42px]',
         dividers && 'border-b border-[var(--border)]',
-        // Attached tabs hang from the top so the active one can reach the strip's
-        // bottom border and cover it; floating tabs are centred in the bar.
-        variant === 'attached' ? 'items-end pt-1' : 'items-center',
+        'items-center',
         className
       )}
       onDragOver={handleDragOver}
@@ -926,14 +941,6 @@ export function TabStrip({
         and scrolls horizontally instead of growing, which pins the button back
         at the right edge rather than pushing it out of view.
       */}
-      {/*
-        `-mb-px` sits on this row rather than on the tabs inside it. The active tab has to
-        extend one pixel past the strip to cover its bottom border, and while that pixel
-        came from the tab it overflowed THIS element — which is a scroll container, since
-        `overflow-x: auto` computes the visible `overflow-y` to `auto` as well. The result
-        was a tab strip you could scroll vertically by exactly one pixel. Pulling the whole
-        row down instead keeps the tabs flush inside it, so there is nothing to scroll.
-      */}
       {tabs.length > 0 && (
         <div
           role='tablist'
@@ -944,19 +951,9 @@ export function TabStrip({
           className='sr-only'
         />
       )}
-      <div
-        className={cn(
-          'flex min-w-0 shrink gap-0.5',
-          variant === 'attached' ? '-mb-px items-end' : 'items-center gap-2'
-        )}
-      >
+      <div className={cn('flex min-w-0 shrink items-center', tabGap)}>
         {pinnedTabs.length > 0 && (
-          <div
-            className={cn(
-              'flex shrink-0 gap-0.5',
-              variant === 'attached' ? 'items-end' : 'items-center gap-2'
-            )}
-          >
+          <div className={cn('flex shrink-0 items-center', tabGap)}>
             <AnimatePresence initial={false} mode='popLayout'>
               {pinnedTabs.map(renderTab)}
             </AnimatePresence>
@@ -967,8 +964,8 @@ export function TabStrip({
             ref={scrollNodeRef}
             {...scrollFadeAttributes({ left: canScrollLeft, right: canScrollRight })}
             className={cn(
-              'flex min-w-0 shrink [scrollbar-width:none] gap-0.5 overflow-x-auto select-none [&::-webkit-scrollbar]:hidden',
-              variant === 'attached' ? 'items-end' : 'items-center gap-2',
+              'flex min-w-0 shrink [scrollbar-width:none] items-center overflow-x-auto select-none [&::-webkit-scrollbar]:hidden',
+              tabGap,
               scrollFadeXClass
             )}
           >
@@ -981,45 +978,19 @@ export function TabStrip({
       {/* Both slots sit in the tab row's band so whatever fills them lines up
           with the tabs rather than with the taller strip box. */}
       {newTabControl ? (
-        <div
-          className={cn(
-            'flex h-[var(--tab-strip-band,30px)] shrink-0 items-center',
-            variant === 'attached' && 'mb-px'
-          )}
-        >
+        <div className='flex h-[var(--tab-strip-band,30px)] shrink-0 items-center'>
           {newTabControl}
         </div>
       ) : onNew ? (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <TabStripAction
-              type='button'
-              variant='ghost-secondary'
-              size='sm'
-              aria-label={newTabLabel}
-              className={variant === 'attached' ? 'mb-px' : undefined}
-              disabled={atLimit}
-              onClick={onNew}
-            >
-              <Plus className='size-[14px]' />
-            </TabStripAction>
-          </Tooltip.Trigger>
-          <Tooltip.Content side='bottom'>
-            {atLimit ? `Maximum of ${maxTabs} tabs` : newTabLabel}
-          </Tooltip.Content>
-        </Tooltip.Root>
+        <TabStripAction variant='ghost' aria-label='New tab' onClick={onNew}>
+          <Plus className='size-4' />
+        </TabStripAction>
       ) : null}
       {endActions && (
-        <div
-          className={cn(
-            'ml-auto flex h-[var(--tab-strip-band,30px)] shrink-0 items-center gap-1',
-            variant === 'attached' && 'mb-px'
-          )}
-        >
+        <div className='ml-auto flex h-[var(--tab-strip-band,30px)] shrink-0 items-center gap-1'>
           {endActions}
         </div>
       )}
-      {overlays}
     </div>
   )
 }

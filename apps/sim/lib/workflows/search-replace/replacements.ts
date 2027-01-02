@@ -153,19 +153,19 @@ export function buildWorkflowSearchReplacePlan({
 
     const block = blocks[match.blockId]
     if (!block) {
-      conflicts.push({ matchId: match.id, reason: 'Block no longer exists' })
+      conflicts.push({ matchId: match.id, reason: 'Block not found' })
       continue
     }
 
     if (match.target.kind === 'subflow') {
       if (block.type !== 'loop' && block.type !== 'parallel') {
-        conflicts.push({ matchId: match.id, reason: 'Subflow block no longer exists' })
+        conflicts.push({ matchId: match.id, reason: 'Subflow block not found' })
         continue
       }
 
       const currentField = getWorkflowSearchSubflowField(block, match.target.fieldId)
       if (!currentField) {
-        conflicts.push({ matchId: match.id, reason: 'Subflow field is no longer available' })
+        conflicts.push({ matchId: match.id, reason: 'Subflow field not found' })
         continue
       }
 
@@ -221,7 +221,7 @@ export function buildWorkflowSearchReplacePlan({
 
     const subBlock = block?.subBlocks?.[match.subBlockId]
     if (!subBlock) {
-      conflicts.push({ matchId: match.id, reason: 'Block or subblock no longer exists' })
+      conflicts.push({ matchId: match.id, reason: 'Block or subblock not found' })
       continue
     }
 

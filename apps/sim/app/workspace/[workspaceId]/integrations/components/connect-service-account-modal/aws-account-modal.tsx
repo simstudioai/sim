@@ -2,6 +2,7 @@
 
 import { type ComponentType, useState } from 'react'
 import {
+  type ChipDropdownOption,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -39,8 +40,15 @@ const ROLE_ARN_PLACEHOLDER = 'arn:aws:iam::123456789012:role/sim-workflows'
 const ACCOUNT_ID_FROM_ROLE_ARN = /^arn:aws[\w-]*:iam::(\d{12}):role\//
 
 const AUTH_TYPE_HINTS: Partial<Record<AwsAuthType, string>> = {
-  oidc_role: 'No keys are stored.',
+  oidc_role: 'No secret is stored',
 }
+
+/** Every sign-in method; the keyless one shows only when Sim's OIDC issuer is available. */
+const AUTH_OPTIONS: ChipDropdownOption<AwsAuthType>[] = [
+  { value: 'oidc_role', label: 'IAM role (keyless, via Sim OIDC)' },
+  { value: 'access_keys', label: 'Access keys' },
+  { value: 'assume_role', label: 'Access keys that assume an IAM role' },
+]
 
 /** The trust policy a customer attaches to the role so it trusts exactly this credential. */
 function buildTrustPolicy(issuer: string, audience: string, subject: string, roleArn: string) {
@@ -154,16 +162,17 @@ function AwsAccountForm({
       ? buildTrustPolicy(keyless.trust.issuer, keyless.audience, keyless.trust.subject, roleArn)
       : null
   const action = credentialId ? 'Reconnect' : 'Add'
-  const authOptions = [
-    ...(keyless.available
-      ? [{ value: 'oidc_role', label: 'IAM role (keyless, via Sim OIDC)' }]
-      : []),
-    { value: 'access_keys', label: 'Access keys' },
-    { value: 'assume_role', label: 'Access keys that assume an IAM role' },
-  ]
+  const authOptions = keyless.available
+    ? AUTH_OPTIONS
+    : AUTH_OPTIONS.filter((option) => option.value !== 'oidc_role')
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={`${action} AWS credential`}>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle={`${action} AWS credential`}
+      dismissDisabled={isPending}
+    >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         {action} AWS credential
       </ChipModalHeader>
@@ -173,11 +182,11 @@ function AwsAccountForm({
           title='Authentication'
           value={authType}
           onChange={(value) => {
-            setSelectedAuthType(value as AwsAuthType)
+            setSelectedAuthType(value)
             clearError()
           }}
           options={authOptions}
-          placeholder='Choose how Sim signs in to AWS'
+          placeholder='Select sign-in method'
           required
           hint={AUTH_TYPE_HINTS[authType]}
         />
@@ -185,7 +194,7 @@ function AwsAccountForm({
         {authType === 'oidc_role' && (
           <KeylessTrustFields
             setup={keyless}
-            audienceHint='The IAM identity provider must list it as an audience.'
+            audienceHint='The IAM identity provider must list it as an audience'
           />
         )}
 
@@ -196,7 +205,7 @@ function AwsAccountForm({
               title='Access key ID'
               value={accessKeyId}
               onChange={edit(setAccessKeyId)}
-              placeholder='AKIA...'
+              placeholder='AKIA…'
               required
               autoComplete='off'
             />
@@ -206,7 +215,6 @@ function AwsAccountForm({
                   {...aria}
                   value={secretAccessKey}
                   onChange={edit(setSecretAccessKey)}
-                  placeholder='Enter the secret access key'
                   autoComplete='new-password'
                   data-lpignore='true'
                 />
@@ -222,7 +230,7 @@ function AwsAccountForm({
             value={stsRegion}
             onChange={edit(setStsRegion)}
             placeholder='us-east-1'
-            hint='Only needed for AWS GovCloud or China keys, e.g. us-gov-west-1 or cn-north-1.'
+            hint='Only needed for AWS GovCloud or China keys, e.g. us-gov-west-1 or cn-north-1'
             autoComplete='off'
           />
         )}
@@ -245,7 +253,6 @@ function AwsAccountForm({
             title='External ID'
             value={externalId}
             onChange={edit(setExternalId)}
-            placeholder='Optional, if the role requires one'
             autoComplete='off'
           />
         )}
@@ -254,14 +261,14 @@ function AwsAccountForm({
           <ChipModalField
             type='custom'
             title='Role trust policy'
-            hint='Enter the Role ARN first. In AWS, add the issuer above as an IAM identity provider with the policy’s aud value as its audience (if the provider exists, add the audience to it). Set this as the role’s trust policy, then grant the role the permissions your workflows need.'
+            hint="Enter the Role ARN first. In AWS, add the issuer above as an IAM identity provider with the policy's aud value as its audience (if the provider exists, add the audience to it). Set this as the role's trust policy, then grant the role the permissions your workflows need"
           >
             {(aria) => (
               <ChipTextarea
                 {...aria}
                 readOnly
                 value={trustPolicy}
-                className='min-h-[220px] font-mono text-xs'
+                className='min-h-55 font-mono text-caption'
                 spellCheck={false}
               />
             )}
@@ -280,7 +287,6 @@ function AwsAccountForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -300,7 +306,7 @@ function AwsAccountForm({
           },
         ]}
         primaryAction={{
-          label: isPending ? 'Verifying...' : `${action} credential`,
+          label: isPending ? 'Verifying…' : `${action} credential`,
           onClick: () => {
             if (!disabled) void submit({ config: buildConfig(), displayName, description })
           },

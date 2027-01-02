@@ -10,6 +10,8 @@ interface ToolbarButtonProps {
   shortcut?: string
   isActive?: boolean
   disabled?: boolean
+  /** Why the button is disabled, shown in its tooltip in place of the label. */
+  disabledReason?: string
   onClick: () => void
 }
 
@@ -21,6 +23,7 @@ export function ToolbarButton({
   shortcut,
   isActive,
   disabled,
+  disabledReason,
   onClick,
 }: ToolbarButtonProps) {
   return (
@@ -33,18 +36,25 @@ export function ToolbarButton({
           aria-label={label}
           aria-pressed={isActive}
           disabled={disabled}
+          disabledReason={disabledReason}
           onPointerDown={(event) => event.preventDefault()}
           onClick={onClick}
           className={cn(
-            'size-10 focus-visible:bg-[var(--surface-hover)] sm:size-[28px]',
+            'focus-visible:bg-[var(--surface-hover)] max-sm:size-10',
             !isActive && 'hover-hover:bg-[var(--surface-hover)]'
           )}
         >
-          <Icon className={iconSize === 'compact' ? 'size-[12px]' : 'size-[14px]'} />
+          <Icon className={iconSize === 'compact' ? 'size-3.5' : 'size-4'} />
         </Button>
       </Tooltip.Trigger>
       <Tooltip.Content>
-        {shortcut ? <Tooltip.Shortcut keys={shortcut}>{label}</Tooltip.Shortcut> : label}
+        {disabled && disabledReason ? (
+          disabledReason
+        ) : shortcut ? (
+          <Tooltip.Shortcut keys={shortcut}>{label}</Tooltip.Shortcut>
+        ) : (
+          label
+        )}
       </Tooltip.Content>
     </Tooltip.Root>
   )
@@ -52,5 +62,5 @@ export function ToolbarButton({
 
 /** Thin vertical separator between groups of {@link ToolbarButton}s. */
 export function ToolbarDivider() {
-  return <div className='mx-0.5 h-6 w-px bg-[var(--border)] sm:h-[18px]' />
+  return <div className='mx-0.5 h-6 w-px bg-[var(--border)] sm:h-4.5' />
 }

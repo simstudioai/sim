@@ -7631,7 +7631,6 @@
                             "hideDeployChatbot": false,
                             "allowedChatDeployAuthTypes": null,
                             "disablePersonalApiKeys": false,
-                            "disableLogExport": false,
                             "hideCostInfo": false,
                             "disableKnowledgeBaseCreation": false,
                             "disableKnowledgeBaseFileUpload": false,
@@ -7798,7 +7797,6 @@
                           "hideDeployChatbot": false,
                           "allowedChatDeployAuthTypes": null,
                           "disablePersonalApiKeys": false,
-                          "disableLogExport": false,
                           "hideCostInfo": false,
                           "disableKnowledgeBaseCreation": false,
                           "disableKnowledgeBaseFileUpload": false,
@@ -7965,7 +7963,6 @@
                           "hideDeployChatbot": false,
                           "allowedChatDeployAuthTypes": null,
                           "disablePersonalApiKeys": false,
-                          "disableLogExport": false,
                           "hideCostInfo": false,
                           "disableKnowledgeBaseCreation": false,
                           "disableKnowledgeBaseFileUpload": false,
@@ -8140,7 +8137,6 @@
                           "hideDeployChatbot": false,
                           "allowedChatDeployAuthTypes": null,
                           "disablePersonalApiKeys": false,
-                          "disableLogExport": false,
                           "hideCostInfo": false,
                           "disableKnowledgeBaseCreation": false,
                           "disableKnowledgeBaseFileUpload": false,
@@ -26372,10 +26368,6 @@
             "description": "Language of a code field.",
             "type": "string"
           },
-          "generationType": {
-            "description": "Kind of content AI assistance generates here.",
-            "type": "string"
-          },
           "serviceId": {
             "description": "OAuth service this credential field authenticates.",
             "type": "string"
@@ -28335,10 +28327,6 @@
                 "type": "boolean",
                 "description": "Prevent members from using personal API keys in this group's workspaces."
               },
-              "disableLogExport": {
-                "type": "boolean",
-                "description": "Prevent members from exporting logs."
-              },
               "hideCostInfo": {
                 "type": "boolean",
                 "description": "Prevent members from seeing cost and token usage."
@@ -28555,7 +28543,6 @@
               "hideDeployChatbot",
               "allowedChatDeployAuthTypes",
               "disablePersonalApiKeys",
-              "disableLogExport",
               "hideCostInfo",
               "disableKnowledgeBaseCreation",
               "disableKnowledgeBaseFileUpload",
@@ -28690,7 +28677,6 @@
                   "hideDeployChatbot": false,
                   "allowedChatDeployAuthTypes": null,
                   "disablePersonalApiKeys": false,
-                  "disableLogExport": false,
                   "hideCostInfo": false,
                   "disableKnowledgeBaseCreation": false,
                   "disableKnowledgeBaseFileUpload": false,
@@ -28774,7 +28760,6 @@
                 "hideDeployChatbot": false,
                 "allowedChatDeployAuthTypes": null,
                 "disablePersonalApiKeys": false,
-                "disableLogExport": false,
                 "hideCostInfo": false,
                 "disableKnowledgeBaseCreation": false,
                 "disableKnowledgeBaseFileUpload": false,
@@ -28975,10 +28960,6 @@
               "disablePersonalApiKeys": {
                 "type": "boolean",
                 "description": "Prevent members from using personal API keys in this group's workspaces."
-              },
-              "disableLogExport": {
-                "type": "boolean",
-                "description": "Prevent members from exporting logs."
               },
               "hideCostInfo": {
                 "type": "boolean",
@@ -29237,7 +29218,6 @@
                 "hideDeployChatbot": false,
                 "allowedChatDeployAuthTypes": null,
                 "disablePersonalApiKeys": false,
-                "disableLogExport": false,
                 "hideCostInfo": false,
                 "disableKnowledgeBaseCreation": false,
                 "disableKnowledgeBaseFileUpload": false,
@@ -29319,7 +29299,6 @@
                 "hideDeployChatbot": false,
                 "allowedChatDeployAuthTypes": null,
                 "disablePersonalApiKeys": false,
-                "disableLogExport": false,
                 "hideCostInfo": false,
                 "disableKnowledgeBaseCreation": false,
                 "disableKnowledgeBaseFileUpload": false,
@@ -29527,10 +29506,6 @@
               "disablePersonalApiKeys": {
                 "type": "boolean",
                 "description": "Prevent members from using personal API keys in this group's workspaces."
-              },
-              "disableLogExport": {
-                "type": "boolean",
-                "description": "Prevent members from exporting logs."
               },
               "hideCostInfo": {
                 "type": "boolean",
@@ -36248,10 +36223,6 @@
                     "type": "boolean",
                     "description": "Prevent members from using personal API keys in this group's workspaces."
                   },
-                  "disableLogExport": {
-                    "type": "boolean",
-                    "description": "Prevent members from exporting logs."
-                  },
                   "hideCostInfo": {
                     "type": "boolean",
                     "description": "Prevent members from seeing cost and token usage."
@@ -36468,7 +36439,6 @@
                   "hideDeployChatbot",
                   "allowedChatDeployAuthTypes",
                   "disablePersonalApiKeys",
-                  "disableLogExport",
                   "hideCostInfo",
                   "disableKnowledgeBaseCreation",
                   "disableKnowledgeBaseFileUpload",
@@ -37723,7 +37693,6 @@
                       "hideDeployMcp",
                       "hideDeployChatbot",
                       "disablePersonalApiKeys",
-                      "disableLogExport",
                       "hideCostInfo",
                       "disableKnowledgeBaseCreation",
                       "disableKnowledgeBaseFileUpload",
@@ -38149,7 +38118,6 @@
                       "hideDeployMcp",
                       "hideDeployChatbot",
                       "disablePersonalApiKeys",
-                      "disableLogExport",
                       "hideCostInfo",
                       "disableKnowledgeBaseCreation",
                       "disableKnowledgeBaseFileUpload",
@@ -38797,7 +38765,6 @@
                       "hideDeployMcp",
                       "hideDeployChatbot",
                       "disablePersonalApiKeys",
-                      "disableLogExport",
                       "hideCostInfo",
                       "disableKnowledgeBaseCreation",
                       "disableKnowledgeBaseFileUpload",
@@ -39330,7 +39297,6 @@
                       "hideDeployMcp",
                       "hideDeployChatbot",
                       "disablePersonalApiKeys",
-                      "disableLogExport",
                       "hideCostInfo",
                       "disableKnowledgeBaseCreation",
                       "disableKnowledgeBaseFileUpload",
@@ -39796,7 +39762,6 @@
                           "hideDeployMcp",
                           "hideDeployChatbot",
                           "disablePersonalApiKeys",
-                          "disableLogExport",
                           "hideCostInfo",
                           "disableKnowledgeBaseCreation",
                           "disableKnowledgeBaseFileUpload",
@@ -40288,7 +40253,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -40321,7 +40286,6 @@
                     "hideDeployChatbot",
                     "allowedChatDeployAuthTypes",
                     "disablePersonalApiKeys",
-                    "disableLogExport",
                     "hideCostInfo",
                     "disableKnowledgeBaseCreation",
                     "disableKnowledgeBaseFileUpload",
@@ -40718,7 +40682,6 @@
                           "hideDeployMcp",
                           "hideDeployChatbot",
                           "disablePersonalApiKeys",
-                          "disableLogExport",
                           "hideCostInfo",
                           "disableKnowledgeBaseCreation",
                           "disableKnowledgeBaseFileUpload",
@@ -41210,7 +41173,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -41243,7 +41206,6 @@
                     "hideDeployChatbot",
                     "allowedChatDeployAuthTypes",
                     "disablePersonalApiKeys",
-                    "disableLogExport",
                     "hideCostInfo",
                     "disableKnowledgeBaseCreation",
                     "disableKnowledgeBaseFileUpload",
@@ -41491,7 +41453,6 @@
                           "hideDeployMcp",
                           "hideDeployChatbot",
                           "disablePersonalApiKeys",
-                          "disableLogExport",
                           "hideCostInfo",
                           "disableKnowledgeBaseCreation",
                           "disableKnowledgeBaseFileUpload",
@@ -41983,7 +41944,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -42016,7 +41977,6 @@
                     "hideDeployChatbot",
                     "allowedChatDeployAuthTypes",
                     "disablePersonalApiKeys",
-                    "disableLogExport",
                     "hideCostInfo",
                     "disableKnowledgeBaseCreation",
                     "disableKnowledgeBaseFileUpload",
@@ -42316,7 +42276,6 @@
                           "hideDeployMcp",
                           "hideDeployChatbot",
                           "disablePersonalApiKeys",
-                          "disableLogExport",
                           "hideCostInfo",
                           "disableKnowledgeBaseCreation",
                           "disableKnowledgeBaseFileUpload",
@@ -42808,7 +42767,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -42841,7 +42800,6 @@
                     "hideDeployChatbot",
                     "allowedChatDeployAuthTypes",
                     "disablePersonalApiKeys",
-                    "disableLogExport",
                     "hideCostInfo",
                     "disableKnowledgeBaseCreation",
                     "disableKnowledgeBaseFileUpload",
@@ -44947,7 +44905,6 @@
                     "hideDeployChatbot",
                     "allowedChatDeployAuthTypes",
                     "disablePersonalApiKeys",
-                    "disableLogExport",
                     "hideCostInfo",
                     "disableKnowledgeBaseCreation",
                     "disableKnowledgeBaseFileUpload",

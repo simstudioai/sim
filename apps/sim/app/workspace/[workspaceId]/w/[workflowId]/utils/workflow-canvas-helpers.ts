@@ -142,16 +142,43 @@ export function getDescendantBlockIds(
 }
 
 /**
- * Checks if the currently focused element is an editable input.
- * Returns true if the user is typing in an input, textarea, or contenteditable element.
+ * Focus targets that keep these keys from the canvas: modal dialogs, text entry, widgets that
+ * use the keys themselves, and regions that opt out with `data-canvas-keys="off"`.
  */
-export function isInEditableElement(): boolean {
-  const activeElement = document.activeElement
-  return (
-    activeElement instanceof HTMLInputElement ||
-    activeElement instanceof HTMLTextAreaElement ||
-    activeElement?.hasAttribute('contenteditable') === true
-  )
+const NON_CANVAS_KEY_TARGETS = [
+  // Any dialog, modal or not: a floating panel or popover must never delete or paste blocks.
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]:not([contenteditable="false"])',
+  '.cm-editor',
+  '[role="textbox"]',
+  '[role="combobox"]',
+  '[role="slider"]',
+  '[role="spinbutton"]',
+  '[role="tablist"]',
+  '[role="tab"]',
+  '[role="radiogroup"]',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '[role="menuitem"]',
+  '[role="grid"]',
+  '[role="treegrid"]',
+  '[data-canvas-keys="off"]',
+].join(', ')
+
+/**
+ * Whether a keydown may reach the workflow canvas's window-level handlers (arrow navigation,
+ * delete, clipboard, undo/redo, auto layout): true unless focus is in a
+ * {@link NON_CANVAS_KEY_TARGETS} target, so focus left on a toolbar item, sidebar link, or
+ * button still drives the canvas.
+ */
+export function isCanvasKeyTarget(event: KeyboardEvent): boolean {
+  const target = event.target
+  if (!(target instanceof Element)) return true
+  return !target.closest(NON_CANVAS_KEY_TARGETS)
 }
 
 interface TriggerValidationResult {
@@ -162,29 +189,29 @@ interface TriggerValidationResult {
 /**
  * Validates that pasting/duplicating blocks won't violate constraints.
  * Checks both trigger constraints and single-instance block constraints.
- * Returns validation result with error message if invalid.
+ * Returns the reason when invalid; the caller's toast title names the action.
  */
 export function validateTriggerPaste(
   blocksToAdd: Array<{ type: string }>,
   existingBlocks: Record<string, BlockState>,
   action: 'paste' | 'duplicate'
 ): TriggerValidationResult {
+  const removeHint = action === 'paste' ? '. Remove the existing one first' : ''
   for (const block of blocksToAdd) {
     if (TriggerUtils.isAnyTriggerType(block.type)) {
       const issue = TriggerUtils.getTriggerAdditionIssue(existingBlocks, block.type)
       if (issue) {
-        const actionText = action === 'paste' ? 'paste' : 'duplicate'
         const message =
           issue.issue === 'legacy'
-            ? `Cannot ${actionText} trigger blocks when a legacy Start block exists.`
-            : `A workflow can only have one ${issue.triggerName} trigger block. ${action === 'paste' ? 'Please remove the existing one before pasting.' : 'Cannot duplicate.'}`
+            ? 'Remove the legacy Start block to add triggers'
+            : `A workflow can only have one ${issue.triggerName} trigger block${removeHint}`
         return { isValid: false, message }
       }
     }
 
     const singleInstanceIssue = TriggerUtils.getSingleInstanceBlockIssue(existingBlocks, block.type)
     if (singleInstanceIssue) {
-      const message = `A workflow can only have one ${singleInstanceIssue.blockName} block. ${action === 'paste' ? 'Please remove the existing one before pasting.' : 'Cannot duplicate.'}`
+      const message = `A workflow can only have one ${singleInstanceIssue.blockName} block${removeHint}`
       return { isValid: false, message }
     }
   }

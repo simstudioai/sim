@@ -11,21 +11,23 @@ export interface ToggleButtonProps {
 }
 
 /**
- * Toggle button component for terminal expand/collapse
+ * The terminal's expand/collapse toggle. It ends both terminal headers, so its glyph sits on the
+ * header's end line with the hover fill past it.
  */
 export const ToggleButton = memo(function ToggleButton({ isExpanded, onClick }: ToggleButtonProps) {
   return (
     <Button
-      variant='ghost'
-      iconPadding='md'
-      className='-m-1.5 max-md:size-11'
+      variant='quiet'
+      size='icon-sm'
+      edge='end'
+      mobileCompact
       onClick={onClick}
-      aria-label='Toggle terminal'
+      aria-label={isExpanded ? 'Hide logs' : 'Show logs'}
       aria-expanded={isExpanded}
     >
       <ChevronDown
         className={cn(
-          'size-[14px] shrink-0 transition-transform duration-100 motion-reduce:transition-none',
+          'size-3.5 shrink-0 transition-transform duration-100 motion-reduce:transition-none',
           !isExpanded && 'rotate-180'
         )}
       />

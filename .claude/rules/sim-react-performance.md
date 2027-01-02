@@ -9,7 +9,7 @@ paths:
 
 # React & Render Performance
 
-Behavior-preserving performance idioms for components, hooks, and hot render paths. These are safe defaults — apply them freely. For the render-causing *effect/state* anti-patterns (derived state in effects, effect chains, state synced to a prop), use the dedicated skills: `/you-might-not-need-an-effect`, `/you-might-not-need-state`, `/you-might-not-need-a-memo`, `/you-might-not-need-a-callback`. Those refactors change render timing — verify them against the running UI, never mass-apply blind.
+Behavior-preserving idioms for components, hooks, and hot render paths; apply them freely. For the render-causing *effect/state* anti-patterns (derived state in effects, effect chains, state synced to a prop), use the dedicated skills: `/you-might-not-need-an-effect`, `/you-might-not-need-state`, `/you-might-not-need-a-memo`, `/you-might-not-need-a-callback`. Those refactors change render timing — verify them against the running UI, never mass-apply blind.
 
 ## Lazy-init refs that hold objects
 
@@ -68,6 +68,8 @@ for (const child of columns) {
 }
 ```
 
+Depend downstream memos on the derived `Map`, not the raw array. A `.find` inside a sort comparator is O(n²·log n). When splitting one collection into several (`fileIds`/`folderIds`), partition in one `for…of` pushing into each bucket and return `{ a, b }` from a single `useMemo`, not one memo per bucket that each re-walks the source.
+
 Preserve `.find()`'s **first-match** semantics when duplicate keys are possible: `new Map(arr.map(...))` keeps the *last* entry, so guard with `if (!map.has(key))` when replacing a `.find()`. Skip this for tiny, cold arrays (a handful of items in an event handler) where the Map build costs more than it saves.
 
 ## Never mutate a shared array in place
@@ -82,7 +84,7 @@ return items.sort(compare)
 return [...items].sort(compare)
 ```
 
-**Do NOT use `toSorted()` / `toReversed()` / `with()` / `toSpliced()`.** They are ES2023 *runtime* methods — and a tsconfig `"lib": ["ES2023"]` only makes them **type-check**, it does not make them **run**. Next/SWC compiles syntax but does **not** polyfill prototype methods, and the default browserslist still includes browsers without them (`toSorted` landed in Safari 16 / iOS 16, so any device capped at iOS 15 throws `TypeError: x.toSorted is not a function` and crashes the page). The perf difference vs `[...arr].sort()` is negligible (both allocate one array), so the copy-then-sort form is used everywhere: whether a module reaches the browser is not visible from its path. Every tsconfig keeps `"lib"` at or below ES2022 so `tsc` rejects these at each call site on a typed receiver (and still accepts OpenTelemetry's `context.with`, which it tells apart by type); `check:utils` fails if a tsconfig raises `lib` past ES2022, which is how they shipped in #5340, and also matches `toSorted`/`toReversed`/`toSpliced` in source, since tsc accepts any method on an `any` receiver. `.with` on an `any` receiver is caught by neither, so type a parsed array before copying from it. Never raise it to make one type-check.
+**Never use `toSorted()` / `toReversed()` / `with()` / `toSpliced()`.** They are ES2023 runtime methods that Next/SWC does not polyfill, and the supported browsers include ones without them (iOS 15 throws `x.toSorted is not a function` and crashes the page). Use `[...arr].sort()`. Every tsconfig keeps `"lib"` at or below ES2022 so `tsc` rejects them on a typed receiver; never raise it. `check:utils` fails a tsconfig that raises it and matches `toSorted`/`toReversed`/`toSpliced` in source (tsc accepts any method on an `any` receiver). `.with` on an `any` receiver is caught by neither, so type a parsed array before copying from it.
 
 ## Run independent awaits in parallel
 
@@ -105,8 +107,8 @@ Org admins reach dozens of workspaces, so a request per workspace multiplies: a 
 workspace becomes hundreds of requests per load, and every navigation queues behind them.
 
 - **Read across workspaces with one org-scoped contract and use case**: only the workspaces the
-  caller can read, only the fields shown, paged and searched on the server. `check:source-conventions`
-  flags `useQueries` or `useSuspenseQueries` mapping a workspace list inline; a hoisted array or one query-running
+  caller can read, only the fields shown, paged and searched on the server. `check:react-query`
+  (`workspace-query-fanout`) flags `useQueries` or `useSuspenseQueries` mapping a workspace list inline; a hoisted array or one query-running
   component per workspace is caught only in review.
 - **Load on intent**: when the menu opens or its trigger is typed, and only the picked workspace
   when one is enough. Mount and autofocus are not intent.

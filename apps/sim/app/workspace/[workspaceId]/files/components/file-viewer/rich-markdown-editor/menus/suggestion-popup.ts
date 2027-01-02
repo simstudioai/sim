@@ -1,5 +1,6 @@
 import type { ForwardRefExoticComponent, PropsWithoutRef, RefAttributes } from 'react'
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
+import { isImeKeyEvent } from '@sim/emcn'
 import { ReactRenderer } from '@tiptap/react'
 import type { SuggestionOptions, SuggestionProps } from '@tiptap/suggestion'
 
@@ -94,7 +95,7 @@ export function createSuggestionPopupRenderer<P, H extends SuggestionListHandle>
         if (popup) positionPopup(popup, props.clientRect)
       },
       onKeyDown: (props) => {
-        if (props.event.isComposing) return false
+        if (isImeKeyEvent(props.event)) return false
         if (props.event.key === 'Escape') {
           teardown()
           return true

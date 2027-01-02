@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ChatContext } from '@/stores/panel'
 
 type CommitSubmission = () => undefined | false
@@ -73,14 +73,13 @@ export function useComposerSubmission({ scope, mode }: UseComposerSubmissionProp
         .then((commit) => {
           if (active.current !== result || !commit) return
           if (!unchanged()) {
-            toast.info('Your draft changed while the page was being read. Send again to continue.')
+            toast.info('Draft changed. Send again')
             return
           }
           if (commit() !== false) clear()
         })
         .catch((error: unknown) => {
-          if (active.current === result)
-            toast.error(getErrorMessage(error, 'Failed to attach the current page. Try again.'))
+          if (active.current === result) toastError("Couldn't attach current page", error)
         })
         .finally(() => {
           if (active.current === result) {

@@ -24,9 +24,9 @@ In Sim Desktop, Chat can work with local files, websites, terminal sessions, and
 
 If Sim can’t complete a task, check its permission on this Mac:
 
-- **Read a local file.** Review approved folders under **File → Folder Access…**. You can grant access to one folder without enabling **Full file access**.
-- **Use a website.** Turn on **Let Chat browse the web** in **Settings → Browser** and sign in to the site in Sim’s built-in browser.
-- **Run a command.** Turn on **Let Chat run commands** in **Settings → Terminal**.
+- **Read a local file.** Review approved folders in **Settings → Desktop → Allowed folders**. You can grant access to one folder without enabling **Full file access**.
+- **Use a website.** Turn on **Web browsing** in **Settings → Browser** and sign in to the site in Sim’s built-in browser.
+- **Run a command.** Turn on **Run commands** in **Settings → Desktop → Terminal**.
 - **Control a Mac app.** Turn on **Computer Use** in **Settings → Desktop**. See [Native Mac-app control](#native-mac-app-control).
 
 ## Download and requirements
@@ -104,20 +104,20 @@ The app has its own session. Signing out of the app does not sign you out of Sim
 
 | Capability | Behavior |
 | --- | --- |
-| **Browser** | Open websites in tabs with their own sessions and saved passwords. Chat can use the sites you sign into here. |
+| **Browser** | Open websites in tabs with their own sessions and saved passwords. Chat can use the sites you sign into here. Home's **Recently visited** shows the sites you opened here last; deleting cookies in **Settings → Browser** clears it. |
 | **Terminal** | Open local shell sessions beside Chat. Chat can run commands in those sessions; tmux and shell integration are supported. |
 | **Local file tools** | Read and search folders you approve, import files, and use authorized files in browser uploads. |
 | **Notifications** | Get notified when Chat finishes a response; click to open the chat. Errors and turns with queued follow-ups don't notify. |
-| **Control Center** | Open recent chats from Sim's menu-bar icon. |
-| **Launch at login** | Open Sim when you sign in to your Mac. The app reopens where you left off. |
+| **Show Sim in the menu bar** | Open recent chats from Sim's menu-bar icon. |
+| **Launch Sim at login** | Open Sim when you sign in to your Mac. The app reopens where you left off. |
 
 In Browser, Chat can't use your Sim account's own pages, such as settings. On Sim's address it can use shared files, deployed chats, and the public website, and read workspace files.
 
-Browser and Terminal are enabled by default. Turn them off with **Let Chat browse the web** or **Let Chat run commands** in their Settings sections.
+Browser and Terminal are enabled by default. Turn them off with **Web browsing** in **Settings → Browser** or **Run commands** in **Settings → Desktop → Terminal**.
 
 ### Local file access
 
-By default, local file tools ask for folder access when they need an unapproved path. A selected-folder grant is scoped to that folder, read-only through the filesystem tool interface, and revocable. Use **File → Folder Access…** to manage selected folders.
+By default, local file tools ask for folder access when they need an unapproved path. A selected-folder grant is scoped to that folder, read-only through the filesystem tool interface, and revocable. Add, show, or forget selected folders in **Settings → Desktop → Allowed folders**.
 
 **Full file access** in **Settings → Desktop** is off by default. Enabling it lets local file tools access files without individual folder approvals.
 
@@ -134,7 +134,7 @@ To turn it on:
 1. Turn **Use apps on this Mac** to **On**.
 2. Select **Allow** next to **Accessibility** (app interaction) and **Screen Recording** (screenshots), grant them in System Settings, then return to Sim.
 
-Sim can then use any app except terminals and scripting apps (Script Editor, Automator, Shortcuts), password managers, and macOS System Settings (and Sim itself); shell work goes through **Terminal** access instead. To approve each app the first time Sim uses it, turn on **Ask before using a new app**; Sim then offers **Allow for This Task**, **Always Allow**, or **Cancel**.
+Sim can then use any app except terminals and scripting apps (Script Editor, Automator, Shortcuts), password managers, and macOS System Settings (and Sim itself); shell work goes through **Terminal** access instead. To approve each app the first time Sim uses it, turn on **Ask before using a new app**; Sim then offers **Allow for this task**, **Always allow**, or **Cancel**.
 
 Sim reads app windows and acts through clicks, typing, keyboard shortcuts, scrolling, and accessibility controls. Some actions bring the app to the foreground. Screenshots and app content are sent to your Sim deployment and model.
 
@@ -144,19 +144,19 @@ Remove a saved app approval with **Revoke** under **Approved apps**. Signing out
 
 ### Terminal access
 
-Terminal commands run with your macOS account's permissions and can change files outside your approved folders; folder grants don't confine the shell. Turn off **Let Chat run commands** in **Settings → Terminal** to remove this capability.
+Terminal commands run with your macOS account's permissions and can change files outside your approved folders; folder grants don't confine the shell. Turn off **Run commands** in **Settings → Desktop → Terminal** to remove this capability.
 
 With tool approvals on, Chat waits for your approval before running a command unless you've auto-allowed the tool. Noninteractive runs don't wait for approval.
 
 ## Meetings
 
-Sim Desktop transcribes a call from your Mac without joining it, so the call app doesn't show the others that it's being recorded. Organization Admins choose how they're told under **Settings → Meetings → Let others in the call know before recording**:
+Sim Desktop transcribes a call from your Mac without joining it, so the call app doesn't show the others that it's being recorded. Organization Admins choose how they're told under **Settings → Meetings → Recording notice**:
 
 | Choice | Behavior |
 | --- | --- |
 | **Off** | Recording starts right away. |
 | **Remind the person recording** | Before recording starts, Sim asks you to tell everyone. **Copy notice** copies a short notice to paste into the call chat. This is the default. |
-| **Post a notice in the call chat** | Sim posts the notice in the Zoom, Microsoft Teams, or Google Meet chat before recording starts. If it can't, such as when the call's chat can't be found or Sim doesn't have Accessibility access, it asks you to tell everyone instead. The meeting's owner sees where the notice was posted. Not offered everywhere yet, and it needs a current Sim Desktop; on an older one, Sim reminds the person recording instead. |
+| **Post a notice in the call chat** | Sim posts the notice in the Zoom, Microsoft Teams, or Google Meet chat before recording starts. If it can't, such as when the call's chat can't be found or Sim doesn't have Accessibility access, it asks you to tell everyone instead. The meeting's owner sees where the notice was posted. Shown only where your deployment offers it. On an older Sim Desktop, Sim reminds the person recording instead. |
 
 Sim never speaks or posts in your meeting, except this notice when your Admin turns it on.
 
@@ -167,47 +167,39 @@ Sim doesn't ask each person in the call to agree. If your organization needs tha
 
 ## Settings
 
-The **Desktop**, **Browser**, and **Terminal** sections of **Settings** appear only in the app and apply to this Mac.
+The **Desktop** and **Browser** sections of **Settings** appear only in the app and apply to this Mac.
 
 ### Desktop
 
 | Setting | Behavior |
 | --- | --- |
 | **Launch Sim at login** | Start Sim when you sign in to macOS. Off by default. |
-| **Prevent sleep while a chat is running** | Keep the Mac awake during Chat activity. On by default. |
-| **Show Sim in Control Center** | Show Sim's menu-bar icon and recent chats. |
-| **Quick chat shortcut** | Choose a global shortcut that opens a quick chat window. |
+| **Prevent sleep while a chat is running** | Keep the Mac awake while a chat is running. On by default. |
+| **Show Sim in the menu bar** | Show Sim's menu-bar icon and recent chats. |
 | **Automatically download updates** | Download available updates in the background. |
+| **Quick chat shortcut** | Choose a global shortcut that opens a quick chat window. |
 | **Full file access** | Allow local file tools to access files without individual folder approvals. Off by default. |
-| **Enable desktop notifications** | Enable completion notifications. |
+| **Allowed folders** | Add a folder, show one in Finder, or forget one. |
+| **Run commands** | Let Chat run commands in Terminal. On by default. |
+| **Enable desktop notifications** | Notify you when a chat or run needs you. |
 | **Play notification sounds** | Play a sound with notifications. |
-| **Notify only when Sim isn't focused** | Suppress completion notifications while you are working in Sim. |
+| **Notify only when Sim isn't focused** | Notify only when Sim isn't the focused app. |
 
 It also shows the installed version and any update waiting for a restart.
 
 ### Browser
 
-<Image
-  src="/static/docs-captures/browser-settings.webp"
-  alt="Browser settings with web access, search suggestions, theme, and zoom controls"
-  width={1640}
-  height={560}
-  variant="overview"
-  background="san-francisco"
-/>
-
 | Setting or action | Behavior |
 | --- | --- |
-| **Let Chat browse the web** | Enable or disable the built-in browser. |
-| **Search suggestions** | Send address-bar typing to Google for live completions. |
-| **Theme**, **Default zoom** | Set the browser's appearance and page zoom. |
+| **Web browsing** | Let Chat browse the web in the built-in browser. |
+| **Search suggestions** | Sends what you type in the address bar to Google. |
 | **Download location** | Choose where browser downloads are saved. |
-| **Passwords** | Manage saved browser passwords. |
+| **Saved passwords** | Manage saved browser passwords. |
 | **Browsing data** | Clear cookies, site data, and cached images and files. |
 
 ### Terminal
 
-**Let Chat run commands** turns Terminal on or off. **Theme** and **Default zoom** set its appearance.
+**Run commands** in **Settings → Desktop** turns Terminal on or off. The browser and Terminal follow Sim's theme, and `Cmd` + `0` / `+` / `-` zooms whichever one has focus.
 
 ## Keyboard shortcuts
 
@@ -235,7 +227,7 @@ When Browser or Terminal is focused:
 | `Cmd` + `1`–`8` | Jump to that tab |
 | `Cmd` + `9` | Jump to the last tab |
 
-In Browser, `Cmd` + `L` focuses the address bar and `Cmd` + `F` finds on the page. With Sim focused, `Cmd` + `L` opens Logs.
+In Browser, `Cmd` + `L` focuses the address bar, `Cmd` + `F` finds on the page, and `Cmd` + `E` asks Sim about the page. With Sim focused, `Cmd` + `L` opens Logs. In Terminal, `Cmd` + `K` clears the screen.
 
 ## Updates
 

@@ -5,7 +5,7 @@ description: Compare organization credit usage with workflow performance and rec
 
 Insights shows credit usage by source, member, workspace, and model, alongside workflow and Chat activity and Sim Search requests.
 
-Organization owners and **Admins** open **Settings → Organization → Insights**; other members can't see organization usage, including their own. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
+Organization owners and **Admins** open **Settings → Insights**; other members can't see organization usage, including their own. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
 
 ## Choose a period
 
@@ -13,7 +13,7 @@ Organization owners and **Admins** open **Settings → Organization → Insights
 | --- | --- |
 | **Current period** | Organization's current billing period. |
 | **Previous period** | Immediately preceding billing period. |
-| **Last 7 days** / **Last 30 days** | Rolling window ending now. |
+| **Past 7 days** / **Past 30 days** | Rolling window ending now. |
 | **Custom range** | Selected dates, up to 92 days. |
 
 The period applies to every tab. The **Usage heatmap** always shows the last 365 days.
@@ -67,11 +67,11 @@ Each charge has one source.
 | **Sim Chat** | Chat panel, API agent calls, and email Inbox usage, combined. |
 | **Agent block** | The **Sim Chat** workflow block, metered separately from its workflow (`mothership_block` in the CSV). The ordinary Agent block counts under **Workflow**. |
 | **Knowledge Base** | Upload/connector embedding and semantic search. |
-| **Wand** | Inline AI generation in editors. |
 | **Enrichment** | Table enrichment. |
 | **Voice input** | Voice sessions. |
 | **Voice output** | Spoken responses in deployed chats. |
 | **API tool call** | Tool calls through the tool API, outside a workflow run, that use hosted keys or other services Sim pays for, such as models, web search, and enrichments. |
+| **Wand** | Retired source visible in historical periods. |
 | **Sim Chat (MCP)** | Retired source visible in historical periods. |
 
 A workflow that uses the Sim Chat block has charges under both **Workflow** and **Agent block**; neither is counted twice. Chat panel, API agent, and Inbox charges can't be told apart by source.

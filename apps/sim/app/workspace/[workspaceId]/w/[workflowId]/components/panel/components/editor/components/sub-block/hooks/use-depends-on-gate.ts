@@ -10,12 +10,15 @@ import {
   parseDependsOn,
   resolveDependencyValue,
 } from '@/lib/workflows/subblocks/visibility'
+import { useDependencyBlockType } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-dependency-block-type'
 import { getBlock } from '@/blocks/registry'
 import type { SubBlockConfig } from '@/blocks/types'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
-import { useDependencyBlockType } from './use-dependency-block-type'
+
+/** Names an any-of dependency group: `Set Account or Token first`. */
+const ANY_OF_LIST = new Intl.ListFormat('en', { type: 'disjunction' })
 
 /**
  * Centralized dependsOn gating for sub-block components.
@@ -26,7 +29,13 @@ import { useDependencyBlockType } from './use-dependency-block-type'
 export function useDependsOnGate(
   blockId: string,
   subBlock: SubBlockConfig,
-  opts?: { disabled?: boolean; isPreview?: boolean; previewContextValues?: Record<string, any> }
+  opts?: {
+    disabled?: boolean
+    /** Why `disabled` is set (a lock, the connection pause); returned as `disabledReason`. */
+    disabledReason?: string
+    isPreview?: boolean
+    previewContextValues?: Record<string, any>
+  }
 ) {
   const disabledProp = opts?.disabled ?? false
   const isPreview = opts?.isPreview ?? false
@@ -135,7 +144,23 @@ export function useDependsOnGate(
 
   const finalDisabled = disabledProp || isPreview || blocked
 
+  let disabledReason: string | undefined
+  if (disabledProp) {
+    disabledReason = opts?.disabledReason
+  } else if (blocked) {
+    const titleOf = (key: string) =>
+      blockConfig?.subBlocks.find((sb) => sb.id === key || sb.canonicalParamId === key)?.title
+    const missingAllKey = allFields.find((key) => !isNonEmptyValue(dependencyValuesMap[key]))
+    const missingKeys = missingAllKey !== undefined ? [missingAllKey] : anyFields
+    const titles = missingKeys.map(titleOf).filter((title): title is string => Boolean(title))
+    disabledReason =
+      titles.length > 0 && titles.length === missingKeys.length
+        ? `Set ${ANY_OF_LIST.format([...new Set(titles)])} first`
+        : 'Fill in required fields above first'
+  }
+
   return {
+    disabledReason,
     dependsOn,
     depsSatisfied,
     blocked,

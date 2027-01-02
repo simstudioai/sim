@@ -1,53 +1,40 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
-import { Button, cn, Popover, PopoverContent, PopoverItem, PopoverTrigger } from '@sim/emcn'
-import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  focusRingClass,
+} from '@sim/emcn'
+import { ChevronDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import { isEqual } from 'es-toolkit'
-import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { EnvVarDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/env-var-dropdown'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
+import { TextareaResizeGrip } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/textarea-resize-grip'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
-import type { WandControlHandlers } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/sub-block'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
-import { useWand } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand'
 import type { SubBlockConfig } from '@/blocks/types'
 
 const MIN_TEXTAREA_HEIGHT_PX = 80
 const MAX_TEXTAREA_HEIGHT_PX = 320
 
-/** Pattern to match complete message objects in JSON */
-const COMPLETE_MESSAGE_PATTERN =
-  /"role"\s*:\s*"(system|user|assistant)"[^}]*"content"\s*:\s*"((?:[^"\\]|\\.)*)"/g
+const MESSAGE_ROLES = ['system', 'user', 'assistant'] as const
+type MessageRole = (typeof MESSAGE_ROLES)[number]
 
-/** Pattern to match incomplete content at end of buffer */
-const INCOMPLETE_CONTENT_PATTERN = /"content"\s*:\s*"((?:[^"\\]|\\.)*)$/
+const isMessageRole = (value: string): value is MessageRole =>
+  (MESSAGE_ROLES as readonly string[]).includes(value)
 
-/** Pattern to match role before content */
-const ROLE_BEFORE_CONTENT_PATTERN = /"role"\s*:\s*"(system|user|assistant)"[^{]*$/
-
-/**
- * Unescapes JSON string content
- */
-const unescapeContent = (str: string): string =>
-  str.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\')
-
-/**
- * Interface for individual message in the messages array
- */
 interface Message {
-  role: 'system' | 'user' | 'assistant'
+  role: MessageRole
   content: string
 }
 
@@ -67,8 +54,6 @@ interface MessagesInputProps {
   previewValue?: Message[] | null
   /** Whether the input is disabled */
   disabled?: boolean
-  /** Ref to expose wand control handlers to parent */
-  wandControlRef?: React.MutableRefObject<WandControlHandlers | null>
 }
 
 /**
@@ -86,14 +71,13 @@ export function MessagesInput({
   isPreview = false,
   previewValue,
   disabled = false,
-  wandControlRef,
 }: MessagesInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const [messages, setMessages] = useSubBlockValue<Message[]>(blockId, subBlockId, false)
+  const rowEditing = useCardRowEditing(isPreview, isPreview || disabled)
   const [localMessages, setLocalMessages] = useState<Message[]>([{ role: 'user', content: '' }])
   const messageIdsRef = useRef<string[]>([generateShortId()])
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
-  const [openPopoverIndex, setOpenPopoverIndex] = useState<number | null>(null)
   const subBlockInput = useSubBlockInput({
     blockId,
     subBlockId,
@@ -101,151 +85,6 @@ export function MessagesInput({
     isPreview,
     disabled,
   })
-
-  /**
-   * Gets the current messages as JSON string for wand context
-   */
-  const getMessagesJson = useCallback((): string => {
-    if (localMessages.length === 0) return ''
-    // Filter out empty messages for cleaner context
-    const nonEmptyMessages = localMessages.filter((m) => m.content.trim() !== '')
-    if (nonEmptyMessages.length === 0) return ''
-    return JSON.stringify(nonEmptyMessages, null, 2)
-  }, [localMessages])
-
-  /**
-   * Streaming buffer for accumulating JSON content
-   */
-  const streamBufferRef = useRef<string>('')
-
-  /**
-   * Parses and validates messages from JSON content
-   */
-  const parseMessages = useCallback((content: string): Message[] | null => {
-    try {
-      const parsed = JSON.parse(content)
-      if (Array.isArray(parsed)) {
-        const validMessages: Message[] = parsed
-          .filter(
-            (m): m is { role: string; content: string } =>
-              typeof m === 'object' &&
-              m !== null &&
-              typeof m.role === 'string' &&
-              typeof m.content === 'string'
-          )
-          .map((m) => ({
-            role: (['system', 'user', 'assistant'].includes(m.role)
-              ? m.role
-              : 'user') as Message['role'],
-            content: m.content,
-          }))
-        return validMessages.length > 0 ? validMessages : null
-      }
-    } catch {
-      // Parsing failed
-    }
-    return null
-  }, [])
-
-  /**
-   * Extracts messages from streaming JSON buffer
-   * Uses simple pattern matching for efficiency
-   */
-  const extractStreamingMessages = useCallback(
-    (buffer: string): Message[] => {
-      // Try complete JSON parse first
-      const complete = parseMessages(buffer)
-      if (complete) return complete
-
-      const result: Message[] = []
-
-      // Reset regex lastIndex for global pattern
-      COMPLETE_MESSAGE_PATTERN.lastIndex = 0
-      let match
-      while ((match = COMPLETE_MESSAGE_PATTERN.exec(buffer)) !== null) {
-        result.push({ role: match[1] as Message['role'], content: unescapeContent(match[2]) })
-      }
-
-      // Check for incomplete message at end (content still streaming)
-      const lastContentIdx = buffer.lastIndexOf('"content"')
-      if (lastContentIdx !== -1) {
-        const tail = buffer.slice(lastContentIdx)
-        const incomplete = tail.match(INCOMPLETE_CONTENT_PATTERN)
-        if (incomplete) {
-          const head = buffer.slice(0, lastContentIdx)
-          const roleMatch = head.match(ROLE_BEFORE_CONTENT_PATTERN)
-          if (roleMatch) {
-            const content = unescapeContent(incomplete[1])
-            // Only add if not duplicate of last complete message
-            if (result.length === 0 || result[result.length - 1].content !== content) {
-              result.push({ role: roleMatch[1] as Message['role'], content })
-            }
-          }
-        }
-      }
-
-      return result
-    },
-    [parseMessages]
-  )
-
-  /**
-   * Wand hook for AI-assisted content generation
-   */
-  const { workspaceId } = useWorkflowScope()
-  const wandHook = useWand({
-    workspaceId,
-    wandConfig: config.wandConfig,
-    currentValue: getMessagesJson(),
-    onStreamStart: () => {
-      streamBufferRef.current = ''
-      messageIdsRef.current = [generateShortId()]
-      setLocalMessages([{ role: 'system', content: '' }])
-    },
-    onStreamChunk: (chunk) => {
-      streamBufferRef.current += chunk
-      const extracted = extractStreamingMessages(streamBufferRef.current)
-      if (extracted.length > 0) {
-        while (messageIdsRef.current.length < extracted.length) {
-          messageIdsRef.current.push(generateShortId())
-        }
-        messageIdsRef.current = messageIdsRef.current.slice(0, extracted.length)
-        setLocalMessages(extracted)
-      }
-    },
-    onGeneratedContent: (content) => {
-      const validMessages = parseMessages(content)
-      if (validMessages) {
-        messageIdsRef.current = validMessages.map(() => generateShortId())
-        setLocalMessages(validMessages)
-        setMessages(validMessages)
-      } else {
-        // Fallback: treat as raw system prompt
-        const trimmed = content.trim()
-        if (trimmed) {
-          const fallback: Message[] = [{ role: 'system', content: trimmed }]
-          messageIdsRef.current = [generateShortId()]
-          setLocalMessages(fallback)
-          setMessages(fallback)
-        }
-      }
-    },
-  })
-
-  /**
-   * Expose wand control handlers to parent via ref
-   */
-  useImperativeHandle(
-    wandControlRef,
-    () => ({
-      onWandTrigger: (prompt: string) => {
-        wandHook.generateStream({ prompt })
-      },
-      isWandActive: wandHook.isPromptVisible,
-      isWandStreaming: wandHook.isStreaming,
-    }),
-    [wandHook]
-  )
 
   const localMessagesRef = useRef(localMessages)
   localMessagesRef.current = localMessages
@@ -277,12 +116,6 @@ export function MessagesInput({
   const overlayRefs = useRef<Record<string, HTMLDivElement | null>>({})
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
   const userResizedRef = useRef<Record<string, boolean>>({})
-  const isResizingRef = useRef(false)
-  const resizeStateRef = useRef<{
-    fieldId: string
-    startY: number
-    startHeight: number
-  } | null>(null)
 
   /**
    * Updates a specific message's content
@@ -306,7 +139,7 @@ export function MessagesInput({
    * Updates a specific message's role
    */
   const updateMessageRole = useCallback(
-    (index: number, role: 'system' | 'user' | 'assistant') => {
+    (index: number, role: MessageRole) => {
       if (isPreview || disabled) return
 
       const updatedMessages = [...localMessages]
@@ -458,64 +291,32 @@ export function MessagesInput({
     [syncOverlay]
   )
 
-  const handleResizeStart = useCallback(
-    (fieldId: string, e: React.MouseEvent<HTMLDivElement>) => {
-      e.preventDefault()
-      e.stopPropagation()
+  const getFieldHeight = (fieldId: string) => {
+    const textarea = textareaRefs.current[fieldId]
+    return textarea?.offsetHeight || textarea?.scrollHeight || MIN_TEXTAREA_HEIGHT_PX
+  }
 
-      const textarea = textareaRefs.current[fieldId]
-      if (!textarea) return
+  const resizeField = (fieldId: string, nextHeight: number) => {
+    const textarea = textareaRefs.current[fieldId]
+    const overlay = overlayRefs.current[fieldId]
 
-      const startHeight = textarea.offsetHeight || textarea.scrollHeight || MIN_TEXTAREA_HEIGHT_PX
+    if (textarea) {
+      textarea.style.height = `${nextHeight}px`
+    }
 
-      isResizingRef.current = true
-      resizeStateRef.current = {
-        fieldId,
-        startY: e.clientY,
-        startHeight,
+    if (overlay) {
+      overlay.style.height = `${nextHeight}px`
+      if (textarea) {
+        overlay.scrollTop = textarea.scrollTop
+        overlay.scrollLeft = textarea.scrollLeft
       }
+    }
+  }
 
-      const handleMouseMove = (moveEvent: MouseEvent) => {
-        if (!isResizingRef.current || !resizeStateRef.current) return
-
-        const { fieldId: activeFieldId, startY, startHeight } = resizeStateRef.current
-        const deltaY = moveEvent.clientY - startY
-        const nextHeight = Math.max(MIN_TEXTAREA_HEIGHT_PX, startHeight + deltaY)
-
-        const activeTextarea = textareaRefs.current[activeFieldId]
-        const overlay = overlayRefs.current[activeFieldId]
-
-        if (activeTextarea) {
-          activeTextarea.style.height = `${nextHeight}px`
-        }
-
-        if (overlay) {
-          overlay.style.height = `${nextHeight}px`
-          if (activeTextarea) {
-            overlay.scrollTop = activeTextarea.scrollTop
-            overlay.scrollLeft = activeTextarea.scrollLeft
-          }
-        }
-      }
-
-      const handleMouseUp = () => {
-        if (resizeStateRef.current) {
-          const { fieldId: activeFieldId } = resizeStateRef.current
-          userResizedRef.current[activeFieldId] = true
-          syncOverlay(activeFieldId)
-        }
-
-        isResizingRef.current = false
-        resizeStateRef.current = null
-        document.removeEventListener('mousemove', handleMouseMove)
-        document.removeEventListener('mouseup', handleMouseUp)
-      }
-
-      document.addEventListener('mousemove', handleMouseMove)
-      document.addEventListener('mouseup', handleMouseUp)
-    },
-    [syncOverlay]
-  )
+  const finishFieldResize = (fieldId: string) => {
+    userResizedRef.current[fieldId] = true
+    syncOverlay(fieldId)
+  }
 
   useLayoutEffect(() => {
     currentMessages.forEach((_, index) => {
@@ -551,8 +352,8 @@ export function MessagesInput({
         <div
           key={messageIdsRef.current[index] ?? `fallback-${index}`}
           className={cn(
-            'relative flex w-full flex-col rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] transition-colors dark:bg-[var(--surface-5)]',
-            disabled && 'opacity-50'
+            'relative flex w-full flex-col rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] transition-colors',
+            disabled && 'opacity-40'
           )}
         >
           {(() => {
@@ -605,107 +406,72 @@ export function MessagesInput({
                     }
                   }}
                 >
-                  <Popover
-                    open={openPopoverIndex === index}
-                    onOpenChange={(open) => setOpenPopoverIndex(open ? index : null)}
-                    colorScheme='inverted'
-                  >
-                    <PopoverTrigger asChild>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild disabled={isPreview || disabled}>
                       <button
                         type='button'
-                        disabled={isPreview || disabled}
                         className={cn(
-                          'group -my-1 -ml-1.5 flex items-center gap-1 rounded px-1.5 py-1 text-small leading-none text-[var(--text-primary)] transition-colors hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-secondary)]',
-                          (isPreview || disabled) &&
-                            'cursor-default hover-hover:bg-transparent hover-hover:text-[var(--text-primary)]'
+                          'group -my-1 -ml-1.5 flex items-center gap-1 rounded-md px-1.5 py-1 text-control leading-none text-[var(--text-primary)] transition-colors hover-hover:bg-[var(--surface-hover)]',
+                          focusRingClass,
+                          (isPreview || disabled) && 'cursor-default hover-hover:bg-transparent'
                         )}
-                        onClick={(e) => e.stopPropagation()}
-                        aria-label='Select message role'
+                        aria-label='Message role'
                       >
                         {formatRole(message.role)}
                         {!isPreview && !disabled && (
-                          <ChevronDown
-                            className={cn(
-                              'size-3 shrink-0 transition-transform duration-100',
-                              openPopoverIndex === index && 'rotate-180'
-                            )}
-                          />
+                          <ChevronDown className='size-3.5 shrink-0 transition-transform duration-100 group-data-[state=open]:rotate-180' />
                         )}
                       </button>
-                    </PopoverTrigger>
-                    <PopoverContent minWidth={140} align='start'>
-                      <div className='flex flex-col gap-0.5'>
-                        {(['system', 'user', 'assistant'] as const).map((role) => (
-                          <PopoverItem
-                            key={role}
-                            active={message.role === role}
-                            onClick={() => {
-                              updateMessageRole(index, role)
-                              setOpenPopoverIndex(null)
-                            }}
-                          >
-                            <span>{formatRole(role)}</span>
-                          </PopoverItem>
-                        ))}
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-
-                  {!isPreview && !disabled && (
-                    <div className='flex items-center'>
-                      {currentMessages.length > 1 && (
-                        <>
-                          <Button
-                            variant='ghost'
-                            onClick={(e: React.MouseEvent) => {
-                              e.stopPropagation()
-                              deleteMessage(index)
-                            }}
-                            disabled={disabled}
-                            className='-my-1 -mr-1 size-6 p-0'
-                            aria-label='Delete message'
-                          >
-                            <Trash className='size-3' />
-                          </Button>
-                          <Button
-                            variant='ghost'
-                            onClick={(e: React.MouseEvent) => {
-                              e.stopPropagation()
-                              moveMessageUp(index)
-                            }}
-                            disabled={disabled || index === 0}
-                            className='-my-1 -mr-1 size-6 p-0'
-                            aria-label='Move message up'
-                          >
-                            <ChevronUp className='size-3' />
-                          </Button>
-                          <Button
-                            variant='ghost'
-                            onClick={(e: React.MouseEvent) => {
-                              e.stopPropagation()
-                              moveMessageDown(index)
-                            }}
-                            disabled={disabled || index === currentMessages.length - 1}
-                            className='-my-1 -mr-1 size-6 p-0'
-                            aria-label='Move message down'
-                          >
-                            <ChevronDown className='size-3' />
-                          </Button>
-                        </>
-                      )}
-                      <Button
-                        variant='ghost'
-                        onClick={(e: React.MouseEvent) => {
-                          e.stopPropagation()
-                          addMessageAfter(index)
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align='start'>
+                      <DropdownMenuRadioGroup
+                        value={message.role}
+                        onValueChange={(role) => {
+                          if (isMessageRole(role)) updateMessageRole(index, role)
                         }}
-                        disabled={disabled}
-                        className='-my-1 -mr-1.5 size-6 p-0'
-                        aria-label='Add message below'
                       >
-                        <Plus className='size-3.5' />
-                      </Button>
-                    </div>
+                        {MESSAGE_ROLES.map((role) => (
+                          <DropdownMenuRadioItem key={role} value={role}>
+                            {formatRole(role)}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  {!rowEditing.hidden && (
+                    <CardRowActions
+                      blockedReason={rowEditing.blockedReason}
+                      actions={[
+                        {
+                          label: 'Add message below',
+                          icon: Plus,
+                          onClick: () => addMessageAfter(index),
+                        },
+                        {
+                          label: 'Move up',
+                          icon: ChevronUp,
+                          onClick: () => moveMessageUp(index),
+                          disabled: index === 0,
+                          disabledReason: 'Already first',
+                        },
+                        {
+                          label: 'Move down',
+                          icon: ChevronDown,
+                          onClick: () => moveMessageDown(index),
+                          disabled: index === currentMessages.length - 1,
+                          disabledReason: 'Already last',
+                        },
+                        {
+                          label: 'Delete message',
+                          icon: Trash,
+                          onClick: () => deleteMessage(index),
+                          disabled: currentMessages.length <= 1,
+                          disabledReason: 'At least one message is required',
+                          destructive: true,
+                        },
+                      ]}
+                    />
                   )}
                 </div>
 
@@ -715,9 +481,9 @@ export function MessagesInput({
                     ref={(el) => {
                       textareaRefs.current[fieldId] = el
                     }}
-                    className='relative z-[2] m-0 box-border h-auto min-h-[80px] w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-[1.5] [letter-spacing:inherit] break-words whitespace-pre-wrap text-transparent caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus:outline-hidden focus-visible:outline-hidden disabled:cursor-not-allowed [&::-webkit-scrollbar]:hidden'
-                    placeholder='Enter message content...'
+                    className='relative z-2 m-0 box-border h-auto min-h-20 w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-5.25 [letter-spacing:inherit] break-words whitespace-pre-wrap text-transparent caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] focus:outline-hidden focus-visible:outline-hidden disabled:cursor-not-allowed [&::-webkit-scrollbar]:hidden'
                     value={message.content}
+                    aria-label={`${formatRole(message.role)} message ${index + 1}`}
                     onChange={fieldHandlers.onChange}
                     onKeyDown={(e) => {
                       if (e.key === 'Tab' && !isPreview && !disabled) {
@@ -756,7 +522,7 @@ export function MessagesInput({
                       overlayRefs.current[fieldId] = el
                     }}
                     className={cn(
-                      'absolute top-0 left-0 z-[1] m-0 box-border w-full [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-[1.5] break-words whitespace-pre-wrap text-[var(--text-primary)] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
+                      'absolute top-0 left-0 z-1 m-0 box-border w-full [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-5.25 break-words whitespace-pre-wrap text-[var(--text-primary)] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
                       !(isPreview || disabled) && 'pointer-events-none'
                     )}
                   >
@@ -794,17 +560,13 @@ export function MessagesInput({
                   />
 
                   {!isPreview && !disabled && (
-                    <div
-                      role='separator'
-                      aria-orientation='horizontal'
-                      className='absolute right-1 bottom-1 z-[3] flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] dark:bg-[var(--surface-5)]'
-                      onMouseDown={(e) => handleResizeStart(fieldId, e)}
-                      onDragStart={(e) => {
-                        e.preventDefault()
-                      }}
-                    >
-                      <ChevronsUpDown className='size-3 text-[var(--text-muted)]' />
-                    </div>
+                    <TextareaResizeGrip
+                      className='z-3'
+                      getStartHeight={() => getFieldHeight(fieldId)}
+                      minHeight={MIN_TEXTAREA_HEIGHT_PX}
+                      onResize={(height) => resizeField(fieldId, height)}
+                      onResizeEnd={() => finishFieldResize(fieldId)}
+                    />
                   )}
                 </div>
               </>

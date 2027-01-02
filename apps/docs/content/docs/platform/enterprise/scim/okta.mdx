@@ -38,7 +38,7 @@ See [Okta's custom-app SCIM instructions](https://help.okta.com/en-us/Content/To
 
 ### Connect a supported custom app
 
-1. In Sim, open **Settings → Organization → Single sign-on → Provisioning** and enable **Enable directory provisioning**. Copy **Connection → Base URL**, choose a token expiry under **Tokens**, and select **Issue token**. Copy it before closing the dialog; it is shown once.
+1. In Sim, open **Settings → Single sign-on → Provisioning** and enable **Enable directory provisioning**. Copy **Connection → Base URL**, choose a token expiry under **Tokens**, and select **Issue token**. Copy it before closing the dialog; it is shown once.
 2. In the supported Okta app, enable SCIM. For a Classic SAML or SWA app, open **General → App Settings → Edit**, set **Provisioning** to **SCIM**, and save.
 3. Open **Provisioning → Integration** and configure **SCIM connector base URL** with Sim's Base URL. Set **Unique identifier field for users** to `userName`.
 4. Enable the supported push actions needed for your deployment: **Push New Users**, **Push Profile Updates**, and **Push Groups** for group-based access.
@@ -55,7 +55,7 @@ These steps use Okta's [private SCIM template guide](https://developer.okta.com/
 <Step>
 ### Enable provisioning in Sim
 
-Open **Settings → Organization → Single sign-on → Provisioning** and enable **Enable directory provisioning**. Copy **Connection → Base URL**. Under **Tokens**, choose an expiry and select **Issue token**. Copy the token before closing its dialog.
+Open **Settings → Single sign-on → Provisioning** and enable **Enable directory provisioning**. Copy **Connection → Base URL**. Under **Tokens**, choose an expiry and select **Issue token**. Copy the token before closing its dialog.
 </Step>
 
 <Step>
@@ -109,7 +109,7 @@ For example, use `Sim users` to assign the app and `Finance` as the pushed group
 
 1. Under **Push Groups → Find groups by name**, select the group.
 2. Leave **Push group memberships immediately** enabled. For a new downstream group, save with **Create Group** selected.
-3. In Sim, open **Single sign-on → Provisioning → Group mappings** and map the group to a **Workspace** at the level you want, or to the organization **Admin** role.
+3. In Sim, open **Settings → Single sign-on → Provisioning → Group mappings** and map the group to a **Workspace** at the level you want, or to the organization **Admin** role.
 4. To give the group's members more than their workspaces allow, add it to a grant under **Settings → Grants**.
 5. Confirm a test member gets workspace access. Remove it from the pushed group, keeping its app assignment, and confirm the access is withdrawn. Add it back and confirm access returns without a new account.
 

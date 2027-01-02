@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { AuthField, AuthHeader, AuthStack, PasswordInput } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { AuthShell, AuthSubmitButton } from '@/app/(auth)/components'
 import { useChatPasswordAuth } from '@/hooks/queries/chats'
 
@@ -37,14 +37,16 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
       setPassword('')
     } catch (error) {
       logger.error('Authentication error:', error)
-      setPasswordErrors([toError(error).message || 'Invalid password. Try again.'])
+      setPasswordErrors([
+        getUserFacingErrorMessage(error, "Couldn't verify the password. Try again."),
+      ])
     }
   }
 
   return (
     <AuthShell>
       <AuthStack>
-        <AuthHeader title='Password required' description='This chat is password-protected' />
+        <AuthHeader title='Password required' description='This chat is password-protected.' />
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -60,7 +62,6 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
               autoComplete='current-password'
               autoCapitalize='none'
               autoCorrect='off'
-              placeholder='Enter password'
               value={password}
               disabled={authenticate.isPending}
               error={hasPasswordError}
@@ -70,7 +71,7 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
           <AuthSubmitButton
             disabled={!password.trim()}
             loading={authenticate.isPending}
-            loadingLabel='Authenticating...'
+            loadingLabel='Authenticating…'
           >
             Continue
           </AuthSubmitButton>

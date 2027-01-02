@@ -331,9 +331,9 @@ const successResponseSchema = z
   .passthrough()
 
 /**
- * The organization roster. With `limit` it is one email-ordered page of people, resumed with
- * `cursor`; invitations, workspaces and `memberTotal` come on the first page. Without `limit`, the
- * whole roster.
+ * The organization roster. With `limit` it is one page of people ordered by name, then email,
+ * resumed with `cursor`; invitations, workspaces and `memberTotal` come on the first page.
+ * Without `limit`, the whole roster.
  */
 export const getOrganizationRosterContract = defineRouteContract({
   method: 'GET',
@@ -341,7 +341,7 @@ export const getOrganizationRosterContract = defineRouteContract({
   params: organizationParamsSchema,
   query: z.object({
     limit: z.coerce.number().int().min(1).max(100).optional(),
-    /** Unbounded like other keyset cursors: it carries the last email on the page. */
+    /** Unbounded like other keyset cursors: it carries the last name and email on the page. */
     cursor: z.string().min(1).optional(),
     search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
     /** Only the people who can open this workspace; organization admins only. */

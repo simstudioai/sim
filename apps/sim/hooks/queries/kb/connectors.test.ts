@@ -227,7 +227,6 @@ describe('useConnectorDocuments', () => {
         includeExcluded: true,
         failedOnly: false,
         filter: undefined,
-        search: undefined,
         limit: MAX_KNOWLEDGE_CONNECTOR_DOCUMENT_PAGE_SIZE,
         offset: 200,
       },

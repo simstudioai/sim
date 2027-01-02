@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Chip } from '@sim/emcn'
+import { Chip, pageHeadingClassName } from '@sim/emcn'
 import { CircleAlert } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
@@ -55,10 +55,10 @@ function WorkspaceStatusCard({
       <DesktopTitleBarLane />
       <div className='flex max-w-md flex-col items-center gap-3 text-center'>
         <div className='flex size-10 items-center justify-center rounded-full bg-[var(--surface-3)]'>
-          <CircleAlert className='size-[18px] text-[var(--text-icon)]' aria-hidden />
+          <CircleAlert className='size-4.5 text-[var(--text-icon)]' aria-hidden />
         </div>
         <div className='space-y-1'>
-          <h1 className='text-lg text-[var(--text-primary)]'>{title}</h1>
+          <h1 className={pageHeadingClassName}>{title}</h1>
           <p className='text-sm text-[var(--text-muted)]'>{description}</p>
         </div>
         <div className='flex items-center gap-2'>
@@ -195,7 +195,7 @@ export default function WorkspacePage() {
         title='No workspace access yet'
         description={
           blockedPolicy.blockedReasonCode === 'organization-subscription-inactive'
-            ? "Your organization's subscription is inactive, so you can't create a workspace. Ask an organization owner to reactivate it."
+            ? "Your organization's subscription is inactive. Ask an organization owner to reactivate it to create a workspace."
             : blockedPolicy.blockedReasonCode === 'permission-group-denied'
               ? "You don't have a workspace, and your permission group doesn't allow creating one. Ask an organization admin for access."
               : blockedPolicy.workspaceMode === 'organization'
@@ -216,7 +216,7 @@ export default function WorkspacePage() {
   if (failedToLoad) {
     return (
       <WorkspaceStatusCard
-        title='Failed to load your workspaces'
+        title="Couldn't load workspaces"
         description='Try again, or sign out and back in.'
         primaryLabel='Try again'
         onPrimary={() => window.location.reload()}

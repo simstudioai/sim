@@ -43,6 +43,8 @@ it('propagates revoked enrollment and refuses a missing current OAuth context', 
   await expect(startViewerCredentialGroupOAuth(input)).rejects.toThrow('Revoked enrollment')
   expect(m.start).not.toHaveBeenCalled()
   m.context.mockResolvedValue(null)
-  await expect(startViewerCredentialGroupOAuth(input)).rejects.toThrow('no longer available')
+  await expect(startViewerCredentialGroupOAuth(input)).rejects.toThrow(
+    'This account connection is unavailable'
+  )
   expect(m.start).not.toHaveBeenCalled()
 })
