@@ -850,10 +850,12 @@ async function settle(page: Page, holder?: StepObserver) {
 /**
  * The Agent chat's answer as the agent persisted it: its thinking, then a finished Research Agent
  * lane with two tool calls before the text, so the turn shows a collapsible activity disclosure.
+ * Tool names must not be subagent names (`file`, `search`, …): the transcript drops those rows as
+ * the dispatch of a lane, which would leave one call and no disclosure.
  */
 function agentActivityBlocks(answer: string) {
   const spanId = generateId()
-  const call = (name: string, title: string) => ({
+  const call = (name: string, title: string, params: Record<string, string>) => ({
     type: 'tool',
     phase: 'call',
     spanId,
@@ -862,6 +864,7 @@ function agentActivityBlocks(answer: string) {
       name,
       state: 'success',
       calledBy: 'research',
+      params,
       display: { title },
     },
   })
@@ -879,8 +882,8 @@ function agentActivityBlocks(answer: string) {
       spanId,
       endedAt: Date.now(),
     },
-    call('grep', 'Searched the launch checklist'),
-    call('file', 'Read launch-brief.md'),
+    call('grep', 'Searched the launch checklist', { pattern: 'launch checklist' }),
+    call('read', 'Read launch-brief.md', { path: 'files/launch-brief.md' }),
     { type: 'span', kind: 'subagent', lifecycle: 'end', spanId },
     { type: 'text', channel: 'assistant', content: answer },
   ]
