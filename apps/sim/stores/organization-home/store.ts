@@ -8,7 +8,8 @@ import { registerUserDataReset } from '@/stores/user-data-reset-registry'
 const STORAGE_KEY = 'organization-home:v1'
 
 /** Every widget Customize Home can hide; storage may also hold one a later version adds. */
-export type OrganizationHomeWidget = 'Activity' | 'Email' | 'Calendar'
+export const ORGANIZATION_HOME_WIDGETS = ['Activity', 'Email', 'Calendar'] as const
+export type OrganizationHomeWidget = (typeof ORGANIZATION_HOME_WIDGETS)[number]
 
 interface OrganizationHomeState {
   /** What each viewer hid with Customize Home, keyed by `${userId}:${organizationId}`. */

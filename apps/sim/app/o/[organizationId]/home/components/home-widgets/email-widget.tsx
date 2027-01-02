@@ -54,7 +54,6 @@ export function EmailWidget({ organizationId, userId, connection, onHide }: Emai
   return (
     <AccountWidgetFrame
       label='Email'
-      noun='email'
       connection={connection}
       onHide={onHide}
       read={{

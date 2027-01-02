@@ -25,14 +25,18 @@ import {
   useReconnectPersonalOrganizationAccount,
 } from '@/hooks/queries/organization-accounts'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
+import type { OrganizationHomeWidget } from '@/stores/organization-home/store'
 
-/** The account widgets, and the providers whose accounts each one reads. */
+/** The Home widgets that read the viewer's own connected accounts. */
+export const ACCOUNT_WIDGETS = ['Email', 'Calendar'] as const satisfies readonly OrganizationHomeWidget[]
+
+export type AccountWidget = (typeof ACCOUNT_WIDGETS)[number]
+
+/** The providers whose accounts each account widget reads. */
 const ACCOUNT_WIDGET_PROVIDERS = {
   Email: ['gmail', 'outlook'],
   Calendar: ['google-calendar', 'outlook'],
-} as const satisfies Record<string, readonly CredentialGroupProvider[]>
-
-export type AccountWidget = keyof typeof ACCOUNT_WIDGET_PROVIDERS
+} as const satisfies Record<AccountWidget, readonly CredentialGroupProvider[]>
 
 interface ConnectTarget {
   provider: CredentialGroupProvider
@@ -272,8 +276,6 @@ interface AccountWidgetRead {
 
 interface AccountWidgetFrameProps {
   label: AccountWidget
-  /** The widget's subject in its one-line states: "email", "calendar". */
-  noun: string
   connection: AccountWidgetConnection
   read: AccountWidgetRead
   /** Controls shown once a read worked or failed, before the `⋯` (a calendar's day paging). */
@@ -299,7 +301,6 @@ interface AccountWidgetFrameProps {
  */
 export function AccountWidgetFrame({
   label,
-  noun,
   connection,
   read,
   toolbar,
@@ -309,6 +310,8 @@ export function AccountWidgetFrame({
   onHide,
   children,
 }: AccountWidgetFrameProps) {
+  /** The widget's subject in its one-line states: "email", "calendar". */
+  const noun = label.toLowerCase()
   const state: AccountsState | 'pending' = !connection.connected
     ? 'empty'
     : read.isPending
