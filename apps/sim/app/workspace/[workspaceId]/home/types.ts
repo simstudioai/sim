@@ -212,31 +212,3 @@ export interface ChatMessage {
   contexts?: ChatMessageContext[]
   requestId?: string
 }
-
-export const SUBAGENT_LABELS: Record<string, string> = {
-  workflow: 'Workflow Agent',
-  debug: 'Debug Agent',
-  deploy: 'Deploy Agent',
-  auth: 'Auth Agent',
-  research: 'Research Agent',
-  knowledge: 'Knowledge Agent',
-  table: 'Table Agent',
-  custom_tool: 'Custom Tool Agent',
-  scout: 'Scout Agent',
-  search: 'Search Agent',
-  platform: 'Platform Agent',
-  superagent: 'Superagent',
-  run: 'Run Agent',
-  // The extensions subagent's wire/scope AgentID stays `agent` (pre-rename);
-  // `extensions` is its current model-facing trigger tool name.
-  agent: 'Extensions Agent',
-  extensions: 'Extensions Agent',
-  // The worker's general subagent; the lane header normally carries the
-  // model-chosen title, this label is only the pre-start race fallback.
-  task: 'Subagent',
-  // `job` retained as a backward-compat alias so historical transcripts still render a label.
-  job: 'Job Agent',
-  file: 'File Agent',
-  media: 'Media Agent',
-  browser: 'Browser Agent',
-} as const

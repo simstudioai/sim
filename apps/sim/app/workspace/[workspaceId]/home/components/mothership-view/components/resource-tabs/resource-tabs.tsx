@@ -43,6 +43,7 @@ import { useFolders } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
 import { useOwnerWorkflowLists, useWorkflows } from '@/hooks/queries/workflows'
+import { useWorkspaceFileFolders } from '@/hooks/queries/workspace-file-folders'
 import { useWorkspaceFileLookups } from '@/hooks/queries/workspace-files'
 import { useSettledTerminalCommands } from '@/hooks/use-settled-terminal-commands'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
@@ -138,23 +139,25 @@ const NO_RESOURCE_NAMES = new Map<string, string>()
  * when there are no tabs to label — a chat with no open resources must not
  * fetch four workspace-wide lists. Files resolve by id, only the open tabs'.
  */
-function useResourceNameLookup(
+export function useResourceNameLookup(
   workspaceId: string | undefined,
   resources: MothershipResource[]
 ): Map<string, string> {
   const enabled = resources.length > 0
-  const owners = [
-    ...new Set(
-      resources
-        .filter(
-          (resource) =>
-            resource.type === 'workflow' &&
-            resource.workspaceId &&
-            resource.workspaceId !== workspaceId
+  const owners = useMemo(
+    () => [
+      ...new Set(
+        resources.flatMap((resource) =>
+          resource.type === 'workflow' &&
+          resource.workspaceId &&
+          resource.workspaceId !== workspaceId
+            ? [resource.workspaceId]
+            : []
         )
-        .map((resource) => resource.workspaceId!)
-    ),
-  ]
+      ),
+    ],
+    [resources, workspaceId]
+  )
   const ownedWorkflows = useOwnerWorkflowLists(owners)
   const { data: workflows } = useWorkflows(workspaceId ?? '', {
     enabled: enabled && Boolean(workspaceId),
@@ -180,13 +183,16 @@ function useResourceNameLookup(
   const { data: folders } = useFolders(workspaceId ?? '', {
     enabled: enabled && Boolean(workspaceId),
   })
+  const { data: fileFolders } = useWorkspaceFileFolders(workspaceId ?? '', 'active', {
+    enabled: resources.some((resource) => resource.type === 'filefolder'),
+  })
 
   return useMemo(() => {
     if (!enabled) return NO_RESOURCE_NAMES
     const map = new Map<string, string>()
     for (const w of workflows ?? []) if (w.name.trim()) map.set(`workflow:${w.id}`, w.name)
-    for (const [index, result] of ownedWorkflows.entries()) {
-      for (const workflow of result.data ?? [])
+    for (const [index, list] of ownedWorkflows.entries()) {
+      for (const workflow of list ?? [])
         if (workflow.name.trim() && workflow.workspaceId === owners[index])
           map.set(`workflow:${workflow.id}`, workflow.name)
     }
@@ -194,8 +200,34 @@ function useResourceNameLookup(
     for (const file of filesById.values()) map.set(`file:${file.id}`, file.name)
     for (const kb of knowledgeBases ?? []) map.set(`knowledgebase:${kb.id}`, kb.name)
     for (const folder of folders ?? []) map.set(`folder:${folder.id}`, folder.name)
+    for (const folder of fileFolders ?? []) map.set(`filefolder:${folder.id}`, folder.name)
     return map
-  }, [enabled, workflows, tables, filesById, knowledgeBases, folders, ownedWorkflows, owners])
+  }, [
+    enabled,
+    workflows,
+    tables,
+    filesById,
+    knowledgeBases,
+    folders,
+    fileFolders,
+    ownedWorkflows,
+    owners,
+  ])
+}
+
+/**
+ * A workspace resource's tab title: its live name, else the title it was opened with, else its
+ * kind (a tab opened from a link knows only its id).
+ */
+export function resourceTabTitle(
+  resource: MothershipResource,
+  nameLookup: ReadonlyMap<string, string>
+): string {
+  return (
+    nameLookup.get(`${resource.type}:${resource.id}`)?.trim() ||
+    resource.title.trim() ||
+    getResourceConfig(resource.type).label
+  )
 }
 
 interface ResourceTabsProps {
@@ -213,6 +245,15 @@ interface ResourceTabsProps {
   onAddResourceClose?: () => Promise<void>
   /** The panel's own commands, which always close the row. */
   panelControls?: ReactNode
+  /** Prefix of the tabs' element ids, so the panel content can name the active tab. */
+  idPrefix?: string
+  /** Id of the panel content the tabs control. */
+  panelId?: string
+  /**
+   * Runs `leave` once the shown tab lets go of its content: at once, or after it confirms
+   * discarding unsaved edits. Every gesture that closes or replaces the shown tab goes through it.
+   */
+  guardLeave: (leave: () => void) => void
 }
 
 /**
@@ -237,6 +278,9 @@ export function ResourceTabs({
   onRequestAddResourceOpen,
   onAddResourceClose,
   panelControls,
+  idPrefix,
+  panelId,
+  guardLeave,
 }: ResourceTabsProps) {
   const nameLookup = useResourceNameLookup(workspaceId, resources)
   const {
@@ -293,10 +337,8 @@ export function ResourceTabs({
             ? browserTitles.get(resource.id)
             : terminal
               ? terminalTabTitle(terminal, settledCommands)
-              : nameLookup.get(`${resource.type}:${resource.id}`)
-          )?.trim() ||
-          resource.title.trim() ||
-          getResourceConfig(resource.type).label,
+              : undefined
+          )?.trim() || resourceTabTitle(resource, nameLookup),
         // A shell's label is a basename, and it may be running something it is
         // not naming yet, so hovering identifies the directory and program.
         ...(terminal ? { tooltip: terminalTooltip(terminal) } : {}),
@@ -323,7 +365,7 @@ export function ResourceTabs({
   ])
   const activeTab = tabs.find((tab) => tab.active)
 
-  const handleAdd = useCallback(
+  const addAndShow = useCallback(
     (resource: MothershipResource) => {
       // A browser tab or terminal is a live page or shell the desktop app
       // creates; it joins the strip through the tab list rather than as a
@@ -350,7 +392,15 @@ export function ResourceTabs({
     [desktopScopeId, onAddResource, selectResource]
   )
 
-  const handleSelect = useCallback(
+  const handleAdd = useCallback(
+    (resource: MothershipResource) => {
+      if (getChatResourceSelectionId(resource) === activeId) addAndShow(resource)
+      else guardLeave(() => addAndShow(resource))
+    },
+    [activeId, addAndShow, guardLeave]
+  )
+
+  const select = useCallback(
     (id: string, source?: TabStripSelectionSource, e?: ReactMouseEvent<HTMLButtonElement>) => {
       const idx = resources.findIndex((r) => getChatResourceSelectionId(r) === id)
       const resource = resources[idx]
@@ -408,24 +458,22 @@ export function ResourceTabs({
     [resources, selectResource, selectedIds, activeId]
   )
 
-  const handleClose = useCallback(
-    async (id: string) => {
-      const index = resources.findIndex((r) => getChatResourceSelectionId(r) === id)
-      const resource = resources[index]
-      if (!resource) return
-      const isMulti = selectedIds.has(getChatResourceSelectionId(resource)) && selectedIds.size > 1
-      const targets = isMulti
-        ? resources.filter((r) => selectedIds.has(getChatResourceSelectionId(r)))
-        : [resource]
-      const terminalIds = targets
-        .filter((target) => target.type === 'terminal')
-        .map((target) => terminalIdFromResourceId(target.id))
-      if (!(await confirmTerminalClose(terminalIds))) return
-      // Closing the shown tab moves to its nearest open neighbour, right then
-      // left, so the strip does not fall back to its last tab and jump. For a
-      // desktop tab this is also the neighbour the desktop app itself picks.
+  const handleSelect = useCallback(
+    (id: string, source?: TabStripSelectionSource, e?: ReactMouseEvent<HTMLButtonElement>) => {
+      if (id === activeId) select(id, source, e)
+      else guardLeave(() => select(id, source, e))
+    },
+    [activeId, guardLeave, select]
+  )
+
+  /**
+   * Closes `targets`. Closing the shown tab moves to its nearest open neighbour, right then left,
+   * so the strip does not fall back to its last tab and jump. For a desktop tab this is also the
+   * neighbour the desktop app itself picks.
+   */
+  const close = useCallback(
+    (targets: MothershipResource[], active?: MothershipResource) => {
       const closingIds = idsOf(targets)
-      const active = targets.find((r) => getChatResourceSelectionId(r) === activeId)
       if (active) {
         const remaining = resources.filter((r) => !closingIds.has(getChatResourceSelectionId(r)))
         const sameKind = remaining.filter((r) => r.type === active.type)
@@ -464,15 +512,27 @@ export function ResourceTabs({
         anchorIdRef.current = null
       }
     },
-    [
-      activeId,
-      desktopScopeId,
-      onRemoveResource,
-      resources,
-      selectResource,
-      selectedIds,
-      confirmTerminalClose,
-    ]
+    [desktopScopeId, onRemoveResource, resources, selectResource]
+  )
+
+  const handleClose = useCallback(
+    async (id: string) => {
+      const index = resources.findIndex((r) => getChatResourceSelectionId(r) === id)
+      const resource = resources[index]
+      if (!resource) return
+      const isMulti = selectedIds.has(getChatResourceSelectionId(resource)) && selectedIds.size > 1
+      const targets = isMulti
+        ? resources.filter((r) => selectedIds.has(getChatResourceSelectionId(r)))
+        : [resource]
+      const terminalIds = targets
+        .filter((target) => target.type === 'terminal')
+        .map((target) => terminalIdFromResourceId(target.id))
+      if (!(await confirmTerminalClose(terminalIds))) return
+      const active = targets.find((r) => getChatResourceSelectionId(r) === activeId)
+      if (active) guardLeave(() => close(targets, active))
+      else close(targets)
+    },
+    [activeId, resources, selectedIds, confirmTerminalClose, guardLeave, close]
   )
 
   /**
@@ -572,6 +632,9 @@ export function ResourceTabs({
         onReorder={handleReorder}
         onTabDragStart={handleTabDragStart}
         dividers={false}
+        label='Resources'
+        idPrefix={idPrefix}
+        panelId={panelId}
         className={RESOURCE_HEADER_CLASSES.stripGeometry}
         newTabControl={
           // Offered before the chat exists too: a resource opened while composing

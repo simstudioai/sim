@@ -202,7 +202,7 @@
   --ease-in-out: cubic-bezier(0.2, 0, 0, 1);
 
   --animate-running-hatch-scroll: running-hatch-scroll 900ms linear infinite;
-  --animate-stream-fade-in: stream-fade-in 300ms ease-out forwards;
+  --animate-stream-fade-in: stream-fade-in 200ms var(--ease-out) forwards;
   --animate-slide-in-bottom: slide-in-bottom 400ms var(--ease-out);
   /* Opening is deliberately slower than tw-animate-css's own 200ms; closing is shorter. */
   --animate-collapsible-down: collapsible-down 300ms var(--ease-in-out);

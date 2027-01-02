@@ -2,6 +2,7 @@
 
 import {
   lazy,
+  type ReactNode,
   Suspense,
   useCallback,
   useEffect,
@@ -10,40 +11,21 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  ChipLink,
-  cn,
-  DisclosureChevron,
-  Expandable,
-  ExpandableContent,
-  FieldError,
-  focusRingOutsetClass,
-  isImeKeyEvent,
-  SecretReveal,
-  toast,
-} from '@sim/emcn'
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  Lock,
-  TerminalWindow,
-  TriangleAlert,
-} from '@sim/emcn/icons'
+import { Banner, ChipLink, cn, FieldError, isImeKeyEvent, SecretReveal, toast } from '@sim/emcn'
+import { ArrowRight, ArrowUpRight, Check, Lock, TriangleAlert } from '@sim/emcn/icons'
 import { isRecordLike, omit } from '@sim/utils/object'
 import { useParams } from 'next/navigation'
 import {
   CreditLimitRequestAction,
   creditLimitTargetKind,
 } from '@/components/access-requests/credit-limit-request-action'
+import { TurnNotice } from '@/components/chat/turn-notice'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
 import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
-import { isBrowserAgentAvailable, sendBrowserPanelAction } from '@/lib/browser-agent/transport'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { readLatestOAuthChatAttempt } from '@/lib/credentials/oauth-chat-attempt'
 import { getDesktopBridge } from '@/lib/desktop'
-import { desktopChatScopeId } from '@/lib/desktop/chat-scope'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import {
   resolveOAuthServiceForSlug,
@@ -62,7 +44,6 @@ import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
 import { OAUTH_PROVIDERS } from '@/lib/oauth/oauth'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
 import { organizationSecretNameSchema } from '@/lib/organization-secrets/validation'
-import { finishTerminalHandoff, isTerminalAvailable } from '@/lib/terminal/transport'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
 import {
@@ -74,10 +55,7 @@ import {
   InteractionCardRecap,
   InteractionCardSubmitButton,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
-import {
-  parseQuestionAnswerMessage,
-  QuestionDisplay,
-} from '@/app/workspace/[workspaceId]/home/components/message-content/components/question'
+import { QuestionDisplay } from '@/app/workspace/[workspaceId]/home/components/message-content/components/question'
 import { ResourceMention } from '@/app/workspace/[workspaceId]/home/components/message-content/components/resource-mention'
 import {
   CredentialWorkspaceHost,
@@ -92,6 +70,7 @@ import {
   useOAuthChipConnection,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/use-oauth-chip-connection'
 import { usePersonalCredentialConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/use-personal-credential-connection'
+import { SuggestedFollowUps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/suggested-follow-ups'
 import {
   InlineResourceUnavailable,
   ResourceWorkspaceHost,
@@ -176,8 +155,6 @@ const CREDENTIAL_TAG_TYPES = [
   'link',
   'secret_input',
   'folder_access',
-  'browser_takeover',
-  'terminal_handoff',
   'service_account',
 ] as const
 
@@ -195,8 +172,7 @@ export interface CredentialItemData {
   provider?: string
   /**
    * Env-var key name to save the pasted secret under (secret_input), e.g.
-   * "OPENAI_API_KEY"; the folder hint for folder_access; the takeover reason
-   * for browser_takeover; what the user needs to do for terminal_handoff.
+   * "OPENAI_API_KEY"; the folder hint for folder_access.
    */
   name?: string
   /** Defaults to workspace; organization uses the current org's Generic Secrets source. */
@@ -564,13 +540,8 @@ function isCredentialItemData(value: unknown): value is CredentialItemData {
       )
     return typeof value.name === 'string' && value.name.trim().length > 0
   }
-  // folder_access, browser_takeover and terminal_handoff are value-less action
-  // chips (optional `name` carries the folder hint / reason).
-  if (
-    value.type === 'folder_access' ||
-    value.type === 'browser_takeover' ||
-    value.type === 'terminal_handoff'
-  ) {
+  // folder_access is a value-less action chip (optional `name` carries the folder hint).
+  if (value.type === 'folder_access') {
     return value.name === undefined || typeof value.name === 'string'
   }
 
@@ -600,14 +571,23 @@ function isCredentialItemData(value: unknown): value is CredentialItemData {
   return typeof value.value === 'string'
 }
 
+/** Controls older turns stored that no longer exist: skipped, so the rest of their card shows. */
+const RETIRED_CREDENTIAL_TAG_TYPES: ReadonlySet<unknown> = new Set([
+  'browser_takeover',
+  'terminal_handoff',
+])
+
 /**
  * Parses a `<credential>` body and normalizes a singleton object to one row.
- * Empty arrays and arrays containing one invalid control reject the whole card.
+ * Empty arrays and arrays containing one invalid control reject the whole card; a retired control
+ * is skipped.
  */
 export function parseCredentialTagBody(body: string): CredentialTagData | null {
   try {
     const parsed = JSON.parse(body) as unknown
-    const items = Array.isArray(parsed) ? parsed : [parsed]
+    const items = (Array.isArray(parsed) ? parsed : [parsed]).filter(
+      (item) => !(isRecordLike(item) && RETIRED_CREDENTIAL_TAG_TYPES.has(item.type))
+    )
     if (items.some((item) => isRecordLike(item) && item.connectorType !== undefined))
       return parseSearchConnectionBody(body)
     return items.length > 0 && items.every(isCredentialItemData) ? items : null
@@ -1799,7 +1779,12 @@ export function SpecialTags({
     case 'thinking':
       return null
     case 'options':
-      return <OptionsDisplay data={segment.data} onSelect={onOptionSelect} />
+      return (
+        <SuggestedFollowUps
+          items={Object.values(segment.data).map(({ title }) => ({ value: title, label: title }))}
+          onSelect={onOptionSelect}
+        />
+      )
     case 'usage_upgrade':
       return <UsageUpgradeDisplay data={segment.data} />
     case 'credential':
@@ -1831,72 +1816,6 @@ export function SpecialTags({
     default:
       return null
   }
-}
-
-interface OptionsDisplayProps {
-  data: OptionsTagData
-  onSelect?: (id: string) => void
-}
-
-function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
-  const disabled = !onSelect
-  const [collapsedByUser, setCollapsedByUser] = useState(false)
-  // When interactive (not disabled), always expanded. When disabled, the user can toggle.
-  const expanded = !disabled || !collapsedByUser
-  const entries = Object.entries(data)
-
-  if (entries.length === 0) return null
-
-  return (
-    <div>
-      {disabled ? (
-        <button
-          type='button'
-          onClick={() => setCollapsedByUser((prev) => !prev)}
-          aria-expanded={expanded}
-          className={cn('flex items-center gap-2 rounded-sm', focusRingOutsetClass)}
-        >
-          <span className='text-caption leading-4.5 text-[var(--text-muted)]'>
-            Suggested follow-ups
-          </span>
-          <DisclosureChevron expanded={expanded} />
-        </button>
-      ) : (
-        <span className='block text-caption leading-4.5 text-[var(--text-muted)]'>
-          Suggested follow-ups
-        </span>
-      )}
-      <Expandable expanded={expanded}>
-        <ExpandableContent className='mt-2'>
-          <div className='flex flex-col'>
-            {entries.map(([key, value], i) => {
-              const title = value.title
-
-              return (
-                <button
-                  key={key}
-                  type='button'
-                  disabled={disabled}
-                  onClick={() => onSelect?.(title)}
-                  className={cn(
-                    INTERACTION_CARD_ROW_CLASSES,
-                    disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-hover)]',
-                    i > 0 && 'mt-0.5'
-                  )}
-                >
-                  <div className='flex size-4 shrink-0 items-center justify-center'>
-                    <span className='text-sm text-[var(--text-icon)]'>{i + 1}</span>
-                  </div>
-                  <span className='flex-1 text-sm text-[var(--text-primary)]'>{title}</span>
-                  <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
-                </button>
-              )
-            })}
-          </div>
-        </ExpandableContent>
-      </Expandable>
-    </div>
-  )
 }
 
 function fallbackWorkspaceResourceTitle(type: WorkspaceResourceTagType): string {
@@ -2366,69 +2285,6 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
   )
 }
 
-/**
- * Shared browser hand-back question. While active it reports the selected
- * answer; after completion the same component renders its answered recap.
- */
-export function BrowserTakeoverQuestion({
-  reason,
-  answer,
-  onAnswer,
-}: {
-  reason?: string
-  answer?: string
-  onAnswer?: (answer: string) => void
-}) {
-  const normalizedReason = reason?.trim() ?? ''
-  const normalizedAnswer = answer?.trim() ?? ''
-  const prompt = normalizedReason || 'Finish in the browser'
-  const questions: QuestionItem[] = [
-    {
-      type: 'single_select',
-      prompt,
-      options: [{ id: 'continue', label: 'Continue' }],
-    },
-  ]
-
-  return (
-    <QuestionDisplay
-      data={questions}
-      answers={normalizedAnswer ? [normalizedAnswer] : undefined}
-      dismissible={false}
-      onSelect={
-        onAnswer
-          ? (message) => {
-              const answer = parseQuestionAnswerMessage(questions, message)?.[0]?.trim()
-              if (answer) onAnswer(answer)
-            }
-          : undefined
-      }
-    />
-  )
-}
-
-/** Connects the active browser question to the desktop panel action. */
-function BrowserTakeoverDisplay({ data }: { data: CredentialItemData }) {
-  const { workspaceId } = useParams<{ workspaceId: string }>()
-  const { chatId } = useChatSurface()
-
-  if (!isBrowserAgentAvailable()) return null
-
-  return (
-    <BrowserTakeoverQuestion
-      reason={data.name}
-      onAnswer={(answer) => {
-        const takeoverResponse = answer !== 'Continue' ? answer : undefined
-        sendBrowserPanelAction(
-          'takeover-done',
-          takeoverResponse ? { takeoverResponse } : {},
-          desktopChatScopeId(workspaceId, chatId)
-        )
-      }}
-    />
-  )
-}
-
 /** A credential control standing alone in the transcript, or as a row inside a credential card. */
 function credentialControlClass(embedded: boolean, divided: boolean) {
   return cn(
@@ -2683,44 +2539,6 @@ function PersonalCredentialLinkDisplay({
 }
 
 /**
- * Inline hand-back chip rendered while a terminal handoff waits on the user —
- * a command sitting on a prompt only they can answer. Without it the tool row
- * just spins: the command is blocked in a panel the user may not even be
- * looking at, with nothing saying it wants them. Clicking tells the waiting
- * handoff they are done; the terminal id rides in `value` so the click reaches
- * the right shell. Renders nothing outside the desktop app.
- */
-function TerminalHandoffDisplay({ data }: { data: CredentialItemData }) {
-  const { workspaceId } = useParams<{ workspaceId: string }>()
-  const { chatId } = useChatSurface()
-  const [handedBack, setHandedBack] = useState(false)
-
-  if (!isTerminalAvailable()) return null
-
-  const reason = (data.name ?? '').trim()
-  const label = handedBack
-    ? 'Handed control back to Sim'
-    : reason || 'Finish in the terminal, then hand control back'
-
-  return (
-    <button
-      type='button'
-      onClick={() => {
-        if (handedBack) return
-        setHandedBack(true)
-        finishTerminalHandoff(data.value ?? '', desktopChatScopeId(workspaceId, chatId))
-      }}
-      disabled={handedBack}
-      className={cn(INTERACTION_CARD_BUTTON_CLASSES, !handedBack && 'hover-hover:tint-hover')}
-    >
-      <TerminalWindow className='size-4 shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-primary)]'>{label}</span>
-      {!handedBack && <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />}
-    </button>
-  )
-}
-
-/**
  * sim_key stays in the routing set so a payload carrying one still takes the
  * card path (CredentialDisplay renders its reveal separately), but it is an
  * output, so the card itself never shows it as a row.
@@ -2790,13 +2608,7 @@ function CredentialItemDisplay({
   const { SearchConnectionComponent } = useChatSurface()
   const { data: session } = useSession()
   const organizationSecretInput = useOrganizationSecretInput()
-  if (
-    requestMode === 'assistant' &&
-    data.type !== 'link' &&
-    data.type !== 'browser_takeover' &&
-    data.type !== 'terminal_handoff'
-  )
-    return null
+  if (requestMode === 'assistant' && data.type !== 'link') return null
   if (data.type === 'secret_input') {
     const secretName = data.name?.trim()
     if (embedded) {
@@ -2824,14 +2636,6 @@ function CredentialItemDisplay({
 
   if (data.type === 'folder_access') {
     return <FolderAccessDisplay data={data} />
-  }
-
-  if (data.type === 'browser_takeover') {
-    return <BrowserTakeoverDisplay data={data} />
-  }
-
-  if (data.type === 'terminal_handoff') {
-    return <TerminalHandoffDisplay data={data} />
   }
 
   if (data.type === 'link') {
@@ -3198,7 +3002,7 @@ function CredentialInputCard({
       }
     })
     if (results.some((result) => result.status === 'rejected')) {
-      toast.error("Couldn't save some secrets", { description: 'Try the remaining ones again' })
+      toast.warning("Couldn't save some secrets", { description: 'Try the remaining ones again' })
       return false
     }
     if (
@@ -3206,7 +3010,7 @@ function CredentialInputCard({
       organizationSecretIndexes.some((index) => nextSavedSecretRows.has(index))
     ) {
       toast.error("Couldn't submit secrets", {
-        description: 'Generic secrets changed. Review the remaining ones before submitting',
+        description: 'Your generic secrets changed. Review the remaining ones before submitting',
       })
       return false
     }
@@ -3280,7 +3084,7 @@ function CredentialInputCard({
 }
 
 /** Workspace credential controls in organization chat require one explicit, authorized target. */
-export function CredentialDisplay(props: Parameters<typeof CredentialDisplayContent>[0]) {
+function CredentialDisplay(props: Parameters<typeof CredentialDisplayContent>[0]) {
   const { organizationId, workspaceId } = useParams<{
     organizationId?: string
     workspaceId?: string
@@ -3295,7 +3099,7 @@ export function CredentialDisplay(props: Parameters<typeof CredentialDisplayCont
   )
     return (
       <p role='status'>
-        Ask for Generic secrets in an organization chat, without naming a workspace
+        Ask for generic secrets in an organization chat, without naming a workspace
       </p>
     )
   const targeted = props.data.filter(
@@ -3406,17 +3210,33 @@ function CredentialDisplayContent({
 }
 
 /**
- * The message is the whole user-facing story. The raw `code` is an internal
- * identifier ("async_resume_aborted") that means nothing to a reader and made
- * every error line end in parenthesized jargon; it stays in the tag payload for
- * logs and support, just not on screen.
+ * An error inside the reply (a subagent lane's, or one the turn went on past), in the same notice
+ * as a failed turn's tail. The message is the whole user-facing story: the raw `code` is an
+ * internal identifier that stays in the tag payload for logs and support, not on screen.
  */
 function MothershipErrorDisplay({ data }: { data: MothershipErrorTagData }) {
-  return <p className='text-sm text-[var(--text-muted)]'>{data.message}</p>
+  return <TurnNotice tone='error'>{data.message}</TurnNotice>
 }
 
-/** Warning notice over the shared card shell: the amber badge tint, control radius and padding. */
-const WARNING_NOTICE_CLASSES = 'rounded-lg bg-[var(--badge-amber-bg)] p-2'
+interface WarningNoticeProps {
+  title: string
+  children: ReactNode
+}
+
+/** A limit the turn ran into, in the chat: emcn's warning `Banner` set as a card in the reply. */
+function WarningNotice({ title, children }: WarningNoticeProps) {
+  return (
+    <Banner variant='warning' className='rounded-lg px-3 py-2'>
+      <div className='flex flex-col items-start gap-2 text-sm'>
+        <p className='inline-flex items-center gap-2'>
+          <TriangleAlert aria-hidden className='size-4 shrink-0' />
+          {title}
+        </p>
+        {children}
+      </div>
+    </Banner>
+  )
+}
 
 function UsageUpgradeDisplay({ data }: { data: UsageUpgradeTagData }) {
   return data.reason === 'job_run_budget' ? (
@@ -3436,17 +3256,9 @@ interface JobRunBudgetDisplayProps {
 
 function JobRunBudgetDisplay({ message }: JobRunBudgetDisplayProps) {
   return (
-    <InteractionCard
-      className={WARNING_NOTICE_CLASSES}
-      title={
-        <span className='inline-flex items-center gap-2 text-[var(--badge-amber-text)]'>
-          <TriangleAlert aria-hidden className='size-4 shrink-0' />
-          Run spend limit reached
-        </span>
-      }
-    >
-      <p className='text-sm text-[var(--badge-amber-text)]'>{message}</p>
-    </InteractionCard>
+    <WarningNotice title='Run spend limit reached'>
+      <p>{message}</p>
+    </WarningNotice>
   )
 }
 
@@ -3469,42 +3281,32 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
   const creditLimitKind = usageGate.isSuccess ? creditLimitTargetKind(usageGate.data.scope) : null
 
   return (
-    <InteractionCard
-      className={WARNING_NOTICE_CLASSES}
-      title={
-        <span className='inline-flex items-center gap-2 text-[var(--badge-amber-text)]'>
-          <TriangleAlert aria-hidden className='size-4 shrink-0' />
-          {planRequired ? 'Paid plan required' : 'Usage limit reached'}
-        </span>
-      }
-    >
-      <div className='flex flex-col items-start gap-2'>
-        <p className='text-sm text-[var(--badge-amber-text)]'>{data.message}</p>
-        {canManageBilling ? (
-          <ChipLink
-            href={href}
-            onNavigate={() => rememberSettingsReturnUrl(href)}
-            variant='border-shadow'
-            size='sm'
-            rightIcon={opensInNewTab ? ArrowUpRight : ArrowRight}
-            target={opensInNewTab ? '_blank' : undefined}
-            rel={opensInNewTab ? 'noopener noreferrer' : undefined}
-            aria-label={opensInNewTab ? `${buttonLabel} (opens in a new tab)` : undefined}
-          >
-            {buttonLabel}
-          </ChipLink>
-        ) : (
-          <div className='flex flex-col items-start gap-2'>
-            <p className='text-sm text-[var(--text-muted)]'>{unavailableMessage}</p>
-            {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
-              <CreditLimitRequestAction
-                scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
-                targetKind={creditLimitKind}
-              />
-            )}
-          </div>
-        )}
-      </div>
-    </InteractionCard>
+    <WarningNotice title={planRequired ? 'Paid plan required' : 'Usage limit reached'}>
+      <p>{data.message}</p>
+      {canManageBilling ? (
+        <ChipLink
+          href={href}
+          onNavigate={() => rememberSettingsReturnUrl(href)}
+          variant='border-shadow'
+          size='sm'
+          rightIcon={opensInNewTab ? ArrowUpRight : ArrowRight}
+          target={opensInNewTab ? '_blank' : undefined}
+          rel={opensInNewTab ? 'noopener noreferrer' : undefined}
+          aria-label={opensInNewTab ? `${buttonLabel} (opens in a new tab)` : undefined}
+        >
+          {buttonLabel}
+        </ChipLink>
+      ) : (
+        <div className='flex flex-col items-start gap-2'>
+          <p className='text-sm text-[var(--text-muted)]'>{unavailableMessage}</p>
+          {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
+            <CreditLimitRequestAction
+              scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
+              targetKind={creditLimitKind}
+            />
+          )}
+        </div>
+      )}
+    </WarningNotice>
   )
 }

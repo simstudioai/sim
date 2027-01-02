@@ -6,12 +6,7 @@ import { toError } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
 import { useTheme } from 'next-themes'
-import {
-  mermaidWorkflowCss,
-  readMermaidThemeVariables,
-} from '@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-theme'
-import { PreviewLoadingFrame } from './preview-shared'
-import { ZoomablePreview } from './zoomable-preview'
+import { mermaidWorkflowCss, readMermaidThemeVariables } from '@/components/mermaid/mermaid-theme'
 
 /** First-line keywords that start a Mermaid diagram definition. */
 const MERMAID_OPENERS =
@@ -46,15 +41,18 @@ function cacheSvg(key: string, value: string): void {
 /** Some Mermaid errors quote the whole definition, which the preview already shows below. */
 const MAX_ERROR_LENGTH = 500
 
-function MermaidSourcePreview({
-  definition,
-  isRendering,
-  error,
-}: {
+interface MermaidSourcePreviewProps {
   definition: string
   isRendering: boolean
   error?: string
-}) {
+}
+
+/** A definition's source under a `mermaid` header, with the parser's message when it was refused. */
+export function MermaidSourcePreview({
+  definition,
+  isRendering,
+  error,
+}: MermaidSourcePreviewProps) {
   return (
     <div className='my-4 overflow-hidden rounded-lg border border-[var(--border)]'>
       <div className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-3)] px-3 py-1.5'>
@@ -77,26 +75,21 @@ function MermaidSourcePreview({
   )
 }
 
+interface MermaidRender {
+  /** The drawn SVG markup for the current definition and theme, or `null` until it is drawn. */
+  svg: string | null
+  /** Why the definition was refused, or `null`. A streaming definition is never refused. */
+  error: string | null
+  isRendering: boolean
+  /** Changes with the definition and theme, so a frame around the SVG can reset with it. */
+  renderKey: string
+}
+
 /**
- * Renders a Mermaid definition to an SVG diagram, lazy-loading the (heavy) `mermaid` library on
- * first use. Falls back to the source (with the parser's message) on a parse/render error.
- * Shared by the file preview (`.mmd` files, zoomable) and the rich markdown editor's ` ```mermaid `
- * code block (inline).
+ * Draws a Mermaid definition to SVG, lazy-loading the (heavy) `mermaid` library on first use and
+ * caching the result per theme. A streaming definition waits until it parses instead of failing.
  */
-export const MermaidDiagram = memo(function MermaidDiagram({
-  definition,
-  isStreaming = false,
-  zoomable = false,
-  zoomClassName,
-  className,
-}: {
-  definition: string
-  isStreaming?: boolean
-  zoomable?: boolean
-  zoomClassName?: string
-  /** Wrapper class for the rendered (non-zoomable) SVG. Defaults to the file-preview look. */
-  className?: string
-}) {
+export function useMermaidRender(definition: string, isStreaming: boolean): MermaidRender {
   const { resolvedTheme } = useTheme()
   const mermaidTheme = resolvedTheme === 'dark' ? 'dark' : 'default'
   const trimmedDefinition = definition.trim()
@@ -207,23 +200,36 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     }
   }, [trimmedDefinition, isStreaming, mermaidTheme, cacheKey])
 
+  return {
+    svg: renderedKey === cacheKey ? svg : null,
+    error,
+    isRendering,
+    renderKey: cacheKey,
+  }
+}
+
+interface MermaidDiagramProps {
+  definition: string
+  isStreaming?: boolean
+  /** Wrapper class for the drawn SVG. */
+  className?: string
+}
+
+/**
+ * A Mermaid definition drawn inline, falling back to its source (with the parser's message) when
+ * it is refused. Shared by chat replies and the rich markdown editor's ` ```mermaid ` block; the
+ * file preview frames the same render in its zoomable canvas.
+ */
+export const MermaidDiagram = memo(function MermaidDiagram({
+  definition,
+  isStreaming = false,
+  className,
+}: MermaidDiagramProps) {
+  const { svg, error, isRendering } = useMermaidRender(definition, isStreaming)
   if (error) {
     return <MermaidSourcePreview definition={definition} isRendering={false} error={error} />
   }
-
-  if (svg && renderedKey === cacheKey) {
-    if (zoomable) {
-      return (
-        <ZoomablePreview
-          className={zoomClassName ?? 'my-4 h-105 rounded-lg'}
-          initialScale='fit'
-          resetKey={cacheKey}
-        >
-          <div dangerouslySetInnerHTML={{ __html: svg }} />
-        </ZoomablePreview>
-      )
-    }
-
+  if (svg) {
     return (
       <div
         className={className ?? 'my-4 overflow-auto rounded-lg'}
@@ -231,14 +237,9 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       />
     )
   }
-
   if (isStreaming) {
     return <MermaidSourcePreview definition={definition} isRendering={isRendering} />
   }
-
-  // Not yet rendered: hold the diagram's own frame (not a distinct card) so the fill-in is seamless.
-  if (zoomable) {
-    return <PreviewLoadingFrame className='h-full' />
-  }
+  // Not yet drawn: hold the diagram's own frame (not a distinct card) so the fill-in is seamless.
   return <div className={className ?? 'my-4 min-h-24 overflow-auto rounded-lg'} />
 })

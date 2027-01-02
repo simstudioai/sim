@@ -1274,10 +1274,13 @@ describe('useChat remount send recovery', () => {
       let stopped!: Promise<void>
       await act(async () => {
         stopped = getResult().stopGeneration()
-        void stopped.catch(() => {})
         await vi.advanceTimersByTimeAsync(31_000)
       })
-      await expect(stopped).rejects.toThrow('Operation deadline expired')
+      await expect(stopped).resolves.toBeUndefined()
+      expect(getResult().error).toEqual({
+        title: "Couldn't stop previous response",
+        description: 'Operation deadline expired',
+      })
       await act(async () => {
         await getResult().sendMessage('Do not create a second chat')
       })
@@ -2052,6 +2055,10 @@ describe('useChat remount send recovery', () => {
     expect(
       (useMothershipQueueStore.getState().queues['chat-a'] ?? []).map((message) => message.content)
     ).toEqual(['Use the latest report'])
+    /* The Stop settled, so the message must not stop whatever runs when it goes out. */
+    expect(
+      useMothershipQueueStore.getState().queues['chat-a']?.[0]?.queuedSendHandoff
+    ).not.toHaveProperty('stopRequired', true)
   })
 
   it('surfaces an explicit admission rejection without reconnecting or marking the user turn stopped', async () => {
@@ -2075,16 +2082,11 @@ describe('useChat remount send recovery', () => {
       description: 'Fast Search is unavailable for this request',
     })
     expect(getResult().isSending).toBe(false)
-    expect(
-      getResult()
-        .messages.filter((message) => message.role === 'user')
-        .map((message) => message.content)
-    ).toEqual(['Find Orion'])
-    expect(
-      getResult()
-        .messages.flatMap((message) => message.contentBlocks ?? [])
-        .some((block) => block.type === 'stopped')
-    ).toBe(false)
+    /** The refused message waits in the queue for the user, never as a stopped turn. */
+    expect(getResult().messages).toEqual([])
+    expect(allQueuedMessages()).toEqual([
+      expect.objectContaining({ content: 'Find Orion', hold: 'refused' }),
+    ])
     expect(fetch.mock.calls.some(([input]) => String(input).includes('/stream'))).toBe(false)
   })
 
@@ -2278,6 +2280,709 @@ describe('useChat remount send recovery', () => {
   })
 
   /**
+   * A send retried after a network blip comes back as a duplicate of the turn its first attempt
+   * started. When reconnecting to that turn runs out, the turn is still running on the server, so
+   * the next return to the tab must re-attach to it rather than treat it as finished.
+   */
+  it('re-attaches to a deduplicated turn after its reconnect runs out', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let online = true
+      let recoveredTail = false
+      let failedReconnects = 0
+      const history: MothershipChatHistory = {
+        id: 'chat-deduped-exhausted',
+        mode: 'agent',
+        title: 'Deduplicated',
+        messages: [],
+        activeStreamId: null,
+        resources: [],
+      }
+      mockRequestJson.mockImplementation(() =>
+        Promise.resolve({
+          chat: { ...history, activeStreamId: state.postBodies[0]?.userMessageId ?? null },
+        })
+      )
+      state.postBehavior = 'deduped'
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+        if (!online) {
+          failedReconnects++
+          throw new TypeError('Failed to fetch')
+        }
+        if (url.includes('batch=true')) {
+          /** The duplicate check finds the turn; the network drops right after it. */
+          if (!recoveredTail && failedReconnects === 0) online = false
+          return Response.json({ success: true, events: [], status: 'streaming' })
+        }
+        recoveredTail = true
+        return new Response(new ReadableStream<Uint8Array>(), {
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      })
+      const { getResult } = renderUseChatInChat(history.id, history)
+      await act(async () => {
+        void getResult().sendMessage('Sent again after a blip', undefined, undefined, {
+          resumeUserMessageId: 'first-attempt',
+        })
+      })
+      for (let second = 0; second < 240 && failedReconnects < 11; second++) {
+        await act(async () => vi.advanceTimersByTimeAsync(1_000))
+      }
+      expect(failedReconnects).toBeGreaterThanOrEqual(11)
+
+      online = true
+      await act(async () => vi.advanceTimersByTimeAsync(30_000))
+      expect(recoveredTail).toBe(true)
+      expect(getResult().isSending).toBe(true)
+      expect(state.postBodies).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  /**
+   * The reply broke off after the message was sent, and reconnecting to it ran out. The chat says
+   * the reply could not be resumed, not that the message could not be sent, and shows no transport
+   * internals.
+   */
+  it('reports a reply that could not be resumed, not a failed send, when its reconnect runs out', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let failedReconnects = 0
+      const history: MothershipChatHistory = {
+        id: 'chat-reply-broke-off',
+        mode: 'agent',
+        title: 'Broke off',
+        messages: [],
+        activeStreamId: null,
+        resources: [],
+      }
+      mockRequestJson.mockImplementation(() =>
+        Promise.resolve({
+          chat: { ...history, activeStreamId: state.postBodies[0]?.userMessageId ?? null },
+        })
+      )
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url === '/api/mothership/chat' && init?.method === 'POST') {
+          state.postBodies.push(JSON.parse(String(init.body)))
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start: (controller) => controller.error(new TypeError('network error')),
+            }),
+            { headers: { 'Content-Type': 'text/event-stream' } }
+          )
+        }
+        if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+        failedReconnects++
+        return Response.json({ error: 'Unavailable' }, { status: 503 })
+      })
+      const { getResult } = renderUseChatInChat(history.id, history)
+      await act(async () => {
+        void getResult().sendMessage('Write the report')
+      })
+      for (let second = 0; second < 240 && failedReconnects < 11; second++) {
+        await act(async () => vi.advanceTimersByTimeAsync(1_000))
+      }
+      await act(async () => vi.advanceTimersByTimeAsync(0))
+      expect(failedReconnects).toBeGreaterThanOrEqual(11)
+      expect(getResult().error).toEqual({
+        title: "Couldn't resume response",
+        description: 'The latest response may be incomplete',
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  /** An error in a lane the orchestrator recovered from is part of the reply, not the turn's outcome. */
+  it('raises no error for a recovered error frame in a turn that completes', async () => {
+    const history: MothershipChatHistory = {
+      id: 'chat-recovered-lane-error',
+      mode: 'agent',
+      title: 'Recovered',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/mothership/chat' || init?.method !== 'POST') {
+        return fetchStub(input, init)
+      }
+      const { userMessageId: streamId } = JSON.parse(String(init.body))
+      const frames: MothershipStreamV1EventEnvelope[] = [
+        {
+          v: 1,
+          seq: 1,
+          ts: new Date().toISOString(),
+          type: 'error',
+          stream: { streamId },
+          payload: { message: 'A search lane timed out', code: 'lane_failed' },
+        },
+        {
+          v: 1,
+          seq: 2,
+          ts: new Date().toISOString(),
+          type: 'complete',
+          stream: { streamId },
+          payload: { status: MothershipStreamV1CompletionStatus.complete },
+        },
+      ]
+      return new Response(frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      await getResult().sendMessage('Search everything')
+    })
+    await waitFor(() => !getResult().isSending)
+    expect(getResult().error).toBeNull()
+  })
+
+  /**
+   * A message queued behind a running turn goes out when that turn ends. If the chat still holds
+   * that turn for a moment, the refusal is an ordinary busy chat: nothing was stopped, so it is
+   * retried on its own rather than reported as a Stop that failed and held for the user.
+   */
+  it('retries a queued follow-up refused by the turn it queued behind, with no Stop error', async () => {
+    const history: MothershipChatHistory = {
+      id: 'chat-queued-behind-turn',
+      mode: 'agent',
+      title: 'Queued',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
+    state.postBehavior = 'task'
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/mothership/chat' || init?.method !== 'POST') {
+        return fetchStub(input, init)
+      }
+      if (state.postBodies.length === 0) return fetchStub(input, init)
+      state.postBodies.push(JSON.parse(String(init.body)))
+      return Response.json(
+        { error: 'A response is already in progress', activeStreamId: state.liveStream?.streamId },
+        { status: 409 }
+      )
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      void getResult().sendMessage('First')
+    })
+    await waitFor(() => state.liveStream !== undefined)
+    await act(async () => {
+      await getResult().sendMessage('Follow-up')
+    })
+    const streamId = state.liveStream?.streamId as string
+    const complete: MothershipStreamV1EventEnvelope = {
+      v: 1,
+      seq: 2,
+      ts: new Date().toISOString(),
+      type: 'complete',
+      stream: { streamId },
+      payload: { status: MothershipStreamV1CompletionStatus.complete },
+    }
+    await act(async () => {
+      state.liveStream?.controller.enqueue(
+        new TextEncoder().encode(`data: ${JSON.stringify(complete)}\n\n`)
+      )
+      state.liveStream?.controller.close()
+    })
+    await waitFor(() => state.postBodies.length === 2)
+    await waitFor(() => (useMothershipQueueStore.getState().queues[history.id]?.length ?? 0) === 1)
+
+    const [requeued] = useMothershipQueueStore.getState().queues[history.id] ?? []
+    expect(requeued.hold).toBeUndefined()
+    expect(requeued.retry).toBeDefined()
+    expect(getResult().error).toBeNull()
+  })
+
+  /**
+   * A message typed while a Stop is in flight goes out once the Stop settles. When the Stop fails
+   * instead, it must not wait on the user for good, holding back every later message with nothing
+   * on screen to say why: it retries like a busy chat.
+   */
+  it('retries a message queued behind a Stop that failed instead of holding the queue', async () => {
+    const history: MothershipChatHistory = {
+      id: 'chat-queued-behind-failed-stop',
+      mode: 'agent',
+      title: 'Stop failed',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
+    state.postBehavior = 'task'
+    state.abortSettlements = [false, false]
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      void getResult().sendMessage('Long task')
+    })
+    await waitFor(() => state.liveStream !== undefined)
+    let stopping: Promise<void> | undefined
+    await act(async () => {
+      stopping = getResult()
+        .stopGeneration()
+        .catch(() => {})
+      await getResult().sendMessage('Typed while stopping')
+    })
+    await act(async () => {
+      await stopping
+    })
+    await waitFor(() => (useMothershipQueueStore.getState().queues[history.id]?.length ?? 0) === 1)
+
+    const [requeued] = useMothershipQueueStore.getState().queues[history.id] ?? []
+    expect(requeued.content).toBe('Typed while stopping')
+    expect(requeued.hold).toBeUndefined()
+    expect(requeued.retry).toBeDefined()
+    expect(state.postBodies).toHaveLength(1)
+  })
+
+  /**
+   * A message queued during a Stop waits on it. Send now on a second message during that Stop
+   * cannot stop it again and hands that message back, but must leave the first one's turn alone:
+   * once the Stop settles it streams with its Stop button showing.
+   */
+  it('keeps Stop on the turn a queued message starts after a Send now during the same Stop', async () => {
+    const history: MothershipChatHistory = {
+      id: 'chat-send-now-during-stop',
+      mode: 'agent',
+      title: 'Send now',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
+    state.postBehavior = 'task'
+    let releasePersistence = () => {}
+    const persistenceGate = new Promise<void>((resolve) => {
+      releasePersistence = resolve
+    })
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/api/mothership/chat/stop')) await persistenceGate
+      return fetchStub(input, init)
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      void getResult().sendMessage('Long task')
+    })
+    await waitFor(() => state.liveStream !== undefined)
+    let stopping: Promise<void> = Promise.resolve()
+    await act(async () => {
+      stopping = getResult().stopGeneration()
+      await getResult().sendMessage('Queued during the Stop')
+      await getResult().sendMessage('Sent now during the Stop')
+    })
+    const sentNow = allQueuedMessages().find(
+      (message) => message.content === 'Sent now during the Stop'
+    )
+    if (!sentNow) throw new Error('The Send-now message is missing')
+    await act(async () => {
+      await getResult().sendNow(sentNow.id)
+    })
+    await act(async () => {
+      releasePersistence()
+      await stopping
+    })
+    await waitFor(() => state.postBodies.length >= 2)
+    await waitFor(() => getResult().isSending)
+    expect(state.postBodies.map((body) => body.message)).toEqual([
+      'Long task',
+      'Queued during the Stop',
+    ])
+  })
+
+  /**
+   * In a new chat the user queues a follow-up and sends it now before the first message's chat is
+   * known, which stops that first reply, then opens another chat on a surface that stays mounted.
+   * When the Stop settles, the follow-up belongs to the chat it was written in, never the one now
+   * on screen.
+   */
+  it('never sends a message queued behind a Stop into the chat opened since', async () => {
+    const otherChat: MothershipChatHistory = {
+      id: 'chat-opened-during-stop',
+      mode: 'agent',
+      title: 'Other',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: otherChat }))
+    let releaseAbort = () => {}
+    const abortGate = new Promise<void>((resolve) => {
+      releaseAbort = resolve
+    })
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/api/mothership/chat/abort')) await abortGate
+      return fetchStub(input, init)
+    })
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(mothershipChatKeys.detail(otherChat.id), otherChat)
+    const root = createRoot(document.createElement('div'))
+    mountedRoots.push(root)
+    const shown: { chatId?: string } = {}
+    let result: ReturnType<typeof useChat> | undefined
+    function Probe() {
+      result = useChat('ws-1', shown.chatId)
+      return null
+    }
+    const render = () =>
+      act(() =>
+        root.render(
+          <ToastProvider>
+            <QueryClientProvider client={queryClient}>
+              <Probe />
+            </QueryClientProvider>
+          </ToastProvider>
+        )
+      )
+    const getResult = () => {
+      if (!result) throw new Error('Hook result is not ready')
+      return result
+    }
+    render()
+    await act(async () => {
+      void getResult().sendMessage('First message')
+    })
+    await waitFor(() => state.postBodies.length === 1)
+    await act(async () => {
+      await getResult().sendMessage('Follow-up for the first chat')
+    })
+    const [followUp] = allQueuedMessages()
+    let sendingNow: Promise<void> = Promise.resolve()
+    await act(async () => {
+      sendingNow = getResult().sendNow(followUp.id)
+    })
+    await waitFor(() => getResult().dispatchingHeadId === followUp.id)
+    shown.chatId = otherChat.id
+    mockUsePathname.mockReturnValue(`/workspace/ws-1/chat/${otherChat.id}`)
+    render()
+    await act(async () => {
+      releaseAbort()
+      await sendingNow
+    })
+    await waitFor(() => getResult().dispatchingHeadId === null)
+
+    expect(state.postBodies.map((body) => body.message)).toEqual(['First message'])
+    expect(allQueuedMessages().map((message) => message.content)).toEqual([
+      'Follow-up for the first chat',
+    ])
+    expect(useMothershipQueueStore.getState().queues[otherChat.id] ?? []).toEqual([])
+  })
+
+  /**
+   * The user stopped a send the server had not answered yet, and the server then refused it: the
+   * message is in no transcript, so it goes back to the queue for the user instead of vanishing.
+   */
+  it.each([
+    ['a server error', () => Response.json({ error: 'Unavailable' }, { status: 503 })],
+    [
+      'a busy chat',
+      () => Response.json({ error: 'A response is already in progress' }, { status: 409 }),
+    ],
+  ] as const)('returns a send stopped before %s refused it to the user', async (_, refusal) => {
+    const history: MothershipChatHistory = {
+      id: 'chat-stopped-then-refused',
+      mode: 'agent',
+      title: 'Stopped',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
+    const post = holdFirstSend()
+    const { getResult } = renderUseChatInChat(history.id, history)
+    let sending: Promise<void> = Promise.resolve()
+    await act(async () => {
+      sending = getResult().sendMessage('Never mind')
+    })
+    await waitFor(() => state.postBodies.length === 1)
+    let stopping: Promise<void> = Promise.resolve()
+    await act(async () => {
+      stopping = getResult().stopGeneration()
+    })
+    await act(async () => {
+      post.resolve(refusal())
+      await stopping
+      await sending
+    })
+    expect(allQueuedMessages()).toEqual([
+      expect.objectContaining({ content: 'Never mind', hold: 'refused' }),
+    ])
+    expect(state.postBodies).toHaveLength(1)
+  })
+
+  /** The first message of a new chat, refused after the user moved on from it, is not lost. */
+  it('returns a first message refused after the user moved on from its new chat', async () => {
+    const post = holdFirstSend()
+    const { getResult } = renderUseChat()
+    let sending: Promise<void> = Promise.resolve()
+    await act(async () => {
+      sending = getResult().sendMessage('Draft the plan')
+    })
+    await waitFor(() => state.postBodies.length === 1)
+    await act(async () => {
+      void getResult().stopGeneration()
+    })
+    await act(async () => {
+      post.resolve(Response.json({ error: 'That file type is not supported' }, { status: 400 }))
+      await sending
+    })
+
+    expect(allQueuedMessages()).toEqual([
+      expect.objectContaining({ content: 'Draft the plan', hold: 'refused' }),
+    ])
+    expect(state.postBodies).toHaveLength(1)
+  })
+
+  /**
+   * The first message of a new chat is refused. It goes back to the queue marked as not delivered,
+   * as a refused message in an existing chat does, instead of lingering only on screen until the
+   * next send replaces it.
+   */
+  it('returns a refused first message of a new chat to its queue', async () => {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/mothership/chat' || init?.method !== 'POST') {
+        return fetchStub(input, init)
+      }
+      state.postBodies.push(JSON.parse(String(init.body)))
+      return Response.json({ error: 'That file type is not supported' }, { status: 400 })
+    })
+    const { getResult } = renderUseChat()
+    await act(async () => {
+      await getResult().sendMessage('Summarize this')
+    })
+    await waitFor(() => !getResult().isSending)
+
+    expect(allQueuedMessages()).toEqual([
+      expect.objectContaining({ content: 'Summarize this', hold: 'refused' }),
+    ])
+    expect(getResult().messages).toEqual([])
+    expect(getResult().error).toEqual({
+      title: "Couldn't send message",
+      description: 'That file type is not supported',
+    })
+  })
+
+  /** A replayed batch that already ends the turn needs no live tail, so Stop does not linger. */
+  it('opens no live tail when the replayed batch already holds the end of the turn', async () => {
+    const streamId = 'stream-ended-in-batch'
+    const history: MothershipChatHistory = {
+      id: 'chat-ended-in-batch',
+      mode: 'agent',
+      title: 'Ended',
+      messages: [
+        { id: streamId, role: 'user', content: 'Go', timestamp: new Date().toISOString() },
+      ],
+      activeStreamId: streamId,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() =>
+      Promise.resolve({ chat: { ...history, activeStreamId: null } })
+    )
+    let tailReads = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+      if (!url.includes('batch=true')) {
+        tailReads++
+        return new Response(new ReadableStream<Uint8Array>(), {
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      }
+      const envelope = { v: 1 as const, ts: '', stream: { streamId } }
+      const events: PersistedStreamEventEnvelope[] = [
+        { ...envelope, seq: 1, type: 'text', payload: { channel: 'assistant', text: 'Done.' } },
+        {
+          ...envelope,
+          seq: 2,
+          type: 'complete',
+          payload: { status: MothershipStreamV1CompletionStatus.complete },
+        },
+      ]
+      return Response.json({
+        success: true,
+        events: events.map((event) => ({ eventId: event.seq, streamId, event })),
+        status: 'active',
+      })
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await waitFor(() => !getResult().isSending)
+    expect(tailReads).toBe(0)
+  })
+
+  /**
+   * A turn refused under a steer a run already applied is over once refused. Resuming it from a
+   * later connection must not read its error terminal as a failure.
+   */
+  it('ends a refused turn at its refusal instead of resuming it into a failure', async () => {
+    const streamId = 'stream-refused-steer'
+    const history: MothershipChatHistory = {
+      id: 'chat-refused-steer',
+      mode: 'agent',
+      title: 'Refused',
+      messages: [
+        { id: streamId, role: 'user', content: 'Go', timestamp: new Date().toISOString() },
+      ],
+      activeStreamId: streamId,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() =>
+      Promise.resolve({ chat: { ...history, activeStreamId: null } })
+    )
+    const envelope = { v: 1 as const, ts: '', stream: { streamId } }
+    let tailReads = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+      if (!url.includes('batch=true')) {
+        tailReads++
+        const complete: PersistedStreamEventEnvelope = {
+          ...envelope,
+          seq: 2,
+          type: 'complete',
+          payload: { status: MothershipStreamV1CompletionStatus.error },
+        }
+        return new Response(`data: ${JSON.stringify(complete)}\n\n`, {
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      }
+      const refusal: PersistedStreamEventEnvelope = {
+        ...envelope,
+        seq: 1,
+        type: 'error',
+        payload: {
+          message: 'This message was already included in the response it steered.',
+          code: 'input_applied',
+        },
+      }
+      return Response.json({
+        success: true,
+        events: [{ eventId: 1, streamId, event: refusal }],
+        status: 'active',
+      })
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await waitFor(() => !getResult().isSending)
+    expect(tailReads).toBe(0)
+    expect(getResult().error).toBeNull()
+    expect(
+      getResult().messages.some((message) => message.content.includes('mothership-error'))
+    ).toBe(false)
+  })
+
+  /** Leaving a chat mid-turn closes its live connection instead of leaving it open, unread. */
+  it('closes the live tail of a chat the user leaves mid-turn', async () => {
+    const streamId = 'stream-left-mid-turn'
+    const history: MothershipChatHistory = {
+      id: 'chat-left-mid-turn',
+      mode: 'agent',
+      title: 'Left',
+      messages: [
+        { id: streamId, role: 'user', content: 'Go', timestamp: new Date().toISOString() },
+      ],
+      activeStreamId: streamId,
+      resources: [],
+    }
+    const nextChat: MothershipChatHistory = {
+      id: 'chat-opened-next',
+      mode: 'agent',
+      title: 'Next',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: nextChat }))
+    let tailSignal: AbortSignal | undefined
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+      if (url.includes('batch=true')) {
+        return Response.json({ success: true, events: [], status: 'active' })
+      }
+      tailSignal = init?.signal ?? undefined
+      return new Response(new ReadableStream<Uint8Array>(), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    })
+    const { navigate } = renderUseChatInChat(history.id, history)
+    await waitFor(() => tailSignal !== undefined)
+    expect(tailSignal?.aborted).toBe(false)
+    navigate(nextChat.id, nextChat)
+    expect(tailSignal?.aborted).toBe(true)
+  })
+
+  /** A chat deleted or no longer the viewer's cannot load on a retry, so none is offered. */
+  it.each([401, 403, 404])(
+    'reports a chat whose read is refused (%s) as unavailable, with no retry',
+    async (status) => {
+      mockRequestJson.mockRejectedValue(
+        new ApiClientError({ status, message: 'Chat not found', body: null })
+      )
+      const { getResult } = renderUseChatInChat('chat-refused')
+      await waitFor(() => !getResult().isChatHistoryPending)
+      expect(getResult().isChatUnavailable).toBe(true)
+      expect(getResult().retryChatHistory).toBeUndefined()
+      expect(getResult().error).toBeNull()
+    }
+  )
+
+  it('offers a retry for a chat whose read failed for another reason', async () => {
+    mockRequestJson.mockRejectedValue(
+      new ApiClientError({ status: 503, message: 'Unavailable', body: null })
+    )
+    const { getResult } = renderUseChatInChat('chat-read-failed')
+    await waitFor(() => !getResult().isChatHistoryPending)
+    expect(getResult().isChatUnavailable).toBe(false)
+    expect(getResult().retryChatHistory).toBeDefined()
+  })
+
+  /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
+  it('stops reconnecting once the stream refuses the viewer', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let refusedReads = 0
+      const history: MothershipChatHistory = {
+        id: 'chat-reconnect-refused',
+        mode: 'agent',
+        title: 'Refused',
+        messages: [],
+        activeStreamId: null,
+        resources: [],
+      }
+      mockRequestJson.mockImplementation(() =>
+        Promise.resolve({
+          chat: { ...history, activeStreamId: state.postBodies[0]?.userMessageId ?? null },
+        })
+      )
+      state.postBehavior = 'accept'
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(input).includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+        refusedReads++
+        return Response.json({ error: 'Unauthorized' }, { status: 401 })
+      })
+      const { getResult } = renderUseChatInChat(history.id, history)
+      await act(async () => {
+        void getResult().sendMessage('Keep going')
+      })
+      for (let second = 0; second < 300; second++) {
+        await act(async () => vi.advanceTimersByTimeAsync(1_000))
+      }
+      expect(refusedReads).toBeLessThanOrEqual(3)
+      expect(getResult().isSending).toBe(false)
+      expect(getResult().error?.title).toBe("Couldn't resume response")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  /**
    * After the user leaves and returns once, the return recovery owns the stream for
    * the rest of the turn. When the network then drops, its tail either goes silent
    * (the socket stalls) or fails into the reconnect backoff, which grows to 30s.
@@ -2423,6 +3128,48 @@ describe('useChat remount send recovery', () => {
     await waitFor(() => !getResult().isSending)
 
     expect(state.postBodies).toHaveLength(1)
+  })
+
+  /** The chat was deleted while its turn ran: a return that finds it gone settles the turn. */
+  it('settles a running turn when the user returns to find its chat gone', async () => {
+    const history: MothershipChatHistory = {
+      id: 'chat-deleted-while-away',
+      mode: 'agent',
+      title: 'Deleted while away',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    let chatDeleted = false
+    mockRequestJson.mockImplementation(() =>
+      chatDeleted
+        ? Promise.reject(new ApiClientError({ status: 404, message: 'Not found', body: null }))
+        : Promise.resolve({
+            chat: { ...history, activeStreamId: state.postBodies[0]?.userMessageId ?? null },
+          })
+    )
+    state.postBehavior = 'accept'
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+      if (url.includes('batch=true')) {
+        return Response.json({ success: true, events: [], status: 'streaming' })
+      }
+      return new Response(new ReadableStream<Uint8Array>(), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      void getResult().sendMessage('Keep going while I am away')
+    })
+    await waitFor(() => state.postBodies.length === 1 && getResult().isSending)
+
+    chatDeleted = true
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await waitFor(() => !getResult().isSending)
   })
 
   /**
@@ -2720,21 +3467,14 @@ describe('useChat remount send recovery', () => {
           message.contentBlocks?.some((block) => block.type === 'task')
         )
       )
-      let stopOutcome: 'pending' | 'success' | 'failed' = 'pending'
-      let stopError: unknown
+      let stopOutcome: 'pending' | 'settled' = 'pending'
       let stopping: Promise<void> = Promise.resolve()
       await act(async () => {
         stopping = getResult()
           .stopGeneration()
-          .then(
-            () => {
-              stopOutcome = 'success'
-            },
-            (error) => {
-              stopOutcome = 'failed'
-              stopError = error
-            }
-          )
+          .then(() => {
+            stopOutcome = 'settled'
+          })
       })
       try {
         await waitFor(() => persistenceStarted && abortAttempts === 1)
@@ -2749,10 +3489,11 @@ describe('useChat remount send recovery', () => {
         })
       }
       expect(abortAttempts).toBe(2)
-      expect(stopOutcome).toBe(retryFails ? 'failed' : 'success')
-      if (retryFails) {
-        expect(stopError).toMatchObject({ message: 'Stop service unavailable' })
-      }
+      /** A failed Stop is reported as the chat's error; the caller's promise never rejects. */
+      expect(stopOutcome).toBe('settled')
+      expect(getResult().error).toEqual(
+        retryFails ? { title: "Couldn't stop previous response" } : null
+      )
     }
   )
 
@@ -2827,7 +3568,13 @@ describe('useChat remount send recovery', () => {
         await act(async () => {
           await sending
         })
-        await waitFor(() => allQueuedMessages().some((message) => message.hold === 'user'))
+        /** The user's own Send now waits on them; a message the drain sent behind the Stop retries. */
+        const waitsForUser = mode === 'send-now'
+        await waitFor(() =>
+          allQueuedMessages().some((message) =>
+            waitsForUser ? message.hold === 'user' : message.retry !== undefined
+          )
+        )
         expect(state.postBodies).toHaveLength(1)
         expect(allQueuedMessages()).toEqual([
           expect.objectContaining({ id: queued.id, content: queued.content }),
@@ -2838,7 +3585,7 @@ describe('useChat remount send recovery', () => {
         })
         const failed = allQueuedMessages()[0]
         expect(failed).toMatchObject({
-          hold: 'user',
+          ...(waitsForUser ? { hold: 'user' } : { retry: expect.any(Object) }),
           queuedSendHandoff: {
             stopRequired: true,
             supersededStreamId: state.postBodies[0].userMessageId,
@@ -3131,10 +3878,11 @@ describe('useChat remount send recovery', () => {
           description: 'The previous response is still stopping',
         })
         expect(readQueuedSendHandoffState()).toBeNull()
+        /** Recovered after a reload, it retries behind the Stop rather than waiting on the user. */
         expect(allQueuedMessages()).toEqual([
           expect.objectContaining({
             id: 'queued-correction',
-            hold: 'user',
+            retry: expect.any(Object),
             resumeUserMessageId: 'prepared-correction-request',
             queuedSendHandoff: expect.objectContaining({
               supersededStreamId: 'previous-response',
@@ -3240,9 +3988,11 @@ describe('useChat remount send recovery', () => {
     })
     await waitFor(() => state.postBodies.length === 1)
     await act(async () => {
-      await expect(getResult().stopGeneration()).rejects.toThrow(
-        'The previous response is still stopping'
-      )
+      await getResult().stopGeneration()
+    })
+    expect(getResult().error).toEqual({
+      title: "Couldn't stop previous response",
+      description: 'The previous response is still stopping',
     })
     expect(state.abortBodies).toHaveLength(2)
     expect(state.abortBodies[0]).toEqual({

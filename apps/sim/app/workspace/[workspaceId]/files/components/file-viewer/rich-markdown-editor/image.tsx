@@ -284,7 +284,7 @@ export function ResizableImageView({ node, selected, editor, getPos }: ReactNode
           size='icon-sm'
           aria-label='Resize image'
           onPointerDown={startResize}
-          className='absolute right-0 bottom-0 flex cursor-nwse-resize touch-none items-end justify-end p-1 max-md:pointer-coarse:size-11'
+          className='absolute right-0 bottom-0 flex cursor-nwse-resize touch-none items-end justify-end p-1'
         >
           <span className='size-3 rounded-xs border border-[var(--bg)] bg-[var(--brand-blue)]' />
         </Button>

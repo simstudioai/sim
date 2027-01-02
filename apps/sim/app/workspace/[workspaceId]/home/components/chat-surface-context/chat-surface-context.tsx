@@ -12,7 +12,10 @@ import {
 } from 'react'
 import { noop } from '@sim/utils/helpers'
 import type { SearchIntegrationConnectionProps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
-import type { WorkspaceResourceRef } from '@/app/workspace/[workspaceId]/home/types'
+import type {
+  MothershipResource,
+  WorkspaceResourceRef,
+} from '@/app/workspace/[workspaceId]/home/types'
 import type { ChatContext } from '@/stores/panel'
 
 /**
@@ -42,6 +45,8 @@ interface ChatSurfaceContextValue {
   onNavigateToChat?: (chatId: string) => void
   /** Opens a workspace resource referenced from rendered message content. */
   onWorkspaceResourceSelect: (resource: WorkspaceResourceRef) => void
+  /** Shows a resource the user asked for in the surface's resource panel; absent without one. */
+  onShowResource?: (resource: MothershipResource) => void
 }
 
 const ChatSurfaceContext = createContext<ChatSurfaceContextValue>({
@@ -60,6 +65,7 @@ interface ChatSurfaceProviderProps {
   onViewSources?: (messageId: string, requestId?: string) => void
   onNavigateToChat?: (chatId: string) => void
   onWorkspaceResourceSelect?: (resource: WorkspaceResourceRef) => void
+  onShowResource?: (resource: MothershipResource) => void
   children: ReactNode
 }
 
@@ -76,6 +82,7 @@ export function ChatSurfaceProvider({
   onContextAdd,
   onContextRemove,
   onWorkspaceResourceSelect,
+  onShowResource,
   onViewSources,
   onNavigateToChat,
   children,
@@ -87,6 +94,8 @@ export function ChatSurfaceProvider({
   const onContextAddRef = useRef(onContextAdd)
   const onContextRemoveRef = useRef(onContextRemove)
   const onWorkspaceResourceSelectRef = useRef(onWorkspaceResourceSelect)
+  const hasResourcePanel = Boolean(onShowResource)
+  const onShowResourceRef = useRef(onShowResource)
 
   useLayoutEffect(() => {
     onViewSourcesRef.current = onViewSources
@@ -94,6 +103,7 @@ export function ChatSurfaceProvider({
     onContextAddRef.current = onContextAdd
     onContextRemoveRef.current = onContextRemove
     onWorkspaceResourceSelectRef.current = onWorkspaceResourceSelect
+    onShowResourceRef.current = onShowResource
   })
 
   const stableOnContextAdd = useCallback((context: ChatContext) => {
@@ -104,6 +114,10 @@ export function ChatSurfaceProvider({
   }, [])
   const stableOnWorkspaceResourceSelect = useCallback((resource: WorkspaceResourceRef) => {
     onWorkspaceResourceSelectRef.current?.(resource)
+  }, [])
+
+  const stableOnShowResource = useCallback((resource: MothershipResource) => {
+    onShowResourceRef.current?.(resource)
   }, [])
 
   const stableOnViewSources = useCallback((messageId: string, requestId?: string) => {
@@ -124,6 +138,7 @@ export function ChatSurfaceProvider({
       onContextAdd: stableOnContextAdd,
       onContextRemove: stableOnContextRemove,
       onWorkspaceResourceSelect: stableOnWorkspaceResourceSelect,
+      onShowResource: hasResourcePanel ? stableOnShowResource : undefined,
     }),
     [
       hasSourcePanel,
@@ -137,6 +152,8 @@ export function ChatSurfaceProvider({
       stableOnContextAdd,
       stableOnContextRemove,
       stableOnWorkspaceResourceSelect,
+      hasResourcePanel,
+      stableOnShowResource,
     ]
   )
 

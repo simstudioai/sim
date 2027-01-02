@@ -15,8 +15,6 @@ import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
 import { truncate } from '@sim/utils/string'
 import dynamic from 'next/dynamic'
-import { useParams, useRouter } from 'next/navigation'
-import { useQueryStates } from 'nuqs'
 import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui'
@@ -32,6 +30,8 @@ import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
+import { workspaceResourcePath } from '@/lib/resources'
+import { useScopedQueryStates } from '@/lib/url-state/panel-url-state'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import {
   folderBreadcrumbItems,
@@ -59,6 +59,12 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
+import {
+  openInNewTab,
+  useResourceLeaveGuard,
+  useResourceLocationLabel,
+  useResourceRouter,
+} from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import {
@@ -135,10 +141,16 @@ const ENABLED_FILTER_OPTIONS: ChipDropdownOption<EnabledFilter>[] = [
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 interface DocumentProps {
+  workspaceId: string
   knowledgeBaseId: string
   documentId: string
   knowledgeBaseName?: string
   documentName?: string
+  /**
+   * Shown in the chat's resource panel, whose tab already names the knowledge base and leads back
+   * to it: the page trail narrows to the document, and its rename, tags and delete stay on the page.
+   */
+  embedded?: boolean
 }
 
 function truncateContent(content: string, maxLength = 150, searchQuery = ''): string {
@@ -173,13 +185,14 @@ function truncateContent(content: string, maxLength = 150, searchQuery = ''): st
 const EMPTY_CHUNK_ROWS: ResourceRow[] = []
 
 export function Document({
+  workspaceId,
   knowledgeBaseId,
   documentId,
   knowledgeBaseName,
   documentName,
+  embedded,
 }: DocumentProps) {
-  const workspaceId = useParams().workspaceId as string
-  const router = useRouter()
+  const router = useResourceRouter()
   const [
     {
       page: currentPageFromURL,
@@ -188,7 +201,7 @@ export function Document({
       enabled: enabledFilterParam,
     },
     setDocumentParams,
-  ] = useQueryStates(documentParsers, documentUrlKeys)
+  ] = useScopedQueryStates(documentParsers, documentUrlKeys)
   const userPermissions = useUserPermissionsContext()
 
   const {
@@ -375,6 +388,7 @@ export function Document({
   const isConnectorDocument = Boolean(documentData?.connectorId)
   const chunksReadOnly = !userPermissions.hasEditRole || isConnectorDocument
   const effectiveDocumentName = documentData?.filename || documentName || 'Document'
+  useResourceLocationLabel(documentData?.filename)
   /**
    * Breadcrumb labels. Fall back to the canonical `PENDING_CRUMB_LABEL` placeholder while names
    * load (mirroring loading.tsx) instead of the generic "Knowledge Base" /
@@ -573,6 +587,7 @@ export function Document({
     },
     [isCreatingNewChunk, selectedChunkId, guardDirtyAction]
   )
+  useResourceLeaveGuard(guardRouteChange)
 
   const handleNavToFolder = useCallback(
     (folderId: string | null) => {
@@ -584,7 +599,11 @@ export function Document({
   )
 
   const handleNavToKBDetail = useCallback(() => {
-    guardRouteChange(() => router.push(`/workspace/${workspaceId}/knowledge/${knowledgeBaseId}`))
+    guardRouteChange(() =>
+      router.push(
+        workspaceResourcePath({ workspaceId, type: 'knowledgebase', id: knowledgeBaseId })
+      )
+    )
   }, [guardRouteChange, router, workspaceId, knowledgeBaseId])
 
   /**
@@ -593,19 +612,25 @@ export function Document({
    * — so it is built once here rather than restated per view.
    */
   const documentTrail = useCallback(
-    (last: BreadcrumbItem, onDocumentClick?: () => void): BreadcrumbItem[] =>
-      folderBreadcrumbItems({
+    (last: BreadcrumbItem, onDocumentClick?: () => void): BreadcrumbItem[] => {
+      /** Omitted when the document IS the last crumb — you are already on it. */
+      const documentCrumbs = [
+        ...(onDocumentClick ? [{ label: documentCrumbLabel, onClick: onDocumentClick }] : []),
+        last,
+      ]
+      if (embedded) return documentCrumbs
+      return folderBreadcrumbItems({
         rootLabel: FOLDERED_RESOURCE_HEADERS.knowledge_base.rootLabel,
         breadcrumbs: folderChain,
         onNavigate: handleNavToFolder,
         trailing: [
           { label: knowledgeBaseCrumbLabel, onClick: handleNavToKBDetail },
-          /** Omitted when the document IS the last crumb — you are already on it. */
-          ...(onDocumentClick ? [{ label: documentCrumbLabel, onClick: onDocumentClick }] : []),
-          last,
+          ...documentCrumbs,
         ],
-      }),
+      })
+    },
     [
+      embedded,
       folderChain,
       handleNavToFolder,
       handleNavToKBDetail,
@@ -799,7 +824,7 @@ export function Document({
   const handleDeleteDocument = async () => {
     if (!documentData) return
     await deleteDocument({ knowledgeBaseId, documentId })
-    router.push(`/workspace/${workspaceId}/knowledge/${knowledgeBaseId}`)
+    router.push(workspaceResourcePath({ workspaceId, type: 'knowledgebase', id: knowledgeBaseId }))
   }
 
   const performBulkChunkOperation = async (
@@ -1185,10 +1210,16 @@ export function Document({
     </>
   )
 
+  /** Embedded, the panel's tab names the base, so only a trail below the document is drawn. */
+  const documentHeader = (crumbs: BreadcrumbItem[], actions?: SettingsAction[]) =>
+    embedded && crumbs.length < 2 ? null : (
+      <Resource.Header breadcrumbs={crumbs} trailActions={embedded ? undefined : actions} />
+    )
+
   if (documentError && !documentData) {
     return (
       <Resource>
-        <Resource.Header breadcrumbs={loadingBreadcrumbs} />
+        {documentHeader(loadingBreadcrumbs)}
         <Resource.Options inert />
         {loadErrors}
       </Resource>
@@ -1199,7 +1230,7 @@ export function Document({
     return (
       <>
         <Resource>
-          <Resource.Header breadcrumbs={newChunkBreadcrumbs} />
+          {documentHeader(newChunkBreadcrumbs)}
           <Resource.Options trailing={chunkStatusSlot} actions={createActions} />
           {loadErrors}
           <ChunkEditor
@@ -1230,7 +1261,7 @@ export function Document({
     if (!selectedChunk || !documentData) {
       return (
         <Resource>
-          <Resource.Header breadcrumbs={loadingBreadcrumbs} />
+          {documentHeader(loadingBreadcrumbs)}
           <Resource.Options inert aside={chunkNavigation} />
           {loadErrors}
           {isChunkViewBlocked ? null : <LoadingStatus>Loading chunk…</LoadingStatus>}
@@ -1241,7 +1272,7 @@ export function Document({
     return (
       <>
         <Resource>
-          <Resource.Header breadcrumbs={editChunkBreadcrumbs} />
+          {documentHeader(editChunkBreadcrumbs)}
           <Resource.Options
             aside={chunkNavigation}
             trailing={chunkStatusSlot}
@@ -1289,7 +1320,7 @@ export function Document({
   return (
     <>
       <Resource onContextMenu={handleEmptyContextMenu}>
-        <Resource.Header breadcrumbs={breadcrumbs} trailActions={trailActions} />
+        {documentHeader(breadcrumbs, trailActions)}
         <Resource.Options
           inert={!documentData}
           search={searchConfig}
@@ -1401,8 +1432,15 @@ export function Document({
         onOpenInNewTab={
           contextMenuChunk
             ? () => {
-                const url = `/workspace/${workspaceId}/knowledge/${knowledgeBaseId}/${documentId}?chunk=${contextMenuChunk.id}`
-                window.open(url, '_blank')
+                openInNewTab(
+                  workspaceResourcePath({
+                    workspaceId,
+                    type: 'knowledgebase',
+                    id: knowledgeBaseId,
+                    subpath: [documentId],
+                    query: `chunk=${encodeURIComponent(contextMenuChunk.id)}`,
+                  })
+                )
               }
             : undefined
         }

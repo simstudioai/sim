@@ -18,7 +18,7 @@
   transform: scaleX(0.08);
   transform-origin: left;
   background: var(--brand-blue);
-  animation: browser-page-loading 12s ease-out forwards;
+  animation: browser-page-loading 12s var(--ease-out) forwards;
 }
 
 @keyframes browser-page-loading {
@@ -44,13 +44,13 @@
 }
 
 .completing {
-  animation: browser-page-loading-fade 200ms linear forwards;
+  animation: browser-page-loading-fade 200ms var(--ease-out) forwards;
 }
 
 .completing .indicator {
   transform: scaleX(1);
   animation: none;
-  transition: transform 100ms ease-out;
+  transition: transform 100ms var(--ease-out);
 }
 
 @keyframes browser-page-loading-fade {

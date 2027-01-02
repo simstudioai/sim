@@ -2,15 +2,15 @@
 
 import {
   Chip,
+  chipContentIconClass,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-  OverflowText,
-  Tooltip,
 } from '@sim/emcn'
-import { Brain } from '@sim/emcn/icons'
+import { Brain, ChevronDown } from '@sim/emcn/icons'
 import {
   MOTHERSHIP_EFFORT_OPTIONS,
   MOTHERSHIP_SIMPLE_EFFORT_OPTIONS,
@@ -29,8 +29,15 @@ interface EffortSelectorProps {
 }
 
 /**
- * Reasoning effort for Build and Plan chat composers. In narrow composers the trigger shows an
- * icon in place of its label and stays one accessible control.
+ * A composer toolbar under 320px shows the trigger as a square brain glyph: its label and chevron
+ * (every child after the glyph) drop out, and the `aria-label` still names the level.
+ */
+const NARROW_TOOLBAR_GLYPH_FACE =
+  '@max-[320px]/input-toolbar:w-[var(--chip-height,30px)] @max-[320px]/input-toolbar:justify-center @max-[320px]/input-toolbar:gap-0 @max-[320px]/input-toolbar:px-0 @max-[320px]/input-toolbar:*:not-first:hidden'
+
+/**
+ * Reasoning effort for Build and Plan chat composers: a picker trigger showing the current level,
+ * or only a glyph in a narrow composer.
  */
 export function EffortSelector({ plan = false }: EffortSelectorProps) {
   const { chatId } = useChatSurface()
@@ -53,30 +60,22 @@ export function EffortSelector({ plan = false }: EffortSelectorProps) {
 
   return (
     <DropdownMenu>
-      <Tooltip.Root preferAbove>
-        <Tooltip.Trigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Chip
-              shape='round'
-              aria-label={`${effortLabel} reasoning effort`}
-              leftAdornment={
-                <>
-                  <Brain className='hidden size-4 text-[var(--text-icon)] @max-[320px]/input-toolbar:block' />
-                  <span className='min-w-0 @max-[320px]/input-toolbar:hidden'>
-                    <OverflowText
-                      label={effortLabel}
-                      className='text-control text-[var(--text-muted)]'
-                      focusTarget='nearest-interactive'
-                    />
-                  </span>
-                </>
-              }
+      <DropdownMenuTrigger asChild>
+        <Chip
+          shape='round'
+          leftAdornment={
+            <Brain
+              className={cn(chipContentIconClass, 'hidden @max-[320px]/input-toolbar:block')}
             />
-          </DropdownMenuTrigger>
-        </Tooltip.Trigger>
-        <Tooltip.Content>Reasoning effort: {effortLabel}</Tooltip.Content>
-      </Tooltip.Root>
-      <DropdownMenuContent side='top' align='start'>
+          }
+          rightIcon={ChevronDown}
+          aria-label={`${effortLabel} reasoning effort`}
+          className={NARROW_TOOLBAR_GLYPH_FACE}
+        >
+          {effortLabel}
+        </Chip>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side='top' align='start' width='menu'>
         <DropdownMenuRadioGroup
           aria-label='Reasoning effort'
           value={effort}

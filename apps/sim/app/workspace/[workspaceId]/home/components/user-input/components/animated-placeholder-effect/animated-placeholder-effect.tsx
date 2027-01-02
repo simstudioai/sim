@@ -5,16 +5,16 @@ import { useAnimatedPlaceholder } from '@/hooks/use-animated-placeholder'
 
 interface AnimatedPlaceholderEffectProps {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
-  isInitialView: boolean
 }
 
-export function AnimatedPlaceholderEffect({
-  textareaRef,
-  isInitialView,
-}: AnimatedPlaceholderEffectProps) {
+/**
+ * Types Home's `Ask Sim to …` placeholder once, holding it when the composer takes focus. It
+ * writes the attribute directly so the composer does not re-render on every typed character;
+ * mount it only on Home, where the editor's own placeholder is the animation's first frame.
+ */
+export function AnimatedPlaceholderEffect({ textareaRef }: AnimatedPlaceholderEffectProps) {
   const [wasFocused, setWasFocused] = useState(false)
-  const animatedPlaceholder = useAnimatedPlaceholder(isInitialView, wasFocused)
-  const placeholder = isInitialView ? animatedPlaceholder : 'Ask a follow-up…'
+  const placeholder = useAnimatedPlaceholder(wasFocused)
 
   useEffect(() => {
     const textarea = textareaRef.current

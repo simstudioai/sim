@@ -37,7 +37,7 @@ interface DropdownItemRenderProps {
 export interface ResourceTypeConfig {
   type: MothershipResourceType
   label: string
-  /** What one record is called in "No access to this {noun}", for a type a workspace holds. */
+  /** What one record is called in "This {noun} is unavailable", for a type a workspace holds. */
   noun?: string
   icon: ElementType
   /** `desktopScopeId` names the desktop browser scope a browser tab belongs to. */

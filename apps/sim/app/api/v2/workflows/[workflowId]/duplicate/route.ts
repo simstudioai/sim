@@ -24,7 +24,11 @@ export const POST = defineV2JsonRoute({
   present: (result) => ({
     data: {
       id: result.id,
-      webUrl: workspaceResourceWebUrl(getBaseUrl(), result.workspaceId, 'workflow', result.id),
+      webUrl: workspaceResourceWebUrl(getBaseUrl(), {
+        workspaceId: result.workspaceId,
+        type: 'workflow',
+        id: result.id,
+      }),
       name: result.name,
       description: result.description,
       folderPath: result.folderPath,

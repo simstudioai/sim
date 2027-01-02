@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { looksLikeMermaid } from './mermaid-diagram'
+import { looksLikeMermaid } from '@/components/mermaid/mermaid-diagram'
 
 describe('looksLikeMermaid', () => {
   it('rejects ordinary code that merely contains a keyword later', () => {

@@ -69,7 +69,7 @@ afterEach(() => {
 })
 
 function input() {
-  const element = container.querySelector<HTMLInputElement>('input[placeholder="Type a message…"]')
+  const element = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')
   if (!element) throw new Error('Chat composer missing')
   return element
 }

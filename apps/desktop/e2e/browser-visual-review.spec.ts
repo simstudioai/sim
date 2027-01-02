@@ -565,10 +565,10 @@ async function captureTheme(
 }
 
 /**
- * A narrow panel (280px: half of what the window's minimum width leaves beside an open sidebar),
- * with the widest toolbar (downloads beside the address): the address keeps a readable width, the
- * controls stay inside the toolbar without overlapping, and the native page fills the panel body
- * inside its border. Measured, not only captured.
+ * The narrowest panel beside the chat (380px, the split's minimum for either side, at the narrowest
+ * chat area that still fits both), with the widest toolbar (downloads beside the address): the
+ * address keeps a readable width, the controls stay inside the toolbar without overlapping, and the
+ * native page fills the panel body inside its border. Measured, not only captured.
  */
 async function checkNarrowPanel(browser: VisualBrowser): Promise<void> {
   const { app, shell, site } = browser
@@ -579,15 +579,15 @@ async function checkNarrowPanel(browser: VisualBrowser): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows()[0]
     window.setMinimumSize(0, 0)
-    window.setContentSize(800, window.getContentSize()[1])
+    window.setContentSize(1000, window.getContentSize()[1])
   })
-  // Stands in for the workspace sidebar, leaving the 560px chat area the panel takes half of.
+  // Stands in for the workspace sidebar, leaving the 760px chat area the panel takes half of.
   await shell
     .locator('[data-ready]')
     .evaluate((root: HTMLElement) => root.style.setProperty('margin-left', '240px'))
   await expect
     .poll(() => panel.evaluate((element) => element.getBoundingClientRect().width))
-    .toBeCloseTo(280, 0)
+    .toBeCloseTo(380, 0)
   await browser.capture('narrow-panel')
 
   const address = await shell.getByRole('combobox', { name: 'Search or enter a URL' }).boundingBox()

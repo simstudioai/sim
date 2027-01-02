@@ -1,7 +1,7 @@
 'use client'
 
 import type { LocalFilesystemMount, LocalFilesystemRequest } from '@sim/desktop-bridge'
-import { ActivityRow, Chip, type MenuCommand, toast } from '@sim/emcn'
+import { ActivityRow, BUSY_DISABLED_REASON, Chip, type MenuCommand, toast } from '@sim/emcn'
 import { Plus, X } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
@@ -15,7 +15,7 @@ export function LocalFolders() {
   const foldersQuery = useAllowedFolders()
   const folders = readableData(foldersQuery)
   const action = useAllowedFolderAction()
-  const busy = disabledBy(action.isPending ? 'Another change is saving' : undefined)
+  const busy = disabledBy(action.isPending ? BUSY_DISABLED_REASON : undefined)
 
   const run = (request: LocalFilesystemRequest, failure: string) =>
     action.mutate(request, {

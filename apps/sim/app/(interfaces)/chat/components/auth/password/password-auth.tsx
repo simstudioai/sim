@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { AuthField, AuthHeader, AuthStack, PasswordInput } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { AuthShell, AuthSubmitButton } from '@/app/(auth)/components'
 import { useChatPasswordAuth } from '@/hooks/queries/chats'
@@ -36,7 +37,7 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
       await authenticate.mutateAsync({ password })
       setPassword('')
     } catch (error) {
-      logger.error('Authentication error:', error)
+      logger.error('Password check failed', { errorName: toError(error).name })
       setPasswordErrors([
         getUserFacingErrorMessage(error, "Couldn't verify the password. Try again."),
       ])

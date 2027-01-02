@@ -32,8 +32,6 @@ import {
 import { createLogger } from '@sim/logger'
 import { formatCount, formatDate } from '@sim/utils/formatting'
 import { generateId } from '@sim/utils/id'
-import { useParams, useRouter } from 'next/navigation'
-import { useQueryState, useQueryStates } from 'nuqs'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
@@ -50,8 +48,10 @@ import {
 } from '@/lib/knowledge/documents/types'
 import { type FilterFieldType, getOperatorsForFieldType } from '@/lib/knowledge/filters/types'
 import type { DocumentData } from '@/lib/knowledge/types'
+import { workspaceResourcePath } from '@/lib/resources'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { useScopedQueryState, useScopedQueryStates } from '@/lib/url-state/panel-url-state'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import {
   folderBreadcrumbItems,
@@ -84,6 +84,12 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
+import {
+  openInNewTab,
+  useResourceLocationLabel,
+  useResourceRouter,
+  useResourceWorkspaceId,
+} from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import {
@@ -289,10 +295,10 @@ export function KnowledgeBase({
   workspaceId: propWorkspaceId,
   embedded,
 }: KnowledgeBaseProps) {
-  const params = useParams()
-  const workspaceId = propWorkspaceId || (params.workspaceId as string)
-  const router = useRouter()
-  const [addConnectorType, setAddConnectorType] = useQueryState(
+  const routeWorkspaceId = useResourceWorkspaceId()
+  const workspaceId = propWorkspaceId || routeWorkspaceId
+  const router = useResourceRouter()
+  const [addConnectorType, setAddConnectorType] = useScopedQueryState(
     addConnectorParam.key,
     addConnectorParam.parser
   )
@@ -369,7 +375,7 @@ export function KnowledgeBase({
   const [openConnectors, setOpenConnectors] = useState<{ openId: string | null } | null>(null)
   useLegacySearchParam({ enabled: !embedded })
   const [{ search: searchQuery, enabled: enabledFilter, page: currentPage }, setDocumentFilters] =
-    useQueryStates(documentFiltersParsers, documentFiltersUrlKeys)
+    useScopedQueryStates(documentFiltersParsers, documentFiltersUrlKeys)
 
   /** Page 1 is the group's default, so it strips from the URL rather than lingering as `?page=1`. */
   const setCurrentPage = useCallback(
@@ -572,6 +578,7 @@ export function KnowledgeBase({
   }, [hasSyncingConnectors, refreshKnowledgeBase, refreshDocuments])
 
   const knowledgeBaseName = knowledgeBase?.name || passedKnowledgeBaseName || 'Knowledge base'
+  useResourceLocationLabel(knowledgeBase?.name)
   /**
    * The base's own folder trail, so the header reads `Knowledge Base / Research / Papers`
    * exactly as the list does one level up.
@@ -672,6 +679,19 @@ export function KnowledgeBase({
     }
   }
 
+  /** A document's page, carrying both names so its title and trail show before it loads. */
+  const documentHref = (docId: string, filename: string | undefined) =>
+    workspaceResourcePath({
+      workspaceId,
+      type: 'knowledgebase',
+      id,
+      subpath: [docId],
+      query: new URLSearchParams({
+        kbName: knowledgeBaseName,
+        docName: filename || 'Document',
+      }).toString(),
+    })
+
   /**
    * Handles clicking on a document row to navigate to detail view
    */
@@ -679,11 +699,7 @@ export function KnowledgeBase({
     if (documentRename.editingId === docId) return
     const document = documents.find((doc) => doc.id === docId)
     if (document?.processingStatus !== 'completed') return
-    const urlParams = new URLSearchParams({
-      kbName: knowledgeBaseName,
-      docName: document?.filename || 'Document',
-    })
-    router.push(`/workspace/${workspaceId}/knowledge/${id}/${docId}?${urlParams.toString()}`)
+    router.push(documentHref(docId, document?.filename))
   }
 
   /** Returns the delete's promise, so the dialog shows a failure inline; then opens the base's folder. */
@@ -1460,16 +1476,7 @@ export function KnowledgeBase({
         hasExactToggleCount={!isSelectAllMode || enabledFilter !== 'all'}
         onOpenInNewTab={
           contextMenuDocument && selectedDocumentCount === 1
-            ? () => {
-                const urlParams = new URLSearchParams({
-                  kbName: knowledgeBaseName,
-                  docName: contextMenuDocument.filename || 'Document',
-                })
-                window.open(
-                  `/workspace/${workspaceId}/knowledge/${id}/${contextMenuDocument.id}?${urlParams.toString()}`,
-                  '_blank'
-                )
-              }
+            ? () => openInNewTab(documentHref(contextMenuDocument.id, contextMenuDocument.filename))
             : undefined
         }
         onCopyId={

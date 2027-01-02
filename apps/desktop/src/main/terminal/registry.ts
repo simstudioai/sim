@@ -11,7 +11,7 @@ import {
 import type { BrowserWindow, WebContents } from 'electron'
 import type { TerminalSessionSnapshot } from '@/main/desktop-chat-session-store'
 import { showShellDialog } from '@/main/dialogs'
-import type { FocusedResourceShortcut } from '@/main/resource-shortcuts'
+import type { FocusedResourceShortcut, ReadlineMenuKey } from '@/main/resource-shortcuts'
 import {
   MAX_TERMINALS_PER_SCOPE,
   TerminalError,
@@ -108,6 +108,8 @@ export class TerminalRegistry {
    * explicit task activation path is allowed to resume a saved terminal set.
    */
   private readonly suspendedScopes = new Set<string>()
+  /** The menu commands each page's terminal views declared they act on. */
+  private readonly handledCommands = new WeakMap<WebContents, ReadonlySet<string>>()
   private sink: ScopedTerminalSink | null = null
 
   constructor(
@@ -272,14 +274,36 @@ export class TerminalRegistry {
    * Records focus inside one scope and drops a stale claim from the same
    * renderer in any other scope.
    */
-  setPanelFocused(scope: string, focused: boolean, owner?: WebContents | null): void {
+  setPanelFocused(
+    scope: string,
+    focused: boolean,
+    owner?: WebContents | null,
+    shellFocused = false
+  ): void {
     if (this.suspendedScopes.has(scope)) return
     if (focused && owner) {
       for (const entry of this.entries.values()) {
         if (entry.scope !== scope) entry.service.setPanelFocused(false, owner)
       }
     }
-    this.serviceFor(scope).setPanelFocused(focused, owner)
+    this.serviceFor(scope).setPanelFocused(focused, owner, shellFocused)
+  }
+
+  /**
+   * Records the menu commands a page's terminal views act on, until that page navigates away.
+   * A page that never declares `close` (a web build from before it) gets the shell's own dialog.
+   */
+  setHandledCommands(owner: WebContents, commands: readonly string[]): void {
+    if (owner.isDestroyed()) return
+    if (!this.handledCommands.has(owner)) {
+      const forget = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
+        if (!details.isMainFrame || details.isSameDocument) return
+        this.handledCommands.delete(owner)
+        owner.removeListener('did-start-navigation', forget)
+      }
+      owner.on('did-start-navigation', forget)
+    }
+    this.handledCommands.set(owner, new Set(commands))
   }
 
   /** Records the visible terminal scope without treating visibility as keyboard focus. */
@@ -299,6 +323,8 @@ export class TerminalRegistry {
     ownerWindow: BrowserWindow | null,
     shortcut: FocusedResourceShortcut
   ): boolean {
+    const rendererConfirmsClose =
+      ownerWindow !== null && this.handledCommands.get(ownerWindow.webContents)?.has('close')
     for (const entry of this.entries.values()) {
       if (
         entry.service.handleFocusedShortcut(
@@ -313,23 +339,41 @@ export class TerminalRegistry {
               terminalId
             )
           },
-          async (running, shell) => {
-            if (!ownerWindow || ownerWindow.isDestroyed()) return false
-            const { response } = await showShellDialog(ownerWindow, {
-              type: 'warning',
-              title: 'Close terminal',
-              message: `${describeRunningCommand(running, shell)} is still running. Closing the terminal stops it`,
-              buttons: ['Close terminal', 'Cancel'],
-              primaryVariant: 'destructive',
-              defaultId: 1,
-              cancelId: 1,
-            })
-            return response === 0 && !ownerWindow.isDestroyed()
-          }
+          rendererConfirmsClose
+            ? undefined
+            : async (running, shell) => {
+                if (!ownerWindow || ownerWindow.isDestroyed()) return false
+                const { response } = await showShellDialog(ownerWindow, {
+                  type: 'warning',
+                  title: 'Close terminal',
+                  message: `${describeRunningCommand(running, shell)} is still running. Closing the terminal stops it`,
+                  buttons: ['Close terminal', 'Cancel'],
+                  primaryVariant: 'destructive',
+                  defaultId: 1,
+                  cancelId: 1,
+                })
+                return response === 0 && !ownerWindow.isDestroyed()
+              }
         )
       ) {
         return true
       }
+    }
+    return false
+  }
+
+  /** Whether a shell itself, not the panel's chrome, has the keyboard in `ownerWindow`. */
+  hasShellKeyboard(ownerWindow: BrowserWindow | null): boolean {
+    for (const entry of this.entries.values()) {
+      if (entry.service.hasShellKeyboard(ownerWindow)) return true
+    }
+    return false
+  }
+
+  /** Hands a readline key the Windows menu claimed back to the focused terminal's shell. */
+  forwardReadlineKey(ownerWindow: BrowserWindow | null, key: ReadlineMenuKey): boolean {
+    for (const entry of this.entries.values()) {
+      if (entry.service.forwardReadlineKey(ownerWindow, key)) return true
     }
     return false
   }

@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption, FieldError } from '@sim/emcn'
 import { isEqual } from 'es-toolkit'
-import { useParams } from 'next/navigation'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { SourceSelectionLabel } from '@/lib/knowledge/connectors/source-identity'
@@ -12,6 +11,7 @@ import { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/mani
 import type { SelectorContext } from '@/lib/selectors/types'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
+import { useResourceOwner } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import type {
   ConfigFieldMap,
   ConfigFieldValue,
@@ -53,8 +53,8 @@ export function ConnectorSelectorField({
   selectedLabels,
   disabled,
 }: ConnectorSelectorFieldProps) {
-  const params = useParams<{ workspaceId?: string; organizationId?: string }>()
-  const scope = explicitScope ?? resourceScopeFromOwner(params)
+  const owner = useResourceOwner()
+  const scope = explicitScope ?? resourceScopeFromOwner(owner)
   const isMulti = Boolean(field.multi)
   const [searchTerm, setSearchTerm] = useState('')
   const [bulkError, setBulkError] = useState<{ context: SelectorContext; message: string } | null>(

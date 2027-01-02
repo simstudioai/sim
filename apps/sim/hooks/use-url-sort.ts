@@ -1,8 +1,13 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { type Options, useQueryStates } from 'nuqs'
-import type { DefaultedSortParams, NullableSortParams, SortDirection } from '@/lib/url-state'
+import type { Options } from 'nuqs'
+import {
+  type DefaultedSortParams,
+  type NullableSortParams,
+  type SortDirection,
+} from '@/lib/url-state'
+import { useScopedQueryStates } from '@/lib/url-state/panel-url-state'
 
 /** The nullable active-sort shape the shared sort menu (`SortConfig`) consumes. */
 interface ActiveSort {
@@ -43,7 +48,7 @@ export function useUrlSort<C extends string>(
   params: DefaultedSortParams<C> | NullableSortParams<C>,
   options: Options = {}
 ): UseUrlSortReturn<C | null, SortDirection | null> {
-  const [values, setValues] = useQueryStates(
+  const [values, setValues] = useScopedQueryStates(
     params.parsers as NullableSortParams<C>['parsers'],
     options
   )

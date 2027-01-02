@@ -135,7 +135,7 @@ describe('useChatStreaming thinking + abort', () => {
     })
 
     await act(async () => {
-      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn(), vi.fn())
+      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn())
     })
     await flushUiBatch()
 
@@ -160,7 +160,7 @@ describe('useChatStreaming thinking + abort', () => {
     })
 
     await act(async () => {
-      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn(), vi.fn())
+      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn())
     })
     await flushUiBatch()
 
@@ -188,7 +188,7 @@ describe('useChatStreaming thinking + abort', () => {
     })
 
     await act(async () => {
-      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn(), vi.fn())
+      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn())
     })
     await flushUiBatch()
 
@@ -225,7 +225,7 @@ describe('useChatStreaming thinking + abort', () => {
     })
 
     await act(async () => {
-      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn(), vi.fn())
+      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn())
     })
     await flushUiBatch()
 
@@ -264,11 +264,9 @@ describe('useChatStreaming thinking + abort', () => {
     })
 
     const streamPromise = act(async () => {
-      await handle
-        .latest()
-        .handleStreamedResponse(makeSseResponse(), setMessages, vi.fn(), vi.fn(), {
-          abortController,
-        })
+      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn(), {
+        abortController,
+      })
     })
 
     await flushUiBatch()
@@ -344,11 +342,9 @@ describe('useChatStreaming tool lifecycle', () => {
     })
 
     const streamPromise = act(async () => {
-      await handle
-        .latest()
-        .handleStreamedResponse(makeSseResponse(), setMessages, vi.fn(), vi.fn(), {
-          abortController,
-        })
+      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn(), {
+        abortController,
+      })
     })
 
     await flushUiBatch()

@@ -117,6 +117,7 @@ const { stubSessions } = vi.hoisted(() => ({
       /** Returns the run as still going, its command left running, as a wait that ran out does. */
       handBack(): void
       interrupt: ReturnType<typeof vi.fn>
+      write: ReturnType<typeof vi.fn>
       readonly runningToolCallId: string | null
     }
   >(),
@@ -250,6 +251,7 @@ vi.mock('@/main/terminal/session', async () => {
             active,
           }),
           takeReplaySnapshot: () => '',
+          write: vi.fn(),
           clearScrollback: vi.fn(),
           readScrollback: () => ({
             output: 'Do you want to proceed? [y/N]',
@@ -335,43 +337,37 @@ describe('focus-gated shortcuts', () => {
     expect(terminal.getTabs().agentActiveTerminalId).toBe(visibleId)
   })
 
-  it('keeps a running terminal open when close confirmation is declined', () => {
+  it('asks the renderer to confirm closing a running terminal instead of closing it', () => {
     const terminal = service()
     const started = terminal.start({ cols: 80, rows: 24 })
     const activeId = started.activeTerminalId as string
     stubSessions.get(activeId)?.setBusy(true)
     const renderer = rendererStub()
-    const confirmClose = vi.fn(() => false)
+    const emit = vi.fn()
     terminal.setPanelFocused(true, renderer.contents)
 
-    expect(
-      terminal.handleFocusedShortcut('close-tab', renderer.window, vi.fn(), confirmClose)
-    ).toBe(true)
+    expect(runShortcut(terminal, 'close-tab', renderer.window, emit)).toBe(true)
 
-    expect(confirmClose).toHaveBeenCalledWith('sleep 1', 'zsh')
+    expect(emit).toHaveBeenCalledWith('close', activeId)
     expect(terminal.getTabs().activeTerminalId).toBe(activeId)
   })
 
-  it('does not close a replacement terminal after the original exits during confirmation', async () => {
+  it('hands a readline key to the focused shell, and only that one', () => {
     const terminal = service()
     const started = terminal.start({ cols: 80, rows: 24 })
-    const id = started.activeTerminalId as string
-    stubSessions.get(id)?.setBusy(true)
+    const activeId = started.activeTerminalId as string
     const renderer = rendererStub()
+
+    expect(terminal.forwardReadlineKey(renderer.window, 'w')).toBe(false)
+    // The panel's chrome (its tab strip, its menu) holding focus is not the shell holding it.
     terminal.setPanelFocused(true, renderer.contents)
-    let resolvePermission: (value: boolean) => void = () => {}
-    const permission = {
-      promise: new Promise<boolean>((resolve) => {
-        resolvePermission = resolve
-      }),
-      resolve: (value: boolean) => resolvePermission(value),
-    }
-    terminal.handleFocusedShortcut('close-tab', renderer.window, vi.fn(), () => permission.promise)
-    stubSessions.get(id)?.exit()
-    const replacement = terminal.openTerminal().activeTerminalId
-    permission.resolve(true)
-    await permission.promise
-    expect(terminal.getTabs().activeTerminalId).toBe(replacement)
+    expect(terminal.forwardReadlineKey(renderer.window, 'w')).toBe(false)
+    terminal.setPanelFocused(true, renderer.contents, true)
+    expect(terminal.forwardReadlineKey(rendererStub().window, 'w')).toBe(false)
+    expect(terminal.forwardReadlineKey(renderer.window, 'w')).toBe(true)
+
+    expect(stubSessions.get(activeId)?.write).toHaveBeenCalledExactlyOnceWith('\x17')
+    expect(terminal.getTabs().tabs).toHaveLength(1)
   })
 
   it('answers only the window whose renderer holds the claim', () => {
@@ -386,6 +382,24 @@ describe('focus-gated shortcuts', () => {
     expect(runShortcut(terminal, 'close-tab', null)).toBe(false)
 
     expect(runShortcut(terminal, 'close-tab', renderer.window)).toBe(true)
+  })
+
+  // A web build from before the renderer could confirm a close must still be asked, natively.
+  it('confirms closing a running terminal with the shell dialog for a renderer that cannot', async () => {
+    const terminal = service()
+    const started = terminal.start({ cols: 80, rows: 24 })
+    const activeId = started.activeTerminalId as string
+    stubSessions.get(activeId)?.setBusy(true)
+    const renderer = rendererStub()
+    const emit = vi.fn()
+    const confirm = vi.fn(async () => true)
+    terminal.setPanelFocused(true, renderer.contents)
+
+    expect(terminal.handleFocusedShortcut('close-tab', renderer.window, emit, confirm)).toBe(true)
+    await vi.waitFor(() => expect(terminal.getTabs().tabs).toHaveLength(0))
+
+    expect(emit).not.toHaveBeenCalled()
+    expect(confirm).toHaveBeenCalledOnce()
   })
 
   it('fails cleanly instead of opening a seventeenth terminal', () => {

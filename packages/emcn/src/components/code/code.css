@@ -8,21 +8,24 @@
  * A `.light` island inside `.dark` redeclares the light palette, matching the app's
  * nesting-aware dark variant.
  *
+ * Every ink meets WCAG AA (4.5:1) on the code surfaces of its theme; `check:token-contrast`
+ * measures them.
+ *
  * Token rules use double-class specificity (.code-editor-theme.code-editor-theme)
  * to override PrismJS defaults without !important.
  */
 
 :root,
 .light {
-  --code-token-comment: #16a34a;
+  --code-token-comment: #15803d;
   --code-token-punctuation: #383838;
-  --code-token-variable: #0891b2;
-  --code-token-constant: #16a34a;
+  --code-token-variable: #0e7490;
+  --code-token-constant: #15803d;
   --code-token-string: #b45309;
   --code-token-keyword: #2f55ff;
-  --code-token-function: #ca8a04;
-  --code-token-regex: #e11d48;
-  --code-token-deleted: #dc2626;
+  --code-token-function: #a16207;
+  --code-token-regex: #be123c;
+  --code-token-deleted: #b91c1c;
   --code-reference: #1d4ed8;
 }
 

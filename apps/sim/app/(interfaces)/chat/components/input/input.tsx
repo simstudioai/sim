@@ -1,22 +1,27 @@
 'use client'
 
 import type React from 'react'
-import { useLayoutEffect, useRef, useState } from 'react'
-import { Chip, cn, ComposerSubmitButton, isImeKeyEvent, toast } from '@sim/emcn'
-import { Upload } from '@sim/emcn/icons'
+import { useRef, useState } from 'react'
+import { ComposerSubmitButton, isImeKeyEvent, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { AttachedFilesList } from '@/components/chat/attached-files-list'
+import {
+  ComposerAttachChip,
+  ComposerFrame,
+  ComposerTextarea,
+  ComposerToolbar,
+} from '@/components/chat/composer'
 import { MAX_CHAT_FILES } from '@/lib/api/contracts/chats'
 import { formatFileSize, resolveFileType } from '@/lib/uploads/utils/file'
-import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
+import { CHAT_ACCEPT_ATTRIBUTE, validateAttachmentFileType } from '@/lib/uploads/utils/validation'
 import { CHAT_MAX_ATTACHMENT_BYTES } from '@/app/(interfaces)/chat/constants'
 import { readFileAsDataUrl } from '@/app/(interfaces)/chat/utils'
+import { useChatInputFocus } from '@/hooks/use-chat-input-focus'
 import { isTouchMobileViewport } from '@/hooks/use-is-mobile'
 
 const logger = createLogger('ChatInput')
-
-const MAX_TEXTAREA_HEIGHT = 200
 
 interface AttachedFile {
   id: string
@@ -27,6 +32,15 @@ interface AttachedFile {
   dataUrl?: string
 }
 
+function isFileDrag(event: React.DragEvent) {
+  return event.dataTransfer.types.includes('Files')
+}
+
+/**
+ * The deployed chat's composer: the shared composer frame, editor and toolbar over this chat's own
+ * data layer (files read as data URLs, no mentions). Files come from the `+`, a drop or a paste,
+ * and can be added while an answer streams, ready for the next message.
+ */
 export const ChatInput: React.FC<{
   /** Resolves to false when the message was not sent, which puts it back in the input. */
   onSubmit?: (value: string, files?: AttachedFile[]) => Promise<boolean>
@@ -39,35 +53,33 @@ export const ChatInput: React.FC<{
   const [inputValue, setInputValue] = useState('')
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([])
   const [dragCounter, setDragCounter] = useState(0)
-  const isDragOver = dragCounter > 0
-
-  useLayoutEffect(() => {
-    const el = textareaRef.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT)}px`
-  }, [inputValue])
+  useChatInputFocus({ textareaRef })
 
   const loadPreview = async ({ id, file }: AttachedFile) => {
     try {
       const dataUrl = await readFileAsDataUrl(file)
       setAttachedFiles((prev) => prev.map((f) => (f.id === id ? { ...f, dataUrl } : f)))
     } catch (error) {
-      logger.error('Error reading file:', error)
+      logger.error('File read failed', { errorName: toError(error).name })
     }
   }
 
-  const handleFileSelect = (selectedFiles: FileList | null) => {
-    if (!selectedFiles) return
+  const addFiles = (offered: FileList | null) => {
+    if (!offered || offered.length === 0) return
 
     const newFiles: AttachedFile[] = []
     const errors: string[] = []
     let totalSize = attachedFiles.reduce((total, file) => total + file.size, 0)
 
-    for (const file of Array.from(selectedFiles)) {
+    for (const file of Array.from(offered)) {
       if (attachedFiles.length + newFiles.length >= MAX_CHAT_FILES) {
         errors.push(`Max ${MAX_CHAT_FILES} files`)
         break
+      }
+
+      if (validateAttachmentFileType(file.name)) {
+        errors.push(`${file.name} isn't a supported file type`)
+        continue
       }
 
       if (file.size === 0) {
@@ -101,7 +113,11 @@ export const ChatInput: React.FC<{
     }
 
     if (newFiles.length > 0) setAttachedFiles((prev) => [...prev, ...newFiles])
-    if (errors.length > 0) toast.error("Couldn't add files", { description: errors.join('. ') })
+    if (errors.length > 0) {
+      const description = errors.join('. ')
+      if (newFiles.length === 0) toast.error("Couldn't add files", { description })
+      else toast.warning(`Added ${newFiles.length} of ${offered.length} files`, { description })
+    }
     for (const file of newFiles) {
       if (file.type.startsWith('image/')) void loadPreview(file)
     }
@@ -116,6 +132,7 @@ export const ChatInput: React.FC<{
     if (!inputValue.trim() && attachedFiles.length === 0) return
     setInputValue('')
     setAttachedFiles([])
+    if (!isTouchMobileViewport()) textareaRef.current?.focus()
 
     const wasSent = await onSubmit?.(inputValue.trim(), attachedFiles)
     if (wasSent === false) {
@@ -131,110 +148,92 @@ export const ChatInput: React.FC<{
     }
   }
 
-  const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return
-    textareaRef.current?.focus()
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (e.clipboardData.files.length === 0) return
+    e.preventDefault()
+    addFiles(e.clipboardData.files)
   }
 
   const canSubmit = inputValue.trim().length > 0 || attachedFiles.length > 0
+  const atFileLimit = attachedFiles.length >= MAX_CHAT_FILES
 
   return (
-    <div className='relative flex w-full shrink-0 items-center justify-center bg-linear-to-t from-[var(--bg)] to-transparent px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:fixed md:right-0 md:bottom-0 md:left-0 md:px-6 md:pb-4'>
-      <div className='w-full max-w-thread'>
-        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a click on the composer's padding focuses its textarea, which the keyboard reaches directly */}
-        <div
-          role='group'
-          aria-label='Chat message input'
-          onClick={handleContainerClick}
-          className={cn(
-            'relative z-10 cursor-text rounded-composer border border-[var(--border)] bg-[var(--bg)] p-3 shadow-ambient max-md:px-2.5 max-md:py-2',
-            isDragOver && 'border-[var(--brand-blue)]'
-          )}
-          onDragEnter={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            if (!isBusy) setDragCounter((prev) => prev + 1)
-          }}
-          onDragOver={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            if (!isBusy) e.dataTransfer.dropEffect = 'copy'
-          }}
-          onDragLeave={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            setDragCounter((prev) => Math.max(0, prev - 1))
-          }}
-          onDrop={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            setDragCounter(0)
-            if (!isBusy) handleFileSelect(e.dataTransfer.files)
-          }}
-        >
-          {attachedFiles.length > 0 && (
-            <div className='pt-1.5'>
-              <AttachedFilesList
-                attachedFiles={attachedFiles.map((file) => ({
-                  id: file.id,
-                  name: file.name,
-                  size: file.size,
-                  type: file.type,
-                  previewUrl: file.dataUrl,
-                }))}
-                onRemoveFile={handleRemoveFile}
-              />
-            </div>
-          )}
-
-          <textarea
-            ref={textareaRef}
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={isDragOver ? 'Drop files here' : 'Message…'}
-            rows={1}
-            aria-label='Message'
-            className='m-0 h-auto min-h-6 w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-0 bg-transparent p-1 text-sm text-[var(--text-primary)] caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus-visible:ring-0 focus-visible:ring-offset-0 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] max-md:pointer-coarse:text-md [&::-webkit-scrollbar]:hidden'
-          />
-
-          <div className='flex items-center justify-between'>
-            <div>
-              <Chip
-                shape='round'
-                leftIcon={Upload}
-                iconOnly
-                aria-label='Upload files'
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isBusy || attachedFiles.length >= MAX_CHAT_FILES}
-                disabledReason={
-                  attachedFiles.length >= MAX_CHAT_FILES ? `Max ${MAX_CHAT_FILES} files` : undefined
-                }
-              />
-
-              <input
-                ref={fileInputRef}
-                type='file'
-                multiple
-                accept={CHAT_ACCEPT_ATTRIBUTE}
-                onChange={(e) => {
-                  handleFileSelect(e.target.files)
-                  if (fileInputRef.current) fileInputRef.current.value = ''
-                }}
-                className='hidden'
-                disabled={isBusy}
-              />
-            </div>
-
+    <div className='w-full px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:p-0'>
+      <ComposerFrame
+        role='group'
+        aria-label='Chat message input'
+        focusTargetRef={textareaRef}
+        dropping={dragCounter > 0 && 'files'}
+        className='z-10'
+        onDragEnter={(e) => {
+          if (!isFileDrag(e)) return
+          e.preventDefault()
+          setDragCounter((prev) => prev + 1)
+        }}
+        onDragOver={(e) => {
+          if (!isFileDrag(e)) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'copy'
+        }}
+        onDragLeave={(e) => {
+          if (isFileDrag(e)) setDragCounter((prev) => Math.max(0, prev - 1))
+        }}
+        onDrop={(e) => {
+          if (!isFileDrag(e)) return
+          e.preventDefault()
+          setDragCounter(0)
+          addFiles(e.dataTransfer.files)
+          textareaRef.current?.focus()
+        }}
+      >
+        <AttachedFilesList
+          attachedFiles={attachedFiles.map((file) => ({
+            id: file.id,
+            name: file.name,
+            size: file.size,
+            type: file.type,
+            previewUrl: file.dataUrl,
+          }))}
+          onRemoveFile={handleRemoveFile}
+        />
+        <ComposerTextarea
+          inputRef={textareaRef}
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
+          placeholder='Message…'
+          aria-label='Message'
+        />
+        <ComposerToolbar
+          leading={
+            <ComposerAttachChip
+              onClick={() => fileInputRef.current?.click()}
+              disabled={atFileLimit}
+              disabledReason={atFileLimit ? `Max ${MAX_CHAT_FILES} files` : undefined}
+            />
+          }
+          submit={
             <ComposerSubmitButton
               running={isBusy}
               onStop={onStopStreaming}
               onSubmit={handleSubmit}
               canSubmit={canSubmit}
             />
-          </div>
-        </div>
-      </div>
+          }
+        />
+        <input
+          ref={fileInputRef}
+          type='file'
+          multiple
+          accept={CHAT_ACCEPT_ATTRIBUTE}
+          onChange={(e) => {
+            addFiles(e.target.files)
+            e.target.value = ''
+          }}
+          className='hidden'
+        />
+      </ComposerFrame>
     </div>
   )
 }

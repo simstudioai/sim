@@ -2,32 +2,34 @@
 
 import type { ReactNode, RefObject } from 'react'
 import { cn } from '@sim/emcn'
-import { EffortSelector } from '@/app/workspace/[workspaceId]/home/components/user-input/components/effort-selector'
 
-interface InputToolbarProps {
-  leadingControls: ReactNode
-  showEffortSelector?: boolean
-  plan?: boolean
-  voiceControl?: ReactNode
-  submitControl?: ReactNode
+interface ComposerToolbarProps {
+  /** The controls at the start: the attach `+` first, on the text's edge. */
+  leading: ReactNode
+  /** Controls before the submit button (effort, voice). */
+  trailing?: ReactNode
+  submit?: ReactNode
+  /** An inline editor between the two groups (the Search field); it wraps above them once `expanded`. */
   editor?: ReactNode
   expanded?: boolean
   leadingRef?: RefObject<HTMLDivElement | null>
   trailingRef?: RefObject<HTMLDivElement | null>
 }
 
-/** Shared control order for organization and workspace chat inputs. */
-export function InputToolbar({
-  leadingControls,
-  showEffortSelector = true,
-  plan = false,
-  voiceControl,
-  submitControl,
+/**
+ * The control row every composer shares: leading controls, then the trailing ones and the submit
+ * button at the end. Its `input-toolbar` container lets a control collapse in a narrow composer.
+ * On a touch phone the controls space out so each invisible 44px hit area stays off its neighbour.
+ */
+export function ComposerToolbar({
+  leading,
+  trailing,
+  submit,
   editor,
   expanded = false,
   leadingRef,
   trailingRef,
-}: InputToolbarProps) {
+}: ComposerToolbarProps) {
   return (
     <div
       className={
@@ -39,12 +41,12 @@ export function InputToolbar({
       <div
         ref={leadingRef}
         className={cn(
-          'flex min-h-7.5 shrink-0 items-center',
+          'flex min-h-7.5 shrink-0 items-center gap-0.5 max-md:pointer-coarse:gap-4',
           editor && 'col-start-1',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}
       >
-        {leadingControls}
+        {leading}
       </div>
       {editor && (
         <div
@@ -56,18 +58,13 @@ export function InputToolbar({
       <div
         ref={trailingRef}
         className={cn(
-          'ml-auto flex min-h-7.5 shrink-0 items-center gap-0.5 @max-[280px]/input-toolbar:gap-0',
+          'ml-auto flex min-h-7.5 shrink-0 items-center gap-0.5 @max-[280px]/input-toolbar:gap-0 max-md:pointer-coarse:gap-4',
           editor && 'col-start-3',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}
       >
-        {(showEffortSelector || voiceControl) && (
-          <div className='flex items-center gap-[inherit]'>
-            {showEffortSelector && <EffortSelector plan={plan} />}
-            {voiceControl}
-          </div>
-        )}
-        {submitControl}
+        {trailing}
+        {submit}
       </div>
     </div>
   )

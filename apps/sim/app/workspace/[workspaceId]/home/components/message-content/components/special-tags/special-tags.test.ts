@@ -45,6 +45,16 @@ describe('parseCredentialTagBody', () => {
     }
   })
 
+  // Older turns stored browser and terminal handoff controls, since retired; their chats keep the
+  // rest of the card.
+  it('skips a retired control instead of dropping the card an older turn stored', () => {
+    const item = { type: 'secret_input', name: 'TOKEN' }
+    expect(
+      parseCredentialTagBody(JSON.stringify([{ type: 'browser_takeover', value: 'x' }, item]))
+    ).toEqual([item])
+    expect(parseCredentialTagBody(JSON.stringify([{ type: 'nonsense' }, item]))).toBeNull()
+  })
+
   const secret: CredentialItemData = { type: 'secret_input', name: 'OPENAI_API_KEY' }
   const oauth: CredentialItemData = {
     type: 'link',

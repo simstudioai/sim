@@ -1,9 +1,12 @@
 import type { RefObject, TextareaHTMLAttributes } from 'react'
 import { cn } from '@sim/emcn'
-import { TEXTAREA_BASE_CLASSES } from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
+import { TEXTAREA_BASE_CLASSES } from '@/components/chat/composer/classes'
 import { useAutoSizeTextarea } from '@/hooks/use-auto-size-textarea'
 
-interface GrowingTextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value'> {
+export interface GrowingTextareaProps extends Omit<
+  TextareaHTMLAttributes<HTMLTextAreaElement>,
+  'value'
+> {
   inputRef: RefObject<HTMLTextAreaElement | null>
   scrollerRef: RefObject<HTMLDivElement | null>
   value: string
@@ -11,7 +14,7 @@ interface GrowingTextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaE
   compact?: boolean
 }
 
-/** The common editing surface for Search and Build; hosts add mentions and toolbar layout. */
+/** The growing textarea every composer and the Search field type into; hosts add mentions and layout. */
 export function GrowingTextarea({
   inputRef,
   scrollerRef,

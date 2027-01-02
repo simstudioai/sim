@@ -3,6 +3,7 @@ import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
 import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { saveBlob } from '@/lib/uploads/client/download'
 import { registerUserDataReset } from '@/stores/user-data-reset-registry'
@@ -232,11 +233,14 @@ export const useChatStore = create<ChatState>()(
       }),
       {
         name: 'chat-store',
-        version: 2,
+        version: 3,
         /**
          * v0 stored messages newest-first; v1 stores them in insertion
          * (chronological) order, which consumers render without sorting. v2 raised the minimum
-         * width, so a narrower stored width grows to it.
+         * width, so a narrower stored width grows to it. v3 clears the "Uploaded N files" text a
+         * file-only send used to store in place of a message, which now stores none. Only text
+         * naming the message's own attachment count is cleared: the same words typed with those
+         * files said nothing the attachments do not show.
          */
         migrate: (persistedState, version) => {
           let state = persistedState
@@ -247,6 +251,19 @@ export const useChatStore = create<ChatState>()(
           if ((version ?? 0) < 2) {
             const v1 = state as { chatWidth?: number } | null
             state = { ...v1, chatWidth: Math.max(MIN_CHAT_WIDTH, v1?.chatWidth ?? MIN_CHAT_WIDTH) }
+          }
+          if ((version ?? 0) < 3) {
+            const v2 = state as { messages?: ChatMessage[] } | null
+            state = {
+              ...v2,
+              messages: (v2?.messages ?? []).map((message) =>
+                message.type === 'user' &&
+                message.attachments?.length &&
+                message.content === `Uploaded ${countLabel(message.attachments.length, 'file')}`
+                  ? { ...message, content: '' }
+                  : message
+              ),
+            }
           }
           return state
         },

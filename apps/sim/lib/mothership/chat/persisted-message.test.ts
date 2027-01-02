@@ -52,8 +52,8 @@ describe('persisted-message', () => {
       expect(saved.contentBlocks?.[0].toolCall).toMatchObject({
         state: 'cancelled',
         params: { code: 'keep me' },
-        display: { title: 'Stopped by user' },
       })
+      expect(saved.contentBlocks?.[0].toolCall?.display).toBeUndefined()
       expect(saved.contentBlocks?.[1].toolCall?.state).toBe('success')
       expect(saved.contentBlocks?.filter((block) => block.type === 'complete')).toHaveLength(1)
       expect(message.contentBlocks?.[0].toolCall?.state).toBe(state)
@@ -151,7 +151,7 @@ describe('persisted-message', () => {
       expect(restored.content).toBe(content)
       expect(restored.contentBlocks?.at(-1)?.type).toBe('error')
       expect(blocks.at(-1)?.content).toBe(
-        '<mothership-error>{"message":"The worker connection was interrupted."}</mothership-error>'
+        `<mothership-error>{"message":"Couldn't get response"}</mothership-error>`
       )
       if (content) expect(blocks[0]?.content).toBe(content)
     }
@@ -878,10 +878,8 @@ describe('buildPersistedAssistantMessage on a cancelled turn', () => {
         ],
       })
 
-      expect(persisted.contentBlocks?.[0].toolCall).toMatchObject({
-        state: 'cancelled',
-        display: { title: 'Stopped by user' },
-      })
+      expect(persisted.contentBlocks?.[0].toolCall).toMatchObject({ state: 'cancelled' })
+      expect(persisted.contentBlocks?.[0].toolCall?.display).toBeUndefined()
     }
   )
 })

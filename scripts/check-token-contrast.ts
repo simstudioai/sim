@@ -2,7 +2,8 @@
 /**
  * Fails when a text token in `apps/sim/app/_styles/globals.css` drops below WCAG AA on a surface it
  * is drawn on, in any of the four palette blocks: the app's light and dark, and the workflow
- * canvas's light and dark.
+ * canvas's light and dark. The syntax palette in emcn's `code.css` is measured the same way, on
+ * the code surfaces of each theme: code in a reply or a file is text people read.
  *
  * `.claude/rules/sim-styling.md` ("Color Tokens") sets the floor: text meets 4.5:1, and a mark a
  * person must see (an icon, a switch's off track, the focus ring) meets 3:1. A token edit is one
@@ -28,6 +29,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const GLOBALS = 'apps/sim/app/_styles/globals.css'
+const CODE_CSS = 'packages/emcn/src/components/code/code.css'
 
 /** A palette block, found by the selector list that opens it. */
 interface PaletteBlock {
@@ -35,6 +37,8 @@ interface PaletteBlock {
   selector: string
   /** The block whose declarations fill in what this one leaves out. */
   inherits?: string
+  /** The stylesheet that declares it, when it is not globals.css. */
+  file?: typeof CODE_CSS
 }
 
 export const BLOCKS: PaletteBlock[] = [
@@ -51,6 +55,8 @@ export const BLOCKS: PaletteBlock[] = [
     selector: '.dark :is(.workflow-container, .preview-mode, .workflow-palette)',
     inherits: 'app dark',
   },
+  { name: 'code light', selector: ':root, .light', inherits: 'app light', file: CODE_CSS },
+  { name: 'code dark', selector: '.dark', inherits: 'app dark', file: CODE_CSS },
 ]
 
 /** Text at 4.5:1; an icon, a control's edge or a focus ring at 3:1 (WCAG 1.4.3 and 1.4.11). */
@@ -66,6 +72,21 @@ interface Pair {
 
 const APP = ['app light', 'app dark']
 const CANVAS = ['canvas light', 'canvas dark']
+const CODE = ['code light', 'code dark']
+
+/** The syntax palette's inks (`code.css`), each drawn on a code block's surfaces. */
+const CODE_TOKENS = [
+  'code-token-comment',
+  'code-token-punctuation',
+  'code-token-variable',
+  'code-token-constant',
+  'code-token-string',
+  'code-token-keyword',
+  'code-token-function',
+  'code-token-regex',
+  'code-token-deleted',
+  'code-reference',
+]
 const ALL = [...APP, ...CANVAS]
 
 /**
@@ -129,6 +150,12 @@ export const PAIRS: Pair[] = [
   ].map((text) => ({ blocks: CANVAS, text, on: CANVAS_SURFACES, min: TEXT })),
   { blocks: CANVAS, text: 'text-icon', on: ['bg', 'surface-2'], min: MARK },
   { blocks: CANVAS, text: 'text-inverse', on: ['surface-primary'], min: TEXT },
+  ...CODE_TOKENS.map((text) => ({
+    blocks: CODE,
+    text,
+    on: ['code-bg', 'surface-code'],
+    min: TEXT,
+  })),
 ]
 
 /**
@@ -144,7 +171,11 @@ export const KNOWN_FAILURES = new Set([
 ])
 
 /** The declarations of the block that opens with `selector`, comments dropped and spaces folded. */
-export function blockDeclarations(css: string, selector: string): Map<string, string> {
+export function blockDeclarations(
+  css: string,
+  selector: string,
+  file: string = GLOBALS
+): Map<string, string> {
   const source = css.replace(/\/\*[\s\S]*?\*\//g, '')
   const fold = (text: string) => text.replace(/\s+/g, ' ').trim()
   let cursor = 0
@@ -163,7 +194,7 @@ export function blockDeclarations(css: string, selector: string): Map<string, st
     }
     cursor = open + 1
   }
-  throw new Error(`${GLOBALS}: no block opens with \`${selector} {\``)
+  throw new Error(`${file}: no block opens with \`${selector} {\``)
 }
 
 type Rgba = [number, number, number, number]
@@ -202,6 +233,12 @@ export function contrast(a: Rgba, b: Rgba): number {
   return (light + 0.05) / (dark + 0.05)
 }
 
+/** The text of every stylesheet a palette block lives in. */
+export interface PaletteSheets {
+  globals: string
+  code: string
+}
+
 export interface Measurement {
   /** `block: --text on --surface`, the form {@link KNOWN_FAILURES} lists. */
   key: string
@@ -213,9 +250,14 @@ export interface Measurement {
  * Every measured pair with its ratio and floor. Throws when a token is undeclared or its value
  * isn't a readable colour, so a pair can never pass by not being measured.
  */
-export function measurePairs(css: string, pairs: Pair[] = PAIRS): Measurement[] {
+export function measurePairs(sheets: PaletteSheets, pairs: Pair[] = PAIRS): Measurement[] {
   const declarations = new Map(
-    BLOCKS.map((block) => [block.name, blockDeclarations(css, block.selector)])
+    BLOCKS.map((block) => [
+      block.name,
+      block.file === CODE_CSS
+        ? blockDeclarations(sheets.code, block.selector, CODE_CSS)
+        : blockDeclarations(sheets.globals, block.selector),
+    ])
   )
   const resolve = (blockName: string, token: string, seen = new Set<string>()): string => {
     const block = BLOCKS.find(({ name }) => name === blockName)
@@ -276,7 +318,10 @@ export function auditContrast(
 
 function main(): void {
   const { failing, fixed } = auditContrast(
-    measurePairs(readFileSync(path.join(ROOT, GLOBALS), 'utf8'))
+    measurePairs({
+      globals: readFileSync(path.join(ROOT, GLOBALS), 'utf8'),
+      code: readFileSync(path.join(ROOT, CODE_CSS), 'utf8'),
+    })
   )
   for (const { key, ratio, min } of failing) {
     console.error(`  ${key} is ${ratio.toFixed(2)}:1 (needs ${min}:1)`)

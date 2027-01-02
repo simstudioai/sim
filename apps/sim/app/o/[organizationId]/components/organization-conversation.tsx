@@ -21,10 +21,11 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
-import { BrowserStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
+import { BrowserStorage } from '@/lib/core/utils/browser-storage'
+import { chatResourceLocation } from '@/lib/mothership/resources/location'
 import { createSearchResource } from '@/lib/mothership/resources/search'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
+import { workspaceResourcePath } from '@/lib/resources'
 import { assertMultiFileUploadAdmission } from '@/lib/uploads/client/admission'
 import {
   ASSISTANT_IMAGE_MAX_BYTES,
@@ -62,7 +63,7 @@ import {
   getMothershipUseChatOptions,
   useChat,
 } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
-import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
+import { useChatSurfaceLifecycle } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-surface-lifecycle'
 import {
   useChatResourcePanel,
   useResourcePanelController,
@@ -80,7 +81,6 @@ import type {
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
-import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
 import { COMPOSER_PROMPT_PLACEHOLDER } from '@/hooks/use-animated-placeholder'
 import type { PrepareChatSubmission } from '@/hooks/use-composer-submission'
 import { useHydrated } from '@/hooks/use-hydrated'
@@ -326,15 +326,10 @@ function OrganizationConversationContent({
         return
       }
       if (destination) {
-        const kind =
-          resource.type === 'knowledgebase'
-            ? 'knowledge'
-            : resource.type === 'filefolder'
-              ? 'folder'
-              : resource.type
+        const location = chatResourceLocation(resource, ref.workspaceId)
         destination.location.replace(
-          isWorkspaceResourceKind(kind)
-            ? workspaceResourcePath(ref.workspaceId, kind, resource.id)
+          location
+            ? workspaceResourcePath(location)
             : `/workspace/${encodeURIComponent(ref.workspaceId)}/home?resource=${encodeURIComponent(resource.id)}`
         )
       } else addResource({ ...resource, workspaceId: ref.workspaceId })
@@ -346,15 +341,23 @@ function OrganizationConversationContent({
     }
   }
   const fileDropTarget = useRef<HTMLElement>(null)
-  useChatErrorToast({ error: chat.error })
   const { sendMessage } = chat
-  const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })
   const firstName = userName?.split(' ')[0] ?? ''
   const widgetChoices = useHomeWidgetChoices(active && !hasChat && !compact)
 
-  useEffect(() => {
-    if (active && chat.resolvedChatId && !chat.isSending) markRead(chat.resolvedChatId)
-  }, [active, chat.resolvedChatId, chat.isSending, markRead])
+  const buildsResources = requestMode !== 'assistant' && !panelOptions
+  useChatSurfaceLifecycle({
+    chat,
+    owner: { organizationId: organization.id },
+    active,
+    receivesHandoff: !embedded && !chatId,
+    handoffMode: requestMode,
+    sendDefaults: {
+      requestMode,
+      ...(requestMode === 'assistant' ? { assistantSearchLevel } : {}),
+    },
+    onBeforeSend: buildsResources ? panel.prepareResourceViewForAgentTurn : undefined,
+  })
 
   const consumedSummary = useRef<string | null>(null)
   useEffect(() => {
@@ -368,29 +371,6 @@ function OrganizationConversationContent({
     })
   }, [active, summaryRequest, onSummaryConsumed, sendMessage])
 
-  useEffect(() => {
-    if (embedded || chatId) return
-    const handoff = MothershipHandoffStorage.consume(
-      { organizationId: organization.id },
-      undefined,
-      requestMode
-    )
-    if (handoff && (handoff.message || handoff.fileAttachments?.length)) {
-      void sendMessage(handoff.message ?? '', handoff.fileAttachments, handoff.contexts, {
-        requestMode,
-        ...(handoff.resumeUserMessageId
-          ? { resumeUserMessageId: handoff.resumeUserMessageId }
-          : {}),
-        ...(requestMode === 'assistant'
-          ? {
-              assistantSearchLevel,
-            }
-          : {}),
-        ...(handoff.assistantSearch ? { assistantSearch: handoff.assistantSearch } : {}),
-      })
-    }
-  }, [embedded, chatId, organization.id, requestMode, sendMessage, assistantSearchLevel])
-
   const send = (
     message: string,
     fileAttachments?: FileAttachmentForApi[],
@@ -398,7 +378,7 @@ function OrganizationConversationContent({
     assistantSearch?: WorkspaceSearchFilters
   ) => {
     if (requestMode !== 'assistant' && !canBuild) return
-    if (requestMode !== 'assistant' && !panelOptions) panel.prepareResourceViewForAgentTurn()
+    if (buildsResources) panel.prepareResourceViewForAgentTurn()
     void sendMessage(message, fileAttachments, contexts, {
       requestMode,
       ...(requestMode === 'assistant' ? { assistantSearchLevel } : {}),
@@ -488,7 +468,7 @@ function OrganizationConversationContent({
         organizationId={organization.id}
         requestMode={requestMode}
         draftScopeKey={draftKey}
-        fileDropTarget={embedded ? fileDropTarget : undefined}
+        fileDropTarget={fileDropTarget}
         attachments={panelOptions?.attachments}
         resourceActions={panelOptions?.resourceActions}
         toolbarActions={panelOptions?.toolbarActions}
@@ -527,12 +507,7 @@ function OrganizationConversationContent({
   )
 
   const content = (
-    <div
-      className={cn(
-        'flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg)]',
-        !panelOptions && 'md:min-w-[min(480px,50%)]'
-      )}
-    >
+    <div className='flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg)]'>
       {hasChat ? (
         <AssistantActionReviewProvider
           organizationId={organization.id}
@@ -559,6 +534,16 @@ function OrganizationConversationContent({
             isLoading={Boolean(chatId) && !chat.messages.length && chat.isChatHistoryPending}
             onRetryLoad={chat.retryChatHistory}
             isRetryingLoad={chat.isRetryingChatHistory}
+            chatUnavailable={
+              chat.isChatUnavailable
+                ? {
+                    newChatHref:
+                      requestMode === 'assistant'
+                        ? organizationRoutes(organization.id).search
+                        : organizationRoutes(organization.id).home,
+                  }
+                : undefined
+            }
             onSubmit={send}
             onStopGeneration={handleStopGeneration}
             messageQueue={chat.messageQueue}
@@ -572,6 +557,7 @@ function OrganizationConversationContent({
             chatId={chat.resolvedChatId}
             composer={composer}
             onWorkspaceResourceSelect={requestMode !== 'assistant' ? selectResource : undefined}
+            onShowResource={addResource}
             initialScrollBlocked={!panelOptions && panel.initialScrollBlocked}
             active={active && (embedded || !panel.isPanelFullscreen)}
           />

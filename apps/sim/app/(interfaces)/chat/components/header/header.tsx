@@ -2,33 +2,25 @@ import Image from 'next/image'
 import { PublicPageHeader, PublicPageLogo, PublicPageTitle } from '@/components/public-page'
 
 interface ChatHeaderProps {
-  chatConfig: {
-    title?: string
-    customizations?: {
-      headerText?: string
-      logoUrl?: string
-      imageUrl?: string
-    }
-  } | null
+  title: string
+  /** The owner's image or logo, when they set one. */
+  imageUrl?: string
 }
 
 /**
  * The chat is its owner's page: their logo and the chat's name lead, and the Sim mark trails at
  * the end, muted.
  */
-export function ChatHeader({ chatConfig }: ChatHeaderProps) {
-  const customImage = chatConfig?.customizations?.imageUrl || chatConfig?.customizations?.logoUrl
-  const title = chatConfig?.customizations?.headerText || chatConfig?.title || 'Chat'
-
+export function ChatHeader({ title, imageUrl }: ChatHeaderProps) {
   return (
     <PublicPageHeader actions={<PublicPageLogo tone='brand-muted' />}>
       <PublicPageTitle
         title={title}
         image={
-          customImage ? (
+          imageUrl ? (
             <Image
-              src={customImage}
-              alt={`${chatConfig?.title || 'Chat'} logo`}
+              src={imageUrl}
+              alt=''
               width={24}
               height={24}
               unoptimized

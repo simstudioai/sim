@@ -120,7 +120,6 @@ function VariableHeader({
             disabled={Boolean(pausedReason)}
             disabledReason={pausedReason}
             destructiveHover
-            className='max-md:pointer-coarse:size-11'
             aria-label={`Delete ${variable.name || `variable ${index + 1}`}`}
           >
             <Trash className='size-3.5' />

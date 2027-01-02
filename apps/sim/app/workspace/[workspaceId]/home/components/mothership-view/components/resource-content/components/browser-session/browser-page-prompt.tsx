@@ -79,7 +79,7 @@ function HttpAuthPromptModal({ prompt, open, onRespond }: PromptModalProps<Brows
       <ChipModalBody>
         <ChipModalDescription>
           {prompt.proxy ? `The proxy ${prompt.origin}` : prompt.origin} requires a username and
-          password.{prompt.insecure ? ' Your connection to this site is not private.' : ''}
+          password{prompt.insecure ? '. Your connection to this site is not private' : ''}
         </ChipModalDescription>
         <ChipModalField
           type='input'

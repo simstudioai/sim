@@ -61,9 +61,6 @@ export function finalizeResidualToolCalls(
     if (!tc || !isUnsettledToolState(tc.status)) continue
     settled = true
     tc.status = propagated
-    if (propagated === ToolCallStatus.cancelled) {
-      tc.displayTitle = 'Stopped by user'
-    }
     if (block.endedAt === undefined) {
       block.endedAt = endedAt
     }

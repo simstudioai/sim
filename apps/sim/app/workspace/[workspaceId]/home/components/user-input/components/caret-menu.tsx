@@ -1,7 +1,7 @@
 'use client'
 
 import type React from 'react'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useId } from 'react'
 import { cn, dropdownMenuRowClass, DropdownMenuTrigger } from '@sim/emcn'
 
 interface CaretMenuAnchorProps {
@@ -50,7 +50,49 @@ export function useCursorRowInView(
   }, [contentRef, activeIndex, items])
 }
 
+interface CaretListbox {
+  /** The id of the element holding the options (`role='listbox'`). */
+  listboxId: string
+  /** The id of the option at `index`, for its `CursorRow`. */
+  optionId: (index: number) => string
+  /** The cursor row's id, held within the options, or `null` while there are none. */
+  activeId: string | null
+}
+
+/**
+ * Links a caret menu to the field that keeps focus while it is open: the composer's textarea points
+ * `aria-controls` at the option list and `aria-activedescendant` at the cursor row, so a screen
+ * reader follows the arrow keys. The textarea stays a multi-line textbox, so it takes no combobox
+ * role, `aria-haspopup` or `aria-expanded`. Written on the DOM node because the textarea belongs to
+ * `PromptEditor`; both caret menus share it, so only the menu that set them clears them.
+ */
+export function useCaretListbox(
+  fieldRef: React.RefObject<HTMLElement | null>,
+  open: boolean,
+  activeIndex: number,
+  optionCount: number
+): CaretListbox {
+  const listboxId = useId()
+  const optionId = (index: number) => `${listboxId}-${index}`
+  const activeId = optionCount > 0 ? optionId(Math.min(activeIndex, optionCount - 1)) : null
+  useEffect(() => {
+    const field = fieldRef.current
+    if (!field || !open) return
+    field.setAttribute('aria-controls', listboxId)
+    if (activeId) field.setAttribute('aria-activedescendant', activeId)
+    else field.removeAttribute('aria-activedescendant')
+    return () => {
+      if (field.getAttribute('aria-controls') !== listboxId) return
+      field.removeAttribute('aria-controls')
+      field.removeAttribute('aria-activedescendant')
+    }
+  }, [fieldRef, open, listboxId, activeId])
+  return { listboxId, optionId, activeId }
+}
+
 interface CursorRowProps {
+  /** From {@link useCaretListbox}'s `optionId`. */
+  id: string
   index: number
   active: boolean
   onHighlight: (index: number) => void
@@ -59,14 +101,18 @@ interface CursorRowProps {
 }
 
 /**
- * A plain button, not a `DropdownMenuItem`: mounting one must not touch Radix's menu
- * collection, or its focus scope takes focus from the composer. The cursor is a hover surface.
+ * One option of a caret menu's list. A plain button, not a `DropdownMenuItem`: mounting one must
+ * not touch Radix's menu collection, or its focus scope takes focus from the composer. The cursor
+ * is a hover surface, and `aria-selected` for assistive tech.
  */
-export function CursorRow({ index, active, onHighlight, onSelect, children }: CursorRowProps) {
+export function CursorRow({ id, index, active, onHighlight, onSelect, children }: CursorRowProps) {
   return (
     <button
       type='button'
-      role='menuitem'
+      role='option'
+      id={id}
+      aria-selected={active}
+      tabIndex={-1}
       data-filtered-idx={index}
       onMouseEnter={() => onHighlight(index)}
       onClick={onSelect}

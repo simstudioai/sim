@@ -34,6 +34,7 @@ import {
   CaretMenuAnchor,
   CursorRow,
   restoreComposerCaret,
+  useCaretListbox,
   useCursorRowInView,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components/caret-menu'
 import type { PlusMenuHandle } from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
@@ -338,6 +339,20 @@ export const PlusMenuDropdown = React.memo(
     )
 
     useCursorRowInView(contentRef, activeIndex, filteredItems ?? undefined)
+    const { listboxId, optionId, activeId } = useCaretListbox(
+      textareaRef,
+      open && isMention,
+      activeIndex,
+      filteredItems?.length ?? 0
+    )
+    /** The search field's half of the combobox pattern, while it filters the list. */
+    const searchListbox =
+      filteredItems !== null
+        ? {
+            'aria-controls': listboxId,
+            'aria-activedescendant': activeId ?? undefined,
+          }
+        : {}
 
     const getVisibleMenuItems = (): HTMLElement[] =>
       Array.from(
@@ -413,6 +428,7 @@ export const PlusMenuDropdown = React.memo(
           avoidCollisions
           collisionPadding={8}
           width='menu'
+          {...(isMention ? { role: 'listbox', id: listboxId, 'aria-label': 'Resources' } : {})}
           className={cn(
             'flex flex-col',
             actions && filteredItems === null ? 'overflow-y-auto' : 'overflow-hidden',
@@ -426,6 +442,8 @@ export const PlusMenuDropdown = React.memo(
             <DropdownMenuSearchInput
               ref={searchRef}
               placeholder='Search resources…'
+              aria-autocomplete='list'
+              {...searchListbox}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -467,56 +485,64 @@ export const PlusMenuDropdown = React.memo(
                 onSelect={handleSelect}
               />
             </div>
-            {filteredItems !== null &&
-              (filteredItems.length > 0 ? (
-                filteredItems.map((candidate, index) => {
-                  const { type, item } = candidate
-                  const config = type === 'workspace' ? null : getResourceConfig(type)
-                  const workspaceName = 'workspaceName' in item ? item.workspaceName : undefined
-                  /* Items arrive grouped by family (one group per type, ordered by
-                     RESOURCE_MENU_ORDER), so a type change marks a section boundary.
-                     Deriving the heading from the flat list keeps `activeIndex` — and
-                     therefore every keyboard path — indexing exactly what it did. */
-                  const startsSection = index === 0 || filteredItems[index - 1]?.type !== type
-                  return (
-                    <React.Fragment key={candidateKey(candidate)}>
-                      {startsSection && (
-                        <DropdownMenuLabel>{config?.label ?? 'Workspaces'}</DropdownMenuLabel>
-                      )}
-                      <CursorRow
-                        index={index}
-                        active={index === activeIndex}
-                        onHighlight={highlightIndex}
-                        onSelect={() => handleCandidateSelect(candidate)}
-                      >
-                        {candidate.type === 'workspace' ? (
-                          <>
-                            <IdentityTile
-                              initial={getWorkspaceInitial(candidate.item.name)}
-                              logoUrl={candidate.item.logoUrl}
+            {filteredItems !== null && (
+              <div
+                role={isMention ? undefined : 'listbox'}
+                id={isMention ? undefined : listboxId}
+                aria-label={isMention ? undefined : 'Resources'}
+              >
+                {filteredItems.length > 0 ? (
+                  filteredItems.map((candidate, index) => {
+                    const { type, item } = candidate
+                    const config = type === 'workspace' ? null : getResourceConfig(type)
+                    const workspaceName = 'workspaceName' in item ? item.workspaceName : undefined
+                    /* Items arrive grouped by family (one group per type, ordered by
+                       RESOURCE_MENU_ORDER), so a type change marks a section boundary.
+                       Deriving the heading from the flat list keeps `activeIndex` — and
+                       therefore every keyboard path — indexing exactly what it did. */
+                    const startsSection = index === 0 || filteredItems[index - 1]?.type !== type
+                    return (
+                      <React.Fragment key={candidateKey(candidate)}>
+                        {startsSection && (
+                          <DropdownMenuLabel>{config?.label ?? 'Workspaces'}</DropdownMenuLabel>
+                        )}
+                        <CursorRow
+                          id={optionId(index)}
+                          index={index}
+                          active={index === activeIndex}
+                          onHighlight={highlightIndex}
+                          onSelect={() => handleCandidateSelect(candidate)}
+                        >
+                          {candidate.type === 'workspace' ? (
+                            <>
+                              <IdentityTile
+                                initial={getWorkspaceInitial(candidate.item.name)}
+                                logoUrl={candidate.item.logoUrl}
+                              />
+                              <DropdownMenuItemLabel label={candidate.item.name} />
+                            </>
+                          ) : (
+                            getResourceConfig(candidate.type).renderDropdownItem({
+                              item: candidate.item,
+                            })
+                          )}
+                          {typeof workspaceName === 'string' && (
+                            <OverflowText
+                              label={workspaceName}
+                              className='ml-auto max-w-[35%] shrink-0 text-caption leading-4.5 text-[var(--text-muted)]'
                             />
-                            <DropdownMenuItemLabel label={candidate.item.name} />
-                          </>
-                        ) : (
-                          getResourceConfig(candidate.type).renderDropdownItem({
-                            item: candidate.item,
-                          })
-                        )}
-                        {typeof workspaceName === 'string' && (
-                          <OverflowText
-                            label={workspaceName}
-                            className='ml-auto max-w-[35%] shrink-0 text-caption leading-4.5 text-[var(--text-muted)]'
-                          />
-                        )}
-                      </CursorRow>
-                    </React.Fragment>
-                  )
-                })
-              ) : isHydrating ? (
-                <MenuLoadingRow />
-              ) : (
-                <DropdownMenuEmpty>No matching resources</DropdownMenuEmpty>
-              ))}
+                          )}
+                        </CursorRow>
+                      </React.Fragment>
+                    )
+                  })
+                ) : isHydrating ? (
+                  <MenuLoadingRow />
+                ) : (
+                  <DropdownMenuEmpty>No matching resources</DropdownMenuEmpty>
+                )}
+              </div>
+            )}
           </div>
         </DropdownMenuContent>
       </DropdownMenu>

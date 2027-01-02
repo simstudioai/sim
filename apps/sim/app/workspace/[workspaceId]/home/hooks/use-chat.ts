@@ -7,11 +7,9 @@ import {
   useRef,
   useState,
 } from 'react'
-import { isCurrentBrowserToolName } from '@sim/browser-protocol'
 import { isPendingDesktopScopeId } from '@sim/desktop-bridge'
 import { useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { isTerminalToolName } from '@sim/terminal-protocol'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
@@ -21,19 +19,19 @@ import { backoffWithJitter } from '@sim/utils/retry'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
 import {
+  ApiClientError,
   getUserFacingErrorMessage,
   isApiClientError,
   isBlockingQueryError,
+  isRefusedReadError,
   readableData,
 } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { INPUT_APPLIED_CODE } from '@/lib/api/contracts/copilot'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge/search'
 import {
-  addMothershipChatResourceContract,
   mothershipChatAbortContract,
   removeMothershipChatResourceContract,
-  reorderMothershipChatResourcesContract,
 } from '@/lib/api/contracts/mothership-chats'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import { useSession } from '@/lib/auth/client'
@@ -78,39 +76,37 @@ import {
 } from '@/lib/mothership/request/session/contract'
 import type { FilePreviewSession } from '@/lib/mothership/request/session/file-preview-session-contract'
 import { canDisplayResource } from '@/lib/mothership/resources/availability'
-import { ResourcePersistenceQueue } from '@/lib/mothership/resources/client-persistence-queue'
 import {
   type ChatResourceAddress,
   chatResourceKeyFor,
   getChatResourceSelectionId,
-  isAddressableResource,
   isEphemeralResource,
-  mergeChatResource,
   type MothershipResourceUpdate,
   reorderStoredChatResources,
   sanitizeChatResources,
 } from '@/lib/mothership/resources/types'
-import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
-import { executeBrowserToolOnClient } from '@/lib/mothership/tools/client/browser-tool-execution'
 import { executeComputerToolOnClient } from '@/lib/mothership/tools/client/computer-tool-execution'
-import {
-  bindRunToolToExecution,
-  executeRunToolOnClient,
-  stopRunToolExecutions,
-} from '@/lib/mothership/tools/client/run-tool-execution'
-import { executeTerminalToolOnClient } from '@/lib/mothership/tools/client/terminal-tool-execution'
+import { stopRunToolExecutions } from '@/lib/mothership/tools/client/run-tool-execution'
 import { setCurrentChatTraceparent } from '@/lib/mothership/tools/client/trace-context'
-import { isNativeFileTool, isUserLocalVfsToolCall } from '@/lib/mothership/tools/local-filesystem'
 import { answerWaitForUser, isWaitForUserAnswered } from '@/lib/mothership/tools/wait-for-user'
 import { initTerminalTransport } from '@/lib/terminal/transport'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
+import {
+  combineAbortSignals,
+  createAbortError,
+  createTimeoutSignal,
+  sleepWithAbort,
+} from '@/app/workspace/[workspaceId]/home/hooks/abort-signals'
 import { chatUrl } from '@/app/workspace/[workspaceId]/home/hooks/chat-url'
 import {
   type DesktopToolSession,
   desktopToolSession,
-  type DesktopToolTurn,
   stopDesktopTools,
 } from '@/app/workspace/[workspaceId]/home/hooks/desktop-tool-lifetimes'
+import {
+  type DetachedChatResolution,
+  waitForDetachedChatResolution,
+} from '@/app/workspace/[workspaceId]/home/hooks/detached-chat-resolution'
 import { useFilePreviewController } from '@/app/workspace/[workspaceId]/home/hooks/preview'
 import {
   captureResourceActivityScope,
@@ -139,6 +135,12 @@ import {
   finalizeResidualToolCalls,
 } from '@/app/workspace/[workspaceId]/home/hooks/stream'
 import { useChatPlanRequired } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-plan-required'
+import { useChatResources } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-resources'
+import {
+  startClientBrowserTool,
+  startClientTerminalTool,
+  useClientToolRunners,
+} from '@/app/workspace/[workspaceId]/home/hooks/use-client-tool-runners'
 import { useNativeActiveTabIds } from '@/app/workspace/[workspaceId]/home/hooks/use-desktop-tab-resources'
 import { useMothershipChatOlderMessages } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-chat-older-messages'
 import { resolveEffectiveResourceId } from '@/app/workspace/[workspaceId]/home/resource-view-policy'
@@ -153,12 +155,10 @@ import {
   saveMothershipChatEffort,
   useMothershipChatHistory,
 } from '@/hooks/queries/mothership-chats'
-import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-envelope'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import { invalidateWorkflowSelectors } from '@/hooks/queries/utils/invalidate-workflow-lists'
 import { getTopInsertionSortOrder } from '@/hooks/queries/utils/top-insertion-sort-order'
-import { getWorkflowById, getWorkflows } from '@/hooks/queries/utils/workflow-cache'
-import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
+import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
 import { workflowKeys } from '@/hooks/queries/workflows'
 import { snapAllSmoothText } from '@/hooks/use-smooth-text'
 import { useChatPlanModalStore } from '@/stores/modals/chat-plan/store'
@@ -174,7 +174,6 @@ import type {
 } from '@/stores/mothership-queue/types'
 import type { ChatContext } from '@/stores/panel'
 import { useTableViewPinStore } from '@/stores/table/view-pin/store'
-import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import type {
   ChatError,
@@ -186,7 +185,6 @@ import type {
   MothershipResource,
   QueuedMessage,
   SendPayload,
-  ToolCallInfo,
 } from '../types'
 import {
   buildAssistantSnapshotMessage,
@@ -310,6 +308,8 @@ interface PendingChatAdmission {
   settled: Promise<string | undefined>
   /** What an unmount would withdraw, if it ran before the server answered. */
   send: WithdrawnSend
+  /** The user stopped this send before the server answered, so a refusal drops it. */
+  stopped?: boolean
 }
 
 /** A send an unmount cleanup withdrew, as handed to the next chat surface. */
@@ -320,8 +320,13 @@ interface WithdrawnSend extends SendPayload {
 export interface UseChatReturn {
   messages: ChatMessage[]
   isChatHistoryPending: boolean
-  /** Present while the chat's first read has failed, so its transcript is unknown rather than empty. */
+  /**
+   * Present while the chat's read has failed for a reason a retry can fix, so its transcript is
+   * unknown rather than empty. Absent when the server refused the read (`isChatUnavailable`).
+   */
   retryChatHistory?: () => void
+  /** The server refused the chat's read: deleted, no longer the viewer's, or signed out. */
+  isChatUnavailable: boolean
   /** The failed first read is running again. */
   isRetryingChatHistory: boolean
   isSending: boolean
@@ -336,6 +341,7 @@ export interface UseChatReturn {
     contexts?: ChatContext[],
     options?: SendMessageOptions
   ) => Promise<void>
+  /** Stops the running turn. A failed Stop shows as `error`, so this never rejects. */
   stopGeneration: () => Promise<void>
   resources: MothershipResource[]
   activeResourceId: string | null
@@ -360,10 +366,7 @@ const RECONNECT_TAIL_ERROR: ChatError = {
   description: 'The latest response may be incomplete',
 }
 /** A failed first read with nothing on screen shows the Retry screen instead. */
-const CHAT_HISTORY_LOAD_ERROR: ChatError = {
-  title: "Couldn't load chat history",
-  description: 'Refresh to try again',
-}
+const CHAT_HISTORY_LOAD_ERROR: ChatError = { title: "Couldn't load chat history" }
 
 /** A failure's fixed title, with the caught error's message as detail when it has one. */
 function chatErrorFrom(title: string, err: unknown): ChatError {
@@ -386,8 +389,6 @@ const PERSISTED_TURN_REFETCH_MAX_DELAY_MS = 5_000
 const PERSISTED_TURN_WAIT_MS = 120_000
 /** How long a Stop's abort request may take before the Stop counts as failed. */
 const STOP_REQUEST_TIMEOUT_MS = 15_000
-const DETACHED_CHAT_RETRY_BASE_MS = 1000
-const DETACHED_CHAT_RETRY_MAX_MS = 30_000
 
 /** Bounds the transcript read an applied steer's shown copy waits on before it goes. */
 const TRANSCRIPT_READ_TIMEOUT_MS = 10_000
@@ -408,6 +409,16 @@ const logger = createLogger('useChat')
  */
 function streamReconnectQuery(streamId: string, afterCursor: string, fromLog: boolean): string {
   return `streamId=${encodeURIComponent(streamId)}&after=${encodeURIComponent(afterCursor)}${fromLog ? '&source=log' : ''}`
+}
+
+/** A stream read the server refused, as an error that keeps its status. */
+function streamRequestError(status: number, message: string): ApiClientError {
+  return new ApiClientError({ status, message: `${message}: ${status}`, body: null })
+}
+
+/** The viewer lost access to the stream (signed out or forbidden), so reconnecting cannot succeed. */
+function isStreamAccessRefused(error: unknown): error is ApiClientError {
+  return isApiClientError(error) && (error.status === 401 || error.status === 403)
 }
 
 /**
@@ -466,155 +477,13 @@ function retainCompletedTurn(
   })
 }
 
-interface DetachedChatResolution {
-  chatId?: string
-  terminal: boolean
-}
-
 interface ActiveQueuedSendHandoffRecovery {
   id: string
   ownerId: string
 }
 
-function createTimeoutSignal(ms: number): AbortSignal | undefined {
-  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-    return AbortSignal.timeout(ms)
-  }
-  if (typeof AbortController === 'undefined') return undefined
-
-  const controller = new AbortController()
-  const timeout = setTimeout(() => {
-    controller.abort(new Error(`Operation timed out after ${ms}ms`))
-  }, ms)
-  controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true })
-  return controller.signal
-}
-
-function combineAbortSignals(...signals: (AbortSignal | undefined)[]): AbortSignal | undefined {
-  const activeSignals = signals.filter((signal): signal is AbortSignal => Boolean(signal))
-  if (activeSignals.length === 0) return undefined
-  if (activeSignals.length === 1) return activeSignals[0]
-  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.any === 'function') {
-    return AbortSignal.any(activeSignals)
-  }
-  if (typeof AbortController === 'undefined') return activeSignals[0]
-
-  const controller = new AbortController()
-  const abortFromSource = (source: AbortSignal) => {
-    cleanup()
-    controller.abort(source.reason)
-  }
-  const listeners = activeSignals.map((signal) => {
-    const listener = () => abortFromSource(signal)
-    signal.addEventListener('abort', listener, { once: true })
-    return { signal, listener }
-  })
-  function cleanup() {
-    for (const { signal, listener } of listeners) {
-      signal.removeEventListener('abort', listener)
-    }
-  }
-  for (const signal of activeSignals) {
-    if (signal.aborted) {
-      abortFromSource(signal)
-      break
-    }
-  }
-  controller.signal.addEventListener('abort', cleanup, { once: true })
-  return controller.signal
-}
-
-function createAbortError(signal: AbortSignal): Error {
-  const error = new Error(signal.reason ? String(signal.reason) : 'Operation aborted')
-  error.name = 'AbortError'
-  return error
-}
-
-async function sleepWithAbort(ms: number, signal?: AbortSignal) {
-  if (!signal) {
-    await sleep(ms)
-    return
-  }
-  if (signal.aborted) throw createAbortError(signal)
-
-  let cleanup: (() => void) | undefined
-  await Promise.race([
-    sleep(ms),
-    new Promise<never>((_, reject) => {
-      const onAbort = () => reject(createAbortError(signal))
-      cleanup = () => signal.removeEventListener('abort', onAbort)
-      signal.addEventListener('abort', onAbort, { once: true })
-    }),
-  ]).finally(() => cleanup?.())
-}
-
-/** Resolves a detached stream until it has a durable chat owner or reaches a terminal state. */
-export async function waitForDetachedChatResolution(
-  resolve: () => Promise<DetachedChatResolution>,
-  signal: AbortSignal
-): Promise<DetachedChatResolution> {
-  let attempt = 1
-  while (true) {
-    if (signal.aborted) throw createAbortError(signal)
-    const resolution = await resolve()
-    if (signal.aborted) throw createAbortError(signal)
-    if (resolution.chatId || resolution.terminal) return resolution
-    await sleepWithAbort(
-      backoffWithJitter(attempt, null, {
-        baseMs: DETACHED_CHAT_RETRY_BASE_MS,
-        maxMs: DETACHED_CHAT_RETRY_MAX_MS,
-      }),
-      signal
-    )
-    attempt++
-  }
-}
-
 /** The abort reason of the user's Stop. */
 const USER_STOP_ABORT_REASON = 'user_stop:client_stopGeneration'
-
-/**
- * Runs a browser tool on the desktop client. The agent's tab reaches the
- * resource strip through the desktop tab list, so nothing is opened here.
- * Replay/exactly-once guarding lives in executeBrowserToolOnClient
- * (sessionStorage-backed, so reloads cannot re-run an action).
- */
-function startClientBrowserTool(
-  toolCallId: string,
-  toolName: string,
-  toolArgs: Record<string, unknown>,
-  scopeId: string,
-  eventTs?: string,
-  desktopTurn?: DesktopToolTurn
-): void {
-  if (!isCurrentBrowserToolName(toolName)) return
-  const lease = desktopTurn?.lease()
-  void executeBrowserToolOnClient(
-    toolCallId,
-    toolName,
-    toolArgs,
-    scopeId,
-    eventTs,
-    lease?.signal
-  ).finally(() => lease?.release())
-}
-
-/**
- * Runs a terminal tool on the desktop client. The agent's shell reaches the
- * resource strip through the desktop tab list, so nothing is opened here.
- * Replay/exactly-once guarding lives in executeTerminalToolOnClient
- * (sessionStorage-backed, so reloads cannot re-run a command).
- */
-function startClientTerminalTool(
-  toolCallId: string,
-  toolName: string,
-  toolArgs: Record<string, unknown>,
-  scopeId: string,
-  eventTs?: string
-): void {
-  if (!isTerminalToolName(toolName)) return
-  executeTerminalToolOnClient(toolCallId, toolArgs, scopeId, eventTs)
-}
 
 function buildRecoverySubjectKey(
   chatId: string | undefined,
@@ -654,23 +523,6 @@ function ensureWorkflowInRegistry(resourceId: string, title: string, workspaceId
   })
   void invalidateWorkflowSelectors(queryClient, workspaceId)
   return true
-}
-
-/**
- * Hydrated workflow resources whose workflow exists neither in the fetched
- * server list nor in the local cache. The cache term protects a workflow the
- * agent created after the list snapshot was taken — the stream's registry
- * insert lands it in the cache before any refetch does.
- */
-export function selectDeletedWorkflowResources(
-  workflowResources: MothershipResource[],
-  fetchedWorkflowIds: ReadonlySet<string>,
-  cachedWorkflows: readonly WorkflowMetadata[]
-): MothershipResource[] {
-  const cachedIds = new Set(cachedWorkflows.map((workflow) => workflow.id))
-  return workflowResources.filter(
-    (resource) => !fetchedWorkflowIds.has(resource.id) && !cachedIds.has(resource.id)
-  )
 }
 
 export interface ResourceEventOptions {
@@ -745,6 +597,16 @@ export interface UseChatOptions {
   projectsDesktopTabs?: boolean
   /** Fired when the server's `traceparent` response header arrives, before any stream content. */
   onRequestStarted?: (info: { requestId: string; userMessageId: string }) => void
+}
+
+interface RetryReconnectOptions {
+  streamId: string
+  assistantId: string
+  gen: number
+  targetChatId?: string
+  shouldContinue?: () => boolean
+  /** Whether running out schedules the one recheck; a recheck itself does not schedule another. */
+  recheckWhenExhausted?: boolean
 }
 
 interface ActiveStreamRecovery {
@@ -828,7 +690,6 @@ export function useChat(
   const onChatIdResolvedRef = useRef(options?.onChatIdResolved)
   onChatIdResolvedRef.current = options?.onChatIdResolved
   const [queuedHandoffRecoveryEpoch, setQueuedHandoffRecoveryEpoch] = useState(0)
-  const [resources, setResources] = useState<MothershipResource[]>([])
   const internalActiveResourceState = useState<string | null>(
     options?.initialActiveResourceId ?? null
   )
@@ -879,66 +740,6 @@ export function useChat(
     queueDispatchTaskRef.current = null
     setDispatchingHeadId(null)
   }, [])
-  const resourcesRef = useRef(resources)
-  resourcesRef.current = resources
-  /**
-   * Stored resources this client cannot display — the desktop-only panels when
-   * there is no bridge. Held so they survive a session that never shows them:
-   * a reorder sends the full stored set, and the server rejects one that does
-   * not match what it has, so leaving them out would both break reordering and
-   * make the tabs disappear for the desktop app too.
-   */
-  const undisplayableResourcesRef = useRef<MothershipResource[]>([])
-  const workspaceIdRef = useRef(workspaceId)
-  workspaceIdRef.current = workspaceId
-  const resourcePersistenceQueueRef = useRef<ResourcePersistenceQueue | null>(null)
-  const pendingResourceReordersRef = useRef<Map<string, MothershipResource[]> | null>(null)
-  const pendingResourceReorders = (pendingResourceReordersRef.current ??= new Map())
-  const pendingResourceReorderFlushesRef = useRef<Map<string, Promise<void>> | null>(null)
-  const pendingResourceReorderFlushes = (pendingResourceReorderFlushesRef.current ??= new Map())
-  const refreshResourceHistory = useCallback(
-    async (chatId: string) => {
-      /** Cancel pre-write reads without rolling back newer optimistic changes. */
-      const query = { queryKey: mothershipChatKeys.detail(chatId), exact: true }
-      await queryClient.cancelQueries(query, { revert: false })
-      queryClient.setQueryData<MothershipChatHistory>(query.queryKey, (current) => {
-        const queue = resourcePersistenceQueueRef.current
-        if (!current || !queue) return current
-        const resources = queue.applyPendingUpdates(chatId, current.resources)
-        const pendingOrder = pendingResourceReorders.get(chatId)
-        return {
-          ...current,
-          resources: pendingOrder
-            ? (reorderStoredChatResources(resources, pendingOrder, workspaceId) ?? resources)
-            : resources,
-        }
-      })
-      void queryClient.invalidateQueries(query)
-    },
-    [queryClient, workspaceId]
-  )
-  if (!resourcePersistenceQueueRef.current) {
-    resourcePersistenceQueueRef.current = new ResourcePersistenceQueue({
-      persist: async (chatId, update) => {
-        const { clearViewId, ...resource } = update
-        const result = await requestJson(addMothershipChatResourceContract, {
-          body: {
-            chatId,
-            resource,
-            ...(clearViewId === true ? { clearViewId: true as const } : {}),
-          },
-        })
-        await refreshResourceHistory(chatId)
-        return result
-      },
-      onError: (error) => {
-        logger.warn('Failed to persist resource; will retry on next hydration', error)
-      },
-      chatWorkspaceId: () => workspaceIdRef.current,
-    })
-  }
-  const resourcePersistenceQueue = resourcePersistenceQueueRef.current
-
   // Sentinel used while no `chatId` is resolved; `adoptResolvedChatId`
   // migrates this bucket onto the real chatId on first send. Rotated on
   // home reset so a new pending chat starts with an empty bucket.
@@ -959,6 +760,34 @@ export function useChat(
 
   const nativeActiveTabIdsRef = useRef(nativeActiveTabIds)
   nativeActiveTabIdsRef.current = nativeActiveTabIds
+
+  const chatIdRef = useRef<string | undefined>(initialChatId)
+  /** Panel/chat selection — drives createNewChat + request chatId; may differ from chatIdRef while a stream is still finishing. */
+  const selectedChatIdRef = useRef<string | undefined>(initialChatId)
+  selectedChatIdRef.current = initialChatId
+  const {
+    resources,
+    setResources,
+    resourcesRef,
+    undisplayableResourcesRef,
+    resourcePersistenceQueue,
+    pendingResourceReorders,
+    tableViewContextsRef,
+    setTableViewContext,
+    flushPendingResources,
+    addResource,
+    removeResource,
+    discardPendingResourceUpsert,
+    reconcileHydratedWorkflowResources,
+    reorderResources,
+  } = useChatResources({
+    workspaceId,
+    desktopScopeId,
+    setActiveResourceId,
+    chatIdRef,
+    selectedChatIdRef,
+    pendingChatKeyRef,
+  })
 
   // Derived for rendering rather than written back, so nothing the user did not
   // choose ever lands in their selection.
@@ -1062,15 +891,9 @@ export function useChat(
       }
     ) => Promise<{ sawStreamError: boolean; sawComplete: boolean }>
   >(async () => ({ sawStreamError: false, sawComplete: false }))
-  const retryReconnectRef = useRef<
-    (opts: {
-      streamId: string
-      assistantId: string
-      gen: number
-      targetChatId?: string
-      shouldContinue?: () => boolean
-    }) => Promise<boolean>
-  >(async () => false)
+  const retryReconnectRef = useRef<(opts: RetryReconnectOptions) => Promise<boolean>>(
+    async () => false
+  )
   const resolveDetachedChatForStreamRef = useRef<
     (streamId: string, signal?: AbortSignal) => Promise<DetachedChatResolution>
   >(async () => ({ terminal: false }))
@@ -1086,7 +909,6 @@ export function useChat(
   const detachedChatResolutionControllers = (detachedChatResolutionControllersRef.current ??=
     new Set())
   const streamReaderRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null)
-  const chatIdRef = useRef<string | undefined>(initialChatId)
   /** Cleared on unmount, so late async work cannot act on a surface the user left. */
   const surfaceMountedRef = useRef(true)
   const desktopToolsRef = useRef<DesktopToolSession | null>(null)
@@ -1105,35 +927,6 @@ export function useChat(
     if (initialChatId) return
     return () => useMothershipEffortStore.getState().setNewChatEffort(null)
   }, [initialChatId])
-  const tableViewContextsRef = useRef({
-    scopeId: desktopScopeId,
-    views: new Map<string, MothershipTableViewContext>(),
-  })
-  if (tableViewContextsRef.current.scopeId !== desktopScopeId) {
-    tableViewContextsRef.current = { scopeId: desktopScopeId, views: new Map() }
-  }
-  for (const tableId of tableViewContextsRef.current.views.keys()) {
-    if (!resources.some((resource) => resource.type === 'table' && resource.id === tableId)) {
-      tableViewContextsRef.current.views.delete(tableId)
-    }
-  }
-  const setTableViewContext = useCallback(
-    (tableId: string, context: MothershipTableViewContext) => {
-      if (tableViewContextsRef.current.scopeId !== desktopScopeId) return
-      if (
-        !resourcesRef.current.some(
-          (resource) => resource.type === 'table' && resource.id === tableId
-        )
-      )
-        return
-      tableViewContextsRef.current.views.set(tableId, context)
-    },
-    [desktopScopeId]
-  )
-
-  /** Panel/chat selection — drives createNewChat + request chatId; may differ from chatIdRef while a stream is still finishing. */
-  const selectedChatIdRef = useRef<string | undefined>(initialChatId)
-  selectedChatIdRef.current = initialChatId
   const appliedChatHistoryKeyRef = useRef<string | undefined>(undefined)
   const activeTurnRef = useRef<ActiveTurn | null>(null)
   const pendingUserMsgRef = useRef<PersistedMessage | null>(null)
@@ -1155,17 +948,13 @@ export function useChat(
   const logResyncedStreamIdRef = useRef<string | null>(null)
   const activeStreamReturnRecoveryRef = useRef<ActiveStreamRecovery | null>(null)
   const sendingRef = useRef(false)
+  /** Sends between their start and their end, so one that fails early leaves another's turn alone. */
+  const inFlightSendsRef = useRef<Set<symbol> | null>(null)
+  const inFlightSends = (inFlightSendsRef.current ??= new Set())
   const streamGenRef = useRef(0)
   const resourceActivityTrackerRef = useRef<ResourceActivityTracker | null>(null)
   const streamingContentRef = useRef('')
   const streamingBlocksRef = useRef<ContentBlock[]>([])
-  const handledClientWorkflowToolIdsRef = useRef<Set<string> | null>(null)
-  const handledClientWorkflowToolIds = (handledClientWorkflowToolIdsRef.current ??= new Set())
-  const handledClientLocalFilesystemToolIdsRef = useRef<Set<string> | null>(null)
-  const handledClientLocalFilesystemToolIds = (handledClientLocalFilesystemToolIdsRef.current ??=
-    new Set())
-  const recoveringClientWorkflowToolIdsRef = useRef<Set<string> | null>(null)
-  const recoveringClientWorkflowToolIds = (recoveringClientWorkflowToolIdsRef.current ??= new Set())
   const isHomePage = pathname.endsWith('/home')
 
   const setTransportIdle = useCallback(() => {
@@ -1178,12 +967,19 @@ export function useChat(
     setIsSending(true)
   }, [])
 
+  const cancelReconnectRecheck = useCallback(() => {
+    if (!reconnectExhaustedRecheckTimerRef.current) return
+    clearTimeout(reconnectExhaustedRecheckTimerRef.current)
+    reconnectExhaustedRecheckTimerRef.current = null
+  }, [])
+
   const cancelActiveStreamRecovery = useCallback(() => {
+    cancelReconnectRecheck()
     const recovery = activeStreamReturnRecoveryRef.current
     if (!recovery) return
     recovery.controller.abort('superseded_recovery')
     activeStreamReturnRecoveryRef.current = null
-  }, [])
+  }, [cancelReconnectRecheck])
 
   const cancelActiveStreamReader = useCallback(() => {
     const reader = streamReaderRef.current
@@ -1193,6 +989,18 @@ export function useChat(
         error: toError(error).message,
       })
     })
+  }, [])
+
+  /**
+   * Leaves the running turn's connection without stopping the turn on the server. A send still
+   * waiting on its POST keeps its request, whose answer decides whether it got in.
+   */
+  const detachStreamConnection = useCallback((reason: string) => {
+    const controller = abortControllerRef.current
+    abortControllerRef.current = null
+    if (controller && controller !== pendingChatAdmissionRef.current?.controller) {
+      controller.abort(reason)
+    }
   }, [])
 
   const resetStreamingBuffers = useCallback(() => {
@@ -1314,7 +1122,7 @@ export function useChat(
     clearActiveTurn()
     setResolvedChatId(undefined)
     appliedChatHistoryKeyRef.current = undefined
-    abortControllerRef.current = null
+    detachStreamConnection('detach:new_chat')
     setPendingMessages([])
     setError(null)
     setTransportIdle()
@@ -1339,6 +1147,7 @@ export function useChat(
     cancelActiveStreamRecovery,
     cancelActiveStreamReader,
     clearActiveTurn,
+    detachStreamConnection,
     updateCompletedTurn,
     clearQueueDispatchState,
     resetEphemeralPreviewState,
@@ -1347,76 +1156,6 @@ export function useChat(
     organizationId,
     scopeKey,
   ])
-
-  const flushPendingResourceReorder = useCallback(
-    (chatId: string): Promise<void> => {
-      const activeFlush = pendingResourceReorderFlushes.get(chatId)
-      if (activeFlush) return activeFlush
-
-      const flush = async () => {
-        while (true) {
-          const pendingOrder = pendingResourceReorders.get(chatId)
-          if (!pendingOrder) return
-          if (resourcePersistenceQueue.hasPendingIdentityChanges(chatId)) return
-
-          const inFlightWrites = resourcePersistenceQueue.getInFlightWrites(chatId)
-          if (inFlightWrites.length > 0) {
-            await Promise.allSettled(inFlightWrites)
-            continue
-          }
-
-          if (pendingOrder.length === 0) {
-            pendingResourceReorders.delete(chatId)
-            return
-          }
-          try {
-            await requestJson(reorderMothershipChatResourcesContract, {
-              body: { chatId, resources: pendingOrder },
-            })
-            await refreshResourceHistory(chatId)
-            if (pendingResourceReorders.get(chatId) === pendingOrder) {
-              pendingResourceReorders.delete(chatId)
-            }
-          } catch (error) {
-            // 400 is the server rejecting the body's identity set — a tab was
-            // closed after this order was captured. Replaying it verbatim can
-            // only fail again, so drop it and let the next reorder or hydration
-            // re-establish the order. Everything else (offline, 401, 5xx) is
-            // transient and keeps the body for the next retry.
-            const unsatisfiable = isApiClientError(error) && error.status === 400
-            if (unsatisfiable && pendingResourceReorders.get(chatId) === pendingOrder) {
-              pendingResourceReorders.delete(chatId)
-            }
-            logger.warn(
-              unsatisfiable
-                ? 'Discarded a resource reorder the server rejected'
-                : 'Failed to persist resource reorder; will retry on next hydration',
-              error
-            )
-            return
-          }
-        }
-      }
-      const tracked = flush().finally(() => {
-        if (pendingResourceReorderFlushes.get(chatId) === tracked) {
-          pendingResourceReorderFlushes.delete(chatId)
-        }
-      })
-      pendingResourceReorderFlushes.set(chatId, tracked)
-      return tracked
-    },
-    [refreshResourceHistory, resourcePersistenceQueue]
-  )
-
-  const flushPendingResources = useCallback(
-    async (chatId: string, sourceScopeId: string = chatId) => {
-      if (resourcePersistenceQueue.getPendingResourceKeys(sourceScopeId).size > 0) {
-        await resourcePersistenceQueue.flush(chatId, sourceScopeId)
-      }
-      await flushPendingResourceReorder(chatId)
-    },
-    [flushPendingResourceReorder, resourcePersistenceQueue]
-  )
 
   const adoptResolvedChatId = useCallback(
     (chatId: string, options?: { replaceHomeHistory?: boolean; invalidateList?: boolean }) => {
@@ -1490,6 +1229,7 @@ export function useChat(
       }
       if (
         options?.replaceHomeHistory &&
+        surfaceMountedRef.current &&
         !selectedChatId &&
         !workflowIdRef.current &&
         typeof window !== 'undefined'
@@ -1519,7 +1259,9 @@ export function useChat(
   const chatHistoryQuery = useMothershipChatHistory(resolvedChatId)
   const chatHistory = readableData(chatHistoryQuery)
   const isChatHistoryPending = chatHistoryQuery.isPending
-  const isChatHistoryLoadError = isBlockingQueryError(chatHistoryQuery)
+  const isChatHistoryBlocked = isBlockingQueryError(chatHistoryQuery)
+  const isChatUnavailable = isChatHistoryBlocked && isRefusedReadError(chatHistoryQuery.error)
+  const isChatHistoryLoadError = isChatHistoryBlocked && !isChatUnavailable
   const isChatHistoryFetching = chatHistoryQuery.isFetching
   const refetchChatHistory = chatHistoryQuery.refetch
   useMothershipChatOlderMessages(resolvedChatId, chatHistory)
@@ -1587,323 +1329,18 @@ export function useChat(
     completedTurn,
     messageQueue,
   ])
-  const addResource = useCallback(
-    (resourceUpdate: MothershipResourceUpdate): boolean => {
-      // The single fan-in for tab creation, so the invariant lives here.
-      if (!isAddressableResource(resourceUpdate)) {
-        logger.warn('Ignored a resource with no id', {
-          type: resourceUpdate.type,
-          title: resourceUpdate.title,
-        })
-        return false
-      }
-      const keyOf = chatResourceKeyFor(workspaceId)
-      const existing = resourcesRef.current.find((r) => keyOf(r) === keyOf(resourceUpdate))
-      const resource = mergeChatResource(existing, resourceUpdate)
-      const persistChatId = chatIdRef.current ?? selectedChatIdRef.current
-      if (persistChatId && !isEphemeralResource(resource)) {
-        queryClient.setQueryData<MothershipChatHistory>(
-          mothershipChatKeys.detail(persistChatId),
-          (current) => {
-            if (!current) return current
-            const cached = current.resources.find((item) => keyOf(item) === keyOf(resource))
-            const merged = mergeChatResource(cached, resourceUpdate)
-            if (cached === merged) return current
-            return {
-              ...current,
-              resources: cached
-                ? current.resources.map((item) => (keyOf(item) === keyOf(resource) ? merged : item))
-                : [...current.resources, merged],
-            }
-          }
-        )
-      }
-      if (existing && resource === existing && resourceUpdate.clearViewId !== true) {
-        return false
-      }
-
-      setResources((prev) => {
-        const current = prev.find((r) => keyOf(r) === keyOf(resource))
-        if (!current) return [...prev, resource]
-        const merged = mergeChatResource(current, resourceUpdate)
-        return merged === current
-          ? prev
-          : prev.map((r) => (keyOf(r) === keyOf(resource) ? merged : r))
-      })
-      // Synthetic result/preview panels are in-memory only. The browser tab
-      // metadata is persisted even though its live page remains desktop-owned.
-      if (isEphemeralResource(resource)) {
-        return true
-      }
-
-      const persistenceScopeId = persistChatId ?? pendingChatKeyRef.current
-      resourcePersistenceQueue.enqueue(resourceUpdate, persistChatId, persistenceScopeId, existing)
-      return existing === undefined
-    },
-    [queryClient, resourcePersistenceQueue, workspaceId]
-  )
-
-  const removeResource = useCallback(
-    (address: ChatResourceAddress) => {
-      const keyOf = chatResourceKeyFor(workspaceId)
-      const removedKey = keyOf(address)
-      const matches = (resource: MothershipResource) => keyOf(resource) === removedKey
-      const existing = resourcesRef.current.find(matches)
-      // The open tab's own address, so a caller that only knows `type` and `id` still removes,
-      // un-queues, and deletes the tab exactly as it was stored.
-      const removed: ChatResourceAddress = existing ?? address
-      const { type, id, workspaceId: resourceWorkspaceId, owner } = removed
-      if (type === 'table') tableViewContextsRef.current.views.delete(id)
-      setResources((prev) => prev.filter((r) => !matches(r)))
-      const removedSelectionId = getChatResourceSelectionId(removed)
-      setActiveResourceId((prev) => (prev === removedSelectionId ? null : prev))
-
-      // Ephemeral panels were never persisted; nothing to delete server-side.
-      if (isEphemeralResource(removed)) return
-
-      const persistChatId = chatIdRef.current ?? selectedChatIdRef.current
-      const persistenceScopeId = persistChatId ?? pendingChatKeyRef.current
-      if (persistChatId) {
-        queryClient.setQueryData<MothershipChatHistory>(
-          mothershipChatKeys.detail(persistChatId),
-          (current) =>
-            current && { ...current, resources: current.resources.filter((r) => !matches(r)) }
-        )
-      }
-      const {
-        inFlight: inFlightAdd,
-        scheduleDelete,
-        wasPending,
-        wasPersisted,
-      } = resourcePersistenceQueue.remove(
-        removed,
-        persistenceScopeId,
-        Boolean(existing && persistChatId)
-      )
-      if (wasPending && !inFlightAdd && !wasPersisted) return
-
-      if (!persistChatId) return
-      scheduleDelete(persistChatId, async () => {
-        const result = await requestJson(removeMothershipChatResourceContract, {
-          body: {
-            chatId: persistChatId,
-            resourceType: type,
-            resourceId: id,
-            workspaceId: resourceWorkspaceId,
-            owner,
-          },
-        })
-        await refreshResourceHistory(persistChatId)
-        return result
-      })
-    },
-    [queryClient, refreshResourceHistory, resourcePersistenceQueue, workspaceId]
-  )
-
-  const discardPendingResourceUpsert = useCallback(
-    (address: ChatResourceAddress) => {
-      // An add queued before the chat id resolved stays in the provisional
-      // bucket until a flush adopts it, so both scopes may hold it.
-      const scopes = new Set([
-        chatIdRef.current ?? selectedChatIdRef.current,
-        pendingChatKeyRef.current,
-      ])
-      for (const scopeId of scopes) {
-        if (scopeId) resourcePersistenceQueue.discardUpsert(address, scopeId)
-      }
-    },
-    [resourcePersistenceQueue]
-  )
-
-  /**
-   * Drops hydrated workflow tabs whose workflow no longer exists, so an old
-   * chat cannot resurrect a deleted workflow. The workspace list is the fast
-   * existence check; missing entries need an authorized detail read because a
-   * personal delegation can also address another workspace. Persisted chat
-   * resources alone never seed the sidebar. Confirmed 404s also remove the
-   * resource from the stored chat so the tab stays gone next open.
-   */
-  const reconcileHydratedWorkflowResources = useCallback(
-    async (chatId: string, workflowResources: MothershipResource[]) => {
-      const byWorkspace = new Map<string, MothershipResource[]>()
-      for (const resource of workflowResources) {
-        const target = resource.workspaceId ?? workspaceId
-        if (target) byWorkspace.set(target, [...(byWorkspace.get(target) ?? []), resource])
-      }
-      await Promise.all(
-        [...byWorkspace].map(async ([targetWorkspaceId, scopedResources]) => {
-          let existing: WorkflowMetadata[]
-          try {
-            existing = await getQueryClient().fetchQuery(
-              getWorkflowListQueryOptions(targetWorkspaceId)
-            )
-          } catch {
-            // Existence is unknowable right now; keep the tabs rather than delete
-            // resources on a network failure. The next hydration retries.
-            return
-          }
-          const missing = selectDeletedWorkflowResources(
-            scopedResources,
-            new Set(existing.map((workflow) => workflow.id)),
-            getWorkflows(targetWorkspaceId)
-          )
-          for (const resource of missing) {
-            if ((chatIdRef.current ?? selectedChatIdRef.current) !== chatId) return
-            /** Personal delegation can read another workspace; absence from this list is not deletion. */
-            try {
-              await getQueryClient().fetchQuery({
-                queryKey: workflowKeys.state(resource.id),
-                queryFn: ({ signal }) => fetchWorkflowEnvelope(resource.id, signal),
-                staleTime: 0,
-              })
-            } catch (error) {
-              if (
-                isApiClientError(error) &&
-                error.status === 404 &&
-                (chatIdRef.current ?? selectedChatIdRef.current) === chatId
-              )
-                removeResource(resource)
-            }
-          }
-        })
-      )
-    },
-    [workspaceId, organizationId, scopeKey, removeResource]
-  )
-
-  const reorderResources = useCallback(
-    (newOrder: MothershipResource[]) => {
-      setResources(newOrder)
-      const persistChatId = chatIdRef.current ?? selectedChatIdRef.current
-      if (!persistChatId) return
-      const persistableResources = [
-        ...newOrder.filter((resource) => !isEphemeralResource(resource)),
-        ...undisplayableResourcesRef.current,
-      ]
-      pendingResourceReorders.set(persistChatId, persistableResources)
-      void flushPendingResourceReorder(persistChatId)
-    },
-    [flushPendingResourceReorder]
-  )
-
-  const ensureWorkflowToolResource = useCallback(
-    (toolArgs: Record<string, unknown>): string | undefined => {
-      const targetWorkspaceId =
-        typeof toolArgs.workspaceId === 'string' ? toolArgs.workspaceId : workspaceId
-      if (!targetWorkspaceId) return undefined
-      const targetWorkflowId =
-        typeof toolArgs.workflowId === 'string'
-          ? toolArgs.workflowId
-          : workspaceId
-            ? useWorkflowRegistry.getState().activeWorkflowId
-            : undefined
-
-      if (!targetWorkflowId) {
-        return undefined
-      }
-
-      const meta = getWorkflowById(targetWorkspaceId, targetWorkflowId)
-      addResource({
-        type: 'workflow',
-        ...(organizationId ? { workspaceId: targetWorkspaceId } : {}),
-        id: targetWorkflowId,
-        title: meta?.name ?? 'Workflow',
-      })
-      onResourceEventRef.current?.(targetWorkflowId)
-
-      return targetWorkflowId
-    },
-    [addResource, workspaceId, organizationId, scopeKey]
-  )
-
-  const startClientWorkflowTool = useCallback(
-    (toolCallId: string, toolName: string, toolArgs: Record<string, unknown>) => {
-      if (!isWorkflowToolName(toolName)) {
-        return
-      }
-      if (handledClientWorkflowToolIds.has(toolCallId)) {
-        return
-      }
-      if (recoveringClientWorkflowToolIds.has(toolCallId)) {
-        return
-      }
-      handledClientWorkflowToolIds.add(toolCallId)
-
-      ensureWorkflowToolResource(toolArgs)
-      executeRunToolOnClient(toolCallId, toolName, toolArgs)
-    },
-    [ensureWorkflowToolResource]
-  )
-
-  const startClientLocalFilesystemTool = useCallback(
-    (
-      toolCallId: string,
-      toolName: string,
-      toolArgs: Record<string, unknown>,
-      desktopTurn: DesktopToolTurn | undefined
-    ) => {
-      if (
-        !isNativeFileTool(toolName) &&
-        (!workspaceId || !isUserLocalVfsToolCall(toolName, toolArgs))
-      ) {
-        return
-      }
-      if (handledClientLocalFilesystemToolIds.has(toolCallId)) {
-        return
-      }
-      handledClientLocalFilesystemToolIds.add(toolCallId)
-      const lease = desktopTurn?.lease()
-      const options = {
-        workspaceId,
-        chatId: chatIdRef.current ?? selectedChatIdRef.current,
-        signal: lease?.signal,
-      }
-      /**
-       * Dynamic on purpose: the local-filesystem executor only runs for desktop-local
-       * VFS tool calls, and a static import kept it in the shared chat chunk on every
-       * surface that mounts the composer. The guard, the dedupe add, and the option
-       * capture above stay synchronous, so re-entrancy behaviour is unchanged. If the
-       * chunk fails to load (deploy skew), the server-side tool call must still settle:
-       * report an error completion rather than leaving it hanging with the dedupe ref
-       * already marked handled.
-       */
-      import('@/lib/mothership/tools/client/local-filesystem')
-        .then(
-          (m) => m.executeLocalFilesystemTool(toolCallId, toolName, toolArgs, options),
-          async (error) => {
-            logger.error('Failed to load local filesystem tool executor', { error })
-            /**
-             * The recovery itself can reject (the helper chunks or the completion POST can
-             * fail for the same reason the executor chunk did). Contain it: an unhandled
-             * rejection here would settle nothing and surface as a console error, exactly
-             * like the executor's own report-failure path, which also degrades to a log.
-             */
-            try {
-              const [{ reportClientToolCompletion }, { ASYNC_TOOL_CONFIRMATION_STATUS }] =
-                await Promise.all([
-                  import('@/lib/mothership/tools/client/completion'),
-                  import('@/lib/mothership/async-runs/lifecycle'),
-                ])
-              await reportClientToolCompletion(
-                toolCallId,
-                ASYNC_TOOL_CONFIRMATION_STATUS.error,
-                'Local filesystem tool failed to load'
-              )
-            } catch (reportError) {
-              logger.error('Failed to report local filesystem tool load failure', {
-                toolCallId,
-                error: reportError,
-              })
-            }
-          }
-        )
-        .catch((error) => {
-          logger.error('Local filesystem tool execution failed unexpectedly', { toolCallId, error })
-        })
-        .finally(() => lease?.release())
-    },
-    [workspaceId, organizationId, scopeKey]
-  )
+  const {
+    startClientWorkflowTool,
+    startClientLocalFilesystemTool,
+    recoverPendingClientWorkflowTools,
+  } = useClientToolRunners({
+    workspaceId,
+    organizationId,
+    addResource,
+    onResourceEventRef,
+    chatIdRef,
+    selectedChatIdRef,
+  })
 
   const getResourceActivityTracker = useCallback(
     (generation: number, targetChatId?: string) => {
@@ -1965,49 +1402,6 @@ export function useChat(
       }
     },
     [workspaceId, organizationId, scopeKey]
-  )
-
-  const recoverPendingClientWorkflowTools = useCallback(
-    async (nextMessages: ChatMessage[]) => {
-      const pending: ToolCallInfo[] = []
-
-      for (const message of nextMessages) {
-        for (const block of message.contentBlocks ?? []) {
-          const toolCall = block.toolCall
-          if (!toolCall || !isWorkflowToolName(toolCall.name)) continue
-          if (toolCall.status !== 'executing') continue
-          if (
-            handledClientWorkflowToolIds.has(toolCall.id) ||
-            recoveringClientWorkflowToolIds.has(toolCall.id)
-          ) {
-            continue
-          }
-          recoveringClientWorkflowToolIds.add(toolCall.id)
-          pending.push(toolCall)
-        }
-      }
-
-      for (const toolCall of pending) {
-        try {
-          const toolArgs = toolCall.params ?? {}
-          const targetWorkflowId = ensureWorkflowToolResource(toolArgs)
-
-          if (targetWorkflowId) {
-            const rebound = await bindRunToolToExecution(toolCall.id, targetWorkflowId)
-            if (rebound) {
-              handledClientWorkflowToolIds.add(toolCall.id)
-              continue
-            }
-          }
-
-          recoveringClientWorkflowToolIds.delete(toolCall.id)
-          startClientWorkflowTool(toolCall.id, toolCall.name, toolArgs)
-        } finally {
-          recoveringClientWorkflowToolIds.delete(toolCall.id)
-        }
-      }
-    },
-    [ensureWorkflowToolResource, startClientWorkflowTool]
   )
 
   useEffect(() => {
@@ -2087,7 +1481,7 @@ export function useChat(
         cancelActiveStreamRecovery()
         streamGenRef.current++
         cancelActiveStreamReader()
-        abortControllerRef.current = null
+        detachStreamConnection('detach:chat_switch')
         clearActiveTurn()
         setTransportIdle()
         if (abandonedChatId) {
@@ -2156,6 +1550,7 @@ export function useChat(
     setTransportIdle,
     cancelActiveStreamRecovery,
     cancelActiveStreamReader,
+    detachStreamConnection,
     workspaceId,
     organizationId,
     scopeKey,
@@ -2557,7 +1952,6 @@ export function useChat(
         assistantId,
         expectedGen,
         options: options ?? {},
-        setError,
         setPendingMessages,
         setResolvedChatId,
         adoptResolvedChatId,
@@ -2698,10 +2092,16 @@ export function useChat(
       // reconnect replay, live tail) inherits the same rule.
       const terminalStatus = state.completionStatus
       const settledError =
-        terminalStatus === 'complete' || state.inputApplied
+        terminalStatus === 'complete' || state.model.inputApplied
           ? false
           : state.sawStreamError || terminalStatus === 'error'
-      return { sawStreamError: settledError, sawComplete: state.sawCompleteEvent }
+      // A refused turn is over at its refusal, with only its error terminal after it. Ending
+      // here keeps a dropped connection from resuming it into a rebuilt model that lost the
+      // refusal and would read that terminal as a failure.
+      return {
+        sawStreamError: settledError,
+        sawComplete: state.sawCompleteEvent || state.model.inputApplied,
+      }
     },
     [
       router,
@@ -2713,7 +2113,6 @@ export function useChat(
       discardPendingResourceUpsert,
       startClientWorkflowTool,
       startClientLocalFilesystemTool,
-      startClientTerminalTool,
       getResourceActivityTracker,
       clearResourceActivity,
       adoptResolvedChatId,
@@ -2731,7 +2130,7 @@ export function useChat(
     async (
       chatId: string,
       signal?: AbortSignal
-    ): Promise<{ loaded: boolean; streamId: string | null }> => {
+    ): Promise<{ loaded: boolean; refused?: boolean; streamId: string | null }> => {
       const cached = queryClient.getQueryData<MothershipChatHistory>(
         mothershipChatKeys.detail(chatId)
       )
@@ -2752,6 +2151,8 @@ export function useChat(
           chatId,
           error: toError(error).message,
         })
+        /** A refused read means the chat is gone or no longer the viewer's; its cached turn is stale. */
+        if (isRefusedReadError(error)) return { loaded: false, refused: true, streamId: null }
         return { loaded: false, streamId: cached?.activeStreamId ?? null }
       }
     },
@@ -2782,7 +2183,7 @@ export function useChat(
         throw new StreamGoneError(streamId)
       }
       if (!response.ok) {
-        throw new Error(`Stream resume batch failed: ${response.status}`)
+        throw streamRequestError(response.status, 'Stream resume batch failed')
       }
       return parseStreamBatchResponse(await response.json())
     },
@@ -2945,6 +2346,10 @@ export function useChat(
             if (replayResult.sawStreamError) {
               return { error: true, aborted: false }
             }
+            /** The batch already holds the turn's end, though its status was read before it. */
+            if (replayResult.sawComplete) {
+              return { error: false, aborted: false }
+            }
           }
 
           if (isTerminalStreamStatus(streamStatus)) {
@@ -2975,10 +2380,11 @@ export function useChat(
             throw new StreamGoneError(streamId)
           }
           if (!sseRes.ok || !sseRes.body) {
-            throw new Error(`Reconnect stream request failed: ${sseRes.status}`)
+            throw streamRequestError(sseRes.status, 'Reconnect stream request failed')
           }
 
           if (isStaleReconnect()) {
+            void sseRes.body.cancel().catch(() => {})
             return { error: false, aborted: true }
           }
 
@@ -3157,14 +2563,15 @@ export function useChat(
   )
 
   const retryReconnect = useCallback(
-    async (opts: {
-      streamId: string
-      assistantId: string
-      gen: number
-      targetChatId?: string
-      shouldContinue?: () => boolean
-    }): Promise<boolean> => {
-      const { streamId, assistantId, gen, targetChatId, shouldContinue } = opts
+    async (opts: RetryReconnectOptions): Promise<boolean> => {
+      const {
+        streamId,
+        assistantId,
+        gen,
+        targetChatId,
+        shouldContinue,
+        recheckWhenExhausted = true,
+      } = opts
 
       const isStaleReconnect = () =>
         streamGenRef.current !== gen ||
@@ -3256,6 +2663,14 @@ export function useChat(
             }
             return false
           }
+          if (isStreamAccessRefused(err)) {
+            logger.warn('Reconnect halted: the stream refused this viewer', {
+              streamId,
+              status: err.status,
+            })
+            if (streamGenRef.current === gen) setError(RECONNECT_TAIL_ERROR)
+            return false
+          }
           logger.warn('Reconnect attempt failed', {
             streamId,
             attempt: attempt + 1,
@@ -3283,19 +2698,20 @@ export function useChat(
          * The tab may stay visible (no pageshow/visible/online event will ever
          * fire) while the server turn keeps running detached. One bounded
          * recheck re-enters recovery once the transient network condition has
-         * had time to clear; recovery itself no-ops when nothing is active.
+         * had time to clear; recovery itself no-ops when nothing is active. A
+         * recheck that runs out in turn schedules no other.
          */
-        if (reconnectExhaustedRecheckTimerRef.current) {
-          clearTimeout(reconnectExhaustedRecheckTimerRef.current)
+        cancelReconnectRecheck()
+        if (recheckWhenExhausted) {
+          reconnectExhaustedRecheckTimerRef.current = setTimeout(() => {
+            reconnectExhaustedRecheckTimerRef.current = null
+            void recoverActiveStreamRef.current('exhausted_recheck')
+          }, RECONNECT_EXHAUSTED_RECHECK_MS)
         }
-        reconnectExhaustedRecheckTimerRef.current = setTimeout(() => {
-          reconnectExhaustedRecheckTimerRef.current = null
-          void recoverActiveStreamRef.current('exhausted_recheck')
-        }, RECONNECT_EXHAUSTED_RECHECK_MS)
       }
       return false
     },
-    [resumeOrFinalize, setTransportIdle, setTransportStreaming]
+    [cancelReconnectRecheck, resumeOrFinalize, setTransportIdle, setTransportStreaming]
   )
   retryReconnectRef.current = retryReconnect
 
@@ -3335,6 +2751,19 @@ export function useChat(
         const fallbackStreamId =
           streamIdRef.current ?? activeTurnRef.current?.userMessageId ?? cached?.activeStreamId
         const loadedStream = await getActiveStreamIdForChat(chatId, recoveryController.signal)
+        if (loadedStream.refused) {
+          /* The chat is gone or no longer this viewer's: a turn still shown here settles
+             instead of spinning, unless a send still waiting on its POST owns the surface. */
+          if (
+            isSameRecoverySubject() &&
+            streamGenRef.current === observedGeneration &&
+            !pendingChatAdmissionRef.current &&
+            activeTurnRef.current
+          ) {
+            finalizeRef.current({ error: true, targetChatId: chatId })
+          }
+          return
+        }
         /* The chat no longer lists a running turn, but this surface is still showing
            one: it ended while nothing here was listening (its reader went silent, or a
            recovery it superseded was attached). Resolve that stream instead of
@@ -3447,6 +2876,7 @@ export function useChat(
             gen: recoveryGen,
             targetChatId: chatId,
             shouldContinue: isSameRecoverySubject,
+            recheckWhenExhausted: reason !== 'exhausted_recheck',
           })
           if (!succeeded && streamGenRef.current === recoveryGen && isSameRecoverySubject()) {
             finalizeRef.current({ error: true, targetChatId: chatId, streamTerminal: false })
@@ -3501,10 +2931,6 @@ export function useChat(
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('pageshow', handlePageShow)
       window.removeEventListener('online', handleOnline)
-      if (reconnectExhaustedRecheckTimerRef.current) {
-        clearTimeout(reconnectExhaustedRecheckTimerRef.current)
-        reconnectExhaustedRecheckTimerRef.current = null
-      }
     }
   }, [recoverActiveStreamFromRedis])
 
@@ -3768,6 +3194,10 @@ export function useChat(
           stopRequired: true,
         }
       }
+      /** Whether this send follows a Stop of the turn before it, rather than just queueing behind it. */
+      const followsStop = Boolean(pendingStop || queuedSendHandoff?.stopRequired)
+      /** The queue this send came from, followed if a new chat's queue moves to its chat. */
+      const entryChatKey = chatKeyRef.current
 
       let consumedByTranscript = false
       let sendReachedServer = false
@@ -3979,6 +3409,7 @@ export function useChat(
       let admission: PendingChatAdmission | undefined
       let resolveAdmission: ((chatId: string | undefined) => void) | undefined
       const beginSend = () => {
+        cancelReconnectRecheck()
         gen = ++streamGenRef.current
         locallyTerminalStreamIdRef.current = undefined
         streamIdRef.current = userMessageId
@@ -4011,6 +3442,8 @@ export function useChat(
       onOptimisticSendApplied?.()
       consumedByTranscript = true
 
+      const sendToken = Symbol('send')
+      inFlightSends.add(sendToken)
       try {
         if (pendingStop || queuedSendHandoff?.stopRequired) {
           try {
@@ -4031,9 +3464,17 @@ export function useChat(
               })
               if (!stopped.settled) throw new Error('The previous response is still stopping')
             }
+            /* The Stop settled: a retained handoff must not stop whatever runs next. */
             if (queuedSendHandoff) {
               queuedSendHandoff = { ...queuedSendHandoff, stopRequired: false }
               writeQueuedSendHandoff(requestChatId)
+            }
+            /* The user left this chat, or the surface, while the Stop settled. The message
+               goes back to its own chat's queue, to go out from there, rather than out into
+               whatever is shown now. */
+            if (!surfaceMountedRef.current || liveQueueKey(entryChatKey) !== chatKeyRef.current) {
+              rollbackOptimisticSend()
+              return { userMessageId, reason: 'after-stop', admissionUnknown }
             }
             if (!requestChatId) {
               requestChatId =
@@ -4077,14 +3518,16 @@ export function useChat(
               clearQueuedSendHandoffClaim(queuedSendHandoff.id)
             }
             rollbackOptimisticSend()
-            if (!streamReaderRef.current && !abortControllerRef.current) {
+            /* Another send waiting on the same Stop owns the turn that follows it. */
+            const ownsTurn = inFlightSends.size === 1
+            if (ownsTurn && !streamReaderRef.current && !abortControllerRef.current) {
               clearActiveTurn()
               setTransportIdle()
             }
             setError(chatErrorFrom("Couldn't stop previous response", err))
             /* Nothing was sent. Hand the message back so it stays in its chat's queue
                even if the user has switched chats since the Stop began. */
-            return { userMessageId, reason: 'stop-failed', admissionUnknown }
+            return { userMessageId, reason: 'after-stop', admissionUnknown }
           }
         }
 
@@ -4153,8 +3596,10 @@ export function useChat(
            in its own chat rather than read as a turn this view no longer shows. */
         if (streamGenRef.current !== gen && response.status !== 409) {
           await response.body?.cancel()
-          if (response.ok || !requestChatId) return consumedByTranscript
+          if (response.ok) return consumedByTranscript
           rollbackOptimisticSend()
+          /* Refused, so not in any transcript: even a send the user stopped, or one whose new
+             chat they left, goes back to its queue rather than vanishing. */
           return refusedSend(response.status)
         }
         if (admittedChatId && !requestChatId) {
@@ -4230,6 +3675,7 @@ export function useChat(
             const viewOnSend = streamGenRef.current === gen
             const supersededStreamId = queuedSendHandoff?.supersededStreamId ?? pendingStopStreamId
             if (
+              followsStop &&
               supersededStreamId &&
               conflictStreamId === supersededStreamId &&
               conflictStreamId !== userMessageId
@@ -4241,7 +3687,7 @@ export function useChat(
                   description:
                     'The previous response is still stopping. Your message is back in the queue',
                 })
-              return { userMessageId, reason: 'stop-failed', admissionUnknown: false }
+              return { userMessageId, reason: 'after-stop', admissionUnknown: false }
             }
             if (conflictStreamId !== userMessageId) {
               /* Another turn holds the chat: one started in another tab, or one this
@@ -4250,6 +3696,8 @@ export function useChat(
                  queue drains only while the chat is idle, so the chat records the turn
                  the refusal names before the message is handed back. */
               releaseRefusedSend('send_conflict:chat_busy')
+              /* A send the user stopped before it got in is not retried: it waits for them. */
+              if (admission?.stopped) return refusedSend(response.status)
               if (requestChatId && conflictStreamId) {
                 upsertChatHistory(requestChatId, (current) => ({
                   ...current,
@@ -4291,6 +3739,7 @@ export function useChat(
             )
             if (!dedupedStreamExists) {
               releaseRefusedSend('send_conflict:chat_busy')
+              if (admission?.stopped) return consumedByTranscript
               return { userMessageId, reason: 'busy', admissionUnknown }
             }
             /** The user may have moved on (another chat, another send) during the check. */
@@ -4320,12 +3769,14 @@ export function useChat(
             if (streamGenRef.current === gen) {
               finalize({
                 error: true,
+                /** The deduplicated turn is still running, so a later return must re-attach to it. */
+                streamTerminal: false,
                 ...(streamTargetChatId ? { targetChatId: streamTargetChatId } : {}),
               })
             }
             return consumedByTranscript
           }
-          if (requestChatId) rollbackOptimisticSend()
+          rollbackOptimisticSend()
           /** An explicit rejection never admitted a run, so there is nothing to reconnect. */
           setError({
             title: "Couldn't send message",
@@ -4337,8 +3788,8 @@ export function useChat(
             streamTerminal: response.status < 500,
             ...(streamTargetChatId ? { targetChatId: streamTargetChatId } : {}),
           })
-          /** A new chat has no queue to return to, so it keeps showing the message. */
-          return requestChatId ? refusedSend(response.status) : consumedByTranscript
+          /** Back to its queue, a new chat's included, for the user to send again or remove. */
+          return refusedSend(response.status)
         }
 
         if (queuedSendHandoff) {
@@ -4433,6 +3884,8 @@ export function useChat(
             clearActiveTurn()
             setTransportIdle()
           }
+          /* The user stopped it before any answer came; the Stop recorded it, so it is not retried. */
+          if (admission?.stopped) return consumedByTranscript
           /* Read now, not at send time: a browser that has gone offline fires
              `online` once it returns, and one that is online already never will.
              Only a network failure is retried on a timer; any other error would
@@ -4455,6 +3908,8 @@ export function useChat(
           }
         }
 
+        /* The message was sent and its reply broke off. A reconnect that fails says why
+           itself, so this only speaks for a turn it had no stream to reconnect to. */
         const activeStreamId = streamIdRef.current
         if (activeStreamId && gen !== undefined && streamGenRef.current === gen) {
           const succeeded = await retryReconnect({
@@ -4464,9 +3919,10 @@ export function useChat(
             ...(streamTargetChatId ? { targetChatId: streamTargetChatId } : {}),
           })
           if (succeeded) return consumedByTranscript
+        } else if (gen !== undefined && streamGenRef.current === gen) {
+          setError(RECONNECT_TAIL_ERROR)
         }
 
-        setError(chatErrorFrom("Couldn't send message", err))
         if (gen !== undefined && streamGenRef.current === gen) {
           finalize({
             error: true,
@@ -4476,6 +3932,7 @@ export function useChat(
         }
         return consumedByTranscript
       } finally {
+        inFlightSends.delete(sendToken)
         resolveAdmission?.(undefined)
         if (pendingChatAdmissionRef.current === admission) pendingChatAdmissionRef.current = null
       }
@@ -4488,6 +3945,7 @@ export function useChat(
       chatPlanRequired,
       queryClient,
       upsertChatHistory,
+      cancelReconnectRecheck,
       processSSEStream,
       finalize,
       resumeOrFinalize,
@@ -4883,6 +4341,7 @@ export function useChat(
       pendingStopModeRef.current = mode
 
       const pendingAdmission = hasPendingChatAdmission() ? pendingChatAdmissionRef.current : null
+      if (pendingAdmission) pendingAdmission.stopped = true
       const wasSending = sendingRef.current || Boolean(pendingAdmission)
       let activeChatId = chatIdRef.current ?? selectedChatIdRef.current
       const sid =
@@ -5157,7 +4616,6 @@ export function useChat(
       }
     },
     [
-      cancelActiveBrowserTools,
       invalidateChatQueries,
       notifyTurnEnded,
       persistStoppedResponse,
@@ -5176,6 +4634,11 @@ export function useChat(
     ]
   )
 
+  const stopGenerationForUser = useCallback(
+    () => stopGeneration().catch(() => {}),
+    [stopGeneration]
+  )
+
   const dispatchQueuedMessage = useCallback(
     async (
       msg: QueuedMothershipMessage,
@@ -5183,6 +4646,8 @@ export function useChat(
         epoch: number
         pendingStop?: Promise<void> | null
         queuedSendHandoff?: QueuedSendHandoffSeed
+        /** Send now: a Stop it waited on that fails leaves it for the user, not the drain. */
+        sentByUser?: boolean
       }
     ) => {
       if (queuedMessageDispatchIds.has(msg.id)) {
@@ -5252,7 +4717,7 @@ export function useChat(
         const epochMoved = options.epoch !== queueDispatchEpochRef.current
         if (
           epochMoved &&
-          (!withdrawn || (withdrawn.reason === 'stop-failed' && !surfaceMountedRef.current))
+          (!withdrawn || (withdrawn.reason === 'after-stop' && !surfaceMountedRef.current))
         ) {
           return
         }
@@ -5282,7 +4747,11 @@ export function useChat(
           ...withoutRequeueFields(dispatched),
           ...(retainedHandoff ? { queuedSendHandoff: retainedHandoff } : {}),
           ...requeuedFields(
-            withdrawn?.reason ?? 'failed',
+            /* Only the user's own Send now waits on them after a failed Stop. A message the
+               drain sent behind a Stop retries like a busy chat, so the queue never stalls. */
+            withdrawn?.reason === 'after-stop' && !options.sentByUser
+              ? 'busy'
+              : (withdrawn?.reason ?? 'failed'),
             dispatched.retry?.attempt ?? 0,
             chatless ? heldSendSurface : undefined
           ),
@@ -5705,7 +5174,7 @@ export function useChat(
   )
   confirmSteerRef.current = confirmSteer
 
-  const sendQueuedMessageImmediately = useCallback(
+  const sendNow = useCallback(
     async (id?: string) => {
       const queueState = useMothershipQueueStore.getState()
       const chatKey = chatKeyRef.current
@@ -5797,6 +5266,7 @@ export function useChat(
         epoch: queueDispatchEpochRef.current,
         pendingStop,
         queuedSendHandoff,
+        sentByUser: true,
       })
     },
     [
@@ -5813,13 +5283,6 @@ export function useChat(
       toast,
       steerQueuedMessage,
     ]
-  )
-
-  const sendNow = useCallback(
-    async (id?: string) => {
-      await sendQueuedMessageImmediately(id)
-    },
-    [sendQueuedMessageImmediately]
   )
 
   const editQueuedMessage = useCallback(
@@ -5999,6 +5462,7 @@ export function useChat(
     messages,
     isChatHistoryPending,
     retryChatHistory: isChatHistoryLoadError ? retryChatHistory : undefined,
+    isChatUnavailable,
     isRetryingChatHistory: isChatHistoryLoadError && isChatHistoryFetching,
     isSending,
     error:
@@ -6009,7 +5473,7 @@ export function useChat(
     resolvedChatId,
     desktopScopeId,
     sendMessage,
-    stopGeneration,
+    stopGeneration: stopGenerationForUser,
     resources,
     activeResourceId: effectiveActiveResourceId,
     setActiveResourceId,

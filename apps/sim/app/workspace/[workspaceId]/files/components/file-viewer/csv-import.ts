@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { toast } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
-import { useRouter } from 'next/navigation'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
+import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { useImportFileAsTable } from '@/hooks/queries/tables'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useImportTrayStore } from '@/stores/table/import-tray/store'
@@ -23,7 +23,7 @@ export function useCsvTruncationImport(
   shownRows: number | null,
   readOnly = false
 ) {
-  const router = useRouter()
+  const router = useResourceRouter()
   const { isCapabilityAllowed } = usePermissionConfig()
   const canImport = isCapabilityAllowed('tables.create')
   const importFile = useImportFileAsTable()

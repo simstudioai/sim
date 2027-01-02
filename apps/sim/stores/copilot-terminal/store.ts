@@ -36,6 +36,12 @@ interface CopilotTerminalState {
   sessions: Record<string, CopilotTerminalSessionData>
   /** Recently hard-settled tool ids whose delayed native starts must be ignored. */
   settledAgentCommandIds: string[]
+  /**
+   * Whether every terminal mirrors its screen into an accessible buffer for screen readers.
+   * Off by default: the mirror costs work on every frame of heavy output.
+   */
+  screenReaderMode: boolean
+  setScreenReaderMode: (enabled: boolean) => void
   activateScope: (scopeId: string) => void
   migrateScope: (fromScopeId: string, toScopeId: string) => void
   discardScope: (scopeId: string) => void
@@ -118,6 +124,8 @@ export const useCopilotTerminalStore = create<CopilotTerminalState>()(
       activeScopeId: null,
       sessions: {},
       settledAgentCommandIds: [],
+      screenReaderMode: false,
+      setScreenReaderMode: (screenReaderMode) => set({ screenReaderMode }),
       activateScope: (scopeId) =>
         set((state) => activateScopedSession(state, scopeId, createInitialSession)),
       migrateScope: (fromScopeId, toScopeId) =>

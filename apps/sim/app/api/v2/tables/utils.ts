@@ -67,7 +67,11 @@ function serializeApiTable(
 ): V2ApiTable {
   return {
     id: table.id,
-    webUrl: workspaceResourceWebUrl(baseUrl, table.workspaceId, 'table', table.id),
+    webUrl: workspaceResourceWebUrl(baseUrl, {
+      workspaceId: table.workspaceId,
+      type: 'table',
+      id: table.id,
+    }),
     name: table.name,
     description: table.description ?? null,
     ownerEmail,

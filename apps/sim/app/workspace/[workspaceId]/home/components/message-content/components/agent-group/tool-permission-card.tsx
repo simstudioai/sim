@@ -24,6 +24,7 @@ import {
 import { ScrollableValue } from '@/components/ui/scrollable-value'
 import { requestJson } from '@/lib/api/client/request'
 import { copilotToolPermissionContract } from '@/lib/api/contracts/copilot'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { toolApprovalFields } from '@/lib/mothership/tools/approval'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 import { generalSettingsKeys } from '@/hooks/queries/current-user-data'
@@ -73,7 +74,7 @@ export function ToolPermissionCard({
   const queryClient = useQueryClient()
   const { isCapabilityAllowed } = usePermissionConfig()
   const [submitting, setSubmitting] = useState<Decision | null>(null)
-  const [expired, setExpired] = useState(false)
+  const [gone, setGone] = useState(false)
 
   const register = useToolPermissionStore((state) => state.register)
   const unregister = useToolPermissionStore((state) => state.unregister)
@@ -113,7 +114,7 @@ export function ToolPermissionCard({
         // cannot help, so retire the prompt instead of leaving buttons that do
         // nothing but log.
         if (isGoneError(error)) {
-          setExpired(true)
+          setGone(true)
           return
         }
         // Anything else may be transient. Put the cards back so the user can
@@ -129,7 +130,7 @@ export function ToolPermissionCard({
   const fields = useMemo(() => toolApprovalFields(toolName, params), [toolName, params])
   const busy = submitting !== null || isSubmitted
 
-  if (expired) {
+  if (gone) {
     return (
       <div className={ACTIVITY_ROW_CLASS}>
         <span
@@ -139,7 +140,7 @@ export function ToolPermissionCard({
           <ShieldCheck className='size-full' />
         </span>
         <span className='truncate text-sm text-[var(--text-muted)]'>
-          {displayTitle} — this request is no longer active
+          {displayTitle} · Request no longer active
         </span>
       </div>
     )
@@ -220,7 +221,7 @@ export function ToolPermissionCard({
         <ActivityTextColumn>
           <div className='flex flex-wrap items-center gap-1'>
             <span className='mr-1 text-caption leading-4.5 text-[var(--text-muted)]'>
-              {outstandingIds.length} tools need permission
+              {countLabel(outstandingIds.length, 'tool')} need permission
             </span>
             <Chip
               size='sm'

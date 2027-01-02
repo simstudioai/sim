@@ -1,12 +1,12 @@
 'use client'
 
 import { cn, TabStrip } from '@sim/emcn'
-import { useQueryState } from 'nuqs'
 import { DashboardPanel } from '@/components/dashboards/dashboard-panel'
 import { dashboardTabParser, dashboardUrlOptions } from '@/components/dashboards/search-params'
 import type { ChartHighlight } from '@/lib/charts/annotations'
 import type { DashboardBlock, DashboardSource, DashboardTabs } from '@/lib/dashboards/spec'
 import type { DashboardTimeRange } from '@/lib/dashboards/time'
+import { useScopedQueryState } from '@/lib/url-state/panel-url-state'
 
 interface DashboardLayoutProps {
   blocks: DashboardBlock[]
@@ -40,10 +40,13 @@ const ROW_GROW: Record<number, string> = {
   12: 'grow-12',
 }
 
+/** Built once so the scoped tab state keeps one parser identity. */
+const DASHBOARD_TAB_PARSER = dashboardTabParser.withOptions(dashboardUrlOptions)
+
 function DashboardTabGroup({ block, path, ...props }: DashboardTabsProps) {
-  const [selected, setSelected] = useQueryState(
+  const [selected, setSelected] = useScopedQueryState(
     `dash-${props.dashboardId}-tab-${path}`,
-    dashboardTabParser.withOptions(dashboardUrlOptions)
+    DASHBOARD_TAB_PARSER
   )
   const names = Object.keys(block.tabs)
   const active = selected !== null && names.includes(selected) ? selected : names[0]

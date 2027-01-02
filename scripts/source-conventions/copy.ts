@@ -132,8 +132,13 @@
  *   `GitHub Copilot`), `principal` (not `Service principal`), `use case`, `seat class`,
  *   `workspace key`, `orchestrat…`, `subblock`, `hydrat…`, `payload`, `enum`, `UUID`, `tag slot`,
  *   `partial results`, `loaded options` or `execution(s)`/`execute(d|s)`/`executing` (a run; the
- *   deploy API tab's `Start execution` names the API call and stays). An `aria-label` is read
- *   too: a screen reader speaks it.
+ *   deploy API tab's `Start execution` names the API call and stays), `subagent` or `superagent`.
+ *   An `aria-label` is read too: a screen reader speaks it. The chat's tool titles and agent
+ *   labels (`CHAT_COPY_MODULES`) are read too: they sit in `lib/` but the transcript shows them.
+ * - `ui-sentence-case` (`sim-ui-copy.md` "Wording"): in the chat's tool titles and agent labels
+ *   (`CHAT_COPY_MODULES`), a copy map's value or a copy helper's return with a capitalised word
+ *   after its first (`Workflow Agent`). An acronym (`MCP`) and a product name in
+ *   `SENTENCE_CASE_PROPER_NOUNS` keep their capitals; a name interpolated into a title is not read.
  * - `page-description-period` (`sim-ui-copy.md` "Auth subtitle", "Error or public page"): the
  *   `description` (or `subtitle`) of an `AuthHeader`, `AuthStatusContent`, `DesktopHandoffShell`,
  *   `PublicFileAuthShell`, `ErrorShell` or `WorkspaceStatusCard` that does not end in `.` or `…`.
@@ -180,7 +185,8 @@
  *   public pages are `@sim/auth-ui`, whose `AuthField` has no `required` mark to set against.
  * - `busy-reason-literal` (`sim-ui-copy.md` "Tooltip"): the string `'Wait for the current change to
  *   finish'` in an `apps/sim` or emcn module anywhere but its one definition, emcn's
- *   `export const BUSY_DISABLED_REASON` in `chip-modal.tsx`. Every control paused by a change in flight gives the same reason, so the copies
+ *   `export const BUSY_DISABLED_REASON` in `chip-modal.tsx`, or a rewording of it (`Another change is
+ *   saving`). Every control paused by a change in flight gives the same reason, so the copies
  *   import it instead of retyping it, and a rewording lands everywhere at once.
  */
 import {
@@ -228,6 +234,8 @@ const FIXES = {
     'Drop the trailing period: one-line copy (a description, hint, label, placeholder, fallback, inline error, empty line or toast) is not a sentence. Only auth and public page descriptions end in one (.claude/rules/sim-ui-copy.md "Wording").',
   'copy-voice':
     'Reword the copy the detail line quotes as .claude/rules/sim-ui-copy.md "Voice" says: split two thoughts into two short sentences (no semicolon, no `, so` chain), and cut `please`, `in order to`, `lets you` and an opening `You can` (keep `You can restore …` in a delete confirm).',
+  'ui-sentence-case':
+    'Write the title in sentence case: capitalise only its first word, acronyms and product names (`Workflow agent`, `Listing MCP servers`). Add a real product name to `SENTENCE_CASE_PROPER_NOUNS` (.claude/rules/sim-ui-copy.md "Wording").',
   'ui-internal-terms':
     'Name what the person sees (`Assistant`, `Search`, `Admin`, `No matching options`), never an implementation term such as Mothership, principal, use case, seat class, payload or tag slot (.claude/rules/sim-ui-copy.md "Voice").',
   'page-description-period':
@@ -1740,7 +1748,7 @@ function copyPieces(node: Node | undefined): string[] {
 const INTERNAL_TERM_PATTERNS: WordingPattern[] = [
   {
     pattern:
-      /\b(?:mothership|(?<!GitHub )copilot|(?<!Service )principals?|use[- ]cases?|seat[- ]class(?:es)?|workspace[- ]keys?|orchestrat\w*|sub-?blocks?|hydrat\w*|payloads?|enums?|uuids?|tag slots?|partial results|loaded options)\b/i,
+      /\b(?:mothership|(?<!GitHub )copilot|(?<!Service )principals?|use[- ]cases?|seat[- ]class(?:es)?|workspace[- ]keys?|orchestrat\w*|sub-?blocks?|hydrat\w*|payloads?|enums?|uuids?|tag slots?|partial results|loaded options|super-?agents?|sub-?agents?)\b/i,
     fix: 'name what the person sees, not how the code works',
   },
   {
@@ -1748,6 +1756,32 @@ const INTERNAL_TERM_PATTERNS: WordingPattern[] = [
     // The deploy modal's API tab names the `POST …/execute` call its example runs.
     unless: /^Start execution$/,
     fix: "'run' / 'runs' / 'ran' / 'running'",
+  },
+]
+
+/**
+ * Modules outside the UI whose copy maps and helpers the chat transcript shows as written: tool
+ * row titles, agent lane labels and CLI titles.
+ */
+const CHAT_COPY_MODULES = new Set([
+  'apps/sim/lib/mothership/tools/display.ts',
+  'apps/sim/lib/mothership/tools/activity.ts',
+  'apps/sim/lib/mothership/tools/cli-tool-display.ts',
+])
+
+/** Product names a chat title keeps capitalised mid-sentence; acronyms need no entry. */
+const SENTENCE_CASE_PROPER_NOUNS = ['Sim', 'Slack']
+
+/**
+ * `ui-sentence-case`: a capitalised word after a title's first. Each literal piece is read on its
+ * own and trimmed, so the first word of a piece after an interpolation is not read.
+ */
+const SENTENCE_CASE_PATTERNS: WordingPattern[] = [
+  {
+    pattern: new RegExp(
+      `(?:^|\\S)\\s+(?!(?:${SENTENCE_CASE_PROPER_NOUNS.join('|')})\\b)[A-Z][a-z]`
+    ),
+    fix: 'sentence case',
   },
 ]
 
@@ -1770,7 +1804,7 @@ const UI_WORDING_PATTERNS: WordingPattern[] = [
 function findCopyWording(
   file: string,
   program: Node,
-  rule: 'copy-voice' | 'ui-internal-terms' | 'ui-copy',
+  rule: 'copy-voice' | 'ui-internal-terms' | 'ui-sentence-case' | 'ui-copy',
   allPatterns: WordingPattern[],
   { publicPage = false, errors = false, ariaLabels = false } = {}
 ): Violation[] {
@@ -2362,6 +2396,9 @@ function findOptionalMarkers(file: string, program: Node): Violation[] {
 
 /** The reason every control paused by a change in flight gives. */
 const BUSY_REASON = 'Wait for the current change to finish'
+/** A control paused by a change in flight, reasoned in other words (`Another change is saving`). */
+const REWORDED_BUSY_REASON = /^Another \w+ is (?:saving|running|pending|in progress)$/
+
 /** The module that holds the busy reason's one definition. */
 const BUSY_REASON_MODULE = 'packages/emcn/src/components/chip-modal/chip-modal.tsx'
 /** The name of the busy reason's one definition. */
@@ -2384,7 +2421,9 @@ function findBusyReasonLiterals(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
     if (node.type !== 'StringLiteral' && node.type !== 'TemplateLiteral') return
-    if (stringValue(node) !== BUSY_REASON || definitions.has(node)) return
+    const value = stringValue(node)
+    if (value === undefined || definitions.has(node)) return
+    if (value !== BUSY_REASON && !REWORDED_BUSY_REASON.test(value)) return
     violations.push({ rule: 'busy-reason-literal', file, line: lineOf(node), detail: BUSY_REASON })
   })
   return violations
@@ -2417,13 +2456,18 @@ const CHECKS: Array<Check<CopyRule>> = [
   },
   {
     wants: (f) =>
-      (isProductCopy(f) || f.chrome) &&
+      (isProductCopy(f) || f.chrome || CHAT_COPY_MODULES.has(f.path)) &&
       !f.path.startsWith(EMAIL_TEMPLATES) &&
       INTERNAL_TERM_PATTERNS.some(({ pattern }) => pattern.test(f.source)),
     find: (f, program) =>
       findCopyWording(f.path, program, 'ui-internal-terms', INTERNAL_TERM_PATTERNS, {
         ariaLabels: true,
       }),
+  },
+  {
+    wants: (f) => CHAT_COPY_MODULES.has(f.path),
+    find: (f, program) =>
+      findCopyWording(f.path, program, 'ui-sentence-case', SENTENCE_CASE_PATTERNS),
   },
   {
     wants: (f) => isClientCode(f) && /Error\(/.test(f.source),
@@ -2560,7 +2604,7 @@ const CHECKS: Array<Check<CopyRule>> = [
     wants: (f) =>
       (f.inSim || f.path.startsWith('packages/emcn/src/')) &&
       !f.test &&
-      f.source.includes(BUSY_REASON),
+      (f.source.includes(BUSY_REASON) || /\bAnother \w+ is /.test(f.source)),
     find: (f, program) => findBusyReasonLiterals(f.path, program),
   },
 ]

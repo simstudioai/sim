@@ -16,12 +16,18 @@ export interface ActivityStatusProps {
   label: string
   isActive: boolean
   icon?: ReactNode
+  /**
+   * Make the row a polite live region. Only for a standalone async state, such as a search
+   * loading or a review saving: transcript rows stay silent because a chat's one live region,
+   * `TurnStatus`, announces the turn, so tool rows never talk over each other.
+   */
+  announce?: boolean
 }
 
-/** Inline tool status with the shared shimmer while active. */
-export function ActivityStatus({ label, isActive, icon }: ActivityStatusProps) {
+/** Inline activity status with the shared shimmer while active. */
+export function ActivityStatus({ label, isActive, icon, announce = false }: ActivityStatusProps) {
   return (
-    <span role='status' className={ACTIVITY_ROW_CLASS}>
+    <span role={announce ? 'status' : undefined} className={ACTIVITY_ROW_CLASS}>
       {icon && (
         <span
           aria-hidden='true'

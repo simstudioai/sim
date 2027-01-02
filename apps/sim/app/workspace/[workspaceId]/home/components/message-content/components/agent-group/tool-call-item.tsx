@@ -1,4 +1,5 @@
 import { type ReactNode, useMemo } from 'react'
+import { OverflowText } from '@sim/emcn'
 import { isPlainRecord } from '@sim/utils/object'
 import { AssistantActionReviewStatus } from '@/components/assistant-actions'
 import { ActivityStatus, type ActivityStatusProps } from '@/components/ui/activity-status'
@@ -9,16 +10,16 @@ import {
   Terminal as TerminalTool,
 } from '@/lib/mothership/generated/tool-catalog-v1'
 import { getReadTargetBlock } from '@/lib/mothership/tools/client/read-block'
-import { RETIRED_BROWSER_REQUEST_TAKEOVER_ID } from '@/lib/mothership/tools/retired-tools'
 import { extractStreamingStringArgument } from '@/lib/mothership/tools/streaming-args'
 import { waitForUserReason } from '@/lib/mothership/tools/wait-for-user'
 import { useToolCallTitle } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-call-title'
+import { isBrowserTakeoverRecap } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-interactions'
 import { ToolPermissionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-permission-card'
-import { WaitForUserCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/wait-for-user-card'
 import {
-  BrowserTakeoverQuestion,
-  CredentialDisplay,
-} from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
+  TerminalHandoffCard,
+  WaitForUserCard,
+} from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/wait-for-user-card'
+import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 import {
   getToolIcon,
   resolveToolDisplayState,
@@ -55,10 +56,25 @@ function stringParam(params: Record<string, unknown> | undefined, key: string): 
   return typeof value === 'string' ? value : ''
 }
 
-function browserTakeoverAnswer(result: ToolCallData['result']): string {
-  if (!isPlainRecord(result?.output)) return 'Continue'
-  const instruction = result.output.userInstruction
-  return typeof instruction === 'string' && instruction.trim() ? instruction.trim() : 'Continue'
+interface BrowserTakeoverRecapProps {
+  reason: string
+  output: unknown
+}
+
+/** A finished browser takeover from an older chat: the agent's reason and how the user answered. */
+function BrowserTakeoverRecap({ reason, output }: BrowserTakeoverRecapProps) {
+  const instruction = isPlainRecord(output) ? output.userInstruction : undefined
+  const answer = typeof instruction === 'string' && instruction.trim() ? instruction.trim() : 'Done'
+  return (
+    <InteractionCard
+      title={reason.trim() || 'Waiting for you in the browser'}
+      actions={
+        <OverflowText label={answer} className='max-w-[50%] text-sm text-[var(--text-muted)]' />
+      }
+    >
+      {null}
+    </InteractionCard>
+  )
 }
 
 /** Reads a field out of the terminal tool's nested `args` object. */
@@ -78,9 +94,6 @@ function nestedStringParam(params: Record<string, unknown> | undefined, key: str
  * inline next to its display name (e.g. the Gmail logo before "Read Gmail").
  * The status-aware rewrite is repeated at this final rendering boundary so
  * live, replayed, and directly-constructed rows cannot bypass completed verbs.
- * An executing `browser_request_takeover` is lifted by AgentGroup into its
- * parent flow; this row remains the canonical completed-history entry after
- * the browser agent resumes.
  * Rows are history and never shimmer; the lane decides which header is live.
  */
 export function ToolCallItem({
@@ -113,7 +126,6 @@ export function ToolCallItem({
 
   const displayState = resolveToolDisplayState(status)
   const isExecuting = displayState === 'spinner'
-  const isBrowserTakeover = toolName === RETIRED_BROWSER_REQUEST_TAKEOVER_ID
 
   const { label: title, activeLabel } = useToolCallTitle({
     toolCallId,
@@ -126,16 +138,12 @@ export function ToolCallItem({
     startedAt,
   }) ?? { label: displayTitle, activeLabel: displayTitle }
 
-  // A waiting terminal handoff swaps its row for the hand-back chip, the same
-  // way a browser takeover does: the row would otherwise spin with nothing
-  // saying the shell is blocked on the user.
-  const terminalHandoff =
-    toolName === TerminalTool.id && isExecuting && stringParam(params, 'operation') === 'handoff'
-      ? {
-          terminalId: nestedStringParam(params, 'terminalId'),
-          reason: nestedStringParam(params, 'reason'),
-        }
-      : null
+  // A terminal handoff shows the same waiting card as `wait_for_user`: the row
+  // would otherwise spin with nothing saying the shell is blocked on the user.
+  const isTerminalHandoff =
+    toolName === TerminalTool.id &&
+    stringParam(params, 'operation') === 'handoff' &&
+    (isExecuting || status === 'success')
 
   const BlockIcon = (readBlock ?? gatewayBlock ?? getBlockDisplayByToolId(toolName))?.icon
   const ToolIcon = getToolIcon(toolName)
@@ -156,17 +164,6 @@ export function ToolCallItem({
     )
   }
 
-  if (isBrowserTakeover && isExecuting) return null
-
-  if (isBrowserTakeover && status === 'success') {
-    return (
-      <BrowserTakeoverQuestion
-        reason={stringParam(params, 'reason')}
-        answer={browserTakeoverAnswer(result)}
-      />
-    )
-  }
-
   if (toolName === WAIT_FOR_USER_TOOL && toolCallId && (isExecuting || status === 'success')) {
     return (
       <WaitForUserCard
@@ -178,16 +175,16 @@ export function ToolCallItem({
     )
   }
 
-  if (terminalHandoff) {
+  if (isBrowserTakeoverRecap({ toolName, status })) {
+    return <BrowserTakeoverRecap reason={stringParam(params, 'reason')} output={result?.output} />
+  }
+
+  if (isTerminalHandoff) {
     return (
-      <CredentialDisplay
-        data={[
-          {
-            type: 'terminal_handoff',
-            value: terminalHandoff.terminalId,
-            name: terminalHandoff.reason,
-          },
-        ]}
+      <TerminalHandoffCard
+        terminalId={nestedStringParam(params, 'terminalId')}
+        reason={nestedStringParam(params, 'reason')}
+        waiting={isExecuting}
       />
     )
   }

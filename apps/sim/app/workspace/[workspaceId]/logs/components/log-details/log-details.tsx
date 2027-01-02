@@ -19,9 +19,6 @@ import {
 import { ChevronDown, ChevronUp, Workflow, Wrench } from '@sim/emcn/icons'
 import { formatCount, formatDuration } from '@sim/utils/formatting'
 import { isRecordLike } from '@sim/utils/object'
-import Link from 'next/link'
-import { useParams } from 'next/navigation'
-import { useQueryState } from 'nuqs'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
@@ -35,7 +32,15 @@ import {
 import { formatDayTime } from '@/lib/core/utils/date-display'
 import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { isTerminalWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
+import { workspaceResourcePath } from '@/lib/resources'
+import { useScopedQueryState } from '@/lib/url-state/panel-url-state'
 import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
+import {
+  ResourceLink,
+  useInternalLinkTarget,
+  useOpensResourceInNewTab,
+  useResourceWorkspaceId,
+} from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { FileCards } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/file-download'
 import { SearchableCodeViewer } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/searchable-code-viewer'
 import {
@@ -54,7 +59,6 @@ import {
   resolveLogWorkflowId,
   RunStatusText,
   TriggerLabel,
-  workflowEditorPath,
 } from '@/app/workspace/[workspaceId]/logs/utils'
 import { useLogTraceSpans } from '@/hooks/queries/logs'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
@@ -110,6 +114,9 @@ const WorkflowOutputSection = memo(
 
 type LogDetailsTab = 'overview' | 'trace'
 
+/** The tab param and its history/clear options, merged once so the scoped setter stays stable. */
+const LOG_DETAILS_TAB_PARSER = { ...logDetailsTabParam.parser, ...logDetailsTabUrlKeys }
+
 const LOG_DETAILS_TABS: { value: LogDetailsTab; label: string }[] = [
   { value: 'overview', label: 'Overview' },
   { value: 'trace', label: 'Trace' },
@@ -129,13 +136,15 @@ export function LogDetailsContent({
   onRetryExecution,
   isRetryPending = false,
 }: LogDetailsContentProps) {
-  const [activeTab, setActiveTab] = useQueryState(logDetailsTabParam.key, {
-    ...logDetailsTabParam.parser,
-    ...logDetailsTabUrlKeys,
-  })
+  const [activeTab, setActiveTab] = useScopedQueryState(
+    logDetailsTabParam.key,
+    LOG_DETAILS_TAB_PARSER
+  )
   const scrollAreaRef = useRef<HTMLDivElement>(null)
 
-  const { workspaceId } = useParams<{ workspaceId: string }>()
+  const workspaceId = useResourceWorkspaceId()
+  const linkTarget = useInternalLinkTarget()
+  const opensNewTab = useOpensResourceInNewTab()
   const { canFixInChat, fixInChat } = useFixRunInChat(workspaceId)
 
   const { isCapabilityAllowed } = usePermissionConfig()
@@ -280,10 +289,14 @@ export function LogDetailsContent({
                   {log.trigger === 'mothership' ? 'Job' : 'Workflow'}
                 </span>
                 {openableWorkflowId ? (
-                  <Link
-                    href={workflowEditorPath(workspaceId, openableWorkflowId)}
-                    target='_blank'
-                    rel='noopener noreferrer'
+                  <ResourceLink
+                    href={workspaceResourcePath({
+                      workspaceId,
+                      type: 'workflow',
+                      id: openableWorkflowId,
+                    })}
+                    target={linkTarget}
+                    rel={linkTarget ? 'noopener noreferrer' : undefined}
                     prefetch={false}
                     className={cn(
                       'group -my-0.5 -mr-1.5 -ml-1 flex w-fit max-w-[calc(100%+0.625rem)] min-w-0 items-center gap-1.5 rounded-md py-0.5 pr-1.5 pl-1 transition-colors hover-hover:bg-[var(--surface-hover)]',
@@ -294,8 +307,8 @@ export function LogDetailsContent({
                     <span className='min-w-0 truncate text-sm text-[var(--text-muted)] transition-colors group-hover:text-[var(--text-primary)] group-focus-visible:text-[var(--text-primary)]'>
                       {workflowLabel}
                     </span>
-                    <span className='sr-only'>(opens in a new tab)</span>
-                  </Link>
+                    {opensNewTab && <span className='sr-only'>(opens in a new tab)</span>}
+                  </ResourceLink>
                 ) : (
                   <div className='flex min-w-0 items-center gap-1.5'>
                     <Workflow className='size-3.5 shrink-0 text-[var(--text-icon)]' />

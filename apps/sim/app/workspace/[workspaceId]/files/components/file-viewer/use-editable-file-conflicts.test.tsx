@@ -78,6 +78,10 @@ async function advance(ms = 2000) {
 beforeEach(() => {
   vi.useFakeTimers()
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  )
   file = FILE
   streamingContent = undefined
   isAgentEditing = false

@@ -1,8 +1,8 @@
 'use client'
 
-import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState } from 'react'
-import { usePrefersReducedMotion } from '@sim/emcn'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
 import { ApiClientError } from '@/lib/api/client/errors'
@@ -39,8 +39,6 @@ const SSOAuth = dynamic(() => import('@/ee/sso/components/sso-auth'), { loading:
 
 const logger = createLogger('ChatClient')
 
-const NEAR_BOTTOM_THRESHOLD_PX = 100
-
 interface ChatRequestFile {
   name: string
   size: number
@@ -76,19 +74,9 @@ interface ChatClientProps {
 }
 
 export default function ChatClient({ identifier }: ChatClientProps) {
-  const prefersReducedMotion = usePrefersReducedMotion()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-  const messagesContainerRef = useRef<HTMLDivElement>(null)
   const [conversationId] = useState(() => generateId())
-
-  const [showScrollButton, setShowScrollButton] = useState(false)
-  /** ChatGPT-style: follow new tokens only while the viewport is near the bottom. */
-  const stickToBottomRef = useRef(true)
-  const ignoreScrollRef = useRef(false)
-  /** The sent message still waiting to be pinned; the reply's first scroll cancels the pin. */
-  const pendingPinRef = useRef<string | null>(null)
 
   const { data: chatConfigResult, error: chatConfigError } = useDeployedChatConfig(identifier)
 
@@ -115,70 +103,7 @@ export default function ChatClient({ identifier }: ChatClientProps) {
 
   const { isStreamingResponse, abortControllerRef, stopStreaming, handleStreamedResponse } =
     useChatStreaming()
-
-  /**
-   * ChatGPT-style scroll. Without `force`, no-ops when the user has scrolled away.
-   * With `force` (jump button), re-pins to bottom.
-   */
-  const scrollToBottom = (options?: { behavior?: ScrollBehavior; force?: boolean }) => {
-    const behavior = prefersReducedMotion ? 'auto' : (options?.behavior ?? 'smooth')
-    const force = options?.force === true
-    if (!force && !stickToBottomRef.current) return
-    if (!messagesEndRef.current) return
-
-    if (force) {
-      stickToBottomRef.current = true
-      setShowScrollButton(false)
-    }
-
-    ignoreScrollRef.current = true
-    messagesEndRef.current.scrollIntoView({ behavior })
-    window.setTimeout(
-      () => {
-        ignoreScrollRef.current = false
-      },
-      behavior === 'smooth' ? 400 : 50
-    )
-  }
-
-  const scrollToMessage = (messageId: string) => {
-    const messageElement = document.querySelector(`[data-message-id="${messageId}"]`)
-    if (!messageElement || !messagesContainerRef.current) return
-
-    const container = messagesContainerRef.current
-    const containerRect = container.getBoundingClientRect()
-    const messageRect = messageElement.getBoundingClientRect()
-
-    container.scrollTo({
-      top: container.scrollTop + messageRect.top - containerRect.top,
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
-    })
-  }
-
-  /**
-   * Attaches on mount via a ref callback rather than an effect: the container
-   * renders only after the auth/loading early returns, so an effect would need
-   * unrelated render values as a stand-in for "the node exists yet".
-   */
-  const attachMessagesContainer = useCallback((node: HTMLDivElement | null) => {
-    messagesContainerRef.current = node
-    if (!node) return
-
-    const handleScroll = () => {
-      if (ignoreScrollRef.current) return
-      const { scrollTop, scrollHeight, clientHeight } = node
-      const distanceFromBottom = scrollHeight - scrollTop - clientHeight
-      const nearBottom = distanceFromBottom <= NEAR_BOTTOM_THRESHOLD_PX
-      stickToBottomRef.current = nearBottom
-      setShowScrollButton(!nearBottom)
-    }
-
-    node.addEventListener('scroll', handleScroll, { passive: true })
-    return () => {
-      node.removeEventListener('scroll', handleScroll)
-      messagesContainerRef.current = null
-    }
-  }, [])
+  const isBusy = isLoading || isStreamingResponse
 
   /** Resolves to false when the server never took the message, so the visitor can resend it. */
   const handleSendMessage = async (
@@ -193,15 +118,6 @@ export default function ChatClient({ identifier }: ChatClientProps) {
     }>
   ): Promise<boolean> => {
     if ((!messageToSend.trim() && (!files || files.length === 0)) || isLoading) return false
-
-    logger.info('Sending message:', {
-      messageToSend,
-      conversationId,
-      filesCount: files?.length,
-    })
-
-    stickToBottomRef.current = true
-    setShowScrollButton(false)
 
     const userMessage: ChatMessage = {
       id: generateId(),
@@ -219,13 +135,6 @@ export default function ChatClient({ identifier }: ChatClientProps) {
 
     setMessages((prev) => [...prev, userMessage])
     setIsLoading(true)
-
-    pendingPinRef.current = userMessage.id
-    setTimeout(() => {
-      if (pendingPinRef.current !== userMessage.id) return
-      pendingPinRef.current = null
-      scrollToMessage(userMessage.id)
-    }, 100)
 
     // One AbortController for fetch + SSE body reads so Stop cancels server work too.
     const abortController = new AbortController()
@@ -282,11 +191,6 @@ export default function ChatClient({ identifier }: ChatClientProps) {
         ...(payloadFiles ? { files: payloadFiles } : {}),
       }
 
-      logger.info('API payload:', {
-        ...payload,
-        files: payload.files ? `${payload.files.length} files` : undefined,
-      })
-
       // boundary-raw-fetch: deployed chat endpoint returns an SSE stream consumed by handleStreamedResponse via response.body.getReader()
       const response = await fetch(`/api/chat/${identifier}`, {
         method: 'POST',
@@ -312,19 +216,10 @@ export default function ChatClient({ identifier }: ChatClientProps) {
         throw new Error('Response body is missing')
       }
 
-      await handleStreamedResponse(
-        response,
-        setMessages,
-        setIsLoading,
-        () => {
-          pendingPinRef.current = null
-          scrollToBottom({ behavior: 'auto' })
-        },
-        {
-          outputConfigs: chatConfig?.outputConfigs,
-          abortController,
-        }
-      )
+      await handleStreamedResponse(response, setMessages, setIsLoading, {
+        outputConfigs: chatConfig?.outputConfigs,
+        abortController,
+      })
       return true
     } catch (error) {
       clearTimeout(timeoutId)
@@ -335,7 +230,7 @@ export default function ChatClient({ identifier }: ChatClientProps) {
         return true
       }
 
-      logger.error('Error sending message:', error)
+      logger.error('Send failed', { errorName: toError(error).name })
       /** `fetch` rejects with a TypeError when the connection fails. */
       showError(
         error instanceof TypeError
@@ -347,11 +242,9 @@ export default function ChatClient({ identifier }: ChatClientProps) {
   }
 
   if (chatConfigError && !chatConfigResult) {
-    logger.error('Error fetching chat config:', chatConfigError)
-    const refusal =
-      chatConfigError instanceof ApiClientError
-        ? CHAT_REFUSAL_MESSAGES[chatConfigError.status]
-        : undefined
+    const status = chatConfigError instanceof ApiClientError ? chatConfigError.status : undefined
+    logger.error('Chat config load failed', { status, errorName: toError(chatConfigError).name })
+    const refusal = status === undefined ? undefined : CHAT_REFUSAL_MESSAGES[status]
     return <ChatErrorState error={refusal ?? CHAT_ERROR_MESSAGES.CHAT_UNAVAILABLE} />
   }
 
@@ -375,30 +268,35 @@ export default function ChatClient({ identifier }: ChatClientProps) {
     return <ChatLoadingState />
   }
 
+  const chatTitle = chatConfig.customizations?.headerText || chatConfig.title || 'Chat'
+
   return (
     <ChatViewport>
       <DesktopTitleBarLane />
-      <ChatHeader chatConfig={chatConfig} />
-
-      <ChatMessageContainer
-        messages={displayMessages}
-        isLoading={isLoading}
-        showScrollButton={showScrollButton}
-        messagesContainerRef={attachMessagesContainer}
-        messagesEndRef={messagesEndRef as RefObject<HTMLDivElement>}
-        scrollToBottom={() => scrollToBottom({ force: true })}
-        chatConfig={chatConfig}
+      <ChatHeader
+        title={chatTitle}
+        imageUrl={chatConfig.customizations?.imageUrl || chatConfig.customizations?.logoUrl}
       />
 
-      <div className='relative shrink-0 md:p-4 md:pb-6'>
-        <div className='relative mx-auto max-w-thread'>
-          <ChatInput
-            onSubmit={handleSendMessage}
-            isBusy={isLoading || isStreamingResponse}
-            onStopStreaming={() => stopStreaming(setMessages)}
-          />
+      <main className='flex min-h-0 flex-1 flex-col'>
+        <ChatMessageContainer
+          messages={displayMessages}
+          isReplying={isBusy}
+          isLoading={isLoading}
+          name={chatTitle}
+          description={chatConfig.description}
+        />
+
+        <div className='relative shrink-0 md:p-4 md:pb-6'>
+          <div className='relative mx-auto max-w-thread'>
+            <ChatInput
+              onSubmit={handleSendMessage}
+              isBusy={isBusy}
+              onStopStreaming={() => stopStreaming(setMessages)}
+            />
+          </div>
         </div>
-      </div>
+      </main>
     </ChatViewport>
   )
 }

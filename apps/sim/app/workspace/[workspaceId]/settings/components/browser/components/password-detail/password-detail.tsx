@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
 import {
+  BUSY_DISABLED_REASON,
   Button,
   ChipConfirmModal,
   ChipCopyInput,
@@ -10,12 +11,12 @@ import {
   Duplicate,
   Eye,
   EyeOff,
-  toast,
 } from '@sim/emcn'
 import { BrowserCredentialIcon } from '@/components/browser-credential-icon'
 import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getDesktopBridge } from '@/lib/desktop'
 import { deleteAction, disabledBy } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
@@ -72,8 +73,8 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
       if (password === null) return
       setRevealed(password)
       hideTimer.current = setTimeout(hide, REVEAL_TIMEOUT_MS)
-    } catch {
-      toast.error("Couldn't show password")
+    } catch (error) {
+      toastError("Couldn't show password", error)
     } finally {
       setBusy(false)
     }
@@ -85,8 +86,8 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
     setBusy(true)
     try {
       await bridge.copy(credential.id)
-    } catch {
-      toast.error("Couldn't copy password")
+    } catch (error) {
+      toastError("Couldn't copy password", error)
     } finally {
       setBusy(false)
     }
@@ -108,7 +109,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
   }
 
   const site = siteLabel(credential.origin)
-  const busyState = disabledBy(busy ? 'Another action is running' : undefined)
+  const busyState = disabledBy(busy ? BUSY_DISABLED_REASON : undefined)
   // Absent where the OS clipboard keeps history Sim cannot clear (Windows).
   const canCopy = typeof getDesktopBridge()?.browserCredentials?.copy === 'function'
   return (
@@ -128,9 +129,11 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
             </div>
           </SettingsField>
 
-          <SettingsField label='Username'>
-            <ChipCopyInput value={credential.username || '—'} copyLabel='Copy username' />
-          </SettingsField>
+          {credential.username && (
+            <SettingsField label='Username'>
+              <ChipCopyInput value={credential.username} copyLabel='Copy username' />
+            </SettingsField>
+          )}
 
           <SettingsField label='Password'>
             <ChipInput

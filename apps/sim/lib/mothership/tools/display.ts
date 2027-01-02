@@ -572,6 +572,56 @@ function workspaceFileTitle(args: ToolArgs): string {
   return `${verb} ${title}`
 }
 
+/**
+ * Each subagent's name, as its lane header shows it when the lane has no
+ * model-written title (it errored, or has not started a tool yet).
+ */
+export const SUBAGENT_LABELS: Record<string, string> = {
+  workflow: 'Workflow agent',
+  debug: 'Debug agent',
+  deploy: 'Deploy agent',
+  auth: 'Auth agent',
+  research: 'Research agent',
+  knowledge: 'Knowledge agent',
+  table: 'Table agent',
+  custom_tool: 'Custom tool agent',
+  scout: 'Scout agent',
+  search: 'Search agent',
+  platform: 'Platform agent',
+  superagent: 'Action agent',
+  run: 'Run agent',
+  // The extensions subagent's wire/scope AgentID stays `agent` (pre-rename);
+  // `extensions` is its current model-facing trigger tool name.
+  agent: 'Extensions agent',
+  extensions: 'Extensions agent',
+  // The worker's general subagent; the lane header normally carries the
+  // model-chosen title, this label is only the pre-start race fallback.
+  task: 'Working',
+  // `job` retained as a backward-compat alias so historical transcripts still render a label.
+  job: 'Scheduled job agent',
+  file: 'File agent',
+  media: 'Media agent',
+  browser: 'Browser agent',
+}
+
+/** Subagents whose trigger tool is titled with the agent's own name when it shows as a call. */
+const SUBAGENT_TRIGGER_TOOLS = [
+  'workflow',
+  'run',
+  'deploy',
+  'auth',
+  'knowledge',
+  'table',
+  'extensions',
+  'research',
+  'scout',
+  'search',
+  'platform',
+  'file',
+  'media',
+  'browser',
+] as const
+
 /** Static fallback titles for tools without an argument-aware title. */
 const TOOL_TITLES: Record<string, string> = {
   // Gateway rows brand from the streamed toolId as soon as it resolves; this
@@ -687,21 +737,8 @@ const TOOL_TITLES: Record<string, string> = {
   browser_hover: 'Hovering element',
   browser_zoom: 'Changing page zoom',
   // Subagent trigger tools, when surfaced as a tool call.
-  workflow: 'Workflow Agent',
-  run: 'Run Agent',
-  deploy: 'Deploy Agent',
-  auth: 'Auth Agent',
-  knowledge: 'Knowledge Agent',
-  table: 'Table Agent',
-  extensions: 'Extensions Agent',
-  research: 'Research Agent',
-  scout: 'Scout Agent',
-  search: 'Search Agent',
-  platform: 'Platform Agent',
-  file: 'File Agent',
-  media: 'Media Agent',
-  browser: 'Browser Agent',
-  superagent: 'Executing action',
+  ...Object.fromEntries(SUBAGENT_TRIGGER_TOOLS.map((id) => [id, SUBAGENT_LABELS[id]])),
+  superagent: 'Taking action',
   respond: 'Gathering thoughts',
   context_compaction: CONTEXT_COMPACTION_DISPLAY_TITLE,
 }
@@ -808,20 +845,58 @@ const MAX_COMMAND_TITLE_LENGTH = 48
 /**
  * Budget for a quoted value embedded in a title.
  *
- * Much shorter than {@link MAX_COMMAND_TITLE_LENGTH}: these rows carry a
- * subagent prefix ("Workflow Agent — ") plus a verb phrase ("Searched Sim docs
- * for ") ahead of the value, and quotes and an ellipsis cost five more columns —
- * roughly 44 characters of fixed overhead before the value starts. The chat pane
+ * Much shorter than {@link MAX_COMMAND_TITLE_LENGTH}: these rows carry a verb
+ * phrase ("Searched Sim docs for ") ahead of the value, and quotes and an
+ * ellipsis cost five more columns. The chat pane
  * also narrows whenever a resource panel is open, so the budget is set to keep
  * the row on one line there rather than at full width. A model-written search
  * query runs well past any of this if left alone.
  */
 const MAX_QUOTED_TITLE_VALUE_LENGTH = 32
 
-function runningCommandTitle(rawCommand: string): string {
+function commandTitle(verb: string, rawCommand: string): string {
   const command = rawCommand.replace(/\s+/g, ' ')
-  if (!command) return 'Running command'
-  return `Running ${truncate(command, MAX_COMMAND_TITLE_LENGTH - 1, '…')}`
+  if (!command) return `${verb} command`
+  return `${verb} ${truncate(command, MAX_COMMAND_TITLE_LENGTH - 1, '…')}`
+}
+
+function runningCommandTitle(rawCommand: string): string {
+  return commandTitle('Running', rawCommand)
+}
+
+/**
+ * A finished terminal `run` titled from what its result says happened, since
+ * "Ran" fits only one of its outcomes: a command that exited (with its code
+ * when it failed), one still going when the wait ended, or a program that took
+ * over the screen. Undefined for any other call, which keeps its own title.
+ */
+export function getToolResultTitle(
+  name: string,
+  params: Record<string, unknown> | undefined,
+  output: unknown
+): string | undefined {
+  const nested = params?.args
+  const args: ToolArgs =
+    name === 'terminal_run'
+      ? params
+      : name === 'terminal' && stringArg(params, 'operation') === 'run' && isRecordLike(nested)
+        ? nested
+        : undefined
+  if (!args || !isRecordLike(output)) return undefined
+  const command = stringArg(args, 'command')
+  switch (output.status) {
+    case 'running':
+      return commandTitle('Started', command)
+    case 'interactive':
+      return commandTitle('Opened', command)
+    case 'completed': {
+      const ran = commandTitle('Ran', command)
+      const exitCode = output.exitCode
+      return typeof exitCode === 'number' && exitCode !== 0 ? `${ran} · exit ${exitCode}` : ran
+    }
+    default:
+      return undefined
+  }
 }
 
 const TERMINAL_OPERATION_TITLES: Record<string, string> = {
@@ -1451,18 +1526,16 @@ export function getToolDisplayTitle(name: string, args?: Record<string, unknown>
         case 'stats':
           return `Analyzing run stats${scope}`
         case 'trace':
-          return 'Reading execution trace'
+          return 'Reading run trace'
         case 'overview':
-          return 'Reading execution overview'
+          return 'Reading run overview'
         case 'full':
-          return 'Reading execution details'
+          return 'Reading run details'
         case 'list':
           return `Querying logs${scope}`
         default:
           // view is optional: executionId implies the trace digest default.
-          return stringArg(args, 'executionId')
-            ? 'Reading execution trace'
-            : `Querying logs${scope}`
+          return stringArg(args, 'executionId') ? 'Reading run trace' : `Querying logs${scope}`
       }
     }
     case 'read': {
@@ -1574,128 +1647,139 @@ export function cliFlagValues(args: ToolArgs, flag: string): string[] {
 }
 
 /**
- * Present-participle to past-tense verb map for completed tool titles. Applied
- * to the leading word only, so "Searching online for X" -> "Searched online
- * for X" while non-gerund labels ("Run Agent", "Folder action") pass through.
+ * Each leading present participle a tool title uses, with its past tense (for a
+ * completed call) and its base form (for one that failed). Applied to the
+ * leading word only, so "Searching online for X" -> "Searched online for X"
+ * while non-gerund labels ("Run Agent", "Folder action") pass through.
+ */
+const TOOL_VERB_FORMS: Record<string, readonly [past: string, base: string]> = {
+  Accessing: ['Accessed', 'access'],
+  Adding: ['Added', 'add'],
+  Applying: ['Applied', 'apply'],
+  Cancelling: ['Cancelled', 'cancel'],
+  Calling: ['Called', 'call'],
+  Checking: ['Checked', 'check'],
+  Changing: ['Changed', 'change'],
+  Clicking: ['Clicked', 'click'],
+  Closing: ['Closed', 'close'],
+  Combining: ['Combined', 'combine'],
+  Comparing: ['Compared', 'compare'],
+  Completing: ['Completed', 'complete'],
+  Converting: ['Converted', 'convert'],
+  Crawling: ['Crawled', 'crawl'],
+  Creating: ['Created', 'create'],
+  Deleting: ['Deleted', 'delete'],
+  Connecting: ['Connected', 'connect'],
+  Deploying: ['Deployed', 'deploy'],
+  Dragging: ['Dragged', 'drag'],
+  Inserting: ['Inserted', 'insert'],
+  Publishing: ['Published', 'publish'],
+  Unpublishing: ['Unpublished', 'unpublish'],
+  Analyzing: ['Analyzed', 'analyze'],
+  Disabling: ['Disabled', 'disable'],
+  Downloading: ['Downloaded', 'download'],
+  Duplicating: ['Duplicated', 'duplicate'],
+  Editing: ['Edited', 'edit'],
+  Enabling: ['Enabled', 'enable'],
+  Executing: ['Executed', 'execute'],
+  Extracting: ['Extracted', 'extract'],
+  Fading: ['Faded', 'fade'],
+  Finding: ['Found', 'find'],
+  Filling: ['Filled', 'fill'],
+  Gathering: ['Gathered', 'gather'],
+  Generating: ['Generated', 'generate'],
+  Going: ['Went', 'go'],
+  Fetching: ['Fetched', 'fetch'],
+  Tracing: ['Traced', 'trace'],
+  Wiring: ['Wired', 'wire'],
+  Configuring: ['Configured', 'configure'],
+  Looking: ['Looked', 'look'],
+  Rotating: ['Rotated', 'rotate'],
+  Hovering: ['Hovered', 'hover'],
+  Importing: ['Imported', 'import'],
+  Inspecting: ['Inspected', 'inspect'],
+  Listing: ['Listed', 'list'],
+  Loading: ['Loaded', 'load'],
+  Managing: ['Managed', 'manage'],
+  Mixing: ['Mixed', 'mix'],
+  Moving: ['Moved', 'move'],
+  Opening: ['Opened', 'open'],
+  Overwriting: ['Overwrote', 'overwrite'],
+  Preparing: ['Prepared', 'prepare'],
+  Pressing: ['Pressed', 'press'],
+  Processing: ['Processed', 'process'],
+  Promoting: ['Promoted', 'promote'],
+  Querying: ['Queried', 'query'],
+  Reading: ['Read', 'read'],
+  Redeploying: ['Redeployed', 'redeploy'],
+  Reloading: ['Reloaded', 'reload'],
+  Removing: ['Removed', 'remove'],
+  Renaming: ['Renamed', 'rename'],
+  Requesting: ['Requested', 'request'],
+  Resetting: ['Reset', 'reset'],
+  Resizing: ['Resized', 'resize'],
+  Restoring: ['Restored', 'restore'],
+  Running: ['Ran', 'run'],
+  Saving: ['Saved', 'save'],
+  Scanning: ['Scanned', 'scan'],
+  Scraping: ['Scraped', 'scrape'],
+  Scrolling: ['Scrolled', 'scroll'],
+  Searching: ['Searched', 'search'],
+  Selecting: ['Selected', 'select'],
+  Setting: ['Set', 'set'],
+  Sharing: ['Shared', 'share'],
+  Steering: ['Steered', 'steer'],
+  Stopping: ['Stopped', 'stop'],
+  Summarizing: ['Summarized', 'summarize'],
+  Switching: ['Switched', 'switch'],
+  Syncing: ['Synced', 'sync'],
+  Taking: ['Took', 'take'],
+  Toggling: ['Toggled', 'toggle'],
+  Trimming: ['Trimmed', 'trim'],
+  Typing: ['Typed', 'type'],
+  Unchecking: ['Unchecked', 'uncheck'],
+  Undeploying: ['Undeployed', 'undeploy'],
+  Unsharing: ['Unshared', 'unshare'],
+  Updating: ['Updated', 'update'],
+  Using: ['Used', 'use'],
+  Validating: ['Validated', 'validate'],
+  Viewing: ['Viewed', 'view'],
+  Waiting: ['Waited', 'wait'],
+  Writing: ['Wrote', 'write'],
+  Zooming: ['Zoomed', 'zoom'],
+  Activating: ['Activated', 'activate'],
+  Browsing: ['Browsed', 'browse'],
+  Cleaning: ['Cleaned', 'clean'],
+  Counting: ['Counted', 'count'],
+  Delegating: ['Delegated', 'delegate'],
+  Enriching: ['Enriched', 'enrich'],
+  Exporting: ['Exported', 'export'],
+  Following: ['Followed', 'follow'],
+  Granting: ['Granted', 'grant'],
+  Indexing: ['Indexed', 'index'],
+  Reconnecting: ['Reconnected', 'reconnect'],
+  Resuming: ['Resumed', 'resume'],
+  Reverting: ['Reverted', 'revert'],
+  Revoking: ['Revoked', 'revoke'],
+  Rewriting: ['Rewrote', 'rewrite'],
+  Rolling: ['Rolled', 'roll'],
+  Starting: ['Started', 'start'],
+  Unzipping: ['Unzipped', 'unzip'],
+  Uploading: ['Uploaded', 'upload'],
+}
+
+/**
+ * Present-participle to past-tense verb map for completed tool titles.
  * A `Map`, because titles include model-written text: a leading word such as
  * "constructor" must never resolve to an inherited object property.
  */
 const COMPLETED_VERB_REWRITES = new Map<string, string>(
-  Object.entries({
-    Accessing: 'Accessed',
-    Adding: 'Added',
-    Applying: 'Applied',
-    Cancelling: 'Cancelled',
-    Calling: 'Called',
-    Checking: 'Checked',
-    Changing: 'Changed',
-    Clicking: 'Clicked',
-    Closing: 'Closed',
-    Combining: 'Combined',
-    Comparing: 'Compared',
-    Completing: 'Completed',
-    Converting: 'Converted',
-    Crawling: 'Crawled',
-    Creating: 'Created',
-    Deleting: 'Deleted',
-    Connecting: 'Connected',
-    Deploying: 'Deployed',
-    Dragging: 'Dragged',
-    Inserting: 'Inserted',
-    Publishing: 'Published',
-    Unpublishing: 'Unpublished',
-    Analyzing: 'Analyzed',
-    Disabling: 'Disabled',
-    Downloading: 'Downloaded',
-    Duplicating: 'Duplicated',
-    Editing: 'Edited',
-    Enabling: 'Enabled',
-    Executing: 'Executed',
-    Extracting: 'Extracted',
-    Fading: 'Faded',
-    Finding: 'Found',
-    Filling: 'Filled',
-    Gathering: 'Gathered',
-    Generating: 'Generated',
-    Going: 'Went',
-    Fetching: 'Fetched',
-    Tracing: 'Traced',
-    Wiring: 'Wired',
-    Configuring: 'Configured',
-    Looking: 'Looked',
-    Rotating: 'Rotated',
-    Hovering: 'Hovered',
-    Importing: 'Imported',
-    Inspecting: 'Inspected',
-    Listing: 'Listed',
-    Loading: 'Loaded',
-    Managing: 'Managed',
-    Mixing: 'Mixed',
-    Moving: 'Moved',
-    Opening: 'Opened',
-    Overwriting: 'Overwrote',
-    Preparing: 'Prepared',
-    Pressing: 'Pressed',
-    Processing: 'Processed',
-    Promoting: 'Promoted',
-    Querying: 'Queried',
-    Reading: 'Read',
-    Redeploying: 'Redeployed',
-    Reloading: 'Reloaded',
-    Removing: 'Removed',
-    Renaming: 'Renamed',
-    Requesting: 'Requested',
-    Resetting: 'Reset',
-    Resizing: 'Resized',
-    Restoring: 'Restored',
-    Running: 'Ran',
-    Saving: 'Saved',
-    Scanning: 'Scanned',
-    Scraping: 'Scraped',
-    Scrolling: 'Scrolled',
-    Searching: 'Searched',
-    Selecting: 'Selected',
-    Setting: 'Set',
-    Sharing: 'Shared',
-    Steering: 'Steered',
-    Stopping: 'Stopped',
-    Summarizing: 'Summarized',
-    Switching: 'Switched',
-    Syncing: 'Synced',
-    Taking: 'Took',
-    Toggling: 'Toggled',
-    Trimming: 'Trimmed',
-    Typing: 'Typed',
-    Unchecking: 'Unchecked',
-    Undeploying: 'Undeployed',
-    Unsharing: 'Unshared',
-    Updating: 'Updated',
-    Using: 'Used',
-    Validating: 'Validated',
-    Viewing: 'Viewed',
-    Waiting: 'Waited',
-    Writing: 'Wrote',
-    Zooming: 'Zoomed',
-    Activating: 'Activated',
-    Browsing: 'Browsed',
-    Cleaning: 'Cleaned',
-    Counting: 'Counted',
-    Delegating: 'Delegated',
-    Enriching: 'Enriched',
-    Exporting: 'Exported',
-    Following: 'Followed',
-    Granting: 'Granted',
-    Indexing: 'Indexed',
-    Reconnecting: 'Reconnected',
-    Resuming: 'Resumed',
-    Reverting: 'Reverted',
-    Revoking: 'Revoked',
-    Rewriting: 'Rewrote',
-    Rolling: 'Rolled',
-    Starting: 'Started',
-    Unzipping: 'Unzipped',
-    Uploading: 'Uploaded',
-  })
+  Object.entries(TOOL_VERB_FORMS).map(([active, [past]]) => [active, past])
+)
+
+/** Present-participle to base-form map, so a failed call reads "Couldn't run npm test". */
+const FAILED_VERB_REWRITES = new Map<string, string>(
+  Object.entries(TOOL_VERB_FORMS).map(([active, [, base]]) => [active, base])
 )
 
 /**
@@ -1780,8 +1864,12 @@ function getToolOutcomeTitle(
   return `${outcome}: ${title}`
 }
 
-/** Error rows describe the action without failure badges or claims of completion. */
-function getNeutralToolActionTitle(title: string): string {
+/**
+ * An errored call says what couldn't be done ("Couldn't run npm test"): never
+ * its in-progress verb, which reads as still running once the shimmer stops,
+ * and never a past tense, which claims it finished.
+ */
+function getFailedToolActionTitle(title: string): string {
   let action = title
   while (action) {
     const firstWord = firstWordOf(action)
@@ -1789,17 +1877,18 @@ function getNeutralToolActionTitle(title: string): string {
     if (!['failed', 'stopped', 'skipped', 'completed'].includes(prefix)) break
     action = action.slice(firstWord.length).trimStart()
   }
-  if (!action) return 'Tool activity'
-  if (action === title) return title
+  if (!action) return "Couldn't finish action"
   const firstWord = firstWordOf(action)
-  const gerund = firstWord.charAt(0).toUpperCase() + firstWord.slice(1)
-  return COMPLETED_VERB_REWRITES.has(gerund) ? gerund + action.slice(firstWord.length) : action
+  const word = firstWord.charAt(0).toUpperCase() + firstWord.slice(1)
+  const base = FAILED_VERB_REWRITES.get(ACTIVE_VERB_REWRITES.get(word) ?? word)
+  return base ? `Couldn't ${base}${action.slice(firstWord.length)}` : action
 }
 
 /**
  * Resolve a tool title at the rendering boundary. Successful calls use a known
  * past-tense rewrite when available and otherwise preserve the wording.
- * Unsuccessful calls keep a neutral action; stopped and skipped calls retain their labels.
+ * Errored calls say what couldn't be done, declined ones are skipped, and
+ * stopped and skipped calls retain their labels.
  */
 export function getToolStatusDisplayTitle(
   title: string,
@@ -1815,9 +1904,8 @@ export function getToolStatusDisplayTitle(
   if (status === 'success') {
     return getToolCompletedTitle(title) ?? title
   }
-  if (status === 'error' || status === 'rejected') {
-    return getNeutralToolActionTitle(title)
-  }
+  if (status === 'error') return getFailedToolActionTitle(title)
+  if (status === 'rejected') return getToolOutcomeTitle(title, 'Skipped', !description)
   if (status === 'cancelled' || status === 'aborted' || status === 'interrupted') {
     return getToolOutcomeTitle(title, 'Stopped', !description)
   }

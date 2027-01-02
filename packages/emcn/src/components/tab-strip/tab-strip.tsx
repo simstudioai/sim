@@ -40,6 +40,15 @@ import { TabStripAction } from './action'
 const DRAG_EDGE_ZONE = 40
 const DRAG_SCROLL_SPEED = 8
 const TAB_TRANSITION = { duration: 0.1, ease: EASE_IN_OUT }
+
+/**
+ * A scroller clips on both axes, so on a touch phone the tab scroller pads out into the strip's
+ * height, up to 44px, to hold its close buttons' 44px hit areas; the negative margin cancels the
+ * padding so the band's layout does not move.
+ */
+const TOUCH_SCROLLER_REACH =
+  'max-md:pointer-coarse:-my-[max(0px,calc((min(44px,var(--tab-strip-height,34px))-var(--tab-strip-band,30px))/2))] max-md:pointer-coarse:py-[max(0px,calc((min(44px,var(--tab-strip-height,34px))-var(--tab-strip-band,30px))/2))]'
+
 /**
  * Fixed duration for bringing the active tab into view. Native smooth scrolling
  * takes longer the further it travels, so a crowded strip crawled across dozens
@@ -216,6 +225,15 @@ interface TabStripBaseProps {
   ) => void
   /** In-flow controls pinned to the far end; use `TabStripAction` for icon actions. */
   endActions?: ReactNode
+  /** What the tabs switch between, for assistive tech ("Resources", "Browser tabs"). */
+  label?: string
+  /**
+   * Prefix of every tab's element id, so the content the tabs control can name the active tab
+   * with {@link tabStripTabId}. Defaults to a generated one.
+   */
+  idPrefix?: string
+  /** Id of the `tabpanel` the tabs control; each tab points at it with `aria-controls`. */
+  panelId?: string
   /** Defaults to `floating`. See {@link TabStripVariant}. */
   variant?: TabStripVariant
   /** Larger labels and targets for content navigation, such as dashboard sections. */
@@ -235,6 +253,11 @@ interface TabStripBaseProps {
    *   ellipsizes at.
    */
   className?: string
+}
+
+/** Element id of a tab in a strip given `idPrefix`, for the controlled panel's `aria-labelledby`. */
+export function tabStripTabId(idPrefix: string, tabId: string): string {
+  return `${idPrefix}-${encodeURIComponent(tabId)}`
 }
 
 /**
@@ -272,6 +295,7 @@ export function tabDropIndex(
 
 interface TabProps {
   buttonId: string
+  panelId?: string
   tab: TabStripItem
   variant: TabStripVariant
   /**
@@ -307,6 +331,7 @@ interface TabProps {
 const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
   {
     buttonId,
+    panelId,
     tab,
     variant,
     showDivider,
@@ -336,10 +361,11 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       size='sm'
       role='tab'
       aria-selected={Boolean(tab.active)}
+      aria-controls={panelId}
       aria-keyshortcuts={closeable ? 'Delete' : undefined}
       aria-label={
         tab.attention && !tab.active
-          ? `${tab.title}, Background activity`
+          ? `${tab.title}, background activity`
           : tab.pinned
             ? tab.title
             : undefined
@@ -514,11 +540,15 @@ export function TabStrip({
   onTabDragStart,
   newTabControl,
   endActions,
+  label = 'Tabs',
+  idPrefix,
+  panelId,
   variant = 'floating',
   dividers = true,
   className,
 }: TabStripProps) {
-  const stripId = useId()
+  const generatedId = useId()
+  const stripId = idPrefix ?? generatedId
   const stripRef = useRef<HTMLDivElement>(null)
   const scrollNodeRef = useRef<HTMLDivElement>(null)
   const draggedIdRef = useRef<string | null>(null)
@@ -871,7 +901,8 @@ export function TabStrip({
     return (
       <Tab
         key={tab.id}
-        buttonId={`${stripId}-${encodeURIComponent(tab.id)}`}
+        buttonId={tabStripTabId(stripId, tab.id)}
+        panelId={panelId}
         tab={tab}
         variant={variant}
         showDivider={dividers && variant === 'floating' && isBareTab(tab) && isBareTab(previous)}
@@ -944,9 +975,9 @@ export function TabStrip({
       {tabs.length > 0 && (
         <div
           role='tablist'
-          aria-label='Tabs'
+          aria-label={label}
           aria-owns={[...pinnedTabs, ...regularTabs]
-            .map((tab) => `${stripId}-${encodeURIComponent(tab.id)}`)
+            .map((tab) => tabStripTabId(stripId, tab.id))
             .join(' ')}
           className='sr-only'
         />
@@ -965,6 +996,7 @@ export function TabStrip({
             {...scrollFadeAttributes({ left: canScrollLeft, right: canScrollRight })}
             className={cn(
               'flex min-w-0 shrink [scrollbar-width:none] items-center overflow-x-auto select-none [&::-webkit-scrollbar]:hidden',
+              TOUCH_SCROLLER_REACH,
               tabGap,
               scrollFadeXClass
             )}

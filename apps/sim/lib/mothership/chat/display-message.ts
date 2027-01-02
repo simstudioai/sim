@@ -40,6 +40,12 @@ const STATE_TO_STATUS: Record<string, ToolCallStatus> = {
   awaiting_approval: ToolCallStatus.awaiting_approval,
 }
 
+/**
+ * The title older turns stored on every row a Stop settled. Dropped, so the row reads as its own
+ * action stopped (`Stopped <action>`), as newer turns do.
+ */
+const LEGACY_STOPPED_TITLE = 'Stopped by user'
+
 function toToolCallInfo(block: PersistedContentBlock, stored: boolean): ToolCallInfo | undefined {
   const tc = block.toolCall
   if (!tc) return undefined
@@ -54,7 +60,7 @@ function toToolCallInfo(block: PersistedContentBlock, stored: boolean): ToolCall
     id: tc.id,
     name: tc.name,
     status,
-    displayTitle: status === ToolCallStatus.cancelled ? 'Stopped by user' : tc.display?.title,
+    displayTitle: tc.display?.title === LEGACY_STOPPED_TITLE ? undefined : tc.display?.title,
     ...(activityDescription ? { activityDescription } : {}),
     ...(tc.activity ? { activity: tc.activity } : {}),
     params: tc.params,

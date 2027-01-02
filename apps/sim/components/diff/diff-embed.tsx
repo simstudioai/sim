@@ -107,7 +107,7 @@ function useDiffSource(
       kindLabel: 'Workspace file',
       icon: File,
       updated: updatedAt ? formatDate(new Date(updatedAt)) : null,
-      href: workspaceResourcePath(workspaceId, 'file', source.fileId),
+      href: workspaceResourcePath({ workspaceId, type: 'file', id: source.fileId }),
     }
   }
   const uploadedAt = documentRecord.data?.uploadedAt
@@ -116,7 +116,12 @@ function useDiffSource(
     kindLabel: 'Knowledge base',
     icon: Database,
     updated: uploadedAt ? formatDate(new Date(uploadedAt)) : null,
-    href: `${workspaceResourcePath(workspaceId, 'knowledge', source.knowledgeBaseId)}/${encodeURIComponent(source.documentId)}`,
+    href: workspaceResourcePath({
+      workspaceId,
+      type: 'knowledgebase',
+      id: source.knowledgeBaseId,
+      subpath: [source.documentId],
+    }),
   }
 }
 

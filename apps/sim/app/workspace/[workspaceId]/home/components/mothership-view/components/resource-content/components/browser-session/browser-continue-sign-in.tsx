@@ -2,6 +2,7 @@
 
 import type { BrowserBringBackResult, BrowserPendingSignIn } from '@sim/desktop-bridge'
 import {
+  BUSY_DISABLED_REASON,
   Chip,
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +12,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  Spinner,
 } from '@sim/emcn'
 import { ChevronDown, Globe, X } from '@sim/emcn/icons'
 import { importErrorMessage } from '@/components/browser-import/browser-import-dialog'
@@ -70,10 +72,8 @@ export function BrowserContinueSignInMenuItems({
  */
 function pendingMessage(
   { site, browserLabel, broughtBack }: BrowserPendingSignIn,
-  importing: boolean,
   outcome: BrowserBringBackResult | null
 ): string {
-  if (importing) return `Checking ${browserLabel} for your ${site} sign-in…`
   if (outcome?.error === 'keychain-unavailable') {
     return `Couldn't read ${browserLabel}'s sign-ins. Try again and choose Always Allow when macOS asks`
   }
@@ -95,11 +95,9 @@ function pendingMessage(
 
 /** After a failed or empty bring-back the next one is a retry. */
 function bringBackLabel(
-  { browserLabel, broughtBack }: BrowserPendingSignIn,
-  importing: boolean,
+  { broughtBack }: BrowserPendingSignIn,
   outcome: BrowserBringBackResult | null
 ): string {
-  if (importing) return `Checking ${browserLabel}…`
   if (outcome && (outcome.error || outcome.cookiesImported === 0)) return 'Try again'
   return broughtBack ? 'Import again' : 'Import sign-in'
 }
@@ -124,20 +122,21 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
   } = controller
 
   if (pending) {
+    /* A bring-back under way replaces the last one's outcome, not sits beside it. */
+    const outcome = importing ? null : bringBackOutcome
     return (
       <BrowserNotice
-        message={pendingMessage(pending, importing, bringBackOutcome)}
+        message={pendingMessage(pending, outcome)}
         actions={
           <>
-            {/* aria-disabled, not disabled: disabling the focused chip would drop keyboard focus. */}
             <Chip
-              variant='primary'
-              aria-disabled={importing}
+              disabled={importing}
+              disabledReason={BUSY_DISABLED_REASON}
               aria-busy={importing}
-              className='aria-disabled:pointer-events-none aria-disabled:opacity-60'
+              leftAdornment={importing ? <Spinner /> : undefined}
               onClick={() => void bringBack()}
             >
-              {bringBackLabel(pending, importing, bringBackOutcome)}
+              {bringBackLabel(pending, outcome)}
             </Chip>
             <Chip onClick={cancel}>{pending.broughtBack ? 'Done' : 'Cancel'}</Chip>
           </>
@@ -156,14 +155,26 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
       actions={
         <>
           {profiles.length === 1 ? (
-            <Chip disabled={starting} onClick={() => void continueIn(onlyChoice)}>
-              {starting ? 'Continuing…' : `Continue in ${onlyChoice.label}`}
+            <Chip
+              disabled={starting}
+              disabledReason={BUSY_DISABLED_REASON}
+              aria-busy={starting}
+              leftAdornment={starting ? <Spinner /> : undefined}
+              onClick={() => void continueIn(onlyChoice)}
+            >
+              {`Continue in ${onlyChoice.label}`}
             </Chip>
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Chip rightIcon={ChevronDown} disabled={starting}>
-                  {starting ? 'Continuing…' : 'Choose browser'}
+                <Chip
+                  rightIcon={ChevronDown}
+                  disabled={starting}
+                  disabledReason={BUSY_DISABLED_REASON}
+                  aria-busy={starting}
+                  leftAdornment={starting ? <Spinner /> : undefined}
+                >
+                  Choose browser
                 </Chip>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end' width='menu'>

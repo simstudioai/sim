@@ -6,8 +6,6 @@ export type {
   WorkspaceResourceTagData,
 } from './special-tags'
 export {
-  BrowserTakeoverQuestion,
-  CredentialDisplay,
   credentialTagHasVisibleCard,
   isHttpUrl,
   parseCredentialSubmissionProgress,

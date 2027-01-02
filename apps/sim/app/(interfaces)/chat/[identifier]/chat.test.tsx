@@ -48,8 +48,14 @@ beforeEach(() => {
     addEventListener: () => {},
     removeEventListener: () => {},
   }))
-  Element.prototype.scrollTo = vi.fn()
-  Element.prototype.scrollIntoView = vi.fn()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -80,8 +86,12 @@ describe('sending a public chat message', () => {
     fetchMock.mockImplementation(respond)
     await type('Where is my order?')
     await pressEnter()
+    /** The status region speaks a turn's outcome once it settles. */
+    await act(async () => {
+      vi.runOnlyPendingTimers()
+    })
 
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe(notice)
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(notice)
     expect(input().value).toBe('Where is my order?')
   })
 

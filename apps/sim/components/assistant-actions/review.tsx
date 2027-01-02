@@ -91,7 +91,6 @@ interface ReviewMessageContextValue {
   receipts: ReadonlyMap<string, AssistantActionReceiptsResponse['receipts'][number]>
   receiptQuery: ReturnType<typeof useAssistantActionTurnReceipts>
   receiptQueries: ReadonlyMap<string, ReceiptBatchQuery>
-  layout: { standaloneToolIds: ReadonlySet<string>; reviewedToolIds: ReadonlySet<string> }
   submit: (actions: ReviewAction[], decision: 'allow' | 'skip', source: HTMLButtonElement) => void
 }
 
@@ -99,14 +98,27 @@ const reviewContext = createContext<ReviewContextValue | null>(null)
 const reviewMessageContext = createContext<ReviewMessageContextValue | null>(null)
 const pendingReviewContext = createContext(false)
 const EMPTY_ACTIONS: ReviewAction[] = []
+type ActionLayout = typeof EMPTY_ACTION_LAYOUT
 const EMPTY_ACTION_LAYOUT = {
-  standaloneToolIds: new Set<string>(),
-  reviewedToolIds: new Set<string>(),
+  standaloneToolIds: new Set<string>() as ReadonlySet<string>,
+  reviewedToolIds: new Set<string>() as ReadonlySet<string>,
+}
+/**
+ * A turn's action layout on its own context, held at one identity while its ids are unchanged, so
+ * the rows that read it (`MessageContent`, `AgentGroup`) re-render only when a receipt lands, not
+ * on every stream flush that rebuilds the per-message review.
+ */
+const actionLayoutContext = createContext<ActionLayout>(EMPTY_ACTION_LAYOUT)
+
+function sameIds(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+  if (left.size !== right.size) return false
+  for (const id of left) if (!right.has(id)) return false
+  return true
 }
 
 /** Keeps bound actions visible without changing ordinary tool activity or workspace chat. */
 export function useAssistantActionLayout() {
-  return useContext(reviewMessageContext)?.layout ?? EMPTY_ACTION_LAYOUT
+  return useContext(actionLayoutContext)
 }
 
 /** Lets the current turn yield its activity footer to pending review controls. */
@@ -387,7 +399,7 @@ export function AssistantActionReviewMessage({
       .map((receipt) => [receipt.toolCallId, receipt] as const),
     ...pagedReceipts,
   ])
-  const layout = {
+  const nextLayout: ActionLayout = {
     standaloneToolIds: new Set([
       ...(receiptTurn?.writeIds ?? []),
       ...receipts.keys(),
@@ -399,6 +411,14 @@ export function AssistantActionReviewMessage({
         .map((receipt) => receipt.toolCallId)
     ),
   }
+  const layoutRef = useRef(nextLayout)
+  if (
+    !sameIds(layoutRef.current.standaloneToolIds, nextLayout.standaloneToolIds) ||
+    !sameIds(layoutRef.current.reviewedToolIds, nextLayout.reviewedToolIds)
+  ) {
+    layoutRef.current = nextLayout
+  }
+  const layout = layoutRef.current
   const ownsReceipts = receiptTurn?.messageId === messageId
   const missingRecovery = ownsReceipts
     ? receiptBatches.filter(({ ids }) =>
@@ -467,94 +487,100 @@ export function AssistantActionReviewMessage({
   }
   return (
     <reviewMessageContext.Provider
-      value={{ messageId, streamId, receipts, receiptQuery, receiptQueries, layout, submit }}
+      value={{ messageId, streamId, receipts, receiptQuery, receiptQueries, submit }}
     >
-      <pendingReviewContext.Provider
-        value={
-          (ownsReview && (review.actions.length > 0 || review.submitting)) ||
-          (ownsReceipts && [...receipts.values()].some((receipt) => receipt.unsettled))
-        }
-      >
-        <div
-          ref={turn}
-          role='group'
-          aria-label='Conversation turn'
-          tabIndex={-1}
-          className={cn('min-w-0', focusRingOutsetClass)}
+      <actionLayoutContext.Provider value={layout}>
+        <pendingReviewContext.Provider
+          value={
+            (ownsReview && (review.actions.length > 0 || review.submitting)) ||
+            (ownsReceipts && [...receipts.values()].some((receipt) => receipt.unsettled))
+          }
         >
-          {children}
-          {ownsReview &&
-            !review.hasApprovalRows &&
-            review.recoveryActions.length === 0 &&
-            review.query.isError && (
-              <div className='pt-4'>
+          <div
+            ref={turn}
+            role='group'
+            aria-label='Conversation turn'
+            tabIndex={-1}
+            className={cn('min-w-0', focusRingOutsetClass)}
+          >
+            {children}
+            {ownsReview &&
+              !review.hasApprovalRows &&
+              review.recoveryActions.length === 0 &&
+              review.query.isError && (
+                <div className='pt-4'>
+                  <QueryLoadError
+                    inline
+                    query={review.query}
+                    fallback="Couldn't load action review"
+                  />
+                </div>
+              )}
+            {recoveryItems.length > 0 && (
+              <div className='flex flex-col gap-2 pb-3'>
+                {recoveryItems.map((item) => (
+                  <div key={item.value.toolCallId}>
+                    {item.kind === 'review' ? (
+                      <ActionReview
+                        key={item.value.proposalVersion}
+                        action={item.value}
+                        review={review}
+                      />
+                    ) : (
+                      <AssistantActionReceipt receipt={item.value} />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {missingRecovery.length > 0 && (
+              <div className='flex items-center gap-2 pb-3'>
+                {missingRecovery.some(({ query }) => query.isLoading) ? (
+                  <LoadingStatus inline className={ACTIVITY_ROW_CLASS}>
+                    Loading action history
+                  </LoadingStatus>
+                ) : (
+                  <ActivityStatus
+                    label='Action details unavailable'
+                    isActive={missingRecovery.some(({ query }) => query.isFetching)}
+                  />
+                )}
+                {missingRecovery.some(({ query }) => query.isError) && (
+                  <Chip
+                    leftIcon={RefreshCw}
+                    onClick={() => {
+                      for (const { query } of missingRecovery) void query.refetch()
+                    }}
+                  >
+                    Try again
+                  </Chip>
+                )}
+              </div>
+            )}
+            {ownsReceipts && receiptQuery.isError && (
+              <div className='pb-3'>
                 <QueryLoadError
                   inline
-                  query={review.query}
-                  fallback="Couldn't load action review"
+                  query={receiptQuery}
+                  fallback="Couldn't load action history"
                 />
               </div>
             )}
-          {recoveryItems.length > 0 && (
-            <div className='flex flex-col gap-2 pb-3'>
-              {recoveryItems.map((item) => (
-                <div key={item.value.toolCallId}>
-                  {item.kind === 'review' ? (
-                    <ActionReview
-                      key={item.value.proposalVersion}
-                      action={item.value}
-                      review={review}
-                    />
-                  ) : (
-                    <AssistantActionReceipt receipt={item.value} />
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          {missingRecovery.length > 0 && (
-            <div className='flex items-center gap-2 pb-3'>
-              {missingRecovery.some(({ query }) => query.isLoading) ? (
-                <LoadingStatus inline className={ACTIVITY_ROW_CLASS}>
-                  Loading action history
-                </LoadingStatus>
-              ) : (
-                <ActivityStatus
-                  label='Action details unavailable'
-                  isActive={missingRecovery.some(({ query }) => query.isFetching)}
-                />
-              )}
-              {missingRecovery.some(({ query }) => query.isError) && (
+            {ownsReceipts && receiptQuery.hasNextPage && (
+              <div className='pb-3'>
                 <Chip
-                  leftIcon={RefreshCw}
-                  onClick={() => {
-                    for (const { query } of missingRecovery) void query.refetch()
-                  }}
+                  disabled={receiptQuery.isFetchingNextPage}
+                  disabledReason='Loading more action history'
+                  onClick={() => void receiptQuery.fetchNextPage()}
                 >
-                  Try again
+                  More action history
                 </Chip>
-              )}
-            </div>
-          )}
-          {ownsReceipts && receiptQuery.isError && (
-            <div className='pb-3'>
-              <QueryLoadError inline query={receiptQuery} fallback="Couldn't load action history" />
-            </div>
-          )}
-          {ownsReceipts && receiptQuery.hasNextPage && (
-            <div className='pb-3'>
-              <Chip
-                disabled={receiptQuery.isFetchingNextPage}
-                disabledReason='Loading more action history'
-                onClick={() => void receiptQuery.fetchNextPage()}
-              >
-                More action history
-              </Chip>
-            </div>
-          )}
-          {ownsReview && <ReviewBatchActions review={review} />}
-        </div>
-      </pendingReviewContext.Provider>
+              </div>
+            )}
+            {ownsReview && <ReviewBatchActions review={review} />}
+          </div>
+        </pendingReviewContext.Provider>
+      </actionLayoutContext.Provider>
     </reviewMessageContext.Provider>
   )
 }
@@ -604,7 +630,7 @@ export function AssistantActionReviewStatus({
       <QueryLoadError inline query={message.receiptQuery} fallback="Couldn't load action history" />
     )
   if (!awaitingApproval) return fallback
-  return <ActivityStatus label={`${title} · No longer waiting for review`} isActive={false} />
+  return <ActivityStatus label={`${title} · Request no longer active`} isActive={false} />
 }
 
 interface ReviewAvailabilityProps {
@@ -774,7 +800,7 @@ function ReviewBatchActions({ review }: ReviewBatchActionsProps) {
         </div>
       )}
       {review.submitting ? (
-        <ActivityStatus label='Saving review' isActive />
+        <ActivityStatus label='Saving review' isActive announce />
       ) : (
         hasMore && (
           <p className='text-caption leading-4.5 text-[var(--text-muted)]'>

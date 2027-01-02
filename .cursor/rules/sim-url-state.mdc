@@ -1,6 +1,6 @@
 ---
 description: "Shareable client view-state lives in the URL via nuqs"
-globs: ["apps/sim/app/**/*.tsx","apps/sim/app/workspace/**/*.ts","apps/sim/app/o/**/*.ts","apps/sim/ee/**","apps/sim/hooks/**","apps/sim/stores/**","apps/sim/lib/url-state/**","apps/sim/**/search-params.ts","apps/sim/**/*navigation.ts"]
+globs: ["apps/sim/app/**/*.tsx","apps/sim/app/workspace/**/*.ts","apps/sim/app/o/**/*.ts","apps/sim/ee/**","apps/sim/hooks/**","apps/sim/stores/**","apps/sim/lib/url-state/**","apps/sim/**/search-params.ts","apps/sim/**/*navigation.ts","apps/sim/**/*navigation.tsx","apps/sim/components/dashboards/**"]
 ---
 
 <!-- Generated from .claude/rules/sim-url-state.md by `bun run skills:sync`. Edit the source, not this file. -->
@@ -243,6 +243,20 @@ Open the panel/modal only when the id **resolves to a loaded entity** — never 
 ## Read-then-strip deep links
 
 For an ephemeral deep-link that pre-opens a modal/drawer and should not linger in the URL (e.g. integrations `?connect=oauth`, knowledge `?addConnector=`), read the param, act on it once behind a `useRef` guard, then clear it: `setParam(null, { history: 'replace', scroll: false })`. See `apps/sim/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail.tsx`.
+
+## Embedded/panel navigation
+
+The chat's resource panel renders resource pages (`knowledge/[id]`, `tables/[tableId]`, `logs/components/log-details`, `tests/components`, `files/components/file-viewer`, `w/[workflowId]`, `components/dashboards`, `home/components/mothership-view`) inside a tab. A tab is a resource: moving deeper inside it (a knowledge base's document) pushes onto that tab's history, with Back and a trail above the content; a link to another resource opens or activates that resource's tab; only a destination with no panel view (a list page, settings) leaves the chat, in a new tab on the web and in place in the desktop app. The tab's ↗ is a real link to where the tab is now.
+
+Code in those directories never talks to the router or the window URL directly (`check:source-conventions` rules `panel-navigation` and `panel-url-state`):
+
+- **Paths** come from the one route table, `workspaceResourcePath` / `matchWorkspaceResourcePath` in `@/lib/resources`. Never hand-build `/workspace/${id}/…`.
+- **Navigation** goes through `@/app/workspace/[workspaceId]/components/resource/resource-navigation`: `useResourceRouter()` for a push or replace (the route on a page, the pane in the panel), `useOpenResource()` for a link to another resource that opens beside the current one (its tab in the panel, a new tab on a page), `ResourceLink` for an anchor (or `useResourceLinkProps({ href })` spread onto an emcn `ChipLink`/`ActivityRow`), `useInternalLinkTarget()` as the `target` of a link that deliberately leaves the chat for a page, and `openInNewTab(href)` for an explicit "Open in new tab" command, the one sanctioned way out of the pane. Never `useRouter`, `next/link`, `<a href="/workspace…">`, a target-less `ChipLink`/`ActivityRow` to a workspace path, or `window.open('/workspace…')` (also through a variable or after the origin).
+- **Scope**: a page takes its ids as props from its `page.tsx`; a nested component reads `useResourceWorkspaceId()` (or `useResourceOwner()` for workspace-or-organization code), never `useParams()`, because an organization chat's route names no workspace.
+- **Query state** uses `useScopedQueryState` / `useScopedQueryStates` from `@/lib/url-state/panel-url-state` (a client module, so it stays out of the `@/lib/url-state` barrel), with the same parsers and `search-params.ts` as nuqs. Outside the panel they are nuqs's hooks unchanged; inside they read the tab location's own in-memory query, so a knowledge base's search never lands on Home's URL or in another tab. A nested nuqs adapter does not isolate (nuqs's queue and sync emitter are module-global). Pass a module-level key map or parser: its identity keys the parsed values.
+- **Breadcrumb**: a page that is somewhere a tab can move to names itself with `useResourceLocationLabel(name)`.
+
+Route files (`page.tsx`, `layout.tsx`, `error.tsx`, …) render only on their own route and are exempt.
 
 ## Workflow editor carve-out — what must NOT go in the URL
 

@@ -14,6 +14,17 @@
  *   directly or in either arm of a ternary. A message is static text so every occurrence groups
  *   under one string; the values go in metadata (`logger.info('Synced rows', { count })`). A call
  *   `log-message-tag` already reports is not counted twice.
+ * - `log-visitor-text` (CLAUDE.md "Logging"): a `@sim/logger` call in a public visitor page under
+ *   `apps/sim/app/(interfaces)/` (the deployed chat, the resume page) whose metadata object carries
+ *   what a visitor wrote or a reply to them: a key named `message`, `content`, `text`, `prompt`,
+ *   `query`, `input` or `chunk`, alone or with a suffix that is not a measure (`messageToSend`
+ *   counts; `messageId`, `contentLength` and `textCount` do not), or a spread, which can carry any of
+ *   them unseen (`{ ...payload }`). Metadata that is not an object literal (`logger.info('Sent',
+ *   payload)`) counts too, since it can carry them unseen. In a `'use client'` module, so does a
+ *   caught error (`error`, `err`, `parseError`) passed whole, as a field, through its `message`,
+ *   `stack` or `cause`, or handed to a call such as `getErrorMessage(error)`: a JSON parse error
+ *   quotes the reply text it read. Browser logs leave the page through the log drain, and a visitor
+ *   never agreed to have their words kept there. Log lengths, counts and the error's `name` instead.
  * - `lru-cache-ceiling` (`.claude/rules/sim-caching.md`): a `new LRUCache(…)` in any `apps/*` or
  *   `packages/*` module whose options object does not set `max` or `maxSize` as its own literal
  *   key. `ttl` alone does not bound memory: an expired entry lingers until its key is touched or a
@@ -41,6 +52,8 @@ const FIXES = {
     'Keep the message static and move the id into metadata: `logger.info(\'Started\', { requestId })`. Inside `withRouteHandler`, a `generateRequestId()` id is already on every line, so drop it (CLAUDE.md "Logging").',
   'log-message-static':
     "Make the message static text and move each interpolated value into the metadata object: `logger.info('Synced rows', { count, workspaceId })`, `logger.error('Sync failed', { error })` (CLAUDE.md \"Logging\").",
+  'log-visitor-text':
+    "Log what the visitor's text measures, never the text: `logger.info('Sending message', { length: message.length, filesCount })`, name spread fields one by one, and log a caught error by its name: `logger.error('Send failed', { errorName: toError(error).name })` (CLAUDE.md \"Logging\").",
   'lru-cache-ceiling':
     'Set `max` (or `maxSize` with `sizeCalculation`) as a literal key of the options object; `ttl` alone does not bound memory (.claude/rules/sim-caching.md).',
 }
@@ -300,6 +313,85 @@ function findLogMessageTags(file: string, source: string, program: Node): Violat
   return violations
 }
 
+/** A public page a visitor types into. */
+const VISITOR_PAGE = /^apps\/sim\/app\/\(interfaces\)\//
+
+/**
+ * A metadata key that holds a visitor's words or a reply to them: the bare word, or the word with
+ * a suffix that does not measure it (`messageToSend`, not `messageId` or `contentLength`).
+ */
+const VISITOR_TEXT_KEY =
+  /^(?:message|content|text|prompt|query|input|chunk)(?!(?:Id|Ids|Count|Length|Size|Type|Kind)$)(?:[A-Z]\w*)?$/
+
+/** A name a caught error is bound to: `error`, `err`, or a name ending in `Error`. */
+const CAUGHT_ERROR_NAME = /^(?:err|error|\w+Error)$/
+
+/** Error fields that can quote what the failing code read. */
+const ERROR_TEXT_FIELD = new Set(['message', 'stack', 'cause'])
+
+function isCaughtError(node: Node | undefined): boolean {
+  return node?.type === 'Identifier' && CAUGHT_ERROR_NAME.test(node.name as string)
+}
+
+/** A caught error, its text fields, or a call handed it (`getErrorMessage(error)`). */
+function carriesCaughtError(value: Node | undefined): boolean {
+  const node = unwrap(value)
+  if (!node) return false
+  if (isCaughtError(node)) return true
+  if (isMemberExpression(node)) {
+    const field = node.property as Node
+    return (
+      isCaughtError(unwrap(node.object as Node)) &&
+      !node.computed &&
+      field.type === 'Identifier' &&
+      ERROR_TEXT_FIELD.has(field.name as string)
+    )
+  }
+  return (
+    isCallExpression(node) && (node.arguments as Node[]).some((arg) => isCaughtError(unwrap(arg)))
+  )
+}
+
+/** A module that runs in the browser: its source opens with `'use client'`. */
+function isClientModule(program: Node): boolean {
+  return ((program.directives as Node[] | undefined) ?? []).some(
+    (directive) => (directive.value as Node).value === 'use client'
+  )
+}
+
+function findVisitorTextLogs(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  const inBrowser = isClientModule(program)
+  walk(program, (node) => {
+    if (!isCallExpression(node) || !loggedMessage(node)) return
+    for (const argument of (node.arguments as Node[]).slice(1)) {
+      const metadata = unwrap(argument)
+      if (!metadata) continue
+      if (metadata.type !== 'ObjectExpression') {
+        if (!inBrowser && isCaughtError(metadata)) continue
+        violations.push({
+          rule: 'log-visitor-text',
+          file,
+          line: lineOf(metadata),
+          detail: metadata.type === 'Identifier' ? (metadata.name as string) : metadata.type,
+        })
+        continue
+      }
+      for (const property of metadata.properties as Node[]) {
+        const key = property.type === 'SpreadElement' ? '...' : propertyKeyName(property)
+        if (
+          key === '...' ||
+          (key !== undefined && VISITOR_TEXT_KEY.test(key)) ||
+          (inBrowser && carriesCaughtError(property.value as Node | undefined))
+        ) {
+          violations.push({ rule: 'log-visitor-text', file, line: lineOf(property), detail: key })
+        }
+      }
+    }
+  })
+  return violations
+}
+
 /** Every `new LRUCache(…)` whose options object does not set `max` or `maxSize` as its own key. */
 function findUnboundedLruCaches(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
@@ -326,6 +418,10 @@ const CHECKS: Array<Check<RuntimeRule>> = [
   {
     wants: (f) => !f.test && f.source.includes('@sim/logger'),
     find: (f, program) => findLogMessageTags(f.path, f.source, program),
+  },
+  {
+    wants: (f) => !f.test && VISITOR_PAGE.test(f.path) && f.source.includes('@sim/logger'),
+    find: (f, program) => findVisitorTextLogs(f.path, program),
   },
   {
     wants: (f) => !f.test && f.source.includes('LRUCache'),

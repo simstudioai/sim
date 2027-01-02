@@ -4,7 +4,7 @@ import { act } from 'react'
 import { noop } from '@sim/utils/helpers'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { JumpToLatest } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components/jump-to-latest/jump-to-latest'
+import { JumpToLatest } from '@/components/chat/jump-to-latest'
 
 const FRAME_MS = 16
 

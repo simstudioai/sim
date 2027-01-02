@@ -1,4 +1,3 @@
-import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import {
   organizationProviderMock,
   organizationProviderMockFns,
@@ -17,7 +16,9 @@ const mocks = vi.hoisted(() => ({
     features: { knowledgeMemberAccess: true, knowledgeSourceMirroredAccess: true },
   },
 }))
-vi.mock('next/navigation', () => nextNavigationMock)
+vi.mock('@/app/workspace/[workspaceId]/components/resource/resource-navigation', () => ({
+  useResourceOwner: () => ({ workspaceId: 'workspace-1' }),
+}))
 vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/app/workspace/[workspaceId]/providers/workspace-host-provider', () => ({
   useOptionalWorkspaceHostContext: () => mocks.workspace,
@@ -31,7 +32,6 @@ vi.mock('@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-entit
 
 import { useConnectorScope } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-scope'
 
-nextNavigationMockFns.mockUseParams.mockReturnValue({ workspaceId: 'workspace-1' })
 organizationProviderMockFns.mockUseOptionalOrganizationContext.mockImplementation(
   () => mocks.organization
 )

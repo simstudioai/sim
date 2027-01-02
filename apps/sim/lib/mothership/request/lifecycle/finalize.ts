@@ -141,9 +141,8 @@ async function handleError(
     toolCallCount,
   })
 
-  // Surface the real error (the worker already classifies provider errors like
-  // "overloaded" into a friendly displayMessage). Don't clobber it with a
-  // generic string.
+  // `message` and `error` carry the diagnostic; only copy written for people rides in
+  // `displayMessage`, so the chat shows it or its fixed fallback, live and after a reload alike.
   await publishThenSettle(
     publisher,
     async () => {
@@ -152,9 +151,10 @@ async function handleError(
         payload: {
           message: errorMessage,
           error: errorMessage,
-          displayMessage: errorMessage,
+          ...(result.displayError
+            ? { displayMessage: result.displayError, data: { displayMessage: result.displayError } }
+            : {}),
           ...(result.errorCode ? { code: result.errorCode } : {}),
-          data: { displayMessage: errorMessage },
         },
       })
       if (publisher.sawComplete) return

@@ -3,7 +3,9 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import {
   cn,
+  focusRingClass,
   overflowFadeSizeClass,
+  prefersReducedMotion,
   scrollFadeAttributes,
   scrollFadeClass,
   useScrollEdges,
@@ -36,23 +38,21 @@ export function ActivityViewport({
     }
     const el = ref.current
     if (!el) return
-    /** Upward input detaches auto-stick; reaching the bottom while scrolling down resumes it. */
-    const handleWheel = (e: WheelEvent) => {
-      if (e.deltaY < 0) stickToBottomRef.current = false
-    }
+    /**
+     * Any upward scroll the follow didn't make (wheel, touch, keyboard, scrollbar) detaches it;
+     * reaching the bottom while scrolling down resumes it. The follow only ever moves down.
+     */
     const handleScroll = () => {
       const distance = el.scrollHeight - el.scrollTop - el.clientHeight
-      if (distance < BOTTOM_STICK_THRESHOLD_PX && el.scrollTop > prevScrollTopRef.current) {
+      if (el.scrollTop < prevScrollTopRef.current) {
+        stickToBottomRef.current = false
+      } else if (distance < BOTTOM_STICK_THRESHOLD_PX) {
         stickToBottomRef.current = true
       }
       prevScrollTopRef.current = el.scrollTop
     }
-    el.addEventListener('wheel', handleWheel, { passive: true })
     el.addEventListener('scroll', handleScroll, { passive: true })
-    return () => {
-      el.removeEventListener('wheel', handleWheel)
-      el.removeEventListener('scroll', handleScroll)
-    }
+    return () => el.removeEventListener('scroll', handleScroll)
   }, [unbounded])
 
   useLayoutEffect(() => {
@@ -73,7 +73,7 @@ export function ActivityViewport({
         rafRef.current = null
         return
       }
-      node.scrollTop = node.scrollTop + Math.max(1, gap * 0.18)
+      node.scrollTop = prefersReducedMotion() ? target : node.scrollTop + Math.max(1, gap * 0.18)
       rafRef.current = window.requestAnimationFrame(tick)
     }
     rafRef.current = window.requestAnimationFrame(tick)
@@ -85,10 +85,16 @@ export function ActivityViewport({
     }
   })
 
+  /** While it hides rows, the list is a named, focusable region so a keyboard can scroll it. */
+  const isOverflowing = !unbounded && (edges.top || edges.bottom)
   return (
     <div
       ref={ref}
+      role={isOverflowing ? 'region' : undefined}
+      aria-label={isOverflowing ? 'Activity' : undefined}
+      tabIndex={isOverflowing ? 0 : undefined}
       className={cn(
+        isOverflowing && focusRingClass,
         'pr-2',
         !unbounded && 'max-h-27.5 scrollbar-none overflow-y-auto',
         scrollFadeClass,

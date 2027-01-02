@@ -15,7 +15,10 @@ interface ExternalLinkProps {
   children?: ReactNode
 }
 
-/** The anchor stays inline so long link text wraps with the surrounding prose. */
+/**
+ * The anchor stays inline so long link text wraps with the surrounding prose. It leads with the
+ * site's mark only when there is a real one (a brand mark or a loaded favicon).
+ */
 export function ExternalLink({ href, children }: ExternalLinkProps) {
   const source = useContext(LinkSourcesContext).get(href) ?? { url: href }
   const navigate = useSourceNavigation(source)
@@ -29,8 +32,11 @@ export function ExternalLink({ href, children }: ExternalLinkProps) {
         onClick={navigate}
         onAuxClick={navigate}
       >
-        <span aria-hidden className='mr-2 inline-flex items-center align-middle'>
-          <SourceIcon source={source} />
+        <span
+          aria-hidden
+          className='mr-1 inline-flex items-center align-middle empty:hidden has-[>.hidden:only-child]:hidden'
+        >
+          <SourceIcon source={source} withFallback={false} />
         </span>
         {children}
       </a>

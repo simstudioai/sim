@@ -13,11 +13,16 @@ export const metadata: Metadata = {
  * `useSearchParams` internally), so it must sit under a Suspense boundary. The
  * fallback renders the real chrome so a suspend never shows a blank frame.
  */
-export default function TablePage() {
+interface TablePageProps {
+  params: Promise<{ workspaceId: string; tableId: string }>
+}
+
+export default async function TablePage({ params }: TablePageProps) {
+  const { workspaceId, tableId } = await params
   return (
     <Suspense fallback={<TableLoading />}>
       <PermissionAccessBoundary configKey='hideTablesTab'>
-        <Table />
+        <Table workspaceId={workspaceId} tableId={tableId} />
       </PermissionAccessBoundary>
     </Suspense>
   )

@@ -6,8 +6,9 @@ import { generateId } from '@sim/utils/id'
 import { useQueryClient } from '@tanstack/react-query'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { EmptyChatHeading } from '@/components/home'
+import { chatResourceLocation } from '@/lib/mothership/resources/location'
 import type { WorkspaceResourceRef } from '@/lib/mothership/resources/types'
-import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
+import { workspaceResourcePath } from '@/lib/resources'
 import { ExtensionHeader } from '@/app/extension/[workspaceId]/header'
 import {
   extensionChatParam,
@@ -85,15 +86,10 @@ export function ExtensionChat({ workspaceId, workspaceName, loadError }: Extensi
         toast.error(`Couldn't find "${reference.title}" in this workspace`)
         return
       }
-      const kind =
-        resource.type === 'knowledgebase'
-          ? 'knowledge'
-          : resource.type === 'filefolder'
-            ? 'folder'
-            : resource.type
+      const location = chatResourceLocation(resource, workspaceId)
       destination.location.replace(
-        isWorkspaceResourceKind(kind)
-          ? workspaceResourcePath(workspaceId, kind, resource.id)
+        location
+          ? workspaceResourcePath(location)
           : `${appHref}?resource=${encodeURIComponent(resource.id)}`
       )
     } catch {
@@ -155,6 +151,9 @@ export function ExtensionChat({ workspaceId, workspaceName, loadError }: Extensi
           }
           onRetryLoad={chat.retryChatHistory}
           isRetryingLoad={chat.isRetryingChatHistory}
+          chatUnavailable={
+            chat.isChatUnavailable ? { onNewChat: () => selectChat(null) } : undefined
+          }
           onSubmit={(message, files, contexts) => submit(message, files, contexts, false)}
           onComposerSubmit={submit}
           onStopGeneration={stop}

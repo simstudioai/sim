@@ -20,6 +20,7 @@ import { blockDisabledControl } from '../button/button'
 import {
   MobileTouchTarget,
   mobileTouchTargetClass,
+  touchHitAreaClass,
 } from '../mobile-touch-target/mobile-touch-target'
 import { OverflowText, overflowTextClipClass } from '../overflow-text/overflow-text'
 import { useControlTooltip } from '../tooltip/tooltip'
@@ -93,7 +94,7 @@ import {
  * {@link chipHoverSurfaceClass}.
  */
 const chipVariants = cva(
-  `group group/chip cursor-pointer ${chipGeometryUnroundedClass} ${focusRingClass} ${controlTransitionClass} disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11`,
+  `group group/chip cursor-pointer ${chipGeometryUnroundedClass} ${focusRingClass} ${controlTransitionClass} disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`,
   {
     variants: {
       variant: {
@@ -118,8 +119,15 @@ const chipVariants = cva(
         md: 'h-8 gap-1.5 px-2.5 text-control',
         sm: 'h-6 px-1.5 text-caption',
       },
-      /** A square, icon-only chip at the chip's height. Requires an `aria-label`, which it shows as its tooltip (as does any chip with no children). */
-      iconOnly: { true: 'justify-center gap-0 px-0', false: '' },
+      /**
+       * A square, icon-only chip at the chip's height. Requires an `aria-label`, which it shows as its tooltip (as does any chip with no children).
+       * On a touch phone a labelled chip grows to 44px; an icon-only one keeps its square, so its
+       * `edge` offset still lands its glyph on the line, and reaches 44px through an invisible hit area.
+       */
+      iconOnly: {
+        true: `justify-center gap-0 px-0 ${touchHitAreaClass}`,
+        false: 'max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11',
+      },
       edge: { none: '', start: '', end: '' },
       /** A glyph comes before the label: the start padding drops 2px. */
       leading: { true: '', false: '' },

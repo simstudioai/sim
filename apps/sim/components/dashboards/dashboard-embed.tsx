@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { textLinkClass, Tooltip } from '@sim/emcn'
-import { useParams } from 'next/navigation'
 import { DashboardFeatureGate } from '@/components/dashboards/dashboard-feature-gate'
 import { DashboardInteractionContext } from '@/components/dashboards/dashboard-interactions'
 import { DashboardLayout } from '@/components/dashboards/dashboard-layout'
@@ -21,6 +20,7 @@ import {
   dashboardRangeText,
   dashboardTimeLabel,
 } from '@/lib/dashboards/time'
+import { useResourceWorkspaceId } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 
 interface DashboardEmbedProps {
   /** The fence body: dashboard YAML without text or tabs blocks. */
@@ -45,8 +45,7 @@ const NOTICE_TOOLBAR_CLEARANCE = 'pr-16'
  * the fence only renders inside its workspace; a public share shows a notice instead of querying.
  */
 export function DashboardEmbed({ source, isStreaming }: DashboardEmbedProps) {
-  const params = useParams()
-  const workspaceId = typeof params.workspaceId === 'string' ? params.workspaceId : null
+  const workspaceId = useResourceWorkspaceId() || null
   if (isStreaming)
     return (
       <EmbedNotice className={NOTICE_TOOLBAR_CLEARANCE}>

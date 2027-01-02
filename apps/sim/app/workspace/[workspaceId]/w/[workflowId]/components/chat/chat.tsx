@@ -3,11 +3,9 @@
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
-  Chip,
   cn,
   ComposerSubmitButton,
   EmptyLine,
-  Input,
   isImeKeyEvent,
   RowActionsMenu,
   toast,
@@ -19,9 +17,14 @@ import { generateId } from '@sim/utils/id'
 import { useShallow } from 'zustand/react/shallow'
 import { AttachedFilesList, type ChatDraftAttachment } from '@/components/chat/attached-files-list'
 import type { ChatMessageAttachment } from '@/components/chat/chat-message-attachments'
+import {
+  ComposerAttachChip,
+  ComposerFrame,
+  ComposerTextarea,
+  ComposerToolbar,
+} from '@/components/chat/composer'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
-import { countLabel } from '@/lib/core/utils/count-label'
 import {
   extractBlockIdFromOutputId,
   extractPathFromOutputId,
@@ -64,7 +67,7 @@ import type {
   WorkflowAttachmentInput,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-attachment-upload'
 import type { BlockLog, ExecutionResult } from '@/executor/types'
-import { isMobileViewport, useIsMobile } from '@/hooks/use-is-mobile'
+import { isMobileViewport, isTouchMobileViewport, useIsMobile } from '@/hooks/use-is-mobile'
 import { useChatStore } from '@/stores/chat/store'
 import { getChatPosition } from '@/stores/chat/utils'
 import { useIsCurrentWorkflowExecuting } from '@/stores/execution'
@@ -274,7 +277,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
         : state.messages
             .filter((message) => message.workflowId === activeWorkflowId && message.type === 'user')
             .map((message) => message.content)
-            .filter((content): content is string => typeof content === 'string')
+            .filter((content): content is string => typeof content === 'string' && content !== '')
     )
   )
 
@@ -288,7 +291,8 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
   /** The prompt ↑/↓ last put in the input; still showing it means the input holds no typed text. */
   const lastRecalledRef = useRef<string | null>(null)
 
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
   const streamReaderRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null)
   const preventZoomRef = usePreventZoom()
@@ -714,11 +718,8 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
 
       setHistoryIndex(-1)
 
-      const messageContent =
-        sentMessage ||
-        (chatFiles.length > 0 ? `Uploaded ${countLabel(chatFiles.length, 'file')}` : '')
       addMessage({
-        content: messageContent,
+        content: sentMessage,
         workflowId: activeWorkflowId,
         type: 'user',
         attachments: messageAttachments,
@@ -756,19 +757,21 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
   /**
    * Handles keyboard input for chat: Enter sends, and ArrowUp/Down step through prompt history
    * while the input is empty or still shows an unedited recalled prompt (even after the history
-   * changed under it), so typed text is never replaced.
+   * changed under it), so typed text is never replaced. In a multi-line prompt the arrows move the
+   * caret until it reaches the first (ArrowUp) or last (ArrowDown) line.
    * @param e - Keyboard event from the input field
    */
   const handleKeyPress = useCallback(
-    (e: KeyboardEvent<HTMLInputElement>) => {
+    (e: KeyboardEvent<HTMLTextAreaElement>) => {
       if (isImeKeyEvent(e)) return
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Enter' && !e.shiftKey && !isTouchMobileViewport()) {
         e.preventDefault()
         if (!isStreaming && !isExecuting) {
           handleSendMessage()
         }
       } else if (
         e.key === 'ArrowUp' &&
+        !chatMessage.slice(0, e.currentTarget.selectionStart).includes('\n') &&
         (chatMessage === '' || historyIndex >= 0 || chatMessage === lastRecalledRef.current)
       ) {
         e.preventDefault()
@@ -779,7 +782,11 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
           setChatMessage(promptHistory[newIndex])
           lastRecalledRef.current = promptHistory[newIndex]
         }
-      } else if (e.key === 'ArrowDown' && historyIndex >= 0) {
+      } else if (
+        e.key === 'ArrowDown' &&
+        historyIndex >= 0 &&
+        !chatMessage.slice(e.currentTarget.selectionEnd).includes('\n')
+      ) {
         e.preventDefault()
         const newIndex = historyIndex + 1
         if (newIndex >= promptHistory.length) {
@@ -1006,82 +1013,58 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
           )}
         </div>
 
-        {/* Input section */}
-        <div
+        <ComposerFrame
+          focusTargetRef={inputRef}
+          dropping={isDragOver && 'files'}
           className='flex-none'
-          onDragEnter={!activeWorkflowId || isExecuting ? undefined : handleDragEnter}
-          onDragOver={!activeWorkflowId || isExecuting ? undefined : handleDragOver}
-          onDragLeave={!activeWorkflowId || isExecuting ? undefined : handleDragLeave}
-          onDrop={!activeWorkflowId || isExecuting ? undefined : handleDrop}
+          onDragEnter={activeWorkflowId ? handleDragEnter : undefined}
+          onDragOver={activeWorkflowId ? handleDragOver : undefined}
+          onDragLeave={activeWorkflowId ? handleDragLeave : undefined}
+          onDrop={activeWorkflowId ? handleDrop : undefined}
         >
-          {/* Combined input container */}
-          <div
-            className={cn(
-              'rounded-composer border bg-[var(--surface-popup)] py-0 pr-1.5 pl-1 transition-colors',
-              isDragOver ? 'border-[var(--brand-blue)]' : 'border-[var(--border)]'
-            )}
-          >
-            {attachedFiles.length > 0 && (
-              <div className='pt-1.5'>
-                <AttachedFilesList attachedFiles={attachedFiles} onRemoveFile={removeFile} />
-              </div>
-            )}
-
-            {/* Input field with inline buttons */}
-            <div className='relative max-md:flex max-md:items-center'>
-              <Input
-                ref={inputRef}
-                value={chatMessage}
-                onChange={(e) => {
-                  setChatMessage(e.target.value)
-                  setHistoryIndex(-1)
-                }}
-                onKeyDown={handleKeyPress}
-                placeholder={isDragOver ? 'Drop files here…' : 'Type a message…'}
-                className='w-full border-0 bg-transparent pr-16 pl-1 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 max-md:min-w-0 max-md:flex-1 max-md:pr-1'
-                disabled={!activeWorkflowId}
+          <AttachedFilesList attachedFiles={attachedFiles} onRemoveFile={removeFile} />
+          <ComposerTextarea
+            inputRef={inputRef}
+            value={chatMessage}
+            onChange={(e) => {
+              setChatMessage(e.target.value)
+              setHistoryIndex(-1)
+            }}
+            onKeyDown={handleKeyPress}
+            placeholder='Message…'
+            aria-label='Message'
+            disabled={!activeWorkflowId}
+          />
+          <ComposerToolbar
+            leading={
+              <ComposerAttachChip
+                disabled={!activeWorkflowId || chatFiles.length >= MAX_CHAT_FILES}
+                disabledReason={
+                  chatFiles.length >= MAX_CHAT_FILES ? `Max ${MAX_CHAT_FILES} files` : undefined
+                }
+                onClick={() => fileInputRef.current?.click()}
               />
-
-              {/* Buttons positioned absolutely on the right */}
-              <div className='absolute top-1/2 right-0.5 flex -translate-y-1/2 items-center gap-1 max-md:static max-md:translate-y-0'>
-                <Chip
-                  shape='round'
-                  iconOnly
-                  leftIcon={Plus}
-                  aria-label='Add files'
-                  disabled={!activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES}
-                  disabledReason={
-                    isExecuting
-                      ? 'Workflow is running'
-                      : chatFiles.length >= MAX_CHAT_FILES
-                        ? `Max ${MAX_CHAT_FILES} files`
-                        : undefined
-                  }
-                  onClick={() => document.getElementById('floating-chat-file-input')?.click()}
-                />
-
-                <ComposerSubmitButton
-                  running={isStreaming}
-                  onStop={handleStopStreaming}
-                  onSubmit={handleSendMessage}
-                  canSubmit={Boolean(chatMessage.trim() || chatFiles.length > 0)}
-                  disabled={!isStreaming && (!activeWorkflowId || isExecuting)}
-                />
-              </div>
-            </div>
-
-            {/* Hidden file input */}
-            <input
-              id='floating-chat-file-input'
-              type='file'
-              multiple
-              accept={CHAT_ACCEPT_ATTRIBUTE}
-              onChange={handleFileInputChange}
-              className='hidden'
-              disabled={!activeWorkflowId || isExecuting}
-            />
-          </div>
-        </div>
+            }
+            submit={
+              <ComposerSubmitButton
+                running={isStreaming}
+                onStop={handleStopStreaming}
+                onSubmit={handleSendMessage}
+                canSubmit={Boolean(chatMessage.trim() || chatFiles.length > 0)}
+                disabled={!activeWorkflowId || isExecuting}
+                disabledReason={isExecuting ? 'Workflow is running' : undefined}
+              />
+            }
+          />
+          <input
+            ref={fileInputRef}
+            type='file'
+            multiple
+            accept={CHAT_ACCEPT_ATTRIBUTE}
+            onChange={handleFileInputChange}
+            className='hidden'
+          />
+        </ComposerFrame>
       </div>
     </div>
   )

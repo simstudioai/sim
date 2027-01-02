@@ -620,13 +620,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         </div>
         <div className='flex shrink-0 items-center gap-2'>
           <span className='text-caption text-[var(--text-muted)]'>{matchCountLabel}</span>
-          <Button
-            aria-label='Close search'
-            variant='ghost'
-            size='icon-sm'
-            className='max-md:pointer-coarse:size-11'
-            onClick={close}
-          >
+          <Button aria-label='Close search' variant='ghost' size='icon-sm' onClick={close}>
             <X className='size-3.5' />
           </Button>
         </div>
@@ -637,12 +631,13 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         className={cn('min-h-0 max-md:overflow-y-auto max-md:overscroll-contain', scrollFadeClass)}
         {...scrollFadeAttributes(controlsEdges)}
       >
-        <div className='grid grid-cols-[2rem_minmax(0,1fr)_2rem_2rem] items-start gap-1.5 max-md:pointer-coarse:grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_2.75rem]'>
+        {/* A touch screen widens the button columns to the buttons' centred 44px hit areas, so
+            neighbours never overlap and take each other's taps. */}
+        <div className='grid grid-cols-[2rem_minmax(0,1fr)_2rem_2rem] items-start gap-1.5 max-md:pointer-coarse:grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_2.75rem] max-md:pointer-coarse:[&>button]:justify-self-center'>
           {userPermissions.hasEditRole && (
             <Button
               variant='ghost'
               size='icon'
-              className='max-md:pointer-coarse:size-11'
               aria-label={isReplaceShown ? 'Hide replace controls' : 'Show replace controls'}
               onClick={() => setIsReplaceExpanded((expanded) => !expanded)}
             >
@@ -665,7 +660,6 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
             aria-label='Previous match'
             variant='ghost'
             size='icon'
-            className='max-md:pointer-coarse:size-11'
             disabled={hydratedMatches.length === 0}
             disabledReason={NO_MATCHES_REASON}
             onClick={() => handleMoveActiveMatch(-1)}
@@ -676,7 +670,6 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
             aria-label='Next match'
             variant='ghost'
             size='icon'
-            className='max-md:pointer-coarse:size-11'
             disabled={hydratedMatches.length === 0}
             disabledReason={NO_MATCHES_REASON}
             onClick={() => handleMoveActiveMatch(1)}

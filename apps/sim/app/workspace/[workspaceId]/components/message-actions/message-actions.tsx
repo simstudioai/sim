@@ -8,15 +8,14 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSwitch,
   type ClipboardContent,
   cn,
   CopyButton,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
+  GitFork,
   MenuActionItems,
-  Split,
   ThumbsDown,
   ThumbsUp,
   ThumbsUpDown,
@@ -33,8 +32,6 @@ import { useForkMothershipChat } from '@/hooks/queries/mothership-chats'
 import { useFolderStore } from '@/stores/folders/store'
 
 const ICON_CLASS = 'size-4'
-/** 28px action buttons, 4px apart; touch keeps a 44px target. */
-const BUTTON_CLASS = 'pointer-coarse:size-11'
 
 interface MessageActionsProps {
   content: string
@@ -47,10 +44,14 @@ interface MessageActionsProps {
 
 type Rating = 'good' | 'bad'
 
+const RATING_LABEL: Record<Rating, string> = { good: 'Good response', bad: 'Bad response' }
+
 const RATING_OPTIONS = [
-  { value: 'good', label: 'Good response', icon: ThumbsUp },
-  { value: 'bad', label: 'Bad response', icon: ThumbsDown },
+  { value: 'good', label: RATING_LABEL.good, icon: ThumbsUp },
+  { value: 'bad', label: RATING_LABEL.bad, icon: ThumbsDown },
 ] as const
+
+const RATED_LABEL: Record<Rating, string> = { good: 'Rated good', bad: 'Rated bad' }
 
 export const MessageActions = memo(function MessageActions({
   content,
@@ -66,7 +67,9 @@ export const MessageActions = memo(function MessageActions({
     ? { organizationId: params.organizationId }
     : params.workspaceId
   const { chatId, copyOnly, onNavigateToChat } = useChatSurface()
-  const [pendingFeedback, setPendingFeedback] = useState<Rating | null>(null)
+  /** The rating whose details dialog is open; it stays set while the dialog animates closed. */
+  const [pendingFeedback, setPendingFeedback] = useState<Rating>('good')
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   /** The rating given this session; it isn't read back, so it resets on reload. */
   const [rating, setRating] = useState<Rating | null>(null)
   const [feedbackText, setFeedbackText] = useState('')
@@ -80,15 +83,17 @@ export const MessageActions = memo(function MessageActions({
     return typeof copyContent === 'string' && !copyContent ? null : copyContent
   }
 
-  const handleFeedbackClick = (type: Rating) => {
-    if (chatId && userQuery) {
-      setPendingFeedback(type)
-      setFeedbackText('')
-    }
+  /** Picking a rating opens the details dialog for an optional note; sending records both. */
+  const handleRatingSelect = (type: Rating) => {
+    setPendingFeedback(type)
+    setFeedbackText('')
+    setFeedbackOpen(true)
   }
 
+  const closeFeedback = () => setFeedbackOpen(false)
+
   const handleSubmitFeedback = () => {
-    if (!pendingFeedback || !chatId || !userQuery) return
+    if (!chatId || !userQuery) return
     const submitted = pendingFeedback
     submitFeedback.mutate(
       {
@@ -103,15 +108,7 @@ export const MessageActions = memo(function MessageActions({
         onError: (error) => toastError("Couldn't send feedback", error),
       }
     )
-    setPendingFeedback(null)
-    setFeedbackText('')
-  }
-
-  const handleModalClose = (open: boolean) => {
-    if (!open) {
-      setPendingFeedback(null)
-      setFeedbackText('')
-    }
+    closeFeedback()
   }
 
   const handleFork = async () => {
@@ -144,15 +141,21 @@ export const MessageActions = memo(function MessageActions({
   )
   if (!canCopyContent && !canSubmitFeedback && !canFork) return null
 
+  /** The first control sits on the reply's text edge. */
+  const leadingControl = canCopyContent ? 'copy' : canSubmitFeedback ? 'rate' : 'fork'
+  const edgeFor = (control: typeof leadingControl) =>
+    leadingControl === control ? 'start' : undefined
+  const pendingLabel = RATING_LABEL[pendingFeedback]
+
   return (
     <>
-      <div className='flex items-center gap-1'>
+      <div className='flex items-center gap-1 max-md:pointer-coarse:gap-4'>
         {canCopyContent && (
           <CopyButton
             value={getClipboardContent}
             label='Copy response'
             size='md'
-            className={BUTTON_CLASS}
+            edge={edgeFor('copy')}
           />
         )}
         {canSubmitFeedback && (
@@ -162,8 +165,8 @@ export const MessageActions = memo(function MessageActions({
                 type='button'
                 variant='quiet'
                 size='icon'
-                aria-label='Rate response'
-                className={BUTTON_CLASS}
+                aria-label={rating ? RATED_LABEL[rating] : 'Rate response'}
+                edge={edgeFor('rate')}
               >
                 {rating === 'bad' ? (
                   <ThumbsDown className={cn(ICON_CLASS, 'fill-current')} />
@@ -180,7 +183,7 @@ export const MessageActions = memo(function MessageActions({
                   id: option.value,
                   label: option.label,
                   icon: option.icon,
-                  onSelect: () => handleFeedbackClick(option.value),
+                  onSelect: () => handleRatingSelect(option.value),
                 }))}
               />
             </DropdownMenuContent>
@@ -195,34 +198,19 @@ export const MessageActions = memo(function MessageActions({
             onClick={handleFork}
             disabled={forkChat.isPending}
             disabledReason='Forking chat'
-            className={BUTTON_CLASS}
+            edge={edgeFor('fork')}
           >
-            <Split className={cn(ICON_CLASS, 'rotate-90')} />
+            <GitFork className={ICON_CLASS} />
           </Button>
         )}
       </div>
 
-      <ChipModal
-        open={pendingFeedback !== null}
-        onOpenChange={handleModalClose}
-        srTitle='Share feedback'
-      >
-        <ChipModalHeader onClose={() => handleModalClose(false)}>Share feedback</ChipModalHeader>
+      <ChipModal open={feedbackOpen} onOpenChange={setFeedbackOpen} srTitle={pendingLabel}>
+        <ChipModalHeader onClose={closeFeedback}>{pendingLabel}</ChipModalHeader>
         <ChipModalBody>
-          <ChipModalField type='custom' title='Response quality'>
-            {(aria) => (
-              <ChipSwitch
-                {...aria}
-                options={RATING_OPTIONS}
-                value={pendingFeedback ?? 'good'}
-                onChange={setPendingFeedback}
-              />
-            )}
-          </ChipModalField>
           <ChipModalField
             type='textarea'
             title='Details'
-            placeholder='What was missing or could be better?'
             value={feedbackText}
             onChange={setFeedbackText}
             rows={6}
@@ -231,7 +219,7 @@ export const MessageActions = memo(function MessageActions({
           />
         </ChipModalBody>
         <ChipModalFooter
-          onCancel={() => handleModalClose(false)}
+          onCancel={closeFeedback}
           primaryAction={{ label: 'Send feedback', onClick: handleSubmitFeedback }}
         />
       </ChipModal>

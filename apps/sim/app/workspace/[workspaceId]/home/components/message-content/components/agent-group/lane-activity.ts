@@ -1,4 +1,3 @@
-import { RETIRED_BROWSER_REQUEST_TAKEOVER_ID } from '@/lib/mothership/tools/retired-tools'
 import {
   collectGroupTools,
   getNewestRunningTool,
@@ -9,7 +8,10 @@ import type {
   AgentGroupItem,
   NestedAgentGroup,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/agent-group-view'
-import { needsToolInput } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-interactions'
+import {
+  isBrowserTakeoverRecap,
+  needsToolInput,
+} from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-interactions'
 import { type ToolCallData, ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 
 /** Keep answers and interactions in the transcript, outside collapsible tool history. */
@@ -18,17 +20,13 @@ function isStandaloneItem(item: AgentGroupItem, standaloneToolIds?: ReadonlySet<
     item.type !== 'tool' ||
     standaloneToolIds?.has(item.data.id) ||
     needsToolInput(item.data) ||
-    item.data.toolName === RETIRED_BROWSER_REQUEST_TAKEOVER_ID
+    isBrowserTakeoverRecap(item.data)
   )
 }
 
 /** Interactions render as their own cards, so they never hold a lane's live indicator. */
 function canHoldIndicator(tool: ToolCallData, standaloneToolIds?: ReadonlySet<string>): boolean {
-  return (
-    !standaloneToolIds?.has(tool.id) &&
-    !needsToolInput(tool) &&
-    tool.toolName !== RETIRED_BROWSER_REQUEST_TAKEOVER_ID
-  )
+  return !standaloneToolIds?.has(tool.id) && !needsToolInput(tool) && !isBrowserTakeoverRecap(tool)
 }
 
 /** A run of consecutive calls the main lane renders together, as one activity group. */
@@ -65,50 +63,15 @@ export function splitMainLane(
   return entries
 }
 
-export interface ActiveBrowserTakeover {
-  id: string
-  reason: string
-}
-
-/**
- * This lane's own active browser hand-back, if any. Browser-agent calls are
- * serialized, so only the lane's latest call can be one: a newer call makes an
- * older takeover stale.
- */
-export function getActiveBrowserTakeover(items: AgentGroupItem[]): ActiveBrowserTakeover | null {
-  for (let index = items.length - 1; index >= 0; index--) {
-    const item = items[index]
-    if (item.type !== 'tool') continue
-    if (
-      item.data.toolName === RETIRED_BROWSER_REQUEST_TAKEOVER_ID &&
-      item.data.status === ToolCallStatus.executing
-    ) {
-      const reason = item.data.params?.reason
-      return { id: item.data.id, reason: typeof reason === 'string' ? reason.trim() : '' }
-    }
-    return null
-  }
-  return null
-}
-
-/**
- * The lane, or a lane nested in it, is waiting on the user: a permission
- * decision or terminal handoff, and, when `includeBrowserTakeover` is set, a
- * browser takeover (which lanes reveal through their own question instead).
- */
+/** The lane, or a lane nested in it, is waiting on the user: a permission decision or handoff. */
 export function hasPendingInteraction(
   items: AgentGroupItem[],
-  includeBrowserTakeover = false,
   reviewedToolIds?: ReadonlySet<string>
 ): boolean {
-  return (
-    (includeBrowserTakeover && getActiveBrowserTakeover(items) !== null) ||
-    items.some((item) =>
-      item.type === 'tool'
-        ? needsToolInput(item.data) && !reviewedToolIds?.has(item.data.id)
-        : item.type === 'agent_group' &&
-          hasPendingInteraction(item.group.items, includeBrowserTakeover, reviewedToolIds)
-    )
+  return items.some((item) =>
+    item.type === 'tool'
+      ? needsToolInput(item.data) && !reviewedToolIds?.has(item.data.id)
+      : item.type === 'agent_group' && hasPendingInteraction(item.group.items, reviewedToolIds)
   )
 }
 
@@ -117,7 +80,7 @@ function isLaneAwaitingUser(
   items: AgentGroupItem[],
   reviewedToolIds?: ReadonlySet<string>
 ): boolean {
-  return hasPendingInteraction(items, true, reviewedToolIds)
+  return hasPendingInteraction(items, reviewedToolIds)
 }
 
 /**

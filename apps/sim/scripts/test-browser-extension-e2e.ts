@@ -770,9 +770,9 @@ try {
     if (mode === 'shortcut') {
       await frame().getByRole('button', { name: 'Attach current page', exact: true }).press('Enter')
     } else {
-      // The + menu is "Add files" in Assistant mode and "Add resources" elsewhere; both hold the capture items.
+      // The + menu is "Add files" in Assistant mode and "Add files and resources" elsewhere; both hold the capture items.
       await frame()
-        .getByRole('button', { name: /^Add (resources|files)$/ })
+        .getByRole('button', { name: /^Add files( and resources)?$/ })
         .press('Enter')
       await frame()
         .getByRole('menuitem', {
@@ -938,7 +938,7 @@ try {
     try {
       await app
         .getByRole('button', {
-          name: scope === 'assistant' ? 'Add files' : 'Add resources',
+          name: scope === 'assistant' ? 'Add files' : 'Add files and resources',
           exact: true,
         })
         .press('Enter')
@@ -1281,7 +1281,7 @@ try {
           await screenshot(`${theme}-${width}-attached`)
           if (theme === 'light' && width === 320) {
             await frame()
-              .getByRole('button', { name: 'Add resources', exact: true })
+              .getByRole('button', { name: 'Add files and resources', exact: true })
               .evaluate((button) => (button as HTMLButtonElement).click())
             await screenshot('capture-menu')
             await frame()
@@ -1454,7 +1454,7 @@ try {
         const image = { text: remote.href, html: `<img src="${remote.href}">`, uri: remote.href }
         await dropOnChat(
           app,
-          app.getByRole('button', { name: 'Add resources', exact: true }),
+          app.getByRole('button', { name: 'Add files and resources', exact: true }),
           image
         )
         assert.equal(await drop.evaluate((prevented) => prevented()), true)
@@ -2643,7 +2643,9 @@ try {
       const preference = () =>
         frame().getByRole('menuitemcheckbox', { name: 'Reference current page' })
       const setReference = async (enabled: boolean) => {
-        await frame().getByRole('button', { name: 'Add resources', exact: true }).press('Enter')
+        await frame()
+          .getByRole('button', { name: 'Add files and resources', exact: true })
+          .press('Enter')
         await expect(preference()).toBeVisible()
         if ((await preference().getAttribute('aria-checked')) !== String(enabled)) {
           await preference().press('Enter')
@@ -3082,7 +3084,7 @@ try {
         assert.equal(workspaces.length, 24)
         await setPanelViewport(320, 640)
         await navigate(`${base.origin}/extension/o/${organizationId}`)
-        await frame().getByRole('button', { name: 'Add resources', exact: true }).click()
+        await frame().getByRole('button', { name: 'Add files and resources', exact: true }).click()
         const rows = frame().getByRole('menuitem', { name: /^Extension QA workspace / })
         await expect(rows).toHaveCount(workspaces.length)
         const toggle = frame().getByRole('menuitemcheckbox', { name: 'Reference current page' })
@@ -3093,7 +3095,7 @@ try {
         await screenshot('page-controls-many-workspaces')
         const checked = (await toggle.getAttribute('aria-checked')) === 'true'
         await toggle.click()
-        await frame().getByRole('button', { name: 'Add resources', exact: true }).click()
+        await frame().getByRole('button', { name: 'Add files and resources', exact: true }).click()
         await expect(toggle).toHaveAttribute('aria-checked', String(!checked))
         const search = frame().getByPlaceholder('Search resources')
         // Uploads lead the menu, above the page actions.
@@ -3114,7 +3116,7 @@ try {
         await shell.keyboard.press('Tab')
         await expect(toggle).not.toBeVisible()
         await setPanelViewport(320, 240)
-        await frame().getByRole('button', { name: 'Add resources', exact: true }).click()
+        await frame().getByRole('button', { name: 'Add files and resources', exact: true }).click()
         await expect(toggle).toHaveAttribute('aria-checked', String(checked))
         await rows.last().scrollIntoViewIfNeeded()
         await expect(rows.last()).toBeInViewport({ ratio: 1 })
@@ -3248,7 +3250,7 @@ try {
       const input = frame().getByRole('textbox', { name: 'Message', exact: true })
       await expect(input).toBeVisible()
       await expect(
-        frame().getByRole('button', { name: 'Add resources', exact: true })
+        frame().getByRole('button', { name: 'Add files and resources', exact: true })
       ).toBeVisible()
       await capture()
       await input.fill('Keep this draft when Build access changes.')

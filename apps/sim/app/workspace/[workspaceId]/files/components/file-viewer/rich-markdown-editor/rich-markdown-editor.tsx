@@ -18,7 +18,6 @@ import type { Extensions, JSONContent, Range } from '@tiptap/core'
 import { isChangeOrigin } from '@tiptap/extension-collaboration'
 import type { Editor } from '@tiptap/react'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { useRouter } from 'next/navigation'
 import { useSession } from '@/lib/auth/client'
 import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import {
@@ -28,6 +27,7 @@ import {
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
 import { type FileTextEncoding, restoreByteOrderMark } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
+import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { FileControls } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
 import {
@@ -696,7 +696,7 @@ export function LoadedRichMarkdownEditor({
   const agentStreamSessionRef = useRef<AgentStreamSession | null>(null)
   /** True once this client has announced candidacy in the agent-stream election for the current stream. */
   const agentAnnouncedRef = useRef(false)
-  const router = useRouter()
+  const router = useResourceRouter()
   const routerRef = useRef(router)
 
   const containerRef = useRef<HTMLDivElement>(null)

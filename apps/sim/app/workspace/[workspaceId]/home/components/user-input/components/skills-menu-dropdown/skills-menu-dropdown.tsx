@@ -8,6 +8,7 @@ import {
   CaretMenuAnchor,
   CursorRow,
   restoreComposerCaret,
+  useCaretListbox,
   useCursorRowInView,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components/caret-menu'
 import type { McpServer } from '@/hooks/queries/mcp'
@@ -160,6 +161,12 @@ export const SkillsMenuDropdown = React.memo(
     }, [slashQuery])
 
     useCursorRowInView(contentRef, activeIndex, filteredItems)
+    const { listboxId, optionId } = useCaretListbox(
+      textareaRef,
+      open,
+      activeIndex,
+      filteredItems.length
+    )
 
     const handleOpenChange = (isOpen: boolean) => {
       setOpen(isOpen)
@@ -187,6 +194,9 @@ export const SkillsMenuDropdown = React.memo(
           avoidCollisions
           collisionPadding={8}
           width='menu'
+          role='listbox'
+          id={listboxId}
+          aria-label='Skills and MCP servers'
           className='flex max-w-[calc(100vw-32px)] flex-col overflow-hidden'
           onCloseAutoFocus={restoreComposerCaret(textareaRef, pendingCursorRef)}
           onOpenAutoFocus={handleOpenAutoFocus}
@@ -200,6 +210,7 @@ export const SkillsMenuDropdown = React.memo(
                     : McpIcon
                 return (
                   <CursorRow
+                    id={optionId(index)}
                     key={`${target.kind}:${target.kind === 'skill' ? target.item.workspaceId : ''}:${target.item.id}`}
                     index={index}
                     active={index === activeIndex}

@@ -2,10 +2,11 @@
 
 import { useState } from 'react'
 import type { BrowserAgentSignIn } from '@sim/desktop-bridge'
-import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
+import { ActivityRow, BUSY_DISABLED_REASON, ChipConfirmModal } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getDesktopBridge } from '@/lib/desktop'
 import { deleteAction, disabledBy } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
@@ -30,14 +31,14 @@ export function SiteChoices() {
 
   const agentSignIns = agentSignInsQuery.data ?? []
   const neverSaved = neverSavedQuery.data ?? []
-  const busy = disabledBy(pending === null ? undefined : 'Another change is saving')
+  const busy = disabledBy(pending === null ? undefined : BUSY_DISABLED_REASON)
 
   const update = async (key: string, change: () => Promise<void>) => {
     setPending(key)
     try {
       await change()
-    } catch {
-      toast.error("Couldn't update site")
+    } catch (error) {
+      toastError("Couldn't update site", error)
     } finally {
       setPending(null)
     }
@@ -92,7 +93,7 @@ export function SiteChoices() {
                     deleteAction(
                       () =>
                         void update(origin, async () => setNeverSaved(await allowSaving(origin))),
-                      { label: pending === origin ? 'Removing…' : 'Remove', ...busy }
+                      { label: 'Remove', ...busy }
                     ),
                   ]}
                 />

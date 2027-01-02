@@ -17,6 +17,7 @@ import {
   CHAT_MARKDOWN_COMPONENTS,
   CHAT_PROSE_CLASS,
   CHAT_REHYPE_PLUGINS,
+  chatMarkdownHeadings,
   INCOMPLETE_LINK_HREF,
   MARKDOWN_REMARK_PLUGINS,
 } from '@/components/chat/chat-markdown'
@@ -63,14 +64,14 @@ import { useSmoothText } from '@/hooks/use-smooth-text'
  */
 const STREAM_ANIMATION = {
   animation: 'fadeIn',
-  duration: 220,
+  duration: 200,
   stagger: 0,
   sep: 'word',
 } as const
 
 /**
  * How long after the reveal fully settles before the animated tree is dropped.
- * Must exceed {@link STREAM_ANIMATION}'s 220ms duration so the last characters
+ * Must exceed {@link STREAM_ANIMATION}'s 200ms duration so the last characters
  * finish fading at full opacity before their spans are swapped for plain text.
  */
 const ANIMATION_DRAIN_MS = 300
@@ -188,8 +189,10 @@ function appendInlineReferenceMarkdown(
   return nextMarkdown
 }
 
+/** Each in-app row is titled by an sr-only `h2`, so a reply's `#` is an `h3`. */
 const MARKDOWN_COMPONENTS = {
   ...CHAT_MARKDOWN_COMPONENTS,
+  ...chatMarkdownHeadings(3),
   a({
     children,
     href,
@@ -333,7 +336,7 @@ function ChatContentInner({
    * long sessions progressively laggier until a refresh (which renders the same
    * transcript static). `animationDrained` flips one-way
    * {@link ANIMATION_DRAIN_MS} after the reveal settles and swaps to the static
-   * pipeline; the drain window lets the last 220ms fades finish so the swap
+   * pipeline; the drain window lets the last 200ms fades finish so the swap
    * trades identical pixels, unlike flipping at `isRevealing`'s edge, which cut
    * running fades short (the old completion flash).
    *
@@ -507,7 +510,7 @@ function ChatContentInner({
         <WorkspaceRefsContext.Provider
           value={{ resources: workspaceRefs, onSelect: onWorkspaceResourceSelect }}
         >
-          <div className='space-y-2'>
+          <div className='space-y-3'>
             {groups.map((group, i) => {
               if (group.kind === 'inline') {
                 return (

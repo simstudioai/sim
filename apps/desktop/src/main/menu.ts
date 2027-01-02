@@ -6,6 +6,7 @@ import { DOCS_URL, STATUS_URL } from '@/main/external-links'
 import { openExternalSafe } from '@/main/navigation'
 import type {
   FocusedResourceShortcut,
+  ReadlineMenuKey,
   ResourceTabSelectionShortcut,
 } from '@/main/resource-shortcuts'
 
@@ -31,6 +32,13 @@ export interface MenuDeps {
     win: BrowserWindow | null,
     shortcut: FocusedResourceShortcut
   ) => boolean
+  /**
+   * Hands a readline key the Windows menu claimed (bare Ctrl+R, Ctrl+T, Ctrl+W) back to a
+   * focused terminal's shell; false when no terminal holds the keyboard.
+   */
+  forwardReadlineKey: (win: BrowserWindow | null, key: ReadlineMenuKey) => boolean
+  /** Whether a terminal's shell itself (not its panel chrome) has the keyboard in `win`. */
+  shellHasKeyboard: (win: BrowserWindow | null) => boolean
   toggleSidebar: () => void
   openSearch: () => void
   signOut: () => void
@@ -149,6 +157,18 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     win.webContents.reload()
   }
 
+  /** On Windows a focused terminal's shell gets its readline key before the menu acts on it. */
+  const readlineFirst = (
+    key: ReadlineMenuKey,
+    click: NonNullable<MenuItemConstructorOptions['click']>
+  ): NonNullable<MenuItemConstructorOptions['click']> => {
+    if (!isWindows) return click
+    return (item, focusedWindow, event) => {
+      if (deps.forwardReadlineKey(focusedMainOrFallback(focusedWindow), key)) return
+      click(item, focusedWindow, event)
+    }
+  }
+
   const viewSubmenu: MenuItemConstructorOptions[] = [
     /**
      * `Mod+K` and `Mod+B` are the web app's own commands, and the rich-text
@@ -180,7 +200,7 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     {
       label: 'Reload',
       accelerator: 'CmdOrCtrl+R',
-      click: reload,
+      click: readlineFirst('r', reload),
     },
     /** F5 is the Windows and Linux reload key; hidden so the menu keeps one Reload row. */
     { label: 'Reload', accelerator: 'F5', visible: false, click: reload },
@@ -254,6 +274,15 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     label: 'Close Window',
     accelerator: 'CmdOrCtrl+Shift+W',
     click: (_item, focusedWindow) => {
+      /* Bare Ctrl+W is the shell's on Windows, so there Ctrl+Shift+W closes a terminal whose shell
+         has the keyboard, as in Windows Terminal. */
+      if (isWindows) {
+        const win = focusedMainOrFallback(focusedWindow)
+        if (win && deps.shellHasKeyboard(win)) {
+          deps.handleFocusedResourceShortcut(win, 'close-tab')
+          return
+        }
+      }
       focusedWindowOrMain(focusedWindow)?.close()
     },
   }
@@ -287,10 +316,7 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
       label: 'New Tab',
       accelerator: 'CmdOrCtrl+T',
       visible: false,
-      click: (_item, focusedWindow) => {
-        const win = focusedMainOrFallback(focusedWindow)
-        if (win) deps.handleFocusedResourceShortcut(win, 'new-tab')
-      },
+      click: readlineFirst('t', resourceShortcut('new-tab')),
     },
     {
       label: 'Reopen Closed Tab',
@@ -298,7 +324,11 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
       visible: false,
       click: (_item, focusedWindow) => {
         const win = focusedMainOrFallback(focusedWindow)
-        if (win) deps.handleFocusedResourceShortcut(win, 'reopen-closed-tab')
+        if (!win) return
+        /* Bare Ctrl+T is the shell's on Windows, so there Ctrl+Shift+T opens a terminal, as in
+           Windows Terminal. */
+        const shortcut = isWindows && deps.shellHasKeyboard(win) ? 'new-tab' : 'reopen-closed-tab'
+        deps.handleFocusedResourceShortcut(win, shortcut)
       },
     },
     {
@@ -318,14 +348,14 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
       label: 'Close Tab',
       accelerator: 'CmdOrCtrl+W',
       visible: false,
-      click: (_item, focusedWindow) => {
+      click: readlineFirst('w', (_item, focusedWindow) => {
         const win = focusedWindowOrMain(focusedWindow)
         if (!win) return
         if (deps.isMainWindow(win) && deps.handleFocusedResourceShortcut(win, 'close-tab')) {
           return
         }
         win.close()
-      },
+      }),
     },
   ]
 

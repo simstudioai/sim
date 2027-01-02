@@ -1,16 +1,16 @@
 'use client'
 
-import { useParams } from 'next/navigation'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { useResourceOwner } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { hasWorkspaceMaxConnectorAccess } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-entitlements'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 
 /** Shared connector UI reads the permissions of its actual resource owner. */
 export function useConnectorScope(explicitScope?: ResourceScope) {
-  const params = useParams<{ workspaceId?: string; organizationId?: string }>()
-  const scope = explicitScope ?? resourceScopeFromOwner(params)
+  const owner = useResourceOwner()
+  const scope = explicitScope ?? resourceScopeFromOwner(owner)
   const organization = useOptionalOrganizationContext()
   const workspace = useOptionalWorkspaceHostContext()
   const permissions = useUserPermissionsContext()

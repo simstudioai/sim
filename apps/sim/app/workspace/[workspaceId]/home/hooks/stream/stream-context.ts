@@ -20,7 +20,6 @@ import {
 } from '@/app/workspace/[workspaceId]/home/hooks/stream/turn-model-serialize'
 import type { ResourceEventHandler } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
 import type {
-  ChatError,
   ChatMessage,
   ChatRequestMode,
   ContentBlock,
@@ -86,11 +85,6 @@ interface StreamLoopState {
   sawCompleteEvent: boolean
   /** The terminal complete frame's status — the SERVER's verdict on the turn. */
   completionStatus: 'complete' | 'error' | 'cancelled' | null
-  /**
-   * Turn admission refused this turn because its id names a steer a run already applied: the
-   * message is in that run's turn, so the refusal is no failure.
-   */
-  inputApplied: boolean
   browserAgentRunIds: Set<string>
   scheduledTextFlushFrame: number | null
   /** Trailing timer for the min-interval text-flush gate (see flushText). */
@@ -117,7 +111,6 @@ export interface StreamLoopDeps {
   expectedGen: number | undefined
   options: StreamLoopOptions
 
-  setError: Dispatch<SetStateAction<ChatError | null>>
   setPendingMessages: Dispatch<SetStateAction<ChatMessage[]>>
   setResolvedChatId: Dispatch<SetStateAction<string | undefined>>
   /** Adopts a server-created chat before any event handler mutates chatIdRef. */
@@ -247,7 +240,6 @@ export function createStreamLoopContext(deps: StreamLoopDeps): StreamLoopContext
     sawStreamError: false,
     sawCompleteEvent: false,
     completionStatus: null,
-    inputApplied: false,
     browserAgentRunIds: new Set(),
     scheduledTextFlushFrame: null,
     scheduledTextFlushTimer: null,

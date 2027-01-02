@@ -1,22 +1,21 @@
 'use client'
 
 import { Suspense, use, useCallback, useEffect, useRef, useState } from 'react'
-import { cn, toast } from '@sim/emcn'
+import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { ChatFallback, HomeFallback, HomeFrame } from '@/components/home'
-import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
-import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
-import {
-  addMothershipContexts,
-  MOTHERSHIP_SEND_MESSAGE_EVENT,
-  type MothershipSendMessageDetail,
-} from '@/lib/mothership/events'
+import { LandingPromptStorage } from '@/lib/core/utils/browser-storage'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { captureEvent } from '@/lib/posthog/client'
+import {
+  ChatSurfaceProvider,
+  CreditsChip,
+  UserInput,
+} from '@/app/workspace/[workspaceId]/home/components'
 import { ChatHeader } from '@/app/workspace/[workspaceId]/home/components/chat-header'
 import { ChatPlanNotice } from '@/app/workspace/[workspaceId]/home/components/chat-plan-notice'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
@@ -24,8 +23,11 @@ import {
   MothershipChat,
   prefetchMothershipChat,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
-import { sendPayload } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
-import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
+import {
+  getMothershipUseChatOptions,
+  useChat,
+} from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
+import { useChatSurfaceLifecycle } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-surface-lifecycle'
 import {
   useChatResourcePanel,
   useResourcePanelController,
@@ -35,19 +37,16 @@ import {
   fetchWorkspaceResourceRef,
   readCachedWorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/resolve-resource-ref'
-import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
-import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
-import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
-import { usePostHog } from '@/hooks/use-posthog'
-import type { ChatContext } from '@/stores/panel'
-import { ChatSurfaceProvider, CreditsChip, UserInput } from './components'
-import { getMothershipUseChatOptions, useChat } from './hooks'
 import type {
   FileAttachmentForApi,
   MothershipResource,
   MothershipResourceType,
   WorkspaceResourceRef,
-} from './types'
+} from '@/app/workspace/[workspaceId]/home/types'
+import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
+import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
+import { usePostHog } from '@/hooks/use-posthog'
+import type { ChatContext } from '@/stores/panel'
 
 const logger = createLogger('Home')
 
@@ -128,6 +127,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
   const [initialPrompt, setInitialPrompt] = useState('')
   const hasCheckedLandingStorageRef = useRef(false)
   const initialViewInputRef = useRef<HTMLDivElement>(null)
+  const chatColumnRef = useRef<HTMLDivElement>(null)
 
   const [isInputEntering, setIsInputEntering] = useState(false)
 
@@ -141,10 +141,6 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
       setInitialPrompt(prompt)
     }
   }, [])
-
-  const wasSendingRef = useRef(false)
-
-  const { mutate: markRead } = useMarkMothershipChatRead(workspaceId)
 
   const chat = useChat(
     workspaceId,
@@ -168,8 +164,8 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
     messages,
     isChatHistoryPending,
     retryChatHistory,
+    isChatUnavailable,
     isRetryingChatHistory,
-    error,
     isSending,
     sendMessage,
     stopGeneration,
@@ -184,23 +180,22 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
     dispatchingHeadId,
     getCurrentRequestId,
   } = chat
-  useChatErrorToast({ error })
   const panel = useChatResourcePanel(chat, controller, { receivesAddedContext: true })
-  const {
-    isResourceCollapsed,
-    addResourceFromUser,
-    addResourceFromComposer,
-    prepareResourceViewForAgentTurn,
-  } = panel
+  const { addResourceFromUser, addResourceFromComposer, prepareResourceViewForAgentTurn } = panel
 
-  useEffect(() => {
-    wasSendingRef.current = false
-    if (resolvedChatId) markRead(resolvedChatId)
-  }, [resolvedChatId, markRead])
-  useEffect(() => {
-    if (wasSendingRef.current && !isSending && resolvedChatId) markRead(resolvedChatId)
-    wasSendingRef.current = isSending
-  }, [isSending, resolvedChatId, markRead])
+  /**
+   * Handoffs come from the cross-route path (a log's "Fix in chat", highlight-to-chat on the Files
+   * and Tables pages); a chat already mounted receives the same sends live. A chip-only handoff
+   * opens each resource here rather than relying on the composer's listener being mounted.
+   */
+  useChatSurfaceLifecycle({
+    chat,
+    owner: workspaceId,
+    receivesHandoff: !chatId,
+    receivesSendEvents: true,
+    onBeforeSend: prepareResourceViewForAgentTurn,
+    onHandoffContext: handleContextAdd,
+  })
 
   const handleStopGeneration = useCallback(() => {
     captureEvent(posthogRef.current, 'task_generation_aborted', {
@@ -208,7 +203,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
       view: 'mothership',
       request_id: getCurrentRequestId(),
     })
-    void stopGeneration().catch(() => {})
+    void stopGeneration()
   }, [workspaceId, getCurrentRequestId, stopGeneration])
 
   const handleSubmit = useCallback(
@@ -239,73 +234,6 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
     },
     [workspaceId, chatId, prepareResourceViewForAgentTurn, sendMessage]
   )
-
-  /**
-   * Handles cross-surface send requests (the terminal/console and log "Fix in
-   * chat" actions). `preventDefault` claims the event so a
-   * producer that dispatched it while this chat is mounted knows a live chat
-   * consumed the message and skips its navigate-and-persist fallback.
-   */
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent<MothershipSendMessageDetail>).detail
-      if (!detail?.message) return
-      e.preventDefault()
-      prepareResourceViewForAgentTurn()
-      const { content, fileAttachments, contexts, ...sendOptions } = sendPayload({
-        ...detail,
-        content: detail.message,
-      })
-      sendMessage(content, fileAttachments, contexts, {
-        ...sendOptions,
-        ...(detail.resumeUserMessageId ? { resumeUserMessageId: detail.resumeUserMessageId } : {}),
-      })
-    }
-    window.addEventListener(MOTHERSHIP_SEND_MESSAGE_EVENT, handler)
-    return () => window.removeEventListener(MOTHERSHIP_SEND_MESSAGE_EVENT, handler)
-  }, [prepareResourceViewForAgentTurn, sendMessage])
-
-  /**
-   * Consumes a one-shot handoff left by another surface and applies it to this
-   * fresh chat. Two shapes arrive here: a message handoff (e.g. "Troubleshoot in
-   * Chat" on an errored log) is auto-sent with its contexts attached; a
-   * chip-only handoff (highlight-to-chat from the standalone Files/Tables pages)
-   * seeds reference chips and sends nothing.
-   *
-   * Only the cross-route path lands here — when a chat is already mounted the
-   * events deliver directly. Gated to the new-chat surface (`!chatId`): a
-   * handoff always targets a fresh chat, so an existing `/chat/[chatId]` mount
-   * must never claim it if navigation races. `consume` clears the entry
-   * atomically, so it fires at most once even across a StrictMode remount.
-   *
-   * Chip-only handoffs open each resource directly rather than relying on the
-   * input's listener being mounted, then dispatch so the input inserts the chip.
-   * This effect is declared after `useChat`, so its chat-init `setResources([])`
-   * has already flushed and cannot wipe the just-opened resource.
-   */
-  useEffect(() => {
-    if (chatId) return
-    const handoff = MothershipHandoffStorage.consume(workspaceId)
-    if (!handoff) return
-    if (handoff.message) {
-      prepareResourceViewForAgentTurn()
-      const { content, fileAttachments, contexts, ...sendOptions } = sendPayload({
-        ...handoff,
-        content: handoff.message,
-      })
-      sendMessage(content, fileAttachments, contexts, {
-        ...sendOptions,
-        ...(handoff.resumeUserMessageId
-          ? { resumeUserMessageId: handoff.resumeUserMessageId }
-          : {}),
-      })
-      return
-    }
-    const contexts = handoff.contexts ?? []
-    for (const context of contexts) handleContextAdd(context)
-    addMothershipContexts(contexts)
-    // `handleContextAdd` is omitted: it is a new function every render.
-  }, [chatId, workspaceId, prepareResourceViewForAgentTurn, sendMessage])
 
   function resolveResourceFromContext(
     context: ChatContext
@@ -417,7 +345,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
   // used to return early, which meant the resource panel and its toggle did
   // not exist until the first message — so there was no way to open a resource
   // while composing the very prompt that needed one.
-  const showEmptyState = !hasMessages && !isChatLoading && !retryChatHistory
+  const showEmptyState = !hasMessages && !isChatLoading && !retryChatHistory && !isChatUnavailable
 
   return (
     <ChatResourcePanel
@@ -427,24 +355,9 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
       header={
         showEmptyState ? undefined : <ChatHeader owner={workspaceId} chatId={resolvedChatId} />
       }
+      headerEnd={showEmptyState && <CreditsChip />}
     >
-      <div className='relative flex min-h-0 min-w-0 flex-1 flex-col md:min-w-[min(480px,50%)]'>
-        {showEmptyState && (
-          <div
-            className={cn(
-              'z-10',
-              RESOURCE_HEADER_CLASSES.overlay,
-              // Collapsed, the panel's opener overlays this corner, so the chip
-              // yields the fixed reserve; open, the panel ends its own tab row
-              // and the chip takes the standard end inset itself.
-              isResourceCollapsed
-                ? RESOURCE_HEADER_CLASSES.adjacentEndPosition
-                : RESOURCE_HEADER_CLASSES.endPosition
-            )}
-          >
-            <CreditsChip />
-          </div>
-        )}
+      <div ref={chatColumnRef} className='relative flex min-h-0 min-w-0 flex-1 flex-col'>
         {showEmptyState ? (
           <HomeFrame
             firstName={firstName || undefined}
@@ -507,6 +420,9 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
             isLoading={isChatLoading}
             onRetryLoad={retryChatHistory}
             isRetryingLoad={isRetryingChatHistory}
+            chatUnavailable={
+              isChatUnavailable ? { newChatHref: `/workspace/${workspaceId}/home` } : undefined
+            }
             onSubmit={handleSubmit}
             onStopGeneration={handleStopGeneration}
             messageQueue={messageQueue}
@@ -520,12 +436,14 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
             chatId={resolvedChatId}
             onContextAdd={handleContextAdd}
             onWorkspaceResourceSelect={handleWorkspaceResourceSelect}
+            onShowResource={addResourceFromUser}
             draftScopeKey={draftScopeKey}
             animateInput={isInputEntering}
             onInputAnimationEnd={isInputEntering ? () => setIsInputEntering(false) : undefined}
             initialScrollBlocked={panel.initialScrollBlocked}
             reserveResourceHeader={false}
             active={!panel.isPanelFullscreen}
+            fileDropTarget={chatColumnRef}
           />
         )}
       </div>

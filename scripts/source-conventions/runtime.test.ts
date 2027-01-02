@@ -164,6 +164,87 @@ describe('log-message-static', () => {
   })
 })
 
+describe('log-visitor-text', () => {
+  const MODULE = 'apps/sim/app/(interfaces)/chat/[identifier]/chat.tsx'
+  const withLogger = (...body: string[]) =>
+    [
+      "import { createLogger } from '@sim/logger'",
+      "const logger = createLogger('ChatClient')",
+      ...body,
+    ].join('\n')
+
+  it("flags metadata that carries a visitor's text, by name, suffix, string key or spread", () => {
+    const source = withLogger(
+      "logger.info('Sending message', { messageToSend, conversationId })",
+      "logger.info('Payload', { ...payload, files: 2 })",
+      "logger.debug('Chunk', { chunk: value.slice(0, 20) })",
+      "logger.warn('Reply', { 'content': reply })",
+      "logger?.info('Asked', { prompt, query, input, text })"
+    )
+    expect(hits(MODULE, source, 'log-visitor-text')).toEqual([
+      'messageToSend',
+      '...',
+      'chunk',
+      'content',
+      'prompt',
+      'query',
+      'input',
+      'text',
+    ])
+  })
+
+  it('flags metadata that is not an object literal, since it can carry the text unseen', () => {
+    const source = withLogger(
+      "logger.info('Sending message', payload)",
+      "logger.debug('Reply', data.message)",
+      "logger.warn('Parsed', JSON.parse(line))"
+    )
+    expect(hits(MODULE, source, 'log-visitor-text')).toEqual([
+      'payload',
+      'MemberExpression',
+      'CallExpression',
+    ])
+  })
+
+  it('flags a caught error passed whole in the browser, since a parse error quotes its input', () => {
+    const source = `'use client'\n${withLogger(
+      "logger.error('Send failed', error)",
+      "logger.error('Parse failed', parseError)",
+      "logger.error('Read failed', { fileId, err })",
+      "logger.error('Download failed', { cause: error.message })",
+      "logger.error('Stream failed', { reason: getErrorMessage(streamError) })"
+    )}`
+    expect(hits(MODULE, source, 'log-visitor-text')).toEqual([
+      'error',
+      'parseError',
+      'err',
+      'cause',
+      'reason',
+    ])
+    const server = withLogger(
+      "logger.error('Lookup failed', error)",
+      "logger.error('Lookup failed', { identifier, error: getErrorMessage(error) })"
+    )
+    expect(hits(MODULE, server, 'log-visitor-text')).toEqual([])
+  })
+
+  it('leaves measures, ids, error names, other folders and tests alone', () => {
+    const fine = withLogger(
+      "logger.info('Sending message', { messageId, contentLength, textCount, inputType })",
+      "logger.error('Send failed', { errorName: toError(error).name })",
+      "logger.error('Parse failed', { errorName: parseError.name, status: response.status })",
+      "logger.warn('Refused', { status: response.status })"
+    )
+    expect(hits(MODULE, fine, 'log-visitor-text')).toEqual([])
+    const leaky = withLogger("logger.info('Sending message', { message })")
+    expect(hits('apps/sim/app/workspace/chat.tsx', leaky, 'log-visitor-text')).toEqual([])
+    expect(
+      hits('apps/sim/app/(interfaces)/chat/[identifier]/chat.test.tsx', leaky, 'log-visitor-text')
+    ).toEqual([])
+    expect(hits(MODULE, leaky, 'log-visitor-text')).toEqual(['message'])
+  })
+})
+
 describe('lru-cache-ceiling', () => {
   const MODULE = 'packages/feature/src/cache.ts'
 

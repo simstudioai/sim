@@ -40,6 +40,10 @@ import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
 import type { InputFormatField } from '@/lib/workflows/types'
 import {
+  useOpenResource,
+  useOpensResourceInNewTab,
+} from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
+import {
   RequiredLabel,
   SidebarFieldError,
   SidebarFooter,
@@ -153,6 +157,8 @@ export function WorkflowSidebarBody({
   const ownOutputIds = new Set(existingGroup?.outputs.map((o) => o.columnName) ?? [])
   const depOptions = otherColumns.filter((c) => !ownOutputIds.has(getColumnId(c)))
 
+  const openResource = useOpenResource()
+  const opensNewTab = useOpensResourceInNewTab()
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>(
     () => existingGroup?.workflowId ?? (config.mode === 'create' ? (config.workflowId ?? '') : '')
   )
@@ -592,16 +598,12 @@ export function WorkflowSidebarBody({
                     </div>
                     {!isEnrichment && (
                       <Chip
-                        aria-label='Open in new tab'
+                        aria-label={opensNewTab ? 'Open workflow in new tab' : 'Open workflow'}
                         variant='border-shadow'
                         size='sm'
                         iconOnly
                         onClick={() =>
-                          window.open(
-                            `/workspace/${workspaceId}/w/${selectedWorkflowId}`,
-                            '_blank',
-                            'noopener,noreferrer'
-                          )
+                          openResource({ workspaceId, type: 'workflow', id: selectedWorkflowId })
                         }
                         className='absolute right-1.5 bottom-1.5 z-10'
                         leftIcon={ArrowUpRight}

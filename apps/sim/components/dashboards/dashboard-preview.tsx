@@ -2,7 +2,6 @@
 
 import { Suspense, useMemo } from 'react'
 import { FieldError, pageHeadingClassName } from '@sim/emcn'
-import { useQueryStates } from 'nuqs'
 import { DashboardControls } from '@/components/dashboards/dashboard-controls'
 import { DashboardInteractionContext } from '@/components/dashboards/dashboard-interactions'
 import { DashboardLayout } from '@/components/dashboards/dashboard-layout'
@@ -14,6 +13,7 @@ import {
 import { useDashboardTime } from '@/components/dashboards/use-dashboard-time'
 import { LoadingStatus } from '@/components/ui'
 import { type DashboardSpec, dashboardTableIds, parseDashboardSpec } from '@/lib/dashboards/spec'
+import { useScopedQueryStates } from '@/lib/url-state/panel-url-state'
 
 interface DashboardPreviewProps {
   content: string
@@ -29,7 +29,7 @@ interface DashboardViewProps {
 }
 
 function DashboardView({ spec, workspaceId, dashboardId }: DashboardViewProps) {
-  const [state, setState] = useQueryStates(dashboardParsers, {
+  const [state, setState] = useScopedQueryStates(dashboardParsers, {
     ...dashboardUrlOptions,
     urlKeys: dashboardUrlKeys(dashboardId),
   })

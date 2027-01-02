@@ -1504,6 +1504,8 @@ function main(): void {
       handleFocusedResourceShortcut: (win, shortcut) =>
         handleFocusedBrowserShortcut(shortcut, win) ||
         terminal.handleFocusedShortcut(win, shortcut),
+      forwardReadlineKey: (win, key) => terminal.forwardReadlineKey(win, key),
+      shellHasKeyboard: (win) => terminal.hasShellKeyboard(win),
       toggleSidebar: () => getMainWindow()?.webContents.send('desktop:command', 'toggle-sidebar'),
       openSearch: () => getMainWindow()?.webContents.send('desktop:command', 'open-search'),
       signOut: signOutFromMenu,

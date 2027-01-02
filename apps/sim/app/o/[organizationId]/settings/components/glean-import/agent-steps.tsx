@@ -59,7 +59,7 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
   const opens: MenuAction[] = [
     ...(workspaceId
       ? files.map(({ id, label }) =>
-          openLinkAction(workspaceResourcePath(workspaceId, 'file', id), label)
+          openLinkAction(workspaceResourcePath({ workspaceId, type: 'file', id }), label)
         )
       : []),
     ...(source ? [source] : []),

@@ -22,10 +22,16 @@ import {
   toast,
   toastAvoidProps,
 } from '@sim/emcn'
-import { Plus, Slash, Upload } from '@sim/emcn/icons'
+import { Slash, Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import { AttachedFilesList } from '@/components/chat/attached-files-list'
+import {
+  COMPOSER_EDITOR_CLASSES,
+  ComposerAttachChip,
+  ComposerFrame,
+  ComposerToolbar,
+} from '@/components/chat/composer'
 import {
   getMothershipAttachmentPreviewUrl,
   getMothershipAttachmentUrl,
@@ -42,13 +48,12 @@ import { MOTHERSHIP_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import {
   AnimatedPlaceholderEffect,
-  DropOverlay,
   MicButton,
   MicrophonePermissionHelp,
   PromptEditor,
   usePromptEditor,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components'
-import { InputToolbar } from '@/app/workspace/[workspaceId]/home/components/user-input/components/input-toolbar'
+import { EffortSelector } from '@/app/workspace/[workspaceId]/home/components/user-input/components/effort-selector'
 import { organizationSkillOptions } from '@/app/workspace/[workspaceId]/home/components/user-input/components/skills-menu-dropdown/organization-skill-options'
 import { usePromptHistory } from '@/app/workspace/[workspaceId]/home/components/user-input/hooks/use-prompt-history'
 import { handleMothershipAddContextEvent } from '@/app/workspace/[workspaceId]/home/components/user-input/mothership-context-event'
@@ -405,11 +410,13 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
 
   const hasAdditionalAttachments = Boolean(attachments)
   const chatPlanRequired = useChatPlanRequired()
-  const canSubmit =
-    (editor.value.trim().length > 0 || hasFiles || hasAdditionalAttachments) &&
-    !isSending &&
-    !hasUploadingFiles &&
-    !editor.skillsResolving
+  const hasSubmitPayload = editor.value.trim().length > 0 || hasFiles || hasAdditionalAttachments
+  /** Why a populated draft can't go yet; Enter waits on the same conditions. */
+  const submitHeldReason = hasUploadingFiles
+    ? 'Wait for uploads to finish'
+    : editor.skillsResolving
+      ? 'Skills are still loading'
+      : undefined
 
   /**
    * Sync the editor when the `defaultValue` prop changes post-mount — e.g.
@@ -587,15 +594,6 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     wasSendingRef.current = isSending
   }, [isSending, textareaRef])
 
-  /**
-   * Portaled dialogs and menus still bubble clicks through the React tree;
-   * they must keep focus rather than returning it to the composer.
-   */
-  const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button, [role="dialog"], [role="menu"]')) return
-    textareaRef.current?.focus()
-  }
-
   /** Empties the text, chips, attachments, transcript, and the saved draft in one step. */
   const clearComposer = useCallback(() => {
     history.reset()
@@ -660,17 +658,18 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
   }, [chatPlanRequired, workspaceId, assistant, onSubmit, clearComposer, acceptSubmission])
 
   /**
-   * Enter policy for the editor: mirror canSubmit's uploading guard (Enter
-   * reads refs, not rendered state), queue the head message when Enter lands
-   * on an empty input mid-stream, and otherwise submit.
+   * Enter policy for the editor: mirror the submit button's holds (uploads, skills still loading;
+   * Enter reads refs, not rendered state), queue the head message when Enter lands on an empty
+   * input mid-stream, and otherwise submit.
    */
   const handleEnterSubmit = useCallback(() => {
     if (filesRef.current.attachedFiles.some((f) => f.uploading)) return
-    const hasSubmitPayload =
+    if (editorRef.current.skillsResolving) return
+    const hasPayload =
       editorRef.current.getValue().trim().length > 0 ||
       hasAdditionalAttachments ||
       filesRef.current.attachedFiles.some((file) => !file.uploading && file.key)
-    if (!hasSubmitPayload) {
+    if (!hasPayload) {
       if (isSendingRef.current) {
         onSendQueuedHeadRef.current?.()
       }
@@ -717,29 +716,21 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
   const leadingControls = (
     <>
       {assistant && !resourceActions ? (
-        <Chip
-          shape='round'
-          iconOnly
-          leftIcon={Plus}
-          onClick={handleFileSelectStable}
-          aria-label='Upload images'
-        />
+        <ComposerAttachChip onClick={handleFileSelectStable} aria-label='Add images' />
       ) : assistant ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Chip shape='round' iconOnly leftIcon={Plus} aria-label='Add files' />
+            <ComposerAttachChip />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='start' side='top' sideOffset={8} width='menu'>
             {plusMenuActions}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <Chip
-          shape='round'
-          iconOnly
-          leftIcon={Plus}
+        <ComposerAttachChip
           onClick={handlePlusClick}
-          aria-label='Add resources'
+          aria-haspopup='menu'
+          aria-label='Add files and resources'
         />
       )}
       {!assistant && (
@@ -748,7 +739,8 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
           iconOnly
           leftIcon={Slash}
           onClick={handleSlashTriggerClick}
-          aria-label='Skills'
+          aria-haspopup='listbox'
+          aria-label='Skills and MCP servers'
         />
       )}
       {toolbarActions}
@@ -764,14 +756,23 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
       )}
     </>
   )
-  const voiceControl = isSttSupported && (
-    <MicButton audioLevels={audioLevels} isListening={isListening} onToggle={toggleListening} />
+  const trailingControls = (
+    <>
+      {!assistant && <EffortSelector plan={requestMode === 'plan'} />}
+      {isSttSupported && (
+        <MicButton audioLevels={audioLevels} isListening={isListening} onToggle={toggleListening} />
+      )}
+    </>
   )
+  /** A draft sent during a run queues, so the arrow stays beside Stop while there is one. */
   const submitControl = (
     <ComposerSubmitButton
       running={isSending}
       onStop={onStopGeneration}
-      canSubmit={canSubmit}
+      queueable
+      canSubmit={hasSubmitPayload}
+      disabled={Boolean(submitHeldReason)}
+      disabledReason={submitHeldReason}
       onSubmit={handleSubmit}
     />
   )
@@ -785,10 +786,11 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
       onRemoveQuote={handleRemoveQuote}
     />
   )
+  const homePlaceholder = isInitialView && !assistant && !placeholder
   return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a click on the composer's padding focuses its editor, which the keyboard reaches directly
-    <div
-      onClick={handleContainerClick}
+    <ComposerFrame
+      focusTargetRef={textareaRef}
+      dropping={files.isDragging && (assistant ? 'images' : 'files')}
       onFocusCapture={() => {
         composerOwnsFocusRef.current = true
       }}
@@ -798,7 +800,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         }
       }}
       {...toastAvoidProps}
-      className='relative z-10 mx-auto w-full max-w-thread cursor-text rounded-composer border border-[var(--border)] bg-[var(--surface-popup)] p-3 shadow-ambient max-md:px-2.5 max-md:py-2 forced-colors:focus-within:border-[color:Highlight]'
+      className='z-10 mx-auto w-full max-w-thread'
       aria-busy={preparingSubmission || undefined}
       inert={preparingSubmission}
       onDragEnter={handleDragEnter}
@@ -806,29 +808,22 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
       onDragOver={handleContainerDragOver}
       onDrop={handleContainerDrop}
     >
-      {!placeholder && (
-        <AnimatedPlaceholderEffect
-          textareaRef={textareaRef}
-          isInitialView={isInitialView && !assistant}
-        />
-      )}
+      {homePlaceholder && <AnimatedPlaceholderEffect textareaRef={textareaRef} />}
       {attachedFilesList}
       <PromptEditor
         editor={editor}
         resourceActions={plusMenuActions}
         aria-label='Message'
-        placeholder={placeholder ?? 'Ask Sim to '}
+        placeholder={placeholder ?? (homePlaceholder ? 'Ask Sim to ' : 'Ask a follow-up…')}
         onSubmit={handleEnterSubmit}
         onArrowUpOnEmpty={handleArrowUpOnEmpty}
         onNavigateHistory={hasAdditionalAttachments ? undefined : history.navigate}
-        className='mb-3 max-h-50 min-h-14 px-1 max-md:mb-1 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] max-md:min-h-0'
+        className={`${COMPOSER_EDITOR_CLASSES} min-h-14 max-md:min-h-0`}
       />
-      <InputToolbar
-        plan={requestMode === 'plan'}
-        showEffortSelector={!assistant}
-        leadingControls={leadingControls}
-        voiceControl={voiceControl}
-        submitControl={submitControl}
+      <ComposerToolbar
+        leading={leadingControls}
+        trailing={trailingControls}
+        submit={submitControl}
       />
 
       <input
@@ -840,10 +835,8 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         multiple
       />
 
-      {files.isDragging && <DropOverlay imagesOnly={assistant} />}
-
       <MicrophonePermissionHelp open={permissionHelpOpen} onOpenChange={setPermissionHelpOpen} />
-    </div>
+    </ComposerFrame>
   )
 })
 

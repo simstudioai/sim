@@ -6,16 +6,14 @@ import {
   MothershipStreamV1ToolPhase,
 } from '@/lib/mothership/generated/mothership-stream-v1'
 import type { StreamBatchEvent } from '@/lib/mothership/request/session/types'
+import { waitForDetachedChatResolution } from '@/app/workspace/[workspaceId]/home/hooks/detached-chat-resolution'
 import {
   getReplayCompletedWorkflowToolCallIds,
   reconcileLiveAssistantTurn,
   selectReconnectReplayState,
 } from '@/app/workspace/[workspaceId]/home/hooks/message-reconcile'
-import {
-  selectDeletedWorkflowResources,
-  shouldQueueOutgoingMessage,
-  waitForDetachedChatResolution,
-} from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
+import { shouldQueueOutgoingMessage } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
+import { selectDeletedWorkflowResources } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-resources'
 import type { ContentBlock } from '@/app/workspace/[workspaceId]/home/types'
 
 nextNavigationMockFns.mockUsePathname.mockReturnValue('/workspace/workspace-1/home')

@@ -9,7 +9,6 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount } from '@sim/utils/formatting'
 import { assessTextPaste, formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useParams } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -34,6 +33,7 @@ import { isEmptyCellValue } from '@/lib/table/deps'
 import { cellValueFilterConditions } from '@/lib/table/query-builder/cell-filter'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { FindBar, useFindShortcut } from '@/app/workspace/[workspaceId]/components/find-bar'
+import { useOpenResource } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { toastTimezoneEditBlocked } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
 import type { RemoteTableSelection } from '@/app/workspace/[workspaceId]/tables/[tableId]/hooks/use-table-room'
@@ -177,8 +177,8 @@ export interface SelectionSnapshot {
 }
 
 interface TableGridProps {
-  workspaceId?: string
-  tableId?: string
+  workspaceId: string
+  tableId: string
   embedded?: boolean
   /** Remote collaborators' cell selections, rendered as presence overlays. */
   remoteSelections: RemoteTableSelection[]
@@ -451,8 +451,8 @@ async function chunkBatchUpdates(
 }
 
 export function TableGrid({
-  workspaceId: propWorkspaceId,
-  tableId: propTableId,
+  workspaceId,
+  tableId,
   embedded,
   remoteSelections,
   emitCellSelection,
@@ -492,9 +492,7 @@ export function TableGrid({
   confirmDeleteColumnsSinkRef,
   pushTableRenameUndoSinkRef,
 }: TableGridProps) {
-  const params = useParams()
-  const workspaceId = propWorkspaceId || (params.workspaceId as string)
-  const tableId = propTableId || (params.tableId as string)
+  const openResource = useOpenResource()
   const workspaceIdRef = useRef(workspaceId)
   workspaceIdRef.current = workspaceId
   const tableIdRef = useRef(tableId)
@@ -794,9 +792,9 @@ export function TableGrid({
 
   const handleViewWorkflow = useCallback(
     (workflowId: string) => {
-      window.open(`/workspace/${workspaceId}/w/${workflowId}`, '_blank', 'noopener,noreferrer')
+      openResource({ workspaceId, type: 'workflow', id: workflowId })
     },
-    [workspaceId]
+    [openResource, workspaceId]
   )
 
   function handleColumnOrderChange(order: string[]) {

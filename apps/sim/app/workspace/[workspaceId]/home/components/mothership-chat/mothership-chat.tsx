@@ -14,17 +14,19 @@ import {
 } from 'react'
 import {
   Chip,
+  ChipLink,
   type ClipboardContent,
   cn,
   CopyButton,
   focusRingOutsetClass,
   overflowFadeSizeClass,
+  prefersReducedMotion,
   scrollFadeAttributes,
   scrollFadeClass,
   Tooltip,
   useScrollEdges,
 } from '@sim/emcn'
-import { Calendar, Clock, TextQuote } from '@sim/emcn/icons'
+import { Calendar, Clock, Plus, TextQuote } from '@sim/emcn/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual'
 import { useParams } from 'next/navigation'
@@ -36,11 +38,15 @@ import {
   type ChatMessageAttachment,
   ChatMessageAttachments,
 } from '@/components/chat/chat-message-attachments'
+import { JumpToLatest } from '@/components/chat/jump-to-latest'
 import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
+import { TurnStatus } from '@/components/chat/turn-status'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
 import { parseAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
+import { isChatContext } from '@/lib/mothership/chat/context'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
@@ -63,13 +69,16 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { watchLabel } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
-import { JumpToLatest } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
 import {
   prepareCopyableMarkdown,
   toCopyableMarkdown,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/copyable-markdown'
 import { quoteSourceAttributes } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/quote-selection'
 import { nextSizerFloor } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/sizer-floor'
+import {
+  awaitingAnnouncement,
+  turnOutcome,
+} from '@/app/workspace/[workspaceId]/home/components/mothership-chat/turn-announcements'
 import { turnRows } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/turn-rows'
 import { useChatFind } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/use-chat-find'
 import { useQuoteSelection } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/use-quote-selection'
@@ -79,6 +88,7 @@ import {
   type UserInputHandle,
 } from '@/app/workspace/[workspaceId]/home/components/user-input'
 import { UserMessageContent } from '@/app/workspace/[workspaceId]/home/components/user-message-content'
+import { retryOlderMothershipChatMessages } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-chat-older-messages'
 import { useResourceNameRevision } from '@/app/workspace/[workspaceId]/home/hooks/use-tool-resource-titles'
 import {
   fetchWorkspaceResourceRef,
@@ -89,11 +99,13 @@ import type {
   ChatMessageContext,
   ContentBlock,
   FileAttachmentForApi,
+  MothershipResource,
   QueuedMessage,
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
+import { useOlderMessagesStatus } from '@/hooks/queries/mothership-chats'
 import { COMPOSER_PROMPT_PLACEHOLDER } from '@/hooks/use-animated-placeholder'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 import type { ChatContext } from '@/stores/panel'
@@ -111,6 +123,11 @@ interface MothershipChatProps {
   /** Set when the transcript failed to load, which shows a retry in place of messages and composer. */
   onRetryLoad?: () => void
   isRetryingLoad?: boolean
+  /**
+   * Set when the chat was deleted or the viewer lost access, which shows that in place of messages
+   * and composer, with a New chat action: a link, or `onNewChat` on a surface without routes.
+   */
+  chatUnavailable?: { newChatHref: string } | { onNewChat: () => void }
   isLoading?: boolean
   /** Returning false synchronously preserves the composer draft. */
   onComposerSubmit?: MothershipChatProps['onSubmit']
@@ -141,6 +158,8 @@ interface MothershipChatProps {
   onViewSources?: (messageId: string, requestId?: string) => void
   onNavigateToChat?: (chatId: string) => void
   onWorkspaceResourceSelect?: (resource: WorkspaceResourceRef) => void
+  /** Shows a resource in this chat's resource panel, when it has one. */
+  onShowResource?: (resource: MothershipResource) => void
   draftScopeKey?: string
   /** Keeps the live composer mounted when a pending conversation receives its durable ID. */
   composerKey?: string
@@ -230,6 +249,56 @@ const COPILOT_GUTTER_CLASS = { md: 'px-3', sm: 'px-2' } as const
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
+interface InteractionPairing {
+  answers?: string[]
+  credentialSubmission?: CredentialSubmissionPayload
+  /** The user talked past the credential card instead of submitting it. */
+  credentialAbandoned?: boolean
+}
+
+/** The last pairing computed for each assistant message, with the inputs it came from. */
+const pairingCache = new WeakMap<
+  ChatMessage,
+  { answer: ChatMessage | undefined; superseded: boolean; pairing: InteractionPairing | null }
+>()
+
+/**
+ * What an assistant message's question or credential card pairs with: the answers or submission in
+ * the user message after it, or, for a credential card the user talked past, abandonment (the turn
+ * is over, so it collapses to the recap rather than sitting as a live form nobody can complete).
+ * Messages keep their identity across stream flushes, so the result is cached on them and an
+ * unchanged pair returns the same arrays and objects.
+ */
+function pairInteraction(
+  message: ChatMessage,
+  answer: ChatMessage | undefined,
+  superseded: boolean
+): InteractionPairing | null {
+  const cached = pairingCache.get(message)
+  if (cached && cached.answer === answer && cached.superseded === superseded) return cached.pairing
+  const pairing = computeInteractionPairing(message.content, answer?.content, superseded)
+  pairingCache.set(message, { answer, superseded, pairing })
+  return pairing
+}
+
+function computeInteractionPairing(
+  content: string | undefined,
+  answer: string | undefined,
+  superseded: boolean
+): InteractionPairing | null {
+  if (answer && content?.includes('</question>')) {
+    const questions = parseLastQuestionTag(content)
+    const answers = questions ? parseQuestionAnswerMessage(questions, answer) : null
+    if (answers) return { answers }
+  }
+  if (!content?.includes('</credential>')) return null
+  const credentials = parseLastCredentialTag(content)
+  const credentialSubmission =
+    answer && credentials ? parseCredentialSubmissionProgress(credentials, answer) : null
+  if (credentialSubmission) return { credentialSubmission }
+  return superseded ? { credentialAbandoned: true } : null
+}
+
 interface UserMessageRowProps {
   content: string
   contexts?: ChatMessageContext[]
@@ -305,10 +374,10 @@ const AutomatedTurnRow = memo(function AutomatedTurnRow({
   )
   return (
     <div className={rowClassName}>
-      <div className='flex items-center gap-2 text-caption leading-4.5 text-[var(--text-muted)]'>
-        <Icon className='size-3.5 text-[var(--text-icon)]' />
+      <h2 className='flex items-center gap-2 text-caption leading-4.5 text-[var(--text-muted)]'>
+        <Icon aria-hidden className='size-3.5 text-[var(--text-icon)]' />
         {label}
-      </div>
+      </h2>
       {note ? (
         <Tooltip.Root>
           <Tooltip.Trigger asChild>{bubble}</Tooltip.Trigger>
@@ -336,6 +405,7 @@ const UserMessageRow = memo(function UserMessageRow({
   const quotes = contexts?.filter(isSentQuote) ?? []
   return (
     <div className={cn(rowClassName, !content && rowGapClassName)}>
+      <h2 className='sr-only'>You said</h2>
       {quotes.map((quote) => {
         const canShowSource = messageIndexById.has(quote.sourceMessageId)
         return (
@@ -371,12 +441,7 @@ const UserMessageRow = memo(function UserMessageRow({
           answer's actions. The button overflows the lane, invisible until hover or focus. */}
       {content && (
         <div className='flex h-4 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
-          <CopyButton
-            value={content}
-            label='Copy message'
-            size='md'
-            className='pointer-coarse:size-11'
-          />
+          <CopyButton value={content} label='Copy message' size='md' edge='end' />
         </div>
       )}
     </div>
@@ -399,6 +464,8 @@ interface AssistantMessageRowProps {
   rowClassName: string
   onOptionSelect?: (id: string) => void
   onAnimatingChange?: (animating: boolean) => void
+  /** Resends the turn's question; the latest turn passes it, shown only when the turn failed. */
+  onRetry?: () => void
 }
 
 const AssistantMessageRow = memo(function AssistantMessageRow({
@@ -414,6 +481,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   rowClassName,
   onOptionSelect,
   onAnimatingChange,
+  onRetry,
 }: AssistantMessageRowProps) {
   const hasActionReview = useHasAssistantActionReview()
   useCustomBlockOverlayVersion()
@@ -421,24 +489,19 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   const blocks = message.contentBlocks ?? EMPTY_BLOCKS
   const hasAnyBlocks = blocks.length > 0
   const trimmedContent = message.content?.trim() ?? ''
-
-  const [phase, setPhase] = useState<MessagePhase>(isStreaming ? 'streaming' : 'settled')
   const [dismissedQuestionTag, setDismissedQuestionTag] = useState<string | null>(null)
 
   const onAnimatingChangeRef = useRef(onAnimatingChange)
   onAnimatingChangeRef.current = onAnimatingChange
-  useEffect(() => {
+  const handlePhaseChange = useCallback((phase: MessagePhase) => {
     onAnimatingChangeRef.current?.(phase !== 'settled')
-  }, [phase])
+  }, [])
 
-  const getCopyContent = useCallback(
+  const copyText = useMemo(
     () => getOrchestratorMessageText(blocks, message.content),
     [blocks, message.content]
   )
-  const hasRenderableAssistant = assistantMessageHasRenderableContent(blocks, message.content ?? '')
-  if (!hasRenderableAssistant && !trimmedContent && !isStreaming) {
-    return null
-  }
+  const getCopyContent = useCallback(() => copyText, [copyText])
 
   // A trailing question or credential card replaces the copy/thumbs row while
   // active or answered. A question's raw tag is its dismissal identity so a
@@ -457,9 +520,9 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
     ? trimmedContent.slice(trimmedContent.lastIndexOf('<question>'))
     : null
   const questionDismissed = questionTag !== null && dismissedQuestionTag === questionTag
-  const handleQuestionDismiss = () => {
+  const handleQuestionDismiss = useCallback(() => {
     if (questionTag) setDismissedQuestionTag(questionTag)
-  }
+  }, [questionTag])
   // Settle timing lives in MessageContent (the actions take the thinking
   // slot's place in the same render), so eligibility here is phase-free:
   // `phase: 'settled'` asks the helper "would a settled turn show them?".
@@ -471,6 +534,33 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
       endsWithInteraction: endsWithQuestion || showsCredentialCard,
       questionDismissed,
     })
+  const actions = useMemo(
+    () =>
+      actionsEligible ? (
+        <MessageActions
+          content={message.content}
+          getCopyContent={getCopyContent}
+          hasCopyContent={Boolean(copyText.trim())}
+          prepareContentForCopy={prepareContentForCopy}
+          userQuery={precedingUserContent}
+          messageId={message.id}
+        />
+      ) : undefined,
+    [
+      actionsEligible,
+      message.content,
+      message.id,
+      getCopyContent,
+      copyText,
+      prepareContentForCopy,
+      precedingUserContent,
+    ]
+  )
+
+  const hasRenderableAssistant = assistantMessageHasRenderableContent(blocks, message.content ?? '')
+  if (!hasRenderableAssistant && !trimmedContent && !isStreaming) {
+    return null
+  }
 
   /** Match the 16px prose/card gap when the card is the message's last visible content. */
   const showsInteractionCard =
@@ -478,6 +568,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
 
   return (
     <div className={cn(rowClassName, showsInteractionCard && 'pb-4')}>
+      <h2 className='sr-only'>Sim said</h2>
       <MessageContent
         messageId={message.id}
         imageRequestId={message.requestId}
@@ -492,66 +583,13 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
         credentialAbandoned={credentialAbandoned}
         onOptionSelect={onOptionSelect}
         onQuestionDismiss={handleQuestionDismiss}
-        onPhaseChange={setPhase}
-        actions={
-          actionsEligible ? (
-            <MessageActions
-              content={message.content}
-              getCopyContent={getCopyContent}
-              hasCopyContent={Boolean(getOrchestratorMessageText(blocks, message.content).trim())}
-              prepareContentForCopy={prepareContentForCopy}
-              userQuery={precedingUserContent}
-              messageId={message.id}
-            />
-          ) : undefined
-        }
+        onPhaseChange={handlePhaseChange}
+        onRetry={onRetry}
+        actions={actions}
       />
     </div>
   )
 })
-
-type TurnAnnouncement =
-  { phase: 'quiet' } | { phase: 'responding' } | { phase: 'ended'; messageId?: string }
-
-/** A finished turn's outcome. A failure says nothing here: its notification already speaks. */
-function turnOutcome(message: ChatMessage | undefined): string {
-  if (message?.role !== 'assistant') return ''
-  const blocks = message.contentBlocks ?? EMPTY_BLOCKS
-  if (blocks.at(-1)?.type === 'stopped') return 'Response stopped'
-  return assistantMessageHasRenderableContent(blocks, message.content ?? '') ? 'Sim replied' : ''
-}
-
-interface TurnStatusProps {
-  isSending: boolean
-  lastMessage: ChatMessage | undefined
-}
-
-/**
- * The chat's one status region. It is mounted empty and only speaks on a turn's start and end, so
- * a screen reader hears when Sim starts responding and how the turn ended, never the streamed
- * text. The outcome is read from the live last message, because a stop marks it a render later.
- */
-function TurnStatus({ isSending, lastMessage }: TurnStatusProps) {
-  const [wasSending, setWasSending] = useState(isSending)
-  const [announcement, setAnnouncement] = useState<TurnAnnouncement>({ phase: 'quiet' })
-  if (isSending !== wasSending) {
-    setWasSending(isSending)
-    setAnnouncement(
-      isSending ? { phase: 'responding' } : { phase: 'ended', messageId: lastMessage?.id }
-    )
-  }
-  const text =
-    announcement.phase === 'responding'
-      ? 'Sim is responding'
-      : announcement.phase === 'ended' && announcement.messageId === lastMessage?.id
-        ? turnOutcome(lastMessage)
-        : ''
-  return (
-    <div role='status' className='sr-only'>
-      {text}
-    </div>
-  )
-}
 
 export function MothershipChat({
   SearchConnectionComponent,
@@ -564,6 +602,7 @@ export function MothershipChat({
   isSending,
   onRetryLoad,
   isRetryingLoad = false,
+  chatUnavailable,
   isLoading = false,
   onSubmit,
   onComposerSubmit,
@@ -583,6 +622,7 @@ export function MothershipChat({
   onViewSources,
   onNavigateToChat,
   onWorkspaceResourceSelect,
+  onShowResource,
   draftScopeKey,
   composerKey,
   fileDropTarget,
@@ -596,10 +636,13 @@ export function MothershipChat({
   className,
 }: MothershipChatProps) {
   const queryClient = useQueryClient()
+  const { hasEditRole } = useUserPermissionsContext()
+  const olderMessagesStatus = useOlderMessagesStatus(chatId)
   const styles = LAYOUT_STYLES[layout]
   const gutterClass = layout === 'copilot-view' && COPILOT_GUTTER_CLASS[gutter]
   /** The deferred list may still end in the previous turn when a new send starts. */
-  const streamingMessageId = isSending ? messagesProp.at(-1)?.id : undefined
+  const liveLastMessage = messagesProp.at(-1)
+  const streamingMessageId = isSending ? liveLastMessage?.id : undefined
   /**
    * Defer the streamed message list so its re-render (virtualizer + rows) is
    * low-priority: React yields it to urgent interactions (dragging/panning the
@@ -695,13 +738,14 @@ export function MothershipChat({
           floorDrainRafRef.current = 0
           return
         }
-        // Instant-clear only when the whole remaining debt sits BELOW the
-        // viewport (debt ≤ distance-from-bottom) — then the shrink is
-        // invisible. A merely-unpinned viewport with debt larger than its
-        // slack would still clamp, so it keeps the eased drain instead.
+        // Instant-clear when the whole remaining debt sits BELOW the
+        // viewport (debt ≤ distance-from-bottom), where the shrink is
+        // invisible, or under reduced motion. A merely-unpinned viewport with
+        // debt larger than its slack would still clamp, so it keeps the eased
+        // drain instead.
         const distance = el.scrollHeight - el.scrollTop - el.clientHeight
         const debt = current - target
-        if (debt <= 1 || debt <= distance) {
+        if (debt <= 1 || debt <= distance || prefersReducedMotion()) {
           sizerFloorAppliedRef.current = 0
           floorDrainRafRef.current = 0
           sizer.style.minHeight = ''
@@ -756,7 +800,7 @@ export function MothershipChat({
   })
 
   const hasMessages = messages.length > 0
-  const showsLoadError = Boolean(onRetryLoad) && !hasMessages
+  const showsLoadError = Boolean(onRetryLoad || chatUnavailable) && !hasMessages
   const scrollEdges = useScrollEdges(scrollElementRef, {
     contentRef: sizerRef,
     enabled: (!isLoading && !showsLoadError) || hasMessages,
@@ -771,11 +815,9 @@ export function MothershipChat({
    * Pairs each assistant question/credential card with the user message that
    * completed it. The paired user message is hidden — the answered card IS the
    * user turn — and the assistant row renders a recap both live and on reload.
-   *
-   * A credential card the user talked past instead of submitting is marked
-   * abandoned: the turn is over, so it collapses to the same recap (every row
-   * it has no progress for reads "Skipped") rather than sitting in the
-   * transcript as a live form nobody can complete anymore.
+   * Each pairing is cached on its message objects (see {@link pairInteraction}),
+   * so a stream flush neither re-parses answered cards nor hands their rows new
+   * props.
    */
   const interactionPairing = useMemo(() => {
     const answersByIndex: Array<string[] | undefined> = []
@@ -790,32 +832,17 @@ export function MothershipChat({
       if (message.role !== 'assistant') continue
       // Check the surrounding user turns BEFORE scanning content: a pairing
       // needs an answering message and abandonment needs a later one, and this
-      // skips the O(content) `includes` scan over the still-growing streaming
-      // message (always the last row) on every snapshot flush.
+      // skips the still-growing streaming message (always the last row).
       const next = messages[index + 1]
-      const answer = next?.role === 'user' && next.content ? next.content : null
+      const answer = next?.role === 'user' && next.content ? next : undefined
       const superseded = index < lastUserIndex
       if (!answer && !superseded) continue
-      if (answer && message.content?.includes('</question>')) {
-        const questions = parseLastQuestionTag(message.content)
-        const answers = questions ? parseQuestionAnswerMessage(questions, answer) : null
-        if (answers) {
-          answersByIndex[index] = answers
-          hiddenUserByIndex[index + 1] = true
-          continue
-        }
-      }
-      if (message.content?.includes('</credential>')) {
-        const credentials = parseLastCredentialTag(message.content)
-        const submission =
-          answer && credentials ? parseCredentialSubmissionProgress(credentials, answer) : null
-        if (submission) {
-          credentialSubmissionByIndex[index] = submission
-          hiddenUserByIndex[index + 1] = true
-        } else if (superseded) {
-          credentialAbandonedByIndex[index] = true
-        }
-      }
+      const pairing = pairInteraction(message, answer, superseded)
+      if (!pairing) continue
+      answersByIndex[index] = pairing.answers
+      credentialSubmissionByIndex[index] = pairing.credentialSubmission
+      credentialAbandonedByIndex[index] = pairing.credentialAbandoned
+      if (pairing.answers || pairing.credentialSubmission) hiddenUserByIndex[index + 1] = true
     }
     return {
       answersByIndex,
@@ -835,9 +862,12 @@ export function MothershipChat({
   }
   const lastIndex = messages.length - 1
   const lastRowKey = lastIndex >= 0 ? rowKeyByIndex[lastIndex] : undefined
-  useEffect(() => {
+  /** A new last row starts settled; it reports its own animation once it mounts. */
+  const [animatingRowKey, setAnimatingRowKey] = useState(lastRowKey)
+  if (animatingRowKey !== lastRowKey) {
+    setAnimatingRowKey(lastRowKey)
     setLastRowAnimating(false)
-  }, [lastRowKey])
+  }
 
   const rangeExtractor = useCallback(
     (range: Range) => {
@@ -988,6 +1018,21 @@ export function MothershipChat({
     onSubmitRef.current(id)
   }, [])
 
+  /** The question that started the latest turn, which `Try again` sends again. */
+  const retryQuestion = precedingUserByIndex[messages.length - 1]
+  const retryQuestionRef = useRef(retryQuestion)
+  retryQuestionRef.current = retryQuestion
+  const retryLatestTurn = useCallback(() => {
+    const question = retryQuestionRef.current
+    if (!question) return
+    onSubmitRef.current(
+      question.content,
+      question.fileAttachments,
+      question.contexts?.filter(isChatContext)
+    )
+  }, [])
+  const canRetryLatestTurn = !isSending && Boolean(retryQuestion) && !retryQuestion?.origin
+
   const handleSendQueuedHead = useCallback(() => {
     /** The first Enter can enqueue before this component has rendered the new queue. */
     void onSendQueuedMessage()
@@ -1137,6 +1182,7 @@ export function MothershipChat({
       onViewSources={onViewSources}
       onNavigateToChat={onNavigateToChat}
       onWorkspaceResourceSelect={onWorkspaceResourceSelect}
+      onShowResource={onShowResource}
     >
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- catches the find shortcuts as they bubble from anywhere in the chat */}
       <div
@@ -1152,7 +1198,16 @@ export function MothershipChat({
           className
         )}
       >
-        <TurnStatus isSending={isSending} lastMessage={messagesProp.at(-1)} />
+        <TurnStatus
+          isResponding={isSending}
+          lastMessageId={liveLastMessage?.id}
+          outcome={turnOutcome(liveLastMessage)}
+          awaiting={awaitingAnnouncement(
+            liveLastMessage,
+            hasEditRole,
+            precedingUserByIndex[messages.length - 1]?.requestMode
+          )}
+        />
         {find.isOpen && (
           <FindBar
             ariaLabel='Find in chat'
@@ -1181,18 +1236,31 @@ export function MothershipChat({
             scrollFadeClass,
             overflowFadeSizeClass
           )}
-          /* Under a header row the thread clips at the header and fades only at the composer. */
-          {...scrollFadeAttributes(
-            layout === 'mothership-view' && !reserveResourceHeader
-              ? { ...scrollEdges, top: false }
-              : scrollEdges
-          )}
+          {...scrollFadeAttributes(scrollEdges)}
+          role='region'
+          aria-label='Messages'
           onCopy={handleCopy}
         >
           {isLoading && !hasMessages ? (
             <div className='flex h-full'>
               <LoadingStatus>Loading chat…</LoadingStatus>
             </div>
+          ) : chatUnavailable && showsLoadError ? (
+            <EmptyState
+              title='This chat is unavailable'
+              inset='page'
+              action={
+                'onNewChat' in chatUnavailable ? (
+                  <Chip leftIcon={Plus} onClick={chatUnavailable.onNewChat}>
+                    New chat
+                  </Chip>
+                ) : (
+                  <ChipLink href={chatUnavailable.newChatHref} leftIcon={Plus}>
+                    New chat
+                  </ChipLink>
+                )
+              }
+            />
           ) : onRetryLoad && showsLoadError ? (
             <ResourceLoadError
               message="Couldn't load chat"
@@ -1231,6 +1299,20 @@ export function MothershipChat({
                     className='absolute left-0 w-full'
                     style={{ top: virtualItem.start }}
                   >
+                    {index === 0 && olderMessagesStatus && chatId && (
+                      <div className={cn('flex justify-center', styles.rowGap)}>
+                        {olderMessagesStatus === 'loading' ? (
+                          <LoadingStatus inline>Loading earlier messages…</LoadingStatus>
+                        ) : (
+                          <ResourceLoadError
+                            inline
+                            message="Couldn't load earlier messages"
+                            onRetry={() => retryOlderMothershipChatMessages(queryClient, chatId)}
+                            isRetrying={false}
+                          />
+                        )}
+                      </div>
+                    )}
                     <AssistantActionReviewMessage
                       messageId={msg.id}
                       mountedMessageIds={
@@ -1278,6 +1360,7 @@ export function MothershipChat({
                           rowClassName={cn(styles.assistantRow, styles.rowGap)}
                           onOptionSelect={isLast ? stableOnOptionSelect : undefined}
                           onAnimatingChange={isLast ? setLastRowAnimating : undefined}
+                          onRetry={isLast && canRetryLatestTurn ? retryLatestTurn : undefined}
                         />
                       )}
                     </AssistantActionReviewMessage>

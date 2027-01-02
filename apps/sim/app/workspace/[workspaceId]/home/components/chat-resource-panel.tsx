@@ -1,6 +1,6 @@
 'use client'
 
-import { lazy, type ReactNode, Suspense, useCallback, useRef } from 'react'
+import { lazy, type ReactNode, Suspense, useCallback, useLayoutEffect, useRef } from 'react'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { waitForUserReason } from '@/lib/mothership/tools/wait-for-user'
@@ -38,14 +38,16 @@ interface ChatResourcePanelProps {
   panel: ReturnType<typeof useChatResourcePanel>
   children: ReactNode
   header?: ReactNode
+  headerEnd?: ReactNode
   onSummarize?: (message: string, filters: WorkspaceSearchFilters) => void
 }
 
 /**
- * Shared resource panel chrome for workspace and organization chat. Opening or closing the panel
- * by hand moves focus with it: into the panel's first control, and back to the opener. While the
- * panel covers the conversation, the agent's wait on the user (a sign-in in its browser) shows
- * above it, so its Done stays reachable.
+ * Shared resource panel chrome for workspace and organization chat. Opening the panel by hand moves
+ * focus into its first control; however the panel closes (its close, its last tab closing), focus
+ * inside it returns to the opener, or the composer where there is none. While the panel covers the
+ * conversation, the agent's wait on the user (a sign-in in its browser) shows above it, so its Done
+ * stays reachable.
  */
 export function ChatResourcePanel({
   workspaceId,
@@ -55,6 +57,7 @@ export function ChatResourcePanel({
   panel,
   children,
   header,
+  headerEnd,
   onSummarize,
 }: ChatResourcePanelProps) {
   useBrowserTabResources(panel.desktopTabResourceOptions)
@@ -104,13 +107,30 @@ export function ChatResourcePanel({
         ?.focus()
     })
   }
-  const closeFromUser = useCallback(() => {
-    closePanel()
-    // Without an opener (nothing the panel can hold), focus returns to the composer.
-    requestAnimationFrame(() =>
-      (openerRef.current ?? chatAreaElementRef.current?.querySelector('textarea'))?.focus()
-    )
-  }, [closePanel])
+  const wasCollapsedRef = useRef(isResourceCollapsed)
+  /**
+   * Runs as the panel closes, before the browser moves focus out of the now inert panel to the
+   * page itself. Focus already on the page counts as the panel's, since closing the last tab removes
+   * the focused control before this runs, but goes only to the opener.
+   */
+  useLayoutEffect(() => {
+    const wasCollapsed = wasCollapsedRef.current
+    wasCollapsedRef.current = isResourceCollapsed
+    if (!isResourceCollapsed || wasCollapsed) return
+    const chatAreaElement = chatAreaElementRef.current
+    const panelElement = chatAreaElement?.querySelector('[data-mothership-panel]')
+    const focused = document.activeElement
+    const focusWasLost = !focused || focused === document.body
+    if (!focusWasLost && !panelElement?.contains(focused)) return
+    const opener = openerRef.current
+    if (opener && opener.getClientRects().length > 0) {
+      opener.focus()
+      return
+    }
+    // Lost focus may not have been in the panel (a chat switch), so it never raises a keyboard.
+    if (focusWasLost) return
+    chatAreaElement?.querySelector<HTMLElement>('textarea:not([data-mothership-panel] *)')?.focus()
+  }, [isResourceCollapsed])
   const summarize = useCallback(
     (message: string, filters: WorkspaceSearchFilters) => {
       if (onSummarize) onSummarize(message, filters)
@@ -122,8 +142,10 @@ export function ChatResourcePanel({
     <ChatPanelLayout
       ref={chatArea}
       header={header}
+      headerEnd={headerEnd}
       collapsed={isResourceCollapsed}
       fullscreen={isPanelFullscreen}
+      covered={!togglePanelFullscreen}
       empty={resources.length === 0}
       activityCount={resourceActivityIds.size}
       onOpen={resources.length > 0 || allowBuildControls ? openFromUser : undefined}
@@ -149,7 +171,7 @@ export function ChatResourcePanel({
               isCollapsed={isResourceCollapsed}
               isFullscreen={isPanelFullscreen}
               onToggleFullscreen={togglePanelFullscreen}
-              onClose={closeFromUser}
+              onClose={closePanel}
               previewSession={previewSession}
               isAgentResponding={isSending}
               onSummarize={summarize}

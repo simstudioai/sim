@@ -40,9 +40,12 @@ function renderToken(part: string, key: number): ReactNode {
   }
   if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) {
     return (
-      <span key={key} className='font-mono text-caption'>
+      <code
+        key={key}
+        className='rounded-sm bg-[var(--code-bg)] box-decoration-clone px-1 py-px font-mono text-control'
+      >
         {part.slice(1, -1)}
-      </span>
+      </code>
     )
   }
   if (part.length > 2 && part.startsWith('*') && part.endsWith('*')) {

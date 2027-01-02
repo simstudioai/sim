@@ -617,8 +617,8 @@ const api: SimDesktopApi = {
       ipcRenderer.invoke('terminal:scrollback', terminalId, scopeId),
     clearScrollback: (terminalId: string, scopeId: string): Promise<boolean> =>
       ipcRenderer.invoke('terminal:clear-scrollback', terminalId, scopeId),
-    setFocused: (focused: boolean, scopeId: string): void => {
-      ipcRenderer.send('terminal:focused', focused, scopeId)
+    setFocused: (focused: boolean, scopeId: string, shellFocused?: boolean): void => {
+      ipcRenderer.send('terminal:focused', focused, scopeId, shellFocused === true)
     },
     setVisible: (visible: boolean, scopeId: string): void => {
       ipcRenderer.send('terminal:visible', visible, scopeId)
@@ -641,8 +641,10 @@ const api: SimDesktopApi = {
       }
     },
     onShortcutCommand: (
-      callback: (command: TerminalShortcutCommand, scopeId: string, terminalId?: string) => void
+      callback: (command: TerminalShortcutCommand, scopeId: string, terminalId?: string) => void,
+      handles?: readonly TerminalShortcutCommand[]
     ): (() => void) => {
+      if (handles) ipcRenderer.send('terminal:handles-commands', [...handles])
       const listener = (
         _event: unknown,
         command: TerminalShortcutCommand,

@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from '@sim/emcn'
+
 /**
  * Fraction of the remaining gap to close per frame while chasing the bottom —
  * an exponential glide (originating in the subagent viewport's stick-to-bottom,
@@ -39,8 +41,8 @@ export interface SmoothBottomChaseHandle {
 /**
  * Eased stick-to-bottom chase over any scrollable target (a DOM element or an
  * editor API like Monaco's). Each frame closes {@link SMOOTH_CHASE_RATE} of the
- * remaining gap and self-parks at {@link CHASE_REST_GAP}; content growth
- * restarts it via `kick()`.
+ * remaining gap (the whole gap under reduced motion) and self-parks at
+ * {@link CHASE_REST_GAP}; content growth restarts it via `kick()`.
  *
  * Self-interrupting: chase writes only ever move the offset down, and content
  * growth leaves it where the last write put it — so an offset that moved UP
@@ -102,7 +104,7 @@ export function createSmoothBottomChase(
       raf = requestAnimationFrame(step)
       return
     }
-    target.setTop(top + Math.max(1, gap * SMOOTH_CHASE_RATE))
+    target.setTop(prefersReducedMotion() ? bottomTop : top + Math.max(1, gap * SMOOTH_CHASE_RATE))
     // A synchronous side-effect of `setTop` may have called `cancel()`; honor
     // it instead of re-queuing over it.
     if (raf === null) return

@@ -5,6 +5,7 @@ import { cn } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useTheme } from 'next-themes'
 import '@sim/emcn/components/code/code.css'
+import { MermaidSourcePreview, useMermaidRender } from '@/components/mermaid/mermaid-diagram'
 import {
   SIM_ARTIFACT_SHELL,
   SIM_ARTIFACT_STYLESHEET,
@@ -24,7 +25,6 @@ import {
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/csv-grid-preview'
 import type { CsvImportFileDescriptor } from '@/app/workspace/[workspaceId]/files/components/file-viewer/csv-import'
 import { resolvePreviewType } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
-import { MermaidDiagram } from '@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram'
 import {
   PreviewError,
   previewFailureReason,
@@ -449,14 +449,20 @@ function SvgPreview({ content }: { content: string }) {
 }
 
 function MermaidFilePreview({ content, isStreaming }: { content: string; isStreaming?: boolean }) {
+  const { svg, error, isRendering, renderKey } = useMermaidRender(content, Boolean(isStreaming))
   return (
     <div className='min-h-0 flex-1 overflow-auto p-6'>
-      <MermaidDiagram
-        definition={content}
-        isStreaming={isStreaming}
-        zoomable
-        zoomClassName='h-full rounded-lg'
-      />
+      {error ? (
+        <MermaidSourcePreview definition={content} isRendering={false} error={error} />
+      ) : svg ? (
+        <ZoomablePreview className='h-full rounded-lg' initialScale='fit' resetKey={renderKey}>
+          <div dangerouslySetInnerHTML={{ __html: svg }} />
+        </ZoomablePreview>
+      ) : isStreaming ? (
+        <MermaidSourcePreview definition={content} isRendering={isRendering} />
+      ) : (
+        <PreviewLoadingFrame className='h-full' />
+      )}
     </div>
   )
 }
