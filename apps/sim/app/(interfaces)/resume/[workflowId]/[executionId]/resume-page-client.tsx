@@ -757,6 +757,7 @@ export default function ResumeExecutionPage({
         <div className='mb-8 flex items-center justify-between gap-4'>
           <h1 className={pageHeadingClassName}>Paused run</h1>
           <Chip
+            edge='end'
             onClick={handleRefreshExecution}
             disabled={refreshingExecution}
             leftAdornment={
