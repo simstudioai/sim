@@ -35,9 +35,11 @@ import { resolveToolDisplay } from '@/lib/mothership/tools/client/store-utils'
 import { ClientToolCallState } from '@/lib/mothership/tools/client/tool-call-state'
 import {
   getToolDisplayTitle,
+  getToolResultTitle,
   getToolStatusDisplayTitle,
   humanizeToolName,
   normalizeToolActivityDescription,
+  SUBAGENT_LABELS,
 } from '@/lib/mothership/tools/display'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import {
@@ -68,7 +70,6 @@ import type {
   OptionItem,
   ToolCallData,
 } from '@/app/workspace/[workspaceId]/home/types'
-import { SUBAGENT_LABELS } from '@/app/workspace/[workspaceId]/home/types'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import type { AgentGroupItem } from './components'
 import { AgentGroup, ChatContent, SuggestedFollowUps } from './components'
@@ -286,6 +287,10 @@ function mapToolStatusToClientState(
 }
 
 function getOverrideDisplayTitle(tc: NonNullable<ContentBlock['toolCall']>): string | undefined {
+  if (tc.status === 'success') {
+    const resultTitle = getToolResultTitle(tc.name, tc.params, tc.result?.output)
+    if (resultTitle) return resultTitle
+  }
   if (tc.name === ReadTool.id || tc.name === 'respond' || tc.name.endsWith('_respond')) {
     return resolveToolDisplay(tc.name, mapToolStatusToClientState(tc.status), tc.params)?.text
   }

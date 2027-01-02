@@ -1024,6 +1024,21 @@ describe('ui-internal-terms', () => {
     expect(lines(COMPONENT, source, 'ui-internal-terms')).toEqual([1, 2, 3, 4])
   })
 
+  it("reads the chat's tool titles and agent labels, which the transcript shows", () => {
+    const source = [
+      "const SUBAGENT_LABELS = { superagent: 'Superagent' }",
+      "const TOOL_TITLES = { query_logs: 'Reading execution trace' }",
+      "function terminalTitle() { return 'Orchestrating agents' }",
+    ].join('\n')
+    for (const path of [
+      'apps/sim/lib/mothership/tools/display.ts',
+      'apps/sim/lib/mothership/tools/activity.ts',
+      'apps/sim/lib/mothership/tools/cli-tool-display.ts',
+    ]) {
+      expect(lines(path, source, 'ui-internal-terms')).toEqual([1, 2, 3])
+    }
+  })
+
   it('reads product copy and emcn: not lib, API routes or tests', () => {
     const copy = "const a = { description: 'Routed by the orchestrator' }"
     expect(hits('apps/sim/hooks/use-chat.ts', copy, 'ui-internal-terms')).toHaveLength(1)
@@ -1601,5 +1616,32 @@ describe('busy-reason-literal', () => {
         'busy-reason-literal'
       )
     ).toEqual([])
+  })
+})
+
+describe('ui-sentence-case', () => {
+  const DISPLAY = 'apps/sim/lib/mothership/tools/display.ts'
+
+  it("flags a title-cased word in the chat's tool titles and agent labels", () => {
+    const source = [
+      "const SUBAGENT_LABELS = { workflow: 'Workflow Agent' }",
+      "const CLI_TOOL_TITLES = { cli_x: 'Listing Custom Tools' }",
+      'function runTitle(name: string) { return `Running ${name} in Fast Mode` }',
+    ].join('\n')
+    expect(lines(DISPLAY, source, 'ui-sentence-case')).toEqual([1, 2, 3])
+  })
+
+  it('allows acronyms, allow-listed product names and interpolated names', () => {
+    const source = [
+      "const SUBAGENT_LABELS = { workflow: 'Workflow agent', mcp: 'Listing MCP servers' }",
+      "const TOOL_TITLES = { docs: 'Searching Sim docs', bot: 'Connecting Slack bot' }",
+      'function readTitle(name: string) { return `Reading ${name} guidance` }',
+    ].join('\n')
+    expect(hits(DISPLAY, source, 'ui-sentence-case')).toEqual([])
+  })
+
+  it('reads only the chat title modules', () => {
+    const source = "const SUBAGENT_LABELS = { workflow: 'Workflow Agent' }"
+    expect(hits('apps/sim/lib/x/y.ts', source, 'ui-sentence-case')).toEqual([])
   })
 })
