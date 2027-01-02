@@ -25,7 +25,6 @@ import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 interface SettingsIdentitySectionProps {
   /** What is named, lowercase: `workspace` or `organization`. */
   noun: 'workspace' | 'organization'
-  /** The name as the server last read it. */
   name: string
   logoUrl?: string | null
   /** Admins change the logo and name; everyone else sees both read-only. */
@@ -36,11 +35,7 @@ interface SettingsIdentitySectionProps {
   onRename: (name: string) => Promise<unknown>
 }
 
-/**
- * The logo and name rows a workspace's and an organization's General settings share. A saved name
- * shows at once and stays until the server reads a different one, so the old name never flashes
- * back while the refetch lands.
- */
+/** The logo and name rows a workspace's and an organization's General settings share. */
 export function SettingsIdentitySection({
   noun,
   name,
@@ -52,11 +47,8 @@ export function SettingsIdentitySection({
 }: SettingsIdentitySectionProps) {
   const logoInputRef = useRef<HTMLInputElement>(null)
   const [isRenameOpen, setIsRenameOpen] = useState(false)
-  const [savedName, setSavedName] = useState<{ name: string; replaced: string } | null>(null)
-  const shownName = savedName && savedName.replaced === name ? savedName.name : name
-
-  const initial = noun === 'workspace' ? getWorkspaceInitial(shownName) : avatarInitial(shownName)
-  const logo = <IdentityTile size='lg' initial={initial} logoUrl={logoUrl} alt={shownName} />
+  const initial = noun === 'workspace' ? getWorkspaceInitial(name) : avatarInitial(name)
+  const logo = <IdentityTile size='lg' initial={initial} logoUrl={logoUrl} alt={name} />
 
   return (
     <>
@@ -117,14 +109,14 @@ export function SettingsIdentitySection({
             <Chip
               variant='border-shadow'
               rightIcon={Pencil}
-              aria-label={`Rename ${noun}: ${shownName}`}
+              aria-label={`Rename ${noun}: ${name}`}
               onClick={() => setIsRenameOpen(true)}
             >
-              <span className='block max-w-60 truncate'>{shownName}</span>
+              <span className='block max-w-60 truncate'>{name}</span>
             </Chip>
           ) : (
             <OverflowText
-              label={shownName}
+              label={name}
               className='block max-w-[min(28rem,100cqw)] text-sm text-[var(--text-primary)]'
             />
           )}
@@ -137,11 +129,8 @@ export function SettingsIdentitySection({
           errorFallback={`Couldn't rename ${noun}`}
           open={isRenameOpen}
           onOpenChange={setIsRenameOpen}
-          currentName={shownName}
-          onSave={async (next) => {
-            await onRename(next)
-            setSavedName({ name: next, replaced: name })
-          }}
+          currentName={name}
+          onSave={onRename}
         />
       )}
     </>

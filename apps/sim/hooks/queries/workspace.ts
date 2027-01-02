@@ -23,6 +23,7 @@ import {
   recordWorkspaceVisitContract,
   updateWorkspaceContract,
   type WorkspaceCreationPolicy,
+  type WorkspaceHostContext,
   type WorkspaceMember,
   type WorkspacePermissions,
   type WorkspaceQueryScope,
@@ -383,8 +384,9 @@ type UpdateWorkspaceParams = { workspaceId: string } & Pick<
 >
 
 /**
- * Updates a workspace's name or logo, or re-allows personal API keys it refuses.
- * Invalidates both the workspace list and the specific workspace detail cache.
+ * Updates a workspace's name or logo, or re-allows personal API keys it refuses. A saved name is
+ * written into the workspace lists and host context at once, so the old name never shows while
+ * the refetch lands; every identity read is then invalidated.
  */
 export function useUpdateWorkspace() {
   const queryClient = useQueryClient()
@@ -393,6 +395,24 @@ export function useUpdateWorkspace() {
     mutationFn: async ({ workspaceId, ...updates }: UpdateWorkspaceParams) => {
       const body = updates.name !== undefined ? { ...updates, name: updates.name.trim() } : updates
       return requestJson(updateWorkspaceContract, { params: { id: workspaceId }, body })
+    },
+    onSuccess: (data, variables) => {
+      if (variables.name === undefined) return
+      const { name } = data.workspace
+      queryClient.setQueriesData<WorkspacesResponse>({ queryKey: workspaceKeys.lists() }, (old) =>
+        old
+          ? {
+              ...old,
+              workspaces: old.workspaces.map((w) =>
+                w.id === variables.workspaceId ? { ...w, name } : w
+              ),
+            }
+          : old
+      )
+      queryClient.setQueryData<WorkspaceHostContext>(
+        workspaceHostKeys.detail(variables.workspaceId),
+        (old) => (old ? { ...old, workspace: { ...old.workspace, name } } : old)
+      )
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceIdentity(queryClient, variables.workspaceId)
