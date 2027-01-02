@@ -283,7 +283,12 @@ function SnowflakeAccountForm({
     : AUTH_OPTIONS.filter((option) => option.value !== 'workload_identity')
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={`${action} Snowflake connection`}>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle={`${action} Snowflake connection`}
+      dismissDisabled={isPending}
+    >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={close}>
         {action} Snowflake connection
       </ChipModalHeader>

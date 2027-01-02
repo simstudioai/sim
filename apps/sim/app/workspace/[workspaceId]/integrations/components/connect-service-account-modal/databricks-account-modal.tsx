@@ -141,7 +141,12 @@ function DatabricksAccountForm({
     : AUTH_OPTIONS.filter((option) => option.value !== 'oidc_federation')
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={`${action} Databricks connection`}>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle={`${action} Databricks connection`}
+      dismissDisabled={isPending}
+    >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         {action} Databricks connection
       </ChipModalHeader>

@@ -297,6 +297,7 @@ function ClientCredentialAccountModalForm({
       open={open}
       onOpenChange={onOpenChange}
       srTitle={`${actionLabel} ${serviceName} ${descriptor.connectNoun}`}
+      dismissDisabled={isPending}
     >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         {actionLabel} {serviceName} {descriptor.connectNoun}

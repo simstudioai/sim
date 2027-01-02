@@ -50,7 +50,12 @@ export function SaveViewModal({
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={title}>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle={title}
+      dismissDisabled={isSubmitting}
+    >
       <ChipModalHeader onClose={() => onOpenChange(false)}>{title}</ChipModalHeader>
       <ChipModalBody>
         {/* Enter fires the footer's primary action automatically — no key wiring. */}

@@ -166,7 +166,12 @@ function DatabaseConnectionAccountForm({
     }
   }
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={title}>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle={title}
+      dismissDisabled={isPending}
+    >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         {title}
       </ChipModalHeader>

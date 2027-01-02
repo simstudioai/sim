@@ -394,6 +394,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
       open={open}
       onOpenChange={onOpenChange}
       srTitle={`Continue on ${sponsorship.planName}`}
+      dismissDisabled={startSetup.isPending}
     >
       <ChipModalHeader onClose={() => onOpenChange(false)}>
         {`Continue on ${sponsorship.planName}`}

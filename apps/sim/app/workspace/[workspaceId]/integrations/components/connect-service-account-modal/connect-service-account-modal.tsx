@@ -827,6 +827,7 @@ function GoogleServiceAccountModalForm({
       open={open}
       onOpenChange={onOpenChange}
       srTitle={`Add ${serviceName} service account`}
+      dismissDisabled={isPending}
     >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         Add {serviceName} service account
@@ -1073,6 +1074,7 @@ function AtlassianServiceAccountModalForm({
       open={open}
       onOpenChange={onOpenChange}
       srTitle={`Add ${serviceName} service account`}
+      dismissDisabled={isPending}
     >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         Add {serviceName} service account

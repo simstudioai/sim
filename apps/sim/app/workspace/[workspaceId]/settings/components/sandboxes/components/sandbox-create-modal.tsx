@@ -126,7 +126,12 @@ export function SandboxCreateModal({
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Create sandbox'>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle='Create sandbox'
+      dismissDisabled={saving}
+    >
       <ChipModalHeader onClose={() => onOpenChange(false)}>Create sandbox</ChipModalHeader>
 
       <ChipModalBody>

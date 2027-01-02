@@ -167,7 +167,12 @@ function AwsAccountForm({
     : AUTH_OPTIONS.filter((option) => option.value !== 'oidc_role')
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={`${action} AWS credential`}>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle={`${action} AWS credential`}
+      dismissDisabled={isPending}
+    >
       <ChipModalHeader icon={withBrandIcon(ServiceIcon)} onClose={() => onOpenChange(false)}>
         {action} AWS credential
       </ChipModalHeader>
