@@ -28,7 +28,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
-  vi.restoreAllMocks()
 })
 
 function setTabHidden(hidden: boolean) {
