@@ -64,7 +64,10 @@ describe('section citations', () => {
 describe('names placed in a module', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'guidance-refs-'))
   mkdirSync(path.join(dir, 'components'))
-  writeFileSync(path.join(dir, 'index.ts'), "export * from './components'\nexport * from './index'\n")
+  writeFileSync(
+    path.join(dir, 'index.ts'),
+    "export * from './components'\nexport * from './index'\n"
+  )
   writeFileSync(path.join(dir, 'components/index.ts'), "export * from './chip'\n")
   writeFileSync(path.join(dir, 'components/chip.tsx'), 'export const CHIP_CLASSES = {}\n')
 

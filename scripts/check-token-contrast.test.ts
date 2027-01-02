@@ -33,7 +33,8 @@ describe('check-token-contrast', () => {
 
   it('resolves an alias the formatter split across lines', () => {
     const source = css({
-      'app light': '  --bg: #ffffff;\n  --surface-5: #ededed;\n  --surface-tint: var(\n    --surface-5\n  );\n  --text-muted: #6b6b6b;',
+      'app light':
+        '  --bg: #ffffff;\n  --surface-5: #ededed;\n  --surface-tint: var(\n    --surface-5\n  );\n  --text-muted: #6b6b6b;',
     })
     const [onTint] = measurePairs(source, [pair(['app light'], 'text-muted', ['surface-tint'])])
     expect(onTint.ratio).toBeCloseTo(4.55)

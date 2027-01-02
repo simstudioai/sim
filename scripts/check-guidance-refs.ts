@@ -300,9 +300,7 @@ function moduleFiles(
   const elided = /^…\/(.+)$/.exec(ref)?.[1].replace(/\/$/, '')
   if (!elided || isPlaceholder(elided)) return []
   return files
-    .filter((rel) =>
-      MODULE_CANDIDATES.some((suffix) => rel.endsWith(`/${elided}${suffix}`))
-    )
+    .filter((rel) => MODULE_CANDIDATES.some((suffix) => rel.endsWith(`/${elided}${suffix}`)))
     .map((rel) => path.join(ROOT, rel))
 }
 
@@ -352,8 +350,7 @@ export function moduleMentions(file: string, name: string, seen = new Set<string
 }
 
 /** `` `X` (`path`) `` or `` `X` from `path` ``: an identifier, then the module it lives in. */
-const NAME_IN_MODULE =
-  /`([A-Za-z_$][\w$]*)`\s*(?:\(\s*`([^`\n]+)`\s*[),]|from\s+`([^`\n]+)`)/g
+const NAME_IN_MODULE = /`([A-Za-z_$][\w$]*)`\s*(?:\(\s*`([^`\n]+)`\s*[),]|from\s+`([^`\n]+)`)/g
 
 const CODE_MODULE = /\.(?:ts|tsx|js|mjs)$/
 
