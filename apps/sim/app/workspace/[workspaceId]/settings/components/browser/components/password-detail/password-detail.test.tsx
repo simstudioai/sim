@@ -3,18 +3,19 @@
  */
 import { act, type ReactNode } from 'react'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
+import { emcnMock, emcnMockFns } from '@sim/testing/mocks/emcn.mock'
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const { mockBridge, mockToast } = vi.hoisted(() => ({
+const { mockBridge } = vi.hoisted(() => ({
   mockBridge: { current: null as unknown },
-  mockToast: { error: vi.fn(), success: vi.fn() },
 }))
 
 vi.mock('@sim/emcn', () => ({
+  ...emcnMock,
   Button: ({
     children,
     disabled,
@@ -63,7 +64,6 @@ vi.mock('@sim/emcn', () => ({
       {endAdornment}
     </>
   ),
-  toast: mockToast,
 }))
 
 vi.mock('@/lib/desktop', () => libDesktopMock)
@@ -213,7 +213,7 @@ describe('PasswordDetail', () => {
     expect(bridge().browserCredentials.copy).toHaveBeenCalledWith('c1')
     expect(container.textContent).not.toContain('hunter2')
     // Copying is silent — the Touch ID prompt was the feedback.
-    expect(mockToast.success).not.toHaveBeenCalled()
+    expect(emcnMockFns.mockToast.success).not.toHaveBeenCalled()
   })
 
   it('does not load remote logos for saved-password sites', async () => {
