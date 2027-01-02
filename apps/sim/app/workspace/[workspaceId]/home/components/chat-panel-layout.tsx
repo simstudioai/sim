@@ -8,6 +8,7 @@ import {
   use,
   useCallback,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -298,6 +299,9 @@ export function ChatPanelContent({
 }: ChatPanelContentProps) {
   const panelId = use(ChatPanelIdContext)
   const share = useChatResourcePanelStore((state) => state.share)
+  useLayoutEffect(() => {
+    void useChatResourcePanelStore.persist.rehydrate()
+  }, [])
   const split = !collapsed && !fullscreen
   return (
     <div
