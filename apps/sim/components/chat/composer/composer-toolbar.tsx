@@ -41,7 +41,7 @@ export function ComposerToolbar({
       <div
         ref={leadingRef}
         className={cn(
-          'flex min-h-7.5 shrink-0 items-center gap-0.5 max-md:pointer-coarse:gap-3.5',
+          'flex min-h-7.5 shrink-0 items-center gap-0.5 max-md:pointer-coarse:gap-4',
           editor && 'col-start-1',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}
@@ -58,7 +58,7 @@ export function ComposerToolbar({
       <div
         ref={trailingRef}
         className={cn(
-          'ml-auto flex min-h-7.5 shrink-0 items-center gap-0.5 @max-[280px]/input-toolbar:gap-0 max-md:pointer-coarse:gap-3.5',
+          'ml-auto flex min-h-7.5 shrink-0 items-center gap-0.5 @max-[280px]/input-toolbar:gap-0 max-md:pointer-coarse:gap-4',
           editor && 'col-start-3',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}

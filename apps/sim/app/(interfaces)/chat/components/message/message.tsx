@@ -177,7 +177,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
         </div>
       )}
       {showsActions && (hasContent || files.length > 1) && (
-        <div className='flex items-start gap-1 max-md:pointer-coarse:gap-3.5'>
+        <div className='flex items-start gap-1 max-md:pointer-coarse:gap-4'>
           {hasContent && (
             <CopyButton value={message.content} label='Copy response' size='md' edge='start' />
           )}
