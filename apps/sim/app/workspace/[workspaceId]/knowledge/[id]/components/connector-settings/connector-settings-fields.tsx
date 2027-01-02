@@ -56,6 +56,7 @@ import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
 import { useGitHubInstallationSetup } from '@/hooks/use-github-installation-setup'
+import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 const SWITCH_NOTICE: Record<ConnectorAccessMode, string> = {
   workspace: 'All workspace members can read every synced document after the next sync',
@@ -64,7 +65,6 @@ const SWITCH_NOTICE: Record<ConnectorAccessMode, string> = {
   admin: 'Documents appear after the next sync updates their permissions. Item limits are removed',
 }
 
-const SAVING_REASON = 'Wait for the current change to finish'
 const ADMIN_ONLY_REASON = 'Only admins can change the connection'
 
 export interface ConnectorSettingsFieldsProps {
@@ -322,7 +322,7 @@ export function ConnectorSettingsFields({
                   !canAdmin
                     ? ADMIN_ONLY_REASON
                     : isSaving
-                      ? SAVING_REASON
+                      ? BUSY_DISABLED_REASON
                       : !contentCredentialId
                         ? 'Select installation first'
                         : accessBlockedReason
@@ -335,7 +335,7 @@ export function ConnectorSettingsFields({
                     : 'Change connection'}
               </Chip>
               {accessDirty && (
-                <Chip onClick={onResetAccess} disabled={isSaving} disabledReason={SAVING_REASON}>
+                <Chip onClick={onResetAccess} disabled={isSaving} disabledReason={BUSY_DISABLED_REASON}>
                   Cancel
                 </Chip>
               )}
@@ -378,7 +378,7 @@ export function ConnectorSettingsFields({
                       variant='primary'
                       onClick={onApplyAccess}
                       disabled={!accessComplete || isSaving}
-                      disabledReason={isSaving ? SAVING_REASON : accessBlockedReason}
+                      disabledReason={isSaving ? BUSY_DISABLED_REASON : accessBlockedReason}
                     >
                       {isSwitchingAccess ? 'Re-enabling…' : 'Re-enable per-member sync'}
                     </Chip>
@@ -394,7 +394,7 @@ export function ConnectorSettingsFields({
                       variant='primary'
                       onClick={onApplyAccess}
                       disabled={!accessComplete || isSaving}
-                      disabledReason={isSaving ? SAVING_REASON : accessBlockedReason}
+                      disabledReason={isSaving ? BUSY_DISABLED_REASON : accessBlockedReason}
                     >
                       {isSwitchingAccess
                         ? 'Switching…'
@@ -405,7 +405,7 @@ export function ConnectorSettingsFields({
                     <Chip
                       onClick={onResetAccess}
                       disabled={isSaving}
-                      disabledReason={SAVING_REASON}
+                      disabledReason={BUSY_DISABLED_REASON}
                     >
                       {accessSetupHint ? 'Edit settings' : 'Cancel'}
                     </Chip>

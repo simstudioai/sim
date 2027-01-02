@@ -5,7 +5,7 @@ import { Banner, ChipTabs, EmptyLine } from '@sim/emcn'
 import { Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
-import type { SettingsAction } from '@/components/settings/settings-header'
+import { BUSY_DISABLED_REASON, type SettingsAction } from '@/components/settings/settings-header'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -171,7 +171,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     : isGoing
       ? 'An import is already running'
       : isSaving || start.isPending
-        ? 'Wait for the current change to finish'
+        ? BUSY_DISABLED_REASON
         : canReadGlean
           ? "Counts haven't loaded"
           : state.connection === 'needs_reauth'

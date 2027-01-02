@@ -1,4 +1,4 @@
-import type { SettingsAction } from '@/components/settings/settings-header'
+import { BUSY_DISABLED_REASON, type SettingsAction } from '@/components/settings/settings-header'
 
 export interface SaveDiscardActionsConfig {
   dirty: boolean
@@ -37,7 +37,7 @@ export function saveDiscardActions({
             label: 'Discard',
             onSelect: onDiscard,
             disabled: saving,
-            disabledReason: 'Wait for the current change to finish',
+            disabledReason: BUSY_DISABLED_REASON,
           },
         ]
       : []),

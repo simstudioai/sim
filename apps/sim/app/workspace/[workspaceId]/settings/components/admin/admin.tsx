@@ -56,10 +56,10 @@ import { useImportWorkflow } from '@/hooks/queries/workflows'
 import { useLegacySearchParam } from '@/hooks/use-legacy-search-param'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { clearUserData } from '@/stores'
+import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 const PAGE_SIZE = 20 as const
 
-const BUSY_REASON = 'Wait for the current change to finish'
 
 /**
  * The row action awaiting confirmation. Holds ids, never the user row, so a
@@ -234,7 +234,7 @@ export function Admin() {
 
   const userActions = (u: AdminUser) => {
     const disabled = pendingUserIds.has(u.id)
-    const disabledReason = disabled ? BUSY_REASON : undefined
+    const disabledReason = disabled ? BUSY_DISABLED_REASON : undefined
     return [
       {
         id: 'impersonate',
@@ -243,7 +243,7 @@ export function Admin() {
         primary: true,
         onSelect: () => handleImpersonate(u.id, u.email),
         disabled: importWorkflow.isPending || isImpersonating || disabled,
-        disabledReason: importWorkflow.isPending || isImpersonating ? BUSY_REASON : disabledReason,
+        disabledReason: importWorkflow.isPending || isImpersonating ? BUSY_DISABLED_REASON : disabledReason,
       },
       {
         label: 'Reset password',

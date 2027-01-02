@@ -33,6 +33,7 @@ import {
   useOrganizationConnectionRequestPolicy,
   useUpdateOrganizationConnectionRequestPolicy,
 } from '@/hooks/queries/organization-accounts'
+import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 type Policy = NonNullable<OrganizationConnectionRequestPolicyState['policy']>
 const ALL_WORKSPACES = 'all'
@@ -130,7 +131,7 @@ export function OrganizationConnectionRequests({
           <Chip
             variant='border-shadow'
             disabled={update.isPending}
-            disabledReason='Wait for the current change to finish'
+            disabledReason={BUSY_DISABLED_REASON}
             onClick={() => openEditor(policy.enabled)}
           >
             Edit

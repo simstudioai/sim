@@ -42,6 +42,9 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
 const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
   '[[data-sim-desktop-title-bar=inset]_[data-sidebar-collapsed]_&]:[--workspace-content-title-bar-inset:9px]'
 
+/** The disabled reason for an action that waits on a change already in flight. */
+export const BUSY_DISABLED_REASON = 'Wait for the current change to finish'
+
 /**
  * The one contract for a header action, on a settings page or a resource page: every action
  * renders as a {@link SettingsActionChip}, so consumers describe intent through these fields and

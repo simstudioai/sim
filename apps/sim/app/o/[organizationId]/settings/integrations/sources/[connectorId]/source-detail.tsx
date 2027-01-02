@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsField } from '@/components/settings/settings-field'
-import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
+import { BUSY_DISABLED_REASON, type SettingsAction, type SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
@@ -306,7 +306,7 @@ function SourceSettingsForm({
       docsUrl={form.docsUrl}
       lifecycleDisabledReason={
         form.saving
-          ? 'Wait for the current change to finish'
+          ? BUSY_DISABLED_REASON
           : form.dirty
             ? 'Save or discard changes first'
             : undefined

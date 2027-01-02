@@ -23,6 +23,7 @@ import {
   useMemorySpaces,
   useSelectMemorySpace,
 } from '@/hooks/queries/memory-spaces'
+import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 interface KnowledgeGraphsProps {
   organizationId: string
@@ -33,7 +34,7 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
   const data = readableData(spaces)
   const select = useSelectMemorySpace(organizationId)
   const [creating, setCreating] = useState(false)
-  const busyReason = select.isPending ? 'Wait for the current change to finish' : undefined
+  const busyReason = select.isPending ? BUSY_DISABLED_REASON : undefined
   return (
     <SettingsPanel
       actions={[

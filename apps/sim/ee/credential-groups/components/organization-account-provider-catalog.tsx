@@ -25,6 +25,7 @@ import {
   type CredentialGroupProvider,
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
+import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 export type OrganizationAccountProviderChoice =
   | { kind: 'oauth'; provider: CredentialGroupProvider }
@@ -123,7 +124,7 @@ export function OrganizationAccountProviderCatalog({
                         icon: Plus,
                         primary: true,
                         disabled: pending,
-                        disabledReason: 'Wait for the current change to finish',
+                        disabledReason: BUSY_DISABLED_REASON,
                         onSelect: () => onAdd(choice),
                       },
                     ]}

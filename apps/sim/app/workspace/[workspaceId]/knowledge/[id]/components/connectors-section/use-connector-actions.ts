@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import type { MenuIcon } from '@sim/emcn'
 import { CirclePause, PlayOutline, RefreshCw, Settings } from '@sim/emcn/icons'
-import type { SettingsAction } from '@/components/settings/settings-header'
+import { BUSY_DISABLED_REASON, type SettingsAction } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -55,7 +55,7 @@ export function useConnectorActions({
     connector.status === 'syncing' ||
     (state.syncsPerMember && connector.memberSyncStatus === 'running')
   const pauseDisabled = actionsDisabled || syncRunning
-  const actionsDisabledReason = disabledReason ?? 'Wait for the current change to finish'
+  const actionsDisabledReason = disabledReason ?? BUSY_DISABLED_REASON
 
   function triggerSync() {
     if (!canEdit || !canSync || actionsDisabled || state.syncDisabled) return

@@ -20,6 +20,7 @@ import {
   useUpdateOrganizationAccountWorkspaceAccess,
 } from '@/hooks/queries/organization-accounts'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
+import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 type Grant = WorkspaceAccess['grants'][number]
 type GrantEditor =
@@ -138,7 +139,7 @@ function WorkspaceAccessForm({ organizationId, access, search, tabs }: Workspace
           disabledReason: atGrantLimit
             ? `Access is limited to ${formatCount(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT)} workspaces. Remove one to add another`
             : update.isPending
-              ? 'Wait for the current change to finish'
+              ? BUSY_DISABLED_REASON
               : undefined,
           onSelect: () => {
             update.reset()

@@ -28,6 +28,7 @@ import {
 } from '@/hooks/queries/organization-accounts'
 import { useOrganizationAccountPeopleSearch } from '@/hooks/use-organization-account-people-search'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
+import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 interface OrganizationAccountPeopleProps {
   organizationId: string
@@ -35,7 +36,6 @@ interface OrganizationAccountPeopleProps {
   tabs?: ReactNode
 }
 
-const BUSY_REASON = 'Wait for the current change to finish'
 
 const PERSON_STATUS_BADGES = {
   revoked: { label: 'Revoked', variant: 'gray' },
@@ -158,7 +158,7 @@ export function OrganizationAccountPeople({
           icon: Plus,
           variant: 'primary',
           disabled: pending,
-          disabledReason: pending ? 'Wait for the current change to finish' : undefined,
+          disabledReason: pending ? BUSY_DISABLED_REASON : undefined,
           onSelect: () => setInviteOpen(true),
         },
       ]}
@@ -188,7 +188,7 @@ export function OrganizationAccountPeople({
                         icon: Send,
                         primary: true,
                         disabled: pending,
-                        disabledReason: BUSY_REASON,
+                        disabledReason: BUSY_DISABLED_REASON,
                         onSelect: () =>
                           reinvite.mutate(
                             { organizationId, emails: [person.email] },
@@ -208,7 +208,7 @@ export function OrganizationAccountPeople({
                   : [
                       deleteAction(
                         () => setRevokingPerson({ id: person.id, email: person.email }),
-                        { label: 'Revoke', disabled: pending, disabledReason: BUSY_REASON }
+                        { label: 'Revoke', disabled: pending, disabledReason: BUSY_DISABLED_REASON }
                       ),
                       ...(remindable
                         ? [
@@ -218,7 +218,7 @@ export function OrganizationAccountPeople({
                               icon: Mail,
                               primary: true,
                               disabled: pending,
-                              disabledReason: BUSY_REASON,
+                              disabledReason: BUSY_DISABLED_REASON,
                               onSelect: () =>
                                 resend.mutate(
                                   { organizationId, enrollmentId: person.id },

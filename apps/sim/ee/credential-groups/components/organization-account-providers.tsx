@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react'
 import { ActivityRow, Badge, ChipConfirmModal, toast } from '@sim/emcn'
 import { Plus, RefreshCw } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
-import type { SettingsAction } from '@/components/settings/settings-header'
+import { BUSY_DISABLED_REASON, type SettingsAction } from '@/components/settings/settings-header'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { type RowAction, SettingsRowActions } from '@/components/settings/settings-row-actions'
@@ -93,7 +93,7 @@ export function OrganizationAccountProviders({
   const addMcp = useAddOrganizationAccountMcpProvider()
   const removeMcp = useRemoveOrganizationAccountMcpProvider()
   const pending = update.isPending || addMcp.isPending || removeMcp.isPending
-  const busyReason = pending ? 'Wait for the current change to finish' : undefined
+  const busyReason = pending ? BUSY_DISABLED_REASON : undefined
   const options = getOrganizationAccountUpdateOptions(group)
   const reapplyConfiguration = async () => {
     await update.mutateAsync({ organizationId, groupId: group.id, update: { options } })

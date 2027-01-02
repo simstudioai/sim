@@ -46,6 +46,7 @@ import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 export function LiveSearchSettings() {
   const { organization, viewer, searchAccess } = useOrganizationContext()
@@ -122,7 +123,7 @@ export function LiveSearchSettings() {
         ]
       : []),
   ]
-  const busyReason = update.isPending ? 'Wait for the current change to finish' : undefined
+  const busyReason = update.isPending ? BUSY_DISABLED_REASON : undefined
   const addBlockedReason = !sourcesLoaded
     ? "Sources haven't loaded"
     : !availableToAdd.length

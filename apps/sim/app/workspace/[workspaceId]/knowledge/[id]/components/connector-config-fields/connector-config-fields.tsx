@@ -25,8 +25,8 @@ import type {
   ConfigFieldValue,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
+import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
-const BUSY_REASON = 'Wait for the current change to finish'
 
 export interface ConnectorConfigFieldsProps {
   scope?: ResourceScope
@@ -128,7 +128,7 @@ export function ConnectorConfigFields({
                         variant='quiet'
                         size='icon-sm'
                         disabled={disabled}
-                        disabledReason={BUSY_REASON}
+                        disabledReason={BUSY_DISABLED_REASON}
                         aria-label={`Switch ${title} to ${field.mode === 'basic' ? 'manual input' : 'selector'}`}
                         onClick={() => onToggleCanonicalMode(canonicalId)}
                       >
@@ -137,7 +137,7 @@ export function ConnectorConfigFields({
                     </Tooltip.Trigger>
                     <Tooltip.Content>
                       {disabled
-                        ? BUSY_REASON
+                        ? BUSY_DISABLED_REASON
                         : field.mode === 'basic'
                           ? 'Switch to manual input'
                           : 'Switch to selector'}

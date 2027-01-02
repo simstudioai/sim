@@ -25,6 +25,7 @@ import { DirectorySyncWarnings } from '@/app/o/[organizationId]/people/directory
 import { IMPORT_SOURCES } from '@/app/o/[organizationId]/people/import-source'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { usePeopleSyncActions, usePeopleSyncStatus } from '@/hooks/queries/people-sync'
+import { BUSY_DISABLED_REASON } from '@/components/settings/settings-header'
 
 const SOURCES = {
   okta: IMPORT_SOURCES.okta,
@@ -44,7 +45,6 @@ const PHASE_LABELS = {
   publish: 'Finishing up',
 } as const
 
-const BUSY_REASON = 'Wait for the current change to finish'
 
 interface DirectorySyncModalProps {
   organizationId: string
@@ -265,7 +265,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
               {sync.source !== 'scim' && (
                 <Chip
                   disabled={syncing}
-                  disabledReason={actions.pending ? BUSY_REASON : 'Sync is running'}
+                  disabledReason={actions.pending ? BUSY_DISABLED_REASON : 'Sync is running'}
                   onClick={() => {
                     actions.reset()
                     setMode(sync.source)
@@ -276,7 +276,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
               )}
               <Chip
                 disabled={actions.pending}
-                disabledReason={BUSY_REASON}
+                disabledReason={BUSY_DISABLED_REASON}
                 onClick={() => {
                   actions.reset()
                   setMode('disconnect')
