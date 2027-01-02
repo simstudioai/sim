@@ -1536,9 +1536,7 @@ export function getToolDisplayTitle(name: string, args?: Record<string, unknown>
           return `Querying logs${scope}`
         default:
           // view is optional: executionId implies the trace digest default.
-          return stringArg(args, 'executionId')
-            ? 'Reading run trace'
-            : `Querying logs${scope}`
+          return stringArg(args, 'executionId') ? 'Reading run trace' : `Querying logs${scope}`
       }
     }
     case 'read': {

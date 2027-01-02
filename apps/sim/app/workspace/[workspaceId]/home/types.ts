@@ -212,4 +212,3 @@ export interface ChatMessage {
   contexts?: ChatMessageContext[]
   requestId?: string
 }
-
