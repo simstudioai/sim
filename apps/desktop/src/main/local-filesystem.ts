@@ -824,7 +824,7 @@ export class LocalFilesystemService {
       if (!existing && !waiting && this.mounts.size + this.unavailable.size >= 256) {
         throw new LocalFilesystemError(
           'INVALID_REQUEST',
-          'Forget an unused folder in Settings → Desktop → Allowed folders before adding more.'
+          'Forget an unused folder in Settings → Desktop before adding more.'
         )
       }
       const id = existing?.id ?? waiting?.id ?? generateId()
