@@ -255,8 +255,10 @@ function OrganizationConversationContent({
   const composerRef = useRef<UserInputHandle>(null)
   const hasChat = Boolean(chatId || chat.messages.length)
   // The landing renders only after hydration, so Next never preloads its sections: start the
-  // download now, and only where the landing will show (not a chat, not the side panel).
-  if (typeof window !== 'undefined' && !hasChat && !compact) loadHomeSections().catch(() => {})
+  // download on mount, and only where the landing will show (not a chat, not the side panel).
+  useEffect(() => {
+    if (!hasChat && !compact) loadHomeSections().catch(() => {})
+  }, [hasChat, compact])
   const chatHeader =
     hasChat && !embedded ? (
       <ChatHeader
