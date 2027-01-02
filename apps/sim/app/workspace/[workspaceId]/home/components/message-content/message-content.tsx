@@ -1092,7 +1092,7 @@ function MessageContentInner({
           : []
     const last = all.at(-1)
     const error = last?.type === 'text' ? splitTrailingTurnError(last.content) : null
-    if (!last || !error) return { segments: all, turnError: null }
+    if (last?.type !== 'text' || !error) return { segments: all, turnError: null }
     const before = all.slice(0, -1)
     return {
       segments: error.content.trim() ? [...before, { ...last, content: error.content }] : before,
