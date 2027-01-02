@@ -7,9 +7,6 @@ import { isSubExecutionBlockType } from '@/executor/constants'
 import type { BlockLog, ExecutionResult } from '@/executor/types'
 import { errorNamesBlock } from '@/executor/utils/errors'
 
-/** The id of the synthetic span that wraps a whole run's spans. */
-export const WORKFLOW_ROOT_SPAN_ID = 'workflow-execution'
-
 /**
  * Keys that should be recursively filtered from output display.
  * These are internal fields used for execution tracking that shouldn't be shown to users.
@@ -155,7 +152,7 @@ function wrapInWorkflowRoot(
   const totalCost = leafSpans.reduce((sum, s) => sum + (s.cost?.total ?? 0), 0)
 
   const workflowSpan: TraceSpan = {
-    id: WORKFLOW_ROOT_SPAN_ID,
+    id: 'workflow-execution',
     name: 'Workflow Execution',
     type: 'workflow',
     duration: actualWorkflowDuration,

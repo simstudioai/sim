@@ -155,6 +155,15 @@ function flattenVisible(spans: TraceSpan[], expanded: Set<string>): FlatSpanEntr
 }
 
 /**
+ * Ids of the run's root spans: the top-level workflow spans, whatever id they were stored with.
+ */
+function collectRootIds(spans: TraceSpan[]): Set<string> {
+  return new Set(
+    spans.filter((span) => span.type?.toLowerCase() === 'workflow').map((span) => getSpanId(span))
+  )
+}
+
+/**
  * Returns every descendant span id in the tree.
  */
 function collectAllIds(spans: TraceSpan[]): string[] {
@@ -211,9 +220,9 @@ function findSpan(spans: TraceSpan[], id: string | null): TraceSpan | null {
 /**
  * Case-insensitive name match.
  */
-function spanMatchesQuery(span: TraceSpan, query: string): boolean {
+function spanMatchesQuery(span: TraceSpan, isRoot: boolean, query: string): boolean {
   if (!query) return true
-  return getDisplayName(span).toLowerCase().includes(query.toLowerCase())
+  return getDisplayName(span, isRoot).toLowerCase().includes(query.toLowerCase())
 }
 
 /**
@@ -221,7 +230,11 @@ function spanMatchesQuery(span: TraceSpan, query: string): boolean {
  * a matching descendant. Used to show only relevant branches while preserving
  * their parents.
  */
-function collectMatchingIds(spans: TraceSpan[], query: string): Set<string> {
+function collectMatchingIds(
+  spans: TraceSpan[],
+  rootIds: Set<string>,
+  query: string
+): Set<string> {
   const matches = new Set<string>()
   const walk = (list: TraceSpan[]): boolean => {
     let anyMatch = false
@@ -229,7 +242,7 @@ function collectMatchingIds(spans: TraceSpan[], query: string): Set<string> {
       const id = getSpanId(span)
       const children = getDisplayChildren(span)
       const childMatch = children.length > 0 ? walk(children) : false
-      const selfMatch = spanMatchesQuery(span, query)
+      const selfMatch = spanMatchesQuery(span, rootIds.has(id), query)
       if (selfMatch || childMatch) {
         matches.add(id)
         anyMatch = true
@@ -249,6 +262,7 @@ function collectMatchingIds(spans: TraceSpan[], query: string): Set<string> {
  */
 const TraceTreeRow = memo(function TraceTreeRow({
   entry,
+  isRoot,
   isSelected,
   isExpanded,
   canExpand,
@@ -259,6 +273,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
   runTotalMs,
 }: {
   entry: FlatSpanEntry
+  isRoot: boolean
   isSelected: boolean
   isExpanded: boolean
   canExpand: boolean
@@ -273,15 +288,15 @@ const TraceTreeRow = memo(function TraceTreeRow({
   const startMs = parseTime(span.startTime)
   const endMs = parseTime(span.endTime)
   const duration = span.duration || endMs - startMs
-  const isRootWorkflow = depth === 0 && span.type?.toLowerCase() === 'workflow'
-  const hasError = isRootWorkflow ? hasUnhandledErrorInTree(span) : hasErrorInTree(span)
+  const hasError = isRoot ? hasUnhandledErrorInTree(span) : hasErrorInTree(span)
+  const displayName = getDisplayName(span, isRoot)
   const { icon: BlockIcon, bgColor: rawBgColor } = getBlockIconAndColor(
     span.type,
     span.name,
     span.provider
   )
   const bgColor = adjustBgForContrast(rawBgColor)
-  const nameMatches = !!matchQuery && spanMatchesQuery(span, matchQuery)
+  const nameMatches = !!matchQuery && spanMatchesQuery(span, isRoot, matchQuery)
 
   const offsetMs = runStartMs > 0 ? Math.max(0, startMs - runStartMs) : 0
   const offsetPct = runTotalMs > 0 ? Math.min(100 - MIN_BAR_PCT, (offsetMs / runTotalMs) * 100) : 0
@@ -349,12 +364,12 @@ const TraceTreeRow = memo(function TraceTreeRow({
                 nameMatches && 'text-[var(--text-primary)]'
               )}
             >
-              {getDisplayName(span)}
+              {displayName}
             </span>
           </Tooltip.Trigger>
           <Tooltip.Content className='max-w-80'>
             <div className='flex flex-col gap-0.5'>
-              <span>{getDisplayName(span)}</span>
+              <span>{displayName}</span>
               <span className='text-caption opacity-70'>
                 {formatDuration(duration, { precision: 2 }) || '—'}
                 {offsetMs > 0 && ` · +${formatDuration(offsetMs, { precision: 2 })}`}
@@ -461,7 +476,13 @@ function MetaRow({ label, value }: { label: string; value: string }) {
  * Right-side pane. Renders a header and the available content sections for
  * the selected span: metadata, input, output, thinking, tool calls, error.
  */
-const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpan | null }) {
+const TraceDetailPane = memo(function TraceDetailPane({
+  span,
+  isRoot,
+}: {
+  span: TraceSpan | null
+  isRoot: boolean
+}) {
   if (!span) {
     return <EmptyLine className='px-3'>No step selected</EmptyLine>
   }
@@ -545,7 +566,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
               hasError ? 'text-[var(--text-error)]' : 'text-[var(--text-primary)]'
             )}
           >
-            {getDisplayName(span)}
+            {getDisplayName(span, isRoot)}
           </h3>
           <div className='flex items-center gap-1.5 text-caption text-[var(--text-muted)]'>
             <RunStatusText status={hasError ? 'error' : 'info'} />
@@ -662,6 +683,7 @@ export const TraceView = memo(function TraceView({
 
   const {
     normalizedSpans,
+    rootIds,
     allIds,
     totalDuration,
     runStartMs,
@@ -683,17 +705,18 @@ export const TraceView = memo(function TraceView({
     }
     walkTimeBounds(sorted)
     const ids = collectAllIds(sorted)
-    const count = ids.length
+    const roots = collectRootIds(sorted)
     const runStart = earliest !== Number.POSITIVE_INFINITY ? earliest : 0
     const firstError = findLeafErrorSpan(sorted)
     return {
       normalizedSpans: sorted,
+      rootIds: roots,
       allIds: ids,
       totalDuration: latest > runStart ? latest - runStart : 0,
       runStartMs: runStart,
       firstRootId: sorted.length > 0 ? getSpanId(sorted[0]) : null,
       firstErrorId: firstError ? getSpanId(firstError) : null,
-      blockCount: count,
+      blockCount: ids.filter((id) => !roots.has(id)).length,
     }
   }, [traceSpans])
 
@@ -707,8 +730,8 @@ export const TraceView = memo(function TraceView({
   }
 
   const matchingIds = useMemo(
-    () => (searchQuery ? collectMatchingIds(normalizedSpans, searchQuery) : null),
-    [normalizedSpans, searchQuery]
+    () => (searchQuery ? collectMatchingIds(normalizedSpans, rootIds, searchQuery) : null),
+    [normalizedSpans, rootIds, searchQuery]
   )
 
   const flatList = useMemo(() => {
@@ -859,6 +882,7 @@ export const TraceView = memo(function TraceView({
               <TraceTreeRow
                 key={id}
                 entry={entry}
+                isRoot={rootIds.has(id)}
                 isSelected={id === selectedId}
                 isExpanded={expandedNodes.has(id)}
                 canExpand={canExpand}
@@ -898,7 +922,7 @@ export const TraceView = memo(function TraceView({
           <div className='absolute inset-y-0 -right-1 -left-1' />
         </PanelResizer>
         <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-          <TraceDetailPane span={selectedSpan} />
+          <TraceDetailPane span={selectedSpan} isRoot={!!selectedId && rootIds.has(selectedId)} />
         </div>
       </div>
     </div>
