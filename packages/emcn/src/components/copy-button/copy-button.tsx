@@ -21,6 +21,8 @@ interface CopyButtonProps {
    * @default 'sm'
    */
   size?: 'sm' | 'md'
+  /** Which side sits on the content edge, so the glyph lines up with the text it copies. */
+  edge?: 'start' | 'end'
   disabled?: boolean
   /** Why it is disabled, shown as its tooltip. @default 'Nothing to copy' */
   disabledReason?: string
@@ -47,6 +49,7 @@ export function CopyButton({
   label = 'Copy',
   variant = 'quiet',
   size = 'sm',
+  edge,
   disabled,
   disabledReason = 'Nothing to copy',
   className,
@@ -60,6 +63,7 @@ export function CopyButton({
       type='button'
       variant={variant}
       size={size === 'md' ? 'icon' : 'icon-sm'}
+      edge={edge}
       aria-label={text}
       disabled={disabled}
       disabledReason={disabledReason}
