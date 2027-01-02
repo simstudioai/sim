@@ -1,4 +1,4 @@
-import { sleep } from '@sim/utils/helpers'
+import { interruptibleSleep } from '@sim/utils/helpers'
 
 /** A signal that aborts after `ms`, where the runtime has none of its own. */
 export function createTimeoutSignal(ms: number): AbortSignal | undefined {
@@ -57,20 +57,9 @@ export function createAbortError(signal: AbortSignal): Error {
   return error
 }
 
+/** Sleeps for `ms`, rejecting with an `AbortError` as soon as `signal` aborts. */
 export async function sleepWithAbort(ms: number, signal?: AbortSignal) {
-  if (!signal) {
-    await sleep(ms)
-    return
-  }
-  if (signal.aborted) throw createAbortError(signal)
-
-  let cleanup: (() => void) | undefined
-  await Promise.race([
-    sleep(ms),
-    new Promise<never>((_, reject) => {
-      const onAbort = () => reject(createAbortError(signal))
-      cleanup = () => signal.removeEventListener('abort', onAbort)
-      signal.addEventListener('abort', onAbort, { once: true })
-    }),
-  ]).finally(() => cleanup?.())
+  if (signal?.aborted) throw createAbortError(signal)
+  await interruptibleSleep(ms, signal)
+  if (signal?.aborted) throw createAbortError(signal)
 }
