@@ -3270,7 +3270,7 @@ function organizationTabs(editorWorkflowId: string | undefined): PanelTab[] {
         title: 'Partner pipeline',
         workspaceId: emptyWorkspaceId,
       },
-      loaded: (panel) => visibleIn(panel.getByText(/^No access to this /)),
+      loaded: (panel) => visibleIn(panel.getByText(/^This .+ is unavailable$/)),
     },
   ]
 }
@@ -4238,7 +4238,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
       act: async (page) => {
         await page.getByRole('button', { name: 'Rate response', exact: true }).last().click()
         await chooseMenuItem(page, 'Bad response')
-        await expect(page.getByRole('dialog', { name: 'Share feedback' })).toBeVisible()
+        await expect(page.getByRole('dialog', { name: 'Bad response' })).toBeVisible()
       },
     },
     {
@@ -5442,16 +5442,13 @@ function panelSteps(editorWorkflowId: string | undefined): {
       area: 'workspace',
       page: 'chat-panel-knowledge-document',
       state: 'data',
-      // Optional until opening a document inside the panel ships: until then it is a failed
-      // optional capture, reported with what the panel did instead.
-      optional: true,
       path: panelPath(everyChat, knowledge),
       ready: panelTabReady(knowledge),
       act: async (page) => {
         const chatPath = new URL(page.url()).pathname
         const panel = resourcePanel(page)
         await panel.getByText('refund-policy').first().click()
-        await expect(panel.getByRole('button', { name: 'Back', exact: true }), {
+        await expect(panel.getByRole('button', { name: /^Back to / }), {
           message: 'the document did not open inside the panel with a Back control',
         }).toBeVisible()
         expect(new URL(page.url()).pathname, 'opening the document left the chat').toBe(chatPath)
@@ -5745,7 +5742,7 @@ function chatStateSteps(): { wide: Step[]; phone: Step[] } {
     path: chat(id),
     ready,
   })
-  const stopped = turn('stopped', stateChatIds.stopped, shows('Stopped by user'))
+  const stopped = turn('stopped', stateChatIds.stopped, shows('Response stopped'))
   const failed = turn('failed', stateChatIds.failed, shows(FAILED_TURN_ERROR))
   const sources = turn('sources', stateChatIds.sources, shows(SOURCES_ANSWER_START))
   const image = turn('image', stateChatIds.image, async (page) => {
@@ -5791,14 +5788,13 @@ function chatStateSteps(): { wide: Step[]; phone: Step[] } {
     act: async (page) => {
       await sendWhileHeld(page)
       await composer(page).fill('Also list the owner of each open item')
-      await page.keyboard.press('Enter')
+      await page.getByRole('button', { name: 'Queue message', exact: true }).click()
       await expect(page.getByText('1 queued', { exact: true })).toBeVisible()
     },
   }
   return {
     wide: [stopped, failed, sources, image, question, usage, jumpToLatest, working, queued],
-    // A phone queues nothing: Enter adds a line and the button stops the run while it works.
-    phone: [failed, sources, image, question, working],
+    phone: [failed, sources, image, question, queued],
   }
 }
 
