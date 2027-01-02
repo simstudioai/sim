@@ -329,6 +329,9 @@ describe('eager-mothership-chat', () => {
     ].join('\n')
     expect(lines(LANDING, source, 'eager-mothership-chat')).toEqual([1, 2])
     expect(
+      lines(LANDING, `import { MothershipChat } from '${VIEW}.tsx'`, 'eager-mothership-chat')
+    ).toEqual([1])
+    expect(
       lines(
         `${FOLDER}/index.ts`,
         "export { MothershipChat } from './mothership-chat'",
@@ -365,6 +368,11 @@ describe('eager-search-palette', () => {
       `export { SearchDialog } from '${PALETTE}'`,
     ].join('\n')
     expect(lines(SIDEBAR, source, 'eager-search-palette')).toEqual([1, 2, 3])
+    const explicit = [
+      `import { SearchModal } from '${PALETTE}.tsx'`,
+      `import { buildIntegrationSearchItems } from '${ITEMS}.ts'`,
+    ].join('\n')
+    expect(lines(SIDEBAR, explicit, 'eager-search-palette')).toEqual([1, 2])
     expect(
       lines(
         `${FOLDER}/index.ts`,

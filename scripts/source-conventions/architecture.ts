@@ -524,7 +524,7 @@ const CHECKS: Array<Check<ArchitectureRule>> = [
       f.inSim &&
       !f.test &&
       !TRANSCRIPT_FIRST_HOSTS.has(f.path) &&
-      /mothership-chat['"]/.test(f.source),
+      /mothership-chat(?:\.tsx?)?['"]/.test(f.source),
     find: (f, program) => findEagerImports('eager-mothership-chat', CHAT_VIEW, f.path, program),
   },
   {
@@ -532,7 +532,7 @@ const CHECKS: Array<Check<ArchitectureRule>> = [
       f.inSim &&
       !f.test &&
       !LAZY_PALETTE_HOSTS.has(f.path) &&
-      /(?:search-modal|integration-search-items)['"]/.test(f.source),
+      /(?:search-modal|integration-search-items)(?:\.tsx?)?['"]/.test(f.source),
     find: (f, program) =>
       findEagerImports('eager-search-palette', SEARCH_PALETTE_MODULES, f.path, program),
   },
