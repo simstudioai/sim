@@ -90,8 +90,11 @@
  *   every icon button in a row lines up; a tighter row sizes its container, never the button. A
  *   phone or touch enlargement of the hit target (`max-sm:`, `max-md:`, `pointer-coarse:`) and a
  *   pseudo-element's box (`before:`, `after:`) do not resize the control and are not counted.
- * - `button-edge` (`emcn-components.md` "Component catalogue"): an emcn `Button` (by its imported
- *   name) whose `className` sets a negative inline margin (`-ml-1`, `-mr-1.5`, `md:-mx-2`, `-ms-1`).
+ * - `button-edge` (`emcn-components.md` "Component catalogue", `sim-styling.md` "Optical
+ *   alignment"): a control that takes `edge`, by its imported name (an emcn `Button`,
+ *   `ChipDropdown`, `ChipDatePicker` or `RowActionsMenu`; the app's `DateRangeFilter` or
+ *   `SidebarRowAction`), whose `className` sets a negative inline margin (`-ml-1`, `-mr-1.5`,
+ *   `md:-mx-2`, `-ms-1`). `RowActionsTrigger` is read by `chip-chrome`.
  *   That margin is the optical pull onto a content edge, which `edge='start' | 'end'` owns: it
  *   moves each size by its own inset, so the glyph lands on the line.
  * - `destructive-item` (`emcn-components.md` "DropdownMenu"): a `DropdownMenuItem` whose text
@@ -183,7 +186,7 @@ const FIXES = {
   'icon-button-resize':
     "Drop the size, width or height class: an icon button is `size='icon'` (28px) or `size='icon-sm'` (24px), so every one lines up. If it doesn't fit, change its container (a fixed-height row with the button centred in it), never the button (.claude/rules/emcn-components.md \"Component catalogue\").",
   'button-edge':
-    "Drop the negative margin and pass `edge='start'` (a button leading its row) or `edge='end'` (one ending it): the button moves by its own inset, so its glyph or label sits on the content edge and its hover fill reaches past it (.claude/rules/emcn-components.md \"Component catalogue\").",
+    "Drop the negative margin and pass `edge='start'` (a control leading its row) or `edge='end'` (one ending it): the control moves by its own inset, so its glyph or label sits on the content edge and its hover fill reaches past it (.claude/rules/sim-styling.md \"Optical alignment\").",
   'destructive-item':
     'Mark the Delete/Remove row destructive: `variant=\'destructive\'` on a `DropdownMenuItem`, `destructive: true` on a menu action (or build it with `deleteAction(fn, { label })` from `…/components/row-actions`), never a hand-coloured className (.claude/rules/emcn-components.md "DropdownMenu").',
 }
@@ -967,20 +970,34 @@ function findIconButtonResizes(file: string, program: Node): Violation[] {
 /** A negative inline margin: the hand-written pull `edge` replaces. */
 const NEGATIVE_INLINE_MARGIN = /^-m[lrxse]-/
 
-/** An emcn `Button` pulled onto a content edge by a negative inline margin in its `className`. */
+/** emcn controls that take `edge` (`RowActionsTrigger` is `chip-chrome`'s, with the `Chip` it is built on). */
+const EMCN_EDGE_CONTROLS = new Set(['Button', 'ChipDropdown', 'ChipDatePicker', 'RowActionsMenu'])
+
+/** The app's own controls that take `edge`, by their imported name. */
+const APP_EDGE_CONTROLS = new Set(['DateRangeFilter', 'SidebarRowAction'])
+
+/**
+ * A control that takes `edge` (an emcn `Button`, `ChipDropdown`, `ChipDatePicker` or
+ * `RowActionsMenu`, the app's `DateRangeFilter` or `SidebarRowAction`) pulled onto a content edge
+ * by a negative inline margin in its `className`.
+ */
 function findButtonEdges(file: string, program: Node): Violation[] {
   const imports = importBindings(program)
   const violations: Violation[] = []
   walk(program, (node) => {
     if (node.type !== 'JSXElement') return
     const binding = imports.get(jsxElementName(node) ?? '')
-    if (binding?.source !== '@sim/emcn' || binding.imported !== 'Button') return
+    if (!binding) return
+    const takesEdge =
+      (binding.source === '@sim/emcn' && EMCN_EDGE_CONTROLS.has(binding.imported)) ||
+      APP_EDGE_CONTROLS.has(binding.imported)
+    if (!takesEdge) return
     const className = attributeNamed(node, 'className')
     for (const { text, line } of className ? stringChunks(className) : []) {
       for (const { token, line: tokenLine } of classTokens(text, line)) {
-        if (NEGATIVE_INLINE_MARGIN.test(utilityOf(token))) {
-          violations.push({ rule: 'button-edge', file, line: tokenLine, detail: token })
-        }
+        if (!NEGATIVE_INLINE_MARGIN.test(utilityOf(token))) continue
+        const detail = binding.imported === 'Button' ? token : `<${binding.imported}> ${token}`
+        violations.push({ rule: 'button-edge', file, line: tokenLine, detail })
       }
     }
   })
@@ -1363,7 +1380,12 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     find: (f, program) => findIconButtonResizes(f.path, program),
   },
   {
-    wants: (f) => (f.chrome || f.styled) && f.tsx && /\bButton\b/.test(f.source),
+    wants: (f) =>
+      (f.chrome || f.styled) &&
+      f.tsx &&
+      /\b(?:Button|ChipDropdown|ChipDatePicker|RowActionsMenu|DateRangeFilter|SidebarRowAction)\b/.test(
+        f.source
+      ),
     find: (f, program) => findButtonEdges(f.path, program),
   },
   {

@@ -887,6 +887,37 @@ describe('button-edge', () => {
     ])
   })
 
+  it('flags the same pull on every other control that takes edge', () => {
+    const source = [
+      "import { ChipDropdown, ChipDatePicker, RowActionsMenu } from '@sim/emcn'",
+      "import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter/date-range-filter'",
+      "import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'",
+      "const a = <ChipDropdown variant='ghost' className='-ml-2' />",
+      "const b = <ChipDatePicker className='-ml-2' />",
+      "const c = <RowActionsMenu className='-mr-2' />",
+      "const d = <DateRangeFilter className='-ml-2' />",
+      "const e = <SidebarRowAction className='-mr-1' />",
+    ].join('\n')
+    expect(hits(FILE, source, 'button-edge')).toEqual([
+      '<ChipDropdown> -ml-2',
+      '<ChipDatePicker> -ml-2',
+      '<RowActionsMenu> -mr-2',
+      '<DateRangeFilter> -ml-2',
+      '<SidebarRowAction> -mr-1',
+    ])
+  })
+
+  it('leaves edge on those controls, a local look-alike and RowActionsTrigger (chip-chrome) alone', () => {
+    const source = [
+      "import { ChipDropdown, RowActionsTrigger } from '@sim/emcn'",
+      "import { ChipDatePicker } from './chip-date-picker'",
+      "const a = <ChipDropdown variant='ghost' edge='start' className='-my-1' />",
+      "const b = <ChipDatePicker className='-ml-2' />",
+      "const c = <RowActionsTrigger className='-mr-2' />",
+    ].join('\n')
+    expect(hits(FILE, source, 'button-edge')).toEqual([])
+  })
+
   it('leaves block margins, positive margins, the edge prop and other Buttons alone', () => {
     const source = [
       "const a = <Button size='icon' edge='end' className='-my-1' aria-label='Close'><X /></Button>",
