@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Badge, Checkbox, ChipConfirmModal, ChipTabs, EmptyLine } from '@sim/emcn'
+import { ActivityRow, Badge, Checkbox, ChipTabs, EmptyLine } from '@sim/emcn'
 import { ArrowLeftRight, FolderInput } from '@sim/emcn/icons'
 import { formatCount, formatDate } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
+import { DeleteWorkspaceConfirm } from '@/components/settings/delete-workspace-confirm'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -297,24 +298,16 @@ export function RetiredWorkspaceReport({
           onTransferred={onClose}
         />
       )}
-      <ChipConfirmModal
+      <DeleteWorkspaceConfirm
         open={action === 'delete' && Boolean(actionable)}
         onOpenChange={(open) => {
           if (!open) setAction(null)
         }}
-        title={`Delete ${actionable?.name ?? 'workspace'}`}
-        text={
-          actionable
-            ? `Its workflows, files and history are deleted${actionable.deletesAt ? ` now instead of on ${formatDate(new Date(actionable.deletesAt))}` : ''}`
-            : undefined
-        }
-        confirm={{
-          label: 'Delete',
-          pendingLabel: 'Deleting…',
-          onClick: async () => {
-            await deleteWorkspace.mutateAsync({ organizationId, workspaceId })
-            onClose()
-          },
+        name={actionable?.name ?? 'workspace'}
+        deletesAt={actionable?.deletesAt}
+        onConfirm={async () => {
+          await deleteWorkspace.mutateAsync({ organizationId, workspaceId })
+          onClose()
         }}
       />
     </>

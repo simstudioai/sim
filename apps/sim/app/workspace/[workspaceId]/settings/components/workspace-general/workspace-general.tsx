@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipModalField } from '@sim/emcn'
+import { ChipConfirmModal } from '@sim/emcn'
 import { LogOut, Trash } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { DeleteWorkspaceConfirm } from '@/components/settings/delete-workspace-confirm'
 import {
   canMutateWorkspaceSettingsSection,
   workspaceRoleCapabilities,
@@ -37,7 +38,6 @@ export function WorkspaceGeneral() {
 
   const [isLeaveOpen, setIsLeaveOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
-  const [deleteConfirmation, setDeleteConfirmation] = useState('')
   /**
    * The name the open Leave or Delete confirm shows. Held apart from the list: a pending leave
    * takes the workspace out of it, and the confirm (at the same place in both renders below) must
@@ -55,32 +55,12 @@ export function WorkspaceGeneral() {
         confirm={{ label: 'Leave', onClick: leaveWorkspace, pendingLabel: 'Leaving…' }}
       />
 
-      <ChipConfirmModal
+      <DeleteWorkspaceConfirm
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
-        title={`Delete ${exitName}`}
-        defaultAction='none'
-        text='All its workflows, tables, files, logs, and knowledge bases are deleted. This cannot be undone'
-        confirm={{
-          label: 'Delete',
-          onClick: deleteWorkspace,
-          pendingLabel: 'Deleting…',
-          disabled: deleteConfirmation !== exitName,
-        }}
-      >
-        <ChipModalField
-          type='input'
-          title={
-            <span>
-              Type&nbsp;
-              <span className='text-[var(--text-primary)]'>{exitName}</span>
-              &nbsp;to confirm
-            </span>
-          }
-          value={deleteConfirmation}
-          onChange={setDeleteConfirmation}
-        />
-      </ChipConfirmModal>
+        name={exitName}
+        onConfirm={deleteWorkspace}
+      />
     </>
   )
 
@@ -138,7 +118,6 @@ export function WorkspaceGeneral() {
                     : undefined,
                   onSelect: () => {
                     setExitName(workspace.name)
-                    setDeleteConfirmation('')
                     setIsDeleteOpen(true)
                   },
                 },
