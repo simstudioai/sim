@@ -806,7 +806,7 @@ export const TraceView = memo(function TraceView({
           {formatDuration(totalDuration, { precision: 2 }) || '—'}
         </span>
         <span className='shrink-0 text-caption text-[var(--text-muted)]'>
-          {countLabel(blockCount, 'span')}
+          {countLabel(blockCount, 'step')}
         </span>
         {(() => {
           const rootCost = formatCostAmount(runCostDollars ?? normalizedSpans[0]?.cost?.total)

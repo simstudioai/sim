@@ -3,7 +3,10 @@ import { perceivedBrightness } from '@sim/utils/color'
 import { formatCount, formatDuration } from '@sim/utils/formatting'
 import { AgentSkillsIcon, WorkflowIcon } from '@/components/icons'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
-import { hasUnhandledError } from '@/lib/logs/execution/trace-spans/trace-spans'
+import {
+  hasUnhandledError,
+  WORKFLOW_ROOT_SPAN_ID,
+} from '@/lib/logs/execution/trace-spans/trace-spans'
 import type { TraceSpan } from '@/lib/logs/types'
 import { LoopTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/loop/loop-config'
 import { ParallelTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/parallel/parallel-config'
@@ -129,7 +132,9 @@ export function formatTps(
   return tps > 0 ? `${formatCount(tps)} tok/s` : undefined
 }
 
+/** A span's name as shown; the synthetic root reads "Run" whatever name it was stored with. */
 export function getDisplayName(span: TraceSpan): string {
+  if (span.id === WORKFLOW_ROOT_SPAN_ID) return 'Run'
   if (span.type?.toLowerCase() === 'tool') {
     const mcpToolName = tryParseMcpToolName(span.name)
     if (mcpToolName) return mcpToolName
