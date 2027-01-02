@@ -459,6 +459,7 @@ export function CustomBlockDetail({
               </SettingsField>
               <SettingsField
                 label='Workflow'
+                required
                 error={
                   notDeployed &&
                   "This workflow isn't deployed. Deploy it first, then publish it as a block"
@@ -469,6 +470,7 @@ export function CustomBlockDetail({
                   dropdownWidth='trigger'
                   searchable
                   placeholder='Select workflow'
+                  aria-required
                   emptyMessage='No workflows in this workspace'
                   options={workflows.map((w) => ({ value: w.id, label: w.name }))}
                   value={selectedWorkflowId}
@@ -551,9 +553,10 @@ export function CustomBlockDetail({
 
           {canManageBlock ? (
             <>
-              <SettingsField label='Name' htmlFor='custom-block-name'>
+              <SettingsField label='Name' htmlFor='custom-block-name' required>
                 <ChipInput
                   id='custom-block-name'
+                  aria-required
                   value={name}
                   onChange={(e) => updateForm((current) => ({ ...current, name: e.target.value }))}
                   maxLength={60}

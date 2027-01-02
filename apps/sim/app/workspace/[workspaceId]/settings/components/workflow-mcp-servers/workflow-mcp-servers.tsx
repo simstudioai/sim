@@ -489,9 +489,10 @@ function ServerDetailView({
             <SettingsSection label='Server'>
               {canManage ? (
                 <>
-                  <SettingsField label='Name' htmlFor='workflow-mcp-server-name'>
+                  <SettingsField label='Name' htmlFor='workflow-mcp-server-name' required>
                     <ChipInput
                       id='workflow-mcp-server-name'
+                      aria-required
                       value={currentDraft.name}
                       onChange={(e) => setDraft({ ...currentDraft, name: e.target.value })}
                       disabled={updateServerMutation.isPending}

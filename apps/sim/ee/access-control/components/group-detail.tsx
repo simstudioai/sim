@@ -638,10 +638,12 @@ export function GroupDetail({
               <SettingsField
                 label='Name'
                 htmlFor='permission-group-name'
+                required
                 error={trimmedName ? undefined : 'Name is required'}
               >
                 <ChipInput
                   id='permission-group-name'
+                  aria-required
                   value={editingName}
                   onChange={(e) => setEditingName(e.target.value)}
                   maxLength={100}

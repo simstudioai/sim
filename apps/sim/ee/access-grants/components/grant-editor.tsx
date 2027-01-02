@@ -590,18 +590,21 @@ function GrantForm({
           <SettingsField
             label='Name'
             htmlFor='grant-name'
+            required
             error={draft.name !== '' && !name ? 'Name is required' : undefined}
           >
             <ChipInput
               id='grant-name'
+              aria-required
               value={draft.name}
               onChange={(event) => update({ name: event.target.value })}
               maxLength={ACCESS_GRANT_NAME_MAX_LENGTH}
             />
           </SettingsField>
-          <SettingsField label='Reason' htmlFor='grant-reason'>
+          <SettingsField label='Reason' htmlFor='grant-reason' required>
             <ChipTextarea
               id='grant-reason'
+              aria-required
               value={draft.reason}
               onChange={(event) => update({ reason: event.target.value })}
               maxLength={1000}

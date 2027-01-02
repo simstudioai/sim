@@ -697,11 +697,8 @@ export function SsoProviderSettings({
               />
             ) : (
               <ChipCombobox
-                inputProps={{
-                  id: 'sso-provider-id',
-                  'aria-label': 'Provider ID',
-                  'aria-required': true,
-                }}
+                inputProps={{ id: 'sso-provider-id', 'aria-label': 'Provider ID' }}
+                aria-required
                 value={formData.providerId}
                 onChange={(value: string) => handleInputChange('providerId', value)}
                 options={PROVIDER_ID_SUGGESTIONS}
