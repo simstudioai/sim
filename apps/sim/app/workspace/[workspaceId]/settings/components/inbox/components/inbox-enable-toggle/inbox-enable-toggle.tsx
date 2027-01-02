@@ -5,7 +5,6 @@ import {
   ChipConfirmModal,
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
@@ -14,7 +13,6 @@ import {
 import { useParams } from 'next/navigation'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { useInboxConfig, useToggleInbox } from '@/hooks/queries/inbox'
 
 export function InboxEnableToggle() {
@@ -41,21 +39,14 @@ export function InboxEnableToggle() {
     if (!toggleInbox.isPending) setIsEnableOpen(open)
   }
 
-  function handleEnable() {
-    toggleInbox.mutate(
-      { workspaceId, enabled: true, username: enableUsername.trim() || undefined },
-      {
-        onSuccess: () => {
-          setIsEnableOpen(false)
-          setEnableUsername('')
-        },
-      }
-    )
+  async function handleEnable() {
+    await toggleInbox.mutateAsync({
+      workspaceId,
+      enabled: true,
+      username: enableUsername.trim() || undefined,
+    })
+    setEnableUsername('')
   }
-
-  const error = toggleInbox.error
-    ? getUserFacingErrorMessage(toggleInbox.error, "Couldn't update Sim Mailer")
-    : null
 
   return (
     <>
@@ -90,15 +81,15 @@ export function InboxEnableToggle() {
             onChange={setEnableUsername}
             placeholder='Leave blank to auto-generate'
           />
-          <ChipModalError>{error}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => handleEnableOpenChange(false)}
           cancelDisabled={toggleInbox.isPending}
           primaryAction={{
-            label: toggleInbox.isPending ? 'Enabling…' : 'Enable',
+            label: 'Enable',
+            pendingLabel: 'Enabling…',
             onClick: handleEnable,
-            disabled: toggleInbox.isPending,
+            errorFallback: "Couldn't update Sim Mailer",
           }}
         />
       </ChipModal>

@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
@@ -14,7 +13,7 @@ import {
 import { TriangleAlert } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { GetForkResourcesResponse } from '@/lib/api/contracts/workspace-fork'
 import {
   FileKindRow,
@@ -86,7 +85,6 @@ export function ForkWorkspaceModal({
   const [name, setName] = useState('')
   const [selected, setSelected] = useState<ResourceSelection>(emptySelection)
   const [defaulted, setDefaulted] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   // Each open starts from the source's name and, once resources load, every resource
   // selected; later refetches leave the user's choices alone.
@@ -97,7 +95,6 @@ export function ForkWorkspaceModal({
       setName(`${sourceWorkspaceName} (fork)`)
       setSelected(emptySelection())
       setDefaulted(false)
-      setError(null)
     }
   }
   if (open && resourceData && !defaulted) {
@@ -140,28 +137,21 @@ export function ForkWorkspaceModal({
     // would send an empty selection and silently clear every reference in the fork. The Fork
     // action is disabled in this state too; this is the defense-in-depth guard.
     if (!trimmed || isForking || !resourceData) return
-    setError(null)
     const copy = Object.fromEntries(
       RESOURCE_KINDS.map((kind) => [kind.key, Array.from(selected[kind.key])])
     )
-    forkWorkspace.mutate(
-      { workspaceId: sourceWorkspaceId, body: { name: trimmed, copy } },
-      {
-        onSuccess: (result) => {
-          // The copy job's progress lands in the page's Activity log; the toast action
-          // preserves the old modal's one-click "Open fork".
-          toast.success(`Workspace forked into "${result.workspace.name}"`, {
-            action: {
-              label: 'Open fork',
-              onClick: () => router.push(`/workspace/${result.workspace.id}/w`),
-            },
-          })
-          onOpenChange(false)
-        },
-        onError: (err) =>
-          setError(getUserFacingErrorMessage(err, "Couldn't fork workspace")),
-      }
-    )
+    return forkWorkspace
+      .mutateAsync({ workspaceId: sourceWorkspaceId, body: { name: trimmed, copy } })
+      .then((result) => {
+        // The copy job's progress lands in the page's Activity log; the toast action
+        // preserves the old modal's one-click "Open fork".
+        toast.success(`Workspace forked into "${result.workspace.name}"`, {
+          action: {
+            label: 'Open fork',
+            onClick: () => router.push(`/workspace/${result.workspace.id}/w`),
+          },
+        })
+      })
   }
 
   return (
@@ -266,18 +256,19 @@ export function ForkWorkspaceModal({
             </EmptyLine>
           ) : null}
         </div>
-        <ChipModalError>{error ?? undefined}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         cancelDisabled={isForking}
         primaryAction={{
-          label: isForking ? 'Forking…' : 'Fork',
+          label: 'Fork',
+          pendingLabel: 'Forking…',
+          errorFallback: "Couldn't fork workspace",
           onClick: handleSubmit,
           // At the cap the button stays clickable (no name needed) so it can route to
           // upgrade. Otherwise it needs a name AND the resources query loaded - forking
           // before `resourceData` arrives would clear every reference.
-          disabled: isForking || (canFork && (!name.trim() || !resourceData)),
+          disabled: canFork && (!name.trim() || !resourceData),
           disabledReason: canFork && !resourceData ? "Resources haven't loaded" : undefined,
         }}
       />

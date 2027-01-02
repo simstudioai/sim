@@ -4,18 +4,13 @@ import { memo, useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH } from '@/lib/knowledge/constants'
 import type { ChunkingConfig } from '@/lib/knowledge/types'
-
-const logger = createLogger('EditKnowledgeBaseModal')
 
 interface EditKnowledgeBaseModalProps {
   open: boolean
@@ -38,8 +33,6 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
   onSave,
 }: EditKnowledgeBaseModalProps) {
   const [description, setDescription] = useState(initialDescription)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   /**
    * Seed the field only on the closed → open transition (render-phase reset),
@@ -48,10 +41,7 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
   const [prevOpen, setPrevOpen] = useState(open)
   if (prevOpen !== open) {
     setPrevOpen(open)
-    if (open) {
-      setDescription(initialDescription)
-      setError(null)
-    }
+    if (open) setDescription(initialDescription)
   }
 
   const descriptionError =
@@ -59,21 +49,9 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
       ? `Description must be ${KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH} characters or less`
       : undefined
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (descriptionError) return
-
-    setIsSubmitting(true)
-    setError(null)
-
-    try {
-      await onSave(knowledgeBaseId, description.trim())
-      onOpenChange(false)
-    } catch (err) {
-      logger.error('Error updating knowledge base description:', err)
-      setError(getUserFacingErrorMessage(err, "Couldn't save description"))
-    } finally {
-      setIsSubmitting(false)
-    }
+    return onSave(knowledgeBaseId, description.trim())
   }
 
   const isDirty = description !== initialDescription
@@ -116,15 +94,15 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
             </div>
           </ChipModalField>
         )}
-        <ChipModalError>{error}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
-        cancelDisabled={isSubmitting}
         primaryAction={{
-          label: isSubmitting ? 'Saving…' : 'Save',
-          onClick: () => void handleSubmit(),
-          disabled: !isDirty || Boolean(descriptionError) || isSubmitting,
+          label: 'Save',
+          pendingLabel: 'Saving…',
+          onClick: handleSubmit,
+          errorFallback: "Couldn't save description",
+          disabled: !isDirty || Boolean(descriptionError),
         }}
       />
     </ChipModal>
