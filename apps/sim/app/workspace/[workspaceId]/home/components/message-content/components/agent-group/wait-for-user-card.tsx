@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useSyncExternalStore } from 'react'
-import { Chip, OverflowText } from '@sim/emcn'
+import { Chip, OverflowText, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toastError } from '@/lib/api/client/error-toast'
 import {
@@ -134,7 +134,7 @@ export function TerminalHandoffCard({ terminalId, reason, waiting }: TerminalHan
   return (
     <HandoffCard
       title={reason || 'Finish in the terminal'}
-      waiting={waiting && !handedBack}
+      waiting={waiting}
       recap='Done'
       onDone={() => {
         setHandedBack(true)
@@ -144,7 +144,7 @@ export function TerminalHandoffCard({ terminalId, reason, waiting }: TerminalHan
       reveal={{
         label: 'Open terminal',
         onClick: () => {
-          void switchTerminal(terminalId)
+          void switchTerminal(terminalId).catch(() => toast.error("Couldn't open terminal"))
           requestTerminalFocus(terminalId)
         },
       }}
