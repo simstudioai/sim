@@ -149,14 +149,13 @@ export const MessageActions = memo(function MessageActions({
 
   return (
     <>
-      <div className='flex items-center gap-1'>
+      <div className='flex items-center gap-1 max-md:pointer-coarse:gap-3.5'>
         {canCopyContent && (
           <CopyButton
             value={getClipboardContent}
             label='Copy response'
             size='md'
             edge={edgeFor('copy')}
-            mobileCompact
           />
         )}
         {canSubmitFeedback && (
@@ -168,7 +167,6 @@ export const MessageActions = memo(function MessageActions({
                 size='icon'
                 aria-label={rating ? RATED_LABEL[rating] : 'Rate response'}
                 edge={edgeFor('rate')}
-                mobileCompact
               >
                 {rating === 'bad' ? (
                   <ThumbsDown className={cn(ICON_CLASS, 'fill-current')} />
@@ -201,7 +199,6 @@ export const MessageActions = memo(function MessageActions({
             disabled={forkChat.isPending}
             disabledReason='Forking chat'
             edge={edgeFor('fork')}
-            mobileCompact
           >
             <GitFork className={ICON_CLASS} />
           </Button>

@@ -433,7 +433,7 @@ const UserMessageRow = memo(function UserMessageRow({
           answer's actions. The button overflows the lane, invisible until hover or focus. */}
       {content && (
         <div className='flex h-4 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
-          <CopyButton value={content} label='Copy message' size='md' edge='end' mobileCompact />
+          <CopyButton value={content} label='Copy message' size='md' edge='end' />
         </div>
       )}
     </div>
