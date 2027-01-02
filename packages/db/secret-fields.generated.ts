@@ -318,6 +318,7 @@ export const BLOCK_SECRET_FIELDS: Readonly<Record<string, BlockSecretFields>> = 
   loops_v2: { secretIds: ['signingSecret'], toolInputIds: [], fallbackListIds: [] },
   luma: { secretIds: ['apiKey', 'cancellationToken'], toolInputIds: [], fallbackListIds: [] },
   luma_v2: { secretIds: ['cancellationToken'], toolInputIds: [], fallbackListIds: [] },
+  lxmone: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   mailchimp: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   mailgun: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   mem0: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },

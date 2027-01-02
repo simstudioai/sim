@@ -1,0 +1,153 @@
+---
+title: lxmone.xyz
+description: Generate images and videos with lxmone.xyz models
+integration:
+  type: "lxmone"
+  color: "#111827"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[lxmone.xyz](https://lxmone.xyz) is a unified pay-as-you-go API gateway for frontier AI image and video generation models.
+
+With the lxmone.xyz block, you can:
+
+- **Browse the live model catalog**: Inspect available models, protocols, and USD pricing with no API key required.
+- **Generate images**: Create images via OpenAI-compatible image models (`gpt-image-2.6`, `seedream-5.5`, `nano-banana-3`).
+- **Submit and track video tasks**: Submit single-attempt asynchronous video generation jobs (`seedance-2.6-flash`, `kling-4.5-preview`, `pixverse-v7`, `happywan`, `wan3.0-video-s`) and check task status, progress, and output URLs with the returned task ID.
+
+Create an API key on [lxmone.xyz](https://lxmone.xyz) and enter it in the block's **API Key** field for image and video operations. **List Models** reads the public catalog and requires no API key.
+
+In Sim, the lxmone.xyz block lets your agents discover live models, generate campaign stills, and orchestrate asynchronous video pipelines without duplicate billable submissions.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Browse the live lxmone.xyz model catalog, generate images with OpenAI-compatible image models, submit asynchronous video generation tasks, and check video task status.
+
+## Actions
+
+### lxmone.xyz List Models
+
+Fetch the live public lxmone.xyz model catalog with availability, protocol, and USD pricing (no API key required).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `purpose` | string | No | Optional purpose filter: image, video, language, or audio |
+| `availableOnly` | boolean | No | When true \(default\), return only currently available models |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `generatedAt` | string | Timestamp when the catalog snapshot was generated |
+| `total` | number | Number of matching models returned |
+| `models` | array | Matching models from the lxmone.xyz catalog |
+|   ↳ `name` | string | Model ID |
+|   ↳ `family` | string | Model family |
+|   ↳ `purpose` | string | Model purpose category |
+|   ↳ `protocolId` | string | API protocol identifier |
+|   ↳ `billingMode` | string | Billing mode |
+|   ↳ `available` | boolean | Whether the model is currently available |
+|   ↳ `description` | string | English model description |
+|   ↳ `pricingSummary` | string | USD pricing summary string |
+|   ↳ `fromUsd` | number | Starting USD unit price |
+
+</ReferenceDetails>
+
+### lxmone.xyz Generate Image
+
+Generate one or more images via lxmone.xyz OpenAI-compatible image models (single-attempt POST).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `apiKey` | string | Yes | lxmone.xyz API key |
+| `model` | string | Yes | Live lxmone.xyz image model ID \(e.g., gpt-image-2.6, seedream-5.5, nano-banana-3\) |
+| `prompt` | string | Yes | Text description of the image to generate |
+| `size` | string | No | Output image dimensions \(e.g., 1024x1024, 1536x1024, 1024x1536\) |
+| `n` | number | No | Number of images to generate \(positive integer\) |
+| `responseFormat` | string | No | Response format: url \(default\) or b64_json |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `created` | number | Unix timestamp when the image response was created |
+| `imageUrl` | string | URL of the first generated image when response_format is url |
+| `images` | array | Generated images returned by lxmone.xyz |
+|   ↳ `url` | string | Generated image URL |
+|   ↳ `b64Json` | string | Base64-encoded image data when response_format is b64_json |
+|   ↳ `revisedPrompt` | string | Revised prompt returned by the model, if any |
+
+</ReferenceDetails>
+
+### lxmone.xyz Generate Video
+
+Submit an asynchronous video generation task to lxmone.xyz (single-attempt POST returning the task ID).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `apiKey` | string | Yes | lxmone.xyz API key |
+| `model` | string | Yes | Live lxmone.xyz video model ID \(e.g., seedance-2.6-flash, kling-4.5-preview, pixverse-v7, happywan, wan3.0-video-s\) |
+| `prompt` | string | Yes | Text description of the video to generate |
+| `seconds` | number | No | Requested video duration in seconds \(positive integer\) |
+| `resolution` | string | No | Target video resolution supported by the model \(e.g., 480p, 720p, 1080p, 2K\) |
+| `aspectRatio` | string | No | Aspect ratio supported by the model \(e.g., 16:9, 9:16, 1:1, 4:3, 3:4, 21:9\) |
+| `referenceImageUrls` | json | No | Optional public HTTP\(S\) reference image URLs \(array or newline-separated list\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `taskId` | string | lxmone.xyz video generation task ID |
+| `status` | string | Task status \(e.g., queued, in_progress, processing, completed, failed\) |
+| `model` | string | Model ID used for the video task |
+| `progress` | number | Task completion percentage when provided by the gateway |
+| `videoUrl` | string | Direct video URL when returned by the gateway |
+| `contentUrl` | string | Authenticated download endpoint for the completed MP4 \(/v1/videos/\{taskId\}/content\) |
+| `error` | string | Failure reason when the task fails |
+
+</ReferenceDetails>
+
+### lxmone.xyz Get Video Task
+
+Check the status, progress, and output URL of an asynchronous lxmone.xyz video generation task.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `apiKey` | string | Yes | lxmone.xyz API key |
+| `taskId` | string | Yes | Video task ID returned by lxmone_generate_video |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `taskId` | string | lxmone.xyz video generation task ID |
+| `status` | string | Task status \(e.g., queued, in_progress, processing, completed, failed\) |
+| `model` | string | Model ID used for the video task |
+| `progress` | number | Task completion percentage when provided by the gateway |
+| `videoUrl` | string | Direct video URL when returned by the gateway |
+| `contentUrl` | string | Authenticated download endpoint for the completed MP4 \(/v1/videos/\{taskId\}/content\) |
+| `error` | string | Failure reason when the task fails |
+
+</ReferenceDetails>
+
+

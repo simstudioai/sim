@@ -4418,6 +4418,12 @@ import {
   lumaUpdateGuestStatusTool,
 } from '@/tools/luma'
 import {
+  lxmoneGenerateImageTool,
+  lxmoneGenerateVideoTool,
+  lxmoneGetVideoTaskTool,
+  lxmoneListModelsTool,
+} from '@/tools/lxmone'
+import {
   mailchimpAddMemberEventTool,
   mailchimpAddMemberTagsTool,
   mailchimpAddMemberTool,
@@ -9687,6 +9693,10 @@ export const tools: Record<string, ExecutableToolConfig> = {
   luma_send_invites: lumaSendInvitesTool,
   luma_update_event: lumaUpdateEventTool,
   luma_update_guest_status: lumaUpdateGuestStatusTool,
+  lxmone_generate_image: lxmoneGenerateImageTool,
+  lxmone_generate_video: lxmoneGenerateVideoTool,
+  lxmone_get_video_task: lxmoneGetVideoTaskTool,
+  lxmone_list_models: lxmoneListModelsTool,
   linkedin_share_post: linkedInSharePostTool,
   linkedin_get_profile: linkedInGetProfileTool,
   resend_send: resendSendTool,

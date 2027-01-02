@@ -8264,6 +8264,14 @@ const toolIds: string[] = JSON.parse(
 ,\
 "luma_update_guest_status"\
 ,\
+"lxmone_generate_image"\
+,\
+"lxmone_generate_video"\
+,\
+"lxmone_get_video_task"\
+,\
+"lxmone_list_models"\
+,\
 "mailchimp_add_member"\
 ,\
 "mailchimp_add_member_event"\

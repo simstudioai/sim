@@ -192,6 +192,7 @@ import {
   LookerIcon,
   LoopsIcon,
   LumaIcon,
+  LxmoneIcon,
   MailchimpIcon,
   MailgunIcon,
   MailServerIcon,
@@ -2448,6 +2449,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#000000',
     icon: LumaIcon,
     hideFromToolbar: false,
+  },
+  lxmone: {
+    type: 'lxmone',
+    name: 'lxmone.xyz',
+    category: 'tools',
+    bgColor: '#111827',
+    icon: LxmoneIcon,
   },
   mailchimp: {
     type: 'mailchimp',
