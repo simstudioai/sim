@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { formatDate } from '@sim/utils/formatting'
 import { z } from 'zod'
 import { ChevronLeft, ChevronRight } from '../../icons'
 import { cn } from '../../lib/cn'
@@ -338,7 +339,7 @@ function CalendarHeader({
   return (
     <div className='flex items-center justify-between pb-1'>
       <Chip leftIcon={ChevronLeft} aria-label='Previous month' onClick={onPrev} />
-      <span className={chipContentLabelClass}>
+      <span aria-live='polite' className={chipContentLabelClass}>
         {MONTHS[month]} {year}
       </span>
       <Chip rightIcon={ChevronRight} aria-label='Next month' onClick={onNext} />
@@ -430,7 +431,12 @@ function SingleCalendarView({
 
           return (
             <div key={day} className='flex h-8.5 items-center justify-center'>
-              <CalendarDayCell selected={isSelected} today={isToday} onClick={() => selectDay(day)}>
+              <CalendarDayCell
+                selected={isSelected}
+                today={isToday}
+                aria-label={formatDate(cellDate)}
+                onClick={() => selectDay(day)}
+              >
                 {day}
               </CalendarDayCell>
             </div>
@@ -557,6 +563,7 @@ function RangeCalendarView({
               <CalendarDayCell
                 selected={isStart || isEnd}
                 today={isSameDay(cellDate, today)}
+                aria-label={formatDate(cellDate)}
                 className='relative z-1'
                 onClick={() => pickDay(day)}
               >
