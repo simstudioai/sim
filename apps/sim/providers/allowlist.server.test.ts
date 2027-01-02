@@ -14,7 +14,11 @@ describe('reportAllowedModelProviders', () => {
   it('stays silent when the allowlist is unset or fits the deployment', () => {
     reportAllowedModelProviders()
     setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
-    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock', 'cohere'])
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue([
+      'bedrock',
+      'cohere',
+      'perplexity',
+    ])
     reportAllowedModelProviders()
     expect(logger.warn).not.toHaveBeenCalled()
     expect(logger.error).not.toHaveBeenCalled()

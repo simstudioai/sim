@@ -10,6 +10,7 @@ const embeddingProviders = [
   'gemini',
   'cohere',
   'mistral',
+  'perplexity',
   'ollama',
   'bedrock',
 ] as const satisfies readonly EmbeddingToolProvider[]
@@ -55,6 +56,7 @@ const catalogProviders = [
   'gemini',
   'cohere',
   'mistral',
+  'perplexity',
 ] as const satisfies readonly EmbeddingCatalogProvider[]
 
 export const embeddingsInputSchema = z.discriminatedUnion('provider', [

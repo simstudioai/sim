@@ -5,7 +5,15 @@
  */
 
 export type EmbeddingProviderKind =
-  'openai' | 'azure-openai' | 'openrouter' | 'gemini' | 'cohere' | 'mistral' | 'ollama' | 'bedrock'
+  | 'openai'
+  | 'azure-openai'
+  | 'openrouter'
+  | 'gemini'
+  | 'cohere'
+  | 'mistral'
+  | 'perplexity'
+  | 'ollama'
+  | 'bedrock'
 
 /**
  * Providers a catalog model can belong to. Azure OpenAI and OpenRouter are
@@ -22,7 +30,8 @@ export type EmbeddingCatalogProvider = Exclude<EmbeddingProviderKind, 'azure-ope
 export type KeyedEmbeddingProvider = Exclude<EmbeddingCatalogProvider, 'ollama' | 'bedrock'>
 
 /** Provider id for `estimateTokenCount` so token counts match the embedding provider's tokenization. */
-export type TokenizerProviderId = 'openai' | 'google' | 'cohere' | 'mistral' | 'ollama' | 'bedrock'
+export type TokenizerProviderId =
+  'openai' | 'google' | 'cohere' | 'mistral' | 'perplexity' | 'ollama' | 'bedrock'
 
 /**
  * What the embedding will be used for. Providers that support task-conditioned

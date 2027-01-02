@@ -94,6 +94,7 @@ With `ALLOWED_MODEL_PROVIDERS` set:
 - Without `google`, Sim sends no knowledge base images, Chat audio and video, or Chat image generation to Gemini.
 - Without `mistral` or `azure-mistral`, PDFs are parsed locally and image files fail.
 - Without `cohere`, knowledge search skips reranking; list `cohere` to allow Cohere embeddings and reranking.
+- List `perplexity` to allow Perplexity embeddings.
 - Without `falai`, Chat refuses audio and video generation.
 - AI field generation runs on OpenAI (or `azure-openai` when Azure OpenAI serves it) when the list includes it, otherwise on `DEFAULT_MODEL`, and is refused when no listed provider has a model it can run.
 - `BLACKLISTED_PROVIDERS` still hides providers on top of it in the model pickers and at run time.
@@ -197,7 +198,7 @@ Sim paces embedding requests against a per-minute budget for each provider crede
 | Azure OpenAI | 1,000 | 1,000,000 | Azure OpenAI Tier 1 Data Zone Standard quota for the same models; lower the settings if your deployment is assigned less |
 | Amazon Bedrock (Titan V2) | 6,000 | 300,000 | Bedrock's default on-demand quotas for Titan Text Embeddings V2 in each supported Region |
 | Ollama | Unlimited | Unlimited | Your own server; only throttling pauses apply |
-| Gemini, Cohere, Mistral, OpenRouter | 600 | 600,000 | These providers publish no per-minute request and token limit Sim can apply |
+| Gemini, Cohere, Mistral, Perplexity, OpenRouter | 600 | 600,000 | These providers publish no per-minute request and token limit Sim can apply |
 
 Raise both settings when your provider account has a higher tier or quota than the default and large syncs index slower than the provider allows. Lower them when the credential is shared with other applications, or when the provider returns rate-limit errors during indexing. Because a set value replaces every provider's default, it also caps Ollama.
 

@@ -6,6 +6,7 @@ import { createMistralAdapter } from '@/lib/embeddings/providers/mistral'
 import { createOllamaAdapter } from '@/lib/embeddings/providers/ollama'
 import { createOpenAIAdapter } from '@/lib/embeddings/providers/openai'
 import { createOpenRouterAdapter } from '@/lib/embeddings/providers/openrouter'
+import { createPerplexityAdapter } from '@/lib/embeddings/providers/perplexity'
 import type {
   AzureEmbeddingAdapterContext,
   BedrockEmbeddingAdapterContext,
@@ -34,6 +35,7 @@ const ADAPTER_FACTORIES: { [K in EmbeddingProviderKind]: AdapterFactoryFor<K> } 
   gemini: createGeminiAdapter,
   cohere: createCohereAdapter,
   mistral: createMistralAdapter,
+  perplexity: createPerplexityAdapter,
   ollama: createOllamaAdapter,
   bedrock: createBedrockAdapter,
 }
@@ -44,4 +46,10 @@ export function getAdapterFactory<K extends EmbeddingProviderKind>(
   return ADAPTER_FACTORIES[provider]
 }
 
-export { createCohereAdapter, createGeminiAdapter, createMistralAdapter, createOllamaAdapter }
+export {
+  createCohereAdapter,
+  createGeminiAdapter,
+  createMistralAdapter,
+  createOllamaAdapter,
+  createPerplexityAdapter,
+}

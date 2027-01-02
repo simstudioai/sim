@@ -3514,6 +3514,8 @@ const toolIds: string[] = JSON.parse(
 ,\
 "embeddings_openrouter"\
 ,\
+"embeddings_perplexity"\
+,\
 "enrich_check_credits"\
 ,\
 "enrich_company_funding"\
